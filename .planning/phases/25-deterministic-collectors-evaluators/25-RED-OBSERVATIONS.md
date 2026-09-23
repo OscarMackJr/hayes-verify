@@ -411,3 +411,73 @@ The derivation was then restored -- verified byte-identical to
 `git show HEAD:src/hayes_verify/demo1a_control_evaluators.py` -- and the whole module reran:
 
     36 passed in 9.86s
+
+## 25-04 Task 2 -- test_repository_missing_paths_do_not_reach_other_class_bundles
+
+Date: 2026-09-23. Author: orchestrator (gap closure of code-review finding CR-01), HEAD
+`6558a36d05` before the change.
+
+Unlike the Task 1 section above, this is a TRUE pre-existence RED: the defect was live in the
+tree and the new test caught it. Nothing was neutralised.
+
+The acquisition seam returns one repository-provider-scoped `missing_paths`.
+`_class_evidence_bundle` already narrows `records` to each control's own `evidence_record_ids`,
+but copied `missing_paths` into all 21 bundles verbatim.
+`demo1a_control_evaluators._missing_evidence` fires on any non-empty `missing_paths`, so the two
+`EMS_PLATFORM_EVIDENCE` controls -- which never touch the repository provider -- were judged
+`EVIDENCE_MISSING` because of another provider's absent paths, with the rationale quoting
+repository paths irrelevant to them.
+
+Why no existing test caught it: every hand-built fixture bundle in
+`tests/test_demo1a_control_evaluators.py` sets `missing_paths=()`, and the one end-to-end test that
+runs all 21 real evaluators never inspects `condition_codes`. It is masked in the live DEMO-1A run
+only because D25-05 stops every control at applicability before an evaluator is invoked; it would
+fire as soon as applicability resolution changes in a later phase.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest tests/test_demo1a_control_collectors.py -q \
+        -p tests.aa4_suite_netblock \
+        -k test_repository_missing_paths_do_not_reach_other_class_bundles
+
+The runner's own summary line:
+
+    1 failed, 14 deselected in 2.53s
+
+The failing assertion, verbatim:
+
+    >           assert tuple(bundle["missing_paths"]) == (), (
+                    bundle["control_id"],
+                    bundle["evidence_source_class"],
+                )
+    E           AssertionError: ('EMS-CTRL-022', 'EMS_PLATFORM_EVIDENCE')
+    E           assert ('declared/but/absent.json',) == ()
+    E
+    E             Left contains one more item: 'declared/but/absent.json'
+    E             Use -v to get more diff
+
+The fix narrows `missing_paths` to `_REPOSITORY_EVIDENCE_CLASS`, the same way `records` is already
+narrowed. That class token is a pinned local literal (OQ1 forbids importing a vocabulary module
+here), held to `acquisition.ACQUIRED_EVIDENCE_SOURCE_CLASSES` by
+`test_the_repository_evidence_class_token_agrees_with_the_acquisition_seam` so it cannot drift.
+
+After the fix, `tests/test_demo1a_control_collectors.py` read:
+
+    16 passed in 12.12s
+
+## 25-04 correction -- the function named in the 25-04 Task 1 section does not exist
+
+Date: 2026-09-23. Author: orchestrator. Recorded here rather than by editing the Task 1 section,
+because this ledger is append-only (D25-06) and a correction is not licence to rewrite an earlier
+observation.
+
+The `## 25-04 Task 1` section above, and the comment and docstring of
+`test_an_evidence_quality_result_cites_the_record_ids_it_considered`, name the function
+`_build_control_result`. **No such function exists.** The real name is `_control_result_of`
+(`src/hayes_verify/demo1a_control_evaluators.py:539`). The error is mine, introduced when the
+section was written; it was found by the phase-25 code review as finding IN-01.
+
+Nothing about the observation itself changes: the derivation that was neutralised, the command,
+the summary line and the failing assertion are all exactly as recorded. Only the function's name
+was written wrongly. The test-side comment and docstring have been corrected in the tree; this
+note stands as the correction for the ledger section, which is not edited.

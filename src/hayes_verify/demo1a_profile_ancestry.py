@@ -195,7 +195,8 @@ _require_cardinality(
 # `demo0_component_discovery`'s own search commands, measured and fixed in this same task).
 # Phases 25, 26 and 27 each add their own measured paths here in turn. Plan 25-01 added the two
 # collectors-plan paths below (EVALUATE-01): the module and its own test file. Plan 25-02 added the
-# two evaluators-plan paths (EVALUATE-02/03): the module and its own test file.
+# two evaluators-plan paths (EVALUATE-02/03): the module and its own test file. Plan 25-03 added
+# the composed end-to-end test file below.
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
     {
         "src/hayes_verify/demo1a_target_resolution.py",
@@ -215,12 +216,13 @@ PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozen
         "tests/test_demo1a_control_collectors.py",
         "src/hayes_verify/demo1a_control_evaluators.py",
         "tests/test_demo1a_control_evaluators.py",
+        "tests/test_demo1a_control_results_end_to_end.py",
     }
 )
 _require_cardinality(
     "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
     PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
-    17,
+    18,
 )
 
 # Every declared capability control paired with the named test that enforces it

@@ -334,3 +334,36 @@ RESOLVER_APPLICABLE` and `code == RESOLVER_RESOLVED_APPLICABLE`), the full
 `tests/test_demo1a_control_evaluators.py` module read:
 
     32 passed in 1.46s
+
+## 25-03 Task 2 -- test_the_determinism_check_fires_on_an_unsorted_emission
+
+Date: 2026-09-22. Executor: gsd-executor for plan 25-03, HEAD `7188418e1d7c218fea487566f446adc2ecb58435` before the task.
+
+`test_the_determinism_check_fires_on_an_unsorted_emission` was first written asserting, under
+`_ordered_results` monkeypatched to the identity, that the forward- and reversed-order runs'
+`canonical_json_bytes` were **equal** -- the wrong direction, to observe the two byte strings
+actually diverge -- then run against the tree as written (the real `_ordered_results` already
+sorts `control_results` by `control_id`, from Task 1).
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_evaluators.py -k "test_the_determinism_check_fires_on_an_unsorted_emission"
+
+The runner's own summary line:
+
+    1 failed, 34 deselected in 0.55s
+
+The failing assertion, verbatim:
+
+    >       assert contracts.canonical_json_bytes(forward_unsorted) == contracts.canonical_json_bytes(
+                reversed_unsorted
+            )
+    E       assert b'{\n  "contr...  }\n  ]\n}\n' == b'{\n  "contr...  }\n  ]\n}\n'
+    E
+    E         At index 70 diff: b'\n' != b']'
+
+After the assertion was inverted to its standing form (`!=` under the monkeypatch, `==` without
+it), the full `tests/test_demo1a_control_evaluators.py` module read:
+
+    35 passed in 2.24s

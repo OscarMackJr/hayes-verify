@@ -105,3 +105,45 @@ After the cardinality literal was bumped from `18` to `20` in
 `assert len(declared) == 18` pins were bumped to `== 20`, the same import command exits cleanly
 and `tests/test_demo1a_profile_ancestry.py` plus
 `tests/test_demo1a_assessment_package_writer.py` both pass.
+
+## 26-03 Task 1 -- the entry point's composition, refusal and pin tests, collection RED
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-03, HEAD `de2bf94cc9` before the task.
+
+`tests/test_demo1a_run_entrypoint.py` was written in full first (composition, dual-output,
+refusal-shortcut, byte-unchanged-pin and run_id tests), then `src/hayes_verify/
+demo1a_run_entrypoint.py` was moved out of the tree and the file was run against the tree as
+written, to observe a genuine collection RED before the module was restored and committed.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_run_entrypoint.py
+
+The runner's own summary line:
+
+    1 error in 0.74s
+
+The collection error, verbatim:
+
+    =================================== ERRORS ====================================
+    ____________ ERROR collecting tests/test_demo1a_run_entrypoint.py _____________
+    ImportError while importing test module 'C:\temp\standars\hayes-verify\tests\test_demo1a_run_entrypoint.py'.
+    Hint: make sure your test modules/packages have valid Python names.
+    Traceback:
+    C:\Users\OMack\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py:90: in import_module
+        return _bootstrap._gcd_import(name[level:], package, level)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    tests\test_demo1a_run_entrypoint.py:42: in <module>
+        from hayes_verify import demo1a_run_entrypoint as entrypoint
+    E   ImportError: cannot import name 'demo1a_run_entrypoint' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+    =========================== short test summary info ===========================
+    ERROR tests/test_demo1a_run_entrypoint.py
+    !!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+
+RED is attributable entirely to the entry-point module being absent -- no other collection or
+assertion failure is present. After the module was restored, the same command read
+`11 passed, 1 skipped in 28.01s` on the first real run -- the one skip is
+`test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed`'s own explicit-reason
+leg, both `cli.py` and `orchestration.py` having been introduced in this repository's root commit
+and never touched since.

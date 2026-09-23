@@ -1385,7 +1385,18 @@ transaction with machine-readable JSON output and proven deterministic replay.
      `src/hayes_verify/orchestration.py` stay byte-unchanged.
   5. The entry point replays a sealed package's manifest and reproduces its results under PACKAGE-03's
      byte-identity rule.
-**Plans**: TBD
+**Plans**: 5 plans in 4 waves
+Plans:
+- [ ] 26-01-PLAN.md — D26-05 blocking developer ruling: how run_id is derived, given the frozen
+      schema pattern and D3/D26-04 pulling in opposite directions (wave 1)
+- [ ] 26-02-PLAN.md — PACKAGE-01: the confined atomic package writer, with the symlink/junction
+      cycle mechanism chosen, measured and proven by negative controls (wave 1)
+- [ ] 26-03-PLAN.md — ENTRY-01: the composed orchestration entry point, its module-execution
+      surface, and the cli.py/orchestration.py byte-unchanged pin (wave 2)
+- [ ] 26-04-PLAN.md — PACKAGE-03 and ENTRY-02: the pinned non-vacuous volatile allowlist, the
+      unsorted-order RED leg, and re-executing replay (wave 3)
+- [ ] 26-05-PLAN.md — PACKAGE-02: three golden packages, credential-sweep coverage, the gitignored
+      run root, and the phase governance test (wave 4)
 
 ### Phase 27: Certification & the Closing Review Gate
 **Goal**: A DEMO-1A certification package records the verified build, a review-gate packet names every

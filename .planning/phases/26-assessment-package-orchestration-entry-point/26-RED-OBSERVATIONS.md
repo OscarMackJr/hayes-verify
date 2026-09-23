@@ -147,3 +147,40 @@ assertion failure is present. After the module was restored, the same command re
 `test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed`'s own explicit-reason
 leg, both `cli.py` and `orchestration.py` having been introduced in this repository's root commit
 and never touched since.
+
+## 26-03 Task 2 -- GREEN: the composed entry point and its module-execution surface
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-03, HEAD `764bfe241e` before the task.
+
+`src/hayes_verify/demo1a_run_entrypoint.py` was created implementing `run_assessment`, `main`,
+`build_run_id`, `build_input_digest`, `build_fixture_providers` and the four named exit codes,
+composing `demo1a_target_resolution.require_resolved_target`, `demo1a_profile_consumption_gate.
+require_consumable_profile`, `demo1a_control_collectors.assemble_control_evidence`,
+`demo1a_control_evaluators.evaluate_every_control`/`run_status_of` and plan 26-02's
+`demo1a_assessment_package_writer.seal_package`, then run against the same battery.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_run_entrypoint.py tests/test_lint_line_length_regression.py
+
+The runner's own summary line:
+
+    2 failed, 17 passed, 1 skipped in 38.09s
+
+All 11 runnable tests in `tests/test_demo1a_run_entrypoint.py` passed (plus the one explicit-reason
+skip) on the first real run after the module was written -- no debugging iteration was needed. The
+2 failures are `tests/test_lint_line_length_regression.py::
+test_no_tracked_python_file_carries_an_over_length_line` and
+`::test_the_gate_surface_and_the_ruff_config_reach_agree`, both pre-existing and unrelated to this
+plan's files (DI-25-03, `.claude/hooks/*.py` ungated) -- the same "2 failed, 6 passed" baseline
+26-02-SUMMARY.md and this plan's dispatch both name, widened here only by the 12 new tests this
+plan's own file adds (6 -> 17 passed, plus the 1 skip; 2 -> 2 failed, unchanged).
+
+`./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1a_run_entrypoint.py
+tests/test_demo1a_run_entrypoint.py` initially reported one `UP017` finding (`datetime.now(
+timezone.utc)` in `default_clock`); fixed by importing `UTC` directly rather than `timezone.utc`,
+after which `All checks passed!`. Neither file carries a carriage return. `git diff --quiet --
+pyproject.toml` exits 0. `./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint --help`
+exits 0. `git diff --quiet 0e49dc43a7dc79f74b7e582b3a3f1a99187c2c9d -- src/hayes_verify/cli.py
+src/hayes_verify/orchestration.py` exits 0.

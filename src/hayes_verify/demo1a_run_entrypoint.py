@@ -1,0 +1,524 @@
+"""ENTRY-01: the one stable orchestration entry point -- a library function and a `python -m`
+surface over the same implementation (D26-02).
+
+This module composes five already-shipped seams -- `demo1a_target_resolution.
+require_resolved_target`, `demo1a_profile_consumption_gate.require_consumable_profile`,
+`demo1a_control_collectors.assemble_control_evidence`, `demo1a_control_evaluators.
+evaluate_every_control` and `demo1a_control_evaluators.run_status_of` -- plus plan 26-02's
+`demo1a_assessment_package_writer.seal_package`. It adds no business logic of its own: every
+governance decision (a refusal code, an outcome, a per-control result) is made by one of those six
+functions; this module's own job is composing their outputs into one schema-valid assessment
+package, sealing it, and reporting the outcome.
+
+**`src/hayes_verify/cli.py` and `src/hayes_verify/orchestration.py` are frozen (D26-02).** Neither
+is opened for writing anywhere in this phase; this module is the new surface, proven byte-unchanged
+by `tests/test_demo1a_run_entrypoint.py::
+test_the_entry_point_surface_leaves_cli_and_orchestration_byte_unchanged` against a pinned
+revision.
+
+**Every provider and the clock are injected seams.** `run_assessment` never constructs a
+`RepositoryEvidenceSource`, a `PlatformEvidenceSource`, or a live clock read inside its own body --
+those are built once, on the caller's side of the seam, by `build_fixture_providers` and `main`.
+`run_assessment` itself only calls the six pure/injected functions above and `seal_package`, and
+never opens a file for writing except through `seal_package`.
+
+**A refusal at any pipeline stage still seals a schema-valid package that records the refusal,
+rather than raising out of the transaction.** `run_assessment` wraps target resolution and profile
+consumption in one `try`, naming each concrete refusal type; a stage refusal short-circuits the
+remaining stages (an empty `control_results`, all six `per_state_counts` at zero, `run_status`
+derived from that empty tuple through `run_status_of` -- always `NO_CONTROL_RESOLVED`) and records
+the refusal in `known_limitations` instead of letting the exception escape. `demo1a_control_
+collectors`/`demo1a_control_evaluators` are never reached for a refused run.
+
+Reproduction (never an unbound interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint --help
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1a_run_entrypoint.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final, Protocol
+
+from hayes_verify import demo1a_applicability_resolution as applicability_resolution
+from hayes_verify import demo1a_assessment_package_writer as writer
+from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_control_collectors as collectors
+from hayes_verify import demo1a_control_evaluators as evaluators
+from hayes_verify import demo1a_evidence_acquisition as acquisition
+from hayes_verify import demo1a_git_reader as git_reader
+from hayes_verify import demo1a_platform_evidence_provider as platform_evidence_provider
+from hayes_verify import demo1a_profile_consumption_gate as profile_consumption_gate
+from hayes_verify import demo1a_repository_evidence_provider as repository_evidence_provider
+from hayes_verify import demo1a_target_resolution as target_resolution
+
+REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+
+# The named exit codes, keyed on which pipeline stage refused (a planner decision, not a developer
+# ruling): NO_CONTROL_RESOLVED is the normal outcome of a healthy DEMO-1A fixture run at the
+# current EMS pin (D22-07), so keying an exit code on run_status would report every good run as
+# refused.
+EXIT_OK: Final[int] = 0
+EXIT_TARGET_REFUSED: Final[int] = 6
+EXIT_PROFILE_REFUSED: Final[int] = 7
+EXIT_SEAL_REFUSED: Final[int] = 8
+
+_RUN_ID_PATTERN: Final[re.Pattern[str]] = re.compile(r"^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$")
+
+# PACKAGE-02's universal limitation: every evidence record this phase ever produces is a fixture
+# read, never a live acquisition (CLAUDE.md's Scope section forbids one). Always present, so
+# `known_limitations` (schema minItems: 1) is never populated only by a stage refusal.
+_BASE_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
+    {
+        "limitation_code": "FIXTURE_EVIDENCE_ONLY",
+        "statement": (
+            "Every evidence record in this package is a fixture read of a pinned commit or a "
+            "committed recorded response; nothing was acquired from a live target repository or "
+            "a live platform, and no live run is authorized for this milestone."
+        ),
+    },
+)
+
+
+class ClockProvider(Protocol):
+    """Zero-argument callable returning one instant as a dict, mirroring
+    `aa4_run_orchestration.ClockProvider`. Contract: `instant_utc: str`, read with `.get()`."""
+
+    def __call__(self) -> dict: ...
+
+
+def default_clock() -> dict:
+    """The production `ClockProvider`: `datetime.now(timezone.utc)`, formatted to the frozen
+    `utc_timestamp` shape (no fractional seconds). A test never calls this directly: it drives
+    `run_assessment` with `aa4_run_record_sink.FixedInstantClock` instead, so the sealed package's
+    determinism never depends on a live clock read."""
+    return {"instant_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def build_input_digest(*, target_contract: dict, profile: dict, evidence_records: object) -> str:
+    """The sha256 hex digest `build_run_id`'s 8-hex suffix is taken from (D26-05): a canonical-JSON
+    digest, via `demo1a_contracts.document_sha256`, of a dict carrying exactly the target contract,
+    the supported-control profile and the evidence records this run produced. Never restates
+    `json.dumps`: `document_sha256` is the one canonicalisation every digest in this phase
+    shares."""
+    digest_input = {
+        "target_contract": target_contract,
+        "profile": profile,
+        "evidence_records": (
+            list(evidence_records) if isinstance(evidence_records, (tuple, list)) else []
+        ),
+    }
+    return contracts.document_sha256(digest_input)
+
+
+def build_run_id(*, started_at_utc: str, input_digest: str) -> str:
+    """D26-05 (ruled 2026-09-23, option "A -- Digest suffix, clock prefix", recorded verbatim in
+    `26-DECISION-RUN-ID.md`): `run_id` is `RUN-` plus `started_at_utc` compacted to
+    `YYYYMMDDTHHMMSSZ` plus `-` plus the first eight lowercase hex characters of `input_digest`.
+
+    The timestamp component is `started_at_utc` itself -- a real clock read the caller supplies
+    through `ClockProvider` -- never derived from `input_digest`. Deriving it from the digest was
+    option B, and option B was not selected: the ruling is explicit that the timestamp means what a
+    reader would take it to mean. Two runs starting in different clock seconds therefore produce
+    different `run_id`s; D3's `/run_manifest/run_id` volatile-allowlist entry stays genuinely
+    non-vacuous. Two runs starting in the *same* second over unchanged inputs produce the same
+    `run_id` -- D26-04's determinism claim, narrowed by this ruling to same-second runs, exactly as
+    `26-DECISION-RUN-ID.md`'s own "accepted cost" paragraph states.
+    """
+    compacted = started_at_utc.replace("-", "").replace(":", "")
+    run_id = f"RUN-{compacted}-{input_digest[:8]}"
+    if not _RUN_ID_PATTERN.fullmatch(run_id):
+        raise ValueError(f"derived run_id {run_id!r} does not match {_RUN_ID_PATTERN.pattern!r}")
+    return run_id
+
+
+def _refusal_known_limitation(code: str, detail: str) -> dict:
+    """The `known_limitations` entry a stage refusal contributes: `limitation_code` is the
+    refusal's own code, `statement` names it and its detail in full sentences (so it clears the
+    schema's `minLength: 20` for even the shortest refusal detail)."""
+    return {
+        "limitation_code": code,
+        "statement": (
+            f"The run was refused at {code}, before every control could be resolved: {detail}"
+        )[:2000],
+    }
+
+
+def _target_binding_of(target_contract: dict) -> dict:
+    return {
+        "target_id": target_contract.get("target_id"),
+        "target_contract": target_contract,
+        "target_contract_sha256": contracts.document_sha256(target_contract),
+    }
+
+
+def _authority_binding_of(profile: dict) -> dict:
+    ems_pin = profile.get("ems_pin") if isinstance(profile.get("ems_pin"), dict) else {}
+    return {
+        "ems_commit": ems_pin.get("ems_commit"),
+        "supported_control_profile": profile,
+        "supported_control_profile_sha256": contracts.document_sha256(profile),
+    }
+
+
+def _run_manifest_of(
+    *, run_id: str, started_at_utc: str, finished_at_utc: str, hayes_commit: str
+) -> dict:
+    return {
+        "run_id": run_id,
+        "started_at_utc": started_at_utc,
+        "finished_at_utc": finished_at_utc,
+        "hayes_commit": hayes_commit,
+        "canonical_json_form": "JSON_SORT_KEYS_INDENT_2_LF",
+    }
+
+
+def _evidence_records_of(control_evidence: object) -> tuple[dict, ...]:
+    """The package's own flat, deduplicated `evidence_records` array: the union, by
+    `evidence_record_id`, of every control-evidence bundle's own `records`, sorted by id for a
+    deterministic array order (canonical JSON sorts object keys, never array elements)."""
+    by_id: dict[str, dict] = {}
+    if isinstance(control_evidence, (tuple, list)):
+        for bundle in control_evidence:
+            records = bundle.get("records") if isinstance(bundle, dict) else None
+            if not isinstance(records, (tuple, list)):
+                continue
+            for record in records:
+                if isinstance(record, dict) and isinstance(
+                    record.get("evidence_record_id"), str
+                ):
+                    by_id[record["evidence_record_id"]] = record
+    return tuple(by_id[key] for key in sorted(by_id))
+
+
+def _per_state_counts_of(control_results: tuple[dict, ...]) -> dict[str, int]:
+    counts = {outcome: 0 for outcome in contracts.CONTROL_OUTCOMES}
+    for result in control_results:
+        outcome = result.get("outcome") if isinstance(result, dict) else None
+        if outcome in counts:
+            counts[outcome] += 1
+    return counts
+
+
+def _split_conditions(
+    control_results: tuple[dict, ...], raw_conditions: object
+) -> tuple[tuple[dict, ...], tuple[dict, ...]]:
+    """`evaluate_every_control`'s own `unresolved_conditions` carries one condition entry per
+    control result regardless of which of the three unresolved-shaped outcomes it names (RESULT-04);
+    the package schema instead wants two separate arrays -- `unresolved_conditions` for
+    UNSUPPORTED/AUTHORITY_GAP, `human_review_conditions` for HUMAN_REVIEW_REQUIRED. This is exactly
+    that split, keyed on each control result's own `outcome`, in `control_results`' own (already
+    sorted) order -- never a re-sort of its own."""
+    conditions_by_control_id: dict[str, dict] = {}
+    if isinstance(raw_conditions, (tuple, list)):
+        for condition in raw_conditions:
+            if isinstance(condition, dict) and isinstance(condition.get("control_id"), str):
+                conditions_by_control_id[condition["control_id"]] = condition
+
+    unresolved: list[dict] = []
+    human_review: list[dict] = []
+    for result in control_results:
+        control_id = result.get("control_id") if isinstance(result, dict) else None
+        outcome = result.get("outcome") if isinstance(result, dict) else None
+        condition = (
+            conditions_by_control_id.get(control_id) if isinstance(control_id, str) else None
+        )
+        if condition is None:
+            continue
+        if outcome in ("UNSUPPORTED", "AUTHORITY_GAP"):
+            unresolved.append(condition)
+        elif outcome == "HUMAN_REVIEW_REQUIRED":
+            human_review.append(condition)
+    return tuple(unresolved), tuple(human_review)
+
+
+def run_assessment(
+    *,
+    target_contract: dict,
+    profile: dict,
+    registry: Mapping[str, target_resolution.TargetRegistration],
+    repository_root: Path,
+    run_root: Path,
+    clock: ClockProvider,
+    profile_provider: acquisition.ProfileProvider,
+    target_provider: acquisition.TargetProvider,
+    repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
+    platform_evidence_provider: acquisition.PlatformEvidenceProvider,
+    applicability_records: tuple[dict, ...] = (),
+) -> dict:
+    """Run the whole DEMO-1A transaction, target contract through sealed package (ENTRY-01).
+
+    `target_contract` and `registry` resolve target identity (TARGET-01/02); `profile` is checked
+    for consumability against `repository_root`'s own recorded history (D21-07/08); the four
+    provider seams and `applicability_records` feed the acquisition, collection and evaluation
+    seams unchanged. A refusal at either of the first two stages skips collection and evaluation
+    entirely -- `demo1a_control_collectors`/`demo1a_control_evaluators` are never called for a
+    refused run -- and is recorded in `known_limitations` instead of raised. `run_status` is always
+    derived from `control_results` through `run_status_of`, in both the refused and the resolved
+    path, so the run-status/per-state-counts coupling RESULT-03 requires holds by construction
+    rather than by two independent derivations agreeing.
+
+    Returns `{"package": dict, "seal": dict, "exit_code": int}`. Never raises for a governed
+    condition: `TargetResolutionRefusedError`, `ProfileConsumptionRefusedError` and
+    `PackageSealRefusedError` are the only three exceptions this function's own body ever catches,
+    each converted into a named exit code and a governed record.
+    """
+    hayes_commit = git_reader.resolve_head_commit(repository_root=repository_root)
+    started_at_utc = clock().get("instant_utc")
+
+    control_results: tuple[dict, ...] = ()
+    evidence_records: tuple[dict, ...] = ()
+    unresolved_conditions: tuple[dict, ...] = ()
+    human_review_conditions: tuple[dict, ...] = ()
+    known_limitations: list[dict] = list(_BASE_KNOWN_LIMITATIONS)
+    exit_code = EXIT_OK
+
+    try:
+        target_resolution.require_resolved_target(target_contract, registry=registry)
+        profile_consumption_gate.require_consumable_profile(
+            profile, repository_root=repository_root, reachable_from=hayes_commit
+        )
+    except target_resolution.TargetResolutionRefusedError as exc:
+        exit_code = EXIT_TARGET_REFUSED
+        known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
+    except profile_consumption_gate.ProfileConsumptionRefusedError as exc:
+        exit_code = EXIT_PROFILE_REFUSED
+        known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
+    else:
+        collected = collectors.assemble_control_evidence(
+            profile_provider=profile_provider,
+            target_provider=target_provider,
+            repository_evidence_provider=repository_evidence_provider,
+            platform_evidence_provider=platform_evidence_provider,
+        )
+        evidence_records = _evidence_records_of(collected["control_evidence"])
+        evaluated = evaluators.evaluate_every_control(
+            collected=collected["control_evidence"],
+            applicability_records=applicability_records,
+        )
+        control_results = tuple(evaluated["control_results"])
+        unresolved_conditions, human_review_conditions = _split_conditions(
+            control_results, evaluated["unresolved_conditions"]
+        )
+
+    per_state_counts = _per_state_counts_of(control_results)
+    run_status = evaluators.run_status_of(control_results)
+    finished_at_utc = clock().get("instant_utc")
+
+    input_digest = build_input_digest(
+        target_contract=target_contract, profile=profile, evidence_records=evidence_records
+    )
+    run_id = build_run_id(started_at_utc=started_at_utc, input_digest=input_digest)
+
+    package = {
+        "schema_version": "1.0.0",
+        "package_kind": "DEMO1A_ASSESSMENT_PACKAGE",
+        "run_manifest": _run_manifest_of(
+            run_id=run_id,
+            started_at_utc=started_at_utc,
+            finished_at_utc=finished_at_utc,
+            hayes_commit=hayes_commit,
+        ),
+        "target_binding": _target_binding_of(target_contract),
+        "authority_binding": _authority_binding_of(profile),
+        "evidence_records": list(evidence_records),
+        "control_results": list(control_results),
+        "per_state_counts": per_state_counts,
+        "run_status": run_status,
+        "unresolved_conditions": list(unresolved_conditions),
+        "human_review_conditions": list(human_review_conditions),
+        "known_limitations": known_limitations,
+    }
+
+    try:
+        seal = writer.seal_package(package, segments=("package.json",), root=run_root)
+    except writer.PackageSealRefusedError as exc:
+        exit_code = EXIT_SEAL_REFUSED
+        seal = {
+            "written": False,
+            "relative_path": None,
+            "package_sha256": None,
+            "byte_count": None,
+            "refusal": exc.code,
+            "refusal_detail": exc.detail,
+        }
+
+    return {"package": package, "seal": seal, "exit_code": exit_code}
+
+
+def build_fixture_providers(
+    *, repository_root: Path, registry_path: Path, platform_dir: Path | None = None
+) -> dict:
+    """The only place this module constructs a concrete Phase 24 provider.
+
+    `registry_path` names a JSON document `{"<repository_name>": {"repository_root": str,
+    "root_commit_sha": str, "identity_refname": str, "evidence_paths": [str, ...]}}` -- the
+    `-m` surface's own declaration of the fixture repositories `run_assessment`'s `registry`
+    argument resolves against, plus (beyond a bare `TargetRegistration`) the evidence paths its
+    repository-evidence seam needs.
+
+    Returns `{"registry": Mapping[str, TargetRegistration], "evidence_paths_by_repository":
+    Mapping[str, tuple[str, ...]], "platform_evidence_provider": PlatformEvidenceProvider}`.
+    `profile_provider`/`target_provider`/`repository_evidence_provider` are contract-specific --
+    `main` builds those once it has read the target contract naming which repository and commit to
+    bind, never here.
+    """
+    raw = json.loads(Path(registry_path).read_bytes().decode("utf-8"))
+    registry: dict[str, target_resolution.TargetRegistration] = {}
+    evidence_paths_by_repository: dict[str, tuple[str, ...]] = {}
+    for repository_name, entry in raw.items():
+        registry[repository_name] = target_resolution.TargetRegistration(
+            repository_root=Path(entry["repository_root"]),
+            root_commit_sha=entry["root_commit_sha"],
+            identity_refname=entry["identity_refname"],
+        )
+        evidence_paths_by_repository[repository_name] = tuple(entry.get("evidence_paths", ()))
+
+    platform_seam = platform_evidence_provider.PlatformEvidenceSource(
+        recorded_at_utc=default_clock()["instant_utc"], fixture_dir=platform_dir
+    )
+    return {
+        "registry": registry,
+        "evidence_paths_by_repository": evidence_paths_by_repository,
+        "platform_evidence_provider": platform_seam,
+    }
+
+
+def _applicability_records_for(profile: dict, *, ems_repository_root: Path) -> tuple[dict, ...]:
+    """`resolve_every_control` at the profile's own pinned EMS commit, filtered to the profiled
+    control ids -- never retyped (mirrors `tests/test_demo1a_control_results_end_to_end.py`'s own
+    composition). Total: a profile carrying no usable `ems_pin.ems_commit` yields `()` rather than
+    raising, so a malformed `--profile` document surfaces as a schema-invalid package, not a crash
+    here."""
+    ems_pin = profile.get("ems_pin") if isinstance(profile.get("ems_pin"), dict) else {}
+    ems_commit = ems_pin.get("ems_commit")
+    if not isinstance(ems_commit, str):
+        return ()
+    profiled_ids = {
+        control.get("control_id")
+        for control in profile.get("controls", [])
+        if isinstance(control, dict)
+    }
+    all_records = applicability_resolution.resolve_every_control(
+        ems_commit=ems_commit, ems_repository_root=ems_repository_root
+    )
+    return tuple(record for record in all_records if record.get("control_id") in profiled_ids)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Build the assessment package from `--target-contract`, `--profile` and `--registry`, and
+    seal it under `--run-root`. Reproduction is always
+    `./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint` (T-1-28)."""
+    parser = argparse.ArgumentParser(
+        description="Run the DEMO-1A assessment transaction end to end (ENTRY-01)."
+    )
+    parser.add_argument(
+        "--target-contract", required=True, help="Path to a target contract JSON document."
+    )
+    parser.add_argument(
+        "--profile", required=True, help="Path to a supported-control profile JSON document."
+    )
+    parser.add_argument(
+        "--registry", required=True, help="Path to a fixture target registry JSON document."
+    )
+    parser.add_argument(
+        "--repository-root",
+        default=None,
+        help="This project's own repository root (defaults to the repository containing this "
+        "module).",
+    )
+    parser.add_argument(
+        "--run-root", required=True, help="Directory the sealed package is written under."
+    )
+    parser.add_argument(
+        "--ems-repository-root",
+        default=None,
+        help="EMS repository root read for applicability resolution (defaults to the sibling "
+        "'ems' directory next to this project).",
+    )
+    args = parser.parse_args(argv)
+
+    repository_root = (
+        Path(args.repository_root) if args.repository_root is not None else REPOSITORY_ROOT
+    )
+    ems_repository_root = (
+        Path(args.ems_repository_root)
+        if args.ems_repository_root is not None
+        else repository_root.parent / "ems"
+    )
+    target_contract = json.loads(Path(args.target_contract).read_bytes().decode("utf-8"))
+    profile = json.loads(Path(args.profile).read_bytes().decode("utf-8"))
+    run_root = Path(args.run_root)
+
+    built = build_fixture_providers(
+        repository_root=repository_root, registry_path=Path(args.registry)
+    )
+    registry = built["registry"]
+    raw_repository_block = target_contract.get("repository")
+    repository_block = raw_repository_block if isinstance(raw_repository_block, dict) else {}
+    repository_name = repository_block.get("repository_name")
+    commit_sha = repository_block.get("commit_sha")
+    registration = registry.get(repository_name) if isinstance(repository_name, str) else None
+    evidence_paths = (
+        built["evidence_paths_by_repository"].get(repository_name, ())
+        if isinstance(repository_name, str)
+        else ()
+    )
+
+    def _profile_provider() -> dict:
+        return profile
+
+    def _target_provider() -> dict:
+        return {
+            "refusal": target_resolution.target_resolution_refusal(
+                target_contract, registry=registry
+            ),
+            "repository_name": repository_name,
+            "commit_sha": commit_sha,
+        }
+
+    repository_seam = repository_evidence_provider.RepositoryEvidenceSource(
+        repository_root=(
+            registration.repository_root if registration is not None else repository_root
+        ),
+        commit_sha=commit_sha if isinstance(commit_sha, str) else "",
+        repository_name=repository_name if isinstance(repository_name, str) else "",
+        acquisition_paths=evidence_paths,
+        recorded_at_utc=default_clock()["instant_utc"],
+    )
+
+    applicability_records = _applicability_records_for(
+        profile, ems_repository_root=ems_repository_root
+    )
+
+    result = run_assessment(
+        target_contract=target_contract,
+        profile=profile,
+        registry=registry,
+        repository_root=repository_root,
+        run_root=run_root,
+        clock=default_clock,
+        profile_provider=_profile_provider,
+        target_provider=_target_provider,
+        repository_evidence_provider=repository_seam,
+        platform_evidence_provider=built["platform_evidence_provider"],
+        applicability_records=applicability_records,
+    )
+
+    output = contracts.canonical_json_bytes(result["package"]).decode("utf-8")
+    print(output, end="")
+    seal = result.get("seal") or {}
+    if seal.get("refusal") is not None:
+        print(f"{seal['refusal']}: {seal.get('refusal_detail')}", file=sys.stderr)
+    return result["exit_code"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -26,7 +26,7 @@ DENY_BASH = [
     (r"ruff\s+check.*--fix", "ruff --fix is banned. Lint only the files this task edits."),
     (r"--basetemp", "Never pass your own --basetemp; pyproject.toml owns it."),
     (r"\.\./ems|standars[/\\]ems", "Never touch ../ems from a command."),
-    (r"gsd-tools.*\b(state|roadmap|requirements)\.|phase\.complete", "Tracking is written by hand in this project."),
+    (r"(?i:gsd[-_](?:tools|sdk|core)|get-shit-done|\bgsd)\b.*\b(state|roadmap|requirements|phase)\.|phase\.complete", "Tracking is written by hand in this project."),
 ]
 DENY_PATHS = [
     (r"\.git[/\\]logs", "Never edit .git/logs; it is tamper evidence."),

@@ -406,7 +406,9 @@ def test_no_phase_twenty_five_collector_file_carries_a_phase_fifteen_signature_t
 # evaluator runs; it would fire as soon as applicability resolution changes.
 
 
-def test_repository_missing_paths_do_not_reach_other_class_bundles(tmp_path: Path, monkeypatch) -> None:
+def test_repository_missing_paths_do_not_reach_other_class_bundles(
+    tmp_path: Path, monkeypatch
+) -> None:
     """CR-01: `missing_paths` reaches only EMS_REPOSITORY_EVIDENCE bundles.
 
     Observed RED against the unfixed collector, which carried the planted paths into all 21
@@ -426,8 +428,9 @@ def test_repository_missing_paths_do_not_reach_other_class_bundles(tmp_path: Pat
         for bundle in collectors.assemble_control_evidence(**seams)["control_evidence"]
     }
 
-    repository = [b for b in bundles.values() if b["evidence_source_class"] == "EMS_REPOSITORY_EVIDENCE"]
-    other = [b for b in bundles.values() if b["evidence_source_class"] != "EMS_REPOSITORY_EVIDENCE"]
+    repository_class = "EMS_REPOSITORY_EVIDENCE"
+    repository = [b for b in bundles.values() if b["evidence_source_class"] == repository_class]
+    other = [b for b in bundles.values() if b["evidence_source_class"] != repository_class]
     assert repository and other, "both populations must be non-empty for this test to discriminate"
 
     for bundle in repository:
@@ -446,4 +449,45 @@ def test_the_repository_evidence_class_token_agrees_with_the_acquisition_seam() 
     assert (
         collectors._REPOSITORY_EVIDENCE_CLASS
         in acquisition.ACQUIRED_EVIDENCE_SOURCE_CLASSES
+    )
+
+
+def test_no_phase_twenty_five_module_carries_a_bare_assert() -> None:
+    """WR-01's standing guard. An `assert` statement is stripped under an optimised interpreter,
+    so a load-bearing invariant written as one is not enforced at all -- the IN-06 doctrine
+    `demo1a_profile_ancestry._require_cardinality` already documents and follows. Both Phase 25
+    production modules must carry zero `ast.Assert` nodes, so neither can regress to an assert.
+
+    Observed RED against `demo1a_control_collectors.py`'s bare
+    `assert len(CONTROL_BINDINGS) == 21` -- 25-RED-OBSERVATIONS.md section 25-04 Task 3."""
+    for module_path in (
+        Path(collectors.__file__),
+        Path(collectors.__file__).with_name("demo1a_control_evaluators.py"),
+    ):
+        tree = ast.parse(module_path.read_text(encoding="utf-8"))
+        offenders = [
+            node.lineno for node in ast.walk(tree) if isinstance(node, ast.Assert)
+        ]
+        assert offenders == [], (module_path.name, offenders)
+
+
+def test_the_binding_cardinality_pin_rejects_a_short_and_a_long_table() -> None:
+    """WR-01's negative control. The pin is only a control if rejection actually fires, so drive
+    `_require_binding_cardinality` with a table one short and one long, mirroring the same proof
+    `test_demo1a_profile_ancestry.py` gives for `PathSetCardinalityError`."""
+    assert issubclass(collectors.ControlBindingCardinalityError, ValueError)
+
+    short = collectors.CONTROL_BINDINGS[:-1]
+    with pytest.raises(collectors.ControlBindingCardinalityError) as short_error:
+        collectors._require_binding_cardinality("SHORT", short, len(collectors.CONTROL_BINDINGS))
+    assert "20" in str(short_error.value) and "21" in str(short_error.value)
+
+    long = collectors.CONTROL_BINDINGS + (collectors.CONTROL_BINDINGS[0],)
+    with pytest.raises(collectors.ControlBindingCardinalityError) as long_error:
+        collectors._require_binding_cardinality("LONG", long, len(collectors.CONTROL_BINDINGS))
+    assert "22" in str(long_error.value) and "21" in str(long_error.value)
+
+    # And the real table passes the same call that rejects those two.
+    collectors._require_binding_cardinality(
+        "CONTROL_BINDINGS", collectors.CONTROL_BINDINGS, len(collectors.CONTROL_BINDINGS)
     )

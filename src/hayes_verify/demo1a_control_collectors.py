@@ -73,6 +73,10 @@ MODE: Final[str] = "FIXTURES_ONLY"
 # docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json.
 # `test_the_binding_table_equals_the_approved_profile` proves this equals the profile read through
 # the Phase 23 gate.
+# The approved profile's control count, pinned so the check below names a number rather than
+# repeating a literal at the call site.
+_APPROVED_PROFILE_CONTROL_COUNT: Final[int] = 21
+
 CONTROL_BINDINGS: Final[tuple[tuple[str, str, str], ...]] = (
     ("EMS-CTRL-009", "hayes.collector.ems_ctrl_009", "hayes.evaluator.ems_ctrl_009"),
     ("EMS-CTRL-010", "hayes.collector.ems_ctrl_010", "hayes.evaluator.ems_ctrl_010"),
@@ -96,7 +100,34 @@ CONTROL_BINDINGS: Final[tuple[tuple[str, str, str], ...]] = (
     ("EMS-CTRL-075", "hayes.collector.ems_ctrl_075", "hayes.evaluator.ems_ctrl_075"),
     ("EMS-CTRL-079", "hayes.collector.ems_ctrl_079", "hayes.evaluator.ems_ctrl_079"),
 )
-assert len(CONTROL_BINDINGS) == 21
+
+
+class ControlBindingCardinalityError(ValueError):
+    """The binding table's size does not match its pin: an import-time invariant that does not
+    hold, never a caller error."""
+
+
+def _require_binding_cardinality(
+    name: str, table: tuple[tuple[str, str, str], ...], expected: int
+) -> None:
+    """Raise `ControlBindingCardinalityError` unless `table` holds exactly `expected` entries.
+
+    WR-01: a raise rather than an `assert`, because an assert statement is stripped under an
+    optimised interpreter and this pin is load-bearing -- a short table would silently drop
+    controls from every run. Follows the IN-06 doctrine
+    `demo1a_profile_ancestry._require_cardinality` already sets, and is a function rather than an
+    inline `if` so the negative control can call it directly with a short and a long table.
+    Held against regression by `test_no_phase_twenty_five_module_carries_a_bare_assert`.
+    """
+    if len(table) != expected:
+        raise ControlBindingCardinalityError(
+            f"{name} holds {len(table)} controls, expected {expected}"
+        )
+
+
+_require_binding_cardinality(
+    "CONTROL_BINDINGS", CONTROL_BINDINGS, _APPROVED_PROFILE_CONTROL_COUNT
+)
 
 # Derived from CONTROL_BINDINGS by dict comprehension, never a second literal.
 _BINDING_BY_CONTROL: Final[dict[str, tuple[str, str, str]]] = {

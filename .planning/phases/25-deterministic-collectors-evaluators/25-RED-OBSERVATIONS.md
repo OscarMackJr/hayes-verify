@@ -304,3 +304,33 @@ After `(EVIDENCE_UNSUPPORTED, "_unsupported_evidence")` was inserted at the chai
 `tests/test_demo1a_control_evaluators.py` module read:
 
     25 passed in 3.58s
+
+## 25-03 Task 1 -- test_an_unresolved_applicability_stops_before_the_evaluator
+
+Date: 2026-09-22. Executor: gsd-executor for plan 25-03, HEAD `14a051c1762dd66d7a3a4ab024f99e4041ec9582` before the task.
+
+`_is_resolved_applicable` was temporarily neutralised to `return True` unconditionally (ignoring its
+`applicability` argument) -- D25-05's gate not yet existing -- while
+`test_an_unresolved_applicability_stops_before_the_evaluator`, driving an
+`APPLICABILITY_UNRESOLVED` record through `evaluate_control` with a call-counting stub installed
+over all 21 `evaluator_ems_ctrl_*` globals, was run against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_evaluators.py -k "test_an_unresolved_applicability_stops_before_the_evaluator"
+
+The runner's own summary line:
+
+    1 failed, 31 deselected in 0.37s
+
+The failing assertion, verbatim:
+
+    >       assert tally[0] == 0
+    E       assert 1 == 0
+
+After `_is_resolved_applicable` was restored to the real gate (well-formed, `applicability ==
+RESOLVER_APPLICABLE` and `code == RESOLVER_RESOLVED_APPLICABLE`), the full
+`tests/test_demo1a_control_evaluators.py` module read:
+
+    32 passed in 1.46s

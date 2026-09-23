@@ -184,3 +184,43 @@ after which `All checks passed!`. Neither file carries a carriage return. `git d
 pyproject.toml` exits 0. `./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint --help`
 exits 0. `git diff --quiet 0e49dc43a7dc79f74b7e582b3a3f1a99187c2c9d -- src/hayes_verify/cli.py
 src/hayes_verify/orchestration.py` exits 0.
+
+## 26-03 Task 3 -- RED at 20 before widening PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-03, HEAD `06dd636c9b` before the task.
+
+`src/hayes_verify/demo1a_profile_ancestry.py`'s `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`
+frozenset gained the two entry-point-plan paths
+(`src/hayes_verify/demo1a_run_entrypoint.py`, `tests/test_demo1a_run_entrypoint.py`) while its own
+`_require_cardinality(...)` call still read the literal `20`, then the module was imported once
+against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -c "from hayes_verify import demo1a_profile_ancestry"
+
+The raise, verbatim:
+
+    Traceback (most recent call last):
+      File "<string>", line 1, in <module>
+      File "C:\temp\standars\hayes-verify\src\hayes_verify\demo1a_profile_ancestry.py", line 227, in <module>
+        _require_cardinality(
+      File "C:\temp\standars\hayes-verify\src\hayes_verify\demo1a_profile_ancestry.py", line 124, in _require_cardinality
+        raise PathSetCardinalityError(f"{name} holds {len(paths)} paths, expected {expected}")
+    hayes_verify.demo1a_profile_ancestry.PathSetCardinalityError: PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS holds 22 paths, expected 20
+
+After the cardinality literal was bumped from `20` to `22` in `demo1a_profile_ancestry.py`, and
+`tests/test_demo1a_profile_ancestry.py`'s four `== 20` pins (the one the plan named plus the three
+26-02 discovered: `test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface`,
+`test_the_phase_24_declared_paths_carry_no_escaping_shape`, and both
+`test_the_path_set_cardinality_pins_survive_optimisation` and
+`test_the_cardinality_pin_fires_on_a_planted_short_set`'s own real-sets-tuple literal) were bumped
+to `== 22`, the same import command exits cleanly.
+
+An orchestrator-level stall interrupted this task after the RED observation above but before the
+GREEN re-verification, commit and SUMMARY: the watchdog killed the executor mid-run during a
+foreground `pytest` invocation over `tests/test_demo1a_profile_ancestry.py` (48 tests, historically
+~341s for plan 26-02, over half the 600s silence budget) together with
+`tests/test_demo1a_run_entrypoint.py`. The resuming executor re-ran the same battery with
+`run_in_background: true` and polled the redirected output file rather than the foreground process;
+its own summary line is recorded below.

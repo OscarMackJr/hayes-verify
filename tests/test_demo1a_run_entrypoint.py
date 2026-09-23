@@ -34,6 +34,7 @@ from test_demo1a_target_resolution import (
     _registration_for,
 )
 
+from hayes_verify import demo0_summary
 from hayes_verify import demo1a_applicability_resolution as resolution
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_platform_evidence_provider as platform_provider
@@ -411,3 +412,239 @@ def test_the_run_id_derivation_cites_a_recorded_developer_ruling() -> None:
     )
     assert decision_path.is_file()
     assert "## NOT YET RULED" not in decision_path.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------------------------
+# PACKAGE-03/ENTRY-02 (26-04): determinism, non-vacuity, the unsorted-order RED leg and replay
+# ---------------------------------------------------------------------------------------------
+#
+# 26-DECISION-RUN-ID.md (D26-05, "A -- Digest suffix, clock prefix") is binding on every test
+# below: `/run_manifest/run_id` carries a REAL clock-read prefix and varies between two runs
+# started in different clock seconds. No test here asserts two runs produce an equal `run_id` --
+# that assertion would be only conditionally true (flaky by construction) under this ruling. The
+# byte-identity proof always STRIPS the three D3 pointers via `packages_agree_except_volatile`,
+# never asserts `run_id` equality directly.
+
+
+def _fixture_set(fixture_root: Path) -> tuple[dict, dict, dict, dict, tuple[dict, ...]]:
+    """Build the fixture repository **once** under `fixture_root`, returning everything a run
+    needs: `(contract, registry, profile, seams, applicability_records)`.
+
+    Every test below that must drive the same fixtures more than once reuses one `_fixture_set`
+    call rather than building a second, separate throwaway repository -- measured (26-04 Task 1's
+    own RED observation): `_commit_files_in_throwaway`'s `commit-tree` embeds a real-clock
+    author/committer timestamp (`_allowlisted_git_env`/`ALLOWED_GIT_ENV_NAMES` sets no
+    `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`), so two independently built copies of the "same"
+    recipe produce two different, real, non-deterministic commit SHAs and so two genuinely
+    different `target_binding`s -- a fixture-building artifact, never a claim about
+    `run_assessment`'s own determinism.
+
+    `_init_throwaway` (`test_demo1a_profile_consumption_gate.py`) creates the fixture repository
+    with a bare, non-`parents` `mkdir()`, so `fixture_root` itself must already exist -- pytest's
+    own `tmp_path` does, but a subdirectory of it does not until created here."""
+    fixture_root.mkdir(parents=True, exist_ok=True)
+    registration, shas = _registration_for(fixture_root, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
+    profile = _approved_profile()
+    seams = _fixture_seams(fixture_root, contract=contract, registry=registry, profile=profile)
+    applicability_records = _applicability_records_for(profile)
+    return contract, registry, profile, seams, applicability_records
+
+
+def _drive_fixture_set(fixture_set: tuple, *, clock, run_root: Path) -> dict:
+    """Run `run_assessment` once over an already-built `_fixture_set`, at `run_root`, under
+    `clock`."""
+    contract, registry, profile, seams, applicability_records = fixture_set
+    return entrypoint.run_assessment(
+        target_contract=contract,
+        profile=profile,
+        registry=registry,
+        repository_root=REPO_ROOT,
+        run_root=run_root,
+        clock=clock,
+        applicability_records=applicability_records,
+        **seams,
+    )
+
+
+def _seal_and_seams(
+    fixture_root: Path, *, run_root: Path, instant: str
+) -> tuple[dict, dict, dict, tuple[dict, ...]]:
+    """Build one real fixture run, returning the sealed package alongside the registry, provider
+    seams and applicability records that produced it -- so a replay test reuses the exact same
+    seams (the same physical fixture repository) rather than rebuilding a second, divergent one."""
+    contract, registry, profile, seams, applicability_records = _fixture_set(fixture_root)
+    sealed = entrypoint.run_assessment(
+        target_contract=contract,
+        profile=profile,
+        registry=registry,
+        repository_root=REPO_ROOT,
+        run_root=run_root,
+        clock=FixedInstantClock(instant),
+        applicability_records=applicability_records,
+        **seams,
+    )["package"]
+    return sealed, registry, seams, applicability_records
+
+
+def test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers() -> None:
+    assert entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS == frozenset(
+        {
+            "/run_manifest/run_id",
+            "/run_manifest/started_at_utc",
+            "/run_manifest/finished_at_utc",
+        }
+    )
+    assert len(entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS) == 3
+
+
+def test_the_allowlist_is_non_vacuous_under_two_distinct_injected_instants(
+    tmp_path: Path,
+) -> None:
+    """The mechanism test (T-26-36): the same fixture set, driven twice through two fixed, distinct
+    injected instants one second apart, forces the allowlisted timestamps to genuinely differ. This
+    is what makes the non-vacuity claim true by construction rather than by luck -- see
+    `<the_non_vacuity_problem>` in 26-04-PLAN.md. All three legs live in one test so the claim
+    cannot be read off a passing comparison alone: (a) the stripped comparison agrees, (b) the
+    unstripped comparison genuinely disagrees, and (c) a named allowlisted pointer is the one that
+    differed."""
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    left = _drive_fixture_set(
+        fixture_set, clock=FixedInstantClock("2026-09-23T00:00:00Z"), run_root=tmp_path / "left"
+    )["package"]
+    right = _drive_fixture_set(
+        fixture_set, clock=FixedInstantClock("2026-09-23T00:00:05Z"), run_root=tmp_path / "right"
+    )["package"]
+
+    assert entrypoint.packages_agree_except_volatile(left, right) is True
+    assert contracts.canonical_json_bytes(left) != contracts.canonical_json_bytes(right)
+    assert left["run_manifest"]["started_at_utc"] != right["run_manifest"]["started_at_utc"]
+
+
+def test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist(
+    tmp_path: Path,
+) -> None:
+    """The acceptance test PACKAGE-03 literally asks for: two real invocations over the same
+    fixtures, under the production clock, canonical-JSON-byte-identical once the allowlist is
+    stripped. This test is **not** the non-vacuity proof --
+    `test_the_allowlist_is_non_vacuous_under_two_distinct_injected_instants` above is -- because two
+    back-to-back real runs may land inside the same whole-second clock tick and so may never
+    observe an allowlisted pointer differing."""
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    left = _drive_fixture_set(
+        fixture_set, clock=entrypoint.default_clock, run_root=tmp_path / "left"
+    )["package"]
+    right = _drive_fixture_set(
+        fixture_set, clock=entrypoint.default_clock, run_root=tmp_path / "right"
+    )["package"]
+
+    assert entrypoint.packages_agree_except_volatile(left, right) is True
+
+
+def test_the_determinism_check_fires_against_an_unsorted_emission() -> None:
+    """PACKAGE-03's required unsorted-order RED leg (T-26-39): the naive `json.dumps` of a
+    key-reversed copy differs from the original's naive form (dict order is preserved, never
+    sorted, without `sort_keys`), while `canonical_json_bytes` of the two agrees -- proving
+    `sort_keys=True` is load-bearing rather than incidental."""
+    left = {
+        "run_manifest": {"run_id": "RUN-1", "started_at_utc": "x", "finished_at_utc": "y"},
+        "control_results": [],
+        "package_kind": "DEMO1A_ASSESSMENT_PACKAGE",
+    }
+    right = dict(reversed(list(left.items())))
+    right["run_manifest"] = dict(reversed(list(left["run_manifest"].items())))
+
+    assert (
+        json.dumps(left, indent=2).encode("utf-8") != json.dumps(right, indent=2).encode("utf-8")
+    )
+    assert contracts.canonical_json_bytes(left) == contracts.canonical_json_bytes(right)
+
+
+def test_stripping_raises_when_an_allowlisted_pointer_does_not_resolve(tmp_path: Path) -> None:
+    """D3's negative control (T-26-38): deleting one allowlisted pointer from a valid package makes
+    `packages_agree_except_volatile` propagate `Demo0SummaryInvalidError` rather than returning a
+    verdict -- an unresolved pointer is a broken allowlist, never a silent disagreement."""
+    package = _drive_fixture_run(tmp_path)["package"]
+    broken = copy.deepcopy(package)
+    del broken["run_manifest"]["started_at_utc"]
+
+    with pytest.raises(demo0_summary.Demo0SummaryInvalidError):
+        entrypoint.packages_agree_except_volatile(package, broken)
+
+
+def test_replay_of_a_sealed_package_reproduces_it_under_the_byte_rule(tmp_path: Path) -> None:
+    """ENTRY-02: replaying a sealed package under a third run root and a third distinct injected
+    instant reproduces it under PACKAGE-03's byte rule."""
+    sealed, registry, seams, applicability_records = _seal_and_seams(
+        tmp_path / "fixtures", run_root=tmp_path / "sealed-run", instant=_FIXED_INSTANT
+    )
+
+    replayed = entrypoint.replay_sealed_package(
+        sealed,
+        run_root=tmp_path / "replay-run",
+        clock=FixedInstantClock("2026-09-23T00:00:10Z"),
+        registry=registry,
+        repository_root=REPO_ROOT,
+        applicability_records=applicability_records,
+        **seams,
+    )["package"]
+
+    assert entrypoint.packages_agree_except_volatile(sealed, replayed) is True
+
+
+def test_replay_re_executes_rather_than_re_reading_the_stored_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D26-03's own leg (T-26-40): replay reaches `evaluate_every_control` itself, rather than
+    merely re-reading the sealed package's stored `control_results`. A wrapper that records it was
+    called and then delegates proves the pipeline was actually re-run; a replay that merely re-read
+    stored results would never reach it."""
+    sealed, registry, seams, applicability_records = _seal_and_seams(
+        tmp_path / "fixtures", run_root=tmp_path / "sealed-run", instant=_FIXED_INSTANT
+    )
+
+    calls: list[bool] = []
+    real_evaluate = entrypoint.evaluators.evaluate_every_control
+
+    def _recording_evaluate(**kwargs: object) -> dict:
+        calls.append(True)
+        return real_evaluate(**kwargs)
+
+    monkeypatch.setattr(entrypoint.evaluators, "evaluate_every_control", _recording_evaluate)
+
+    entrypoint.replay_sealed_package(
+        sealed,
+        run_root=tmp_path / "replay-run",
+        clock=FixedInstantClock("2026-09-23T00:00:10Z"),
+        registry=registry,
+        repository_root=REPO_ROOT,
+        applicability_records=applicability_records,
+        **seams,
+    )
+
+    assert calls, "replay never reached evaluate_every_control -- it would have re-read instead"
+
+
+def test_replay_reproduces_the_input_digest_component_of_the_run_id(tmp_path: Path) -> None:
+    """A stricter addition D26-04 permits, never a substitute for PACKAGE-03's stripped comparison
+    above: the replayed package's `run_id` digest suffix (D26-05) reproduces the sealed one's, even
+    though the two runs' `started_at_utc` timestamps differ and so their full `run_id`s do not."""
+    sealed, registry, seams, applicability_records = _seal_and_seams(
+        tmp_path / "fixtures", run_root=tmp_path / "sealed-run", instant=_FIXED_INSTANT
+    )
+
+    replayed = entrypoint.replay_sealed_package(
+        sealed,
+        run_root=tmp_path / "replay-run",
+        clock=FixedInstantClock("2026-09-23T00:00:20Z"),
+        registry=registry,
+        repository_root=REPO_ROOT,
+        applicability_records=applicability_records,
+        **seams,
+    )["package"]
+
+    sealed_suffix = sealed["run_manifest"]["run_id"].split("-")[-1]
+    replayed_suffix = replayed["run_manifest"]["run_id"].split("-")[-1]
+    assert sealed_suffix == replayed_suffix
+    assert sealed["run_manifest"]["started_at_utc"] != replayed["run_manifest"]["started_at_utc"]

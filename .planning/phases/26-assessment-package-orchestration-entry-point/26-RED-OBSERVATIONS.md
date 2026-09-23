@@ -224,3 +224,56 @@ foreground `pytest` invocation over `tests/test_demo1a_profile_ancestry.py` (48 
 `tests/test_demo1a_run_entrypoint.py`. The resuming executor re-ran the same battery with
 `run_in_background: true` and polled the redirected output file rather than the foreground process;
 its own summary line is recorded below.
+
+## 26-04 Task 1 -- PACKAGE-03/ENTRY-02: determinism, non-vacuity, unsorted-order and replay, RED
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-04, HEAD `dcbd99bfee` before the task.
+
+`tests/test_demo1a_run_entrypoint.py` gained eight new tests (the volatile-pointer cardinality
+pin, the injected-clock non-vacuity mechanism test, the real-clock acceptance test, the
+unsorted-order RED leg, the unresolved-pointer negative control, and three replay tests), plus
+three new helper functions (`_fixture_set`, `_drive_fixture_set`, `_seal_and_seams`), before any of
+`PACKAGE_VOLATILE_FIELD_POINTERS`, `packages_agree_except_volatile` or `replay_sealed_package`
+existed in `src/hayes_verify/demo1a_run_entrypoint.py`.
+
+A first run surfaced a genuine bug in the new *test* helpers, not the production code: building
+two separate throwaway fixture repositories (one per run root) produced two different commit SHAs,
+because `_commit_files_in_throwaway`'s `commit-tree` embeds a real-clock author/committer
+timestamp and no helper in this tree pins `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`. The two
+"identical" fixture sets were therefore never actually identical, and
+`packages_agree_except_volatile` correctly reported a real (non-volatile) difference. The fix was
+to build the fixture repository **once** per test (`_fixture_set`) and drive it twice with
+different clocks/run roots (`_drive_fixture_set`), never to rebuild it a second time. This is
+recorded here as the RED-phase debugging step it was, not folded away.
+
+Command (after the fixture-reuse fix, still before any production code existed):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_run_entrypoint.py
+
+The runner's own summary line:
+
+    7 failed, 12 passed, 1 skipped in 74.70s (0:01:14)
+
+The `AttributeError`, verbatim (first missing symbol):
+
+    def test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers() -> None:
+        assert entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS == frozenset(
+    E   AttributeError: module 'hayes_verify.demo1a_run_entrypoint' has no attribute
+        'PACKAGE_VOLATILE_FIELD_POINTERS'
+
+The other six failures were the same `AttributeError` shape, naming
+`packages_agree_except_volatile` (three call sites) and `replay_sealed_package` (three call
+sites) -- both attributes did not yet exist. The eighth new test,
+`test_the_determinism_check_fires_against_an_unsorted_emission`, passed immediately: it exercises
+only `demo1a_contracts.canonical_json_bytes` and the standard library's own `json.dumps`, both
+already present, to prove `sort_keys=True` is load-bearing -- its own negative control (the naive
+`json.dumps` of a key-reversed copy differing) *is* the RED leg PACKAGE-03 asks for, proven inside
+one always-passing test rather than as a pytest failure, the same "short/long input, one passing
+test" shape `test_the_binding_cardinality_pin_rejects_a_short_and_a_long_table`
+(`tests/test_demo1a_control_collectors.py:474-487`) already establishes in this tree.
+
+RED is attributable entirely to the three missing symbols (plus the already-fixed test-helper
+fixture-reuse bug, corrected before this observation) -- no other collection or assertion failure
+is present. Plan 26-03's own twelve pre-existing tests in the same file (11 passed, 1 skipped) were
+unaffected.

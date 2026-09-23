@@ -27,6 +27,7 @@ from test_demo1a_control_collectors import (
 from test_demo1a_evidence_acquisition import _approved_profile
 from test_demo1a_reconciliation import _PHASE_FIFTEEN_TOKENS
 
+from hayes_verify import demo1a_applicability_resolution as resolution
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_control_collectors as collectors
 from hayes_verify import demo1a_control_evaluators as evaluators
@@ -174,7 +175,7 @@ def test_the_evaluators_do_not_import_the_contracts_module() -> None:
 def test_every_outcome_and_status_literal_is_a_member_of_the_contracts_vocabulary() -> None:
     """T-25-21A: a table of (constant, must-be-in, must-not-be-in) rows -- one row today
     (`STOP_OUTCOME`); plan 25-03 widens this same test to the run-status and resolved-outcome
-    constants it adds."""
+    constants it adds (T-25-42)."""
     rows: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
         (evaluators.STOP_OUTCOME, contracts.UNRESOLVED_OUTCOMES, contracts.RESOLVED_OUTCOMES),
     )
@@ -183,14 +184,25 @@ def test_every_outcome_and_status_literal_is_a_member_of_the_contracts_vocabular
         assert value in must_be_in
         assert value not in must_not_be_in
 
+    run_statuses = {
+        evaluators.NO_CONTROL_RESOLVED,
+        evaluators.ALL_SCOPED_CONTROLS_RESOLVED,
+        evaluators.SOME_SCOPED_CONTROLS_UNRESOLVED,
+    }
+    assert run_statuses == set(contracts.RUN_STATUSES)
+    assert set(evaluators.RESOLVED_OUTCOME_TOKENS) == set(contracts.RESOLVED_OUTCOMES)
+
 
 def test_the_stop_outcome_agrees_with_every_profiled_controls_declared_fallback() -> None:
     """T-25-25: for each of the 21 approved-profile controls and every member of
     `gate.AUTHORITY_ABSENT_REASONS`, `gate.outcome_when_authority_absent` equals `STOP_OUTCOME`;
     for every member of `gate.AUTHORITY_PRESENT_REASONS` it is `None`. Also asserts, with `ast`,
     that the set of non-docstring string constants in the module source that are members of
-    `contracts.CONTROL_OUTCOMES` equals `{STOP_OUTCOME}`. This is what earns the
-    `_ROUTING_ALLOWLIST` entry in `tests/test_demo1a_profile_boundaries.py`."""
+    `contracts.CONTROL_OUTCOMES` equals `{STOP_OUTCOME}` plus `RESOLVED_OUTCOME_TOKENS` (plan
+    25-03 widens the sanctioned set: `RESOLVED_OUTCOME_TOKENS` is D21-04's resolved-outcome
+    vocabulary spelled here rather than imported, OQ1, so `PASS`/`FAIL`/`NOT_APPLICABLE` are now
+    legitimate literals too, derived nowhere else). This is what earns the `_ROUTING_ALLOWLIST`
+    entry in `tests/test_demo1a_profile_boundaries.py`."""
     profile = _approved_profile()
     assert len(profile["controls"]) == 21
     for control in profile["controls"]:
@@ -211,7 +223,7 @@ def test_the_stop_outcome_agrees_with_every_profiled_controls_declared_fallback(
         and node.value in outcomes
         and id(node) not in docstrings
     }
-    assert literal_outcomes == {evaluators.STOP_OUTCOME}
+    assert literal_outcomes == {evaluators.STOP_OUTCOME} | set(evaluators.RESOLVED_OUTCOME_TOKENS)
 
 
 def _top_level_evaluator_function_names(path: Path) -> set[str]:
@@ -295,13 +307,25 @@ def test_an_all_clear_bundle_yields_the_undeclared_criterion_stop() -> None:
 
 
 def _all_evidence_fixtures() -> tuple[dict, ...]:
-    """Every fixture this module's own `_defective_`-prefixed evidence cases plus the all-clear
-    case produce, filtered to those that actually yield a `control_result` -- grows as later tasks
-    add cases."""
+    """Every fixture this module's own `_defective_`-prefixed evidence-*bundle* cases plus the
+    all-clear case produce -- grows as later tasks add cases.
+
+    Excludes `_defective_applicability_*` (plan 25-03, Task 1): those are a distinct namespace,
+    applicability *records*, not evidence bundles -- one is not even a mapping and one is a
+    sequence of two records, not a single fixture. Driving them through
+    `evaluate_control_evidence` as if they were bundles is exercised directly by
+    `test_no_governed_outcome_raises_uncaught` (proving totality, never raising); it is not this
+    helper's job, and one of them (a well-shaped `control_id` with no `collector_id`/`evaluator_id`)
+    would otherwise produce a schema-invalid `control_result` here, because it is not the bundle
+    shape this schema-validation sweep assumes."""
     fixtures: list[dict] = [_bundle()]
     namespace = globals()
     for name in sorted(namespace):
-        if name.startswith("_defective_") and callable(namespace[name]):
+        if (
+            name.startswith("_defective_")
+            and not name.startswith("_defective_applicability_")
+            and callable(namespace[name])
+        ):
             fixtures.append(namespace[name]())
     return tuple(fixtures)
 
@@ -510,16 +534,54 @@ def test_every_evidence_quality_check_is_load_bearing(monkeypatch: pytest.Monkey
         monkeypatch.undo()
 
 
-_PINNED_DEFECTIVE_CASE_COUNT: Final[int] = 12
+def _defective_applicability_record_not_a_mapping() -> object:
+    return ["not", "a", "mapping"]
+
+
+def _defective_applicability_code_absent() -> dict:
+    return {
+        "control_id": _CONTROL_ID,
+        "applicability": "APPLICABILITY_UNRESOLVED",
+        "code": None,
+        "applicability_rule_citations": [],
+    }
+
+
+def _defective_applicability_citations_malformed() -> dict:
+    return {
+        "control_id": _CONTROL_ID,
+        "applicability": "APPLICABILITY_UNRESOLVED",
+        "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "applicability_rule_citations": ({"ems_commit": "a" * 40},),
+    }
+
+
+def _defective_applicability_duplicate_control_id() -> tuple[dict, ...]:
+    """Not a single record like the three above: an applicability-record *sequence* holding two
+    records that carry the same `control_id`, driven only through `evaluate_every_control` -- the
+    only entry point that matches records to bundles and so the only one that can observe a
+    duplicate id."""
+    base = {
+        "control_id": _CONTROL_ID,
+        "applicability": "APPLICABILITY_UNRESOLVED",
+        "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "applicability_rule_citations": [],
+    }
+    return (dict(base), dict(base))
+
+
+_PINNED_DEFECTIVE_CASE_COUNT: Final[int] = 16
 
 
 def test_no_governed_outcome_raises_uncaught() -> None:
     """D25-06's named check: discovers every module-level `_defective_`-prefixed callable in this
     test module by name prefix, asserts the count equals a pinned literal so a deleted case is
-    noticed, drives each through `evaluate_control_evidence`, and asserts each returns a mapping
-    carrying the three declared keys and never raises. Also asserts that no `_defective_` name
-    appears in the evaluators module source and that no name in `CONTROL_BINDINGS` resolves to
-    one."""
+    noticed, drives each through `evaluate_control_evidence` and `evaluate_control` -- except the
+    duplicate-applicability-record case, which is driven through `evaluate_every_control` instead,
+    the only entry point that can observe a duplicate id (plan 25-03) -- and asserts each returns a
+    mapping never carrying anything but the declared keys, and never raises. Also asserts that no
+    `_defective_` name appears in the evaluators module source and that no name in
+    `CONTROL_BINDINGS` resolves to one."""
     namespace = globals()
     defective_names = sorted(
         name for name in namespace if name.startswith("_defective_") and callable(namespace[name])
@@ -532,6 +594,24 @@ def test_no_governed_outcome_raises_uncaught() -> None:
         assert isinstance(result, dict)
         assert set(result) == {"control_result", "unresolved_condition", "input_problem"}
 
+        if name == "_defective_applicability_duplicate_control_id":
+            run = evaluators.evaluate_every_control(
+                collected=(_bundle(),), applicability_records=fixture
+            )
+            assert isinstance(run, dict)
+            assert set(run) == {
+                "schema_version",
+                "module",
+                "control_results",
+                "unresolved_conditions",
+                "input_problems",
+                "run_status",
+            }
+        else:
+            driven = evaluators.evaluate_control(_bundle(), fixture)
+            assert isinstance(driven, dict)
+            assert set(driven) == {"control_result", "unresolved_condition", "input_problem"}
+
     evaluator_source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
     assert "_defective_" not in evaluator_source
 
@@ -542,10 +622,203 @@ def test_no_governed_outcome_raises_uncaught() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# Plan 25-03, Task 1 -- the D25-05 applicability gate, its call-counting proof, and the run entry
+# ---------------------------------------------------------------------------------------------
+
+
+def _install_evaluator_call_counter(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Installs a zero-argument-counting stub over every `evaluator_ems_ctrl_*` global of the
+    evaluators module, returning a one-element mutable list holding the running tally
+    (`tally[0]`). T-25-35/T-25-36's own proof mechanism: the gate's non-vacuity in both
+    directions."""
+    tally = [0]
+
+    def _counting_stub(_bundle: object) -> tuple[str, ...]:
+        tally[0] += 1
+        return ()
+
+    for name in dir(evaluators):
+        if name.startswith("evaluator_ems_ctrl_"):
+            monkeypatch.setattr(evaluators, name, _counting_stub)
+    return tally
+
+
+_UNRESOLVED_APPLICABILITY: Final[dict] = {
+    "control_id": _CONTROL_ID,
+    "applicability": "APPLICABILITY_UNRESOLVED",
+    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "applicability_rule_citations": [
+        {"ems_commit": "6" * 40, "path": "registry/archive_assessment_applicability_authority.json", "blob": "7" * 40}
+    ],
+}
+
+_RESOLVED_APPLICABLE_APPLICABILITY: Final[dict] = {
+    "control_id": _CONTROL_ID,
+    "applicability": "APPLICABLE",
+    "code": "RESOLVED_APPLICABLE",
+    "applicability_rule_citations": [],
+}
+
+_RESOLVED_NOT_APPLICABLE_APPLICABILITY: Final[dict] = {
+    "control_id": _CONTROL_ID,
+    "applicability": "NOT_APPLICABLE",
+    "code": "RESOLVED_NOT_APPLICABLE",
+    "applicability_rule_citations": [
+        {"ems_commit": "6" * 40, "path": "registry/archive_assessment_applicability_authority.json", "blob": "7" * 40}
+    ],
+}
+
+
+def test_an_unresolved_applicability_stops_before_the_evaluator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-25-35 (D25-05's invocation figure): a call-counting stub over all 21
+    `evaluator_ems_ctrl_*` globals records zero calls for an `APPLICABILITY_UNRESOLVED` record, and
+    the stop carries the resolver's own reason and citations. RED-observed in
+    `25-RED-OBSERVATIONS.md` at one call, before `_is_resolved_applicable` existed."""
+    tally = _install_evaluator_call_counter(monkeypatch)
+    result = evaluators.evaluate_control(_bundle(), _UNRESOLVED_APPLICABILITY)
+    assert tally[0] == 0
+    control_result = result["control_result"]
+    assert control_result["outcome"] == evaluators.STOP_OUTCOME
+    assert control_result["rationale"]["condition_codes"] == [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        evaluators.EVALUATOR_NOT_INVOKED,
+    ]
+    assert control_result["evidence_citations"] == []
+    assert (
+        control_result["applicability_rule_citations"]
+        == _UNRESOLVED_APPLICABILITY["applicability_rule_citations"]
+    )
+
+
+def test_a_resolved_applicable_control_invokes_its_evaluator_exactly_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-25-36: the non-vacuity of the counter at the unit level -- a `RESOLVED_APPLICABLE` record
+    calls the control's evaluator exactly once, and the result's own `applicability_rule_citations`
+    is empty (OQ3)."""
+    tally = _install_evaluator_call_counter(monkeypatch)
+    result = evaluators.evaluate_control(_bundle(), _RESOLVED_APPLICABLE_APPLICABILITY)
+    assert tally[0] == 1
+    assert result["control_result"]["applicability_rule_citations"] == []
+
+
+def test_applicability_rule_citations_are_carried_only_for_applicability_stops() -> None:
+    """T-25-37 (OQ3): the resolver's citations are carried only on the applicability-stop path,
+    and every evidence-quality fixture's result carries none."""
+    stop = evaluators.evaluate_control(_bundle(), _UNRESOLVED_APPLICABILITY)
+    assert (
+        stop["control_result"]["applicability_rule_citations"]
+        == _UNRESOLVED_APPLICABILITY["applicability_rule_citations"]
+    )
+    assert stop["control_result"]["applicability_rule_citations"] != []
+
+    for fixture in _all_evidence_fixtures():
+        result = evaluators.evaluate_control(fixture, _RESOLVED_APPLICABLE_APPLICABILITY)
+        if result["control_result"] is None:
+            continue
+        assert result["control_result"]["applicability_rule_citations"] == []
+
+
+def test_a_malformed_applicability_record_is_a_governed_stop() -> None:
+    """T-25-38: a non-mapping record, one with no `code`, one whose citations are malformed, and
+    an absent record each yield a governed stop and no evaluator call; the duplicate-id case,
+    driven only through `evaluate_every_control`, yields `APPLICABILITY_RECORD_MALFORMED` for the
+    control both records name."""
+    malformed_cases: tuple[object, ...] = (
+        _defective_applicability_record_not_a_mapping(),
+        _defective_applicability_code_absent(),
+        _defective_applicability_citations_malformed(),
+        None,
+    )
+    for applicability in malformed_cases:
+        result = evaluators.evaluate_control(_bundle(), applicability)
+        control_result = result["control_result"]
+        codes = control_result["rationale"]["condition_codes"]
+        assert evaluators.EVALUATOR_NOT_INVOKED in codes
+        assert control_result["applicability_rule_citations"] == []
+        assert control_result["evidence_citations"] == []
+
+    duplicate_records = _defective_applicability_duplicate_control_id()
+    run = evaluators.evaluate_every_control(
+        collected=(_bundle(),), applicability_records=duplicate_records
+    )
+    (control_result,) = run["control_results"]
+    assert (
+        evaluators.APPLICABILITY_RECORD_MALFORMED
+        in control_result["rationale"]["condition_codes"]
+    )
+    assert control_result["applicability_rule_citations"] == []
+
+
+def test_a_resolved_not_applicable_record_is_recorded_as_a_stop_not_an_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The planner choice, pinned: a resolved `NOT_APPLICABLE` record is a stop carrying that
+    resolver code, never a `NOT_APPLICABLE` outcome, and the evaluator is never invoked."""
+    tally = _install_evaluator_call_counter(monkeypatch)
+    result = evaluators.evaluate_control(_bundle(), _RESOLVED_NOT_APPLICABLE_APPLICABILITY)
+    assert tally[0] == 0
+    control_result = result["control_result"]
+    assert control_result["outcome"] == evaluators.STOP_OUTCOME
+    assert control_result["outcome"] != "NOT_APPLICABLE"
+    assert control_result["rationale"]["condition_codes"] == [
+        "NOT_APPLICABLE",
+        "RESOLVED_NOT_APPLICABLE",
+        evaluators.EVALUATOR_NOT_INVOKED,
+    ]
+
+
+def test_the_run_status_is_derived_from_resolved_outcomes() -> None:
+    """All three members of `contracts.RUN_STATUSES` are produced from hand-built result tuples,
+    and the returned value is always a member."""
+    all_stop_results = (
+        {"control_id": "EMS-CTRL-009", "outcome": "UNSUPPORTED"},
+        {"control_id": "EMS-CTRL-010", "outcome": "UNSUPPORTED"},
+    )
+    assert evaluators.run_status_of(all_stop_results) == evaluators.NO_CONTROL_RESOLVED
+    assert evaluators.run_status_of(all_stop_results) in contracts.RUN_STATUSES
+
+    mixed_results = (
+        {"control_id": "EMS-CTRL-009", "outcome": "UNSUPPORTED"},
+        {"control_id": "EMS-CTRL-010", "outcome": "PASS"},
+    )
+    assert (
+        evaluators.run_status_of(mixed_results) == evaluators.SOME_SCOPED_CONTROLS_UNRESOLVED
+    )
+    assert evaluators.run_status_of(mixed_results) in contracts.RUN_STATUSES
+
+    all_resolved_results = (
+        {"control_id": "EMS-CTRL-009", "outcome": "PASS"},
+        {"control_id": "EMS-CTRL-010", "outcome": "FAIL"},
+    )
+    assert (
+        evaluators.run_status_of(all_resolved_results) == evaluators.ALL_SCOPED_CONTROLS_RESOLVED
+    )
+    assert evaluators.run_status_of(all_resolved_results) in contracts.RUN_STATUSES
+
+    assert evaluators.run_status_of(("not-a-dict",)) == evaluators.NO_CONTROL_RESOLVED
+    assert evaluators.run_status_of(()) == evaluators.NO_CONTROL_RESOLVED
+    assert evaluators.run_status_of("not-a-sequence") == evaluators.NO_CONTROL_RESOLVED
+
+
+def test_the_applicability_tokens_match_the_resolvers_own_constants() -> None:
+    """T-25-39: the module's spelled tokens equal `demo1a_applicability_resolution`'s own
+    constants, as that module declares them. The resolver is imported by the test, never by the
+    module (D25-04)."""
+    assert evaluators.RESOLVER_APPLICABILITY_UNRESOLVED == resolution.APPLICABILITY_UNRESOLVED
+    assert evaluators.RESOLVER_APPLICABLE == resolution.APPLICABLE
+    assert evaluators.RESOLVER_RESOLVED_APPLICABLE == resolution.RESOLVED_APPLICABLE
+    assert evaluators.RESOLVER_RESOLVED_NOT_APPLICABLE == resolution.RESOLVED_NOT_APPLICABLE
+
+
+# ---------------------------------------------------------------------------------------------
 # Task 3 -- the capability-to-test table, the rationale proof, the plan's full-suite gates
 # ---------------------------------------------------------------------------------------------
 
-_PINNED_CAPABILITY_GATE_COUNT: Final[int] = 9
+_PINNED_CAPABILITY_GATE_COUNT: Final[int] = 16
 
 _NAMED_ENFORCING_CHECKS: Final[tuple[str, ...]] = (
     "test_no_governed_outcome_raises_uncaught",

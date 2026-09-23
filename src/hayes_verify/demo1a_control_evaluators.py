@@ -55,6 +55,46 @@ raised exception -- `evaluate_control_evidence` returns a mapping for every inpu
 `test_no_governed_outcome_raises_uncaught`, which drives every committed defective-fixture case
 through the public entry.
 
+**D25-05: the applicability gate.** `evaluate_control` reaches a control's own evaluator function
+only when its applicability record is well formed, its `applicability` is the resolver's own
+`APPLICABLE` token and its `code` is `RESOLVED_APPLICABLE`. Every other case -- unresolved,
+malformed, absent, or a resolved `NOT_APPLICABLE` -- is a governed applicability stop: outcome
+`STOP_OUTCOME`, empty `evidence_citations`, and condition codes naming the record's own
+`applicability`, its `code` (or the record's own problem code when it is malformed or absent) and
+`EVALUATOR_NOT_INVOKED`, deduplicated in order. Non-invocation is expressed by condition code, never
+by a field the frozen shape has no room for (D25-07). The gate's own non-vacuity -- zero calls on
+the unresolved path, one call on the resolved-applicable path -- is proven by a call-counting stub
+in `test_an_unresolved_applicability_stops_before_the_evaluator` and
+`test_a_resolved_applicable_control_invokes_its_evaluator_exactly_once`; the invocation RED is
+recorded in `25-RED-OBSERVATIONS.md` before the gate existed.
+
+**OQ3 (orchestrator decision, not a developer ruling): `applicability_rule_citations` is carried
+only on the applicability-stop path.** An evidence-quality result -- reached only when applicability
+resolved applicable -- always carries an empty `applicability_rule_citations`, because the field
+names a claim about applicability specifically. Both sides are asserted by
+`test_applicability_rule_citations_are_carried_only_for_applicability_stops`.
+
+**Planner choice, flagged rather than assumed:** a resolver record reporting a resolved
+`NOT_APPLICABLE` is recorded as a stop carrying that resolver code in its condition codes, not as a
+`NOT_APPLICABLE` outcome -- emitting a resolved outcome is a claim no D25 ruling makes, and the case
+is unreachable at this pin. Pinned by
+`test_a_resolved_not_applicable_record_is_recorded_as_a_stop_not_an_outcome`.
+
+**D25-04's import boundary holds even here.** The resolver's own tokens
+(`RESOLVER_APPLICABILITY_UNRESOLVED`, `RESOLVER_APPLICABLE`, `RESOLVER_RESOLVED_APPLICABLE`,
+`RESOLVER_RESOLVED_NOT_APPLICABLE`) are spelled once each as pinned local constants, never imported
+from `demo1a_applicability_resolution`;
+`test_the_applicability_tokens_match_the_resolvers_own_constants` pins them against that module's
+own constants from the test side.
+
+**D25-07: determinism.** `evaluate_every_control` emits `control_results` through the named
+module-level helper `_ordered_results`, looked up through `globals()` at call time so a rebinding is
+observed; two runs over the same inputs, and a run over the same inputs in reversed order, produce
+byte-identical `canonical_json_bytes`. The unsorted-order RED leg,
+`test_the_determinism_check_fires_on_an_unsorted_emission`, proves the ordering load-bearing by
+observing the reversed-order run diverge from the forward-order run once `_ordered_results` is
+monkeypatched to the identity.
+
 **`CAPABILITY_CONTROL_GATES`** pairs every declared capability of this module with the real
 top-level test that enforces it (CLAUDE.md's threat-model rule, made executable rather than
 asserted in prose), proven by `test_every_declared_capability_control_names_a_gate_that_exists`.
@@ -90,6 +130,40 @@ EVIDENCE_INSUFFICIENT: Final[str] = "EVIDENCE_INSUFFICIENT"
 EVALUATION_CRITERION_UNDECLARED: Final[str] = "EVALUATION_CRITERION_UNDECLARED"
 EVALUATOR_BINDING_ABSENT: Final[str] = "EVALUATOR_BINDING_ABSENT"
 EVIDENCE_BUNDLE_MALFORMED: Final[str] = "EVIDENCE_BUNDLE_MALFORMED"
+
+# D25-05's three further governed-stop codes: a control whose evaluator was never reached because
+# applicability did not resolve applicable, and the two shapes an applicability record itself can
+# fail in.
+EVALUATOR_NOT_INVOKED: Final[str] = "EVALUATOR_NOT_INVOKED"
+APPLICABILITY_RECORD_MALFORMED: Final[str] = "APPLICABILITY_RECORD_MALFORMED"
+APPLICABILITY_RECORD_ABSENT: Final[str] = "APPLICABILITY_RECORD_ABSENT"
+
+# D21-04's three run-status literals, spelled here rather than imported (OQ1): the module's own
+# pinned vocabulary, proven equal to `contracts.RUN_STATUSES` from the test side by
+# `test_every_outcome_and_status_literal_is_a_member_of_the_contracts_vocabulary`.
+NO_CONTROL_RESOLVED: Final[str] = "NO_CONTROL_RESOLVED"
+ALL_SCOPED_CONTROLS_RESOLVED: Final[str] = "ALL_SCOPED_CONTROLS_RESOLVED"
+SOME_SCOPED_CONTROLS_UNRESOLVED: Final[str] = "SOME_SCOPED_CONTROLS_UNRESOLVED"
+
+# D21-04's resolved-outcome vocabulary, spelled here rather than imported (OQ1): the same test
+# proves this set equal to `contracts.RESOLVED_OUTCOMES`.
+RESOLVED_OUTCOME_TOKENS: Final[tuple[str, ...]] = ("PASS", "FAIL", "NOT_APPLICABLE")
+
+# The resolver's own applicability tokens (D25-04: this module cannot import
+# `demo1a_applicability_resolution`), spelled once each and pinned against that module's own
+# constants by `test_the_applicability_tokens_match_the_resolvers_own_constants`. Only
+# `RESOLVER_APPLICABLE` and `RESOLVER_RESOLVED_APPLICABLE` are load-bearing in `_is_resolved_applicable`
+# below; the other two exist so a reader, and the pinning test, can name every token this module's
+# behaviour depends on the resolver never silently changing.
+RESOLVER_APPLICABILITY_UNRESOLVED: Final[str] = "APPLICABILITY_UNRESOLVED"
+RESOLVER_APPLICABLE: Final[str] = "APPLICABLE"
+RESOLVER_RESOLVED_APPLICABLE: Final[str] = "RESOLVED_APPLICABLE"
+RESOLVER_RESOLVED_NOT_APPLICABLE: Final[str] = "RESOLVED_NOT_APPLICABLE"
+
+# The three required keys of one applicability-rule citation (D21-02), spelled here rather than
+# read from the schema module -- this module's own import closure stays `{__future__, typing,
+# hayes_verify}` (OQ1).
+_APPLICABILITY_CITATION_KEYS: Final[frozenset[str]] = frozenset({"ems_commit", "path", "blob"})
 
 # OQ2: an evaluator-owned policy, not an EMS declaration -- no source artifact this milestone reads
 # declares a per-control evidence minimum. At 1 the insufficient condition would be unreachable and
@@ -141,6 +215,31 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     ),
     ("evaluate_control_evidence", "test_no_governed_outcome_raises_uncaught"),
     ("_summary_of", "test_the_summary_is_built_only_from_the_results_own_fields"),
+    (
+        "EVALUATOR_NOT_INVOKED",
+        "test_an_unresolved_applicability_stops_before_the_evaluator",
+    ),
+    (
+        "evaluate_control",
+        "test_a_resolved_applicable_control_invokes_its_evaluator_exactly_once",
+    ),
+    (
+        "_carried_citations",
+        "test_applicability_rule_citations_are_carried_only_for_applicability_stops",
+    ),
+    (
+        "_applicability_problem",
+        "test_a_malformed_applicability_record_is_a_governed_stop",
+    ),
+    (
+        "RESOLVER_RESOLVED_NOT_APPLICABLE",
+        "test_a_resolved_not_applicable_record_is_recorded_as_a_stop_not_an_outcome",
+    ),
+    ("run_status_of", "test_the_run_status_is_derived_from_resolved_outcomes"),
+    (
+        "RESOLVER_APPLICABLE",
+        "test_the_applicability_tokens_match_the_resolvers_own_constants",
+    ),
 )
 
 _EVALUATOR_ID_PREFIX: Final[str] = "hayes.evaluator."
@@ -434,20 +533,31 @@ def _summary_of(result: dict) -> str:
 
 
 def _control_result_of(
-    bundle: object, *, control_id: str, condition_codes: tuple[str, ...]
+    bundle: object,
+    *,
+    control_id: str,
+    condition_codes: tuple[str, ...],
+    evidence_citations: list[str] | None = None,
+    applicability_rule_citations: list[dict] | None = None,
 ) -> dict:
     """The frozen Phase 21 `control_result`, exactly the eight required keys (D25-07). `outcome`
-    is always `STOP_OUTCOME`; `evidence_citations` is the sorted unique ids of the usable records
-    considered; `applicability_rule_citations` is always `[]` on this path (OQ3, exercised in plan
-    25-03); `authority_gap_reason` is always `None`; `provenance` carries the bundle's own
-    `collector_id` and `evaluator_id`."""
-    usable = _usable_records(bundle)
-    usable_ids = (
-        record["evidence_record_id"]
-        for record in usable
-        if isinstance(record.get("evidence_record_id"), str)
-    )
-    evidence_citations = sorted(set(usable_ids))
+    is always `STOP_OUTCOME`; `authority_gap_reason` is always `None`; `provenance` carries the
+    bundle's own `collector_id` and `evaluator_id`.
+
+    `evidence_citations` defaults to the sorted unique ids of the usable records considered, and
+    `applicability_rule_citations` defaults to `[]` -- the evidence-quality path's own shape
+    (D25-01/06). Plan 25-03's applicability-stop path passes both explicitly: an empty
+    `evidence_citations` (an applicability stop never cites evidence) and the resolver's own
+    carried citations, so only that path ever populates `applicability_rule_citations` (OQ3)."""
+    if evidence_citations is None:
+        usable = _usable_records(bundle)
+        usable_ids = (
+            record["evidence_record_id"]
+            for record in usable
+            if isinstance(record.get("evidence_record_id"), str)
+        )
+        evidence_citations = sorted(set(usable_ids))
+    citations = applicability_rule_citations if applicability_rule_citations is not None else []
     collector_id = _bundle_get(bundle, "collector_id")
     evaluator_id = _bundle_get(bundle, "evaluator_id")
     result = {
@@ -459,7 +569,7 @@ def _control_result_of(
             "condition_codes": list(condition_codes),
         },
         "evidence_citations": evidence_citations,
-        "applicability_rule_citations": [],
+        "applicability_rule_citations": citations,
         "authority_gap_reason": None,
         "provenance": {
             "collector_id": collector_id if isinstance(collector_id, str) else None,
@@ -539,4 +649,267 @@ def evaluate_control_evidence(bundle: object) -> dict:
         "control_result": control_result,
         "unresolved_condition": unresolved_condition,
         "input_problem": None,
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# D25-05: the applicability gate and the whole-run entry point (plan 25-03)
+# ---------------------------------------------------------------------------------------------
+
+
+def _dedupe_in_order(items: list[object]) -> tuple[str, ...]:
+    """The `str` members of `items`, in first-seen order, each kept once. A non-`str` member is
+    silently dropped rather than raising -- total, like every builder in this module."""
+    seen: list[str] = []
+    for item in items:
+        if isinstance(item, str) and item not in seen:
+            seen.append(item)
+    return tuple(seen)
+
+
+def _applicability_problem(record: object) -> str | None:
+    """`None` for a well-formed applicability record; otherwise the problem code. Total: never
+    raises for any input shape.
+
+    `None` (no record at all) is `APPLICABILITY_RECORD_ABSENT`. Anything else that is not a
+    mapping, or is a mapping whose `applicability` or `code` is not a non-empty string, or whose
+    `applicability_rule_citations` is not a sequence of mappings each carrying exactly
+    `_APPLICABILITY_CITATION_KEYS`, is `APPLICABILITY_RECORD_MALFORMED`."""
+    if record is None:
+        return APPLICABILITY_RECORD_ABSENT
+    if not isinstance(record, dict):
+        return APPLICABILITY_RECORD_MALFORMED
+    applicability = record.get("applicability")
+    code = record.get("code")
+    if not isinstance(applicability, str) or applicability == "":
+        return APPLICABILITY_RECORD_MALFORMED
+    if not isinstance(code, str) or code == "":
+        return APPLICABILITY_RECORD_MALFORMED
+    citations = record.get("applicability_rule_citations")
+    if not isinstance(citations, (tuple, list)):
+        return APPLICABILITY_RECORD_MALFORMED
+    for citation in citations:
+        if not isinstance(citation, dict) or set(citation) != _APPLICABILITY_CITATION_KEYS:
+            return APPLICABILITY_RECORD_MALFORMED
+    return None
+
+
+def _carried_citations(record: object) -> list[dict]:
+    """The well-formed citations of a stop record, in the resolver's own order. Only the
+    applicability-stop path in `evaluate_control` ever calls this (OQ3): an evidence-quality
+    result's `applicability_rule_citations` is always `[]` (`_control_result_of`'s own default).
+    Total: called only after `_applicability_problem` has already found `None`, but still degrades
+    to `[]` for any other shape rather than raising."""
+    if not isinstance(record, dict):
+        return []
+    citations = record.get("applicability_rule_citations")
+    if not isinstance(citations, (tuple, list)):
+        return []
+    return [dict(citation) for citation in citations if isinstance(citation, dict)]
+
+
+def _is_resolved_applicable(applicability: object) -> bool:
+    """D25-05's gate condition: `True` exactly when `applicability` is well formed
+    (`_applicability_problem` is `None`) and names the resolver's own applicable token and
+    resolved-applicable code. Every other case -- unresolved, malformed, absent, or a resolved
+    `NOT_APPLICABLE` -- is `False`, and `evaluate_control` below routes it to an applicability
+    stop rather than the control's own evaluator. RED-observed in
+    `25-RED-OBSERVATIONS.md#25-03-task-1` before this predicate existed: a stub always returning
+    `True` let a call-counting evaluator stub record one call where zero was expected."""
+    if _applicability_problem(applicability) is not None:
+        return False
+    return (
+        applicability.get("applicability") == RESOLVER_APPLICABLE
+        and applicability.get("code") == RESOLVER_RESOLVED_APPLICABLE
+    )
+
+
+def _applicability_condition_of(
+    bundle: object, *, control_id: str, condition_codes: tuple[str, ...]
+) -> dict:
+    """The RESULT-04 entry for an applicability stop, `{control_id, condition_code, detail}`.
+    `condition_code` is the first condition code; `detail` names every condition code the stop
+    carries, deterministically, so a reader never needs the production module to reconstruct why
+    the evaluator was not invoked. Truncated deterministically to `_DETAIL_MAX_LENGTH`."""
+    code = condition_codes[0] if condition_codes else EVALUATOR_NOT_INVOKED
+    codes_text = ", ".join(condition_codes) if condition_codes else "no condition codes"
+    detail = f"{code}: applicability stop for {control_id}, condition codes [{codes_text}]"
+    return {
+        "control_id": control_id,
+        "condition_code": code,
+        "detail": detail[:_DETAIL_MAX_LENGTH],
+    }
+
+
+def _applicability_stop_of(
+    bundle: object, *, condition_codes: tuple[str, ...], citations: list[dict]
+) -> dict:
+    """The stop-shaped `{"control_result", "unresolved_condition", "input_problem"}` triple for a
+    bundle whose applicability condition codes are already decided. Total: a bundle that cannot
+    identify its own control (not a mapping, or whose `control_id` is not of the frozen shape)
+    yields `EVIDENCE_BUNDLE_MALFORMED` with both other members `None`, exactly as
+    `evaluate_control_evidence` does for the same shape. `evidence_citations` is always `[]`: an
+    applicability stop never cites evidence (D25-05)."""
+    if not isinstance(bundle, dict) or not _is_control_id_shaped(bundle.get("control_id")):
+        return {
+            "control_result": None,
+            "unresolved_condition": None,
+            "input_problem": EVIDENCE_BUNDLE_MALFORMED,
+        }
+    control_id = bundle["control_id"]
+    control_result = _control_result_of(
+        bundle,
+        control_id=control_id,
+        condition_codes=condition_codes,
+        evidence_citations=[],
+        applicability_rule_citations=citations,
+    )
+    unresolved_condition = _applicability_condition_of(
+        bundle, control_id=control_id, condition_codes=condition_codes
+    )
+    return {
+        "control_result": control_result,
+        "unresolved_condition": unresolved_condition,
+        "input_problem": None,
+    }
+
+
+def evaluate_control(bundle: object, applicability: object) -> dict:
+    """The public per-control entry (D25-05). Returns the same
+    `{"control_result": dict | None, "unresolved_condition": dict | None, "input_problem": str |
+    None}` shape as `evaluate_control_evidence`, and never raises for any input shape.
+
+    The per-control evaluator function is reached only when `_is_resolved_applicable(applicability)`
+    is `True` -- delegating to `evaluate_control_evidence(bundle)` exactly, so its result's
+    `applicability_rule_citations` is always `[]` (OQ3). Every other case is an applicability stop:
+    condition codes are the record's own `applicability` value, its `code`, and
+    `EVALUATOR_NOT_INVOKED`, deduplicated in order, with empty `evidence_citations` and the
+    resolver's own carried citations. A malformed or absent record contributes its own problem
+    code (`_applicability_problem`) in place of the resolver's `applicability`/`code` pair.
+    """
+    if not isinstance(bundle, dict) or not _is_control_id_shaped(bundle.get("control_id")):
+        return {
+            "control_result": None,
+            "unresolved_condition": None,
+            "input_problem": EVIDENCE_BUNDLE_MALFORMED,
+        }
+
+    if _is_resolved_applicable(applicability):
+        return evaluate_control_evidence(bundle)
+
+    problem = _applicability_problem(applicability)
+    if problem is None:
+        condition_codes = _dedupe_in_order(
+            [applicability.get("applicability"), applicability.get("code"), EVALUATOR_NOT_INVOKED]
+        )
+        citations = _carried_citations(applicability)
+    else:
+        condition_codes = _dedupe_in_order([problem, EVALUATOR_NOT_INVOKED])
+        citations = []
+
+    return _applicability_stop_of(bundle, condition_codes=condition_codes, citations=citations)
+
+
+def run_status_of(results: object) -> str:
+    """`NO_CONTROL_RESOLVED` when `results` is empty, is not a sequence, or holds no element whose
+    `outcome` is a member of `RESOLVED_OUTCOME_TOKENS`; the all-resolved token when every element's
+    is; the mixed token otherwise. Total over a malformed element -- a non-mapping element
+    contributes nothing to either count rather than raising. The vocabulary read is this module's
+    own pinned constant, never an import (OQ1)."""
+    if not isinstance(results, (tuple, list)):
+        return NO_CONTROL_RESOLVED
+    outcomes = [result.get("outcome") for result in results if isinstance(result, dict)]
+    if not outcomes:
+        return NO_CONTROL_RESOLVED
+    resolved_count = sum(1 for outcome in outcomes if outcome in RESOLVED_OUTCOME_TOKENS)
+    if resolved_count == 0:
+        return NO_CONTROL_RESOLVED
+    if resolved_count == len(outcomes):
+        return ALL_SCOPED_CONTROLS_RESOLVED
+    return SOME_SCOPED_CONTROLS_UNRESOLVED
+
+
+def _ordered_results(results: object) -> tuple[dict, ...]:
+    """`control_results`, ordered by `control_id` (T-25-41's own sorted-and-unique semantic rule).
+    Looked up through `globals()` at call time in `evaluate_every_control`, so a rebinding is
+    observed rather than frozen at import time -- D25-07's unsorted-order RED leg monkeypatches
+    this exact name to the identity. A non-sequence or a non-mapping element contributes nothing,
+    total like every builder here."""
+    if not isinstance(results, (tuple, list)):
+        return ()
+    valid = [result for result in results if isinstance(result, dict)]
+    return tuple(sorted(valid, key=lambda result: result.get("control_id") or ""))
+
+
+def evaluate_every_control(*, collected: object, applicability_records: object) -> dict:
+    """The whole-run entry (D25-05). Matches each of the collectors' bundles to its applicability
+    record by `control_id`, calls `evaluate_control` once per bundle, and returns `schema_version`,
+    `module`, `control_results` (ordered by `control_id` through `_ordered_results`),
+    `unresolved_conditions` (ordered by `control_id` then `condition_code`), `input_problems` and
+    `run_status`. Total: neither a malformed `collected` nor a malformed `applicability_records`
+    argument raises.
+
+    A `control_id` named by two or more applicability records is `APPLICABILITY_RECORD_MALFORMED`
+    for that control -- the ambiguity is a property of the *records*, not of `evaluate_control`'s
+    own per-record judgement, so it is decided here, before `evaluate_control` is ever called for
+    that bundle.
+    """
+    bundles = collected if isinstance(collected, (tuple, list)) else ()
+    records = applicability_records if isinstance(applicability_records, (tuple, list)) else ()
+
+    records_by_control: dict[str, object] = {}
+    duplicate_control_ids: set[str] = set()
+    for record in records:
+        control_id = record.get("control_id") if isinstance(record, dict) else None
+        if not isinstance(control_id, str) or control_id == "":
+            continue
+        if control_id in records_by_control:
+            duplicate_control_ids.add(control_id)
+        else:
+            records_by_control[control_id] = record
+
+    control_results: list[dict] = []
+    unresolved_conditions: list[dict] = []
+    input_problems: list[str] = []
+
+    for bundle in bundles:
+        control_id = _bundle_get(bundle, "control_id")
+        if isinstance(control_id, str) and control_id in duplicate_control_ids:
+            outcome = _applicability_stop_of(
+                bundle,
+                condition_codes=_dedupe_in_order(
+                    [APPLICABILITY_RECORD_MALFORMED, EVALUATOR_NOT_INVOKED]
+                ),
+                citations=[],
+            )
+        else:
+            applicability = (
+                records_by_control.get(control_id) if isinstance(control_id, str) else None
+            )
+            outcome = evaluate_control(bundle, applicability)
+
+        if outcome["control_result"] is not None:
+            control_results.append(outcome["control_result"])
+        if outcome["unresolved_condition"] is not None:
+            unresolved_conditions.append(outcome["unresolved_condition"])
+        if outcome["input_problem"] is not None:
+            input_problems.append(outcome["input_problem"])
+
+    ordered_results = globals()["_ordered_results"](tuple(control_results))
+    ordered_conditions = tuple(
+        sorted(
+            unresolved_conditions,
+            key=lambda condition: (
+                condition.get("control_id") or "",
+                condition.get("condition_code") or "",
+            ),
+        )
+    )
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "module": MODULE_NAME,
+        "control_results": ordered_results,
+        "unresolved_conditions": ordered_conditions,
+        "input_problems": tuple(input_problems),
+        "run_status": run_status_of(ordered_results),
     }

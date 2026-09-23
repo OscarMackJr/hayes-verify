@@ -30,6 +30,15 @@ derived from that empty tuple through `run_status_of` -- always `NO_CONTROL_RESO
 the refusal in `known_limitations` instead of letting the exception escape. `demo1a_control_
 collectors`/`demo1a_control_evaluators` are never reached for a refused run.
 
+**PACKAGE-03 (plan 26-04): determinism and non-vacuity.** `packages_agree_except_volatile` reuses
+`demo0_summary.strip_volatile_fields` by import, called with `PACKAGE_VOLATILE_FIELD_POINTERS`
+(D3's three RFC 6901 pointers) in place of its own `demo0`-shaped default -- the pointer walker
+(`_delete_json_pointer`) is never restated (T-26-42). This is a disclosed import-closure widening
+for this already-deliberately-impure module: `demo0_summary` transitively pulls in `argparse`,
+`os`, `sys` and the subprocess-capable `stream_git_object_provider` git reader. The collectors and
+evaluators are held away from this closure by the import denylists plan 26-05 widens (T-26-45);
+neither pure module imports this module or `demo0_summary`.
+
 Reproduction (never an unbound interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint --help
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -47,6 +56,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Protocol
 
+from hayes_verify import demo0_summary
 from hayes_verify import demo1a_applicability_resolution as applicability_resolution
 from hayes_verify import demo1a_assessment_package_writer as writer
 from hayes_verify import demo1a_contracts as contracts
@@ -85,6 +95,65 @@ _BASE_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
         ),
     },
 )
+
+
+class PackageVolatilePointerCardinalityError(ValueError):
+    """`PACKAGE_VOLATILE_FIELD_POINTERS` not holding exactly D3's pinned three members: an
+    import-time invariant that does not hold, never a caller error (IN-06)."""
+
+
+def _require_pointer_cardinality(name: str, pointers: frozenset[str], expected: int) -> None:
+    """Raise `PackageVolatilePointerCardinalityError` unless `pointers` holds exactly `expected`
+    members.
+
+    A raise, never an `assert` (IN-06): an assert statement is stripped under an optimised
+    interpreter, and D3's three-pointer pin is load-bearing for PACKAGE-03's non-vacuity claim --
+    a silently short or long allowlist would either hide a volatile field behind the byte
+    comparison or widen what the comparison is permitted to ignore.
+    """
+    if len(pointers) != expected:
+        raise PackageVolatilePointerCardinalityError(
+            f"{name} holds {len(pointers)} pointers, expected {expected}"
+        )
+
+
+# D3 (Phase 21, locked): the volatile allowlist is exactly these three RFC 6901 pointers, stripped
+# with raise-on-unresolved via `demo0_summary.strip_volatile_fields` below. Under D26-05 option A
+# ("Digest suffix, clock prefix"), `/run_manifest/run_id` carries a real clock-read prefix and DOES
+# vary between two runs started in different clock seconds, so this allowlist entry stays
+# genuinely non-vacuous rather than a decorative one that never differs in practice.
+PACKAGE_VOLATILE_FIELD_POINTERS: Final[frozenset[str]] = frozenset(
+    {
+        "/run_manifest/run_id",
+        "/run_manifest/started_at_utc",
+        "/run_manifest/finished_at_utc",
+    }
+)
+_require_pointer_cardinality(
+    "PACKAGE_VOLATILE_FIELD_POINTERS", PACKAGE_VOLATILE_FIELD_POINTERS, 3
+)
+
+
+def packages_agree_except_volatile(left: dict, right: dict) -> bool:
+    """PACKAGE-03's byte rule: `left` and `right` agree once D3's three volatile pointers are
+    stripped from each, compared as canonical JSON bytes (D7).
+
+    Reuses `demo0_summary.strip_volatile_fields` by import, called with
+    `PACKAGE_VOLATILE_FIELD_POINTERS` in place of its own `demo0`-shaped default -- the pointer
+    walker (`_delete_json_pointer`) is never restated here (T-26-42). `Demo0SummaryInvalidError`,
+    raised when a pointer does not resolve, is never caught and never turned into `False`: an
+    allowlist entry that stops resolving is a broken allowlist, not a disagreement between two
+    packages (D3's raise-on-unresolved, T-26-38).
+    """
+    stripped_left = demo0_summary.strip_volatile_fields(
+        left, pointers=PACKAGE_VOLATILE_FIELD_POINTERS
+    )
+    stripped_right = demo0_summary.strip_volatile_fields(
+        right, pointers=PACKAGE_VOLATILE_FIELD_POINTERS
+    )
+    return contracts.canonical_json_bytes(stripped_left) == contracts.canonical_json_bytes(
+        stripped_right
+    )
 
 
 class ClockProvider(Protocol):

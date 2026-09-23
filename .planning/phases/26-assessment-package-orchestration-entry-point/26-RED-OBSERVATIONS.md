@@ -277,3 +277,35 @@ RED is attributable entirely to the three missing symbols (plus the already-fixe
 fixture-reuse bug, corrected before this observation) -- no other collection or assertion failure
 is present. Plan 26-03's own twelve pre-existing tests in the same file (11 passed, 1 skipped) were
 unaffected.
+
+## 26-04 Task 2 -- GREEN: the pinned allowlist and the stripped comparison
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-04, HEAD `ff01225` before the task.
+
+`src/hayes_verify/demo1a_run_entrypoint.py` gained `PackageVolatilePointerCardinalityError`,
+`_require_pointer_cardinality`, `PACKAGE_VOLATILE_FIELD_POINTERS` (the three D3 pointers, raise-
+on-cardinality-drift) and `packages_agree_except_volatile` (reusing `demo0_summary.
+strip_volatile_fields` by import), plus a module-docstring paragraph disclosing the import-closure
+cost. `replay_sealed_package` and the `_run_pipeline` extraction are Task 3's own addition and are
+deliberately not yet present at this commit.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_run_entrypoint.py -k "volatile or non_vacuous or unsorted or allowlist or agree"
+
+The runner's own summary line:
+
+    5 passed, 15 deselected in 22.72s
+
+All five PACKAGE-03 tests from Task 1 passed on the first real run after the allowlist and
+comparison were written -- no debugging iteration was needed for this narrower slice (the earlier
+fixture-reuse bug was a test-helper defect, already fixed and recorded in Task 1's own section
+above, not a production-code RED/GREEN cycle).
+
+`./.venv/Scripts/python.exe -c "from hayes_verify import demo1a_run_entrypoint as e;
+print(len(e.PACKAGE_VOLATILE_FIELD_POINTERS))"` prints `3`.
+`grep -v "^#" src/hayes_verify/demo1a_run_entrypoint.py | grep -c "def _delete_json_pointer"` reads
+`0` -- the pointer walker is reused, not restated. `./.venv/Scripts/python.exe -m ruff check
+src/hayes_verify/demo1a_run_entrypoint.py` reads `All checks passed!`. The module's raw bytes carry
+no `\r`.

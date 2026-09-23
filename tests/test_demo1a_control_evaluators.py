@@ -1035,3 +1035,38 @@ def test_no_phase_twenty_five_evaluator_file_carries_a_phase_fifteen_signature_t
         assert token not in evaluator_source, (token, "the evaluators module's source")
         offending_keys = sorted(key for key in keys if token in key)
         assert offending_keys == [], (token, offending_keys)
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 25-04 (gap closure) -- EVALUATE-03's evidence-record-ID clause
+# ---------------------------------------------------------------------------------------------
+#
+# EVALUATE-03 requires every per-control result to carry machine-readable rationale citing "the
+# evidence record IDs and eligibility conditions behind it". The eligibility-conditions half was
+# already proven by the eighteen `condition_codes` assertions above. The evidence-record-ID half
+# was not: every `evidence_citations` assertion in this module read `== []`, and the composed
+# DEMO-1A run reaches none of them because all 21 controls stop at applicability before an
+# evaluator is invoked (D25-05), so each of those results carries empty citations by construction.
+#
+# The frozen schema cannot stand in for the missing test either. Its RESULT-02 rule
+# (`evidence_citations: {"minItems": 1}`) fires only under `if outcome in ["PASS", "FAIL"]`,
+# and Phase 25 emits neither outcome by planner decision, so that constraint is structurally
+# unreachable here.
+#
+# `_build_control_result` derives citations as `sorted(set(usable_ids))` over the usable records
+# it considered. This drives that derivation through the public entry with a bundle whose two
+# usable records disagree, and pins the citations to those records' own ids.
+
+
+def test_an_evidence_quality_result_cites_the_record_ids_it_considered() -> None:
+    """EVALUATE-03: an evidence-quality stop cites, by id, every usable record behind it.
+
+    Observed RED against a neutralised `_build_control_result` (citations forced to `[]`)
+    before being trusted -- 25-RED-OBSERVATIONS.md § 25-04 Task 1."""
+    result = evaluators.evaluate_control_evidence(_defective_evidence_conflicting())
+    control_result = result["control_result"]
+
+    assert control_result["rationale"]["condition_codes"] == [evaluators.EVIDENCE_CONFLICTING]
+    assert control_result["evidence_citations"] == ["EV-0001", "EV-0002"]
+    # OQ3's other half: an evidence-quality result carries no applicability citations.
+    assert control_result["applicability_rule_citations"] == []

@@ -310,6 +310,15 @@ def test_the_tree_walk_agrees_with_git_ls_tree_at_the_origin_commit() -> None:
     assert walk_blobs(ORIGIN_MAIN_COMMIT, repository_root=_HAYES_ROOT) == expected
 
 
+def test_read_commit_reports_the_committer_epoch() -> None:
+    """T-26-112 (plan 26-11): `read_commit` parses the committer instant out of the commit object
+    it already reads, cross-checked against a read-only `git log -1 --format=%ct` run from test
+    code rather than through the reader under test."""
+    expected = int(_git_bytes(["log", "-1", "--format=%ct", ORIGIN_MAIN_COMMIT]).strip())
+    commit = read_commit(ORIGIN_MAIN_COMMIT, repository_root=_HAYES_ROOT)
+    assert commit["committer_epoch"] == expected
+
+
 def test_is_ancestor_distinguishes_true_false_and_error(monkeypatch) -> None:
     assert is_ancestor(MERGE_BASE_COMMIT, ORIGIN_MAIN_COMMIT, repository_root=_HAYES_ROOT) is True
     assert is_ancestor(ORIGIN_MAIN_COMMIT, MERGE_BASE_COMMIT, repository_root=_HAYES_ROOT) is False

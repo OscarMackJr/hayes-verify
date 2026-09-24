@@ -1252,3 +1252,54 @@ exits 0. The linter reported `All checks passed!` for both edited Python files.
 A first attempt at this run never started: the shell died at startup with an `add_item` fatal
 error before the runner launched. It was retried unchanged, and the counts above come from the
 retry.
+
+## 26-11 Task 1 -- CR-05 on the production surface, and WR-11, RED
+
+Four tests were written or rewritten. None of them injects a clock or an evidence timestamp into
+`main`.
+
+- `test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist` keeps its name. Its body
+  is rewritten to build one fixture repository and the four input files once, and then to call
+  `entrypoint.main` twice into `run_a` and `run_b`, 1.1 s apart, capturing stdout with
+  `capsysbinary`. It asserts that the two sealed packages agree under the three-pointer rule, that
+  `started_at_utc` differs, that the two `run_id` digest suffixes are equal (D26-05), and that every
+  evidence record in `run_b` carries the contracted commit's committer instant. That instant is
+  measured test-side with a read-only `git log -1 --format=%ct` under `_test_git_env()`.
+- `test_no_evidence_timestamp_is_read_from_the_run_clock` is new. It is an `ast` gate: no call
+  names `default_clock`, and exactly one `clock=default_clock` keyword exists.
+- `test_an_unresolvable_evidence_instant_never_yields_a_plausible_timestamp` is new.
+- `test_the_phase_twenty_six_pin_revision_discriminates_a_path_this_phase_changed` is new (WR-11).
+- `tests/test_demo1a_git_reader.py` gains `test_read_commit_reports_the_committer_epoch`.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_git_reader.py
+
+    4 failed, 69 passed, 1 skipped in 163.88s (0:02:43)
+
+Per file: the entry-point file collected 38 (35 before this plan, plus 3 new), with 34 passed,
+3 failed and 1 skipped (the existing root-commit skip). The git-reader file collected 36 (35 before,
+plus 1 new), with 35 passed and 1 failed. The failing set is exactly the four named tests:
+
+- The acceptance test failed on its `agree` assertion, with the two differing evidence instants in
+  its message:
+
+      E       AssertionError: run a evidence recorded_at_utc ['2026-09-24T16:57:42Z']; run b evidence recorded_at_utc ['2026-09-24T16:57:49Z']
+      E       assert False is True
+
+  The two evidence instants are 7 s apart. That is a real-clock read in a field outside D3's three
+  pointers, which is CR-05 on the shipped surface. (Executor inference, not measured: the 7 s is
+  run `a`'s own duration plus the 1.1 s sleep.)
+- The AST gate: `AssertionError: default_clock is called at lines [708, 799]`. These are the
+  platform seam in `build_fixture_providers` and the repository seam in `main`.
+- The unresolvable-instant test: `AttributeError: module 'hayes_verify.demo1a_run_entrypoint' has
+  no attribute 'fixture_evidence_recorded_at_utc'`.
+- The committer-epoch test: `KeyError: 'committer_epoch'`.
+
+**WR-11 non-vacuity observation.**
+`test_the_phase_twenty_six_pin_revision_discriminates_a_path_this_phase_changed` passed.
+`_git_diff_quiet(PHASE_TWENTY_SIX_PIN_REVISION, ("src/hayes_verify/demo1a_profile_ancestry.py",))`
+returned non-zero, so the same helper and the same pin revision that
+`test_the_entry_point_surface_leaves_cli_and_orchestration_byte_unchanged` relies on are proven
+able to report a difference. A read-only `merge-base --is-ancestor` of the pin against `HEAD`,
+issued from test code under `_test_git_env()`, returned 0. The test has no skip branch.
+
+`test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers` passed, and is unchanged.

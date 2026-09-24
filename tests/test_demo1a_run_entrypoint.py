@@ -21,6 +21,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -518,24 +520,156 @@ def test_the_allowlist_is_non_vacuous_under_two_distinct_injected_instants(
     assert left["run_manifest"]["started_at_utc"] != right["run_manifest"]["started_at_utc"]
 
 
+def _committer_instant_of(repository_root: Path, commit_sha: str) -> str:
+    """The contracted commit's committer instant, measured test-side and independently of
+    `demo1a_git_reader`: a read-only `git log -1 --format=%ct` under `_test_git_env()`, formatted
+    to the frozen `utc_timestamp` shape in UTC."""
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(repository_root),
+            "log",
+            "-1",
+            "--format=%ct",
+            commit_sha,
+        ],
+        check=True,
+        capture_output=True,
+        cwd=repository_root,
+        env=_test_git_env(),
+        text=True,
+    )
+    epoch = int(completed.stdout.strip())
+    return datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist(
+    tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    """The acceptance test PACKAGE-03 literally asks for, over the surface the phase ships (CR-05,
+    plan 26-11): the module-execution surface's `main`, called twice over one set of unchanged
+    fixtures, with the production clock and **no** injected clock and **no** injected evidence
+    timestamp. Nothing here reaches `run_assessment` directly or pins `recorded_at_utc`.
+
+    The two runs start at least 1.1 s apart, so the run clock genuinely differs between them and
+    the allowlist is exercised rather than vacuous: `started_at_utc` must differ. Once D3's three
+    pointers are stripped, the two sealed packages must agree byte for byte.
+
+    D26-05 (`26-DECISION-RUN-ID.md`, option A, "Digest suffix, clock prefix"): the `run_id` clock
+    prefix varies, and its digest suffix is taken from the run's inputs, so over unchanged
+    fixtures the suffix must be equal. Every evidence record carries the contracted commit's
+    committer instant, measured here independently with a read-only git read."""
+    paths = _write_main_inputs(tmp_path, repository_name=FIXTURE_REPOSITORY_NAME)
+    del paths["--run-root"]
+    run_a = tmp_path / "run_a"
+    run_b = tmp_path / "run_b"
+
+    exit_a = entrypoint.main([*_argv_of(paths), "--run-root", str(run_a)])
+    capsysbinary.readouterr()
+    time.sleep(1.1)
+    exit_b = entrypoint.main([*_argv_of(paths), "--run-root", str(run_b)])
+    capsysbinary.readouterr()
+
+    assert exit_a == entrypoint.EXIT_OK
+    assert exit_b == entrypoint.EXIT_OK
+    left = json.loads((run_a / "package.json").read_bytes().decode("utf-8"))
+    right = json.loads((run_b / "package.json").read_bytes().decode("utf-8"))
+
+    left_instants = sorted({record["recorded_at_utc"] for record in left["evidence_records"]})
+    right_instants = sorted({record["recorded_at_utc"] for record in right["evidence_records"]})
+    assert entrypoint.packages_agree_except_volatile(left, right) is True, (
+        f"run a evidence recorded_at_utc {left_instants}; "
+        f"run b evidence recorded_at_utc {right_instants}"
+    )
+    assert left["run_manifest"]["started_at_utc"] != right["run_manifest"]["started_at_utc"]
+    assert (
+        left["run_manifest"]["run_id"].split("-")[2]
+        == right["run_manifest"]["run_id"].split("-")[2]
+    )
+
+    contract = json.loads(paths["--target-contract"].read_bytes().decode("utf-8"))
+    registry_document = json.loads(paths["--registry"].read_bytes().decode("utf-8"))
+    fixture_root = Path(registry_document[FIXTURE_REPOSITORY_NAME]["repository_root"])
+    expected_instant = _committer_instant_of(fixture_root, contract["repository"]["commit_sha"])
+    assert right["evidence_records"], "the run produced no evidence records to check"
+    for record in right["evidence_records"]:
+        assert record["recorded_at_utc"] == expected_instant, (
+            record["evidence_record_id"],
+            record["recorded_at_utc"],
+            expected_instant,
+        )
+
+
+def test_no_evidence_timestamp_is_read_from_the_run_clock() -> None:
+    """CR-05's structural gate (T-26-108): the entry point never calls `default_clock` itself.
+    The run clock is referenced exactly once, uncalled, as `clock=default_clock` -- the clock that
+    drives D3's three pointers and nothing else."""
+    tree = ast.parse(ENTRY_POINT_SOURCE.read_text(encoding="utf-8"))
+    calls = [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "default_clock")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "default_clock")
+        )
+    ]
+    assert calls == [], f"default_clock is called at lines {calls}"
+    clock_keywords = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.keyword)
+        and node.arg == "clock"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "default_clock"
+    ]
+    assert len(clock_keywords) == 1, [node.lineno for node in clock_keywords]
+
+
+def test_an_unresolvable_evidence_instant_never_yields_a_plausible_timestamp(
     tmp_path: Path,
 ) -> None:
-    """The acceptance test PACKAGE-03 literally asks for: two real invocations over the same
-    fixtures, under the production clock, canonical-JSON-byte-identical once the allowlist is
-    stripped. This test is **not** the non-vacuity proof --
-    `test_the_allowlist_is_non_vacuous_under_two_distinct_injected_instants` above is -- because two
-    back-to-back real runs may land inside the same whole-second clock tick and so may never
-    observe an allowlisted pointer differing."""
-    fixture_set = _fixture_set(tmp_path / "fixtures")
-    left = _drive_fixture_set(
-        fixture_set, clock=entrypoint.default_clock, run_root=tmp_path / "left"
-    )["package"]
-    right = _drive_fixture_set(
-        fixture_set, clock=entrypoint.default_clock, run_root=tmp_path / "right"
-    )["package"]
+    """T-26-111: an unreadable contracted commit yields `None`, never a fabricated instant, and the
+    sentinel `main` substitutes for it can never pass the frozen `utc_timestamp` pattern, so a
+    record carrying it can never be schema-valid."""
+    assert (
+        entrypoint.fixture_evidence_recorded_at_utc(repository_root=tmp_path, commit_sha="0" * 40)
+        is None
+    )
+    defs = json.loads(
+        (REPO_ROOT / "schemas" / "demo1a_contract_defs.schema.json").read_bytes().decode("utf-8")
+    )
+    pattern = defs["$defs"]["utc_timestamp"]["pattern"]
+    assert re.fullmatch(pattern, "2026-09-24T00:00:00Z"), pattern
+    assert re.fullmatch(pattern, entrypoint.UNRESOLVED_EVIDENCE_INSTANT) is None
 
-    assert entrypoint.packages_agree_except_volatile(left, right) is True
+
+def test_the_phase_twenty_six_pin_revision_discriminates_a_path_this_phase_changed() -> None:
+    """WR-11 (T-26-114): the byte-unchanged pin's own revision, through the same helper, reports a
+    difference for a path Phase 26 modified -- so `_git_diff_quiet(PHASE_TWENTY_SIX_PIN_REVISION,
+    ...)` is proven able to fail, and the pin is non-vacuous. The pin must also be an ancestor of
+    HEAD, read-only, under `_test_git_env()`. This test never skips."""
+    changed = ("src/hayes_verify/demo1a_profile_ancestry.py",)
+    assert _git_diff_quiet(PHASE_TWENTY_SIX_PIN_REVISION, changed) != 0
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "merge-base",
+            "--is-ancestor",
+            PHASE_TWENTY_SIX_PIN_REVISION,
+            "HEAD",
+        ],
+        check=False,
+        capture_output=True,
+        cwd=REPO_ROOT,
+        env=_test_git_env(),
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_the_determinism_check_fires_against_an_unsorted_emission() -> None:

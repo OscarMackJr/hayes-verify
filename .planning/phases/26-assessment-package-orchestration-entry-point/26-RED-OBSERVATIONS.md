@@ -935,3 +935,65 @@ Three new tests pass today, as the plan predicts:
   refused `PATH_OUTSIDE_ROOT`. So the pin discriminates the regression WR-02 names.
 
 The linter reported `All checks passed!` for the test file, which holds 0 CR bytes.
+
+## 26-08 Task 2 -- GREEN
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-08, HEAD `6606dac0e9` before the task.
+
+`src/hayes_verify/demo1a_assessment_package_writer.py`'s `_confined_target` now walks one link
+level at a time. Segment text validation still runs first, and the returned value is still a
+fully resolved path confined under the normalised root. The changes:
+
+- `_WINDOWS_CANT_RESOLVE_FILENAME = 1921` is new. `_is_resolution_cycle(exc)` is true for that
+  winerror or for `errno.ELOOP`.
+- The hop counter is global across the walk and increments once per link followed.
+- Each segment starts a fresh `chain` of link identities, taken from the link's own `os.lstat`.
+  A repeat is `PATH_LINK_CYCLE`, and an `lstat` failure is `PATH_LINK_UNRESOLVABLE`.
+- `os.stat` through the link must succeed. A resolution-cycle failure is `PATH_LINK_CYCLE`, and any
+  other failure is `PATH_LINK_UNRESOLVABLE`.
+- `_one_link_level` reads one level with `os.readlink`, joins a relative target to the link's
+  parent, strips the extended prefix and applies `os.path.normpath`, never realpath. The realpath
+  of that target is confirmed inside the root immediately.
+- After each segment's links, the location is normalised and confirmed again.
+- The whole-walk `visited` set keyed on the target's `os.stat` identity is deleted (measured
+  fact 5).
+
+The module docstring's cycle paragraph now describes this mechanism. It keeps the measured fact that
+`Path.resolve()` never raises on these traversals, and it no longer calls the two-node link pair a
+cycle. `SEAL_REFUSAL_CODES` still holds 8 codes and `_MAX_LINK_HOPS` is still 8. The source holds 0
+CR bytes, and the test file was not edited in this task.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_writer.py tests/test_demo1a_run_entrypoint.py tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase_governance.py
+
+    78 passed, 1 skipped in 81.23s (0:01:21)
+
+Per file: the writer file 34 passed; the entry-point file 19 passed and 1 skipped (the existing
+root-commit skip at `tests/test_demo1a_run_entrypoint.py:209`); the phase-26 governance file 17
+passed; the phase governance file 8 passed. A docstring-only re-wrap of one over-length line landed
+while that run was in flight, so the writer file was re-run on the final bytes:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_writer.py
+
+    34 passed in 1.46s
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    2 failed, 6 passed in 2.05s
+
+The two failing ids are the same pre-existing pair recorded by 26-07, and neither output names a
+file this plan edits: `test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree`. The linter reported `All checks passed!`
+for both edited files.
+
+Rename map for T-26-12. `26-02-PLAN.md`'s register cites
+`test_a_dangling_self_referential_symlink_is_refused_as_path_link_unresolvable`, which no longer
+exists. It is succeeded by:
+
+- `test_a_self_referential_symlink_is_refused_as_path_link_cycle`, the self-referential shape,
+  which is a real cycle; and
+- `test_a_dangling_symlink_to_a_missing_target_is_refused_as_path_link_unresolvable`, the dangling
+  shape.
+
+T-26-08 and T-26-09 keep their cited names (`test_a_junction_cycle_is_refused_as_path_link_cycle`,
+`test_a_symlink_cycle_is_refused_as_path_link_cycle`), whose bodies now build real mutual cycles.
+T-26-08's positive control, `test_a_two_hop_traversal_of_a_cycle_pair_is_accepted`, keeps its name.

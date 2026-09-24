@@ -28,14 +28,21 @@ junction, so a predicate keyed on it alone would be vacuous for the junction leg
 
 `Path.resolve()` -- in either its default or its "raise on a missing path" mode -- is
 deliberately not relied on for cycle detection. Measured on this exact build (Python 3.12.10,
-win32): a two-node junction cycle and a two-node true symlink cycle both resolve cleanly under
-either resolution mode, at three hops and at forty hops, with `RuntimeError` never raised. The
-cycle refusal below is
-instead a hop-bounded component walk whose visited set is `os.stat` identity (`st_dev`,
-`st_ino`), keyed at each reparse point the walk itself detects and follows one hop at a time.
-Neither `os.path.realpath()` nor `Path.resolve()` strips the `\\\\?\\` extended-length prefix
-either (measured); `_strip_extended_prefix` does that explicitly, because a containment check
-comparing a prefixed path against an unprefixed root would refuse everything as outside-root.
+win32): link traversals resolve cleanly under either resolution mode, at three hops and at forty
+hops, with `RuntimeError` never raised, and `os.path.realpath()` returns without raising even for
+a genuine mutual cycle. The walk below (plan 26-08, WR-03) instead follows each reparse point it
+detects one level at a time, by `os.readlink`, normalising the target lexically and never
+collapsing a link chain through realpath. It refuses `PATH_LINK_CYCLE` on a real resolution cycle
+only: `os.stat` on the link failing with winerror 1921 (ERROR_CANT_RESOLVE_FILENAME) or `ELOOP`,
+measured for a self-referential symlink, a mutual symlink pair and a mutual junction pair; or a
+link's own `os.lstat` identity (`st_dev`, `st_ino`) recurring inside one segment's chain. Any
+other `os.stat` failure, such as a dangling link to a missing target, is `PATH_LINK_UNRESOLVABLE`.
+`PATH_LINK_HOP_LIMIT` counts every link followed across the whole walk, not every segment.
+Containment is re-checked on the realpath of each hop's target, so an intermediate link inside the
+target text cannot escape unexamined. Neither `os.path.realpath()` nor `Path.resolve()` strips
+the `\\\\?\\` extended-length prefix either (measured); `_strip_extended_prefix` does that
+explicitly, because a containment check comparing a prefixed path against an unprefixed root would
+refuse everything as outside-root.
 
 Reproduction: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock
 tests/test_demo1a_assessment_package_writer.py` (T-1-28) -- never a bare `python`/`pytest`, which
@@ -44,6 +51,7 @@ would run against a sibling worktree that shadows this package on the system int
 
 from __future__ import annotations
 
+import errno
 import os
 import tempfile
 from pathlib import Path
@@ -110,6 +118,9 @@ _require_refusal_cardinality("SEAL_REFUSAL_CODES", SEAL_REFUSAL_CODES, 8)
 # see the module docstring for why this is checked instead of the 3.12-only helper.
 _MAX_LINK_HOPS: Final[int] = 8
 _WINDOWS_MOUNT_POINT_TAG: Final[int] = 0xA0000003
+# ERROR_CANT_RESOLVE_FILENAME: `os.stat` on a link in a genuine resolution cycle (measured for a
+# self-referential symlink, a mutual symlink pair and a mutual junction pair; plan 26-08).
+_WINDOWS_CANT_RESOLVE_FILENAME: Final[int] = 1921
 
 # A path segment containing any of these characters is refused as PATH_TRAVERSAL_SEGMENT before
 # any filesystem call -- checked on the segment text alone.
@@ -171,14 +182,43 @@ def _require_confined(current: Path, *, root: Path) -> None:
         )
 
 
+def _is_resolution_cycle(exc: OSError) -> bool:
+    """True when `exc`, raised by `os.stat` on a link, reports a genuine resolution cycle:
+    winerror 1921 (ERROR_CANT_RESOLVE_FILENAME) on Windows, or `ELOOP` elsewhere."""
+    return (
+        getattr(exc, "winerror", None) == _WINDOWS_CANT_RESOLVE_FILENAME
+        or exc.errno == errno.ELOOP
+    )
+
+
+def _one_link_level(link: Path) -> Path:
+    """The target of `link`, read one level only by `os.readlink`: a relative target is joined to
+    the link's parent, the extended-length prefix is stripped, and the result is normalised
+    lexically with `os.path.normpath` -- never with realpath, which would collapse a whole link
+    chain into a single hop."""
+    target = _strip_extended_prefix(os.readlink(link))
+    if not os.path.isabs(target):
+        target = os.path.join(os.path.dirname(str(link)), target)
+    return Path(os.path.normpath(target))
+
+
 def _confined_target(segments: tuple[str, ...], *, root: Path) -> Path:
     """The confined, link-resolved target path for `segments` under `root`.
 
     Every segment is validated as plain text before any filesystem call; only then is `root`
-    itself touched. The walk then proceeds one segment at a time; whenever the accumulated
-    location is a reparse link, it is followed one hop at a time (bounded by `_MAX_LINK_HOPS`),
-    with each hop's `os.stat` identity checked against a visited set to catch a cycle, and
-    containment re-checked immediately after each hop.
+    itself touched. The walk then proceeds one segment at a time. Whenever the accumulated
+    location is a reparse link, it is followed one level at a time:
+
+    1. the global hop counter increments once per link followed, refusing `PATH_LINK_HOP_LIMIT`
+       above `_MAX_LINK_HOPS`;
+    2. the link's own `os.lstat` identity is checked against this segment's chain
+       (`PATH_LINK_CYCLE` on a repeat; `PATH_LINK_UNRESOLVABLE` if it cannot be read);
+    3. `os.stat` through the link must succeed -- a resolution cycle is `PATH_LINK_CYCLE`, any
+       other failure `PATH_LINK_UNRESOLVABLE`;
+    4. one level is read by `_one_link_level`, and the realpath of that target is confirmed inside
+       the root immediately.
+
+    After each segment's links are followed, the location is normalised and confirmed again.
     """
     for segment in segments:
         if _segment_is_malformed(segment):
@@ -188,11 +228,11 @@ def _confined_target(segments: tuple[str, ...], *, root: Path) -> Path:
 
     normalised_root = _normalised(root)
     current = normalised_root
-    visited: set[tuple[int, int]] = set()
     hops = 0
 
     for segment in segments:
         current = current / segment
+        chain: set[tuple[int, int]] = set()
         while _is_reparse_link(current):
             hops += 1
             if hops > _MAX_LINK_HOPS:
@@ -200,23 +240,32 @@ def _confined_target(segments: tuple[str, ...], *, root: Path) -> Path:
                     PATH_LINK_HOP_LIMIT, f"exceeded {_MAX_LINK_HOPS} link hops at {current}"
                 )
             try:
-                identity = os.stat(current)
+                own = os.lstat(current)
             except OSError as exc:
                 raise PackageSealRefusedError(
                     PATH_LINK_UNRESOLVABLE, f"{current}: {exc!r}"
                 ) from exc
-            key = (identity.st_dev, identity.st_ino)
-            if key in visited:
-                raise PackageSealRefusedError(PATH_LINK_CYCLE, f"cycle detected at {current}")
-            visited.add(key)
+            key = (own.st_dev, own.st_ino)
+            if key in chain:
+                raise PackageSealRefusedError(PATH_LINK_CYCLE, f"link chain repeats at {current}")
+            chain.add(key)
 
-            link_target = os.readlink(current)
-            if os.path.isabs(link_target):
-                joined = link_target
-            else:
-                joined = os.path.join(os.path.dirname(str(current)), link_target)
-            current = _normalised(joined)
-            _require_confined(current, root=normalised_root)
+            try:
+                os.stat(current)
+            except OSError as exc:
+                if _is_resolution_cycle(exc):
+                    raise PackageSealRefusedError(
+                        PATH_LINK_CYCLE, f"resolution cycle at {current}: {exc!r}"
+                    ) from exc
+                raise PackageSealRefusedError(
+                    PATH_LINK_UNRESOLVABLE, f"{current}: {exc!r}"
+                ) from exc
+
+            current = _one_link_level(current)
+            _require_confined(_normalised(current), root=normalised_root)
+
+        current = _normalised(current)
+        _require_confined(current, root=normalised_root)
 
     _require_confined(current, root=normalised_root)
     return current

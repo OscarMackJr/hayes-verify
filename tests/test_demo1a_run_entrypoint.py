@@ -37,6 +37,7 @@ from test_demo1a_target_resolution import (
 
 from hayes_verify import demo0_summary
 from hayes_verify import demo1a_applicability_resolution as resolution
+from hayes_verify import demo1a_assessment_package_writer as writer
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as git_reader
 from hayes_verify import demo1a_platform_evidence_provider as platform_provider
@@ -226,6 +227,9 @@ def test_a_fixture_run_seals_a_schema_valid_package(tmp_path: Path) -> None:
 def test_the_stdout_json_and_the_sealed_file_are_byte_identical(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """In-process `capsys` does no newline translation, so this test cannot see CR-04. The real
+    byte-identity control is the real-subprocess
+    `test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file`."""
     registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
     contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
     profile = _approved_profile()
@@ -362,14 +366,18 @@ def test_the_module_is_runnable_as_python_dash_m() -> None:
 
 
 def test_the_named_exit_codes_are_distinct_and_pinned() -> None:
+    """T-26-105 (plan 26-10): the whole exit-code vocabulary, pinned by exact value."""
     codes = (
         entrypoint.EXIT_OK,
         entrypoint.EXIT_TARGET_REFUSED,
         entrypoint.EXIT_PROFILE_REFUSED,
         entrypoint.EXIT_SEAL_REFUSED,
+        entrypoint.EXIT_EVALUATION_INCOMPLETE,
+        entrypoint.EXIT_RUN_CLOCK_REFUSED,
     )
     assert len(set(codes)) == len(codes)
     assert entrypoint.EXIT_OK == 0
+    assert codes == (0, 6, 7, 8, 9, 10), codes
 
 
 # ---------------------------------------------------------------------------------------------
@@ -844,3 +852,279 @@ def test_the_authority_anchor_is_pinned_to_this_repository(tmp_path: Path) -> No
     assert package["run_manifest"]["hayes_commit"] == git_reader.resolve_head_commit(
         repository_root=entrypoint.REPOSITORY_ROOT
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-04, WR-04, WR-05 and WR-06 (plan 26-10): output bytes and the refusal paths
+# ---------------------------------------------------------------------------------------------
+
+_UNREGISTERED_REPOSITORY_NAME: Final[str] = "demo1a-not-a-registered-repository"
+_SIMULATED_INPUT_PROBLEM: Final[str] = "simulated input problem: a bundle could not be evaluated"
+
+
+def _write_main_inputs(tmp_path: Path, *, repository_name: str) -> dict[str, Path]:
+    """The four input files `main` reads, exactly as
+    `test_the_stdout_json_and_the_sealed_file_are_byte_identical` builds them, over a contract
+    naming `repository_name`. Returns the four paths keyed by the flag they are passed under."""
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    contract = _contract_for(repository_name, shas[-1])
+    profile = _approved_profile()
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+
+    registry_document = {
+        FIXTURE_REPOSITORY_NAME: {
+            "repository_root": str(registration.repository_root),
+            "root_commit_sha": registration.root_commit_sha,
+            "identity_refname": registration.identity_refname,
+            "evidence_paths": list(entry["evidence_paths"]),
+        }
+    }
+    paths = {
+        "--target-contract": tmp_path / "contract.json",
+        "--profile": tmp_path / "profile.json",
+        "--registry": tmp_path / "registry.json",
+        "--run-root": tmp_path / "run",
+    }
+    paths["--target-contract"].write_text(json.dumps(contract), encoding="utf-8")
+    paths["--profile"].write_text(json.dumps(profile), encoding="utf-8")
+    paths["--registry"].write_text(json.dumps(registry_document), encoding="utf-8")
+    return paths
+
+
+def _argv_of(paths: dict[str, Path]) -> list[str]:
+    argv: list[str] = []
+    for flag, path in paths.items():
+        argv.extend([flag, str(path)])
+    return argv
+
+
+def test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file(
+    tmp_path: Path,
+) -> None:
+    """CR-04 (T-26-98): the real byte-identity control. A real child process runs the module, and
+    its stdout is captured as bytes -- no `text=True` -- so the platform's own newline translation,
+    which the in-process `capsys` test cannot see, is inside what is compared. `sys.executable` is
+    the bound interpreter, because this runner was launched from it (T-1-28)."""
+    paths = _write_main_inputs(tmp_path, repository_name=FIXTURE_REPOSITORY_NAME)
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "hayes_verify.demo1a_run_entrypoint", *_argv_of(paths)],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        check=False,
+        timeout=600,
+    )
+
+    assert completed.returncode == entrypoint.EXIT_OK, completed.stderr
+    sealed_bytes = (paths["--run-root"] / "package.json").read_bytes()
+    cr_count = completed.stdout.count(b"\r")
+    sealed_cr_count = sealed_bytes.count(b"\r")
+    measurement = (
+        f"stdout {len(completed.stdout)} bytes with {cr_count} CR; "
+        f"sealed file {len(sealed_bytes)} bytes with {sealed_cr_count} CR"
+    )
+    assert completed.stdout == sealed_bytes, measurement
+    assert b"\r" not in completed.stdout, measurement
+
+
+def test_a_stage_refusal_followed_by_a_seal_refusal_keeps_the_stage_exit_code_and_prints_nothing(
+    tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    """WR-05 (T-26-99/100). A target-refused run whose run root already holds a planted
+    `package.json`: the stage refuses TARGET_REPOSITORY_NOT_REGISTERED, then the seal refuses
+    PACKAGE_ALREADY_SEALED. The stage's exit code governs; the seal refusal is reported beside it,
+    the planted file is untouched, and nothing unsealed is printed as if it were sealed."""
+    planted = b'{"planted": true}\n'
+
+    # The library leg.
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(_UNREGISTERED_REPOSITORY_NAME, shas[-1])
+    seams = _fixture_seams(tmp_path, contract=contract, registry=registry)
+    library_root = tmp_path / "library-run"
+    library_root.mkdir()
+    (library_root / "package.json").write_bytes(planted)
+
+    result = entrypoint.run_assessment(
+        target_contract=contract,
+        profile=_approved_profile(),
+        registry=registry,
+        run_root=library_root,
+        clock=FixedInstantClock(_FIXED_INSTANT),
+        ems_repository_root=EMS_ROOT,
+        **seams,
+    )
+
+    assert result["exit_code"] == entrypoint.EXIT_TARGET_REFUSED, result["exit_code"]
+    assert result["sealed"] is False
+    assert result["seal"]["refusal"] == writer.PACKAGE_ALREADY_SEALED
+    assert (library_root / "package.json").read_bytes() == planted
+
+    # The `main` leg, over the same construct.
+    main_root = tmp_path / "main-inputs"
+    main_root.mkdir()
+    paths = _write_main_inputs(main_root, repository_name=_UNREGISTERED_REPOSITORY_NAME)
+    paths["--run-root"].mkdir()
+    (paths["--run-root"] / "package.json").write_bytes(planted)
+    capsysbinary.readouterr()
+
+    exit_code = entrypoint.main(_argv_of(paths))
+
+    captured = capsysbinary.readouterr()
+    assert exit_code == entrypoint.EXIT_TARGET_REFUSED, exit_code
+    assert captured.out == b"", captured.out[:200]
+    lines = captured.err.decode("utf-8").splitlines()
+    assert len(lines) == 1, lines
+    marker = json.loads(lines[0])
+    assert marker["sealed"] is False, marker
+    assert marker["stage_refusal"] == "TARGET_REPOSITORY_NOT_REGISTERED", marker
+    assert marker["seal_refusal"] == "PACKAGE_ALREADY_SEALED", marker
+    assert (paths["--run-root"] / "package.json").read_bytes() == planted
+
+
+def _install_short_evaluation(
+    monkeypatch: pytest.MonkeyPatch, *, add_input_problem: bool
+) -> dict[str, int]:
+    """Wrap the real `evaluate_every_control` so it drops its last control result and, when
+    `add_input_problem`, reports one input problem. Returns a dict the wrapper fills with the
+    real result count, so a test can name the collected-versus-evaluated counts."""
+    real_evaluate = entrypoint.evaluators.evaluate_every_control
+    observed: dict[str, int] = {}
+
+    def _short_evaluate(**kwargs: object) -> dict:
+        evaluated = dict(real_evaluate(**kwargs))
+        results = tuple(evaluated["control_results"])
+        assert results, "the real evaluation returned no results -- this control would be vacuous"
+        observed["real_count"] = len(results)
+        evaluated["control_results"] = results[:-1]
+        problems = tuple(evaluated.get("input_problems") or ())
+        if add_input_problem:
+            problems = (*problems, _SIMULATED_INPUT_PROBLEM)
+        evaluated["input_problems"] = problems
+        return evaluated
+
+    monkeypatch.setattr(entrypoint.evaluators, "evaluate_every_control", _short_evaluate)
+    return observed
+
+
+def _assert_evaluation_refused(result: dict, observed: dict[str, int]) -> str:
+    assert result["exit_code"] == entrypoint.EXIT_EVALUATION_INCOMPLETE, result["exit_code"]
+    package = result["package"]
+    assert package["control_results"] == []
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    assert contracts.assessment_package_problems(package) == []
+    matching = [
+        item
+        for item in package["known_limitations"]
+        if item["limitation_code"] == "EVALUATION_INPUT_INCOMPLETE"
+    ]
+    assert len(matching) == 1, package["known_limitations"]
+    statement = matching[0]["statement"]
+    real_count = observed["real_count"]
+    assert f"evaluated {real_count - 1} of {real_count}" in statement, statement
+    assert result["sealed"] is True
+    return statement
+
+
+def test_an_evaluation_input_problem_refuses_the_run_instead_of_sealing_a_short_result_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-06 (T-26-101): an evaluation reporting an input problem and returning a short result
+    set refuses the run with its own exit code. A refused run still seals its governed record."""
+    observed = _install_short_evaluation(monkeypatch, add_input_problem=True)
+    result = _drive_fixture_run(tmp_path)
+
+    statement = _assert_evaluation_refused(result, observed)
+    assert _SIMULATED_INPUT_PROBLEM in statement, statement
+
+
+def test_a_result_count_mismatch_refuses_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-06 (T-26-101): the count check stands on its own. No input problem is reported, only
+    one result is missing, and the run is still refused."""
+    observed = _install_short_evaluation(monkeypatch, add_input_problem=False)
+    result = _drive_fixture_run(tmp_path)
+
+    _assert_evaluation_refused(result, observed)
+
+
+class _TwoCallClock:
+    """A clock whose first instant is valid and whose second is malformed."""
+
+    def __init__(self) -> None:
+        self._calls = 0
+
+    def __call__(self) -> dict:
+        self._calls += 1
+        if self._calls == 1:
+            return {"instant_utc": _FIXED_INSTANT}
+        return {"instant_utc": "2026-09-23 00:00:01"}
+
+
+@pytest.mark.parametrize(
+    "make_clock",
+    [
+        pytest.param(lambda: FixedInstantClock("2026-09-23T00:00:00.5Z"), id="fractional-seconds"),
+        # The clock is `dict` itself: calling it returns `{}`, a dict with no `instant_utc`.
+        pytest.param(lambda: dict, id="no-instant"),
+        pytest.param(_TwoCallClock, id="malformed-second-instant"),
+    ],
+)
+def test_a_malformed_run_clock_is_refused_with_its_own_exit_code(
+    tmp_path: Path, make_clock: object
+) -> None:
+    """WR-04 (T-26-102): a clock returning a malformed or missing instant is a named refusal. No
+    schema-valid package can carry such an instant, so nothing is sealed and no seal is attempted;
+    the refusal is reported under `run_refusal`, never under `seal`."""
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    run_root = tmp_path / "run"
+
+    result = _drive_fixture_set(fixture_set, clock=make_clock(), run_root=run_root)
+
+    assert result["exit_code"] == entrypoint.EXIT_RUN_CLOCK_REFUSED, result["exit_code"]
+    assert result["package"] is None
+    assert result["sealed"] is False
+    assert result["seal"] is None
+    assert result["run_refusal"] == "RUN_CLOCK_INVALID"
+    written = sorted(p for p in run_root.rglob("*") if p.is_file()) if run_root.exists() else []
+    assert written == [], written
+
+
+def test_a_filesystem_write_failure_seals_nothing_and_exits_with_the_seal_code(
+    tmp_path: Path,
+) -> None:
+    """WR-04 (T-26-103): a run root that is a regular file makes the seal's directory creation
+    fail. That reaches the caller as `EXIT_SEAL_REFUSED` with `PACKAGE_WRITE_FAILED`, not as an
+    escaping `OSError`."""
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    run_root = tmp_path / "run"
+    run_root.write_bytes(b"a regular file, not a directory\n")
+
+    result = _drive_fixture_set(
+        fixture_set, clock=FixedInstantClock(_FIXED_INSTANT), run_root=run_root
+    )
+
+    assert result["exit_code"] == entrypoint.EXIT_SEAL_REFUSED, result["exit_code"]
+    assert result["sealed"] is False
+    assert result["seal"]["refusal"] == "PACKAGE_WRITE_FAILED"
+
+
+def test_a_head_resolution_failure_raises_before_anything_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-04 (T-26-104): a git failure resolving `hayes_commit` is the documented named pre-package
+    failure. It propagates as `GitReadError` before anything is written, and is never swallowed
+    into a governed refusal. The fixture set is built before the patch is installed."""
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    run_root = tmp_path / "run"
+
+    def _failing_resolve(**_kwargs: object) -> str:
+        raise git_reader.GitReadError("simulated", verb="rev-parse")
+
+    monkeypatch.setattr(entrypoint.git_reader, "resolve_head_commit", _failing_resolve)
+
+    with pytest.raises(git_reader.GitReadError):
+        _drive_fixture_set(fixture_set, clock=FixedInstantClock(_FIXED_INSTANT), run_root=run_root)
+
+    assert not run_root.exists() or not any(run_root.iterdir())

@@ -1114,3 +1114,53 @@ edits. The exit code is 1 by construction, and was not read through a pipe.
 `git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml`
 exits 0. The linter reported `All checks passed!` for the three edited Python files, which hold 0
 CR bytes.
+
+## 26-10 Task 1 -- output bytes, sealed marker, exit codes, short result sets, clock; RED
+
+`tests/test_demo1a_run_entrypoint.py` collected 26 tests before this task and 35 after it: seven
+new test functions, one of them parametrised over three clocks, and no test removed. The widened
+exit-code pin was observed RED at its old count of 4 names.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py
+
+    9 failed, 25 passed, 1 skipped in 289.85s (0:04:49)
+
+The failing set is exactly the set the plan names, with the clock cases counted per parameter:
+
+- `test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file` (CR-04), through
+  a real child process with stdout captured as bytes:
+
+      E       AssertionError: stdout 40763 bytes with 1009 CR; sealed file 39754 bytes with 0 CR
+      E       assert b'{\r\n  "aut...n  ]\r\n}\r\n' == b'{\n  "autho...  }\n  ]\n}\n'
+
+  The measured CR count, 1009, and both byte lengths equal the orchestrator's reproduction.
+- `test_a_stage_refusal_followed_by_a_seal_refusal_keeps_the_stage_exit_code_and_prints_nothing`
+  (WR-05), on its library leg: `AssertionError: 8` / `assert 8 == 6`. The seal refusal overwrote
+  the target refusal's exit code.
+- `test_an_evaluation_input_problem_refuses_the_run_instead_of_sealing_a_short_result_set` and
+  `test_a_result_count_mismatch_refuses_the_run` (WR-06): `AttributeError: module
+  'hayes_verify.demo1a_run_entrypoint' has no attribute 'EXIT_EVALUATION_INCOMPLETE'`, raised
+  after the short run had completed without refusing.
+- `test_a_malformed_run_clock_is_refused_with_its_own_exit_code` (WR-04):
+  - `[fractional-seconds]`: `ValueError: derived run_id 'RUN-20260923T000000.5Z-3cb95dbc' does not
+    match '^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$'`, escaping `run_assessment`.
+  - `[no-instant]`: `AttributeError: 'NoneType' object has no attribute 'replace'`, escaping
+    `run_assessment`.
+  - `[malformed-second-instant]`: the run returned without raising, and the test then failed on
+    `AttributeError: module 'hayes_verify.demo1a_run_entrypoint' has no attribute
+    'EXIT_RUN_CLOCK_REFUSED'`. The test reads that constant before it reads the result's own exit
+    code, so the exit 8 with `PACKAGE_SCHEMA_INVALID` recorded in the plan's measured fact 8 is not
+    quoted from this run.
+- `test_a_filesystem_write_failure_seals_nothing_and_exits_with_the_seal_code` (WR-04):
+  `KeyError: 'sealed'`. Its exit-code assertion, which runs first, passed: the write failure
+  already reaches the caller as exit 8 with `PACKAGE_WRITE_FAILED`, as measured fact 7 records.
+- `test_the_named_exit_codes_are_distinct_and_pinned` (T-26-105): `AttributeError: module
+  'hayes_verify.demo1a_run_entrypoint' has no attribute 'EXIT_EVALUATION_INCOMPLETE'`.
+
+`test_a_head_resolution_failure_raises_before_anything_is_written` passed, as the plan expects: it
+pins the documented behaviour that a `GitReadError` from HEAD resolution propagates before
+anything is written.
+
+The existing in-process test, `test_the_stdout_json_and_the_sealed_file_are_byte_identical`, kept
+its body unchanged and passed. It had no docstring; it now has one stating that `capsys` does no
+newline translation and naming the real-subprocess test as the byte-identity control.

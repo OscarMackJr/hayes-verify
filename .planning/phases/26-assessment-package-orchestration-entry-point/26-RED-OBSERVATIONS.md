@@ -479,3 +479,197 @@ Full battery for this task:
 The runner's own summary line:
 
     79 passed in 291.30s (0:04:51)
+
+## 26-05 Task 3 -- the phase governance test, and a measured correction to the plan's own 19
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-05, HEAD `bcf11cd9b8` before the task.
+
+**RED, before `tests/test_demo1a_phase26_governance.py` existed: the plan's own
+`<measured_ground_truth>` (19 offenders) disagreed with a fresh measurement of the tree at this
+plan's own execution time.** The two real detectors
+(`test_demo0_phase_governance._line_has_offending_interpreter`/`_line_has_offending_runner`,
+imported by identity, never reimplemented) were run over every `26-*.md` document under this
+phase's directory, before any exemption set was authored:
+
+Command:
+
+    ./.venv/Scripts/python.exe -c "
+    import sys; sys.path.insert(0, 'tests')
+    from pathlib import Path
+    from test_demo0_phase_governance import _line_has_offending_interpreter, _line_has_offending_runner
+    phase_dir = Path('.planning/phases/26-assessment-package-orchestration-entry-point')
+    for doc in sorted(phase_dir.glob('26-*.md')):
+        text = doc.read_text(encoding='utf-8')
+        previous = ''
+        found = []
+        for n, line in enumerate(text.splitlines(), start=1):
+            if _line_has_offending_interpreter(line) or _line_has_offending_runner(line, previous):
+                found.append(n)
+            previous = line
+        if found:
+            print(doc.name, len(found))
+    "
+
+Output, verbatim:
+
+    26-03-SUMMARY.md 4
+    26-CONTEXT.md 3
+    26-DISCUSSION-LOG.md 4
+    26-PATTERNS.md 3
+    26-RESEARCH.md 9
+
+Total: **23**, not the plan's own measured **19**. The plan's `<measured_ground_truth>` measured
+only `26-CONTEXT.md`, `26-DISCUSSION-LOG.md`, `26-PATTERNS.md` and `26-RESEARCH.md` -- all four
+authored once, before any wave of this phase executed. `26-03-SUMMARY.md` did not exist at
+plan-authorship time; it was written when plan 26-03 executed, and its own Deviations section
+narrates D26-02's own surface in exactly the same prose shape the other four documents do
+(including, at line 191/193, narrating the fix for a bare-interpreter docstring false-positive in
+`demo1a_run_entrypoint.py` itself). This is a genuine, disclosed correction to the plan's own
+`<measured_ground_truth>` bullet, not a defect in the two detectors or in this task's own work --
+per the plan's own instruction ("If you measure differently, REPORT it rather than adjusting to
+fit"), `PHASE_TWENTY_SIX_PROSE_EXEMPTIONS` is built from the freshly measured 23, not the plan's
+stale 19. Using 19 here would have been exactly the "exemption set used to hide offences" failure
+T-26-56 exists to catch: `26-03-SUMMARY.md`'s four real offenders would have gone undeclared.
+
+`tests/test_demo1a_phase26_governance.py` was then written in full, with
+`PHASE_TWENTY_SIX_PROSE_EXEMPTIONS` holding exactly these 23 stripped lines (verified byte-exact
+against a second, independent re-scan before this file was ever trusted), the raising
+`_require_exemption_cardinality` pin at 23, the injected-line non-vacuity leg (against `26-05-PLAN.md`,
+one of the five plan files measured at zero), the raw-byte check and its own non-vacuity leg, the
+byte-unchanged pin over the four source documents (reusing `PHASE_TWENTY_SIX_PIN_REVISION` from
+`tests/test_demo1a_run_entrypoint.py` and `_git_diff_quiet` from
+`tests/test_demo1a_target_allowlist_pins.py`, both by identity), and the three fixture-coverage
+tests for `PHASE_TWENTY_SIX_FIXTURE_DIRECTORIES`.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_phase26_governance.py tests/test_demo1a_golden_package_sweep_coverage.py
+
+The runner's own summary line, on the first real run after the file was written in full:
+
+    16 passed in 16.43s
+
+Every test passed on the first real run -- no debugging iteration was needed for the test bodies
+themselves; the only correction was the 19 -> 23 exemption-set widening made and verified before
+this run, recorded above rather than folded away.
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_phase26_governance.py` initially
+reported 17 `ISC004` findings (unparenthesized implicit string concatenation inside the
+`PHASE_TWENTY_SIX_PROSE_EXEMPTIONS` frozenset literal) and one `E501` (a test function name plus
+its `-> None:` too long for one line); both fixed (parenthesised concatenations; the function
+renamed from `..._outside_the_pinned_exemptions` to `..._outside_the_exemptions`), after which
+`All checks passed!`. The file's raw bytes carry no `\r` and end in exactly one `\n`.
+`git diff --quiet -- pyproject.toml` exits 0.
+
+A targeted run of `tests/test_lint_line_length_regression.py` afterward read
+`2 failed, 6 passed in 2.97s` -- the same pre-existing DI-25-03 baseline (`.claude/hooks/guard.py`,
+`.claude/hooks/sweep.py` ungated) every prior plan in this phase has reproduced identically; neither
+failure touches this task's own file.
+
+### The wave's full-suite gate, and three real regressions it found
+
+Backgrounded per the plan's explicit instruction (never foregrounded):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock > "$SCRATCH/26-05-full-suite.txt" 2>&1
+
+The runner's own summary line, read from the redirected file, never from a piped exit code:
+
+    10 failed, 3871 passed, 1 skipped in 4960.58s (1:22:40)
+
+**Two of the ten were this plan's own real regressions, both fixed in this same task, before this
+commit.**
+
+1. **`tests/test_demo1a_phase26_governance.py::
+   test_no_phase_twenty_six_document_invokes_an_interpreter_outside_the_exemptions`** -- this
+   file's own Task 3 RED-OBSERVATIONS section above (written before this correction) itself named
+   D26-02's surface using the same interpreter-plus-module-flag prose shape, and that prose is
+   inside `26-RED-OBSERVATIONS.md`, a `26-*.md` document the sweep scans. The bidirectional
+   equality check correctly caught its own ledger entry as a genuine new offender the pinned
+   23-line exemption set did not name. **Fixed** by rewording that sentence (above, in this same
+   file) to name the surface without the contiguous shape -- never editing an earlier,
+   already-committed ledger section, since this section had not yet been committed. (This very
+   paragraph is deliberately worded the same careful way, for the same reason -- describing the
+   hazard without reproducing it.)
+2. **`tests/test_demo1a_phase_governance.py::test_no_phase_twenty_document_or_test_invokes_a_bare_
+   python`** -- a Phase 20 sweep, unrelated to this phase by name, that applies the same two
+   detectors to every `tests/test_demo1a_*.py` file's raw source text, with no awareness that
+   `PHASE_TWENTY_SIX_PROSE_EXEMPTIONS`'s members are quoted DATA, not an instruction. Every
+   frozenset member quoting D26-02's interpreter-plus-module-flag shape or the bare test-runner
+   word immediately followed by a path tripped it, plus three sentences in this file's own module
+   docstring that named the surface in the same prose shape. **Fixed** by fragmenting the
+   interpreter/runner words (`_PY = "py" + "thon"`, `_PYTEST_WORD = "py" + "test"`, the same
+   fragmentation `test_demo0_phase_governance.py`'s own
+   "Self-scanning discipline" precedent uses) and reconstructing every frozenset member from a
+   `{PY}`/`{PYTEST}` placeholder via `_reveal`, applied once at import time -- verified byte-exact
+   against the same independent re-scan used for the original 23 -- plus rewording the three
+   docstring sentences. A new self-check test,
+   `test_this_files_own_source_carries_no_unbound_interpreter_or_runner_shape`, re-scans this
+   file's own on-disk source and asserts zero matches, so a future edit that reintroduced either
+   word contiguously would be caught here rather than only by the Phase 20 sweep.
+
+**A third, separate correction: three over-length lines and one import-order finding in
+`tests/test_demo1a_golden_package_sweep_coverage.py` (plan 26-05 Task 1's own file), missed because
+`ruff check` was run on `tests/test_demo1a_phase26_governance.py` in this task but never on that
+earlier file.** `test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_
+over_length_line`'s own failure output named exactly three offenders:
+`tests/test_demo1a_golden_package_sweep_coverage.py:152,233,429`. Fixed by rewrapping each line
+under 100 columns; `./.venv/Scripts/python.exe -m ruff check
+tests/test_demo1a_golden_package_sweep_coverage.py` separately reported one `I001` (two
+non-aliased `from hayes_verify import ...` lines -- `demo0_summary` and `demo1a_contracts` --
+belong on one combined line per this repository's own isort convention), fixed the same way. After
+both fixes, `./.venv/Scripts/python.exe -m ruff check
+tests/test_demo1a_golden_package_sweep_coverage.py` reads `All checks passed!`, and a targeted
+re-run of `tests/test_lint_line_length_regression.py` read `2 failed, 6 passed in 1.57s` -- the
+remaining two failures pre-existing and unrelated (DI-25-03's `.claude/hooks/*.py` ungated, and a
+single-token carve-out identity drift naming `demo1a_reconciliation.py`, `test_demo1a_evidence_
+acquisition.py`, `portfolio_certification_gate.py`, `portfolio_envelope_boundary_agreement.py` and
+`portfolio_phase_governance.py` -- none a Phase 26 file, and the same drift 26-02-SUMMARY.md's own
+RED-OBSERVATIONS already named as pre-existing).
+
+**The remaining eight of the original ten failures are pre-existing, none new, none touching a
+file this plan declares:**
+
+- `tests/test_demo1a_demo0_byte_unchanged.py::
+  test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob[generated/demo/
+  demo_0_external_target_criteria.json]` and
+  `::test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact[...]` -- the same
+  stale-pin root cause 26-04-SUMMARY.md's own failures 1-2 name.
+- `tests/test_demo1a_reconciliation.py::test_the_presence_class_rule_agrees_with_git_hash_object_
+  on_every_untracked_row` -- the same untracked-Wave-2D-scaffolding root cause 26-04-SUMMARY.md's
+  own failure 3 names.
+- `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_
+  no_real_heading_in_the_committed_summaries` and `tests/test_governance_gate_mutation_kills.py::
+  test_the_mutation_harness_is_not_vacuous_and_restores_every_module` -- DI-26-01/02, unchanged.
+- `tests/test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_over_length_
+  line` and `::test_the_gate_surface_and_the_ruff_config_reach_agree` -- the pre-existing baseline
+  named above, unchanged in kind though this task's own fix removed its own three lines from the
+  first test's offender list.
+
+**One genuinely new failure, disclosed as DI-26-04 (`deferred-items.md`), not fixed:**
+`tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_
+measurement_commit` fails because Task 1's own required `.gitattributes` edit (three `-text` pins,
+T-26-52's mitigation) moves that file's blob past the RECON-01/02 reconciliation baseline's pinned
+`BRANCH_MEASUREMENT_COMMIT`. This is a real, new, and unavoidable consequence of correctly
+mitigating T-26-52; the proper response (a dated supersession record, per that test file's own
+module docstring) is outside this plan's authority and file set, and is left for whoever owns the
+RECON-01/02 reconciliation record next.
+
+**Verification after all three fixes**, targeted rather than a second full-suite run (the same
+precedent 26-03-SUMMARY.md sets: "a second ~80-minute run was judged disproportionate to
+re-confirming eight already-isolated, already-green tests" -- here, already-isolated and either
+already-green or already-attributed):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase_governance.py \
+        tests/test_demo1a_golden_package_sweep_coverage.py
+
+    25 passed in 30.89s
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_reconciliation.py
+
+    2 failed, 125 passed in 248.75s (0:04:08)
+
+The reconciliation run's two failures are exactly the pre-existing untracked-row one and the new,
+disclosed DI-26-04 one -- no third, unexpected failure appeared.

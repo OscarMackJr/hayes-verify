@@ -10,9 +10,11 @@ require one specific link kind, so `_make_junction`/`_make_symlink` fail loudly 
 never a silent skip) rather than falling back or skipping past a missing capability -- a
 silently-skipped refusal test is itself a vacuous control.
 
-Per this plan's `<measured_ground_truth>`: a **2-hop** traversal of a two-node cycle pair is a
-legitimate path to a real directory inside the root (a *positive* control); the cycle refusal is
-measured to fire from **3 hops**, and is asserted again at 40 hops.
+Plan 26-08 (WR-03): a two-node link *pair* (`node_a/link -> node_b`, `node_b/link -> node_a`) is
+not a resolution cycle -- any number of `"link"` segments is a finite path to a real directory,
+accepted at 2 and 3 hops and refused `PATH_LINK_HOP_LIMIT` at 40. A genuine cycle is a pair of
+links pointing at each other (`X -> Y`, `Y -> X`) or a self-referential link, whose `os.stat`
+fails with winerror 1921; that alone is `PATH_LINK_CYCLE`.
 """
 
 from __future__ import annotations
@@ -77,12 +79,11 @@ def _teardown(link: Path, kind: str) -> None:
         os.rmdir(link)
 
 
-def _two_node_cycle(root: Path, *, kind: str) -> tuple[Path, Path]:
+def _two_node_link_pair(root: Path, *, kind: str) -> tuple[Path, Path]:
     """Two real directories under `root`, `node_a` and `node_b`, each holding a link named
-    `link` pointing at the other -- a genuine two-node cycle. Appending `"link"` once from
-    `node_a` reaches `node_b`; appending it again from `node_b` reaches back to `node_a` (a real
-    directory, 2 hops); a third `"link"` re-enters `node_b`, whose identity is already visited (3
-    hops, `PATH_LINK_CYCLE`)."""
+    `link` pointing at the other node's *directory*. That is not a resolution cycle: each link
+    resolves to a real directory, so `node_a/link/link/link` is a finite path to `node_b` (plan
+    26-08, measured fact 5). Each `"link"` segment is one link followed."""
     node_a = root / "node_a"
     node_b = root / "node_b"
     node_a.mkdir()
@@ -98,9 +99,28 @@ def _two_node_cycle(root: Path, *, kind: str) -> tuple[Path, Path]:
     return link_a, link_b
 
 
+def _mutual_link_cycle(root: Path, *, kind: str) -> tuple[Path, Path]:
+    """A genuine resolution cycle directly under `root`: link `X` points at link `Y` and `Y` back
+    at `X`, so `os.stat` on either raises winerror 1921 (plan 26-08, measured facts 2 and 4).
+
+    `CreateJunction` refuses a missing target, so the junction pair is built indirectly:
+    `mkdir Y`, junction `X -> Y`, `rmdir Y`, junction `Y -> X`. Returns `(X, Y)`."""
+    link_x = root / "X"
+    link_y = root / "Y"
+    if kind == "symlink":
+        _make_symlink(link_y, link_x)
+        _make_symlink(link_x, link_y)
+    else:
+        link_y.mkdir()
+        _make_junction(link_y, link_x)
+        os.rmdir(link_y)
+        _make_junction(link_x, link_y)
+    return link_x, link_y
+
+
 def _hop_segments(hops: int) -> tuple[str, ...]:
-    """`("node_a",)` plus `hops` repetitions of `"link"` -- see `_two_node_cycle`'s docstring for
-    why each `"link"` segment is one hop."""
+    """`("node_a",)` plus `hops` repetitions of `"link"` -- see `_two_node_link_pair`'s docstring
+    for why each `"link"` segment is one hop."""
     return ("node_a",) + ("link",) * hops
 
 
@@ -174,49 +194,229 @@ def test_a_junction_escape_to_a_case_variant_sibling_is_refused_as_path_outside_
         _teardown(link, "junction")
 
 
-@pytest.mark.parametrize("hops", [3, 40], ids=["three-hops", "forty-hops"])
-def test_a_junction_cycle_is_refused_as_path_link_cycle(tmp_path: Path, hops: int) -> None:
+def test_a_junction_cycle_is_refused_as_path_link_cycle(tmp_path: Path) -> None:
+    """A real mutual junction cycle, `X -> Y` and `Y -> X` (T-26-08, rewritten by plan 26-08)."""
     root = tmp_path / "confined_root"
     root.mkdir()
-    link_a, link_b = _two_node_cycle(root, kind="junction")
+    link_x, link_y = _mutual_link_cycle(root, kind="junction")
+    try:
+        with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+            writer.seal_package(_valid_package(), segments=("X", "package.json"), root=root)
+        assert excinfo.value.code == writer.PATH_LINK_CYCLE
+    finally:
+        _teardown(link_x, "junction")
+        _teardown(link_y, "junction")
+
+
+def test_a_symlink_cycle_is_refused_as_path_link_cycle(tmp_path: Path) -> None:
+    """A real mutual symlink cycle, `X -> Y` and `Y -> X` (T-26-09, rewritten by plan 26-08)."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    link_x, link_y = _mutual_link_cycle(root, kind="symlink")
+    try:
+        with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+            writer.seal_package(_valid_package(), segments=("X", "package.json"), root=root)
+        assert excinfo.value.code == writer.PATH_LINK_CYCLE
+    finally:
+        _teardown(link_x, "symlink")
+        _teardown(link_y, "symlink")
+
+
+def test_a_self_referential_symlink_is_refused_as_path_link_cycle(tmp_path: Path) -> None:
+    """`self_link -> self_link` is a one-node resolution cycle: `os.stat` raises winerror 1921
+    (plan 26-08, measured fact 1). Succeeds T-26-12's cited test for the self-referential shape."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    link = root / "self_link"
+    _make_symlink(link, link)
     try:
         with pytest.raises(writer.PackageSealRefusedError) as excinfo:
             writer.seal_package(
-                _valid_package(),
-                segments=_hop_segments(hops) + ("package.json",),
-                root=root,
+                _valid_package(), segments=("self_link", "package.json"), root=root
             )
         assert excinfo.value.code == writer.PATH_LINK_CYCLE
+    finally:
+        os.unlink(link)
+
+
+def test_a_dangling_symlink_to_a_missing_target_is_refused_as_path_link_unresolvable(
+    tmp_path: Path,
+) -> None:
+    """A link to a missing target: `os.stat` raises `FileNotFoundError` (winerror 2), which is not
+    a cycle (plan 26-08, measured fact 3). Succeeds T-26-12's cited test for the dangling shape."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    link = root / "dangling"
+    _make_symlink(root / "missing", link)
+    try:
+        with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+            writer.seal_package(
+                _valid_package(), segments=("dangling", "package.json"), root=root
+            )
+        assert excinfo.value.code == writer.PATH_LINK_UNRESOLVABLE
+    finally:
+        os.unlink(link)
+
+
+def test_a_three_hop_traversal_of_a_link_pair_is_accepted(tmp_path: Path) -> None:
+    """WR-03: `node_a/link/link/link` is a finite path to `node_b`, not a cycle."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    link_a, link_b = _two_node_link_pair(root, kind="junction")
+    try:
+        result = writer.seal_package(
+            _valid_package(), segments=_hop_segments(3) + ("package.json",), root=root
+        )
+        assert result["written"] is True
+        assert (root / "node_b" / "package.json").is_file()
     finally:
         _teardown(link_a, "junction")
         _teardown(link_b, "junction")
 
 
-@pytest.mark.parametrize("hops", [3, 40], ids=["three-hops", "forty-hops"])
-def test_a_symlink_cycle_is_refused_as_path_link_cycle(tmp_path: Path, hops: int) -> None:
+def test_a_forty_hop_traversal_of_a_link_pair_is_refused_as_path_link_hop_limit(
+    tmp_path: Path,
+) -> None:
+    """WR-03: forty links followed through a finite pair exceed `_MAX_LINK_HOPS`; that is a hop
+    limit, not a cycle."""
     root = tmp_path / "confined_root"
     root.mkdir()
-    link_a, link_b = _two_node_cycle(root, kind="symlink")
+    link_a, link_b = _two_node_link_pair(root, kind="junction")
     try:
         with pytest.raises(writer.PackageSealRefusedError) as excinfo:
             writer.seal_package(
-                _valid_package(),
-                segments=_hop_segments(hops) + ("package.json",),
-                root=root,
+                _valid_package(), segments=_hop_segments(40) + ("package.json",), root=root
             )
-        assert excinfo.value.code == writer.PATH_LINK_CYCLE
+        assert excinfo.value.code == writer.PATH_LINK_HOP_LIMIT
     finally:
-        _teardown(link_a, "symlink")
-        _teardown(link_b, "symlink")
+        _teardown(link_a, "junction")
+        _teardown(link_b, "junction")
+
+
+def test_the_hop_limit_counts_each_link_followed_not_each_segment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-03: `outer -> inner -> real` is two links on a single segment. At a limit of 1 the seal
+    is refused `PATH_LINK_HOP_LIMIT`; at 2 it is accepted."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    real = root / "real"
+    real.mkdir()
+    inner = root / "inner"
+    outer = root / "outer"
+    _make_junction(real, inner)
+    try:
+        _make_symlink(inner, outer)
+        try:
+            monkeypatch.setattr(writer, "_MAX_LINK_HOPS", 1, raising=True)
+            with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+                writer.seal_package(
+                    _valid_package(), segments=("outer", "package.json"), root=root
+                )
+            assert excinfo.value.code == writer.PATH_LINK_HOP_LIMIT
+
+            monkeypatch.setattr(writer, "_MAX_LINK_HOPS", 2, raising=True)
+            result = writer.seal_package(
+                _valid_package(), segments=("outer", "second.json"), root=root
+            )
+            assert result["written"] is True
+            assert (real / "second.json").is_file()
+        finally:
+            _teardown(outer, "symlink")
+    finally:
+        _teardown(inner, "junction")
+
+
+def _case_variant_root(tmp_path: Path) -> tuple[Path, Path]:
+    """`(root, variant)`: `tmp_path/"confined_root"`, created, and the same path upper-cased."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    variant = Path(str(root).upper())
+    assert str(variant) != str(root)
+    return root, variant
+
+
+def test_a_case_variant_root_confines_a_junction_to_the_on_disk_root(tmp_path: Path) -> None:
+    """WR-02: the caller spells the root in a different case. A plain seal and a junction to a
+    real in-root directory are accepted; a junction to an outside case-variant sibling
+    (`CONFINED_ROOT2`) is refused `PATH_OUTSIDE_ROOT`."""
+    root, variant = _case_variant_root(tmp_path)
+
+    plain = writer.seal_package(_valid_package(), segments=("package.json",), root=variant)
+    assert plain["written"] is True
+    assert plain["relative_path"] == "package.json"
+
+    real = root / "real"
+    real.mkdir()
+    link_in = root / "link_in"
+    _make_junction(real, link_in)
+    sibling = tmp_path / "CONFINED_ROOT2"
+    sibling.mkdir()
+    escape = root / "escape"
+    try:
+        inside = writer.seal_package(
+            _valid_package(), segments=("link_in", "package.json"), root=variant
+        )
+        assert inside["written"] is True
+        assert (real / "package.json").is_file()
+
+        _make_junction(sibling, escape)
+        try:
+            with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+                writer.seal_package(
+                    _valid_package(), segments=("escape", "package.json"), root=variant
+                )
+            assert excinfo.value.code == writer.PATH_OUTSIDE_ROOT
+            assert list(sibling.iterdir()) == []
+        finally:
+            _teardown(escape, "junction")
+    finally:
+        _teardown(link_in, "junction")
+
+
+def test_the_case_variant_leg_fails_against_a_case_sensitive_containment_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-02 non-vacuity: with `_normalised` regressed to a lexical, case-preserving form and
+    `_require_confined` to a case-sensitive string comparison, the accepted in-root junction leg
+    above is refused -- so that leg discriminates the regression the review names."""
+    root, variant = _case_variant_root(tmp_path)
+    real = root / "real"
+    real.mkdir()
+    link_in = root / "link_in"
+    _make_junction(real, link_in)
+
+    def _lexical(path: object) -> Path:
+        return Path(writer._strip_extended_prefix(os.path.abspath(os.fspath(path))))
+
+    def _case_sensitive(current: Path, *, root: Path) -> None:
+        text, root_text = str(current), str(root)
+        if text != root_text and not text.startswith(root_text + os.sep):
+            raise writer.PackageSealRefusedError(
+                writer.PATH_OUTSIDE_ROOT, f"{current} escapes the confined root {root}"
+            )
+
+    monkeypatch.setattr(writer, "_normalised", _lexical, raising=True)
+    monkeypatch.setattr(writer, "_require_confined", _case_sensitive, raising=True)
+    try:
+        with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+            writer.seal_package(
+                _valid_package(), segments=("link_in", "package.json"), root=variant
+            )
+        assert excinfo.value.code == writer.PATH_OUTSIDE_ROOT
+    finally:
+        monkeypatch.undo()
+        _teardown(link_in, "junction")
 
 
 def test_a_two_hop_traversal_of_a_cycle_pair_is_accepted(tmp_path: Path) -> None:
-    """The positive control: the cycle refusal is not a blanket link ban. Two hops through the
-    same `a -> b -> a` pair land on `node_a`, a real directory inside the root, and the seal
+    """The positive control: link refusals are not a blanket link ban. The name predates plan
+    26-08 and is kept because T-26-08 in `26-02-PLAN.md` cites it; the construct is a link *pair*,
+    not a cycle. Two hops land on `node_a`, a real directory inside the root, and the seal
     succeeds."""
     root = tmp_path / "confined_root"
     root.mkdir()
-    link_a, link_b = _two_node_cycle(root, kind="junction")
+    link_a, link_b = _two_node_link_pair(root, kind="junction")
     try:
         result = writer.seal_package(
             _valid_package(), segments=_hop_segments(2) + ("package.json",), root=root
@@ -269,23 +469,6 @@ def test_the_hop_limit_fires_when_lowered_below_a_legitimate_traversal(
         assert result["written"] is True
     finally:
         _teardown(link, "junction")
-
-
-def test_a_dangling_self_referential_symlink_is_refused_as_path_link_unresolvable(
-    tmp_path: Path,
-) -> None:
-    root = tmp_path / "confined_root"
-    root.mkdir()
-    link = root / "self_link"
-    _make_symlink(link, link)
-    try:
-        with pytest.raises(writer.PackageSealRefusedError) as excinfo:
-            writer.seal_package(
-                _valid_package(), segments=("self_link", "package.json"), root=root
-            )
-        assert excinfo.value.code == writer.PATH_LINK_UNRESOLVABLE
-    finally:
-        os.unlink(link)
 
 
 def test_the_seal_writes_canonical_bytes_and_returns_their_digest(tmp_path: Path) -> None:

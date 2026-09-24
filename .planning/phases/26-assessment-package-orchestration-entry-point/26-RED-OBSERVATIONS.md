@@ -860,3 +860,78 @@ before this plan's first edit, and neither output names a file this plan edits:
 26-05-SUMMARY) and `test_the_gate_surface_and_the_ruff_config_reach_agree` (DI-25-03). The linter
 reported `All checks passed!` for both edited files. `git diff --quiet` over
 `src/hayes_verify/cli.py`, `src/hayes_verify/orchestration.py` and `pyproject.toml` exited 0.
+
+## 26-08 Task 1 -- real cycles, non-cycles and per-link hops RED; case-variant pins
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-08, HEAD `453cac0b01` before the task.
+
+`tests/test_demo1a_assessment_package_writer.py` was edited as the plan's `<behavior>` states.
+`_two_node_cycle` is renamed `_two_node_link_pair`, and its docstring now says each link points at
+the other node's directory, which is not a resolution cycle. `_mutual_link_cycle(root, *, kind)`
+is new and builds a real `X -> Y`, `Y -> X` pair. The two cycle tests keep their names (T-26-08,
+T-26-09) and lose their hop parametrisation; each now seals `("X", "package.json")` through a real
+mutual cycle. `test_a_dangling_self_referential_symlink_is_refused_as_path_link_unresolvable` is
+removed (count 0 in the file) and replaced by
+`test_a_self_referential_symlink_is_refused_as_path_link_cycle` and
+`test_a_dangling_symlink_to_a_missing_target_is_refused_as_path_link_unresolvable`. Also new:
+`test_a_three_hop_traversal_of_a_link_pair_is_accepted`,
+`test_a_forty_hop_traversal_of_a_link_pair_is_refused_as_path_link_hop_limit`,
+`test_the_hop_limit_counts_each_link_followed_not_each_segment`,
+`test_a_case_variant_root_confines_a_junction_to_the_on_disk_root` and
+`test_the_case_variant_leg_fails_against_a_case_sensitive_containment_check`.
+`test_a_two_hop_traversal_of_a_cycle_pair_is_accepted` keeps its name, which T-26-08 cites, and now
+uses `_two_node_link_pair`; its docstring says the construct is a pair, not a cycle. The file
+collected 30 tests before this task and 34 after it.
+
+Grounding for each construct, from the plan's measured facts (CPython 3.12.10, win32):
+
+1. A self-referential symlink: `os.stat` raises `OSError` errno 22, winerror 1921
+   (ERROR_CANT_RESOLVE_FILENAME). It is a real resolution cycle, so the removed test asserted
+   `PATH_LINK_UNRESOLVABLE` on a cycle.
+2. A mutual symlink pair `X -> Y`, `Y -> X`: `os.stat(X)` raises errno 22, winerror 1921, while
+   `os.path.realpath(X)` returns without raising.
+3. A dangling symlink to a missing target: `os.stat` raises `FileNotFoundError`, errno 2,
+   winerror 2. This is the `PATH_LINK_UNRESOLVABLE` construct.
+4. A mutual junction pair is built as `mkdir Y`, junction `X -> Y`, `rmdir Y`, junction `Y -> X`,
+   because `CreateJunction` refuses a missing target. Both then raise winerror 1921 on `os.stat`,
+   and `os.rmdir` removes both. The rewritten junction test built and tore down this pair without
+   error on this run.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_writer.py
+
+    6 failed, 28 passed in 0.89s
+
+The failing set is exactly the six the plan names. One failing assertion per test, verbatim:
+
+- `test_a_junction_cycle_is_refused_as_path_link_cycle`:
+  `AssertionError: assert 'PATH_LINK_UNRESOLVABLE' == 'PATH_LINK_CYCLE'` (fact 4: the real
+  junction cycle surfaces through the `os.stat` failure branch)
+- `test_a_symlink_cycle_is_refused_as_path_link_cycle`:
+  `AssertionError: assert 'PATH_LINK_UNRESOLVABLE' == 'PATH_LINK_CYCLE'` (fact 2)
+- `test_a_self_referential_symlink_is_refused_as_path_link_cycle`:
+  `AssertionError: assert 'PATH_LINK_UNRESOLVABLE' == 'PATH_LINK_CYCLE'` (fact 1)
+- `test_a_three_hop_traversal_of_a_link_pair_is_accepted`:
+  `PackageSealRefusedError: PATH_LINK_CYCLE: cycle detected at <tmp>\confined_root\node_a\link`
+  (fact 5: the whole-walk visited set, keyed on the target directory, re-met `node_b`)
+- `test_a_forty_hop_traversal_of_a_link_pair_is_refused_as_path_link_hop_limit`:
+  `AssertionError: assert 'PATH_LINK_CYCLE' == 'PATH_LINK_HOP_LIMIT'` (the same visited set fires
+  at the third link, long before the hop bound)
+- `test_the_hop_limit_counts_each_link_followed_not_each_segment`:
+  `Failed: DID NOT RAISE <class 'hayes_verify.demo1a_assessment_package_writer.PackageSealRefusedError'>`
+  (realpath collapsed `outer -> inner -> real` into one hop, so the limit-1 seal was accepted)
+
+Three new tests pass today, as the plan predicts:
+
+- `test_a_dangling_symlink_to_a_missing_target_is_refused_as_path_link_unresolvable` passes. Its
+  `os.stat` raises `FileNotFoundError` (fact 3), which the current walk already maps to
+  `PATH_LINK_UNRESOLVABLE`. It is the positive half of the split, and it must stay green through
+  GREEN.
+- `test_a_case_variant_root_confines_a_junction_to_the_on_disk_root` passes, because realpath
+  returns the on-disk case and `WindowsPath` comparison is case-insensitive. It is a pin, not a
+  behaviour fix.
+- `test_the_case_variant_leg_fails_against_a_case_sensitive_containment_check` passes. With
+  `_normalised` replaced by a lexical, case-preserving form and `_require_confined` by a
+  case-sensitive string comparison, the in-root junction leg under the upper-cased root is
+  refused `PATH_OUTSIDE_ROOT`. So the pin discriminates the regression WR-02 names.
+
+The linter reported `All checks passed!` for the test file, which holds 0 CR bytes.

@@ -866,12 +866,12 @@
       "statement": "Every evidence record in this package is a fixture read of a pinned commit or a committed recorded response; nothing was acquired from a live target repository or a live platform, and no live run is authorized for this milestone."
     },
     {
-      "limitation_code": "FIXTURE_RUN_NOT_A_REAL_ASSESSMENT",
-      "statement": "This package was sealed from a fixture-only run over an authored recipe repository (mirrors tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json's own naming convention); it acquired nothing live and stands for no real target's actual state."
+      "limitation_code": "PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED",
+      "statement": "The seal re-confirms the confined parent directory immediately before creating its temporary file exclusively, and publishes by hard link, which never overwrites. A directory junction swapped in between those two steps is accepted rather than closed; this milestone authorizes no live run and no concurrent writer."
     },
     {
-      "limitation_code": "PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED",
-      "statement": "T-26-21 (26-02-PLAN.md): a TOCTOU window between the writer's confined-target resolution and its atomic os.replace is accepted, not closed, because this milestone authorizes no live run and no concurrent writer to occupy it."
+      "limitation_code": "FIXTURE_RUN_NOT_A_REAL_ASSESSMENT",
+      "statement": "This package was sealed from a fixture-only run over an authored recipe repository (mirrors tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json's own naming convention); it acquired nothing live and stands for no real target's actual state."
     }
   ],
   "package_kind": "DEMO1A_ASSESSMENT_PACKAGE",
@@ -886,8 +886,8 @@
   "run_manifest": {
     "canonical_json_form": "JSON_SORT_KEYS_INDENT_2_LF",
     "finished_at_utc": "2026-09-23T00:00:00Z",
-    "hayes_commit": "7ca1c1bda6c7c8f921585067d5ea65d99298ea0b",
-    "run_id": "RUN-20260923T000000Z-73d44aba",
+    "hayes_commit": "0a39f236bef5e8733f816cf88fd8e310b4d7d6b7",
+    "run_id": "RUN-20260923T000000Z-55fedd9c",
     "started_at_utc": "2026-09-23T00:00:00Z"
   },
   "run_status": "NO_CONTROL_RESOLVED",
@@ -897,14 +897,14 @@
       "authority_domain": "DEMO_1A_FIXTURES_ONLY",
       "contract_kind": "DEMO1A_TARGET_CONTRACT",
       "repository": {
-        "commit_sha": "f5dcee489db8e9440200f09e736770660c7888ec",
+        "commit_sha": "395b6eb86e2ff50a47531ab76d7629d596c8c148",
         "repository_kind": "FIXTURE_REPOSITORY",
         "repository_name": "demo1a-fixture-repository"
       },
       "schema_version": "1.0.0",
       "target_id": "TARGET-demo1a-fixture"
     },
-    "target_contract_sha256": "d664ad4debbcfa57cc35005fc91a0c3567ec24db412c63fe3cf90e662d862622",
+    "target_contract_sha256": "759d5d527c5d924ebed37dbdcfdcfc2e44aeaae8a80f30fdc5c2b37bf3b1dd87",
     "target_id": "TARGET-demo1a-fixture"
   },
   "unresolved_conditions": [

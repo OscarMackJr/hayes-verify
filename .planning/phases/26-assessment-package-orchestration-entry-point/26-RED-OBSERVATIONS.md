@@ -1445,3 +1445,59 @@ The two failures are the expected pair:
 
 The five REDs keyed to code now pass: the determinism test, the scope test, the four-pointer test
 and both standalone limitation tests.
+
+## 26-12 Task 3 -- goldens regenerated
+
+The three goldens' bytes were saved to the session scratchpad before regeneration. A scratch
+script run with `./.venv/Scripts/python.exe` put the repository's `tests` directory first on the
+module path, imported `test_demo1a_golden_package_sweep_coverage`, and for each entry of
+`_GOLDEN_SCENARIO_BUILDERS` called the builder inside `_pinned_fixture_commit_clock()` with a
+fresh fixture root and run root under the scratchpad, applied `_with_golden_known_limitations`,
+asserted `assessment_package_problems(amended) == []`, and wrote `canonical_json_bytes(amended)`
+with `Path.write_bytes`. Its first attempt failed before writing anything: git reported
+`Filename too long` for an object path under the long scratchpad prefix, so the fixture and run
+roots were renamed to short ones (`f0`, `r0`, ...) and the script re-run.
+
+| Golden | Old bytes | Old sha256 | New bytes | New sha256 |
+|--------|-----------|------------|-----------|------------|
+| `phase26-fixture-repository-run` | 40438 | `b2788129b212ab429b8eff5364fd9dea1f3f98a9a0255d4efe9245005d4edd31` | 40536 | `b31a0b1b68f2c739c5c8bd0f292f2419049e19e79407906ba733172bc44cbc20` |
+| `phase26-substituted-repository-run` | 39330 | `e7ed4b47361d15b5d887ab08f94b11a8da69e532f8ad0142f8c90d25e2b8d49c` | 39428 | `1793448e9ed4509191e41571d93fffc432b1e0b344a4d4e1a0f9116e4fc97aa8` |
+| `phase26-target-not-registered-refusal` | 11903 | `a47dcff22305af146d45785b97bb4eded46eec3a24c56cfcde98887970b01295` | 12001 | `eda601d4edfaab9ada1833bacb26f88a99ad82f58c41e38cbec4f9412cbb6ba8` |
+
+The pinned leaf commit SHAs each golden now binds, old -> new:
+
+- `phase26-fixture-repository-run`: `f5dcee489db8e9440200f09e736770660c7888ec` ->
+  `395b6eb86e2ff50a47531ab76d7629d596c8c148`
+- `phase26-substituted-repository-run`: `12d3adb7b39260b4573e2fa6cb1f625bf0859f77` ->
+  `83bb900f7166c2f9005500db6f1f51601209f8be`
+- `phase26-target-not-registered-refusal` (built over the fixture recipe):
+  `5dead06e7604a617959c44bfa53811b81b2a95b2` -> `395b6eb86e2ff50a47531ab76d7629d596c8c148`
+
+A pointer-level diff against the saved bytes shows exactly four kinds of change in each golden:
+the `known_limitations` entries (the stale `PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED` gone,
+`PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED` present at index 1), `/run_manifest/hayes_commit`,
+`/run_manifest/run_id` and the two target identity pointers. Every evidence record's
+`recorded_at_utc` reads `2026-09-23T00:00:00Z` in the two positive goldens; the refusal golden has
+no evidence records. `git check-attr text` on the fixture-run golden reports `unset`.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_phase26_governance.py tests/test_aa4_suite_credential_sweep.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+    2 failed, 73 passed in 33.41s
+
+Per file: golden 13 passed; phase-26 governance 17 passed; credential sweep 29 passed; phase
+governance 8 passed; line-length 6 passed and 2 failed. The two line-length failures are the pair
+recorded before this plan's first edit, `test_no_tracked_python_file_carries_an_over_length_line`
+and `test_the_gate_surface_and_the_ruff_config_reach_agree`, and no file this plan edits is named
+in their output. The exit code is 1 by construction and was not read through a pipe. The four
+goldens on disk are LF with a trailing newline, there are still 4, and the Phase 21 golden shows
+no diff.
+
+Blast radius: the golden file and the ten files that own or import the shared throwaway builder
+were run together in one session, the golden file first, so a leaked pin would reach every later
+file.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p no:randomly -p tests.aa4_suite_netblock tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_profile_consumption_gate.py tests/test_demo1a_readonly_proof.py tests/test_demo1a_checkpoint_ancestry.py tests/test_demo1a_profile_ancestry.py tests/test_demo1a_profile_approval_gate.py tests/test_demo1a_target_resolution.py tests/test_demo1a_evidence_acquisition.py tests/test_demo1a_repository_evidence_provider.py tests/test_demo1a_applicability_resolution.py tests/test_demo1a_run_entrypoint.py
+
+    594 passed, 1 skipped in 1252.44s (0:20:52)
+
+None of those ten files differs from the plan's starting commit.

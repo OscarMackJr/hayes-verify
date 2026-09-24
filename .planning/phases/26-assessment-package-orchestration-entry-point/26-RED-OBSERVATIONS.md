@@ -997,3 +997,66 @@ exists. It is succeeded by:
 T-26-08 and T-26-09 keep their cited names (`test_a_junction_cycle_is_refused_as_path_link_cycle`,
 `test_a_symlink_cycle_is_refused_as_path_link_cycle`), whose bodies now build real mutual cycles.
 T-26-08's positive control, `test_a_two_hop_traversal_of_a_cycle_pair_is_accepted`, keeps its name.
+
+## 26-09 Task 1 -- CR-01/WR-07 structural controls, RED
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-09, HEAD `a83e242a1f` before the task.
+
+These are structural controls. The orchestrator measured no outcome difference for a forged
+profile seam, a forged target seam, or applicability forced to APPLICABLE: each sealed a package
+identical at every top-level key, because every control resolves APPLICABILITY_UNRESOLVED and
+EMS-CTRL-009 is UNSUPPORTED either way. No test in this plan asserts an outcome difference.
+
+`tests/test_demo1a_run_entrypoint.py` collected 20 tests before this task and 26 after it. Six
+tests are new, and every caller named in the plan's measured fact 1 moved to the target signature
+(`ems_repository_root=EMS_ROOT`; no `repository_root=`, `applicability_records=`,
+`profile_provider=` or `target_provider=`). `_fixture_seams` returns only the two evidence seams,
+`_fixture_set` returns `(contract, registry, profile, seams)`, and `_seal_and_seams` returns
+`(sealed, registry, seams)`. The golden test file was not touched in this task.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py
+
+    16 failed, 9 passed, 1 skipped in 53.05s
+
+The six new tests all fail:
+
+- `test_the_entry_point_accepts_no_caller_supplied_profile_target_or_applicability_seam`:
+  `AssertionError: ['applicability_records', 'profile_provider', 'repository_root', 'target_provider']`
+- `test_replay_accepts_no_caller_supplied_profile_target_or_applicability_seam`:
+  `AssertionError: ['providers']` (the `**providers` catch-all)
+- `test_a_disagreeing_profile_or_target_seam_cannot_be_supplied` fails on its keyword-name
+  assertion, never on a missing `TypeError`. All four legs raised a `TypeError` naming the wrong
+  keyword. Re-run alone with `-vv` so the message dict is not truncated:
+
+      ./.venv/Scripts/python.exe -m pytest -q -vv -p tests.aa4_suite_netblock "tests/test_demo1a_run_entrypoint.py::test_a_disagreeing_profile_or_target_seam_cannot_be_supplied"
+
+      E  AssertionError: {'replay_sealed_package/profile_provider': "_run_pipeline() got an unexpected keyword argument 'ems_repository_root'", 'replay_sealed_package/target_provider': "_run_pipeline() got an unexpected keyword argument 'ems_repository_root'", 'run_assessment/profile_provider': "run_assessment() got an unexpected keyword argument 'ems_repository_root'", 'run_assessment/target_provider': "run_assessment() got an unexpected keyword argument 'ems_repository_root'"}
+      E  assert 'profile_provider' in "run_assessment() got an unexpected keyword argument 'ems_repository_root'"
+      1 failed in 2.32s
+
+- `test_the_collectors_receive_seams_built_from_the_gated_documents` and
+  `test_the_evaluators_receive_applicability_derived_from_the_gated_profile_pin`: the call shape,
+  `TypeError: run_assessment() got an unexpected keyword argument 'ems_repository_root'`, raised
+  from `_drive_fixture_set`.
+- `test_the_authority_anchor_is_pinned_to_this_repository`: the removed flag is still accepted, so
+  the run reads the missing contract file and raises
+  `FileNotFoundError: [Errno 2] No such file or directory: '...\missing\contract.json'` instead of
+  `SystemExit(2)`.
+
+The other 10 failures are the migrated callers. Every one is
+`TypeError: run_assessment() got an unexpected keyword argument 'ems_repository_root'` on the old
+signature:
+`test_a_fixture_run_seals_a_schema_valid_package`,
+`test_a_target_resolution_refusal_seals_a_package_instead_of_raising`,
+`test_a_profile_consumption_refusal_seals_a_package_instead_of_raising`,
+`test_the_run_id_matches_the_frozen_schema_pattern`,
+`test_the_allowlist_is_non_vacuous_under_two_distinct_injected_instants`,
+`test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist`,
+`test_stripping_raises_when_an_allowlisted_pointer_does_not_resolve`, and the three replay tests,
+which fail in `_seal_and_seams` before replay is reached.
+
+`test_the_entry_point_surface_leaves_cli_and_orchestration_byte_unchanged` passes. It does not
+call the pipeline. `test_the_stdout_json_and_the_sealed_file_are_byte_identical` also passes,
+because `main` never passed the removed flag. The skip is the existing root-commit skip.
+
+The linter reported `All checks passed!` for the test file, which holds 0 CR bytes.

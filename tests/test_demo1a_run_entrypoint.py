@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import inspect
 import json
 import os
 import re
@@ -37,6 +38,7 @@ from test_demo1a_target_resolution import (
 from hayes_verify import demo0_summary
 from hayes_verify import demo1a_applicability_resolution as resolution
 from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_git_reader as git_reader
 from hayes_verify import demo1a_platform_evidence_provider as platform_provider
 from hayes_verify import demo1a_profile_consumption_gate as consumption_gate
 from hayes_verify import demo1a_repository_evidence_provider as repository_provider
@@ -109,25 +111,19 @@ def _git_log_commits_touching(path: str) -> tuple[str, ...]:
 # ---------------------------------------------------------------------------------------------
 
 
-def _fixture_seams(tmp_path: Path, *, contract: dict, registry: dict, profile: dict) -> dict:
-    """The four zero-argument seams `run_assessment` needs, over the real fixture-repository
-    registration and the real approved profile -- the same composition
+def _fixture_seams(tmp_path: Path, *, contract: dict, registry: dict) -> dict:
+    """The two evidence seams `run_assessment` still takes from its caller, over the real
+    fixture-repository registration -- the same composition
     `tests/test_demo1a_evidence_acquisition.py::_real_seams` uses, narrowed to this file's own
-    imports (D25-04's own composition, reused by call shape rather than by import)."""
+    imports (D25-04's own composition, reused by call shape rather than by import).
+
+    The profile seam and the target seam are no longer the caller's to supply (CR-01, plan 26-09):
+    `_run_pipeline` builds both from the documents the two gates returned, and derives the
+    applicability records from the gated profile's own EMS pin."""
     entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
     registration = registry[FIXTURE_REPOSITORY_NAME]
     repository_name = contract["repository"]["repository_name"]
     commit_sha = contract["repository"]["commit_sha"]
-
-    def profile_seam() -> dict:
-        return profile
-
-    def target_seam() -> dict:
-        return {
-            "refusal": target.target_resolution_refusal(contract, registry=registry),
-            "repository_name": repository_name,
-            "commit_sha": commit_sha,
-        }
 
     repository_seam = repository_provider.RepositoryEvidenceSource(
         repository_root=registration.repository_root,
@@ -141,8 +137,6 @@ def _fixture_seams(tmp_path: Path, *, contract: dict, registry: dict, profile: d
     )
 
     return {
-        "profile_provider": profile_seam,
-        "target_provider": target_seam,
         "repository_evidence_provider": repository_seam,
         "platform_evidence_provider": platform_seam,
     }
@@ -165,17 +159,15 @@ def _drive_fixture_run(tmp_path: Path) -> dict:
     registry = {FIXTURE_REPOSITORY_NAME: registration}
     contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
     profile = _approved_profile()
-    seams = _fixture_seams(tmp_path, contract=contract, registry=registry, profile=profile)
-    applicability_records = _applicability_records_for(profile)
+    seams = _fixture_seams(tmp_path, contract=contract, registry=registry)
 
     return entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=tmp_path / "run",
         clock=FixedInstantClock(_FIXED_INSTANT),
-        applicability_records=applicability_records,
+        ems_repository_root=EMS_ROOT,
         **seams,
     )
 
@@ -285,15 +277,15 @@ def test_a_target_resolution_refusal_seals_a_package_instead_of_raising(tmp_path
     registry = {FIXTURE_REPOSITORY_NAME: registration}
     contract = _contract_for("demo1a-not-a-registered-repository", shas[-1])
     profile = _approved_profile()
-    seams = _fixture_seams(tmp_path, contract=contract, registry=registry, profile=profile)
+    seams = _fixture_seams(tmp_path, contract=contract, registry=registry)
 
     result = entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=tmp_path / "run",
         clock=FixedInstantClock(_FIXED_INSTANT),
+        ems_repository_root=EMS_ROOT,
         **seams,
     )
 
@@ -315,15 +307,15 @@ def test_a_profile_consumption_refusal_seals_a_package_instead_of_raising(tmp_pa
         "approved_on": "2026-09-23",
         "fixture_marker": consumption_gate.FIXTURE_APPROVAL_MARKER,
     }
-    seams = _fixture_seams(tmp_path, contract=contract, registry=registry, profile=profile)
+    seams = _fixture_seams(tmp_path, contract=contract, registry=registry)
 
     result = entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=tmp_path / "run",
         clock=FixedInstantClock(_FIXED_INSTANT),
+        ems_repository_root=EMS_ROOT,
         **seams,
     )
 
@@ -426,9 +418,10 @@ def test_the_run_id_derivation_cites_a_recorded_developer_ruling() -> None:
 # never asserts `run_id` equality directly.
 
 
-def _fixture_set(fixture_root: Path) -> tuple[dict, dict, dict, dict, tuple[dict, ...]]:
+def _fixture_set(fixture_root: Path) -> tuple[dict, dict, dict, dict]:
     """Build the fixture repository **once** under `fixture_root`, returning everything a run
-    needs: `(contract, registry, profile, seams, applicability_records)`.
+    needs: `(contract, registry, profile, seams)`. Applicability records are no longer part of it:
+    the pipeline derives them from the gated profile (CR-01, plan 26-09).
 
     Every test below that must drive the same fixtures more than once reuses one `_fixture_set`
     call rather than building a second, separate throwaway repository -- measured (26-04 Task 1's
@@ -447,45 +440,40 @@ def _fixture_set(fixture_root: Path) -> tuple[dict, dict, dict, dict, tuple[dict
     registry = {FIXTURE_REPOSITORY_NAME: registration}
     contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
     profile = _approved_profile()
-    seams = _fixture_seams(fixture_root, contract=contract, registry=registry, profile=profile)
-    applicability_records = _applicability_records_for(profile)
-    return contract, registry, profile, seams, applicability_records
+    seams = _fixture_seams(fixture_root, contract=contract, registry=registry)
+    return contract, registry, profile, seams
 
 
 def _drive_fixture_set(fixture_set: tuple, *, clock, run_root: Path) -> dict:
     """Run `run_assessment` once over an already-built `_fixture_set`, at `run_root`, under
     `clock`."""
-    contract, registry, profile, seams, applicability_records = fixture_set
+    contract, registry, profile, seams = fixture_set
     return entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=run_root,
         clock=clock,
-        applicability_records=applicability_records,
+        ems_repository_root=EMS_ROOT,
         **seams,
     )
 
 
-def _seal_and_seams(
-    fixture_root: Path, *, run_root: Path, instant: str
-) -> tuple[dict, dict, dict, tuple[dict, ...]]:
-    """Build one real fixture run, returning the sealed package alongside the registry, provider
-    seams and applicability records that produced it -- so a replay test reuses the exact same
-    seams (the same physical fixture repository) rather than rebuilding a second, divergent one."""
-    contract, registry, profile, seams, applicability_records = _fixture_set(fixture_root)
+def _seal_and_seams(fixture_root: Path, *, run_root: Path, instant: str) -> tuple[dict, dict, dict]:
+    """Build one real fixture run, returning the sealed package alongside the registry and the two
+    evidence seams that produced it -- so a replay test reuses the exact same seams (the same
+    physical fixture repository) rather than rebuilding a second, divergent one."""
+    contract, registry, profile, seams = _fixture_set(fixture_root)
     sealed = entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=run_root,
         clock=FixedInstantClock(instant),
-        applicability_records=applicability_records,
+        ems_repository_root=EMS_ROOT,
         **seams,
     )["package"]
-    return sealed, registry, seams, applicability_records
+    return sealed, registry, seams
 
 
 def test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers() -> None:
@@ -576,7 +564,7 @@ def test_stripping_raises_when_an_allowlisted_pointer_does_not_resolve(tmp_path:
 def test_replay_of_a_sealed_package_reproduces_it_under_the_byte_rule(tmp_path: Path) -> None:
     """ENTRY-02: replaying a sealed package under a third run root and a third distinct injected
     instant reproduces it under PACKAGE-03's byte rule."""
-    sealed, registry, seams, applicability_records = _seal_and_seams(
+    sealed, registry, seams = _seal_and_seams(
         tmp_path / "fixtures", run_root=tmp_path / "sealed-run", instant=_FIXED_INSTANT
     )
 
@@ -585,8 +573,7 @@ def test_replay_of_a_sealed_package_reproduces_it_under_the_byte_rule(tmp_path: 
         run_root=tmp_path / "replay-run",
         clock=FixedInstantClock("2026-09-23T00:00:10Z"),
         registry=registry,
-        repository_root=REPO_ROOT,
-        applicability_records=applicability_records,
+        ems_repository_root=EMS_ROOT,
         **seams,
     )["package"]
 
@@ -600,7 +587,7 @@ def test_replay_re_executes_rather_than_re_reading_the_stored_results(
     merely re-reading the sealed package's stored `control_results`. A wrapper that records it was
     called and then delegates proves the pipeline was actually re-run; a replay that merely re-read
     stored results would never reach it."""
-    sealed, registry, seams, applicability_records = _seal_and_seams(
+    sealed, registry, seams = _seal_and_seams(
         tmp_path / "fixtures", run_root=tmp_path / "sealed-run", instant=_FIXED_INSTANT
     )
 
@@ -618,8 +605,7 @@ def test_replay_re_executes_rather_than_re_reading_the_stored_results(
         run_root=tmp_path / "replay-run",
         clock=FixedInstantClock("2026-09-23T00:00:10Z"),
         registry=registry,
-        repository_root=REPO_ROOT,
-        applicability_records=applicability_records,
+        ems_repository_root=EMS_ROOT,
         **seams,
     )
 
@@ -630,7 +616,7 @@ def test_replay_reproduces_the_input_digest_component_of_the_run_id(tmp_path: Pa
     """A stricter addition D26-04 permits, never a substitute for PACKAGE-03's stripped comparison
     above: the replayed package's `run_id` digest suffix (D26-05) reproduces the sealed one's, even
     though the two runs' `started_at_utc` timestamps differ and so their full `run_id`s do not."""
-    sealed, registry, seams, applicability_records = _seal_and_seams(
+    sealed, registry, seams = _seal_and_seams(
         tmp_path / "fixtures", run_root=tmp_path / "sealed-run", instant=_FIXED_INSTANT
     )
 
@@ -639,8 +625,7 @@ def test_replay_reproduces_the_input_digest_component_of_the_run_id(tmp_path: Pa
         run_root=tmp_path / "replay-run",
         clock=FixedInstantClock("2026-09-23T00:00:20Z"),
         registry=registry,
-        repository_root=REPO_ROOT,
-        applicability_records=applicability_records,
+        ems_repository_root=EMS_ROOT,
         **seams,
     )["package"]
 
@@ -648,3 +633,214 @@ def test_replay_reproduces_the_input_digest_component_of_the_run_id(tmp_path: Pa
     replayed_suffix = replayed["run_manifest"]["run_id"].split("-")[-1]
     assert sealed_suffix == replayed_suffix
     assert sealed["run_manifest"]["started_at_utc"] != replayed["run_manifest"]["started_at_utc"]
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01 and WR-07 (plan 26-09): the pipeline runs on exactly what the gates approved
+# ---------------------------------------------------------------------------------------------
+#
+# Every test below is a STRUCTURAL control. The orchestrator measured no outcome difference for a
+# forged profile seam, a forged target seam or forced applicability: all three sealed packages
+# identical at every top-level key, because every control at the current EMS pin resolves
+# APPLICABILITY_UNRESOLVED (and EMS-CTRL-009 is UNSUPPORTED either way). So no test here asserts an
+# outcome difference. They assert instead that a disagreeing seam cannot be supplied at all, and
+# that the seams the collectors and evaluators actually receive derive from the gated documents.
+
+_CALLER_SEAM_KEYWORDS: Final[tuple[str, ...]] = (
+    "profile_provider",
+    "target_provider",
+    "applicability_records",
+    "repository_root",
+)
+_REMOVED_CONTROL_ID: Final[str] = "EMS-CTRL-009"
+
+
+def _profile_without(profile: dict, control_id: str) -> dict:
+    """A deep copy of `profile` with `control_id`'s entry removed, asserting one entry actually
+    went -- so the disagreeing seam genuinely disagrees rather than being a silent copy."""
+    altered = copy.deepcopy(profile)
+    altered["controls"] = [
+        control for control in altered["controls"] if control.get("control_id") != control_id
+    ]
+    assert len(altered["controls"]) == len(profile["controls"]) - 1, control_id
+    return altered
+
+
+def test_the_entry_point_accepts_no_caller_supplied_profile_target_or_applicability_seam() -> None:
+    """CR-01 (T-26-88/89/90): `run_assessment` has no parameter through which a caller could supply
+    a profile seam, a target seam, applicability records or the authority anchor, and it does take
+    the EMS repository root the pipeline derives applicability from."""
+    parameters = inspect.signature(entrypoint.run_assessment).parameters
+    present = sorted(name for name in _CALLER_SEAM_KEYWORDS if name in parameters)
+    assert present == [], present
+    assert "ems_repository_root" in parameters, sorted(parameters)
+
+
+def test_replay_accepts_no_caller_supplied_profile_target_or_applicability_seam() -> None:
+    """CR-01/ENTRY-02 (T-26-91): `replay_sealed_package` has neither a named seam parameter nor a
+    `**` catch-all through which one could be forwarded to the pipeline."""
+    parameters = inspect.signature(entrypoint.replay_sealed_package).parameters
+    present = sorted(name for name in _CALLER_SEAM_KEYWORDS if name in parameters)
+    assert present == [], present
+    variadic = sorted(
+        name
+        for name, parameter in parameters.items()
+        if parameter.kind is inspect.Parameter.VAR_KEYWORD
+    )
+    assert variadic == [], variadic
+    assert "ems_repository_root" in parameters, sorted(parameters)
+
+
+def test_a_disagreeing_profile_or_target_seam_cannot_be_supplied(tmp_path: Path) -> None:
+    """A structural control (CR-01, T-26-88/89/91), never an outcome claim.
+
+    The orchestrator measured that a profile seam missing EMS-CTRL-009, and a target seam naming
+    another repository, both sealed a package identical to the honest run at every top-level key.
+    So this test does not, and must not, assert any difference in outcome. It asserts that such a
+    seam cannot be handed to the entry point at all: each call below uses exactly the new signature
+    plus one extra seam keyword, and the `TypeError` must name that keyword. The keyword-name
+    assertion is what stops this test passing on an unrelated `TypeError`.
+
+    The replay legs pass a minimal sealed document carrying only the two content inputs replay
+    reads. The call is rejected at argument binding, before either input is read."""
+    contract, registry, profile, seams = _fixture_set(tmp_path / "fixtures")
+    altered = _profile_without(profile, _REMOVED_CONTROL_ID)
+    forged_target = {
+        "refusal": None,
+        "repository_name": "demo1a-substituted-repository",
+        "commit_sha": contract["repository"]["commit_sha"],
+    }
+    extra_seams = {
+        "profile_provider": lambda: altered,
+        "target_provider": lambda: forged_target,
+    }
+    sealed = {
+        "target_binding": {"target_contract": contract},
+        "authority_binding": {"supported_control_profile": profile},
+    }
+
+    messages: dict[str, str] = {}
+    for keyword, seam in extra_seams.items():
+        with pytest.raises(TypeError) as excinfo:
+            entrypoint.run_assessment(
+                target_contract=contract,
+                profile=profile,
+                registry=registry,
+                run_root=tmp_path / f"run-{keyword}",
+                clock=FixedInstantClock(_FIXED_INSTANT),
+                ems_repository_root=EMS_ROOT,
+                **seams,
+                **{keyword: seam},
+            )
+        messages[f"run_assessment/{keyword}"] = str(excinfo.value)
+
+        with pytest.raises(TypeError) as excinfo:
+            entrypoint.replay_sealed_package(
+                sealed,
+                registry=registry,
+                run_root=tmp_path / f"replay-{keyword}",
+                clock=FixedInstantClock(_FIXED_INSTANT),
+                ems_repository_root=EMS_ROOT,
+                **seams,
+                **{keyword: seam},
+            )
+        messages[f"replay_sealed_package/{keyword}"] = str(excinfo.value)
+
+    for leg, message in messages.items():
+        keyword = leg.split("/", 1)[1]
+        assert keyword in message, messages
+
+
+def test_the_collectors_receive_seams_built_from_the_gated_documents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-01 (T-26-88/89): the profile seam and the target seam `assemble_control_evidence` actually
+    receives answer with the gated profile and the resolved contract's own identity, and the two
+    evidence seams are the caller's own objects, passed through unchanged."""
+    recorded: list[dict] = []
+    real_assemble = entrypoint.collectors.assemble_control_evidence
+
+    def _recording_assemble(**kwargs: object) -> dict:
+        recorded.append(dict(kwargs))
+        return real_assemble(**kwargs)
+
+    monkeypatch.setattr(entrypoint.collectors, "assemble_control_evidence", _recording_assemble)
+
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    contract, _registry, profile, seams = fixture_set
+    result = _drive_fixture_set(
+        fixture_set, clock=FixedInstantClock(_FIXED_INSTANT), run_root=tmp_path / "run"
+    )
+
+    assert result["exit_code"] == entrypoint.EXIT_OK
+    assert len(recorded) == 1, len(recorded)
+    kwargs = recorded[0]
+    assert contracts.canonical_json_bytes(kwargs["profile_provider"]()) == (
+        contracts.canonical_json_bytes(profile)
+    )
+    assert kwargs["target_provider"]() == {
+        "refusal": None,
+        "repository_name": contract["repository"]["repository_name"],
+        "commit_sha": contract["repository"]["commit_sha"],
+    }
+    assert kwargs["repository_evidence_provider"] is seams["repository_evidence_provider"]
+    assert kwargs["platform_evidence_provider"] is seams["platform_evidence_provider"]
+
+
+def test_the_evaluators_receive_applicability_derived_from_the_gated_profile_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-01 (T-26-90): the applicability records `evaluate_every_control` receives equal this
+    file's own independent derivation from the gated profile's EMS pin, computed with `EMS_ROOT`.
+    Non-vacuous: the expected tuple is asserted non-empty first."""
+    recorded: list[object] = []
+    real_evaluate = entrypoint.evaluators.evaluate_every_control
+
+    def _recording_evaluate(**kwargs: object) -> dict:
+        recorded.append(kwargs["applicability_records"])
+        return real_evaluate(**kwargs)
+
+    monkeypatch.setattr(entrypoint.evaluators, "evaluate_every_control", _recording_evaluate)
+
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    profile = fixture_set[2]
+    expected = _applicability_records_for(profile)
+    assert expected, "the independent derivation is empty -- this control would be vacuous"
+
+    _drive_fixture_set(
+        fixture_set, clock=FixedInstantClock(_FIXED_INSTANT), run_root=tmp_path / "run"
+    )
+
+    assert len(recorded) == 1, len(recorded)
+    assert tuple(recorded[0]) == expected
+
+
+def test_the_authority_anchor_is_pinned_to_this_repository(tmp_path: Path) -> None:
+    """WR-07 (T-26-92): the module-execution surface offers no flag that chooses the Phase 23
+    gate's trust anchor -- `--repository-root` is an argparse usage error (`SystemExit(2)`),
+    raised before any named file is read -- and a library run records this repository's own HEAD
+    as `hayes_commit`."""
+    missing = tmp_path / "missing"
+    with pytest.raises(SystemExit) as excinfo:
+        entrypoint.main(
+            [
+                "--repository-root",
+                str(tmp_path),
+                "--target-contract",
+                str(missing / "contract.json"),
+                "--profile",
+                str(missing / "profile.json"),
+                "--registry",
+                str(missing / "registry.json"),
+                "--run-root",
+                str(missing / "run"),
+            ]
+        )
+    assert excinfo.value.code == 2
+
+    fixture_root = tmp_path / "fixture-run"
+    fixture_root.mkdir()
+    package = _drive_fixture_run(fixture_root)["package"]
+    assert package["run_manifest"]["hayes_commit"] == git_reader.resolve_head_commit(
+        repository_root=entrypoint.REPOSITORY_ROOT
+    )

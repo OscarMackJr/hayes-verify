@@ -16,11 +16,20 @@ by `tests/test_demo1a_run_entrypoint.py::
 test_the_entry_point_surface_leaves_cli_and_orchestration_byte_unchanged` against a pinned
 revision.
 
-**Every provider and the clock are injected seams.** `run_assessment` never constructs a
+**The two evidence seams and the clock are injected; the profile seam, the target seam and the
+applicability records are not (CR-01, plan 26-09).** `run_assessment` never constructs a
 `RepositoryEvidenceSource`, a `PlatformEvidenceSource`, or a live clock read inside its own body --
 those are built once, on the caller's side of the seam, by `build_fixture_providers` and `main`.
+The profile seam and the target seam the collectors receive, and the applicability records the
+evaluators receive, are built inside `_run_pipeline` from the documents the two gates returned, so
+D23-18(a)/SEC-23-01 holds in fact and not only by name: the collectors and evaluators consume only
+what the Phase 23 gate and target resolution approved. No caller can supply a disagreeing seam.
 `run_assessment` itself only calls the six pure/injected functions above and `seal_package`, and
 never opens a file for writing except through `seal_package`.
+
+**The authority anchor is this repository (WR-07, plan 26-09).** The Phase 23 gate authenticates
+the profile's ruling record against `REPOSITORY_ROOT`, and `hayes_commit` is `REPOSITORY_ROOT`'s own
+HEAD. Neither the library function nor the module-execution surface takes a repository root.
 
 **A refusal at any pipeline stage still seals a schema-valid package that records the refusal,
 rather than raising out of the transaction.** `run_assessment` wraps target resolution and profile
@@ -39,12 +48,12 @@ for this already-deliberately-impure module: `demo0_summary` transitively pulls 
 evaluators are held away from this closure by the import denylists plan 26-05 widens (T-26-45);
 neither pure module imports this module or `demo0_summary`.
 
-**ENTRY-02 (plan 26-04): self-contained replay.** `replay_sealed_package` re-executes the same
-stage composition `run_assessment` uses (`_run_pipeline`, never a second, parallel pipeline) from
-the sealed package's own `target_binding.target_contract` and `authority_binding.
-supported_control_profile` -- it is self-contained in that narrow sense, reading its two content
-inputs from the package itself, never from external registry state that may have since changed (a
-planner decision, not a developer ruling). Replay **re-executes** the collectors and evaluators
+**ENTRY-02 (plan 26-04): replay.** `replay_sealed_package` re-executes the same stage
+composition `run_assessment` uses (`_run_pipeline`, never a second, parallel pipeline). Its two
+content inputs come from the sealed package's own `target_binding.target_contract` and
+`authority_binding.supported_control_profile`; the registry, the run root, the clock, the two
+evidence seams and the EMS repository root come from the caller (a planner decision, not a
+developer ruling; see `replay_sealed_package`). Replay **re-executes** the collectors and evaluators
 from those inputs (D26-03); re-verifying the sealed package's own stored results was offered for
 D26-03 and not selected, so a later phase wanting that leg needs its own ruling.
 
@@ -322,34 +331,29 @@ def run_assessment(
     target_contract: dict,
     profile: dict,
     registry: Mapping[str, target_resolution.TargetRegistration],
-    repository_root: Path,
     run_root: Path,
     clock: ClockProvider,
-    profile_provider: acquisition.ProfileProvider,
-    target_provider: acquisition.TargetProvider,
     repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
     platform_evidence_provider: acquisition.PlatformEvidenceProvider,
-    applicability_records: tuple[dict, ...] = (),
+    ems_repository_root: Path,
 ) -> dict:
     """Run the whole DEMO-1A transaction, target contract through sealed package (ENTRY-01).
 
     Thin wrapper over `_run_pipeline` -- the one stage composition shared, by extraction rather
     than duplication, with `replay_sealed_package` (T-26-41). `target_contract` and `profile` are
     supplied directly here; `replay_sealed_package` reads the same two arguments out of a sealed
-    package instead. See `_run_pipeline`'s own docstring for the composition itself.
+    package instead. There is no profile seam, target seam, applicability or repository-root
+    parameter (CR-01, WR-07): see `_run_pipeline`'s own docstring for the composition itself.
     """
     return _run_pipeline(
         target_contract=target_contract,
         profile=profile,
         registry=registry,
-        repository_root=repository_root,
         run_root=run_root,
         clock=clock,
-        profile_provider=profile_provider,
-        target_provider=target_provider,
         repository_evidence_provider=repository_evidence_provider,
         platform_evidence_provider=platform_evidence_provider,
-        applicability_records=applicability_records,
+        ems_repository_root=ems_repository_root,
     )
 
 
@@ -358,14 +362,11 @@ def _run_pipeline(
     target_contract: dict,
     profile: dict,
     registry: Mapping[str, target_resolution.TargetRegistration],
-    repository_root: Path,
     run_root: Path,
     clock: ClockProvider,
-    profile_provider: acquisition.ProfileProvider,
-    target_provider: acquisition.TargetProvider,
     repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
     platform_evidence_provider: acquisition.PlatformEvidenceProvider,
-    applicability_records: tuple[dict, ...] = (),
+    ems_repository_root: Path,
 ) -> dict:
     """The one stage composition `run_assessment` and `replay_sealed_package` both call --
     extracted so a divergent second pipeline can never exist (T-26-41): `test_replay_of_a_
@@ -373,11 +374,29 @@ def _run_pipeline(
     second pipeline would not reproduce the first's bytes.
 
     `target_contract` and `registry` resolve target identity (TARGET-01/02); `profile` is checked
-    through the Phase 23 approval gate against `repository_root`'s own recorded history -- never
+    through the Phase 23 approval gate against `REPOSITORY_ROOT`'s own recorded history -- never
     through the Phase 21 gate directly, which the Phase 23 gate itself already runs first
-    internally (D23-18(a)/SEC-23-01: every real module consumes a profile only through the Phase 23
-    gate). The four provider seams and `applicability_records` feed the acquisition, collection and
-    evaluation seams unchanged. A refusal at either of the first two stages skips collection and
+    internally. The authority anchor is always `REPOSITORY_ROOT`, never a caller's choice (WR-07).
+
+    The pipeline runs on exactly what the gates approved (CR-01). The profile seam and the target
+    seam the collectors receive are closures over the documents `require_approved_profile` and
+    `require_resolved_target` returned, and the applicability records the evaluators receive are
+    derived here, by `_applicability_records_for`, from the gated profile's own EMS pin and control
+    ids. So D23-18(a)/SEC-23-01 -- every real module consumes a profile only through the Phase 23
+    gate -- holds in fact: no caller can supply a profile seam, a target seam or applicability
+    records that disagree with the gated documents.
+
+    The two evidence seams stay caller-injected capability holders (D25-04). Repository evidence is
+    bound to the resolved commit by D24-10's envelope comparison, which refuses a repository seam
+    reporting any other commit (`tests/test_demo1a_evidence_acquisition.py::
+    test_a_repository_seam_bound_to_another_commit_refuses_the_acquisition`). The library cannot
+    verify that a caller-built seam object reports honestly (T-26-94, accepted).
+
+    `demo1a_applicability_resolution.ApplicabilityPreconditionError`, raised when
+    `ems_repository_root` cannot resolve the gated profile's pinned EMS commit, is not caught: it
+    propagates as a named pre-seal failure, like a git failure resolving `hayes_commit`.
+
+    A refusal at either of the first two stages skips collection and
     evaluation entirely -- `demo1a_control_collectors`/`demo1a_control_evaluators` are never called
     for a refused run -- and is recorded in `known_limitations` instead of raised. `run_status` is
     always derived from `control_results` through `run_status_of`, in both the refused and the
@@ -389,7 +408,7 @@ def _run_pipeline(
     `PackageSealRefusedError` are the only three exceptions this function's own body ever catches,
     each converted into a named exit code and a governed record.
     """
-    hayes_commit = git_reader.resolve_head_commit(repository_root=repository_root)
+    hayes_commit = git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT)
     started_at_utc = clock().get("instant_utc")
 
     control_results: tuple[dict, ...] = ()
@@ -400,9 +419,11 @@ def _run_pipeline(
     exit_code = EXIT_OK
 
     try:
-        target_resolution.require_resolved_target(target_contract, registry=registry)
-        profile_approval_gate.require_approved_profile(
-            profile, repository_root=repository_root, reachable_from=hayes_commit
+        resolved_contract = target_resolution.require_resolved_target(
+            target_contract, registry=registry
+        )
+        approved_profile = profile_approval_gate.require_approved_profile(
+            profile, repository_root=REPOSITORY_ROOT, reachable_from=hayes_commit
         )
     except target_resolution.TargetResolutionRefusedError as exc:
         exit_code = EXIT_TARGET_REFUSED
@@ -411,11 +432,27 @@ def _run_pipeline(
         exit_code = EXIT_PROFILE_REFUSED
         known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
     else:
+
+        def _profile_seam() -> dict:
+            return approved_profile
+
+        def _target_seam() -> dict:
+            return {
+                "refusal": target_resolution.target_resolution_refusal(
+                    resolved_contract, registry=registry
+                ),
+                "repository_name": resolved_contract["repository"]["repository_name"],
+                "commit_sha": resolved_contract["repository"]["commit_sha"],
+            }
+
         collected = collectors.assemble_control_evidence(
-            profile_provider=profile_provider,
-            target_provider=target_provider,
+            profile_provider=_profile_seam,
+            target_provider=_target_seam,
             repository_evidence_provider=repository_evidence_provider,
             platform_evidence_provider=platform_evidence_provider,
+        )
+        applicability_records = _applicability_records_for(
+            approved_profile, ems_repository_root=ems_repository_root
         )
         evidence_records = _evidence_records_of(collected["control_evidence"])
         evaluated = evaluators.evaluate_every_control(
@@ -473,7 +510,14 @@ def _run_pipeline(
 
 
 def replay_sealed_package(
-    sealed: dict, *, run_root: Path, clock: ClockProvider, **providers: object
+    sealed: dict,
+    *,
+    registry: Mapping[str, target_resolution.TargetRegistration],
+    run_root: Path,
+    clock: ClockProvider,
+    repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
+    platform_evidence_provider: acquisition.PlatformEvidenceProvider,
+    ems_repository_root: Path,
 ) -> dict:
     """Replay a sealed package: re-run `_run_pipeline` -- the same stage composition
     `run_assessment` uses, never a second, parallel pipeline (T-26-41) -- from the sealed package's
@@ -484,23 +528,32 @@ def replay_sealed_package(
     internally self-consistent. Re-verifying the sealed package's own stored results was offered
     for D26-03 and was **not** selected; a later phase wanting that leg needs its own ruling.
 
-    Self-contained in one narrow sense (a planner decision, not a developer ruling): the two
-    content inputs -- `target_contract` and `profile` -- are read from `sealed["target_binding"]
-    ["target_contract"]` and `sealed["authority_binding"]["supported_control_profile"]`, never from
-    external registry state that may have changed since the package was sealed. Every other seam
-    (`registry`, `repository_root`, the four provider seams, and `applicability_records`) is a
-    caller-supplied keyword in `providers`, exactly the seams `run_assessment` itself takes minus
-    `target_contract`/`profile`/`run_root`/`clock` -- replay does not, and cannot, read a fixture
-    repository's own filesystem location out of the sealed document.
+    Which inputs come from where (a planner decision, not a developer ruling):
+
+    - **From the package:** the two content inputs, `target_contract` and `profile`, read from
+      `sealed["target_binding"]["target_contract"]` and
+      `sealed["authority_binding"]["supported_control_profile"]`. Both pass through the same two
+      gates a fresh run's inputs pass through, so a tampered sealed document is refused, never
+      trusted.
+    - **From the caller:** `registry`, `run_root`, `clock`, the two evidence seams and
+      `ems_repository_root`. Replay does not, and cannot, read a fixture repository's filesystem
+      location out of the sealed document.
+    - **From neither:** the profile seam, the target seam and the applicability records, which
+      `_run_pipeline` builds from the gated documents (CR-01), and the authority anchor, which is
+      always `REPOSITORY_ROOT` (WR-07). There is no `**` catch-all through which a caller could
+      forward any of them.
     """
     target_contract = sealed["target_binding"]["target_contract"]
     profile = sealed["authority_binding"]["supported_control_profile"]
     return _run_pipeline(
         target_contract=target_contract,
         profile=profile,
+        registry=registry,
         run_root=run_root,
         clock=clock,
-        **providers,
+        repository_evidence_provider=repository_evidence_provider,
+        platform_evidence_provider=platform_evidence_provider,
+        ems_repository_root=ems_repository_root,
     )
 
 
@@ -517,9 +570,10 @@ def build_fixture_providers(
 
     Returns `{"registry": Mapping[str, TargetRegistration], "evidence_paths_by_repository":
     Mapping[str, tuple[str, ...]], "platform_evidence_provider": PlatformEvidenceProvider}`.
-    `profile_provider`/`target_provider`/`repository_evidence_provider` are contract-specific --
-    `main` builds those once it has read the target contract naming which repository and commit to
-    bind, never here.
+    `repository_evidence_provider` is contract-specific -- `main` builds it once it has read the
+    target contract naming which repository and commit to bind, never here. The profile seam and
+    the target seam are built by `_run_pipeline` from the gated documents, never by a caller
+    (CR-01).
     """
     raw = json.loads(Path(registry_path).read_bytes().decode("utf-8"))
     registry: dict[str, target_resolution.TargetRegistration] = {}
@@ -566,7 +620,10 @@ def _applicability_records_for(profile: dict, *, ems_repository_root: Path) -> t
 def main(argv: list[str] | None = None) -> int:
     """Build the assessment package from `--target-contract`, `--profile` and `--registry`, and
     seal it under `--run-root`. Reproduction is always
-    `./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint` (T-1-28)."""
+    `./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint` (T-1-28).
+
+    There is no repository-root flag (WR-07): the Phase 23 gate's trust anchor is always
+    `REPOSITORY_ROOT`, and passing the removed flag is an argparse usage error (exit 2)."""
     parser = argparse.ArgumentParser(
         description="Run the DEMO-1A assessment transaction end to end (ENTRY-01)."
     )
@@ -580,12 +637,6 @@ def main(argv: list[str] | None = None) -> int:
         "--registry", required=True, help="Path to a fixture target registry JSON document."
     )
     parser.add_argument(
-        "--repository-root",
-        default=None,
-        help="This project's own repository root (defaults to the repository containing this "
-        "module).",
-    )
-    parser.add_argument(
         "--run-root", required=True, help="Directory the sealed package is written under."
     )
     parser.add_argument(
@@ -596,20 +647,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    repository_root = (
-        Path(args.repository_root) if args.repository_root is not None else REPOSITORY_ROOT
-    )
     ems_repository_root = (
         Path(args.ems_repository_root)
         if args.ems_repository_root is not None
-        else repository_root.parent / "ems"
+        else REPOSITORY_ROOT.parent / "ems"
     )
     target_contract = json.loads(Path(args.target_contract).read_bytes().decode("utf-8"))
     profile = json.loads(Path(args.profile).read_bytes().decode("utf-8"))
     run_root = Path(args.run_root)
 
     built = build_fixture_providers(
-        repository_root=repository_root, registry_path=Path(args.registry)
+        repository_root=REPOSITORY_ROOT, registry_path=Path(args.registry)
     )
     registry = built["registry"]
     raw_repository_block = target_contract.get("repository")
@@ -623,21 +671,9 @@ def main(argv: list[str] | None = None) -> int:
         else ()
     )
 
-    def _profile_provider() -> dict:
-        return profile
-
-    def _target_provider() -> dict:
-        return {
-            "refusal": target_resolution.target_resolution_refusal(
-                target_contract, registry=registry
-            ),
-            "repository_name": repository_name,
-            "commit_sha": commit_sha,
-        }
-
     repository_seam = repository_evidence_provider.RepositoryEvidenceSource(
         repository_root=(
-            registration.repository_root if registration is not None else repository_root
+            registration.repository_root if registration is not None else REPOSITORY_ROOT
         ),
         commit_sha=commit_sha if isinstance(commit_sha, str) else "",
         repository_name=repository_name if isinstance(repository_name, str) else "",
@@ -645,22 +681,15 @@ def main(argv: list[str] | None = None) -> int:
         recorded_at_utc=default_clock()["instant_utc"],
     )
 
-    applicability_records = _applicability_records_for(
-        profile, ems_repository_root=ems_repository_root
-    )
-
     result = run_assessment(
         target_contract=target_contract,
         profile=profile,
         registry=registry,
-        repository_root=repository_root,
         run_root=run_root,
         clock=default_clock,
-        profile_provider=_profile_provider,
-        target_provider=_target_provider,
         repository_evidence_provider=repository_seam,
         platform_evidence_provider=built["platform_evidence_provider"],
-        applicability_records=applicability_records,
+        ems_repository_root=ems_repository_root,
     )
 
     output = contracts.canonical_json_bytes(result["package"]).decode("utf-8")

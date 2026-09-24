@@ -1060,3 +1060,57 @@ call the pipeline. `test_the_stdout_json_and_the_sealed_file_are_byte_identical`
 because `main` never passed the removed flag. The skip is the existing root-commit skip.
 
 The linter reported `All checks passed!` for the test file, which holds 0 CR bytes.
+
+## 26-09 Task 2 -- GREEN
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-09, HEAD `18394f2576` before the task.
+
+`src/hayes_verify/demo1a_run_entrypoint.py`:
+
+- `run_assessment` and `_run_pipeline` take `(*, target_contract, profile, registry, run_root,
+  clock, repository_evidence_provider, platform_evidence_provider, ems_repository_root)`.
+  `replay_sealed_package` takes `(sealed, *, registry, run_root, clock,
+  repository_evidence_provider, platform_evidence_provider, ems_repository_root)` and has no `**`
+  catch-all. It still reads `target_contract` and `profile` from the sealed package.
+- `_run_pipeline` resolves `hayes_commit` from `REPOSITORY_ROOT` and gates the profile against
+  `REPOSITORY_ROOT`. It keeps the documents the two gates return (`resolved_contract`,
+  `approved_profile`). In the `else` branch it builds two zero-argument closures over them and
+  passes them, with the caller's two evidence seams, to `assemble_control_evidence`. It derives
+  `applicability_records` with `_applicability_records_for(approved_profile,
+  ems_repository_root=ems_repository_root)` and passes them to `evaluate_every_control`.
+  `build_input_digest` and the two binding builders receive the same documents as before.
+- `main` no longer has the `--repository-root` flag, and passing it is an argparse usage error
+  (exit 2). `build_fixture_providers` receives `REPOSITORY_ROOT`, `--ems-repository-root` defaults
+  to `REPOSITORY_ROOT.parent / "ems"`, and `main`'s own profile/target closures and applicability
+  call are gone.
+- The module, `_run_pipeline`, `replay_sealed_package` and `build_fixture_providers` docstrings
+  say that the collectors and evaluators consume only what the gates returned, that the evidence
+  seams stay caller-injected and are bound by D24-10's envelope comparison, and that
+  `ApplicabilityPreconditionError` propagates as a pre-seal failure. The replay docstring now says
+  which inputs come from the package, which from the caller, and which from neither.
+
+`tests/test_demo1a_golden_package_sweep_coverage.py`: `_golden_fixture_seams` returns only the two
+evidence seams. The three builders pass `ems_repository_root=_EMS_ROOT` and no longer pass
+`repository_root=` or `applicability_records=`. `_golden_applicability_records_for` is deleted,
+along with the two imports it and the removed target seam used. The file still collects 6 tests.
+No golden was regenerated, and `git diff --quiet -- tests/fixtures/demo1a/golden` exits 0.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_profile_boundaries.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase26_governance.py tests/test_lint_line_length_regression.py
+
+    2 failed, 85 passed, 1 skipped in 298.34s (0:04:58)
+
+Per file: the entry-point file 25 passed and 1 skipped (the existing root-commit skip); the golden
+file 6 passed, including `test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run` against
+the unchanged committed goldens; the profile-boundary file 23 passed, including
+`test_no_demo1a_module_consumes_a_profile_except_through_the_phase_23_gate`; the phase governance
+file 8 passed; the phase-26 governance file 17 passed; the line-length file 6 passed and 2 failed.
+
+The line-length file's two failures are the pre-existing pair measured before this plan's first
+edit: `test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree`. Neither output names a file this plan
+edits. The exit code is 1 by construction, and was not read through a pipe.
+
+`grep -c '"--repository-root"' src/hayes_verify/demo1a_run_entrypoint.py` reads 0.
+`git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml`
+exits 0. The linter reported `All checks passed!` for the three edited Python files, which hold 0
+CR bytes.

@@ -61,11 +61,9 @@ from test_demo1a_target_resolution import (
 )
 
 from hayes_verify import demo0_summary, demo1a_contracts
-from hayes_verify import demo1a_applicability_resolution as applicability_resolution
 from hayes_verify import demo1a_platform_evidence_provider as platform_evidence_provider
 from hayes_verify import demo1a_repository_evidence_provider as repository_evidence_provider
 from hayes_verify import demo1a_run_entrypoint as entrypoint
-from hayes_verify import demo1a_target_resolution as target_resolution
 from hayes_verify.aa4_run_record_sink import FixedInstantClock
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -264,39 +262,18 @@ _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
 )
 
 
-def _golden_applicability_records_for(profile: dict) -> tuple[dict, ...]:
-    """The real sweep at the approved profile's own pinned EMS commit, filtered to the profiled
-    control ids -- the same composition `demo1a_run_entrypoint.main`'s own `_applicability_records_
-    for` and `tests/test_demo1a_run_entrypoint.py`'s own helper use."""
-    profiled_ids = {control["control_id"] for control in profile["controls"]}
-    ems_commit = profile["ems_pin"]["ems_commit"]
-    all_records = applicability_resolution.resolve_every_control(
-        ems_commit=ems_commit, ems_repository_root=_EMS_ROOT
-    )
-    return tuple(record for record in all_records if record.get("control_id") in profiled_ids)
-
-
-def _golden_fixture_seams(
-    recipe_repository_name: str, *, contract: dict, registry: dict, profile: dict
-) -> dict:
-    """The four zero-argument seams `run_assessment` needs, over `recipe_repository_name`'s own
-    recipe entry -- mirrors `tests/test_demo1a_run_entrypoint.py::_fixture_seams`, generalised to a
-    caller-named recipe entry so this file can drive either fixture repository, or the refusal
-    contract's own unregistered name, without a third copy of this composition."""
+def _golden_fixture_seams(recipe_repository_name: str, *, contract: dict, registry: dict) -> dict:
+    """The two evidence seams `run_assessment` still takes from its caller, over
+    `recipe_repository_name`'s own recipe entry -- mirrors
+    `tests/test_demo1a_run_entrypoint.py::_fixture_seams`, generalised to a caller-named recipe
+    entry so this file can drive either fixture repository, or the refusal contract's own
+    unregistered name, without a third copy of this composition. The profile seam, the target seam
+    and the applicability records are built inside the pipeline from the gated documents (CR-01,
+    plan 26-09), so this file no longer supplies them."""
     entry = _recipe_entry(recipe_repository_name)
     registration = registry[recipe_repository_name]
     repository_name = contract["repository"]["repository_name"]
     commit_sha = contract["repository"]["commit_sha"]
-
-    def profile_seam() -> dict:
-        return profile
-
-    def target_seam() -> dict:
-        return {
-            "refusal": target_resolution.target_resolution_refusal(contract, registry=registry),
-            "repository_name": repository_name,
-            "commit_sha": commit_sha,
-        }
 
     repository_seam = repository_evidence_provider.RepositoryEvidenceSource(
         repository_root=registration.repository_root,
@@ -310,8 +287,6 @@ def _golden_fixture_seams(
     )
 
     return {
-        "profile_provider": profile_seam,
-        "target_provider": target_seam,
         "repository_evidence_provider": repository_seam,
         "platform_evidence_provider": platform_seam,
     }
@@ -324,18 +299,14 @@ def _golden_fixture_repository_run(fixture_root: Path, run_root: Path) -> dict:
     registry = {FIXTURE_REPOSITORY_NAME: registration}
     contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
     profile = _approved_profile()
-    seams = _golden_fixture_seams(
-        FIXTURE_REPOSITORY_NAME, contract=contract, registry=registry, profile=profile
-    )
-    applicability_records = _golden_applicability_records_for(profile)
+    seams = _golden_fixture_seams(FIXTURE_REPOSITORY_NAME, contract=contract, registry=registry)
     return entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=run_root,
         clock=FixedInstantClock(_FIXED_GOLDEN_INSTANT),
-        applicability_records=applicability_records,
+        ems_repository_root=_EMS_ROOT,
         **seams,
     )["package"]
 
@@ -349,18 +320,14 @@ def _golden_substituted_repository_run(fixture_root: Path, run_root: Path) -> di
     registry = {SUBSTITUTED_REPOSITORY_NAME: registration}
     contract = _contract_for(SUBSTITUTED_REPOSITORY_NAME, shas[-1])
     profile = _approved_profile()
-    seams = _golden_fixture_seams(
-        SUBSTITUTED_REPOSITORY_NAME, contract=contract, registry=registry, profile=profile
-    )
-    applicability_records = _golden_applicability_records_for(profile)
+    seams = _golden_fixture_seams(SUBSTITUTED_REPOSITORY_NAME, contract=contract, registry=registry)
     return entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=run_root,
         clock=FixedInstantClock(_FIXED_GOLDEN_INSTANT),
-        applicability_records=applicability_records,
+        ems_repository_root=_EMS_ROOT,
         **seams,
     )["package"]
 
@@ -375,16 +342,14 @@ def _golden_target_not_registered_refusal_run(fixture_root: Path, run_root: Path
     registry = {FIXTURE_REPOSITORY_NAME: registration}
     contract = _contract_for("demo1a-not-a-registered-repository", shas[-1])
     profile = _approved_profile()
-    seams = _golden_fixture_seams(
-        FIXTURE_REPOSITORY_NAME, contract=contract, registry=registry, profile=profile
-    )
+    seams = _golden_fixture_seams(FIXTURE_REPOSITORY_NAME, contract=contract, registry=registry)
     return entrypoint.run_assessment(
         target_contract=contract,
         profile=profile,
         registry=registry,
-        repository_root=REPO_ROOT,
         run_root=run_root,
         clock=FixedInstantClock(_FIXED_GOLDEN_INSTANT),
+        ems_repository_root=_EMS_ROOT,
         **seams,
     )["package"]
 

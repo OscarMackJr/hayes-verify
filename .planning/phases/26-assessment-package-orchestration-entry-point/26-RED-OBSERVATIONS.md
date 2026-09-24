@@ -826,3 +826,37 @@ One failing assertion per test, verbatim:
 
 Every other test in the file passed. The linter reported `All checks passed!` for the test file,
 which holds 0 CR bytes.
+
+## 26-07 Task 2 -- GREEN
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-07, HEAD `d3f8e9a98d` before the task.
+
+`src/hayes_verify/demo1a_assessment_package_writer.py` now seals by exclusive temporary creation
+(`tempfile.mkstemp(prefix=".package-", suffix=".tmp", dir=parent)`, after the parent's realpath is
+re-confirmed inside the root), then flush and `os.fsync`, then publish by `os.link`, then removal
+of the temporary name. A `FileExistsError` from `os.link` alone is `PACKAGE_ALREADY_SEALED`; every
+other filesystem `OSError` while sealing is the new `PACKAGE_WRITE_FAILED`. A cleanup failure after
+a successful publish is returned as `temporary_residue` (the key is present only then); after a
+failed publish it is appended to the refusal's detail. `SEAL_REFUSAL_CODES` moved from 7 to 8
+members, pinned by `_require_refusal_cardinality(..., 8)`. The source holds no `os.replace` and no
+`except BaseException` (count 0), and 0 CR bytes. The test file was not edited in this task.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_writer.py tests/test_demo1a_run_entrypoint.py tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase_governance.py
+
+    74 passed, 1 skipped in 78.89s (0:01:18)
+
+Per file: the writer file 30 passed; the entry-point file 19 passed and 1 skipped (the existing
+root-commit skip at `tests/test_demo1a_run_entrypoint.py:209`, which names `src/hayes_verify/cli.py`
+having no parent revision); the phase-26 governance file 17 passed; the phase governance file
+8 passed.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    2 failed, 6 passed in 2.48s
+
+The two failing ids are the pre-existing pair, with assertion text identical to the run taken
+before this plan's first edit, and neither output names a file this plan edits:
+`test_no_tracked_python_file_carries_an_over_length_line` (the carve-out drift recorded in
+26-05-SUMMARY) and `test_the_gate_surface_and_the_ruff_config_reach_agree` (DI-25-03). The linter
+reported `All checks passed!` for both edited files. `git diff --quiet` over
+`src/hayes_verify/cli.py`, `src/hayes_verify/orchestration.py` and `pyproject.toml` exited 0.

@@ -6,6 +6,20 @@ given, creates directories nowhere else, and never deletes or overwrites a packa
 already sealed -- a second seal under the same relative path is refused
 (`PACKAGE_ALREADY_SEALED`) rather than silently replacing the prior artifact.
 
+The seal itself (plan 26-07) is: exclusive temporary creation, then fsync, then hard-link publish.
+The temporary file is created by `tempfile.mkstemp` (`O_CREAT|O_EXCL`, an unpredictable name) in
+the confined parent, whose realpath is re-confirmed inside the root immediately beforehand, so a
+hard link or symlink planted at any predictable name is never opened or written through. Its bytes
+are flushed and fsynced before `os.link` publishes them. `PACKAGE_ALREADY_SEALED` is therefore
+enforced atomically at publish, not only by the existence pre-check: `os.link` fails when the
+target already exists. A filesystem without hard-link support is refused `PACKAGE_WRITE_FAILED`
+rather than falling back to an overwriting rename, and every other filesystem `OSError` raised
+while sealing is `PACKAGE_WRITE_FAILED` as well, never an escaping exception.
+
+What remains accepted is the directory-swap window between re-confirming the parent and
+`mkstemp` creating the temporary file in it (T-26-21's lineage): a junction swapped into the
+parent chain inside that window is not detected. Plan 26-12 discloses it in every real package.
+
 The dedicated `os.path` junction-detection helper added in Python 3.12 is deliberately not used
 anywhere in this module: it does not exist on Python 3.11, and `pyproject.toml` declares
 `requires-python = ">=3.11"`. The reparse tag (`0xA0000003` for a mount point / directory
@@ -31,6 +45,7 @@ would run against a sibling worktree that shadows this package on the system int
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Final
 
@@ -55,7 +70,7 @@ class SealRefusalCardinalityError(ValueError):
     that does not hold, never a caller error (IN-06)."""
 
 
-# The seven named refusal codes this writer can raise, each equal to its own name so a caller can
+# The eight named refusal codes this writer can raise, each equal to its own name so a caller can
 # compare `exc.code == PATH_TRAVERSAL_SEGMENT` without a second lookup table.
 PATH_TRAVERSAL_SEGMENT: Final[str] = "PATH_TRAVERSAL_SEGMENT"
 PATH_OUTSIDE_ROOT: Final[str] = "PATH_OUTSIDE_ROOT"
@@ -64,6 +79,7 @@ PATH_LINK_HOP_LIMIT: Final[str] = "PATH_LINK_HOP_LIMIT"
 PATH_LINK_UNRESOLVABLE: Final[str] = "PATH_LINK_UNRESOLVABLE"
 PACKAGE_ALREADY_SEALED: Final[str] = "PACKAGE_ALREADY_SEALED"
 PACKAGE_SCHEMA_INVALID: Final[str] = "PACKAGE_SCHEMA_INVALID"
+PACKAGE_WRITE_FAILED: Final[str] = "PACKAGE_WRITE_FAILED"
 
 SEAL_REFUSAL_CODES: Final[tuple[str, ...]] = (
     PATH_TRAVERSAL_SEGMENT,
@@ -73,6 +89,7 @@ SEAL_REFUSAL_CODES: Final[tuple[str, ...]] = (
     PATH_LINK_UNRESOLVABLE,
     PACKAGE_ALREADY_SEALED,
     PACKAGE_SCHEMA_INVALID,
+    PACKAGE_WRITE_FAILED,
 )
 
 
@@ -86,7 +103,7 @@ def _require_refusal_cardinality(name: str, codes: tuple[str, ...], expected: in
         raise SealRefusalCardinalityError(f"{name} holds {len(codes)} codes, expected {expected}")
 
 
-_require_refusal_cardinality("SEAL_REFUSAL_CODES", SEAL_REFUSAL_CODES, 7)
+_require_refusal_cardinality("SEAL_REFUSAL_CODES", SEAL_REFUSAL_CODES, 8)
 
 # The bound on how many reparse-point hops a single confined-target walk may follow before
 # refusing PATH_LINK_HOP_LIMIT, and the Windows mount-point (directory junction) reparse tag --
@@ -205,49 +222,142 @@ def _confined_target(segments: tuple[str, ...], *, root: Path) -> Path:
     return current
 
 
-def _atomic_write_bytes(data: bytes, *, output_path: Path) -> None:
-    """`data` written atomically: a `.tmp` sibling, `os.replace`, and the temporary file unlinked
-    (never left behind) on any failure. Copied in shape from
-    `demo1a_reconciliation.write_markdown`, binary mode throughout so Windows newline translation
-    never touches the sealed bytes."""
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = output_path.with_name(output_path.name + ".tmp")
+def _write_failed(action: str, path: object, exc: OSError) -> PackageSealRefusedError:
+    """The `PACKAGE_WRITE_FAILED` refusal for a filesystem `OSError` raised while `action` ran
+    on `path` (WR-04, writer half)."""
+    return PackageSealRefusedError(PACKAGE_WRITE_FAILED, f"could not {action} {path}: {exc!r}")
+
+
+def _write_synced(fd: int, data: bytes, *, tmp_name: str) -> None:
+    """`data` written through the already-open descriptor `fd`, then flushed and fsynced, so the
+    bytes reach the disk before any name publishes them (IN-02). The descriptor is always closed;
+    an `OSError` becomes `PACKAGE_WRITE_FAILED`."""
     try:
-        with tmp_path.open("wb") as handle:
+        handle = os.fdopen(fd, "wb")
+    except OSError as exc:
+        os.close(fd)
+        raise _write_failed("open", tmp_name, exc) from exc
+    try:
+        with handle:
             handle.write(data)
-        os.replace(tmp_path, output_path)
-    except BaseException:
+            handle.flush()
+            os.fsync(handle.fileno())
+    except OSError as exc:
+        raise _write_failed("write and fsync", tmp_name, exc) from exc
+
+
+def _publish(tmp_name: str, output_path: Path) -> None:
+    """Publish the temporary file under `output_path` by hard link. `os.link` fails atomically
+    when `output_path` already exists, so a package that appeared after the existence check is
+    never overwritten (WR-01): that `FileExistsError` alone is `PACKAGE_ALREADY_SEALED`; any other
+    `OSError` -- including a filesystem without hard-link support -- is `PACKAGE_WRITE_FAILED`,
+    never a fallback to an overwriting rename."""
+    try:
+        os.link(tmp_name, output_path)
+    except FileExistsError as exc:
+        raise PackageSealRefusedError(
+            PACKAGE_ALREADY_SEALED, f"{output_path} appeared before publish: {exc!r}"
+        ) from exc
+    except OSError as exc:
+        raise _write_failed("publish", output_path, exc) from exc
+
+
+def _remove_temporary(tmp_name: str) -> str | None:
+    """Remove the temporary name, ignoring `FileNotFoundError`. Returns `None` on success, or a
+    description of the named `OSError` that prevented removal -- never raising it, so a cleanup
+    failure can never mask the seal's own outcome."""
+    try:
+        os.unlink(tmp_name)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"could not remove the temporary file {tmp_name}: {exc!r}"
+    return None
+
+
+def _atomic_write_bytes(data: bytes, *, output_path: Path, root: Path) -> str | None:
+    """`data` sealed at `output_path` under the normalised `root`, never through a planted name.
+
+    1. The parent is created (`PACKAGE_WRITE_FAILED` on `OSError`), then its realpath is
+       re-confirmed inside `root` immediately before anything is created in it.
+    2. The temporary file is created by `tempfile.mkstemp` in that parent: `O_CREAT|O_EXCL`, so an
+       existing name -- a planted hard link or symlink included -- is refused rather than opened,
+       and the name is not predictable (CR-02).
+    3. Its bytes are written, flushed and fsynced (IN-02), then published by `os.link` (WR-01).
+    4. The temporary name is always removed afterwards.
+
+    Returns `None`, or -- when the publish succeeded but the temporary name could not be removed
+    -- that leftover's root-relative POSIX path, which `seal_package` reports as
+    `temporary_residue`. When the publish failed, the refusal still propagates, with any cleanup
+    failure appended to its detail. Binary mode throughout, so Windows newline translation never
+    touches the sealed bytes.
+    """
+    output_path = Path(output_path)
+    parent = output_path.parent
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+        confirmed_parent = _normalised(parent)
+    except OSError as exc:
+        raise _write_failed("create the directory", parent, exc) from exc
+    _require_confined(confirmed_parent, root=root)
+    try:
+        fd, tmp_name = tempfile.mkstemp(prefix=".package-", suffix=".tmp", dir=parent)
+    except OSError as exc:
+        raise _write_failed("create a temporary file in", parent, exc) from exc
+
+    refusal: PackageSealRefusedError | None = None
+    cleanup_problem: str | None = None
+    try:
         try:
-            tmp_path.unlink()
-        except FileNotFoundError:
-            pass
-        raise
+            _write_synced(fd, data, tmp_name=tmp_name)
+            _publish(tmp_name, output_path)
+        except PackageSealRefusedError as exc:
+            refusal = exc
+    finally:
+        cleanup_problem = _remove_temporary(tmp_name)
+
+    if refusal is not None:
+        if cleanup_problem is not None:
+            refusal.detail = f"{refusal.detail}; {cleanup_problem}"
+        raise refusal
+    if cleanup_problem is None:
+        return None
+    return Path(tmp_name).relative_to(root).as_posix()
 
 
 def seal_package(package: dict, *, segments: tuple[str, ...], root: Path) -> dict:
     """Validate, confine, and atomically seal `package` under `root` at `segments` (PACKAGE-01).
 
     Order: schema/semantic validation (never touches the filesystem) before the confined target
-    is computed; the confined target before any existence check; the existence check before any
-    write. A schema-invalid document or a confined-path refusal therefore never reaches the
-    filesystem, and an already-sealed package is never silently overwritten.
+    is computed; the confined target before the existence check; the existence check -- a fast
+    path only -- before any write. `PACKAGE_ALREADY_SEALED` is enforced atomically at publish by
+    `_atomic_write_bytes`, so a package that appears after the check is never overwritten. Any
+    filesystem `OSError` raised along the way is refused `PACKAGE_WRITE_FAILED`, never propagated
+    bare.
     """
     problems = demo1a_contracts.assessment_package_problems(package)
     if problems:
         raise PackageSealRefusedError(PACKAGE_SCHEMA_INVALID, "; ".join(problems))
 
-    target = _confined_target(segments, root=root)
+    try:
+        target = _confined_target(segments, root=root)
+        normalised_root = _normalised(root)
+        already_sealed = target.exists()
+    except OSError as exc:
+        raise _write_failed("resolve the seal target under", root, exc) from exc
 
-    if target.exists():
+    if already_sealed:
         raise PackageSealRefusedError(PACKAGE_ALREADY_SEALED, f"{target} is already sealed")
 
     data = demo1a_contracts.canonical_json_bytes(package)
-    _atomic_write_bytes(data, output_path=target)
+    residue = _atomic_write_bytes(data, output_path=target, root=normalised_root)
 
-    return {
+    result = {
         "written": True,
-        "relative_path": target.relative_to(_normalised(root)).as_posix(),
+        "relative_path": target.relative_to(normalised_root).as_posix(),
         "package_sha256": demo1a_contracts.document_sha256(package),
         "byte_count": len(data),
     }
+    if residue is not None:
+        result["temporary_residue"] = residue
+    return result

@@ -50,17 +50,20 @@ from typing import Final
 
 import pytest
 import test_aa4_suite_credential_sweep as sweep
+import test_demo1a_readonly_proof as readonly_proof_tests
 from test_demo1a_evidence_acquisition import _approved_profile
 from test_demo1a_profile_consumption_gate import _init_throwaway
 from test_demo1a_target_resolution import (
     FIXTURE_REPOSITORY_NAME,
     SUBSTITUTED_REPOSITORY_NAME,
+    _build_fixture_repository,
     _contract_for,
     _recipe_entry,
     _registration_for,
 )
 
 from hayes_verify import demo0_summary, demo1a_contracts
+from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_platform_evidence_provider as platform_evidence_provider
 from hayes_verify import demo1a_repository_evidence_provider as repository_evidence_provider
 from hayes_verify import demo1a_run_entrypoint as entrypoint
@@ -445,3 +448,98 @@ def test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run(tmp_path: Path
         fresh_raw = builder(tmp_path / f"{scenario}-fixtures", tmp_path / f"{scenario}-run")
         fresh = _with_golden_known_limitations(fresh_raw)
         assert _golden_reproduces(golden, fresh) is True, relative_path
+
+
+# ---- Plan 26-12: WR-08's pinned commit clock, the four-pointer strip, WR-01's disclosures -------
+
+_PHASE_TWENTY_SIX_GOLDEN_FILES: Final[tuple[str, ...]] = tuple(
+    path for path in EXPECTED_GOLDEN_FILES if "/phase26-" in path
+)
+
+
+def _fixture_repository_shas(parent: Path) -> tuple[Path, tuple[str, ...]]:
+    """Build the `demo1a-fixture-repository` recipe once, under its own fresh `parent`."""
+    parent.mkdir(parents=True, exist_ok=False)
+    return _build_fixture_repository(parent, FIXTURE_REPOSITORY_NAME)
+
+
+def test_the_phase_twenty_six_fixture_rebuild_is_deterministic_under_the_pinned_commit_clock(
+    tmp_path: Path,
+) -> None:
+    """T-26-118 (WR-08): two same-recipe rebuilds under `_pinned_fixture_commit_clock` produce the
+    identical commit SHAs, the leaf carries the pinned committer epoch, and a rebuild one second
+    later produces a different leaf -- so the pinned date is load-bearing, not incidental."""
+    with _pinned_fixture_commit_clock():
+        first_repo, first = _fixture_repository_shas(tmp_path / "first")
+        _, second = _fixture_repository_shas(tmp_path / "second")
+    assert first == second
+    leaf = reader.read_commit(first[-1], repository_root=first_repo)
+    assert leaf["committer_epoch"] == 1790121600
+
+    with _pinned_fixture_commit_clock(epoch=1790121601):
+        _, third = _fixture_repository_shas(tmp_path / "third")
+    assert third[-1] != first[-1]
+
+
+def test_the_pinned_commit_clock_is_scoped_to_its_context() -> None:
+    """T-26-119 (WR-08 blast radius): the pin replaces `_allowlisted_git_env` only inside its own
+    context; on exit the original function object is back and emits no `GIT_*_DATE` variable, so
+    no other phase's fixture builder ever sees a pinned clock."""
+    original = readonly_proof_tests._allowlisted_git_env
+    with _pinned_fixture_commit_clock():
+        pinned_env = readonly_proof_tests._allowlisted_git_env()
+        assert pinned_env["GIT_COMMITTER_DATE"] == "@1790121600 +0000"
+        assert pinned_env["GIT_AUTHOR_DATE"] == "@1790121600 +0000"
+    assert readonly_proof_tests._allowlisted_git_env is original
+    after = readonly_proof_tests._allowlisted_git_env()
+    assert not [name for name in after if name.startswith("GIT_") and name.endswith("_DATE")]
+
+
+def test_the_golden_reproduction_ignores_exactly_four_pointers() -> None:
+    """T-26-117 (WR-08): the cross-session strip is D3's three plus `/run_manifest/hayes_commit`
+    only; the target identity binding is compared, never stripped."""
+    expected = entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS | {"/run_manifest/hayes_commit"}
+    assert _GOLDEN_REPRODUCTION_IGNORED_POINTERS == expected, sorted(
+        _GOLDEN_REPRODUCTION_IGNORED_POINTERS
+    )
+    assert len(_GOLDEN_REPRODUCTION_IGNORED_POINTERS) == 4
+
+
+def test_the_golden_only_limitation_tuple_holds_exactly_one_entry() -> None:
+    """T-26-120 (WR-01): the golden-only amendment no longer carries the stale `os.replace`
+    statement; only the fixture-run disclosure remains."""
+    codes = tuple(item["limitation_code"] for item in _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS)
+    assert codes == ("FIXTURE_RUN_NOT_A_REAL_ASSESSMENT",)
+
+
+def test_the_base_limitations_disclose_the_seal_directory_swap_residual() -> None:
+    """T-26-120 (WR-01): the residual the hard-link publish leaves is disclosed from
+    `_BASE_KNOWN_LIMITATIONS`, so every real package carries it."""
+    codes = tuple(item["limitation_code"] for item in entrypoint._BASE_KNOWN_LIMITATIONS)
+    assert "PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED" in codes, codes
+    assert len(codes) == 2, codes
+
+
+def test_every_real_package_discloses_the_seal_directory_swap_residual(tmp_path: Path) -> None:
+    """T-26-120 (WR-01): a real fixture run's package carries the directory-swap disclosure, and no
+    committed golden still carries the stale `os.replace` statement."""
+    with _pinned_fixture_commit_clock():
+        package = _golden_fixture_repository_run(tmp_path / "fixtures", tmp_path / "run")
+    codes = {item["limitation_code"] for item in package["known_limitations"]}
+    assert "PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED" in codes, codes
+    stale = [
+        relative_path
+        for relative_path in EXPECTED_GOLDEN_FILES
+        if b"PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED" in (REPO_ROOT / relative_path).read_bytes()
+    ]
+    assert stale == [], stale
+
+
+def test_every_phase_twenty_six_golden_is_lf_and_ends_with_one_newline() -> None:
+    """T-26-122 (T-26-52): each phase-26 golden holds no CR, ends with one LF, and not two."""
+    assert len(_PHASE_TWENTY_SIX_GOLDEN_FILES) == 3, _PHASE_TWENTY_SIX_GOLDEN_FILES
+    for relative_path in _PHASE_TWENTY_SIX_GOLDEN_FILES:
+        raw = (REPO_ROOT / relative_path).read_bytes()
+        assert b"\r" not in raw, relative_path
+        assert raw.endswith(b"\n"), relative_path
+        assert not raw.endswith(b"\n\n"), relative_path

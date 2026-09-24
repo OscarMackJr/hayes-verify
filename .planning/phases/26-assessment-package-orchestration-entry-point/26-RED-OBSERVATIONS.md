@@ -1362,3 +1362,46 @@ does not reach them. No golden was regenerated; that is plan 26-12's.
 `git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml`
 exits 0, and so does `git diff --quiet -- schemas/`. The linter reported `All checks passed!` for
 the four edited Python files.
+
+## 26-12 Task 1 -- WR-08 determinism and scope, the four-pointer strip, disclosures; RED
+
+First step, before any edit: `git status --porcelain | wc -l` read 265, untracked included, equal
+to the orchestrator's baseline. The full listing was saved to the session scratchpad as Task 3's
+comparison baseline. The line-length gate's failing ids were recorded before the first edit:
+`test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree` (2 failed, 6 passed). The three phase-26
+goldens' bytes were copied to the scratchpad as the revert path.
+
+Seven tests were appended to `tests/test_demo1a_golden_package_sweep_coverage.py`, with the imports
+`test_demo1a_readonly_proof as readonly_proof_tests`, `demo1a_git_reader as reader` and
+`_build_fixture_repository`. Collected: 6 before, 13 after.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_golden_package_sweep_coverage.py
+
+    6 failed, 7 passed in 15.17s
+
+The failing set is exactly the six RED tests:
+
+- `test_the_phase_twenty_six_fixture_rebuild_is_deterministic_under_the_pinned_commit_clock`:
+  `NameError: name '_pinned_fixture_commit_clock' is not defined`
+- `test_the_pinned_commit_clock_is_scoped_to_its_context`: the same `NameError`
+- `test_every_real_package_discloses_the_seal_directory_swap_residual`: the same `NameError`
+- `test_the_golden_reproduction_ignores_exactly_four_pointers`, RED at the old count of 6:
+
+      AssertionError: ['/run_manifest/finished_at_utc', '/run_manifest/hayes_commit', '/run_manifest/run_id', '/run_manifest/started_at_utc', '/target_binding/target_contract/repository/commit_sha', '/target_binding/target_contract_sha256']
+      Extra items in the left set:
+      '/target_binding/target_contract/repository/commit_sha'
+      '/target_binding/target_contract_sha256'
+
+- `test_the_golden_only_limitation_tuple_holds_exactly_one_entry`, RED at the old count of 2:
+
+      AssertionError: assert ('FIXTURE_RUN...UAL_ACCEPTED') == ('FIXTURE_RUN..._ASSESSMENT',)
+      Left contains one more item: 'PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED'
+
+- `test_the_base_limitations_disclose_the_seal_directory_swap_residual`, RED at the old count
+  of 1:
+
+      AssertionError: ('FIXTURE_EVIDENCE_ONLY',)
+      assert 'PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED' in ('FIXTURE_EVIDENCE_ONLY',)
+
+`test_every_phase_twenty_six_golden_is_lf_and_ends_with_one_newline` passes today, as planned.

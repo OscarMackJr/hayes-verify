@@ -87,3 +87,47 @@ substantial act belonging to whoever owns the RECON-01/02 reconciliation record 
 this plan's own file set (`tests/test_demo1a_golden_package_sweep_coverage.py`, `.gitattributes`,
 and the other 26-05 files) authorizes inventing incidentally. Not fixed here; not silently
 re-pinned either.
+
+## DI-26-05: two threat rows cite a check by a name or scope that does not resolve
+
+Found by the orchestrator's own post-execution audit of all 61 Phase 26 threat rows, run after the
+phase executed. The audit required every `mitigate` row to name a check that **exists in the tree**,
+rather than one a task merely promised — the stronger criterion the pre-dispatch audit could not
+apply. 52 mitigate rows, 9 accept rows. 48 resolved cleanly. Two did not:
+
+**T-26-55 (26-05-PLAN.md) — name drift. The control exists; the citation does not resolve.**
+The row cites
+`test_no_phase_twenty_six_document_invokes_an_unbound_interpreter_outside_the_pinned_exemptions`.
+No such test exists. The test actually built is
+`test_no_phase_twenty_six_document_invokes_an_interpreter_outside_the_exemptions`
+(`tests/test_demo1a_phase26_governance.py`), and it does exactly what the row describes —
+bidirectional set equality against a cardinality-pinned exemption set, with an injected-line
+non-vacuity leg beside it. So the mitigation is real and enforced; only the name in the register is
+wrong.
+
+This is recorded rather than quietly corrected because it is the failure mode CLAUDE.md's
+threat-model rule exists to catch: "The security audit found them only by going looking for the named
+mechanism and not finding it." A reader auditing this register by following its citations would
+conclude the control is absent. The register is the artifact at fault, not the tree.
+
+**T-26-03 (26-01-PLAN.md) — task-scoped citation, no durable name.**
+The row's mitigation reads "Task 2's `<automated>` check reads the file's raw bytes and exits
+non-zero if any `\r` is present." That named no persistent check, because none existed when 26-01
+was written. One exists now: `test_no_phase_twenty_six_document_carries_a_raw_byte_offence`, whose
+`_DOCUMENT_GLOB` of `26-*.md` covers `26-DECISION-RUN-ID.md`, with
+`test_the_raw_byte_check_fires_on_a_planted_carriage_return` as its negative control. The row should
+cite that test.
+
+**Why neither is fixed here.** Both plans are committed and were executed against as written; editing
+a committed plan's threat register after execution would make the register disagree with what the
+executors actually consumed. The correct remedy is a register correction made deliberately, with this
+item cited — not an in-place edit at phase close.
+
+**Both controls were verified present and working** during this audit. No threat is unmitigated; two
+are miscited.
+
+**Audit reproducibility.** The audit script parses the LAST `<threat_model>` block per plan (plans
+embed the literal tag inside verify one-liners, and a first-match parse has previously reported
+"rows 0"), excludes plan text entirely from the satisfier corpus so a row cannot satisfy itself, and
+asserts both a non-zero row count and a tree corpus over 500,000 characters so it cannot pass
+vacuously. Measured corpus: 7,013,705 characters.

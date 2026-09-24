@@ -673,3 +673,42 @@ already-green or already-attributed):
 
 The reconciliation run's two failures are exactly the pre-existing untracked-row one and the new,
 disclosed DI-26-04 one -- no third, unexpected failure appeared.
+
+## 26-06 Task 1 -- the six governance legs, RED
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-06, HEAD `b696a73212` before the task.
+
+Ground truth re-measured before the first edit, all matching `26-06-PLAN.md`'s
+`<measured_ground_truth>`: this ledger was 39569 bytes, 0 CR, and its first 39569 bytes hash to
+`97505d59974961ed163ea067d5c4380de3c95c605f89161faca34972c962316a`; `.gitattributes` was 4169
+bytes with 58 CR and 58 LF; its CRLF-to-LF form is 4111 bytes, sha256
+`cab3c8ff6eec9cf2db6ab1b444a106fb270f43a06859b491d455502470f230b2`, and starts with the
+3167-byte, 0-CR pre-phase blob at `2bca79e1a9`; `26-DECISION-RUN-ID.md` reads byte-equal to
+`a33aa00587` and differs from `d91e15c2b7`, both ancestors of HEAD, with the verbatim ruling
+line at line 49.
+
+Six tests were added to `tests/test_demo1a_phase26_governance.py`, with no constant or helper
+they name by that name yet declared, so each RED is real:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase26_governance.py
+
+    6 failed, 11 passed in 5.55s
+
+One failing assertion line per test, verbatim:
+
+- `test_the_raw_byte_sweep_fires_on_a_carriage_return_appended_to_the_ledger`:
+  `Failed: DID NOT RAISE <class 'AssertionError'>` -- CR-03 reproduced: a CR appended to a
+  copy of this ledger passes the raw-byte test.
+- `test_the_raw_byte_sweep_reads_the_append_only_ledger`:
+  `NameError: name '_raw_byte_paths' is not defined`
+- `test_the_ledger_suffix_is_swept_for_unbound_commands`:
+  `Failed: DID NOT RAISE <class 'AssertionError'>` -- WR-09 reproduced: an unbound command
+  appended to a copy of this ledger passes the interpreter sweep.
+- `test_the_ledger_reviewed_prefix_is_byte_pinned`:
+  `NameError: name '_LEDGER_REVIEWED_PREFIX_LENGTH' is not defined`
+- `test_the_d26_05_ruling_record_is_byte_unchanged_since_it_was_recorded`:
+  `NameError: name 'D26_05_RULING_RECORD_REVISION' is not defined`
+- `test_gitattributes_is_lf_and_extends_the_pre_phase_blob`:
+  `AssertionError: 58 CR byte(s) in .gitattributes`
+
+Every one of the file's eleven pre-existing tests passed.

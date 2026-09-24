@@ -71,9 +71,11 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Final
 
+import pytest
 from test_aa4_suite_credential_sweep import _scanned_surface
 from test_demo0_phase_governance import (
     _line_has_offending_interpreter,
@@ -633,3 +635,119 @@ def test_the_ignored_run_root_is_off_the_sweep_surface() -> None:
     for directory in PHASE_TWENTY_SIX_FIXTURE_DIRECTORIES:
         for entry in _fixture_files(directory):
             assert entry in surface, entry
+
+
+# ---------------------------------------------------------------------------------------------
+# Scope 4 (plan 26-06): the append-only ledger under both detectors, the D26-05 record pin, and
+# the `.gitattributes` raw-byte pin -- review findings CR-03, WR-09, IN-04 and WR-12
+# ---------------------------------------------------------------------------------------------
+
+
+def _copy_phase_documents(destination: Path) -> Path:
+    """Copy every `26-*.md` document of this phase into `destination`, as raw bytes, and return
+    the ledger copy's path -- the tmp-copy technique the non-vacuity legs below share."""
+    for path in _PHASE_TWENTY_SIX_DIR.glob(_DOCUMENT_GLOB):
+        (destination / path.name).write_bytes(path.read_bytes())
+    return destination / _APPEND_ONLY_LEDGER_NAME
+
+
+def test_the_raw_byte_sweep_fires_on_a_carriage_return_appended_to_the_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-03's non-vacuity leg: a CR appended to a copy of the append-only ledger fails the
+    raw-byte test, and the failure names the ledger."""
+    ledger_copy = _copy_phase_documents(tmp_path)
+    with ledger_copy.open("ab") as handle:
+        handle.write(b"note\r\n")
+    monkeypatch.setattr(sys.modules[__name__], "_PHASE_TWENTY_SIX_DIR", tmp_path)
+
+    with pytest.raises(AssertionError) as raised:
+        test_no_phase_twenty_six_document_carries_a_raw_byte_offence()
+    assert _APPEND_ONLY_LEDGER_NAME in str(raised.value), str(raised.value)
+
+
+def test_the_raw_byte_sweep_reads_the_append_only_ledger() -> None:
+    """CR-03: the raw-byte test's own path list holds the append-only ledger."""
+    assert _PHASE_TWENTY_SIX_DIR / _APPEND_ONLY_LEDGER_NAME in _raw_byte_paths()
+
+
+def test_the_ledger_suffix_is_swept_for_unbound_commands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-09's non-vacuity leg: an unbound interpreter command appended to a copy of the ledger
+    fails the interpreter sweep, and the failure carries the injected line. The offender is joined
+    from fragments at test time, so this file's own source never carries it contiguously."""
+    interpreter_word = "py" + "thon"
+    module_flag = "-" + "m"
+    runner_word = "py" + "test"
+    injected = f"{interpreter_word} {module_flag} {runner_word} -q tests"
+
+    ledger_copy = _copy_phase_documents(tmp_path)
+    with ledger_copy.open("ab") as handle:
+        handle.write(injected.encode("utf-8") + b"\n")
+    monkeypatch.setattr(sys.modules[__name__], "_PHASE_TWENTY_SIX_DIR", tmp_path)
+
+    with pytest.raises(AssertionError) as raised:
+        test_no_phase_twenty_six_document_invokes_an_interpreter_outside_the_exemptions()
+    assert injected in str(raised.value), str(raised.value)
+
+
+def test_the_ledger_reviewed_prefix_is_byte_pinned() -> None:
+    """WR-09: the ledger's already-reviewed prefix is byte-pinned, so append-only is enforced by a
+    named test rather than asserted -- with a flipped-byte and a truncation negative control."""
+    real = (_PHASE_TWENTY_SIX_DIR / _APPEND_ONLY_LEDGER_NAME).read_bytes()
+    assert len(real) >= _LEDGER_REVIEWED_PREFIX_LENGTH, len(real)
+    assert _ledger_prefix_problems(real) == []
+
+    flipped_byte = b"X" if real[100:101] != b"X" else b"Y"
+    flipped = real[:100] + flipped_byte + real[101:]
+    assert _ledger_prefix_problems(flipped) != []
+
+    truncated = real[: _LEDGER_REVIEWED_PREFIX_LENGTH - 1]
+    assert _ledger_prefix_problems(truncated) != []
+
+    assert real[_LEDGER_REVIEWED_PREFIX_LENGTH - 1 : _LEDGER_REVIEWED_PREFIX_LENGTH] == b"\n"
+
+
+_D26_05_RULING_RECORD: Final[str] = (
+    ".planning/phases/26-assessment-package-orchestration-entry-point/26-DECISION-RUN-ID.md"
+)
+
+
+def test_the_d26_05_ruling_record_is_byte_unchanged_since_it_was_recorded() -> None:
+    """IN-04: the D26-05 ruling record is byte-unchanged since its pin revision, and the pin is
+    proven able to report a difference against the commit that first recorded the ruling -- a
+    discrimination leg that never skips. The pin never re-rules or rewrites the record."""
+    assert _REVISION_RE.fullmatch(D26_05_RULING_RECORD_REVISION), D26_05_RULING_RECORD_REVISION
+    assert _REVISION_RE.fullmatch(D26_05_RULING_RECORDING_COMMIT), D26_05_RULING_RECORDING_COMMIT
+    assert (REPO_ROOT / _D26_05_RULING_RECORD).is_file(), _D26_05_RULING_RECORD
+
+    assert _git_diff_quiet(D26_05_RULING_RECORD_REVISION, (_D26_05_RULING_RECORD,)) == 0
+    assert _git_diff_quiet(D26_05_RULING_RECORDING_COMMIT, (_D26_05_RULING_RECORD,)) != 0
+
+    for revision in (D26_05_RULING_RECORD_REVISION, D26_05_RULING_RECORDING_COMMIT):
+        assert _git_is_ancestor_of_head(revision), revision
+
+    text = (REPO_ROOT / _D26_05_RULING_RECORD).read_text(encoding="utf-8")
+    assert "> A — Digest suffix, clock prefix" in text.splitlines()
+
+
+def test_gitattributes_is_lf_and_extends_the_pre_phase_blob() -> None:
+    """WR-12: `.gitattributes` carries no CR byte, starts with its pre-phase blob byte for byte,
+    and adds nothing after it but comments, blank lines and the three phase-26 `-text` pins."""
+    data = (REPO_ROOT / ".gitattributes").read_bytes()
+    carriage_returns = data.count(b"\r")
+    assert carriage_returns == 0, f"{carriage_returns} CR byte(s) in .gitattributes"
+
+    pre_phase = _git_blob_bytes(GITATTRIBUTES_PRE_PHASE_REVISION, ".gitattributes")
+    assert pre_phase, "the pre-phase blob read back empty -- the prefix leg would be vacuous"
+    assert data.startswith(pre_phase)
+
+    appended = [
+        line
+        for line in data[len(pre_phase) :].decode("utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert appended == [
+        f"{directory}/package.json -text" for directory in PHASE_TWENTY_SIX_FIXTURE_DIRECTORIES
+    ], appended

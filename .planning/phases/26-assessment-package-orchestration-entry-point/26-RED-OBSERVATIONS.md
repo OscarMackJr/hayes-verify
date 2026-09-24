@@ -712,3 +712,28 @@ One failing assertion line per test, verbatim:
   `AssertionError: 58 CR byte(s) in .gitattributes`
 
 Every one of the file's eleven pre-existing tests passed.
+
+## 26-06 Task 2 -- GREEN for five legs; .gitattributes still RED
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-06, HEAD `4190da0a98` before the task.
+
+`tests/test_demo1a_phase26_governance.py` gained `_raw_byte_paths` (the unfiltered glob, read by
+the raw-byte test, which now asserts this ledger is a member), the ledger prefix pin
+(`_LEDGER_REVIEWED_PREFIX_LENGTH` = 39569, `_LEDGER_REVIEWED_PREFIX_SHA256`,
+`_LEDGER_REVIEWED_PREFIX_REVISION` for provenance, `_ledger_prefix_problems`,
+`_ledger_suffix_text`), the D26-05 record pin (`D26_05_RULING_RECORD_REVISION` = `a33aa00587`,
+`D26_05_RULING_RECORDING_COMMIT` = `d91e15c2b7`), and `GITATTRIBUTES_PRE_PHASE_REVISION` with a
+read-only blob helper. From this task on, every byte appended to this ledger after its first
+39569 is swept by the interpreter and runner detectors, and the whole file by the raw-byte check.
+`PHASE_TWENTY_SIX_PROSE_EXEMPTIONS` still holds 24 members.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase_governance.py
+
+    1 failed, 24 passed in 2.34s
+
+The one failure is the expected one, verbatim:
+
+- `test_gitattributes_is_lf_and_extends_the_pre_phase_blob`:
+  `AssertionError: 58 CR byte(s) in .gitattributes`
+
+The linter reported `All checks passed!` for the edited file.

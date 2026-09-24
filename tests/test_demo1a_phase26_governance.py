@@ -8,6 +8,22 @@ check, and this file is that check for T-26-55/T-26-56/T-26-57). Second, the raw
 byte-unchanged pin over the four source documents a verbatim developer ruling lives in. Third,
 PACKAGE-02's own fixture-coverage claim for the three golden directories plan 26-05 created.
 
+**Four controls added by plan 26-06**, closing review findings CR-03, WR-09, IN-04 and WR-12:
+
+- **The raw-byte scope (CR-03).** The raw-byte test reads `_raw_byte_paths`, the unfiltered
+  `26-*.md` glob, and asserts the append-only ledger `26-RED-OBSERVATIONS.md` is a member. Before
+  this, it read `_scanned_paths` and so never saw the ledger.
+- **The ledger's prefix pin and suffix sweep (WR-09).** `_scanned_paths` still excludes the whole
+  ledger. In its place, the interpreter/runner test asserts the ledger starts with its pinned,
+  already-reviewed prefix (`_ledger_prefix_problems`), then adds every offending line appended
+  after that prefix (`_ledger_suffix_text`) to its set-equality check. The prefix pin also makes
+  the ledger's append-only rule a tested property.
+- **The D26-05 record pin (IN-04).** `26-DECISION-RUN-ID.md` is byte-pinned against
+  `D26_05_RULING_RECORD_REVISION`, with a discrimination leg against the earlier
+  `D26_05_RULING_RECORDING_COMMIT` that never skips.
+- **The `.gitattributes` raw-byte pin (WR-12).** `.gitattributes` carries no CR, starts with its
+  blob at `GITATTRIBUTES_PRE_PHASE_REVISION`, and adds only the three phase-26 `-text` pins.
+
 **Why an exemption set exists at all, and why it is content-addressed.** This phase's own planning
 documents describe D26-02's module-execution (`-m`) orchestration surface in prose, in table cells
 and in a quoted developer ruling -- and every one of those mentions trips the same two detectors
@@ -68,6 +84,7 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -94,10 +111,61 @@ _PHASE_TWENTY_SIX_DIR: Final[Path] = (
 
 _DOCUMENT_GLOB: Final[str] = "26-*.md"
 
-# The append-only RED ledger (D25-06). Excluded from the interpreter/runner sweep's scan surface --
-# see `_scanned_paths` for why an append-only artifact cannot sit inside a content-pinned offender
-# set. It remains inside the raw-byte sweep, which reads the unfiltered glob.
+# The append-only RED ledger (D25-06). `_scanned_paths` excludes the whole file -- see its
+# docstring for why an append-only artifact cannot sit inside a content-pinned offender set. The
+# interpreter/runner sweep instead covers it in two parts (plan 26-06, WR-09): its already-reviewed
+# prefix is byte-pinned by `_ledger_prefix_problems`, and everything appended after that prefix is
+# swept through `_ledger_suffix_text`. The raw-byte test reads `_raw_byte_paths`, the unfiltered
+# glob, so the whole ledger is on the CR/NUL/U+2028/U+2029 check (plan 26-06, CR-03).
 _APPEND_ONLY_LEDGER_NAME: Final[str] = "26-RED-OBSERVATIONS.md"
+
+# The ledger's already-reviewed prefix (plan 26-06, WR-09): the exact bytes the phase-26 code
+# review read, last committed at `_LEDGER_REVIEWED_PREFIX_REVISION`. That revision is provenance
+# only -- the pin is the length and the digest, checked against the file on disk.
+_LEDGER_REVIEWED_PREFIX_LENGTH: Final[int] = 39569
+_LEDGER_REVIEWED_PREFIX_SHA256: Final[str] = (
+    "97505d59974961ed163ea067d5c4380de3c95c605f89161faca34972c962316a"
+)
+_LEDGER_REVIEWED_PREFIX_REVISION: Final[str] = "05be35a0664712595b869d86d54374f6757f5a44"
+
+
+def _ledger_prefix_problems(data: bytes) -> list[str]:
+    """Every way `data` fails to start with the ledger's pinned, already-reviewed prefix; `[]`
+    when it does. "shorter than the reviewed prefix" and "reviewed prefix digest mismatch" are
+    reported as distinct strings.
+
+    An empty list is what makes the ledger append-only in fact rather than by assertion: any edit
+    to an earlier section changes the prefix digest, and any truncation shortens it.
+
+    **The pin moves forward only.** A later, reviewed append may move it forward deliberately --
+    both literals, `_LEDGER_REVIEWED_PREFIX_LENGTH` and `_LEDGER_REVIEWED_PREFIX_SHA256`, in one
+    commit whose message names the review that read the new prefix. The pin never moves
+    backward, and it never moves to absorb an offender the suffix sweep has found: an offending
+    appended line is fixed by a reviewed decision about that line, not by re-pinning past it.
+    """
+    problems: list[str] = []
+    if len(data) < _LEDGER_REVIEWED_PREFIX_LENGTH:
+        problems.append(
+            f"shorter than the reviewed prefix: {len(data)} < {_LEDGER_REVIEWED_PREFIX_LENGTH}"
+        )
+    digest = hashlib.sha256(data[:_LEDGER_REVIEWED_PREFIX_LENGTH]).hexdigest()
+    if digest != _LEDGER_REVIEWED_PREFIX_SHA256:
+        problems.append(f"reviewed prefix digest mismatch: {digest}")
+    return problems
+
+
+def _ledger_bytes() -> bytes:
+    """The ledger's raw bytes, read at call time through the module global `_PHASE_TWENTY_SIX_DIR`
+    -- so a test that monkeypatches that global to a tmp copy is observed."""
+    return (_PHASE_TWENTY_SIX_DIR / _APPEND_ONLY_LEDGER_NAME).read_bytes()
+
+
+def _ledger_suffix_text() -> str:
+    """Everything appended to the ledger after its pinned, already-reviewed prefix, decoded as
+    UTF-8. Meaningful only when `_ledger_prefix_problems` of the same bytes is `[]` -- the one
+    caller asserts that first."""
+    return _ledger_bytes()[_LEDGER_REVIEWED_PREFIX_LENGTH:].decode("utf-8")
+
 
 # The five plan files this phase ships, declared independently of the glob -- the measured-zero
 # baseline `test_the_five_plan_files_carry_zero_exemptions` holds them to, and the clean document
@@ -289,16 +357,25 @@ def _scanned_paths() -> list[Path]:
     What stays in scope is what actually matters: the four D26-02 source documents (which carry the
     verbatim developer ruling text) and the five plan files.
     `test_the_four_source_documents_are_byte_unchanged_across_this_phase` pins the former, and
-    `test_the_five_plan_files_carry_zero_exemptions` pins the latter at zero offences. The ledger
-    keeps its own raw-byte guarantee through
-    `test_no_phase_twenty_six_document_carries_a_raw_byte_offence`, which reads the unfiltered glob
-    deliberately -- a CR byte is a property of the file, not of prose an append may add.
+    `test_the_five_plan_files_carry_zero_exemptions` pins the latter at zero offences.
+
+    The ledger itself is not left unswept (plan 26-06, WR-09). The interpreter/runner test pins its
+    already-reviewed prefix with `_ledger_prefix_problems` and sweeps everything appended after
+    that prefix through `_ledger_suffix_text`. This function is not the raw-byte test's scope:
+    that test reads `_raw_byte_paths`, which does not filter the ledger out (plan 26-06, CR-03).
     """
     return sorted(
         path
         for path in _PHASE_TWENTY_SIX_DIR.glob(_DOCUMENT_GLOB)
         if path.name != _APPEND_ONLY_LEDGER_NAME
     )
+
+
+def _raw_byte_paths() -> list[Path]:
+    """Every `26-*.md` document under this phase's own directory, **with no filter** -- the
+    append-only ledger included. A CR byte is a property of the file, not of prose an append may
+    add, so nothing that excludes the ledger from the interpreter sweep applies here (CR-03)."""
+    return sorted(_PHASE_TWENTY_SIX_DIR.glob(_DOCUMENT_GLOB))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -315,10 +392,15 @@ def test_no_phase_twenty_six_document_invokes_an_interpreter_outside_the_exempti
     paths = _scanned_paths()
     assert paths, "the scan surface derivation found nothing -- this gate would pass vacuously"
 
+    # WR-09: a suffix taken after a broken prefix means nothing, so the prefix pin is checked first.
+    assert _ledger_prefix_problems(_ledger_bytes()) == []
+
     found: set[str] = set()
     for path in paths:
         for _number, line in _offenders(path.read_text(encoding="utf-8")):
             found.add(line.strip())
+    for _number, line in _offenders(_ledger_suffix_text()):
+        found.add(line.strip())
 
     assert found == PHASE_TWENTY_SIX_PROSE_EXEMPTIONS, (
         f"new offender(s) not in the pinned exemption set: "
@@ -418,9 +500,11 @@ def _raw_byte_offences(data: bytes) -> list[str]:
 
 def test_no_phase_twenty_six_document_carries_a_raw_byte_offence() -> None:
     """No `26-*.md` document carries a CR, NUL, U+2028 or U+2029 byte sequence, read from raw
-    bytes -- a text-mode read would translate a CR away."""
-    paths = _scanned_paths()
+    bytes -- a text-mode read would translate a CR away. Reads `_raw_byte_paths`, the unfiltered
+    glob, and asserts the append-only ledger is a member before checking offences (CR-03)."""
+    paths = _raw_byte_paths()
     assert paths, "the glob found nothing -- this gate would pass vacuously"
+    assert _PHASE_TWENTY_SIX_DIR / _APPEND_ONLY_LEDGER_NAME in paths, paths
     offences = {
         path.name: found for path in paths if (found := _raw_byte_offences(path.read_bytes()))
     }
@@ -641,6 +725,61 @@ def test_the_ignored_run_root_is_off_the_sweep_surface() -> None:
 # Scope 4 (plan 26-06): the append-only ledger under both detectors, the D26-05 record pin, and
 # the `.gitattributes` raw-byte pin -- review findings CR-03, WR-09, IN-04 and WR-12
 # ---------------------------------------------------------------------------------------------
+
+# IN-04: the D26-05 ruling record. D26-05 was developer-ruled on 2026-09-23 and is recorded in
+# `26-DECISION-RUN-ID.md`. `D26_05_RULING_RECORDING_COMMIT` recorded the ruling;
+# `D26_05_RULING_RECORD_REVISION` restructured the record to its plan's contract and is the pin.
+# This pin only detects an edit to the record. It never re-rules the ruling, and it never
+# rewrites the record (CLAUDE.md § Human checkpoints).
+D26_05_RULING_RECORD_REVISION: Final[str] = "a33aa0058712cc35bb7358b9f29b4d140d753139"
+D26_05_RULING_RECORDING_COMMIT: Final[str] = "d91e15c2b720051b15b252bd936d2eaa6965e860"
+
+# WR-12: the last revision before phase 26 touched `.gitattributes`. Its blob is LF-only, and the
+# working file must be that blob followed only by the three phase-26 `-text` pins and comments.
+GITATTRIBUTES_PRE_PHASE_REVISION: Final[str] = "2bca79e1a932416b71179c583dbfb5686126411d"
+
+
+def _git_config_args() -> list[str]:
+    """The `-c` arguments for every entry of `GIT_CONFIG_OVERRIDES`, in order."""
+    config_args: list[str] = []
+    for override in GIT_CONFIG_OVERRIDES:
+        config_args += ["-c", override]
+    return config_args
+
+
+def _run_read_only_git(*arguments: str) -> subprocess.CompletedProcess[bytes]:
+    """Run one read-only git command against this repository, under `_hardened_git_env`, the
+    `GIT_CONFIG_OVERRIDES` `-c` arguments and `_GIT_SUBPROCESS_TIMEOUT_SECONDS`."""
+    return subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), *_git_config_args(), *arguments],
+        check=False,
+        capture_output=True,
+        cwd=REPO_ROOT,
+        env=_hardened_git_env(),
+        timeout=_GIT_SUBPROCESS_TIMEOUT_SECONDS,
+    )
+
+
+def _git_is_ancestor_of_head(revision: str) -> bool:
+    """Whether `revision` is an ancestor of HEAD -- a read-only ancestry query. The revision is
+    guarded by `_REVISION_RE` so it can never become a flag on the way to argv."""
+    if not _REVISION_RE.fullmatch(revision):
+        raise ValueError(f"revision {revision!r} is not a full hexadecimal object name")
+    return _run_read_only_git("merge-base", "--is-ancestor", revision, "HEAD").returncode == 0
+
+
+def _git_blob_bytes(revision: str, path: str) -> bytes:
+    """The raw bytes of `path` at `revision`, read with `git cat-file blob`. Both are guarded:
+    the revision by `_REVISION_RE`, the path by `_PROBE_PATH_RE`. Raises on any git failure, so
+    a missing blob can never read as an empty, vacuously-matching prefix."""
+    if not _REVISION_RE.fullmatch(revision):
+        raise ValueError(f"revision {revision!r} is not a full hexadecimal object name")
+    if not _PROBE_PATH_RE.fullmatch(path):
+        raise ValueError(f"path {path!r} does not match {_PROBE_PATH_PATTERN!r}")
+    completed = _run_read_only_git("cat-file", "blob", f"{revision}:{path}")
+    if completed.returncode != 0:
+        raise RuntimeError(f"git cat-file failed for {revision}:{path}: {completed.stderr!r}")
+    return completed.stdout
 
 
 def _copy_phase_documents(destination: Path) -> Path:

@@ -131,3 +131,50 @@ embed the literal tag inside verify one-liners, and a first-match parse has prev
 "rows 0"), excludes plan text entirely from the satisfier corpus so a row cannot satisfy itself, and
 asserts both a non-zero row count and a tree corpus over 500,000 characters so it cannot pass
 vacuously. Measured corpus: 7,013,705 characters.
+
+## DI-26-06: the two `test_demo0_terminal_determinism` failures are a pre-existing timeout margin, not a Phase 26 regression
+
+Triaged by the orchestrator at the Phase 26 resume (2026-09-24), because the two failures appeared
+in the orchestrator's full-suite run (`11 failed, 3871 passed, 8313.73s`) but in neither 26-04's nor
+26-05's.
+
+**What fails.** `test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist` and
+`test_a_non_volatile_or_sibling_difference_between_builds_is_detected`
+(`tests/test_demo0_terminal_determinism.py`, Phase 19, last touched `56d24197d4`). Neither failure
+is an assertion. Both are `subprocess.TimeoutExpired` from `_build_pair`, whose
+`hayes_verify.demo0_summary` subprocess is bounded by `_SUMMARY_BUILD_TIMEOUT = 180` seconds. No
+determinism property was checked, so none was violated.
+
+**Why Phase 26 cannot have changed the output.** `git diff --stat 2bca79e1a9 ffe6174c8e -- src/
+pyproject.toml .gitattributes generated/demo/` names only `demo1a_assessment_package_writer.py`
+(new), `demo1a_run_entrypoint.py` (new), `demo1a_profile_ancestry.py` and `.gitattributes`.
+`demo0_summary.py` imports none of the three modules, and no `generated/demo/` input moved.
+
+**Measured timing.** Each figure is one `demo0_summary --output` build with `PYTHONHASHSEED=0`, run
+by the orchestrator with no pytest running. The pre- and post-26 builds each ran in a detached
+scratch `git worktree` at the named commit, next to the main tree so that `../ems` resolves
+identically. `PYTHONPATH` pointed at that worktree's `src`, and the import origin was printed and
+confirmed. The untracked DEMO-0 spec document was copied in byte-identical (sha256 prefix
+`89412B15331A`). Without it, both builds refuse `SPEC_SOURCE_UNPARSEABLE` in about 1 s.
+
+| Tree | Commit | History depth | Build time |
+|------|--------|---------------|------------|
+| before Phase 26 | `2bca79e1a9` | 1795 commits | **178.6 s** (exit 0) |
+| end of Phase 26 | `ffe6174c8e` | 1824 commits | 190.6 s (exit 0) |
+| main tree HEAD | `51d01e1002` | — | 181.2 s (exit 0) |
+
+The build already sat 1.4 s under the 180 s limit **before any Phase 26 commit**, so whether the two
+tests pass is decided by run-to-run timing noise. That explains why they passed in 26-04's and
+26-05's runs and failed in the orchestrator's. The 12 s spread between the two worktree runs is not
+attributed to Phase 26: the post-26 build overlapped the start of the phase code-review agent, and
+the HEAD build (code identical to `ffe6174c8e` in `src/`) took 181.2 s. One sample per tree cannot
+separate a few seconds of real cost from noise, and this record does not claim to.
+
+**Root cause (inherited).** The file's docstring budgets "on the order of a minute" per build, and
+the build re-runs the full PUSHES/MERGES commit walk. The walked history has grown from 1324 commits
+at `56d24197d4` (2026-09-14) to 1795 before Phase 26. Phase 26 added 29.
+
+**Why not fixed here.** Raising `_SUMMARY_BUILD_TIMEOUT` is a change to a Phase 19 test's budget,
+and it is outside every Phase 26 plan's file set. The durable remedy is that test's owner's call:
+either widen the budget with the measurement recorded, or bound the walk. Carried open, attributed
+to the growth of the history, not to Phase 26.

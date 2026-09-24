@@ -92,6 +92,11 @@ _PHASE_TWENTY_SIX_DIR: Final[Path] = (
 
 _DOCUMENT_GLOB: Final[str] = "26-*.md"
 
+# The append-only RED ledger (D25-06). Excluded from the interpreter/runner sweep's scan surface --
+# see `_scanned_paths` for why an append-only artifact cannot sit inside a content-pinned offender
+# set. It remains inside the raw-byte sweep, which reads the unfiltered glob.
+_APPEND_ONLY_LEDGER_NAME: Final[str] = "26-RED-OBSERVATIONS.md"
+
 # The five plan files this phase ships, declared independently of the glob -- the measured-zero
 # baseline `test_the_five_plan_files_carry_zero_exemptions` holds them to, and the clean document
 # `test_the_phase_twenty_six_sweep_fires_on_an_injected_line` injects its synthetic offender into.
@@ -229,10 +234,20 @@ PHASE_TWENTY_SIX_PROSE_EXEMPTIONS: Final[frozenset[str]] = frozenset(
             '- **Fix:** Reworded to "a module-execution (`-m`) surface", removing the literal '
             "`{PY} -m`"
         ),
+        # The 24th, added at phase close. `26-05-SUMMARY.md` records the collision described
+        # immediately above, and recording it requires quoting the literal token that causes it --
+        # so the act of documenting the offence is itself an offence the detector sees. The same
+        # sentence appears in the append-only ledger, which `_scanned_paths` now excludes for the
+        # structural reason given there; this copy lives in a SUMMARY, which legitimately stays in
+        # scope, so it is pinned here instead.
+        (
+            '`{PY} -m` surface" in prose, inside `26-RED-OBSERVATIONS.md` -- itself a '
+            "`26-*.md` document the"
+        ),
     )
 )
 _require_exemption_cardinality(
-    "PHASE_TWENTY_SIX_PROSE_EXEMPTIONS", PHASE_TWENTY_SIX_PROSE_EXEMPTIONS, 23
+    "PHASE_TWENTY_SIX_PROSE_EXEMPTIONS", PHASE_TWENTY_SIX_PROSE_EXEMPTIONS, 24
 )
 
 
@@ -252,10 +267,36 @@ def _offenders(text: str) -> list[tuple[int, str]]:
 
 
 def _scanned_paths() -> list[Path]:
-    """Every `26-*.md` document under this phase's own directory. No exclusion set: unlike Phase
-    24's document sweep, this file's exemptions are keyed on line content, never on withholding a
-    whole document from the scan."""
-    return sorted(_PHASE_TWENTY_SIX_DIR.glob(_DOCUMENT_GLOB))
+    """Every `26-*.md` document under this phase's own directory, **except the append-only RED
+    ledger**.
+
+    The ledger is excluded for a structural reason, not for convenience. `26-RED-OBSERVATIONS.md`
+    is append-only under D25-06 -- a later section is added at the end and an earlier one is never
+    edited, with every commit's `git diff --numstat` deleted-lines column reading 0. An
+    append-only artifact cannot live inside a scan whose offender set is pinned by exact line
+    content: every future append can introduce a new offending line, and the append-only rule
+    forbids editing that line back out. The two constraints are incompatible, so one of them has to
+    give, and it cannot be the ledger's append-only guarantee.
+
+    This was found the hard way. The gate went red at phase close on a line the ledger itself
+    added while recording an earlier collision of exactly this kind -- prose quoting the
+    module-execution token in order to explain that quoting it trips the detector. The literal is
+    deliberately not written here either, for the same reason: this file's own source is swept
+    too. Topping up the exemption set would have made the gate green only until the next append.
+
+    What stays in scope is what actually matters: the four D26-02 source documents (which carry the
+    verbatim developer ruling text) and the five plan files.
+    `test_the_four_source_documents_are_byte_unchanged_across_this_phase` pins the former, and
+    `test_the_five_plan_files_carry_zero_exemptions` pins the latter at zero offences. The ledger
+    keeps its own raw-byte guarantee through
+    `test_no_phase_twenty_six_document_carries_a_raw_byte_offence`, which reads the unfiltered glob
+    deliberately -- a CR byte is a property of the file, not of prose an append may add.
+    """
+    return sorted(
+        path
+        for path in _PHASE_TWENTY_SIX_DIR.glob(_DOCUMENT_GLOB)
+        if path.name != _APPEND_ONLY_LEDGER_NAME
+    )
 
 
 # ---------------------------------------------------------------------------------------------

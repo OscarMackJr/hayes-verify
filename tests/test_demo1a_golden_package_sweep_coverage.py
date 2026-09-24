@@ -50,15 +50,33 @@ from typing import Final
 
 import pytest
 import test_aa4_suite_credential_sweep as sweep
+from test_demo1a_evidence_acquisition import _approved_profile
 from test_demo1a_profile_consumption_gate import _init_throwaway
+from test_demo1a_target_resolution import (
+    FIXTURE_REPOSITORY_NAME,
+    SUBSTITUTED_REPOSITORY_NAME,
+    _contract_for,
+    _recipe_entry,
+    _registration_for,
+)
 
+from hayes_verify import demo0_summary
+from hayes_verify import demo1a_applicability_resolution as applicability_resolution
 from hayes_verify import demo1a_contracts
+from hayes_verify import demo1a_platform_evidence_provider as platform_evidence_provider
+from hayes_verify import demo1a_repository_evidence_provider as repository_evidence_provider
+from hayes_verify import demo1a_run_entrypoint as entrypoint
+from hayes_verify import demo1a_target_resolution as target_resolution
+from hayes_verify.aa4_run_record_sink import FixedInstantClock
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
 GOLDEN_PACKAGE_ROOT: Final[str] = "tests/fixtures/demo1a/golden/"
 EXPECTED_GOLDEN_FILES: Final[tuple[str, ...]] = (
     "tests/fixtures/demo1a/golden/phase21-sweep-coverage/package.json",
+    "tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json",
+    "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json",
+    "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json",
 )
 IGNORED_RUN_ROOT: Final[str] = "evidence/demo1a_runs/"
 _OFFENDER_MESSAGE_PREFIX: Final[str] = (
@@ -129,10 +147,13 @@ def test_every_golden_package_file_is_on_the_credential_sweep_surface() -> None:
 
 
 def test_the_golden_fixture_package_is_schema_valid() -> None:
-    """The golden fixture is a schema- and semantically-valid assessment package with no problems
-    -- never the output of a run (D21-16's own prohibition)."""
-    document = json.loads((REPO_ROOT / EXPECTED_GOLDEN_FILES[0]).read_bytes().decode("utf-8"))
-    assert demo1a_contracts.assessment_package_problems(document) == []
+    """Every golden `EXPECTED_GOLDEN_FILES` names is a schema- and semantically-valid assessment
+    package with no problems. `tests/fixtures/demo1a/golden/phase21-sweep-coverage/package.json` is
+    never the output of a run (D21-16's own prohibition); the three phase-26 goldens are a deliberate,
+    narrower exception D26-01 asks for -- see `_GOLDEN_SCENARIO_BUILDERS` below."""
+    for relative_path in EXPECTED_GOLDEN_FILES:
+        document = json.loads((REPO_ROOT / relative_path).read_bytes().decode("utf-8"))
+        assert demo1a_contracts.assessment_package_problems(document) == [], relative_path
 
 
 def test_a_marker_planted_in_the_golden_directory_fails_the_repository_wide_sweep(
@@ -202,3 +223,261 @@ def test_a_marker_under_the_ignored_run_root_is_off_the_sweep_surface(
         sweep.test_no_real_credential_or_key_material_in_the_repository()
     except AssertionError as exc:
         assert _OFFENDER_MESSAGE_PREFIX not in str(exc), str(exc)
+
+
+# ---- Plan 26-05 Task 1: the three phase-26 goldens, and proof each reproduces --------------------
+#
+# D26-01 (locked): three goldens, one per fixture target repository (`demo1a-fixture-repository`,
+# `demo1a-substituted-repository`) plus one for a deliberately refused run
+# (`TARGET_REPOSITORY_NOT_REGISTERED`). Every one of the three below is produced by driving the real
+# `demo1a_run_entrypoint.run_assessment` over fixture inputs -- this file's own D21-16 prohibition on
+# a golden being "the output of a run" does not apply to these three; D26-01 asks for exactly that,
+# in a narrower and deliberate exception `test_the_golden_fixture_package_is_schema_valid`'s own
+# docstring names.
+
+_FIXED_GOLDEN_RECORDED_AT_UTC: Final[str] = "2026-09-23T00:00:00Z"
+_FIXED_GOLDEN_INSTANT: Final[str] = "2026-09-23T00:00:00Z"
+_EMS_ROOT: Final[Path] = REPO_ROOT.parent / "ems"
+
+# The two extra `known_limitations` entries every phase-26 golden carries, beyond what a real run of
+# `run_assessment` produces on its own. Appended once, after the real pipeline has run and before
+# the writer seals the result -- both golden generation and `test_each_phase_twenty_six_golden_
+# reproduces_from_a_fresh_run` below read this identical tuple, so the two can never drift into
+# differently-worded copies of the same disclosure.
+_PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
+    {
+        "limitation_code": "FIXTURE_RUN_NOT_A_REAL_ASSESSMENT",
+        "statement": (
+            "This package was sealed from a fixture-only run over an authored recipe "
+            "repository (mirrors tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_"
+            "REAL_RUN.json's own naming convention); it acquired nothing live and stands for "
+            "no real target's actual state."
+        ),
+    },
+    {
+        "limitation_code": "PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED",
+        "statement": (
+            "T-26-21 (26-02-PLAN.md): a TOCTOU window between the writer's confined-target "
+            "resolution and its atomic os.replace is accepted, not closed, because this "
+            "milestone authorizes no live run and no concurrent writer to occupy it."
+        ),
+    },
+)
+
+
+def _golden_applicability_records_for(profile: dict) -> tuple[dict, ...]:
+    """The real sweep at the approved profile's own pinned EMS commit, filtered to the profiled
+    control ids -- the same composition `demo1a_run_entrypoint.main`'s own `_applicability_records_
+    for` and `tests/test_demo1a_run_entrypoint.py`'s own helper use."""
+    profiled_ids = {control["control_id"] for control in profile["controls"]}
+    ems_commit = profile["ems_pin"]["ems_commit"]
+    all_records = applicability_resolution.resolve_every_control(
+        ems_commit=ems_commit, ems_repository_root=_EMS_ROOT
+    )
+    return tuple(record for record in all_records if record.get("control_id") in profiled_ids)
+
+
+def _golden_fixture_seams(
+    recipe_repository_name: str, *, contract: dict, registry: dict, profile: dict
+) -> dict:
+    """The four zero-argument seams `run_assessment` needs, over `recipe_repository_name`'s own
+    recipe entry -- mirrors `tests/test_demo1a_run_entrypoint.py::_fixture_seams`, generalised to a
+    caller-named recipe entry so this file can drive either fixture repository, or the refusal
+    contract's own unregistered name, without a third copy of this composition."""
+    entry = _recipe_entry(recipe_repository_name)
+    registration = registry[recipe_repository_name]
+    repository_name = contract["repository"]["repository_name"]
+    commit_sha = contract["repository"]["commit_sha"]
+
+    def profile_seam() -> dict:
+        return profile
+
+    def target_seam() -> dict:
+        return {
+            "refusal": target_resolution.target_resolution_refusal(contract, registry=registry),
+            "repository_name": repository_name,
+            "commit_sha": commit_sha,
+        }
+
+    repository_seam = repository_evidence_provider.RepositoryEvidenceSource(
+        repository_root=registration.repository_root,
+        commit_sha=commit_sha,
+        repository_name=repository_name,
+        acquisition_paths=tuple(entry["evidence_paths"]),
+        recorded_at_utc=_FIXED_GOLDEN_RECORDED_AT_UTC,
+    )
+    platform_seam = platform_evidence_provider.PlatformEvidenceSource(
+        recorded_at_utc=_FIXED_GOLDEN_RECORDED_AT_UTC
+    )
+
+    return {
+        "profile_provider": profile_seam,
+        "target_provider": target_seam,
+        "repository_evidence_provider": repository_seam,
+        "platform_evidence_provider": platform_seam,
+    }
+
+
+def _golden_fixture_repository_run(fixture_root: Path, run_root: Path) -> dict:
+    """D26-01's first golden: the positive path over `demo1a-fixture-repository`."""
+    fixture_root.mkdir(parents=True, exist_ok=True)
+    registration, shas = _registration_for(fixture_root, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
+    profile = _approved_profile()
+    seams = _golden_fixture_seams(
+        FIXTURE_REPOSITORY_NAME, contract=contract, registry=registry, profile=profile
+    )
+    applicability_records = _golden_applicability_records_for(profile)
+    return entrypoint.run_assessment(
+        target_contract=contract,
+        profile=profile,
+        registry=registry,
+        repository_root=REPO_ROOT,
+        run_root=run_root,
+        clock=FixedInstantClock(_FIXED_GOLDEN_INSTANT),
+        applicability_records=applicability_records,
+        **seams,
+    )["package"]
+
+
+def _golden_substituted_repository_run(fixture_root: Path, run_root: Path) -> dict:
+    """D26-01's second golden: the positive path over `demo1a-substituted-repository`'s own
+    registration -- whatever the real pipeline produces for it (a planner decision, not a developer
+    ruling; 26-05-PLAN.md's own binding decision forbids pre-asserting the outcome)."""
+    fixture_root.mkdir(parents=True, exist_ok=True)
+    registration, shas = _registration_for(fixture_root, SUBSTITUTED_REPOSITORY_NAME)
+    registry = {SUBSTITUTED_REPOSITORY_NAME: registration}
+    contract = _contract_for(SUBSTITUTED_REPOSITORY_NAME, shas[-1])
+    profile = _approved_profile()
+    seams = _golden_fixture_seams(
+        SUBSTITUTED_REPOSITORY_NAME, contract=contract, registry=registry, profile=profile
+    )
+    applicability_records = _golden_applicability_records_for(profile)
+    return entrypoint.run_assessment(
+        target_contract=contract,
+        profile=profile,
+        registry=registry,
+        repository_root=REPO_ROOT,
+        run_root=run_root,
+        clock=FixedInstantClock(_FIXED_GOLDEN_INSTANT),
+        applicability_records=applicability_records,
+        **seams,
+    )["package"]
+
+
+def _golden_target_not_registered_refusal_run(fixture_root: Path, run_root: Path) -> dict:
+    """D26-01's third golden: `TARGET_REPOSITORY_NOT_REGISTERED`, reached through the real entry
+    point by a contract naming a repository absent from the registry -- no new fixture content, and
+    it does not collide with `demo1a-substituted-repository`'s own job above (26-05-PLAN.md's own
+    binding decision)."""
+    fixture_root.mkdir(parents=True, exist_ok=True)
+    registration, shas = _registration_for(fixture_root, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for("demo1a-not-a-registered-repository", shas[-1])
+    profile = _approved_profile()
+    seams = _golden_fixture_seams(
+        FIXTURE_REPOSITORY_NAME, contract=contract, registry=registry, profile=profile
+    )
+    return entrypoint.run_assessment(
+        target_contract=contract,
+        profile=profile,
+        registry=registry,
+        repository_root=REPO_ROOT,
+        run_root=run_root,
+        clock=FixedInstantClock(_FIXED_GOLDEN_INSTANT),
+        **seams,
+    )["package"]
+
+
+def _with_golden_known_limitations(package: dict) -> dict:
+    """A copy of `package` with `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS` appended -- the one
+    place both golden generation and this file's own reproduction check apply the amendment, so
+    they can never drift into two differently-worded copies."""
+    amended = dict(package)
+    amended["known_limitations"] = list(package["known_limitations"]) + list(
+        _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS
+    )
+    return amended
+
+
+# The scenario builder for each of the three new goldens, keyed by the golden's own relative path.
+_GOLDEN_SCENARIO_BUILDERS: Final[dict] = {
+    "tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json": (
+        _golden_fixture_repository_run
+    ),
+    "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json": (
+        _golden_substituted_repository_run
+    ),
+    "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json": (
+        _golden_target_not_registered_refusal_run
+    ),
+}
+
+# `demo0_summary.strip_volatile_fields`'s pointer set for this file's OWN cross-session
+# reproduction claim -- wider than `demo1a_run_entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS` (D3's
+# exact three, used for every *within-session* determinism claim elsewhere in this phase) because a
+# committed golden is compared against a run built in a **separate process, possibly much later**.
+# Two measured sources of divergence neither D3's pointer set was ever asked to cover:
+#
+# 1. `/target_binding/target_contract/repository/commit_sha` and
+#    `/target_binding/target_contract_sha256`: the throwaway fixture repository this file rebuilds
+#    (`_registration_for` -> `_build_fixture_repository` -> `_commit_files_in_throwaway`) commits
+#    its recipe through `git commit-tree`, which stamps the real committer clock because nothing in
+#    that helper's environment sets `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE` (measured directly: two
+#    rebuilds of the identical recipe, two seconds apart, produced two different leaf commit SHAs).
+#    This is an artifact of the test-time rebuild, never of `run_assessment`'s own determinism -- the
+#    file content the two commits carry is byte-identical, and the evidence records this phase reads
+#    (`content_sha256`, `source`) never include the commit SHA at all.
+# 2. `/run_manifest/hayes_commit`: this repository's own HEAD at run time, which necessarily
+#    advances with every commit this very plan makes -- including its own. A golden sealed today and
+#    reproduced next week, over an unrelated later commit, is never reproduced by
+#    `packages_agree_except_volatile` alone; that function's D3 pointer set was written for two runs
+#    inside one test session, never for a fixture committed to history and re-verified later.
+#
+# Neither new pointer is added to `PACKAGE_VOLATILE_FIELD_POINTERS` itself: D3 is locked at exactly
+# three pointers (`_require_pointer_cardinality`'s own pin in `demo1a_run_entrypoint.py`), and both
+# additions here are specific to this file's cross-session claim, never to PACKAGE-03's
+# within-session one.
+_GOLDEN_REPRODUCTION_IGNORED_POINTERS: Final[frozenset[str]] = frozenset(
+    entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS
+    | {
+        "/run_manifest/hayes_commit",
+        "/target_binding/target_contract/repository/commit_sha",
+        "/target_binding/target_contract_sha256",
+    }
+)
+
+
+def _golden_reproduces(golden: dict, fresh: dict) -> bool:
+    """`golden` and a freshly-rebuilt `fresh` agree once `_GOLDEN_REPRODUCTION_IGNORED_POINTERS` is
+    stripped from each -- this file's own cross-session widening of PACKAGE-03's byte rule, reusing
+    `demo0_summary.strip_volatile_fields` by import exactly as `packages_agree_except_volatile`
+    does, never restating the pointer walker."""
+    stripped_golden = demo0_summary.strip_volatile_fields(
+        golden, pointers=_GOLDEN_REPRODUCTION_IGNORED_POINTERS
+    )
+    stripped_fresh = demo0_summary.strip_volatile_fields(
+        fresh, pointers=_GOLDEN_REPRODUCTION_IGNORED_POINTERS
+    )
+    return demo1a_contracts.canonical_json_bytes(
+        stripped_golden
+    ) == demo1a_contracts.canonical_json_bytes(stripped_fresh)
+
+
+def test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run(tmp_path: Path) -> None:
+    """T-26-50: each of the three phase-26 goldens reproduces from an independent, freshly-rebuilt
+    run of the same scenario -- proof the golden is evidence rather than a snapshot of nothing.
+
+    Compared via `_golden_reproduces`, this file's own cross-session widening of
+    `packages_agree_except_volatile` (see that helper's own docstring for exactly what it adds and
+    why). `_with_golden_known_limitations` applies the same two-entry amendment golden generation
+    itself applied, from the one shared tuple, so the comparison is never fooled by a static
+    annotation neither run's own pipeline produced.
+    """
+    for relative_path, builder in _GOLDEN_SCENARIO_BUILDERS.items():
+        golden = json.loads((REPO_ROOT / relative_path).read_bytes().decode("utf-8"))
+        scenario = Path(relative_path).parent.name
+        fresh_raw = builder(tmp_path / f"{scenario}-fixtures", tmp_path / f"{scenario}-run")
+        fresh = _with_golden_known_limitations(fresh_raw)
+        assert _golden_reproduces(golden, fresh) is True, relative_path

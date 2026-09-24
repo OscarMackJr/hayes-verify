@@ -44,3 +44,15 @@ tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json -text
 # are not asserted. Pinning all of them is the repository-wide normalisation T-1-11 forbids.
 contracts/schemas/wave2d_evidence_record.schema.json -text
 contracts/schemas/wave2d_provenance_envelope.schema.json -text
+
+# Phase 26 (plan 26-05, PACKAGE-02/T-26-52). Three golden assessment packages this phase seals by
+# driving the real entry point (D26-01) and byte-comparing them via
+# `demo1a_run_entrypoint.packages_agree_except_volatile` and this file's own cross-session
+# `_golden_reproduces`. `core.autocrlf` is `false` at the repository-local config, but a fresh
+# checkout on a machine where it is `true` would still translate an unpinned LF blob to CRLF on
+# disk -- exactly the WR-02/N1/N2 defect class this file already documents twice above. Phase 21's
+# own D4 record anticipated this phase needing the same pin. Scoped to exactly these three paths,
+# never a repository-wide `* text=auto` (T-1-11).
+tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json -text
+tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json -text
+tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json -text

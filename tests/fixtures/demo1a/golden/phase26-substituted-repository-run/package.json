@@ -1,0 +1,993 @@
+{
+  "authority_binding": {
+    "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+    "supported_control_profile": {
+      "approval": {
+        "approval_kind": "DEVELOPER_RULING_RECORD",
+        "approved_on": "2026-09-19",
+        "ruling_record": {
+          "commit": "3c8e899f0cc489028e50396e6c0dd38f7355289a",
+          "path": ".planning/phases/23-supported-control-profile-its-approval-gate/23-CHECKPOINT-PROFILE-REVIEW.md"
+        }
+      },
+      "controls": [
+        {
+          "collector_id": "hayes.collector.ems_ctrl_009",
+          "control_id": "EMS-CTRL-009",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_009",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_010",
+          "control_id": "EMS-CTRL-010",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_010",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_011",
+          "control_id": "EMS-CTRL-011",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_011",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_012",
+          "control_id": "EMS-CTRL-012",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_012",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_013",
+          "control_id": "EMS-CTRL-013",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_013",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_014",
+          "control_id": "EMS-CTRL-014",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_014",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_015",
+          "control_id": "EMS-CTRL-015",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_015",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_017",
+          "control_id": "EMS-CTRL-017",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_017",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_018",
+          "control_id": "EMS-CTRL-018",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_018",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_019",
+          "control_id": "EMS-CTRL-019",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_019",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_020",
+          "control_id": "EMS-CTRL-020",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_020",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_021",
+          "control_id": "EMS-CTRL-021",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_021",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_022",
+          "control_id": "EMS-CTRL-022",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_022",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_030",
+          "control_id": "EMS-CTRL-030",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_030",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_033",
+          "control_id": "EMS-CTRL-033",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_033",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_039",
+          "control_id": "EMS-CTRL-039",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_039",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_042",
+          "control_id": "EMS-CTRL-042",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_042",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_052",
+          "control_id": "EMS-CTRL-052",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_052",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_062",
+          "control_id": "EMS-CTRL-062",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_062",
+          "evidence_source_classes": [
+            "EMS_APPLICATION_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_075",
+          "control_id": "EMS-CTRL-075",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_075",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_079",
+          "control_id": "EMS-CTRL-079",
+          "control_version": "1.0.0",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_079",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        }
+      ],
+      "ems_pin": {
+        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc"
+      },
+      "evidence_source_classes": [
+        "EMS_APPLICATION_EVIDENCE",
+        "EMS_EMS_EVIDENCE",
+        "EMS_ORGANIZATIONAL_EVIDENCE",
+        "EMS_PLATFORM_EVIDENCE",
+        "EMS_REPOSITORY_EVIDENCE",
+        "EMS_SERVICE_EVIDENCE"
+      ],
+      "profile_id": "PROFILE-demo1a-supported-controls",
+      "profile_kind": "DEMO1A_SUPPORTED_CONTROL_PROFILE",
+      "profile_version": "1.0.0",
+      "schema_version": "1.0.0"
+    },
+    "supported_control_profile_sha256": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
+  },
+  "control_results": [
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-009",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_009",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_009"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-009 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-010",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_010",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_010"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-010 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-011",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_011",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_011"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-011 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-012",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_012",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_012"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-012 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-013",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_013",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_013"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-013 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-014",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_014",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_014"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-014 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-015",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_015",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_015"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-015 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-017",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_017",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_017"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-017 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-018",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_018",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_018"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-018 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-019",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_019",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_019"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-019 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-020",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_020",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_020"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-020 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-021",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_021",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_021"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-021 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-022",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_022",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_022"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-022 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-030",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_030",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_030"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-030 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-033",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_033",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_033"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-033 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-039",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_039",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_039"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-039 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-042",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_042",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_042"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-042 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-052",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_052",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_052"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-052 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-062",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_062",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_062"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-062 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-075",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_075",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_075"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-075 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "path": "registry/archive_assessment_applicability_authority.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-079",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "hayes.collector.ems_ctrl_079",
+        "evaluator_id": "hayes.evaluator.ems_ctrl_079"
+      },
+      "rationale": {
+        "condition_codes": [
+          "APPLICABILITY_UNRESOLVED",
+          "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "EVALUATOR_NOT_INVOKED"
+        ],
+        "summary": "Control EMS-CTRL-079 resolved UNSUPPORTED with condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED], citing 0 evidence record(s)."
+      }
+    }
+  ],
+  "evidence_records": [
+    {
+      "acquisition_method": "FIXTURE_GIT_BLOB_READ",
+      "content_sha256": "7a52d9f26b013e79866e7d09c6d46d45d1aed238d3e43c6fb429edbd99d0fb4b",
+      "evidence_record_id": "EV-0001",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-09-23T00:00:00Z",
+      "source": "fixture:demo1a-substituted-repository/README.md"
+    },
+    {
+      "acquisition_method": "FIXTURE_RECORDED_RESPONSE",
+      "content_sha256": "706d9b8958ff54d73af0be920b68f432f3f41d0356a0f21d3fe48b33c97d1951",
+      "evidence_record_id": "EV-1001",
+      "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+      "recorded_at_utc": "2026-09-23T00:00:00Z",
+      "source": "fixture:tests/fixtures/demo1a/platform/platform_response_ems_ctrl_022.json"
+    },
+    {
+      "acquisition_method": "FIXTURE_RECORDED_RESPONSE",
+      "content_sha256": "bec70ffc34c4799b8745b48e5199b4d0f42ca60b754027fda81a9218d9d2212d",
+      "evidence_record_id": "EV-1002",
+      "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+      "recorded_at_utc": "2026-09-23T00:00:00Z",
+      "source": "fixture:tests/fixtures/demo1a/platform/platform_response_ems_ctrl_042.json"
+    }
+  ],
+  "human_review_conditions": [],
+  "known_limitations": [
+    {
+      "limitation_code": "FIXTURE_EVIDENCE_ONLY",
+      "statement": "Every evidence record in this package is a fixture read of a pinned commit or a committed recorded response; nothing was acquired from a live target repository or a live platform, and no live run is authorized for this milestone."
+    },
+    {
+      "limitation_code": "FIXTURE_RUN_NOT_A_REAL_ASSESSMENT",
+      "statement": "This package was sealed from a fixture-only run over an authored recipe repository (mirrors tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json's own naming convention); it acquired nothing live and stands for no real target's actual state."
+    },
+    {
+      "limitation_code": "PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED",
+      "statement": "T-26-21 (26-02-PLAN.md): a TOCTOU window between the writer's confined-target resolution and its atomic os.replace is accepted, not closed, because this milestone authorizes no live run and no concurrent writer to occupy it."
+    }
+  ],
+  "package_kind": "DEMO1A_ASSESSMENT_PACKAGE",
+  "per_state_counts": {
+    "AUTHORITY_GAP": 0,
+    "FAIL": 0,
+    "HUMAN_REVIEW_REQUIRED": 0,
+    "NOT_APPLICABLE": 0,
+    "PASS": 0,
+    "UNSUPPORTED": 21
+  },
+  "run_manifest": {
+    "canonical_json_form": "JSON_SORT_KEYS_INDENT_2_LF",
+    "finished_at_utc": "2026-09-23T00:00:00Z",
+    "hayes_commit": "7ca1c1bda6c7c8f921585067d5ea65d99298ea0b",
+    "run_id": "RUN-20260923T000000Z-7175b2e8",
+    "started_at_utc": "2026-09-23T00:00:00Z"
+  },
+  "run_status": "NO_CONTROL_RESOLVED",
+  "schema_version": "1.0.0",
+  "target_binding": {
+    "target_contract": {
+      "authority_domain": "DEMO_1A_FIXTURES_ONLY",
+      "contract_kind": "DEMO1A_TARGET_CONTRACT",
+      "repository": {
+        "commit_sha": "12d3adb7b39260b4573e2fa6cb1f625bf0859f77",
+        "repository_kind": "FIXTURE_REPOSITORY",
+        "repository_name": "demo1a-substituted-repository"
+      },
+      "schema_version": "1.0.0",
+      "target_id": "TARGET-demo1a-fixture"
+    },
+    "target_contract_sha256": "0f4fb9c40143e6bf484738e30035ea62c2337eaf28aa2121f92e9e1ec5ee5e98",
+    "target_id": "TARGET-demo1a-fixture"
+  },
+  "unresolved_conditions": [
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-009",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-009, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-010",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-010, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-011",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-011, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-012",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-012, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-013",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-013, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-014",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-014, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-015",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-015, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-017",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-017, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-018",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-018, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-019",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-019, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-020",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-020, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-021",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-021, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-022",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-022, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-030",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-030, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-033",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-033, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-039",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-039, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-042",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-042, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-052",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-052, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-062",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-062, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-075",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-075, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    },
+    {
+      "condition_code": "APPLICABILITY_UNRESOLVED",
+      "control_id": "EMS-CTRL-079",
+      "detail": "APPLICABILITY_UNRESOLVED: applicability stop for EMS-CTRL-079, condition codes [APPLICABILITY_UNRESOLVED, EMS_NOT_APPLICABLE_RULE_ABSENT, EVALUATOR_NOT_INVOKED]"
+    }
+  ]
+}

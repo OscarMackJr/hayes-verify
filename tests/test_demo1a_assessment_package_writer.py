@@ -20,6 +20,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -323,19 +324,197 @@ def test_a_schema_invalid_package_is_refused_before_the_filesystem_is_touched(
 def test_a_failed_replace_leaves_no_partial_package_and_no_tmp_sibling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """"Replace" is the historical name for the publish step, kept because T-26-13 in
+    `26-02-PLAN.md` cites this test by name. The publish step is now `os.link` (plan 26-07), so
+    the simulated failure is injected there: the seal must refuse `PACKAGE_WRITE_FAILED` and leave
+    nothing at all under the root."""
     root = tmp_path / "confined_root"
     root.mkdir()
 
-    def _raise_replace(*_args: object, **_kwargs: object) -> None:
-        raise OSError("simulated replace failure")
+    def _raise_link(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError("simulated publish failure")
 
-    monkeypatch.setattr(writer.os, "replace", _raise_replace)
+    monkeypatch.setattr(writer.os, "link", _raise_link)
 
-    with pytest.raises(OSError):
+    with pytest.raises(writer.PackageSealRefusedError) as excinfo:
         writer.seal_package(_valid_package(), segments=("package.json",), root=root)
+    assert excinfo.value.code == writer.PACKAGE_WRITE_FAILED
 
     remaining = list(root.rglob("*"))
     assert remaining == [], remaining
+
+
+def test_a_planted_hard_link_at_the_old_temporary_name_is_never_written_through(
+    tmp_path: Path,
+) -> None:
+    """CR-02: a hard link planted at the old, predictable `package.json.tmp` name must never be
+    opened for writing. The file it shares an inode with, outside the root, keeps its bytes."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "victim.txt"
+    victim.write_bytes(b"ORIGINAL")
+    planted = root / "package.json.tmp"
+    os.link(victim, planted)
+    try:
+        package = _valid_package()
+        writer.seal_package(package, segments=("package.json",), root=root)
+
+        assert victim.read_bytes() == b"ORIGINAL"
+        assert (root / "package.json").read_bytes() == demo1a_contracts.canonical_json_bytes(
+            package
+        )
+        assert planted.exists()
+        assert planted.read_bytes() == b"ORIGINAL"
+        assert sorted(entry.name for entry in root.iterdir()) == [
+            "package.json",
+            "package.json.tmp",
+        ]
+    finally:
+        for leftover in (planted, root / "package.json"):
+            if leftover.exists() and os.path.samefile(leftover, victim):
+                os.unlink(leftover)
+
+
+def test_a_planted_file_symlink_at_the_old_temporary_name_is_never_written_through(
+    tmp_path: Path,
+) -> None:
+    """CR-02, symlink leg: a file symlink planted at `package.json.tmp` must never be followed,
+    and the published `package.json` must be a regular file, never the planted symlink moved
+    into place."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "victim.txt"
+    victim.write_bytes(b"ORIGINAL")
+    planted = root / "package.json.tmp"
+    try:
+        os.symlink(victim, planted)
+    except OSError as exc:
+        pytest.fail(f"could not create a file symlink {planted} -> {victim}: {exc!r}")
+    try:
+        writer.seal_package(_valid_package(), segments=("package.json",), root=root)
+
+        assert victim.read_bytes() == b"ORIGINAL"
+        published = root / "package.json"
+        assert not published.is_symlink()
+        assert published.is_file()
+    finally:
+        for leftover in (planted, root / "package.json"):
+            if leftover.is_symlink():
+                os.unlink(leftover)
+
+
+def test_a_package_sealed_concurrently_after_the_existence_check_is_never_overwritten(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-01: `seal_package`'s own `canonical_json_bytes` call runs strictly after its
+    `target.exists()` fast path and before publishing, so a competing package written from inside
+    that call lands in the window. Publishing must fail atomically as `PACKAGE_ALREADY_SEALED`,
+    keeping the competing bytes and leaving no temporary residue.
+
+    The hook fires only when the direct caller is `seal_package` itself: measured in plan 26-07,
+    the semantic validator reaches `canonical_json_bytes` through `document_sha256` *before* the
+    existence check, so a first-call hook would land ahead of the fast path and pass vacuously."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    target = root / "package.json"
+    real_canonical_json_bytes = writer.demo1a_contracts.canonical_json_bytes
+    fired: list[int] = []
+
+    def _competing_then_real(document: dict) -> bytes:
+        if not fired and sys._getframe(1).f_code is writer.seal_package.__code__:
+            target.write_bytes(b"COMPETING")
+            fired.append(1)
+        return real_canonical_json_bytes(document)
+
+    monkeypatch.setattr(writer.demo1a_contracts, "canonical_json_bytes", _competing_then_real)
+
+    with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+        writer.seal_package(_valid_package(), segments=("package.json",), root=root)
+    assert fired == [1]
+    assert excinfo.value.code == writer.PACKAGE_ALREADY_SEALED
+    assert target.read_bytes() == b"COMPETING"
+    assert sorted(entry.name for entry in root.iterdir()) == ["package.json"]
+
+
+def test_the_temporary_file_is_fsynced_before_it_is_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """IN-02: the temporary file's bytes reach the disk before the package name exists."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    events: list[str] = []
+    real_fsync = writer.os.fsync
+    real_link = writer.os.link
+
+    def _recording_fsync(fd: int) -> None:
+        events.append("fsync")
+        real_fsync(fd)
+
+    def _recording_link(*args: object, **kwargs: object) -> None:
+        events.append("link")
+        real_link(*args, **kwargs)
+
+    monkeypatch.setattr(writer.os, "fsync", _recording_fsync)
+    monkeypatch.setattr(writer.os, "link", _recording_link)
+
+    result = writer.seal_package(_valid_package(), segments=("package.json",), root=root)
+    assert result["written"] is True
+    assert events == ["fsync", "link"]
+
+
+def test_an_intermediate_segment_that_is_a_regular_file_is_refused_as_package_write_failed(
+    tmp_path: Path,
+) -> None:
+    """WR-04, writer half: a filesystem failure while sealing is a named refusal, never an
+    escaping `OSError`."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    (root / "blocker").write_bytes(b"not a directory")
+
+    with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+        writer.seal_package(_valid_package(), segments=("blocker", "package.json"), root=root)
+    assert excinfo.value.code == writer.PACKAGE_WRITE_FAILED
+    assert sorted(entry.name for entry in root.iterdir()) == ["blocker"]
+
+
+def test_a_cleanup_failure_after_publishing_is_reported_as_residue_not_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A temporary name that cannot be removed after a successful publish neither masks the
+    success nor vanishes silently: the result names it, root-relative, under
+    `temporary_residue`."""
+    root = tmp_path / "confined_root"
+    root.mkdir()
+    real_unlink = writer.os.unlink
+
+    def _refusing_unlink(path: object, *args: object, **kwargs: object) -> None:
+        if os.path.basename(os.fspath(path)).startswith(".package-"):
+            raise PermissionError(f"simulated cleanup failure for {path}")
+        real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(writer.os, "unlink", _refusing_unlink)
+
+    package = _valid_package()
+    result = writer.seal_package(package, segments=("package.json",), root=root)
+    monkeypatch.undo()
+
+    assert result["written"] is True
+    assert (root / "package.json").read_bytes() == demo1a_contracts.canonical_json_bytes(package)
+    leftovers = [entry for entry in root.iterdir() if entry.name.startswith(".package-")]
+    assert len(leftovers) == 1, leftovers
+    assert result.get("temporary_residue") == leftovers[0].relative_to(root).as_posix()
+
+
+def test_the_seal_refusal_vocabulary_is_exactly_eight_codes() -> None:
+    """The vocabulary widened from seven to eight by `PACKAGE_WRITE_FAILED` (plan 26-07); the
+    raise-based pin moves with it."""
+    assert writer.PACKAGE_WRITE_FAILED == "PACKAGE_WRITE_FAILED"
+    assert writer.PACKAGE_WRITE_FAILED in writer.SEAL_REFUSAL_CODES
+    assert len(writer.SEAL_REFUSAL_CODES) == 8
 
 
 def test_a_second_seal_of_the_same_relative_path_is_refused_as_package_already_sealed(
@@ -363,12 +542,12 @@ def test_the_refusal_code_cardinality_pin_rejects_a_short_and_a_long_tuple() -> 
     short = writer.SEAL_REFUSAL_CODES[:-1]
     with pytest.raises(writer.SealRefusalCardinalityError) as short_error:
         writer._require_refusal_cardinality("SHORT", short, len(writer.SEAL_REFUSAL_CODES))
-    assert "6" in str(short_error.value) and "7" in str(short_error.value)
+    assert "7" in str(short_error.value) and "8" in str(short_error.value)
 
     long = writer.SEAL_REFUSAL_CODES + (writer.SEAL_REFUSAL_CODES[0],)
     with pytest.raises(writer.SealRefusalCardinalityError) as long_error:
         writer._require_refusal_cardinality("LONG", long, len(writer.SEAL_REFUSAL_CODES))
-    assert "8" in str(long_error.value) and "7" in str(long_error.value)
+    assert "9" in str(long_error.value) and "8" in str(long_error.value)
 
     assert (
         writer._require_refusal_cardinality(

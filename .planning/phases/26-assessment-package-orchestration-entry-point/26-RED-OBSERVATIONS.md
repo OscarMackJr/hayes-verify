@@ -774,3 +774,55 @@ text, and neither names a file this plan edits:
 DI-26-04 is not closed by this restore. The `.gitattributes` blob still differs from the one
 recorded against `BRANCH_MEASUREMENT_COMMIT`, so that reconciliation test stays failing, as
 developer-ruled. It was not re-pinned, and its file was not touched.
+
+## 26-07 Task 1 -- planted links, race, fsync order, write failures and the eight-code pin, RED
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-07, HEAD `932a873b17` before the task.
+
+Motivating measurement (the orchestrator's CR-02 reproduction, relayed in the plan's
+`<measured_ground_truth>`): `os.link(outside/victim.txt, root/package.json.tmp)`, then
+`seal_package(...)` with segments `("package.json",)`. The call returned `written: True`, and the
+victim outside the root then held the canonical package bytes.
+
+Seven tests were added and one was re-pointed in `tests/test_demo1a_assessment_package_writer.py`;
+the cardinality test's digit literals moved from `"6"`/`"7"` and `"8"`/`"7"` to `"7"`/`"8"` and
+`"9"`/`"8"`. The file collected 23 tests before this task and 30 after it.
+
+One re-measurement differed from the plan. The plan's ground truth said a hook on
+`writer.demo1a_contracts.canonical_json_bytes` runs strictly between the existence check and the
+write. Measured: `assessment_package_problems` reaches `canonical_json_bytes` through
+`document_sha256` before the existence check, so a first-call hook planted the competing package
+ahead of the fast path, and the race test passed vacuously on the first run (`8 failed, 22 passed`).
+The hook now fires only when its direct caller frame is `seal_package` itself, and the test asserts
+that it fired exactly once.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_writer.py
+
+    9 failed, 21 passed in 0.90s
+
+One failing assertion per test, verbatim:
+
+- `test_a_failed_replace_leaves_no_partial_package_and_no_tmp_sibling`:
+  `Failed: DID NOT RAISE <class 'hayes_verify.demo1a_assessment_package_writer.PackageSealRefusedError'>`
+- `test_a_planted_hard_link_at_the_old_temporary_name_is_never_written_through`:
+  `assert b'{\n  "autho...  }\n  ]\n}\n' == b'ORIGINAL'` (the victim was overwritten)
+- `test_a_planted_file_symlink_at_the_old_temporary_name_is_never_written_through`:
+  `assert b'{\n  "autho...  }\n  ]\n}\n' == b'ORIGINAL'` (the open followed the symlink)
+- `test_a_package_sealed_concurrently_after_the_existence_check_is_never_overwritten`:
+  `Failed: DID NOT RAISE <class 'hayes_verify.demo1a_assessment_package_writer.PackageSealRefusedError'>`
+  (the competing bytes were replaced)
+- `test_the_temporary_file_is_fsynced_before_it_is_published`:
+  `AssertionError: assert [] == ['fsync', 'link']`
+- `test_an_intermediate_segment_that_is_a_regular_file_is_refused_as_package_write_failed`:
+  `FileExistsError: [WinError 183] Cannot create a file when that file already exists` (a raw
+  `OSError` escaped the writer)
+- `test_a_cleanup_failure_after_publishing_is_reported_as_residue_not_refusal`:
+  `AssertionError: []` / `assert 0 == 1` (no temporary name exists to report; the key is absent)
+- `test_the_seal_refusal_vocabulary_is_exactly_eight_codes`:
+  `AttributeError: module 'hayes_verify.demo1a_assessment_package_writer' has no attribute 'PACKAGE_WRITE_FAILED'`
+- `test_the_refusal_code_cardinality_pin_rejects_a_short_and_a_long_tuple`:
+  `AssertionError: assert ('7' in 'SHORT holds 6 codes, expected 7' and '8' in 'SHORT holds 6 codes, expected 7')`
+  -- the widening RED, observed at the old count of 7.
+
+Every other test in the file passed. The linter reported `All checks passed!` for the test file,
+which holds 0 CR bytes.

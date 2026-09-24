@@ -1207,3 +1207,48 @@ The two failures are the two the plan leaves for Task 3:
 
 All three clock cases, both WR-06 tests, the write-failure test and the widened exit-code pin now
 pass, as does `test_the_composition_never_catches_a_bare_exception`.
+
+## 26-10 Task 3 -- GREEN
+
+`main`'s output block in `src/hayes_verify/demo1a_run_entrypoint.py` is replaced.
+
+- **Sealed run.** `data = contracts.canonical_json_bytes(result["package"])`, then
+  `sys.stdout.flush()`, `sys.stdout.buffer.write(data)` and `sys.stdout.buffer.flush()`. No
+  text-mode write of the package remains: `grep -c "print(output" src/hayes_verify/demo1a_run_entrypoint.py`
+  reads 0, and the module's only remaining `print` writes the stderr marker.
+- **Unsealed run.** Nothing goes to stdout. One line goes to stderr, `json.dumps` with
+  `sort_keys=True`, holding `sealed` (false), `exit_code`, `run_refusal`, `stage_refusal`,
+  `seal_refusal` and `seal_refusal_detail`. For a clock refusal, where `seal` is `None`, both seal
+  fields are `null`.
+- `main` returns `result["exit_code"]`.
+- The module docstring gains a D26-02 paragraph. Stdout is the sealed file's exact bytes, written
+  in binary; an unsealed run prints no package; the marker goes to stderr. The refusal paragraph
+  now names the clock refusal as the one refusal that cannot be sealed.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_profile_boundaries.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase26_governance.py tests/test_lint_line_length_regression.py
+
+    2 failed, 88 passed, 1 skipped in 276.11s (0:04:36)
+
+Per file: the entry-point file 34 passed and 1 skipped (the existing root-commit skip), out of 35
+collected; the profile-boundary file 23 passed; the phase governance file 8 passed; the phase-26
+governance file 17 passed; the line-length file 6 passed and 2 failed.
+
+`test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file` passed: a real child
+process's stdout, captured as bytes, equals the sealed `package.json`, with no CR byte in it.
+`test_a_stage_refusal_followed_by_a_seal_refusal_keeps_the_stage_exit_code_and_prints_nothing`
+passed on both legs: exit 6, stdout `b""`, and a single stderr line with `sealed` false,
+`stage_refusal` `TARGET_REPOSITORY_NOT_REGISTERED` and `seal_refusal` `PACKAGE_ALREADY_SEALED`.
+The in-process `test_the_stdout_json_and_the_sealed_file_are_byte_identical` still passes with its
+body unchanged.
+
+The line-length file's two failures are the pre-existing pair measured before this plan's first
+edit: `test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree`. Neither output names a file this plan
+edits. The exit code is 1 by construction, and was not read through a pipe.
+
+`git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml`
+exits 0. The linter reported `All checks passed!` for both edited Python files.
+
+A first attempt at this run never started: the shell died at startup with an `add_item` fatal
+error before the runner launched. It was retried unchanged, and the counts above come from the
+retry.

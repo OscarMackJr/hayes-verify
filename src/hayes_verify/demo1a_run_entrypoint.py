@@ -10,6 +10,15 @@ governance decision (a refusal code, an outcome, a per-control result) is made b
 functions; this module's own job is composing their outputs into one schema-valid assessment
 package, sealing it, and reporting the outcome.
 
+**The module-execution surface's two outputs (D26-02, CR-04, WR-05; plan 26-10).** When the run
+sealed a package, stdout carries exactly the sealed `package.json` bytes, written in binary to
+`sys.stdout.buffer`, so no platform newline translation applies:
+`tests/test_demo1a_run_entrypoint.py::
+test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file` compares a real
+child process's stdout with the sealed file. When nothing was sealed -- a seal refusal, or a clock
+refusal -- stdout carries nothing at all, and no unsealed package is ever printed. A one-line JSON
+marker with `"sealed": false`, the exit code and every refusal code goes to stderr instead.
+
 **`src/hayes_verify/cli.py` and `src/hayes_verify/orchestration.py` are frozen (D26-02).** Neither
 is opened for writing anywhere in this phase; this module is the new surface, proven byte-unchanged
 by `tests/test_demo1a_run_entrypoint.py::
@@ -32,7 +41,9 @@ the profile's ruling record against `REPOSITORY_ROOT`, and `hayes_commit` is `RE
 HEAD. Neither the library function nor the module-execution surface takes a repository root.
 
 **A refusal at any pipeline stage still seals a schema-valid package that records the refusal,
-rather than raising out of the transaction.** `run_assessment` wraps target resolution and profile
+rather than raising out of the transaction.** The one refusal that cannot be sealed is a malformed
+clock instant (`EXIT_RUN_CLOCK_REFUSED`), because no schema-valid package can carry it; see
+`_run_pipeline` for every exit code. `run_assessment` wraps target resolution and profile
 consumption in one `try`, naming each concrete refusal type; a stage refusal short-circuits the
 remaining stages (an empty `control_results`, all six `per_state_counts` at zero, `run_status`
 derived from that empty tuple through `run_status_of` -- always `NO_CONTROL_RESOLVED`) and records
@@ -799,11 +810,27 @@ def main(argv: list[str] | None = None) -> int:
         ems_repository_root=ems_repository_root,
     )
 
-    output = contracts.canonical_json_bytes(result["package"]).decode("utf-8")
-    print(output, end="")
-    seal = result.get("seal") or {}
-    if seal.get("refusal") is not None:
-        print(f"{seal['refusal']}: {seal.get('refusal_detail')}", file=sys.stderr)
+    if result["sealed"]:
+        # The sealed file's exact bytes, written to the binary buffer so the platform's text-mode
+        # newline translation never touches them (CR-04). Flush the text layer first so nothing
+        # buffered there can interleave.
+        data = contracts.canonical_json_bytes(result["package"])
+        sys.stdout.flush()
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+    else:
+        # Nothing was sealed: no package goes to stdout, so nothing unsealed can be read as the
+        # sealed artifact (WR-05). One JSON marker line goes to stderr instead.
+        seal = result["seal"]
+        marker = {
+            "sealed": False,
+            "exit_code": result["exit_code"],
+            "run_refusal": result["run_refusal"],
+            "stage_refusal": result["stage_refusal"],
+            "seal_refusal": seal.get("refusal") if seal is not None else None,
+            "seal_refusal_detail": seal.get("refusal_detail") if seal is not None else None,
+        }
+        print(json.dumps(marker, sort_keys=True), file=sys.stderr)
     return result["exit_code"]
 
 

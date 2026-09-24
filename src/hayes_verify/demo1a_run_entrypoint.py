@@ -39,6 +39,15 @@ for this already-deliberately-impure module: `demo0_summary` transitively pulls 
 evaluators are held away from this closure by the import denylists plan 26-05 widens (T-26-45);
 neither pure module imports this module or `demo0_summary`.
 
+**ENTRY-02 (plan 26-04): self-contained replay.** `replay_sealed_package` re-executes the same
+stage composition `run_assessment` uses (`_run_pipeline`, never a second, parallel pipeline) from
+the sealed package's own `target_binding.target_contract` and `authority_binding.
+supported_control_profile` -- it is self-contained in that narrow sense, reading its two content
+inputs from the package itself, never from external registry state that may have since changed (a
+planner decision, not a developer ruling). Replay **re-executes** the collectors and evaluators
+from those inputs (D26-03); re-verifying the sealed package's own stored results was offered for
+D26-03 and not selected, so a later phase wanting that leg needs its own ruling.
+
 Reproduction (never an unbound interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint --help
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -324,6 +333,45 @@ def run_assessment(
 ) -> dict:
     """Run the whole DEMO-1A transaction, target contract through sealed package (ENTRY-01).
 
+    Thin wrapper over `_run_pipeline` -- the one stage composition shared, by extraction rather
+    than duplication, with `replay_sealed_package` (T-26-41). `target_contract` and `profile` are
+    supplied directly here; `replay_sealed_package` reads the same two arguments out of a sealed
+    package instead. See `_run_pipeline`'s own docstring for the composition itself.
+    """
+    return _run_pipeline(
+        target_contract=target_contract,
+        profile=profile,
+        registry=registry,
+        repository_root=repository_root,
+        run_root=run_root,
+        clock=clock,
+        profile_provider=profile_provider,
+        target_provider=target_provider,
+        repository_evidence_provider=repository_evidence_provider,
+        platform_evidence_provider=platform_evidence_provider,
+        applicability_records=applicability_records,
+    )
+
+
+def _run_pipeline(
+    *,
+    target_contract: dict,
+    profile: dict,
+    registry: Mapping[str, target_resolution.TargetRegistration],
+    repository_root: Path,
+    run_root: Path,
+    clock: ClockProvider,
+    profile_provider: acquisition.ProfileProvider,
+    target_provider: acquisition.TargetProvider,
+    repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
+    platform_evidence_provider: acquisition.PlatformEvidenceProvider,
+    applicability_records: tuple[dict, ...] = (),
+) -> dict:
+    """The one stage composition `run_assessment` and `replay_sealed_package` both call --
+    extracted so a divergent second pipeline can never exist (T-26-41): `test_replay_of_a_
+    sealed_package_reproduces_it_under_the_byte_rule` would go red on any divergence, since a
+    second pipeline would not reproduce the first's bytes.
+
     `target_contract` and `registry` resolve target identity (TARGET-01/02); `profile` is checked
     through the Phase 23 approval gate against `repository_root`'s own recorded history -- never
     through the Phase 21 gate directly, which the Phase 23 gate itself already runs first
@@ -422,6 +470,38 @@ def run_assessment(
         }
 
     return {"package": package, "seal": seal, "exit_code": exit_code}
+
+
+def replay_sealed_package(
+    sealed: dict, *, run_root: Path, clock: ClockProvider, **providers: object
+) -> dict:
+    """Replay a sealed package: re-run `_run_pipeline` -- the same stage composition
+    `run_assessment` uses, never a second, parallel pipeline (T-26-41) -- from the sealed package's
+    own recorded inputs, and seal the result under `run_root` (ENTRY-02).
+
+    Replay **re-executes** the collectors and evaluators from those inputs (D26-03) -- it is the
+    strong claim that the pipeline is deterministic, not merely that the sealed package is
+    internally self-consistent. Re-verifying the sealed package's own stored results was offered
+    for D26-03 and was **not** selected; a later phase wanting that leg needs its own ruling.
+
+    Self-contained in one narrow sense (a planner decision, not a developer ruling): the two
+    content inputs -- `target_contract` and `profile` -- are read from `sealed["target_binding"]
+    ["target_contract"]` and `sealed["authority_binding"]["supported_control_profile"]`, never from
+    external registry state that may have changed since the package was sealed. Every other seam
+    (`registry`, `repository_root`, the four provider seams, and `applicability_records`) is a
+    caller-supplied keyword in `providers`, exactly the seams `run_assessment` itself takes minus
+    `target_contract`/`profile`/`run_root`/`clock` -- replay does not, and cannot, read a fixture
+    repository's own filesystem location out of the sealed document.
+    """
+    target_contract = sealed["target_binding"]["target_contract"]
+    profile = sealed["authority_binding"]["supported_control_profile"]
+    return _run_pipeline(
+        target_contract=target_contract,
+        profile=profile,
+        run_root=run_root,
+        clock=clock,
+        **providers,
+    )
 
 
 def build_fixture_providers(

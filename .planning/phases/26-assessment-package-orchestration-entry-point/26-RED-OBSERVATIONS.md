@@ -309,3 +309,96 @@ print(len(e.PACKAGE_VOLATILE_FIELD_POINTERS))"` prints `3`.
 `0` -- the pointer walker is reused, not restated. `./.venv/Scripts/python.exe -m ruff check
 src/hayes_verify/demo1a_run_entrypoint.py` reads `All checks passed!`. The module's raw bytes carry
 no `\r`.
+
+## 26-04 Task 3 -- GREEN: self-contained replay, and the wave's full-suite gate
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-04, HEAD `d29fb2b1a0` before the task.
+
+`src/hayes_verify/demo1a_run_entrypoint.py` gained `_run_pipeline` (the stage composition
+`run_assessment` and `replay_sealed_package` now both call by extraction, never a second parallel
+pipeline) and `replay_sealed_package` itself, plus the docstring paragraph disclosing D26-03's
+re-execute semantics.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_run_entrypoint.py
+
+The runner's own summary line:
+
+    19 passed, 1 skipped in 70.71s (0:01:10)
+
+Every test in the file passed on the first real run after `replay_sealed_package` was written --
+no debugging iteration was needed. `test_replay_re_executes_rather_than_re_reading_the_stored_
+results` passed with the `evaluate_every_control` wrapper recorded as called, proving replay
+reaches the real pipeline rather than re-reading stored results.
+
+### The wave's full-suite gate
+
+Backgrounded per the plan's explicit instruction (never foregrounded; the executor watchdog kills
+at 600s of silence and this run measured far longer than the historical 8.5-50 minute range):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock > "$SCRATCH/26-04-full.txt" 2>&1
+
+The runner's own summary line, read from the redirected file, never from a piped exit code:
+
+    7 failed, 3863 passed, 1 skipped in 7355.61s (2:02:35)
+
+All seven failures attributed by name, none of them new (none touch
+`src/hayes_verify/demo1a_run_entrypoint.py`, `tests/test_demo1a_run_entrypoint.py`, or this
+ledger -- the only three files this plan declares):
+
+1. **`tests/test_demo1a_demo0_byte_unchanged.py::
+   test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob
+   [generated/demo/demo_0_external_target_criteria.json]`** and
+2. **`tests/test_demo1a_demo0_byte_unchanged.py::
+   test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact
+   [generated/demo/demo_0_external_target_criteria.json]`** -- the same root cause: the file's
+   real HEAD blob no longer matches a hardcoded pinned literal in the test. `git log --oneline -3
+   -- generated/demo/demo_0_external_target_criteria.json` shows the file's last touching commit is
+   `020ee79804` (Phase 17 plan 04) -- long before Phase 26 exists -- and `git status --short --
+   generated/demo/demo_0_external_target_criteria.json` is empty (the working tree already agrees
+   with HEAD). This is a stale pin in a test this plan never opened, not a working-tree
+   modification this plan made.
+3. **`tests/test_demo1a_reconciliation.py::
+   test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row`** --
+   `generated/wave2d/evaluator-expansion/dependency_supply_chain_batch_registry.json` classified
+   `UNTRACKED_SAME` where the test expected `UNTRACKED_DIFF`. `git log --oneline -5 --
+   generated/wave2d/evaluator-expansion/dependency_supply_chain_batch_registry.json` returns
+   nothing -- the file has no commit history at all, confirming it is one of the untracked Wave 2D
+   scaffolding paths CLAUDE.md's own Protected Worktree section names as pre-existing and not this
+   plan's to touch.
+4. **`tests/test_governance_coverage_phase_fourteen_checkpoint.py::
+   test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`** -- DI-26-01/02,
+   the Phase 14 SUMMARY heading-mask drift newly logged by plan 26-03's own
+   `.planning/phases/26-assessment-package-orchestration-entry-point/deferred-items.md`, named in
+   this plan's own `<known_state_you_inherit>` as "not yours."
+5. **`tests/test_governance_gate_mutation_kills.py::
+   test_the_mutation_harness_is_not_vacuous_and_restores_every_module`** -- downstream of failure 4:
+   this test's own baseline sweep re-surfaces the same
+   `test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries` failure as a
+   baseline-not-green condition for the same module. Same root cause as DI-26-01/02, not a second,
+   independent defect.
+6. **`tests/test_lint_line_length_regression.py::
+   test_no_tracked_python_file_carries_an_over_length_line`** and
+7. **`tests/test_lint_line_length_regression.py::
+   test_the_gate_surface_and_the_ruff_config_reach_agree`** -- DI-25-03 (`.claude/hooks/guard.py`
+   and `.claude/hooks/sweep.py` ungated), the same "2 failed" lint baseline named in
+   `26-02-SUMMARY.md` and `26-03-SUMMARY.md`'s own RED-OBSERVATIONS sections and reproduced
+   identically by every targeted run this plan's own Tasks 1-2 made (`2 failed, 6/17/29 passed`
+   patterns throughout this file's earlier sections).
+
+Failures 1-3 are newly observed by this plan's own full-suite run (the same way plan 26-03's full
+suite run first surfaced its own four deviations) and were not previously named in this plan's
+`<known_state_you_inherit>`; they are recorded here rather than silently absorbed, per the
+dispatch's own instruction to attribute every failure by name. None required a fix under this
+plan's scope: none touch a file this plan declares, and two of the three are demonstrably
+pre-existing (one by git history predating Phase 26 by nine phases, one by having no git history
+at all -- untracked Wave 2D scaffolding CLAUDE.md's own Protected Worktree section already
+disclosed as present and out of scope).
+
+`git status --short | wc -l` reads 266 before this task's own commit (265 plus this task's own
+still-uncommitted `src/hayes_verify/demo1a_run_entrypoint.py`), confirming no new untracked file
+was left behind by the full-suite run. `git diff --quiet -- pyproject.toml` exits 0.
+`src/hayes_verify/cli.py` is 1298 bytes; `src/hayes_verify/orchestration.py` is 544 bytes -- both
+unchanged.

@@ -178,3 +178,44 @@ at `56d24197d4` (2026-09-14) to 1795 before Phase 26. Phase 26 added 29.
 and it is outside every Phase 26 plan's file set. The durable remedy is that test's owner's call:
 either widen the budget with the measurement recorded, or bound the walk. Carried open, attributed
 to the growth of the history, not to Phase 26.
+
+## DI-26-07: platform recorded-response evidence records carry the contracted commit's committer instant -- an orchestrator decision, not a developer ruling
+
+**Status: to be disclosed to the developer at phase close.** This entry records a decision. It is
+not a deferred defect.
+
+**The choice.** Since plan 26-11 (CR-05), every evidence record `main` produces carries the
+contracted commit's committer instant as its `recorded_at_utc`. That instant is read from the commit
+object by `demo1a_run_entrypoint.fixture_evidence_recorded_at_utc`, through
+`demo1a_git_reader.read_commit`'s `committer_epoch`. This is true of the repository records and of
+the **platform recorded-response records**. The committed platform recorded-response fixtures carry
+no instant of their own, so the platform records also take the contracted commit's committer
+instant: "the instant of the immutable target state this run's evidence is bound to".
+
+**Provenance.** This is an **orchestrator decision, made on 2026-09-24. It is not a developer
+ruling**, and it must not be read or cited as one. No developer was asked, and no developer
+answered. Only the repository-record derivation rests on a recorded measured fact:
+`21-DECISION-RECORD.md` § D3 records that `evidence_records[*].recorded_at_utc` "is a
+fixture-authored constant … not a build-time stamp". That text is a measured fact the D3 ruling was
+made against, not a ruling. Nothing recorded settles which instant a platform record should carry.
+
+**Why this choice was available.** It needs no fourth volatile pointer, and D3 stays at exactly
+three. It needs no schema change: `recorded_at_utc` is typed `utc_timestamp` and nothing more. The
+`FIXTURE_EVIDENCE_ONLY` limitation, present in every package, already discloses that platform
+evidence is authored rather than acquired.
+
+**What the developer may want to decide.** Two alternatives exist:
+
+- a per-fixture instant authored into the platform recorded-response files;
+- the run clock, read once. This would need a D3 ruling, because it varies outside the three
+  pointers.
+
+Either one changes the committed goldens once plan 26-12 regenerates them.
+
+**Where it is written.** The `demo1a_run_entrypoint.py` module docstring and
+`fixture_evidence_recorded_at_utc`'s docstring label it the same way. So does
+`26-11-SUMMARY.md`.
+
+Reproduction of the enforcing tests:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py

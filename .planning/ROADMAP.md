@@ -137,7 +137,7 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
 - [x] **Phase 25: Deterministic Collectors & Evaluators** - Collectors and evaluators run
   deterministically over the approved profile, consuming evidence only through the acquisition
   seam, fail-closed on every evidence-quality condition
-- [ ] **Phase 26: Assessment Package & Orchestration Entry Point** - A schema-valid assessment
+- [x] **Phase 26: Assessment Package & Orchestration Entry Point** - A schema-valid assessment
   package is sealed atomically, and one stable orchestration entry point runs the transaction with
   machine-readable JSON output and proven deterministic replay
 - [ ] **Phase 27: Certification & the Closing Review Gate** - The DEMO-1A certification package and
@@ -1385,18 +1385,36 @@ transaction with machine-readable JSON output and proven deterministic replay.
      `src/hayes_verify/orchestration.py` stay byte-unchanged.
   5. The entry point replays a sealed package's manifest and reproduces its results under PACKAGE-03's
      byte-identity rule.
-**Plans**: 5 plans in 4 waves
+**Plans**: 12 plans -- 5 original in 4 waves; 7 gap-closure (26-06..26-12, waves 5-11 sequential)
+added 2026-09-24 against 26-REVIEW.md (5 critical / 12 warning / 5 info)
 Plans:
-- [ ] 26-01-PLAN.md — D26-05 blocking developer ruling: how run_id is derived, given the frozen
+- [x] 26-01-PLAN.md — D26-05 blocking developer ruling: how run_id is derived, given the frozen
       schema pattern and D3/D26-04 pulling in opposite directions (wave 1)
-- [ ] 26-02-PLAN.md — PACKAGE-01: the confined atomic package writer, with the symlink/junction
+- [x] 26-02-PLAN.md — PACKAGE-01: the confined atomic package writer, with the symlink/junction
       cycle mechanism chosen, measured and proven by negative controls (wave 1)
-- [ ] 26-03-PLAN.md — ENTRY-01: the composed orchestration entry point, its module-execution
+- [x] 26-03-PLAN.md — ENTRY-01: the composed orchestration entry point, its module-execution
       surface, and the cli.py/orchestration.py byte-unchanged pin (wave 2)
-- [ ] 26-04-PLAN.md — PACKAGE-03 and ENTRY-02: the pinned non-vacuous volatile allowlist, the
+- [x] 26-04-PLAN.md — PACKAGE-03 and ENTRY-02: the pinned non-vacuous volatile allowlist, the
       unsorted-order RED leg, and re-executing replay (wave 3)
-- [ ] 26-05-PLAN.md — PACKAGE-02: three golden packages, credential-sweep coverage, the gitignored
+- [x] 26-05-PLAN.md — PACKAGE-02: three golden packages, credential-sweep coverage, the gitignored
       run root, and the phase governance test (wave 4)
+
+Gap closure *(against 26-REVIEW.md; closes CR-01..05, WR-01..09, WR-11, WR-12, IN-02, IN-04;
+WR-10, IN-01, IN-03, IN-05 stay open as information; sequential)*
+- [x] 26-06-PLAN.md — CR-03, WR-09, IN-04, WR-12: the ledger under the raw-byte check, its
+      reviewed prefix pinned, the D26-05 record pinned, .gitattributes restored to LF (wave 5)
+- [x] 26-07-PLAN.md — CR-02, WR-01, IN-02, WR-04 (writer): exclusive temp file, fsync, hard-link
+      publish, PACKAGE_WRITE_FAILED (wave 6)
+- [x] 26-08-PLAN.md — WR-03, WR-02: real link-cycle detection, per-link hops, the case-variant
+      root pinned (wave 7)
+- [x] 26-09-PLAN.md — CR-01, WR-07: seams and applicability built from the gated documents, the
+      authority anchor pinned to this repository (wave 8)
+- [x] 26-10-PLAN.md — CR-04, WR-04 (entry point), WR-05, WR-06: binary stdout, the governing exit
+      code, short result sets and bad clocks refused (wave 9)
+- [x] 26-11-PLAN.md — CR-05, WR-11: evidence recorded_at_utc from the contracted commit's
+      committer instant, a discriminating pin leg (wave 10)
+- [x] 26-12-PLAN.md — WR-08, WR-01 (disclosure): the fixture commit clock pinned, goldens
+      regenerated, every real package discloses the seal residual (wave 11)
 
 ### Phase 27: Certification & the Closing Review Gate
 **Goal**: A DEMO-1A certification package records the verified build, a review-gate packet names every
@@ -1452,7 +1470,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | Complete | 2026-09-20 |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
-| 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |
+| 26. Assessment Package & Orchestration Entry Point | v4.0 | 12/12 | Complete | 2026-09-24 |
 | 27. Certification & the Closing Review Gate | v4.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

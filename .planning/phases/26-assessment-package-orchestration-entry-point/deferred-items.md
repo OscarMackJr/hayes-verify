@@ -219,3 +219,25 @@ Either one changes the committed goldens once plan 26-12 regenerates them.
 Reproduction of the enforcing tests:
 
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py
+
+## DI-26-08: T-26-12 cites a test that plan 26-08 removed and replaced
+
+Recorded by the orchestrator at the Phase 26 close, 2026-09-24. It has the same class as DI-26-05:
+the control exists and works, but the register's citation no longer resolves.
+
+`26-02-PLAN.md`'s threat row T-26-12 cites
+`test_a_dangling_self_referential_symlink_is_refused_as_path_link_unresolvable`. Plan 26-08 (WR-03)
+removed that test because it asserted the wrong code on what is actually a real link cycle:
+`os.stat` fails with winerror 1921 on a self-referential link. 26-08 replaced it with two tests in
+`tests/test_demo1a_assessment_package_writer.py`:
+
+- `test_a_self_referential_symlink_is_refused_as_path_link_cycle`, the real-cycle case, now correctly
+  refused as `PATH_LINK_CYCLE`.
+- `test_a_dangling_symlink_to_a_missing_target_is_refused_as_path_link_unresolvable`, the genuinely
+  dangling case.
+
+The rename map is in 26-08's ledger section and in `26-08-SUMMARY.md`. The orchestrator re-ran the
+writer file after 26-08 (`34 passed`), so both replacement controls exist and pass.
+
+**Why it is not corrected in place.** 26-02-PLAN.md is committed and was executed as written. The
+remedy is a deliberate register correction that cites this item, the same remedy DI-26-05 names.

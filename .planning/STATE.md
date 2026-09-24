@@ -2,28 +2,28 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
-current_phase: 25
-current_phase_name: Deterministic Collectors & Evaluators
+current_phase: 26
+current_phase_name: Assessment Package & Orchestration Entry Point
 status: in_progress
-stopped_at: PHASE 26 EXECUTED 2026-09-24, PAUSED AT CLOSE-OUT GATES (HEAD ffe6174c8e, porcelain 265). All 5 plans executed and verified by the orchestrator against figures measured BEFORE each dispatch, never against the executor's own report. D26-05 RULED by the developer 2026-09-23, verbatim "A -- Digest suffix, clock prefix", recorded in 26-DECISION-RUN-ID.md -- do NOT re-rule or re-open it. Its consequence binds later work: run_id varies between runs in different clock seconds, so PACKAGE-03 must keep STRIPPING /run_manifest/run_id via D3's allowlist and must never assert its equality. GATES DONE: full suite 11 failed / 3871 passed / 8313s; a full 61-row threat audit (52 mitigate, 9 accept) under the post-execution criterion that a named check must EXIST IN THE TREE rather than merely be promised -- 4 flagged, adjudicated by hand, 3 were the audit's own false positives and 1 real (DI-26-05); and the phase's own governance gate taken red -> green at ffe6174c8e. GATES REMAINING: (1) triage two unattributed tests/test_demo0_terminal_determinism.py failures -- Phase 19 file (56d24197d4), untouched by Phase 26, absent from both 26-04's and 26-05's runs, present in the orchestrator's; bisect, do not guess. (2) code review with an EXPLICIT file list -- never the git-diff fallback, which greps commit messages for the padded phase number and matches this repo's vendored history broadly. (3) hand-written tracking: ROADMAP boxes + Progress row, REQUIREMENTS PACKAGE-01..03 and ENTRY-01..02 (checkbox AND table row each), and this file's progress block 6/63 -> 7/68 with the derivation written out; ROADMAP.md is pure CRLF (1512/0) while STATE/REQUIREMENTS are pure LF, so edit on raw bytes, and tick BEFORE the final verifier run or the digest stales. (4) verification. DEFERRED, each attributed in deferred-items.md: DI-26-01/02 (a Phase 14 heading-mask drift), DI-26-03, DI-26-04 (Phase 26's required .gitattributes pin moved a blob the RECON-01/02 baseline pins -- developer RULED it closes open; the remedy is a dated supersession record owned by that baseline's next owner, and re-pinning was rejected because it would green the test while destroying what it measures), and DI-26-05 (two threat rows cite a control by a name or scope that does not resolve; both controls verified present and working, so no threat is unmitigated -- two are miscited). Inherited and NOT Phase 26's: DI-25-01 x2, DI-25-02 x1, DI-25-03 x2. TOOLING: keep writing this file BY HAND -- the state.* root cause was found and patched but the patch cannot preserve YAML comments and lives in an npx cache a GSD update wipes; guard.py's tracking-helper deny rule is the durable protection. A pause carrier exists at .planning/HANDOFF.json and the phase .continue-here.md because /gsd-pause-work was invoked explicitly -- DELETE BOTH in the resumption's first commit; Lane E retired that pattern and this field is authoritative.
+stopped_at: PHASE 26 GAP CLOSURE EXECUTED 2026-09-24, CLOSE SEQUENCE IN PROGRESS. Resumed at 51d01e1002 (carriers retired; the developer selected "Delete carriers, triage", then instructed "keep going, run unattended through phase 26"). Triage: the two tests/test_demo0_terminal_determinism.py failures are subprocess TimeoutExpired at the Phase 19 180 s budget, not assertions; the demo0_summary build measured 178.6 s at the pre-Phase-26 commit 2bca79e1a9, so they are an inherited timeout margin (DI-26-06, 305036686d). Code review 26-REVIEW.md (c9f8b2d8e8; deep, explicit 16-file list, diff base 2bca79e1a9): 5 critical, 12 warning, 5 info. The orchestrator reproduced CR-02..05 through the real modules; CR-01 is structurally confirmed but not observable (three forgeries each sealed a byte-identical package because every control resolves APPLICABILITY_UNRESOLVED), so its proof is structural. Scope (orchestrator decision under the standing ruling, not a developer ruling): close CR-01..05, WR-01..09, WR-11, WR-12, IN-02, IN-04; WR-10, IN-01, IN-03, IN-05 stay open as information. Plans 26-06..26-12 committed b696a73212 (plan-checker iteration 1 ISSUES FOUND 2 blockers, iteration 2 PASSED; the orchestrator audited all 64 threat rows T-26-62..125, 2 flags adjudicated as regex false positives). All seven executed sequentially and audited against pre-registered figures, never the executor's report; each of CR-02..05 re-run through the orchestrator's own pre-fix reproduction after its plan and now fails to reproduce; CR-01's seams are rejected by name. Porcelain 265 after every plan; the ledger's 39569-byte reviewed prefix (sha256 97505d59...) preserved throughout. ORCHESTRATOR DECISION, not a ruling, to disclose at close: platform evidence records carry the contracted commit's committer instant (DI-26-07). Disclosure owed at close: 26-02's committed threat row T-26-12 cites a test 26-08 removed and replaced (same class as DI-26-05). Tracking written by hand before the final verifier: ROADMAP 12/12 Complete (pure CRLF preserved, 1512 -> 1530 lines), REQUIREMENTS PACKAGE-01..03 and ENTRY-01..02 ticked (box and row). REMAINING: full suite against the attributed failure set, then verification. D26-05 is developer-ruled: never re-rule it. Keep this file hand-written; guard.py denies the tracking helpers.
 last_updated: "2026-09-17T00:00:00.000Z"
 last_activity: 2026-09-24
-last_activity_desc: Phase 25 COMPLETE (2026-09-23) -- 3 plans in 3 sequential waves, all executed on the main tree. 11 RED observations against D25-06's floor of 5, plus a 12th for the 25-04 gap closure. Orchestrator corrections during the phase: a CRLF-shipped evaluators module normalised to LF (e16852cadb); the tracking-helper deny rule in .claude/hooks/guard.py widened to match gsd-sdk, not just gsd-tools (14a051c176); and EVALUATE-03's evidence-record-ID clause, implemented but proven by nothing, closed RED-first (8a88e6e574). Known non-clean at close: DI-25-01 x2, DI-25-02 x1, DI-25-03 x1 -- all pre-existing, none Phase 25's, DI-25-03 ruled to stand by the developer 2026-09-22.
+last_activity_desc: Phase 26 gap closure -- 7 plans (26-06..26-12) executed and audited 2026-09-24, closing all 5 review Criticals; tracking ticked by hand; full suite and verification remaining.
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8
-  completed_phases: 6
-  total_plans: 63
-  completed_plans: 63
-  percent: 75
+  completed_phases: 7
+  total_plans: 75
+  completed_plans: 75
+  percent: 87
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.
 # v4.0 phases: 20 Complete (16/16), 21 Complete (11/11), 22 Complete (12/12), 23 Complete (13/13,
 # verified GOAL ACHIEVED 2026-09-20), 24 Complete (8/8, verification passed 11/11 must-haves and
 # 6/6 requirements 2026-09-21 after rulings D24-09 and D24-10), 25 Complete (3/3, 2026-09-23),
-# 26-27 Not started
-# -> completed_phases 6 of 8; percent 6/8 = 75 exactly.
+# 26 Complete (12/12: 5 original + 7 gap-closure, tracked 2026-09-24 before the final verifier), 27 Not started
+# -> completed_phases 7 of 8; percent 7/8 = 87.5, floored to 87.
 # total_plans/completed_plans count the phases whose plans are enumerated: 20 (16) + 21 (11) + 22 (12)
-# + 23 (13) + 24 (8) + 25 (3) = 63, all 63 of which have SUMMARYs; 26-27 read 0/TBD.
+# + 23 (13) + 24 (8) + 25 (3) + 26 (12) = 75, all 75 of which have SUMMARYs; 27 reads 0/TBD.
 # The 25-04 gap-closure pair added no plan file, so it does not move the plan denominator.
 # percent is an integer floor. No SDK helper computed any of this. state.begin-phase was invoked
 # once at the start of the 2026-09-22 execution session and deleted current_phase,

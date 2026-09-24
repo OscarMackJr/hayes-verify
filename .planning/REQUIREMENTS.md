@@ -347,21 +347,21 @@ answer.
 
 ### Assessment Package — start rulings Q10, Q11
 
-- [ ] **PACKAGE-01**: The package writer seals a schema-valid package atomically under a confined root. Named
+- [x] **PACKAGE-01**: The package writer seals a schema-valid package atomically under a confined root. Named
       tests prove it refuses path traversal, a case-variant junction escape (closing the GC-WR-01 pattern for the
       new writer) and a symlink cycle.
-- [ ] **PACKAGE-02**: Fixture-run packages are written under the gitignored `evidence/demo1a_runs/` root. One
+- [x] **PACKAGE-02**: Fixture-run packages are written under the gitignored `evidence/demo1a_runs/` root. One
       golden package per fixture scenario is committed under a non-ignored fixtures path, and a named test proves
       the credential sweep covers that golden directory.
-- [ ] **PACKAGE-03**: Two runs over unchanged fixtures produce byte-identical canonical JSON except fields on an
+- [x] **PACKAGE-03**: Two runs over unchanged fixtures produce byte-identical canonical JSON except fields on an
       exactly pinned, non-vacuous volatile allowlist. The named test includes an unsorted-order RED leg.
 
 ### Orchestration Entry Point
 
-- [ ] **ENTRY-01**: One stable orchestration entry point runs the transaction from target contract through
+- [x] **ENTRY-01**: One stable orchestration entry point runs the transaction from target contract through
       sealed package and emits machine-readable JSON. A check proves `src/hayes_verify/cli.py` and
       `src/hayes_verify/orchestration.py` are byte-unchanged.
-- [ ] **ENTRY-02**: The entry point replays a sealed package's manifest and reproduces its results under
+- [x] **ENTRY-02**: The entry point replays a sealed package's manifest and reproduces its results under
       PACKAGE-03's rule.
 
 ### Certification and the Closing Review Gate — start rulings Q1, Q2, Q5
@@ -455,11 +455,11 @@ tempting to cross:
 | EVALUATE-01 | Phase 25 | Complete |
 | EVALUATE-02 | Phase 25 | Complete |
 | EVALUATE-03 | Phase 25 | Complete |
-| PACKAGE-01 | Phase 26 | Pending |
-| PACKAGE-02 | Phase 26 | Pending |
-| PACKAGE-03 | Phase 26 | Pending |
-| ENTRY-01 | Phase 26 | Pending |
-| ENTRY-02 | Phase 26 | Pending |
+| PACKAGE-01 | Phase 26 | Complete |
+| PACKAGE-02 | Phase 26 | Complete |
+| PACKAGE-03 | Phase 26 | Complete |
+| ENTRY-01 | Phase 26 | Complete |
+| ENTRY-02 | Phase 26 | Complete |
 | CERTIFY-01 | Phase 27 | Pending |
 | CERTIFY-02 | Phase 27 | Pending |
 | CERTIFY-03 | Phase 27 | Pending |

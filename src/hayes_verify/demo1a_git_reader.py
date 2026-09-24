@@ -345,7 +345,12 @@ def parse_raw_tree(data: bytes) -> tuple[TreeEntry, ...]:
 
 
 def read_commit(commit: str, *, repository_root: Path) -> dict:
-    """Return `{"tree", "parents", "subject"}` for a commit addressed by full SHA."""
+    """Return `{"tree", "parents", "subject", "committer_epoch"}` for a commit by full SHA.
+
+    `committer_epoch` is the committer header's epoch seconds, as an `int`, parsed from the same
+    commit object bytes (plan 26-11). It is `None` when the header is absent or its epoch field
+    does not parse; that case never raises.
+    """
     _require_object_name(commit)
     returncode, out, stderr = _run_git(
         "cat-file", "commit", commit, repository_root=repository_root
@@ -361,11 +366,19 @@ def read_commit(commit: str, *, repository_root: Path) -> dict:
     header, _blank, message = text.partition("\n\n")
     tree: str | None = None
     parents: list[str] = []
+    committer_epoch: int | None = None
     for line in header.splitlines():
         if line.startswith("tree "):
             tree = line[5:].strip()
         elif line.startswith("parent "):
             parents.append(line[7:].strip())
+        elif line.startswith("committer "):
+            fields = line.split()
+            if len(fields) >= 3:
+                try:
+                    committer_epoch = int(fields[-2])
+                except ValueError:
+                    committer_epoch = None
     if tree is None:
         raise GitReadError(f"commit {commit} carries no tree header", verb="cat-file")
     subject = ""
@@ -373,7 +386,12 @@ def read_commit(commit: str, *, repository_root: Path) -> dict:
         if line.strip():
             subject = line.strip()
             break
-    return {"tree": tree, "parents": tuple(parents), "subject": subject}
+    return {
+        "tree": tree,
+        "parents": tuple(parents),
+        "subject": subject,
+        "committer_epoch": committer_epoch,
+    }
 
 
 def read_tree(tree: str, *, repository_root: Path) -> tuple[TreeEntry, ...]:

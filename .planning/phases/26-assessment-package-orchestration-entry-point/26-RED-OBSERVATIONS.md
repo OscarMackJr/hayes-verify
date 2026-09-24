@@ -1303,3 +1303,62 @@ able to report a difference. A read-only `merge-base --is-ancestor` of the pin a
 issued from test code under `_test_git_env()`, returned 0. The test has no skip branch.
 
 `test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers` passed, and is unchanged.
+
+## 26-11 Task 2 -- GREEN
+
+- **`src/hayes_verify/demo1a_git_reader.py`.** `read_commit`'s existing header loop now also
+  parses the `committer ` line and takes its second-to-last whitespace-separated field as an `int`.
+  It returns a fourth key, `committer_epoch`, which is `None` when the line is absent or the field
+  does not parse; that case never raises. The docstring lists four keys. There is no new git call,
+  verb or import. `ALLOWED_GIT_VERBS`, `ALLOWED_GIT_ENV_NAMES`, `GIT_CONFIG_OVERRIDES` and
+  `CAPABILITY_CONTROL_GATES` are unchanged.
+- **`src/hayes_verify/demo1a_run_entrypoint.py`.**
+  - It adds `UNRESOLVED_EVIDENCE_INSTANT` (`"EVIDENCE_INSTANT_UNRESOLVED"`).
+  - It adds `fixture_evidence_recorded_at_utc(*, repository_root, commit_sha)`. The function
+    formats `read_commit`'s `committer_epoch` as `%Y-%m-%dT%H:%M:%SZ` in UTC. It returns `None` for
+    a `None` epoch and on `GitReadError` or `MalformedObjectNameError`. It also returns `None` on
+    `OverflowError`, `OSError` or `ValueError` from the epoch conversion; that is an executor
+    addition, see the SUMMARY.
+  - `build_fixture_providers` no longer builds the platform seam or reads the clock. It returns
+    `platform_fixture_dir` in place of `platform_evidence_provider`.
+  - `main` builds both evidence seams with that one instant, or with the sentinel when a
+    registration or a string commit SHA is missing, or when the commit is unreadable.
+  - `clock=default_clock` is now the module's only reference to the run clock, and it has zero
+    calls.
+  - `PACKAGE_VOLATILE_FIELD_POINTERS`, `build_run_id` and `build_input_digest` are untouched.
+  - The platform-record instant is labelled in the module docstring as an orchestrator decision,
+    not a developer ruling (DI-26-07).
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_git_reader.py tests/test_demo1a_profile_boundaries.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase26_governance.py tests/test_lint_line_length_regression.py
+
+    2 failed, 127 passed, 1 skipped in 174.51s (0:02:54)
+
+Per file: the entry-point file had 37 passed and 1 skipped (the existing root-commit skip), out of
+38 collected. The git-reader file had 36 passed, the profile-boundary file 23, the phase governance
+file 8 and the phase-26 governance file 17. The line-length file had 6 passed and 2 failed.
+
+All four Task 1 RED tests now pass:
+`test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist`,
+`test_no_evidence_timestamp_is_read_from_the_run_clock`,
+`test_an_unresolvable_evidence_instant_never_yields_a_plausible_timestamp` and
+`test_read_commit_reports_the_committer_epoch`. So do
+`test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers` and
+`test_the_allowlist_is_exactly_the_four_declared_verbs`.
+
+The line-length file's two failures are the pair measured before this plan's first edit:
+`test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree`. A scripted scan of the failure section
+found no file this plan edits named in it. The exit code is 1 by construction, and was not read
+through a pipe.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_golden_package_sweep_coverage.py
+
+    6 passed in 16.14s
+
+`test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run` passed. Its builders call
+`run_assessment` with an injected fixed evidence timestamp, not `main`, so this plan's derivation
+does not reach them. No golden was regenerated; that is plan 26-12's.
+
+`git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml`
+exits 0, and so does `git diff --quiet -- schemas/`. The linter reported `All checks passed!` for
+the four edited Python files.

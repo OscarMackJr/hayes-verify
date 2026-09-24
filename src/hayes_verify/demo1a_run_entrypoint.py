@@ -36,6 +36,19 @@ what the Phase 23 gate and target resolution approved. No caller can supply a di
 `run_assessment` itself only calls the six pure/injected functions above and `seal_package`, and
 never opens a file for writing except through `seal_package`.
 
+**Evidence `recorded_at_utc` is the contracted commit's committer instant (CR-05, plan 26-11).**
+`main` never stamps an evidence record with the run clock. `fixture_evidence_recorded_at_utc`
+derives the instant from the contracted commit object, which the commit SHA `target_binding`
+records already commits to, so two real runs over unchanged fixtures produce identical evidence
+records. `21-DECISION-RECORD.md` § D3 records, as a measured fact the D3 ruling was made against
+and not as a ruling itself, that `evidence_records[*].recorded_at_utc` "is a fixture-authored
+constant … not a build-time stamp, so it is not proposed as volatile"; this derivation keeps that
+fact true without a fourth volatile pointer. The platform recorded-response records carry the same
+committer instant: that is an **orchestrator decision (2026-09-24), not a developer ruling**,
+recorded in `deferred-items.md` as DI-26-07 for disclosure to the developer at phase close. The run
+clock (`default_clock`) is referenced exactly once, as `run_assessment`'s `clock` argument, and
+drives only D3's three pointers.
+
 **The authority anchor is this repository (WR-07, plan 26-09).** The Phase 23 gate authenticates
 the profile's ruling record against `REPOSITORY_ROOT`, and `hayes_commit` is `REPOSITORY_ROOT`'s own
 HEAD. Neither the library function nor the module-execution surface takes a repository root.
@@ -209,10 +222,48 @@ class ClockProvider(Protocol):
 
 def default_clock() -> dict:
     """The production `ClockProvider`: `datetime.now(timezone.utc)`, formatted to the frozen
-    `utc_timestamp` shape (no fractional seconds). A test never calls this directly: it drives
-    `run_assessment` with `aa4_run_record_sink.FixedInstantClock` instead, so the sealed package's
-    determinism never depends on a live clock read."""
+    `utc_timestamp` shape (no fractional seconds).
+
+    It drives only `run_manifest.started_at_utc` and `run_manifest.finished_at_utc`, and through
+    `started_at_utc` the clock prefix of `run_id` (D26-05). Those are exactly D3's three volatile
+    pointers. No evidence record is ever stamped from it (CR-05, plan 26-11):
+    `test_no_evidence_timestamp_is_read_from_the_run_clock` pins that this module never calls it,
+    and passes it only as `main`'s `clock=default_clock`."""
     return {"instant_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+# The value `main` stamps on evidence records when the target resolves but its contracted commit
+# cannot be read. It deliberately fails the frozen `utc_timestamp` pattern, so a package carrying
+# it is schema-invalid and the seal refuses it (`PACKAGE_SCHEMA_INVALID`), never a plausible fake
+# time (T-26-111).
+UNRESOLVED_EVIDENCE_INSTANT: Final[str] = "EVIDENCE_INSTANT_UNRESOLVED"
+
+
+def fixture_evidence_recorded_at_utc(*, repository_root: Path, commit_sha: str) -> str | None:
+    """The contracted commit's committer instant, in the frozen `utc_timestamp` shape (CR-05,
+    plan 26-11): the instant of the immutable target state this run's evidence is bound to.
+
+    Read through `demo1a_git_reader.read_commit`, which parses it from the commit object it
+    already reads, so no git verb is added. Returns `None` -- never a substitute time -- when the
+    commit carries no parsable committer epoch, or when the reader raises `GitReadError` or
+    `MalformedObjectNameError`.
+
+    Every evidence record, repository and platform alike, carries this instant. For the platform
+    recorded-response records that is an orchestrator decision (2026-09-24), not a developer
+    ruling (DI-26-07 in `deferred-items.md`, disclosed to the developer at phase close)."""
+    try:
+        commit = git_reader.read_commit(commit_sha, repository_root=repository_root)
+    except (git_reader.GitReadError, git_reader.MalformedObjectNameError):
+        return None
+    epoch = commit.get("committer_epoch")
+    if not isinstance(epoch, int):
+        return None
+    try:
+        instant = datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError):
+        # An out-of-range epoch in a crafted commit header: no instant, never a substitute one.
+        return None
+    return instant if _UTC_TIMESTAMP_PATTERN.fullmatch(instant) else None
 
 
 def build_input_digest(*, target_contract: dict, profile: dict, evidence_records: object) -> str:
@@ -687,9 +738,11 @@ def build_fixture_providers(
     repository-evidence seam needs.
 
     Returns `{"registry": Mapping[str, TargetRegistration], "evidence_paths_by_repository":
-    Mapping[str, tuple[str, ...]], "platform_evidence_provider": PlatformEvidenceProvider}`.
-    `repository_evidence_provider` is contract-specific -- `main` builds it once it has read the
-    target contract naming which repository and commit to bind, never here. The profile seam and
+    Mapping[str, tuple[str, ...]], "platform_fixture_dir": Path | None}`, where
+    `platform_fixture_dir` is `platform_dir` as passed. Neither evidence seam is built here, and
+    no clock is read here (CR-05, plan 26-11). Both seams are contract-specific: their
+    `recorded_at_utc` is the contracted commit's committer instant, so `main` builds them once it
+    has read the target contract naming which repository and commit to bind. The profile seam and
     the target seam are built by `_run_pipeline` from the gated documents, never by a caller
     (CR-01).
     """
@@ -704,13 +757,10 @@ def build_fixture_providers(
         )
         evidence_paths_by_repository[repository_name] = tuple(entry.get("evidence_paths", ()))
 
-    platform_seam = platform_evidence_provider.PlatformEvidenceSource(
-        recorded_at_utc=default_clock()["instant_utc"], fixture_dir=platform_dir
-    )
     return {
         "registry": registry,
         "evidence_paths_by_repository": evidence_paths_by_repository,
-        "platform_evidence_provider": platform_seam,
+        "platform_fixture_dir": platform_dir,
     }
 
 
@@ -789,6 +839,18 @@ def main(argv: list[str] | None = None) -> int:
         else ()
     )
 
+    # CR-05 (plan 26-11): every evidence record carries the contracted commit's committer instant,
+    # never a run-clock read. The sentinel reaches a package only when the target resolves while
+    # its commit is unreadable; the package is then schema-invalid and the seal refuses it.
+    instant = (
+        fixture_evidence_recorded_at_utc(
+            repository_root=registration.repository_root, commit_sha=commit_sha
+        )
+        if registration is not None and isinstance(commit_sha, str)
+        else None
+    )
+    recorded_at_utc = instant if instant is not None else UNRESOLVED_EVIDENCE_INSTANT
+
     repository_seam = repository_evidence_provider.RepositoryEvidenceSource(
         repository_root=(
             registration.repository_root if registration is not None else REPOSITORY_ROOT
@@ -796,7 +858,10 @@ def main(argv: list[str] | None = None) -> int:
         commit_sha=commit_sha if isinstance(commit_sha, str) else "",
         repository_name=repository_name if isinstance(repository_name, str) else "",
         acquisition_paths=evidence_paths,
-        recorded_at_utc=default_clock()["instant_utc"],
+        recorded_at_utc=recorded_at_utc,
+    )
+    platform_seam = platform_evidence_provider.PlatformEvidenceSource(
+        recorded_at_utc=recorded_at_utc, fixture_dir=built["platform_fixture_dir"]
     )
 
     result = run_assessment(
@@ -806,7 +871,7 @@ def main(argv: list[str] | None = None) -> int:
         run_root=run_root,
         clock=default_clock,
         repository_evidence_provider=repository_seam,
-        platform_evidence_provider=built["platform_evidence_provider"],
+        platform_evidence_provider=platform_seam,
         ems_repository_root=ems_repository_root,
     )
 

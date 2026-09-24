@@ -60,9 +60,8 @@ from test_demo1a_target_resolution import (
     _registration_for,
 )
 
-from hayes_verify import demo0_summary
+from hayes_verify import demo0_summary, demo1a_contracts
 from hayes_verify import demo1a_applicability_resolution as applicability_resolution
-from hayes_verify import demo1a_contracts
 from hayes_verify import demo1a_platform_evidence_provider as platform_evidence_provider
 from hayes_verify import demo1a_repository_evidence_provider as repository_evidence_provider
 from hayes_verify import demo1a_run_entrypoint as entrypoint
@@ -149,8 +148,8 @@ def test_every_golden_package_file_is_on_the_credential_sweep_surface() -> None:
 def test_the_golden_fixture_package_is_schema_valid() -> None:
     """Every golden `EXPECTED_GOLDEN_FILES` names is a schema- and semantically-valid assessment
     package with no problems. `tests/fixtures/demo1a/golden/phase21-sweep-coverage/package.json` is
-    never the output of a run (D21-16's own prohibition); the three phase-26 goldens are a deliberate,
-    narrower exception D26-01 asks for -- see `_GOLDEN_SCENARIO_BUILDERS` below."""
+    never the output of a run (D21-16's own prohibition); the three phase-26 goldens are a
+    deliberate, narrower exception D26-01 asks for -- see `_GOLDEN_SCENARIO_BUILDERS` below."""
     for relative_path in EXPECTED_GOLDEN_FILES:
         document = json.loads((REPO_ROOT / relative_path).read_bytes().decode("utf-8"))
         assert demo1a_contracts.assessment_package_problems(document) == [], relative_path
@@ -229,11 +228,11 @@ def test_a_marker_under_the_ignored_run_root_is_off_the_sweep_surface(
 #
 # D26-01 (locked): three goldens, one per fixture target repository (`demo1a-fixture-repository`,
 # `demo1a-substituted-repository`) plus one for a deliberately refused run
-# (`TARGET_REPOSITORY_NOT_REGISTERED`). Every one of the three below is produced by driving the real
-# `demo1a_run_entrypoint.run_assessment` over fixture inputs -- this file's own D21-16 prohibition on
-# a golden being "the output of a run" does not apply to these three; D26-01 asks for exactly that,
-# in a narrower and deliberate exception `test_the_golden_fixture_package_is_schema_valid`'s own
-# docstring names.
+# (`TARGET_REPOSITORY_NOT_REGISTERED`). Every one of the three below is produced by driving the
+# real `demo1a_run_entrypoint.run_assessment` over fixture inputs -- this file's own D21-16
+# prohibition on a golden being "the output of a run" does not apply to these three; D26-01 asks
+# for exactly that, in a narrower and deliberate exception
+# `test_the_golden_fixture_package_is_schema_valid`'s own docstring names.
 
 _FIXED_GOLDEN_RECORDED_AT_UTC: Final[str] = "2026-09-23T00:00:00Z"
 _FIXED_GOLDEN_INSTANT: Final[str] = "2026-09-23T00:00:00Z"
@@ -426,9 +425,9 @@ _GOLDEN_SCENARIO_BUILDERS: Final[dict] = {
 #    its recipe through `git commit-tree`, which stamps the real committer clock because nothing in
 #    that helper's environment sets `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE` (measured directly: two
 #    rebuilds of the identical recipe, two seconds apart, produced two different leaf commit SHAs).
-#    This is an artifact of the test-time rebuild, never of `run_assessment`'s own determinism -- the
-#    file content the two commits carry is byte-identical, and the evidence records this phase reads
-#    (`content_sha256`, `source`) never include the commit SHA at all.
+#    This is an artifact of the test-time rebuild, never of `run_assessment`'s own determinism --
+#    the file content the two commits carry is byte-identical, and the evidence records this
+#    phase reads (`content_sha256`, `source`) never include the commit SHA at all.
 # 2. `/run_manifest/hayes_commit`: this repository's own HEAD at run time, which necessarily
 #    advances with every commit this very plan makes -- including its own. A golden sealed today and
 #    reproduced next week, over an unrelated later commit, is never reproduced by

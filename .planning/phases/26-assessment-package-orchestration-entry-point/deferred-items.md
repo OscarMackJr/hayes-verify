@@ -62,3 +62,28 @@ constants via `ast`, never this docstring's text), so nothing failed. Pre-existi
 plan (present at 20 and at 22 across plans 26-02/26-03, neither of which touched this docstring
 line either); out of scope for plan 26-05, which only widens the declared-path set and its
 cardinality pin. Not fixed here.
+
+## DI-26-04: `.gitattributes`' required edit moves a RECON-01/02 population path past its pinned measurement
+
+`tests/test_demo1a_reconciliation.py::
+test_no_tracked_population_path_has_moved_since_the_measurement_commit` fails after plan 26-05
+Task 1 appends three `-text` pins to `.gitattributes`: `.gitattributes` is one of the 289 paths in
+the DEMO-1A origin/main reconciliation population, and its blob at HEAD no longer equals the blob
+recorded against `BRANCH_MEASUREMENT_COMMIT` (`c83f6bbb964e15b1ed2c4342ee23c13bef8158ed`).
+
+This is a **new** failure, correctly attributable to this plan (unlike every other item in this
+file), and it is the direct, unavoidable consequence of a change the plan requires: T-26-52's
+mitigation (Task 1) is exactly "append one `.gitattributes` `-text` pin per golden," and there is
+no way to satisfy it without moving this file's blob. The alternative -- leaving T-26-52
+unmitigated to keep the reconciliation pin green -- would be worse: T-26-52 is this phase's own
+threat-model requirement; RECON-01/02's reconciliation baseline is a different milestone's
+tracking record.
+
+`tests/test_demo1a_reconciliation.py`'s own module docstring names the correct response: "a dated
+supersession record -- a new measurement, written down, with its date and cause -- and never a
+silent re-pin of these literals." Writing that record (re-measuring some or all of the 289
+population paths' current presence/blob state and superseding `BRANCH_MEASUREMENT_COMMIT`) is a
+substantial act belonging to whoever owns the RECON-01/02 reconciliation record next, not something
+this plan's own file set (`tests/test_demo1a_golden_package_sweep_coverage.py`, `.gitattributes`,
+and the other 26-05 files) authorizes inventing incidentally. Not fixed here; not silently
+re-pinned either.

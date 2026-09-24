@@ -737,3 +737,40 @@ The one failure is the expected one, verbatim:
   `AssertionError: 58 CR byte(s) in .gitattributes`
 
 The linter reported `All checks passed!` for the edited file.
+
+## 26-06 Task 3 -- .gitattributes restored to LF; governance file GREEN
+
+Date: 2026-09-24. Executor: gsd-executor for plan 26-06, HEAD `04d529fedd` before the task.
+
+The CRLF bytes were first saved to a scratch file outside the repository, as the only revert
+path. A bound-interpreter scratch script then read `.gitattributes` as bytes, asserted the
+before-figures, replaced every CRLF with LF, asserted the after-figures, and wrote the result
+back with `Path.write_bytes`:
+
+- before: 4169 bytes, 58 CR, sha256
+  `7ffa1ea057898f6852ba56122f5a6fb00770eda5146846a0083f82cea809abdd`
+- after: 4111 bytes, 0 CR, sha256
+  `cab3c8ff6eec9cf2db6ab1b444a106fb270f43a06859b491d455502470f230b2`
+
+The after-bytes are the 3167-byte pre-phase blob at `2bca79e1a9` followed by exactly the twelve
+lines plan 26-05 appended. The index was then refreshed for that one path, and
+`git check-attr text` still reports `text: unset` for
+`tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json`.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase26_governance.py tests/test_demo1a_golden_package_sweep_coverage.py tests/test_lint_line_length_regression.py
+
+    2 failed, 29 passed in 19.47s
+
+Per file: the phase-26 governance file 17 passed, the golden sweep-coverage file 6 passed, and the
+line-length regression file 2 failed, 6 passed. Its two failing ids are exactly the ones recorded
+before this plan's first edit (`2 failed, 6 passed in 2.63s` then), with byte-identical assertion
+text, and neither names a file this plan edits:
+
+- `test_no_tracked_python_file_carries_an_over_length_line` -- the single-token carve-out drift
+  recorded in 26-05-SUMMARY.
+- `test_the_gate_surface_and_the_ruff_config_reach_agree` -- DI-25-03, the ungated
+  `.claude/hooks/*.py` pair.
+
+DI-26-04 is not closed by this restore. The `.gitattributes` blob still differs from the one
+recorded against `BRANCH_MEASUREMENT_COMMIT`, so that reconciliation test stays failing, as
+developer-ruled. It was not re-pinned, and its file was not touched.

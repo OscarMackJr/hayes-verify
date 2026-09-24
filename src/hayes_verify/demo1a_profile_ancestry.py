@@ -198,7 +198,8 @@ _require_cardinality(
 # two evaluators-plan paths (EVALUATE-02/03): the module and its own test file. Plan 25-03 added
 # the composed end-to-end test file below. Plan 26-02 added the two writer-plan paths (PACKAGE-01):
 # the module and its own test file. Plan 26-03 added the two entry-point-plan paths (ENTRY-01):
-# the module and its own test file.
+# the module and its own test file. Plan 26-05 added the three golden `package.json` fixtures and
+# the phase's own governance test file (PACKAGE-02).
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
     {
         "src/hayes_verify/demo1a_target_resolution.py",
@@ -223,12 +224,16 @@ PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozen
         "tests/test_demo1a_assessment_package_writer.py",
         "src/hayes_verify/demo1a_run_entrypoint.py",
         "tests/test_demo1a_run_entrypoint.py",
+        "tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json",
+        "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json",
+        "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json",
+        "tests/test_demo1a_phase26_governance.py",
     }
 )
 _require_cardinality(
     "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
     PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
-    22,
+    26,
 )
 
 # Every declared capability control paired with the named test that enforces it

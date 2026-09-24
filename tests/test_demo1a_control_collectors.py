@@ -80,7 +80,10 @@ _NETWORK_CAPABLE_MODULES: Final[frozenset[str]] = frozenset(
     }
 )
 
-# The seven modules this collector must never import directly, under any alias (T-25-02).
+# The nine modules this collector must never import directly, under any alias (T-25-02, widened by
+# plan 26-05/T-26-45 to name the two filesystem-capable modules phase 26 wrote: a collector
+# importing either would reach real file I/O the pure orchestrator this module composes must never
+# hold).
 _FORBIDDEN_PROVIDER_MODULES: Final[frozenset[str]] = frozenset(
     {
         "hayes_verify.demo1a_repository_evidence_provider",
@@ -90,6 +93,8 @@ _FORBIDDEN_PROVIDER_MODULES: Final[frozenset[str]] = frozenset(
         "hayes_verify.demo1a_applicability_resolution",
         "hayes_verify.demo1a_git_reader",
         "hayes_verify.demo1a_control_evaluators",
+        "hayes_verify.demo1a_assessment_package_writer",
+        "hayes_verify.demo1a_run_entrypoint",
     }
 )
 

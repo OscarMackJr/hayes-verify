@@ -67,7 +67,9 @@ _NETWORK_CAPABLE_MODULES: Final[frozenset[str]] = frozenset(
 )
 
 # The evaluators must never import the collectors module or any provider -- they receive the
-# collectors' output as data (D25-04).
+# collectors' output as data (D25-04). Widened to nine by plan 26-05/T-26-45 to name the two
+# filesystem-capable modules phase 26 wrote: an evaluator importing either would reach real file
+# I/O the pure evaluation layer must never hold.
 _FORBIDDEN_MODULES: Final[frozenset[str]] = frozenset(
     {
         "hayes_verify.demo1a_control_collectors",
@@ -77,6 +79,8 @@ _FORBIDDEN_MODULES: Final[frozenset[str]] = frozenset(
         "hayes_verify.demo1a_profile_approval_gate",
         "hayes_verify.demo1a_applicability_resolution",
         "hayes_verify.demo1a_git_reader",
+        "hayes_verify.demo1a_assessment_package_writer",
+        "hayes_verify.demo1a_run_entrypoint",
     }
 )
 
@@ -144,11 +148,12 @@ def test_the_evaluator_import_set_check_fires_on_a_planted_stray_import(tmp_path
 
 
 def test_the_evaluators_do_not_import_the_collectors_or_any_provider() -> None:
-    """T-25-22: an AST scan of seven forbidden modules under any alias -- the evaluators receive
-    the collectors' output as data (D25-04)."""
+    """T-25-22: an AST scan of nine forbidden modules under any alias -- the evaluators receive
+    the collectors' output as data (D25-04). Widened from seven to nine by plan 26-05/T-26-45 to
+    name the writer and the entry point (T-26-53)."""
     source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
     assert _forbidden_imports(source) == set()
-    assert len(_FORBIDDEN_MODULES) == 7
+    assert len(_FORBIDDEN_MODULES) == 9
 
 
 def test_the_evaluators_do_not_import_the_contracts_module() -> None:

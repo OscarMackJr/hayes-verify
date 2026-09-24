@@ -50,3 +50,15 @@ The full, unfiltered suite was not re-run to completion a second time after the 
 tests); the targeted re-run is the evidence for the fix, and the untouched DI-25-01/02/03 and
 DI-26-01/02 clusters were not expected to be affected by a change scoped to
 `demo1a_run_entrypoint.py`, `test_demo1a_profile_boundaries.py` and `test_demo1a_phase_governance.py`.
+
+## DI-26-03: a stale cardinality enumeration in `demo1a_profile_ancestry.py`'s own module docstring
+
+`src/hayes_verify/demo1a_profile_ancestry.py`'s module docstring reads "The cardinality pins are
+raises, not asserts (IN-06). The 4, 15, 71 and 15 pins below go through `_require_cardinality`" --
+the fourth number names `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`'s own cardinality, which
+was already 22 (not 15) before plan 26-05 touched it, and is 26 after. No test pins this prose
+sentence's own numbers (`test_the_path_set_cardinality_pins_survive_optimisation` checks the real
+constants via `ast`, never this docstring's text), so nothing failed. Pre-existing before this
+plan (present at 20 and at 22 across plans 26-02/26-03, neither of which touched this docstring
+line either); out of scope for plan 26-05, which only widens the declared-path set and its
+cardinality pin. Not fixed here.

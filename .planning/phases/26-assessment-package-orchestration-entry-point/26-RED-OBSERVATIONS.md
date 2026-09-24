@@ -402,3 +402,80 @@ still-uncommitted `src/hayes_verify/demo1a_run_entrypoint.py`), confirming no ne
 was left behind by the full-suite run. `git diff --quiet -- pyproject.toml` exits 0.
 `src/hayes_verify/cli.py` is 1298 bytes; `src/hayes_verify/orchestration.py` is 544 bytes -- both
 unchanged.
+
+## 26-05 Task 2 -- the two import-denylist gaps, and RED at 22 before widening the declared paths
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-05, HEAD `3f6519465c` before the task.
+
+**The pre-widening denylist gap, proven in memory before either set was touched (never a committed
+file):**
+
+Command:
+
+    ./.venv/Scripts/python.exe -c "
+    import sys; sys.path.insert(0, 'tests')
+    import test_demo1a_control_collectors as c
+    import test_demo1a_control_evaluators as e
+    planted = 'from hayes_verify import demo1a_assessment_package_writer\n'
+    print('evaluators:', len(e._FORBIDDEN_MODULES), e._forbidden_imports(planted))
+    print('collectors:', len(c._FORBIDDEN_PROVIDER_MODULES), c._provider_imports(planted))
+    "
+
+Output, verbatim, before either set was widened:
+
+    evaluators: 7 set()
+    collectors: 7 set()
+
+A collector or evaluator importing `hayes_verify.demo1a_assessment_package_writer` directly would
+have passed both `_forbidden_imports`/`_provider_imports` checks silently -- the gap T-26-53 names
+was real, not hypothetical.
+
+After `_FORBIDDEN_MODULES` (`tests/test_demo1a_control_evaluators.py`) and
+`_FORBIDDEN_PROVIDER_MODULES` (`tests/test_demo1a_control_collectors.py`) were each widened from
+seven to nine members (adding `hayes_verify.demo1a_assessment_package_writer` and
+`hayes_verify.demo1a_run_entrypoint`), and the inline `assert len(_FORBIDDEN_MODULES) == 7` was
+bumped to `== 9`, the same command read, verbatim:
+
+    evaluators: 9 {'hayes_verify.demo1a_assessment_package_writer'}
+    collectors: 9 {'hayes_verify.demo1a_assessment_package_writer'}
+
+**RED at 22 before widening `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`:**
+
+`src/hayes_verify/demo1a_profile_ancestry.py`'s `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`
+frozenset gained the three golden `package.json` paths and `tests/test_demo1a_phase26_governance.py`
+while its own `_require_cardinality(...)` call still read the literal `22`, then the module was
+imported once against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -c "from hayes_verify import demo1a_profile_ancestry"
+
+The raise, verbatim:
+
+    Traceback (most recent call last):
+      File "<string>", line 1, in <module>
+      File "C:\temp\standars\hayes-verify\src\hayes_verify\demo1a_profile_ancestry.py", line 233, in <module>
+        _require_cardinality(
+      File "C:\temp\standars\hayes-verify\src\hayes_verify\demo1a_profile_ancestry.py", line 124, in _require_cardinality
+        raise PathSetCardinalityError(f"{name} holds {len(paths)} paths, expected {expected}")
+    hayes_verify.demo1a_profile_ancestry.PathSetCardinalityError: PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS holds 26 paths, expected 22
+
+After the cardinality literal was bumped from `22` to `26` in `demo1a_profile_ancestry.py`, and
+`tests/test_demo1a_profile_ancestry.py`'s four `== 22` pins
+(`test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface`,
+`test_the_phase_24_declared_paths_carry_no_escaping_shape`,
+`test_the_path_set_cardinality_pins_survive_optimisation`, and
+`test_the_cardinality_pin_fires_on_a_planted_short_set`'s own real-sets-tuple literal) were bumped
+to `== 26`, the same import command exits cleanly and
+`./.venv/Scripts/python.exe -c "from hayes_verify import demo1a_profile_ancestry as a; print(len(a.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS))"`
+prints `26`.
+
+Full battery for this task:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_collectors.py tests/test_demo1a_control_evaluators.py \
+        tests/test_demo1a_profile_ancestry.py
+
+The runner's own summary line:
+
+    79 passed in 291.30s (0:04:51)

@@ -1405,3 +1405,43 @@ The failing set is exactly the six RED tests:
       assert 'PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED' in ('FIXTURE_EVIDENCE_ONLY',)
 
 `test_every_phase_twenty_six_golden_is_lf_and_ends_with_one_newline` passes today, as planned.
+
+## 26-12 Task 2 -- GREEN for the code; goldens pending
+
+`tests/test_demo1a_golden_package_sweep_coverage.py`:
+
+- `_PINNED_FIXTURE_COMMIT_EPOCH = 1790121600` and the context manager
+  `_pinned_fixture_commit_clock(*, epoch=...)`. Inside `pytest.MonkeyPatch.context()` it replaces
+  `readonly_proof_tests._allowlisted_git_env` with a wrapper that calls the original and adds
+  `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE` = `@<epoch> +0000`, the two `*_NAME` = `Throwaway Author`
+  and the two `*_EMAIL` = `throwaway@example.invalid`. Its docstring states measured facts 1 and 2.
+- `_golden_fixture_seams` takes the evidence instant from
+  `entrypoint.fixture_evidence_recorded_at_utc(repository_root=..., commit_sha=...)` and raises
+  `AssertionError` when it returns `None`. `_FIXED_GOLDEN_RECORDED_AT_UTC` is deleted.
+- The reproduction test builds each scenario inside `_pinned_fixture_commit_clock()`.
+- `_GOLDEN_REPRODUCTION_IGNORED_POINTERS` is `PACKAGE_VOLATILE_FIELD_POINTERS |
+  {"/run_manifest/hayes_commit"}`: 6 -> 4. Its comment block now says the commit clock is fixed at
+  its source and only `hayes_commit` remains.
+- `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS`: 2 -> 1, the stale `os.replace` entry removed.
+
+`src/hayes_verify/demo1a_run_entrypoint.py`: `_BASE_KNOWN_LIMITATIONS` 1 -> 2, the new entry
+`PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED`, with T-26-21, T-26-78 and plan 26-07 cited above
+it. The linter reported `All checks passed!` for both files.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_run_entrypoint.py
+
+    2 failed, 48 passed, 1 skipped in 178.66s (0:02:58)
+
+Per file: the golden file 11 passed and 2 failed, of 13; the entry-point file 37 passed and 1
+skipped (the existing root-commit skip), of 38, so the extra base limitation breaks nothing there.
+The two failures are the expected pair:
+
+- `test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run`: `assert False is True` for
+  `phase26-fixture-repository-run/package.json`, the committed goldens being stale.
+- `test_every_real_package_discloses_the_seal_directory_swap_residual`, on its committed-golden
+  leg only: the fresh package's code assertion passed, and the failure is
+
+      AssertionError: ['tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json', 'tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json', 'tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json']
+
+The five REDs keyed to code now pass: the determinism test, the scope test, the four-pointer test
+and both standalone limitation tests.

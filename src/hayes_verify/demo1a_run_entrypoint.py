@@ -151,6 +151,18 @@ _BASE_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
             "a live platform, and no live run is authorized for this milestone."
         ),
     },
+    # The seal's remaining residual, disclosed in every real package (WR-01, plan 26-12). This is
+    # T-26-21's lineage, narrowed by plan 26-07's hard-link publish from "resolution to rename" to
+    # "parent re-confirmation to exclusive create" (T-26-78).
+    {
+        "limitation_code": "PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED",
+        "statement": (
+            "The seal re-confirms the confined parent directory immediately before creating its "
+            "temporary file exclusively, and publishes by hard link, which never overwrites. A "
+            "directory junction swapped in between those two steps is accepted rather than "
+            "closed; this milestone authorizes no live run and no concurrent writer."
+        ),
+    },
 )
 
 

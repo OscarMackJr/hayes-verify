@@ -44,7 +44,9 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import contextlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
@@ -235,15 +237,61 @@ def test_a_marker_under_the_ignored_run_root_is_off_the_sweep_surface(
 # for exactly that, in a narrower and deliberate exception
 # `test_the_golden_fixture_package_is_schema_valid`'s own docstring names.
 
-_FIXED_GOLDEN_RECORDED_AT_UTC: Final[str] = "2026-09-23T00:00:00Z"
 _FIXED_GOLDEN_INSTANT: Final[str] = "2026-09-23T00:00:00Z"
 _EMS_ROOT: Final[Path] = REPO_ROOT.parent / "ems"
 
-# The two extra `known_limitations` entries every phase-26 golden carries, beyond what a real run of
+# 2026-09-23T00:00:00Z, in epoch seconds: the author and committer instant every Phase 26 fixture
+# rebuild is pinned to (WR-08, plan 26-12).
+_PINNED_FIXTURE_COMMIT_EPOCH: Final[int] = 1790121600
+
+
+@contextlib.contextmanager
+def _pinned_fixture_commit_clock(*, epoch: int = _PINNED_FIXTURE_COMMIT_EPOCH) -> Iterator[None]:
+    """Pin the throwaway fixture builder's author/committer date and identity, for this context
+    only (WR-08, plan 26-12), so a rebuilt recipe commits to the same SHAs every time.
+
+    **Why the pin is scoped to this file.** `_commit_files_in_throwaway` lives in
+    `tests/test_demo1a_profile_consumption_gate.py` and is reached, directly or through
+    `_build_fixture_repository`/`_registration_for`, by nine test files across Phases 21 to 26.
+    Pinning inside the shared builder would make every same-recipe rebuild in eight other files
+    identical, and whether any of them depends on distinct SHAs was never measured. So the pin is
+    applied only inside this context manager, and
+    `test_the_pinned_commit_clock_is_scoped_to_its_context` proves it is gone on exit.
+
+    **Why ambient variables cannot pin anything.** Every throwaway git call goes through
+    `test_demo1a_readonly_proof._throwaway_git`, which builds the child environment with
+    `_allowlisted_git_env()`. That environment is *rebuilt* from
+    `demo1a_git_reader.ALLOWED_GIT_ENV_NAMES` and admits no `GIT_*_DATE` or identity variable, so
+    `monkeypatch.setenv("GIT_COMMITTER_DATE", ...)` is silently dropped. This context therefore
+    replaces `_allowlisted_git_env` on the `test_demo1a_readonly_proof` module object, which
+    `_throwaway_git` resolves through its own module globals at call time. `_throwaway_git`'s
+    redirect assertion rejects only `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and
+    `GIT_COMMON_DIR`, so the date and identity variables pass it."""
+    original = readonly_proof_tests._allowlisted_git_env
+    stamp = f"@{epoch} +0000"
+
+    def _pinned_env() -> dict[str, str]:
+        env = original()
+        env["GIT_AUTHOR_DATE"] = stamp
+        env["GIT_COMMITTER_DATE"] = stamp
+        env["GIT_AUTHOR_NAME"] = "Throwaway Author"
+        env["GIT_COMMITTER_NAME"] = "Throwaway Author"
+        env["GIT_AUTHOR_EMAIL"] = "throwaway@example.invalid"
+        env["GIT_COMMITTER_EMAIL"] = "throwaway@example.invalid"
+        return env
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(readonly_proof_tests, "_allowlisted_git_env", _pinned_env)
+        yield
+
+
+# The one extra `known_limitations` entry every phase-26 golden carries, beyond what a real run of
 # `run_assessment` produces on its own. Appended once, after the real pipeline has run and before
 # the writer seals the result -- both golden generation and `test_each_phase_twenty_six_golden_
 # reproduces_from_a_fresh_run` below read this identical tuple, so the two can never drift into
-# differently-worded copies of the same disclosure.
+# differently-worded copies of the same disclosure. The seal's own residual is no longer disclosed
+# here: after plan 26-07's hard-link publish it is `PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED`,
+# carried by every real package from `demo1a_run_entrypoint._BASE_KNOWN_LIMITATIONS` (WR-01).
 _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
     {
         "limitation_code": "FIXTURE_RUN_NOT_A_REAL_ASSESSMENT",
@@ -252,14 +300,6 @@ _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
             "repository (mirrors tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_"
             "REAL_RUN.json's own naming convention); it acquired nothing live and stands for "
             "no real target's actual state."
-        ),
-    },
-    {
-        "limitation_code": "PACKAGE_SEAL_TOCTOU_RESIDUAL_ACCEPTED",
-        "statement": (
-            "T-26-21 (26-02-PLAN.md): a TOCTOU window between the writer's confined-target "
-            "resolution and its atomic os.replace is accepted, not closed, because this "
-            "milestone authorizes no live run and no concurrent writer to occupy it."
         ),
     },
 )
@@ -272,21 +312,32 @@ def _golden_fixture_seams(recipe_repository_name: str, *, contract: dict, regist
     entry so this file can drive either fixture repository, or the refusal contract's own
     unregistered name, without a third copy of this composition. The profile seam, the target seam
     and the applicability records are built inside the pipeline from the gated documents (CR-01,
-    plan 26-09), so this file no longer supplies them."""
+    plan 26-09), so this file no longer supplies them.
+
+    The evidence instant is the production derivation `main` uses (CR-05, plan 26-11): the
+    contracted commit's committer instant, never an injected constant (plan 26-12)."""
     entry = _recipe_entry(recipe_repository_name)
     registration = registry[recipe_repository_name]
     repository_name = contract["repository"]["repository_name"]
     commit_sha = contract["repository"]["commit_sha"]
+    recorded_at_utc = entrypoint.fixture_evidence_recorded_at_utc(
+        repository_root=registration.repository_root, commit_sha=commit_sha
+    )
+    if recorded_at_utc is None:
+        raise AssertionError(
+            f"no committer instant for the contracted commit {commit_sha!r} in "
+            f"{registration.repository_root}"
+        )
 
     repository_seam = repository_evidence_provider.RepositoryEvidenceSource(
         repository_root=registration.repository_root,
         commit_sha=commit_sha,
         repository_name=repository_name,
         acquisition_paths=tuple(entry["evidence_paths"]),
-        recorded_at_utc=_FIXED_GOLDEN_RECORDED_AT_UTC,
+        recorded_at_utc=recorded_at_utc,
     )
     platform_seam = platform_evidence_provider.PlatformEvidenceSource(
-        recorded_at_utc=_FIXED_GOLDEN_RECORDED_AT_UTC
+        recorded_at_utc=recorded_at_utc
     )
 
     return {
@@ -385,34 +436,28 @@ _GOLDEN_SCENARIO_BUILDERS: Final[dict] = {
 # reproduction claim -- wider than `demo1a_run_entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS` (D3's
 # exact three, used for every *within-session* determinism claim elsewhere in this phase) because a
 # committed golden is compared against a run built in a **separate process, possibly much later**.
-# Two measured sources of divergence neither D3's pointer set was ever asked to cover:
+# Two measured sources of divergence D3's pointer set was never asked to cover:
 #
-# 1. `/target_binding/target_contract/repository/commit_sha` and
-#    `/target_binding/target_contract_sha256`: the throwaway fixture repository this file rebuilds
-#    (`_registration_for` -> `_build_fixture_repository` -> `_commit_files_in_throwaway`) commits
-#    its recipe through `git commit-tree`, which stamps the real committer clock because nothing in
-#    that helper's environment sets `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE` (measured directly: two
-#    rebuilds of the identical recipe, two seconds apart, produced two different leaf commit SHAs).
-#    This is an artifact of the test-time rebuild, never of `run_assessment`'s own determinism --
-#    the file content the two commits carry is byte-identical, and the evidence records this
-#    phase reads (`content_sha256`, `source`) never include the commit SHA at all.
+# 1. The fixture commit clock -- now fixed at its source, not stripped (WR-08, plan 26-12). The
+#    throwaway fixture repository this file rebuilds (`_registration_for` ->
+#    `_build_fixture_repository` -> `_commit_files_in_throwaway`) commits its recipe through
+#    `git commit-tree`, which used to stamp the real committer clock, so two rebuilds of the
+#    identical recipe produced two different leaf commit SHAs. Every rebuild in this file now runs
+#    inside `_pinned_fixture_commit_clock`, so the target commit SHA and `target_contract_sha256`
+#    are deterministic and are compared: the target identity binding is exactly what a golden
+#    exists to pin.
 # 2. `/run_manifest/hayes_commit`: this repository's own HEAD at run time, which necessarily
 #    advances with every commit this very plan makes -- including its own. A golden sealed today and
 #    reproduced next week, over an unrelated later commit, is never reproduced by
 #    `packages_agree_except_volatile` alone; that function's D3 pointer set was written for two runs
 #    inside one test session, never for a fixture committed to history and re-verified later.
 #
-# Neither new pointer is added to `PACKAGE_VOLATILE_FIELD_POINTERS` itself: D3 is locked at exactly
-# three pointers (`_require_pointer_cardinality`'s own pin in `demo1a_run_entrypoint.py`), and both
-# additions here are specific to this file's cross-session claim, never to PACKAGE-03's
-# within-session one.
+# The one added pointer is not added to `PACKAGE_VOLATILE_FIELD_POINTERS` itself: D3 is locked at
+# exactly three pointers (`_require_pointer_cardinality`'s own pin in `demo1a_run_entrypoint.py`),
+# and the addition here is specific to this file's cross-session claim, never to PACKAGE-03's
+# within-session one. `test_the_golden_reproduction_ignores_exactly_four_pointers` pins the set.
 _GOLDEN_REPRODUCTION_IGNORED_POINTERS: Final[frozenset[str]] = frozenset(
-    entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS
-    | {
-        "/run_manifest/hayes_commit",
-        "/target_binding/target_contract/repository/commit_sha",
-        "/target_binding/target_contract_sha256",
-    }
+    entrypoint.PACKAGE_VOLATILE_FIELD_POINTERS | {"/run_manifest/hayes_commit"}
 )
 
 
@@ -438,14 +483,16 @@ def test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run(tmp_path: Path
 
     Compared via `_golden_reproduces`, this file's own cross-session widening of
     `packages_agree_except_volatile` (see that helper's own docstring for exactly what it adds and
-    why). `_with_golden_known_limitations` applies the same two-entry amendment golden generation
+    why). `_with_golden_known_limitations` applies the same one-entry amendment golden generation
     itself applied, from the one shared tuple, so the comparison is never fooled by a static
-    annotation neither run's own pipeline produced.
+    annotation neither run's own pipeline produced. Each rebuild runs inside
+    `_pinned_fixture_commit_clock`, so the target commit SHA is compared, not stripped (WR-08).
     """
     for relative_path, builder in _GOLDEN_SCENARIO_BUILDERS.items():
         golden = json.loads((REPO_ROOT / relative_path).read_bytes().decode("utf-8"))
         scenario = Path(relative_path).parent.name
-        fresh_raw = builder(tmp_path / f"{scenario}-fixtures", tmp_path / f"{scenario}-run")
+        with _pinned_fixture_commit_clock():
+            fresh_raw = builder(tmp_path / f"{scenario}-fixtures", tmp_path / f"{scenario}-run")
         fresh = _with_golden_known_limitations(fresh_raw)
         assert _golden_reproduces(golden, fresh) is True, relative_path
 

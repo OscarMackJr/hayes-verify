@@ -1164,3 +1164,46 @@ anything is written.
 The existing in-process test, `test_the_stdout_json_and_the_sealed_file_are_byte_identical`, kept
 its body unchanged and passed. It had no docstring; it now has one stating that `capsys` does no
 newline translation and naming the real-subprocess test as the byte-identity control.
+
+## 26-10 Task 2 -- GREEN for the pipeline
+
+`src/hayes_verify/demo1a_run_entrypoint.py`, `_run_pipeline` only; `main` is unchanged until
+Task 3.
+
+- New constants: `EXIT_EVALUATION_INCOMPLETE = 9`, `EXIT_RUN_CLOCK_REFUSED = 10`,
+  `RUN_CLOCK_INVALID`, `EVALUATION_INPUT_INCOMPLETE`, and `_UTC_TIMESTAMP_PATTERN`, the frozen
+  `utc_timestamp` shape.
+- `_instant_of` returns an instant only when the clock's reading is a dict whose `instant_utc` is a
+  string fully matching that shape, and `None` otherwise. Both the start and the finish reading
+  pass through it. A `None` returns the clock refusal: `package` and `seal` are `None`, `sealed` is
+  false, the exit code is 10, `run_refusal` is `RUN_CLOCK_INVALID`, and `run_refusal_detail`
+  quotes the reading, truncated. `run_root` is never touched.
+- The target and profile refusals set a governing `stage_exit_code` and `stage_refusal`, kept apart
+  from the seal. The returned exit code is the stage's own when a stage refused, and otherwise 8 on
+  a seal refusal or 0.
+- After `evaluate_every_control`, an input problem or a result count other than the number of
+  collected bundles refuses the run with exit 9. Results, conditions and evidence records stay
+  empty, and `known_limitations` gains `EVALUATION_INPUT_INCOMPLETE`, whose statement reads
+  `evaluated N of M collected control-evidence bundles; input problems: ...`. The run still seals.
+- The result dict adds `sealed`, `stage_refusal`, `run_refusal` and `run_refusal_detail`.
+- The docstring lists every exit code with its trigger, and names `GitReadError` from HEAD
+  resolution and `ApplicabilityPreconditionError` from the EMS pin as the two named pre-package
+  failures. It states that `package` is `None` only for `EXIT_RUN_CLOCK_REFUSED`.
+
+Every `except` clause still names a concrete type. The linter reported `All checks passed!`.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py
+
+    2 failed, 32 passed, 1 skipped in 236.91s (0:03:56)
+
+The two failures are the two the plan leaves for Task 3:
+
+- `test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file`, unchanged:
+  `AssertionError: stdout 40763 bytes with 1009 CR; sealed file 39754 bytes with 0 CR`.
+- `test_a_stage_refusal_followed_by_a_seal_refusal_keeps_the_stage_exit_code_and_prints_nothing`,
+  on its `main` leg only. The library leg passed, and so did the `main` leg's exit-code assertion
+  (6). It then failed at `assert captured.out == b""`, because `main` still prints the unsealed
+  package: `assert b'{\n  "autho...ons": []\n}\n' == b''`.
+
+All three clock cases, both WR-06 tests, the write-failure test and the widened exit-code pin now
+pass, as does `test_the_composition_never_catches_a_bare_exception`.

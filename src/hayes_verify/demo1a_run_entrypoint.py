@@ -97,6 +97,21 @@ EXIT_OK: Final[int] = 0
 EXIT_TARGET_REFUSED: Final[int] = 6
 EXIT_PROFILE_REFUSED: Final[int] = 7
 EXIT_SEAL_REFUSED: Final[int] = 8
+EXIT_EVALUATION_INCOMPLETE: Final[int] = 9
+EXIT_RUN_CLOCK_REFUSED: Final[int] = 10
+
+# The two refusal codes this module names itself (plan 26-10). `RUN_CLOCK_INVALID` is a run
+# refusal, never a writer seal code: it is reported under the result's own `run_refusal` field.
+# `EVALUATION_INPUT_INCOMPLETE` is a stage refusal recorded in the sealed `known_limitations`.
+RUN_CLOCK_INVALID: Final[str] = "RUN_CLOCK_INVALID"
+EVALUATION_INPUT_INCOMPLETE: Final[str] = "EVALUATION_INPUT_INCOMPLETE"
+
+# The frozen `utc_timestamp` shape (`schemas/demo1a_contract_defs.schema.json`): whole seconds,
+# `Z` suffix. `run_manifest.started_at_utc` and `finished_at_utc` both require it, so an instant
+# failing it can never produce a schema-valid package.
+_UTC_TIMESTAMP_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+)
 
 _RUN_ID_PATTERN: Final[re.Pattern[str]] = re.compile(r"^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$")
 
@@ -224,6 +239,35 @@ def build_run_id(*, started_at_utc: str, input_digest: str) -> str:
     if not _RUN_ID_PATTERN.fullmatch(run_id):
         raise ValueError(f"derived run_id {run_id!r} does not match {_RUN_ID_PATTERN.pattern!r}")
     return run_id
+
+
+def _instant_of(reading: object) -> str | None:
+    """The instant a `ClockProvider` reading carries, only when the reading is a dict whose
+    `instant_utc` is a string fully matching the frozen `utc_timestamp` shape. Anything else --
+    a non-dict, a missing key, a non-string, fractional seconds, an offset form -- is `None`, so
+    the caller refuses the run by name instead of raising `AttributeError` or `ValueError` later
+    (WR-04). Takes the reading rather than the clock, so a refusal can quote what was read without
+    a second clock call."""
+    if not isinstance(reading, dict):
+        return None
+    instant = reading.get("instant_utc")
+    if isinstance(instant, str) and _UTC_TIMESTAMP_PATTERN.fullmatch(instant):
+        return instant
+    return None
+
+
+def _run_clock_refusal(reading: object, *, stage_refusal: str | None) -> dict:
+    """The result of a run refused `RUN_CLOCK_INVALID`: no package (none can be schema-valid), no
+    seal attempted, nothing written under the run root."""
+    return {
+        "package": None,
+        "seal": None,
+        "sealed": False,
+        "exit_code": EXIT_RUN_CLOCK_REFUSED,
+        "stage_refusal": stage_refusal,
+        "run_refusal": RUN_CLOCK_INVALID,
+        "run_refusal_detail": f"the run clock returned {reading!r}"[:500],
+    }
 
 
 def _refusal_known_limitation(code: str, detail: str) -> dict:
@@ -392,10 +436,6 @@ def _run_pipeline(
     test_a_repository_seam_bound_to_another_commit_refuses_the_acquisition`). The library cannot
     verify that a caller-built seam object reports honestly (T-26-94, accepted).
 
-    `demo1a_applicability_resolution.ApplicabilityPreconditionError`, raised when
-    `ems_repository_root` cannot resolve the gated profile's pinned EMS commit, is not caught: it
-    propagates as a named pre-seal failure, like a git failure resolving `hayes_commit`.
-
     A refusal at either of the first two stages skips collection and
     evaluation entirely -- `demo1a_control_collectors`/`demo1a_control_evaluators` are never called
     for a refused run -- and is recorded in `known_limitations` instead of raised. `run_status` is
@@ -403,20 +443,54 @@ def _run_pipeline(
     resolved path, so the run-status/per-state-counts coupling RESULT-03 requires holds by
     construction rather than by two independent derivations agreeing.
 
-    Returns `{"package": dict, "seal": dict, "exit_code": int}`. Never raises for a governed
-    condition: `TargetResolutionRefusedError`, `ProfileApprovalRefusedError` and
-    `PackageSealRefusedError` are the only three exceptions this function's own body ever catches,
-    each converted into a named exit code and a governed record.
+    Returns `{"package", "seal", "sealed", "exit_code", "stage_refusal", "run_refusal",
+    "run_refusal_detail"}`. `sealed` is true only when the writer wrote `package.json`.
+    `stage_refusal` is the governing stage's refusal code, or `None`. `run_refusal` is
+    `RUN_CLOCK_INVALID` or `None`; it is never a writer seal code and never sits under `seal`.
+
+    Exit codes, one per trigger (plan 26-10):
+
+    - `EXIT_OK` (0): every stage passed and the package was sealed.
+    - `EXIT_TARGET_REFUSED` (6): `require_resolved_target` refused.
+    - `EXIT_PROFILE_REFUSED` (7): `require_approved_profile` refused.
+    - `EXIT_SEAL_REFUSED` (8): no stage refused, and `seal_package` refused (including
+      `PACKAGE_WRITE_FAILED` for a filesystem failure).
+    - `EXIT_EVALUATION_INCOMPLETE` (9): `evaluate_every_control` reported an input problem, or
+      returned a result count other than the number of bundles collected (WR-06). The run is
+      refused, `EVALUATION_INPUT_INCOMPLETE` is recorded in `known_limitations`, and the governed
+      record is still sealed, with empty results.
+    - `EXIT_RUN_CLOCK_REFUSED` (10): the clock's start or finish reading carried no instant of the
+      frozen `utc_timestamp` shape (WR-04). No schema-valid package can carry such an instant, so
+      nothing is built or sealed and `run_root` is never touched.
+
+    A stage refusal governs the exit code: a seal refusal after it is reported in `seal` beside
+    it, never instead of it (WR-05). `package` is `None` only for `EXIT_RUN_CLOCK_REFUSED`.
+
+    Two named pre-package failures propagate as exceptions, before anything is written:
+
+    - `demo1a_git_reader.GitReadError`, from resolving `REPOSITORY_ROOT`'s HEAD as `hayes_commit`;
+    - `demo1a_applicability_resolution.ApplicabilityPreconditionError`, raised when
+      `ems_repository_root` cannot resolve the gated profile's pinned EMS commit (plan 26-09).
+
+    Every `except` clause names a concrete type: `TargetResolutionRefusedError`,
+    `ProfileApprovalRefusedError` and `PackageSealRefusedError` are the only three exceptions this
+    function's own body ever catches.
     """
     hayes_commit = git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT)
-    started_at_utc = clock().get("instant_utc")
+    started_reading = clock()
+    started_at_utc = _instant_of(started_reading)
+    if started_at_utc is None:
+        return _run_clock_refusal(started_reading, stage_refusal=None)
 
     control_results: tuple[dict, ...] = ()
     evidence_records: tuple[dict, ...] = ()
     unresolved_conditions: tuple[dict, ...] = ()
     human_review_conditions: tuple[dict, ...] = ()
     known_limitations: list[dict] = list(_BASE_KNOWN_LIMITATIONS)
-    exit_code = EXIT_OK
+    # The governing stage refusal, kept apart from the seal's own outcome (WR-05): a later seal
+    # refusal is reported beside it and never replaces it.
+    stage_exit_code = EXIT_OK
+    stage_refusal: str | None = None
 
     try:
         resolved_contract = target_resolution.require_resolved_target(
@@ -426,10 +500,12 @@ def _run_pipeline(
             profile, repository_root=REPOSITORY_ROOT, reachable_from=hayes_commit
         )
     except target_resolution.TargetResolutionRefusedError as exc:
-        exit_code = EXIT_TARGET_REFUSED
+        stage_exit_code = EXIT_TARGET_REFUSED
+        stage_refusal = exc.code
         known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
     except profile_approval_gate.ProfileApprovalRefusedError as exc:
-        exit_code = EXIT_PROFILE_REFUSED
+        stage_exit_code = EXIT_PROFILE_REFUSED
+        stage_refusal = exc.code
         known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
     else:
 
@@ -454,19 +530,41 @@ def _run_pipeline(
         applicability_records = _applicability_records_for(
             approved_profile, ems_repository_root=ems_repository_root
         )
-        evidence_records = _evidence_records_of(collected["control_evidence"])
         evaluated = evaluators.evaluate_every_control(
             collected=collected["control_evidence"],
             applicability_records=applicability_records,
         )
-        control_results = tuple(evaluated["control_results"])
-        unresolved_conditions, human_review_conditions = _split_conditions(
-            control_results, evaluated["unresolved_conditions"]
-        )
+        # WR-06: an evaluation that reports an input problem, or returns a result count other
+        # than the number of bundles collected, refuses the run. A short result set is never
+        # sealed as if complete, because `per_state_counts` and `run_status` would then be
+        # computed over missing controls.
+        problems = tuple(evaluated.get("input_problems") or ())
+        expected = len(collected["control_evidence"])
+        evaluated_results = tuple(evaluated["control_results"])
+        if problems or len(evaluated_results) != expected:
+            stage_exit_code = EXIT_EVALUATION_INCOMPLETE
+            stage_refusal = EVALUATION_INPUT_INCOMPLETE
+            problem_text = "; ".join(problems) if problems else "none reported"
+            known_limitations.append(
+                _refusal_known_limitation(
+                    EVALUATION_INPUT_INCOMPLETE,
+                    f"evaluated {len(evaluated_results)} of {expected} collected control-evidence "
+                    f"bundles; input problems: {problem_text}",
+                )
+            )
+        else:
+            evidence_records = _evidence_records_of(collected["control_evidence"])
+            control_results = evaluated_results
+            unresolved_conditions, human_review_conditions = _split_conditions(
+                control_results, evaluated["unresolved_conditions"]
+            )
 
     per_state_counts = _per_state_counts_of(control_results)
     run_status = evaluators.run_status_of(control_results)
-    finished_at_utc = clock().get("instant_utc")
+    finished_reading = clock()
+    finished_at_utc = _instant_of(finished_reading)
+    if finished_at_utc is None:
+        return _run_clock_refusal(finished_reading, stage_refusal=stage_refusal)
 
     input_digest = build_input_digest(
         target_contract=target_contract, profile=profile, evidence_records=evidence_records
@@ -493,10 +591,11 @@ def _run_pipeline(
         "known_limitations": known_limitations,
     }
 
+    seal_exit_code = EXIT_OK
     try:
         seal = writer.seal_package(package, segments=("package.json",), root=run_root)
     except writer.PackageSealRefusedError as exc:
-        exit_code = EXIT_SEAL_REFUSED
+        seal_exit_code = EXIT_SEAL_REFUSED
         seal = {
             "written": False,
             "relative_path": None,
@@ -506,7 +605,15 @@ def _run_pipeline(
             "refusal_detail": exc.detail,
         }
 
-    return {"package": package, "seal": seal, "exit_code": exit_code}
+    return {
+        "package": package,
+        "seal": seal,
+        "sealed": bool(seal.get("written")),
+        "exit_code": stage_exit_code if stage_exit_code != EXIT_OK else seal_exit_code,
+        "stage_refusal": stage_refusal,
+        "run_refusal": None,
+        "run_refusal_detail": None,
+    }
 
 
 def replay_sealed_package(

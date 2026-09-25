@@ -240,3 +240,97 @@ starting at column 0 -- are appended here instead (Rule 1, auto-fixed bug).
 DISPOSITION DI-25-01a tests/test_demo1a_demo0_byte_unchanged.py::test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob[generated/demo/demo_0_external_target_criteria.json] FIXED_IN_PHASE_27 -- pinned `-c core.autocrlf=true` on the working-blob `hash-object` read (D27-12); no weakening, judgement in design decision 2
 DISPOSITION DI-25-01b tests/test_demo1a_demo0_byte_unchanged.py::test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact[generated/demo/demo_0_external_target_criteria.json] FIXED_IN_PHASE_27 -- pinned `-c core.autocrlf=true` on the Python-leg comparison's `hash-object` read (D27-12); no weakening, judgement in design decision 2
 DISPOSITION DI-25-02 tests/test_demo1a_reconciliation.py::test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row FIXED_IN_PHASE_27 -- re-attributed: config drift, not Wave 2D content
+
+## 27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git status --porcelain | wc -l` -> `265`.
+- `git rev-parse HEAD` -> `28e5a500ab12e1c443069c7ce62c4b140eb2651b`.
+- `git config --get core.autocrlf` -> `false` (unchanged from 27-01's baseline).
+- No `python.exe` process running (checked via `ps -W`, the full Windows process list -- no
+  `venv`/`Scripts`/`python.exe` entry present).
+
+### DI-25-03, run alone
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+Runner summary line (verbatim):
+
+    2 failed, 6 passed in 1.98s
+
+This matches the orchestrator's pre-registration exactly (`27-01` re-observed `2 failed, 6
+passed`; this run reads the same figure).
+
+**DI-25-03a**, `test_no_tracked_python_file_carries_an_over_length_line`, failure message
+verbatim (the arrival list, `found` side of the tuple-equality assertion):
+
+    arrived: [
+      ('src/hayes_verify/demo1a_reconciliation.py',
+       '`tests/test_demo1a_reconciliation.py::test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`'),
+      ('tests/test_demo1a_evidence_acquisition.py',
+       '`tests/test_aa4_real_evidence_purity.py::test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`'),
+      ('tests/test_demo1a_evidence_acquisition.py',
+       '`tests/test_demo1a_evidence_acquisition.py::test_every_acquisition_seam_call_signature_is_zero_argument`')
+    ]
+
+Exactly the three lines of design decision 1 (`27-02-PLAN.md`): `demo1a_reconciliation.py`
+citing `test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`, and
+`test_demo1a_evidence_acquisition.py` citing `test_every_acquisition_seam_call_signature_is_zero_argument`
+and `test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`. No fourth,
+unexpected arrival.
+
+**DI-25-03b**, `test_the_gate_surface_and_the_ruff_config_reach_agree`, failure message verbatim
+(the ungated-remainder assertion):
+
+    AssertionError: the ungated remainder is no longer entirely under scripts/, so
+    12-LINT-MEASUREMENT.md's fourth accepted residual is stale and must be re-measured:
+    ['.claude/hooks/guard.py', '.claude/hooks/sweep.py']
+
+### Design decision 1, re-confirmed (planner's substance, `27-02-PLAN.md`)
+
+DI-25-03 is two different failures. DI-25-03a is carve-out identity drift: three single-token
+docstring citation lines arrived over 100 columns (`demo1a_reconciliation.py` about line 806,
+Phase 20; `test_demo1a_evidence_acquisition.py` about lines 428 and 441, Phase 24). The fix within
+the rules is to reflow those three lines so the path and the function name sit on separate lines
+of 100 columns or fewer, leaving the pinned 16-member carve-out set and the test itself unchanged
+-- Task 2's work. DI-25-03b is the ungated remainder naming `.claude/hooks/guard.py` and
+`.claude/hooks/sweep.py`, which sit outside `scripts/`. It cannot be fixed within the rules:
+editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the
+hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance
+tooling; and admitting a second non-`scripts/` residual would relax an existing test and the
+developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06). The 2026-09-22 ruling
+"Leave it as DI-25-03" is cited as history, not re-asked here.
+
+### The v3.0 residual, run alone (exactly the two node ids)
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+
+Runner summary line (verbatim):
+
+    2 failed in 0.69s
+
+Assertion messages verbatim:
+
+    AssertionError: the repaired fence mask still hides a real Markdown heading: ["14-14-SUMMARY.md :: 118 :: '## Task 3 -- ... Status'", "14-14-SUMMARY.md :: 124 :: '## Task 5 -- ... Status'"]
+
+    AssertionError: unmutated baseline (zero-argument tests only -- parametrized tests [] are excluded, see run_module_tests) is not green before the sweep in test_governance_coverage_phase_fourteen_checkpoint: {'test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries': "the repaired fence mask still hides a real Markdown heading: [\"14-14-SUMMARY.md :: 118 :: '## Task 3 -- ... Status'\", \"14-14-SUMMARY.md :: 124 :: '## Task 5 -- ... Status'\"]"}
+
+Both node ids fail, exactly as before: the DI-26-01 message names `14-14-SUMMARY.md` headings
+(lines 118 and 124, `## Task 3 -- ... Status` and `## Task 5 -- ... Status`), matching
+`deferred-items.md`'s DI-26-01 text and `19-CLOSE-MEASUREMENTS.md`'s run-2 record byte for byte.
+Neither id passed, and neither failed differently. This is the unchanged v3.0 D2 accepted
+residual -- re-confirmed, not fixed, not a gap-closure target, not a checkpoint item (already
+ruled; D2 is listed under "Already ruled, not asked again").
+
+### Dispositions
+
+DISPOSITION DI-25-03b tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree UNFIXED_WITHIN_RULES -- editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06)
+DISPOSITION DI-26-01 tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries V3_0_ACCEPTED_RESIDUAL -- byte-for-byte the v3.0 D2 accepted residual (`19-CLOSE-MEASUREMENTS.md` SS K, run 2); a fix would re-open the developer's D2 acceptance, which this phase has no authority to do
+DISPOSITION DI-26-02 tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module V3_0_ACCEPTED_RESIDUAL -- byte-for-byte the v3.0 D2 accepted residual (`19-CLOSE-MEASUREMENTS.md` SS K, run 2), a direct downstream consequence of DI-26-01's baseline check; a fix would re-open the developer's D2 acceptance, which this phase has no authority to do

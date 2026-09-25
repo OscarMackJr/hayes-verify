@@ -33,7 +33,9 @@ so a link under it that escapes it is refused `PATH_OUTSIDE_ROOT` by the writer'
 walk. Two default runs in the same clock second over the same inputs share a `run_id` (D26-05), so
 the second is refused `PACKAGE_ALREADY_SEALED` and the first package is untouched. Where the check
 lives, the per-run directory and the reuse of the existing refusal vocabulary are planner decisions
-1 to 3 of `26-13-PLAN.md`, not developer rulings.
+1 to 3 of `26-13-PLAN.md`, not developer rulings. Under R26-05 (plan 26-14), a run-output root that
+is, or has an existing ancestor that is, a link or a path not resolving to itself is refused
+`PATH_OUTSIDE_ROOT` by `_require_unlinked_output_root` before anything is written.
 
 **`src/hayes_verify/cli.py` and `src/hayes_verify/orchestration.py` are frozen (D26-02).** Neither
 is opened for writing anywhere in this phase; this module is the new surface, proven byte-unchanged
@@ -159,6 +161,51 @@ def _run_root_segments(run_root: Path, *, output_root: Path) -> tuple[str, ...]:
             "(R26-02)",
         )
     return candidate.relative_to(root).parts
+
+
+# The Windows directory-junction reparse tag (IO_REPARSE_TAG_MOUNT_POINT): the same value the
+# package writer checks. `os.path.islink` is False for a junction, so it needs its own leg.
+_WINDOWS_MOUNT_POINT_TAG: Final[int] = 0xA0000003
+
+
+def _require_unlinked_output_root(output_root: Path) -> None:
+    """Refuse `PATH_OUTSIDE_ROOT` unless the run-output root and every existing ancestor of it
+    resolve to themselves, with no link (R26-05, the developer's ruling in
+    `26-CLOSE-RULINGS.md`; planner decisions 1 to 4 of `26-14-PLAN.md`).
+
+    The ancestors are read literally: every component from the root up to and including the drive
+    root. On 2026-09-25 the planner measured the real chain (`C:\\temp\\standars\\hayes-verify`,
+    `C:\\temp\\standars`, `C:\\temp`, `C:\\`), and each was neither a link nor a junction and
+    resolved to itself, so the literal reading refuses no legitimate run. A component is refused
+    when it is a symlink, when its reparse tag is a directory junction's, or when its realpath
+    differs from its absolute path. An `os.lstat` failure is the same refusal.
+
+    Components that do not exist yet are skipped: the writer's own `mkdir(parents=True)` creates
+    them as real directories. The root is not re-checked after that `mkdir`. A component swapped
+    for a link between this check and the writer's create is an accepted residual, in T-26-136's
+    lineage (T-26-145), disclosed in every package as
+    `PACKAGE_SEAL_DIRECTORY_SWAP_RESIDUAL_ACCEPTED`."""
+    absolute = Path(os.path.abspath(output_root))
+    for path in (absolute, *absolute.parents):
+        if not os.path.lexists(path):
+            continue
+        try:
+            reparse_tag = getattr(os.lstat(path), "st_reparse_tag", 0)
+        except OSError as exc:
+            raise writer.PackageSealRefusedError(
+                writer.PATH_OUTSIDE_ROOT,
+                f"run-output component {path} could not be inspected: {exc!r} (R26-05)",
+            ) from exc
+        if (
+            os.path.islink(path)
+            or reparse_tag == _WINDOWS_MOUNT_POINT_TAG
+            or os.path.normcase(os.path.realpath(path)) != os.path.normcase(os.path.abspath(path))
+        ):
+            raise writer.PackageSealRefusedError(
+                writer.PATH_OUTSIDE_ROOT,
+                f"run-output component {path} is a link or does not resolve to itself (R26-05)",
+            )
+
 
 # The named exit codes, keyed on which pipeline stage refused (a planner decision, not a developer
 # ruling): NO_CONTROL_RESOLVED is the normal outcome of a healthy DEMO-1A fixture run at the
@@ -584,7 +631,9 @@ def _run_pipeline(
     same-second runs over the same inputs share a directory and the second is refused
     `PACKAGE_ALREADY_SEALED`. An explicit `run_root` must resolve, lexically, to `RUN_OUTPUT_ROOT`
     or below it (`_run_root_segments`); a link under the root that escapes it is refused
-    `PATH_OUTSIDE_ROOT` by the writer's own confinement walk.
+    `PATH_OUTSIDE_ROOT` by the writer's own confinement walk. The root itself, and each existing
+    ancestor of it, must not be a link and must resolve to itself, or the seal is refused
+    `PATH_OUTSIDE_ROOT` first (`_require_unlinked_output_root`; R26-05, plan 26-14).
     - `EXIT_EVALUATION_INCOMPLETE` (9): `evaluate_every_control` reported an input problem, or
       returned a result count other than the number of bundles collected (WR-06). The run is
       refused, `EVALUATION_INPUT_INCOMPLETE` is recorded in `known_limitations`, and the governed
@@ -726,6 +775,7 @@ def _run_pipeline(
     # before the writer is called; the `except` below maps both refusal sources alike.
     seal_exit_code = EXIT_OK
     try:
+        _require_unlinked_output_root(_run_output_root())
         segments = (
             (run_id,)
             if run_root is None

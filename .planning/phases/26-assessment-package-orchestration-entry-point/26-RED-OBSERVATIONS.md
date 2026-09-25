@@ -1696,3 +1696,53 @@ Every pre-existing test passes, including the real-process test and its cleanup.
 After the run: `evidence/` still does not exist, and the porcelain count reads 266 -- the 265
 baseline plus the edited test file, listed as a modified tracked path. It returns to 265 once the
 Task 1 commit lands (this ledger is also a tracked path, and is committed with it).
+
+## 26-14 Task 2 -- GREEN
+
+R26-05 is implemented in `src/hayes_verify/demo1a_run_entrypoint.py`, and nothing else in the
+source tree changed:
+
+- `_WINDOWS_MOUNT_POINT_TAG: Final[int] = 0xA0000003`, the same value the writer checks;
+- `_require_unlinked_output_root(output_root: Path) -> None`, beside `_run_root_segments`. For each
+  path in `[abspath(output_root), *abspath(output_root).parents]` that `os.path.lexists`, it
+  refuses `PATH_OUTSIDE_ROOT` when `os.path.islink(path)`, or when
+  `getattr(os.lstat(path), "st_reparse_tag", 0) == _WINDOWS_MOUNT_POINT_TAG`, or when
+  `os.path.normcase(os.path.realpath(path)) != os.path.normcase(os.path.abspath(path))`. An
+  `OSError` from `os.lstat`, caught by name, is the same refusal;
+- the call `_require_unlinked_output_root(_run_output_root())` is the first statement of
+  `_run_pipeline`'s seal `try`, so the existing `except` maps it to `EXIT_SEAL_REFUSED`, and a stage
+  exit code still governs (WR-05);
+- one sentence each in the module docstring and in `_run_pipeline`'s docstring, citing R26-05.
+
+The linter reported `All checks passed!` for the source file and the test file. Neither carries a
+CR byte, and neither has a line over 100 characters.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rfE --tb=short -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase_governance.py tests/test_demo1a_profile_boundaries.py tests/test_demo1a_assessment_package_writer.py tests/test_aa4_run_record_sink.py tests/test_lint_line_length_regression.py
+
+    2 failed, 181 passed, 1 skipped in 230.90s (0:03:50)
+
+Collected 184. Per file: entry point 60 passed and 1 skipped (the pre-existing skip, also present
+at RED); golden 13 of 13; phase-26 governance 18 of 18; phase governance 8 of 8; profile
+boundaries 23 of 23; writer 34 of 34; run-record sink 19 of 19; line-length 6 passed and 2 failed.
+The two line-length failures are the Task 1 baseline ids,
+`test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree`, and their output names no file this plan
+edits. The exit code is 1 by construction and was read from the output file, never through a pipe.
+
+All ten Task 1 REDs pass, and both plain-root controls still pass. The pins
+`test_the_named_exit_codes_are_distinct_and_pinned`,
+`test_the_seal_refusal_vocabulary_is_exactly_eight_codes`,
+`test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers`,
+`test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run`,
+`test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file` and
+`test_the_run_output_root_is_the_gitignored_run_root` pass, unedited.
+`git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml schemas tests/fixtures/demo1a/golden src/hayes_verify/demo1a_assessment_package_writer.py tests/test_demo1a_golden_package_sweep_coverage.py`
+exits 0.
+
+The real-process test ran under the real, gitignored `evidence/demo1a_runs/`, whose ancestor chain
+passed the new check. `evidence/` did not exist before the run and does not exist after it, and
+`tests/test_aa4_run_record_sink.py` passed in the same session, after it.
+
+Environment: the first background launch of this command died before starting, with Git Bash's
+known `add_item ... errno 1` error, and wrote no output. A process check found no test runner
+running, and the command was launched once more; the counts above come from that single run.

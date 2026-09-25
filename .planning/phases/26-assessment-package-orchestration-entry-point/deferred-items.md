@@ -277,6 +277,32 @@ None of these is a fail-open today. Each stays open, as information, for a later
   a caller can still supply these to `run_assessment` and `replay_sealed_package`, and `main` exposes
   `--registry` and `--ems-repository-root`. No Phase 26 threat row names either one. This is an
   omission in the register, not a false claim. The evidence seams themselves are accepted by T-26-94.
-- **The goldens' time coincidence, found by the verifier (minor).** The pinned fixture commit time
-  equals the goldens' fixed run-clock time (both 2026-09-23T00:00:00Z). So the goldens alone cannot
-  catch evidence stamped from the run clock. The entry-point tests enforce CR-05.
+
+**Correction (orchestrator, 2026-09-25):** this item's first version also listed "the goldens' time
+coincidence" under R26-04's heading. R26-04's question never named it, so that listing overstated the
+ruling. It is removed from this list and recorded in DI-26-10 under R26-06, which covers it. The
+verifier caught the error in its re-verification (982ac337aa).
+
+## DI-26-10: items carried open by developer ruling R26-06 ("Carry as disclosed (Recommended)")
+
+These were found by the verifier and were never put to the developer in R26-04. R26-06 (recorded
+verbatim in `26-CLOSE-RULINGS.md`, 2b6e33d6ec) carries them open as information.
+
+- **(a) The goldens' time coincidence.** The pinned fixture commit time equals the goldens' fixed
+  run-clock time (both 2026-09-23T00:00:00Z). So the goldens alone cannot catch evidence stamped from
+  the run clock. `test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist` and its
+  `%ct` leg enforce CR-05.
+- **(b) The citation shape of T-26-01 and T-26-02.** Both rows (26-01-PLAN.md) cite a task-scoped
+  check, the same shape DI-26-05 records for T-26-03. The durable control is the same:
+  `test_no_phase_twenty_six_document_carries_a_raw_byte_offence`, with the D26-05 record byte-pinned
+  by 26-06.
+- **(c) A missing note in 26-12-SUMMARY.** It does not say that the regenerated goldens bake in the
+  DI-26-07 commit instant. DI-26-07 is developer-accepted (R26-01), so the goldens are correct. Only
+  the SUMMARY's narrative omits it.
+
+## The run-output root link residual: routed to gap closure by R26-05
+
+The re-verification (982ac337aa) found that a junction or link standing in for
+`evidence/demo1a_runs`, or for any of its ancestors, is accepted by 26-13's lexical check and
+followed by the writer. R26-05 ("Gap-close it (Recommended)") routes it to plan 26-14. It is not
+carried open.

@@ -574,3 +574,61 @@ node (proven by `test_the_path_set_cardinality_pins_survive_optimisation`, itsel
 ### Dispositions
 
 DISPOSITION DI-26-03 - FIXED_IN_PHASE_27 -- stale docstring cardinality corrected
+
+## 27-03 Task 2 -- supersession tests, RED
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `2f28cce2d8bf7c4ca398d6cf47a695ce0d671e1a` (this plan's Task 1 commit).
+- `git status --porcelain | wc -l` -> `265` before this task's edit; `266` after (one modified
+  tracked file, `tests/test_demo1a_reconciliation.py`).
+- `git config --get core.autocrlf` -> `false` (unchanged).
+- No `.venv` interpreter process running (`ps -W`, no `venv` entry present).
+
+### Edits made (implements D27-11 and D27-17, per the plan's Task 2 `<behavior>`)
+
+- Added `SUPERSESSION_RECORD_PATH` and `LAST_GITATTRIBUTES_EDIT_COMMIT` constants.
+- Added `_moved_tracked_paths(rows, first_blobs, second_blobs)`, a pure in-memory helper.
+- Added `_supersession()`, reading the record fresh inside each test body (never through a
+  fixture), so an absent record is a test failure, not a setup error.
+- Added five new tests: `test_the_supersession_record_is_dated_and_names_its_cause`,
+  `test_the_supersession_measurement_postdates_the_last_gitattributes_edit`,
+  `test_the_supersession_record_is_a_fresh_measurement_of_the_population`,
+  `test_the_supersession_names_exactly_the_moved_paths`,
+  `test_the_moved_path_check_fires_on_a_planted_move`.
+- Modified `test_no_tracked_population_path_has_moved_since_the_measurement_commit` (same name) to
+  its two-leg form: leg (a) still asserts the original measurement at `BRANCH_MEASUREMENT_COMMIT`
+  against the committed `branch_blob`; leg (b) asserts `HEAD` against the supersession record's own
+  `blob_at_superseding`, reading `docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json` rather than
+  any re-pinned literal.
+- Added one sentence to the module docstring naming the first dated supersession
+  (`docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json`, 27-03, D27-11).
+- No other test, literal or `BRANCH_MEASUREMENT_COMMIT` was touched. No line exceeds 100 columns
+  (measured directly). The file compiles (`py_compile`).
+
+### RED run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_reconciliation.py
+
+Runner summary line (verbatim):
+
+    5 failed, 129 passed in 191.77s (0:03:11)
+
+Failing node ids, verbatim:
+
+    FAILED tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_measurement_commit
+    FAILED tests/test_demo1a_reconciliation.py::test_the_supersession_record_is_dated_and_names_its_cause
+    FAILED tests/test_demo1a_reconciliation.py::test_the_supersession_measurement_postdates_the_last_gitattributes_edit
+    FAILED tests/test_demo1a_reconciliation.py::test_the_supersession_record_is_a_fresh_measurement_of_the_population
+    FAILED tests/test_demo1a_reconciliation.py::test_the_supersession_names_exactly_the_moved_paths
+
+Exactly the plan's pre-registered figure (134 collected, 5 failed, 129 passed): the modified
+moved-path test and new tests 1-4, each failing on `FileNotFoundError` for the absent
+`docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json`.
+`test_the_moved_path_check_fires_on_a_planted_move` (new test 5, pure/in-memory) is not in the
+failure list -- it passes, as the plan's acceptance criterion requires. No third, unexpected
+failure appeared.

@@ -14,6 +14,10 @@ That is D20-13's supersession rule applied to the working-tree measurement rathe
 
 `test_the_committed_record_equals_a_fresh_build` is the gate that stops any value in the record
 from being hand-typed: the committed bytes must equal what the builder produces right now.
+
+**The first dated supersession.** The response the paragraph above promises is
+`docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json` (27-03, D27-11), which the moved-path test
+below reads.
 """
 
 from __future__ import annotations
@@ -45,6 +49,13 @@ ORIGIN_MAIN_COMMIT: Final[str] = "ee9aa255451591e1e64c611b2ffbcb6e60e43ede"
 MERGE_BASE_COMMIT: Final[str] = "c10105fd7f86c09882089fe1b98e28a910d6f544"
 BRANCH_MEASUREMENT_COMMIT: Final[str] = "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed"
 CHARTER_SOURCE_PATH: Final[str] = ".planning/v4.0-MILESTONE-START-RULINGS.md"
+
+# D27-11, D27-17, 27-03: the dated supersession record and the last `.gitattributes` edit it must
+# postdate. Read-only from here -- this file never writes either.
+SUPERSESSION_RECORD_PATH: Final[Path] = (
+    REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_RECONCILIATION_SUPERSESSION.json"
+)
+LAST_GITATTRIBUTES_EDIT_COMMIT: Final[str] = "e492d4e979bd8262ee28e87f2cead69458b61e0a"
 
 POPULATION_COUNT: Final[int] = 289
 CHANGE_COUNTS: Final[dict] = {"ADDED": 282, "MODIFIED": 7}
@@ -183,6 +194,25 @@ def _ls_tree_map(commit: str) -> dict[str, str]:
         _mode, _object_type, object_id = meta.decode("utf-8").split()
         blobs[raw_path.decode("utf-8")] = object_id
     return blobs
+
+
+def _moved_tracked_paths(
+    rows: list[dict], first_blobs: dict[str, str], second_blobs: dict[str, str]
+) -> list[str]:
+    """The sorted paths of `TRACKED*` rows whose blob differs between the two maps. Pure,
+    in-memory -- no git call of its own (D27-11, T-27-17)."""
+    return sorted(
+        row["path"]
+        for row in rows
+        if row["presence_class"].startswith("TRACKED")
+        and first_blobs.get(row["path"]) != second_blobs.get(row["path"])
+    )
+
+
+def _supersession() -> dict:
+    """Reads the dated supersession record fresh, inside each test body rather than through a
+    fixture, so an absent record is that test's own failure and not a setup error (D27-11)."""
+    return json.loads(SUPERSESSION_RECORD_PATH.read_bytes().decode("utf-8"))
 
 
 def _judgement(path: str) -> dict:
@@ -777,12 +807,117 @@ def test_the_branch_measurement_commit_is_an_ancestor_of_head(fresh_record) -> N
 def test_no_tracked_population_path_has_moved_since_the_measurement_commit(fresh_record) -> None:
     """The record pins this branch by SHA so a later commit cannot move it silently. If a commit
     after the measurement commit *did* touch a population path, this fails and the record needs a
-    dated supersession, not a new pin."""
+    dated supersession, not a new pin.
+
+    Two legs, since 27-03 (D27-11, R26-03). (a) The original measurement still holds: every
+    tracked row's blob at `BRANCH_MEASUREMENT_COMMIT` still equals the committed `branch_blob`.
+    (b) `HEAD` is checked against the dated supersession record's own `blob_at_superseding` for
+    each path, read from `docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json` -- never against a
+    silent re-pin of these literals. A later movement, after the supersession was taken, still
+    fails leg (b), because the supersession record's own `blob_at_superseding` would then disagree
+    with a fresh `HEAD` read."""
+    superseded_blobs = _ls_tree_map(BRANCH_MEASUREMENT_COMMIT)
     head_blobs = _ls_tree_map("HEAD")
+    superseding_by_path = {
+        row["path"]: row["blob_at_superseding"] for row in _supersession()["rows"]
+    }
     for row in fresh_record["rows"]:
         if not row["presence_class"].startswith("TRACKED"):
             continue
-        assert head_blobs.get(row["path"]) == row["branch_blob"], row["path"]
+        assert superseded_blobs.get(row["path"]) == row["branch_blob"], row["path"]
+        assert head_blobs.get(row["path"]) == superseding_by_path.get(row["path"]), row["path"]
+
+
+# ---------------------------------------------------------------------------------------------
+# The dated supersession record (D27-11, D27-17, R26-03, T-27-14..T-27-18, 27-03)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_supersession_record_is_dated_and_names_its_cause() -> None:
+    record = _supersession()
+    measured_on = record["measured_on"]
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", measured_on), measured_on
+    assert record["superseded_measurement_commit"] == BRANCH_MEASUREMENT_COMMIT
+    superseding = record["superseding_measurement_commit"]
+    assert re.fullmatch(r"[0-9a-f]{40}", superseding), superseding
+    cause = record["cause"]
+    for token in ("26-05", "T-26-52", "DI-26-04", "R26-03", ".gitattributes"):
+        assert token in cause, token
+
+
+def test_the_supersession_measurement_postdates_the_last_gitattributes_edit() -> None:
+    """D27-17: the supersession measurement is taken after the last `.gitattributes` edit in the
+    phase, and that edit is `e492d4e979` (26-06) -- Phase 27 makes no `.gitattributes` edit of its
+    own."""
+    record = _supersession()
+    superseding = record["superseding_measurement_commit"]
+    for ancestor, descendant in (
+        (LAST_GITATTRIBUTES_EDIT_COMMIT, superseding),
+        (BRANCH_MEASUREMENT_COMMIT, superseding),
+        (superseding, "HEAD"),
+    ):
+        subprocess.run(
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(REPO_ROOT),
+                "merge-base",
+                "--is-ancestor",
+                ancestor,
+                descendant,
+            ],
+            capture_output=True,
+            check=True,
+        )
+    assert _git_text(["log", "-1", "--format=%H", "--", ".gitattributes"]) == (
+        LAST_GITATTRIBUTES_EDIT_COMMIT
+    )
+
+
+def test_the_supersession_record_is_a_fresh_measurement_of_the_population(fresh_record) -> None:
+    record = _supersession()
+    superseding = record["superseding_measurement_commit"]
+    assert [row["path"] for row in record["rows"]] == [
+        row["path"] for row in fresh_record["rows"]
+    ]
+    for fresh_row, record_row in zip(fresh_record["rows"], record["rows"], strict=True):
+        assert record_row["presence_class"] == fresh_row["presence_class"], fresh_row["path"]
+    assert record["presence_class_counts"] == PRESENCE_COUNTS
+
+    superseded_blobs = _ls_tree_map(BRANCH_MEASUREMENT_COMMIT)
+    superseding_blobs = _ls_tree_map(superseding)
+    for row in record["rows"]:
+        if row["presence_class"].startswith("TRACKED"):
+            assert row["blob_at_superseded"] == superseded_blobs.get(row["path"]), row["path"]
+            assert row["blob_at_superseding"] == superseding_blobs.get(row["path"]), row["path"]
+        else:
+            assert row["blob_at_superseded"] is None, row["path"]
+            assert row["blob_at_superseding"] is None, row["path"]
+
+
+def test_the_supersession_names_exactly_the_moved_paths(fresh_record) -> None:
+    record = _supersession()
+    superseding = record["superseding_measurement_commit"]
+    superseded_blobs = _ls_tree_map(BRANCH_MEASUREMENT_COMMIT)
+    superseding_blobs = _ls_tree_map(superseding)
+    expected = _moved_tracked_paths(fresh_record["rows"], superseded_blobs, superseding_blobs)
+    assert record["moved_paths"] == expected == [".gitattributes"]
+
+
+def test_the_moved_path_check_fires_on_a_planted_move() -> None:
+    """Pure, in-memory (T-27-17's negative control): a planted differing blob for one tracked row
+    is reported, identical maps report nothing, and an untracked row's own difference is ignored
+    entirely."""
+    rows = [
+        {"path": "a", "presence_class": "TRACKED_SAME"},
+        {"path": "b", "presence_class": "TRACKED_DIFF"},
+        {"path": "c", "presence_class": "UNTRACKED_SAME"},
+    ]
+    identical = {"a": "1" * 40, "b": "2" * 40, "c": "3" * 40}
+    planted = {"a": "1" * 40, "b": "9" * 40, "c": "4" * 40}
+    assert _moved_tracked_paths(rows, identical, identical) == []
+    assert _moved_tracked_paths(rows, identical, planted) == ["b"]
 
 
 def test_every_charter_clause_quote_appears_verbatim_in_the_charter(fresh_record) -> None:

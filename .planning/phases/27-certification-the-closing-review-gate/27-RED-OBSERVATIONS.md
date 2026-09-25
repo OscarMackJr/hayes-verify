@@ -1395,3 +1395,152 @@ as computed, not asserted in advance of the run.
 
 No new `DISPOSITION` line: this task reads and classifies the certifying run's own result; it
 assigns no new disposition to any DI item.
+
+## 27-06 Task 3 -- fresh replay and measurement record
+
+**Dated:** 2026-09-25 (UTC).
+
+### Preconditions
+
+`ps -W | grep -ci "\.venv"` -> `0` (no live interpreter process). `evidence/` absent
+(`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+`False`).
+
+### The fresh replay, run once at the certifying tree, against the real run root
+
+Command (bound form, H1), run once (design decision 3):
+
+    ./.venv/Scripts/python.exe tests/test_demo1a_certification_replay.py > "$S/27-06-replay.json" 2> "$S/27-06-replay.err"; echo "EXIT=$?" >> "$S/27-06-replay.exit"
+
+`EXIT=0`. Stderr file empty. Stdout JSON (verbatim, `2507` bytes, sha256
+`d7a65e0310626e60dd300c7fb0705867573d3b6faa86de64ea729e70806e2af4`): `all_reproduce: true`,
+`hayes_verify_origin_in_repository: true`; all three scenarios (the two Phase 26 fixture/substituted
+goldens and the refusal golden) report `reproduces: true` and `sealed: true`. `all_reproduce is
+true`, so this is recorded as a success, not
+`## CERTIFYING REPLAY DID NOT REPRODUCE`.
+
+### Sealed files, sha256 taken before removal, then removed by exact path
+
+`evidence/demo1a_runs/` held exactly the three sealed files the replay's own
+`sealed_path_under_run_output_root` fields name, no more and no fewer:
+
+    evidence/demo1a_runs/RUN-20260925T210056Z-55fedd9c/package.json   sha256 e5959cb8aa5e1862921263ec9d1cf58332bcb847832137357fe975fec7c46606 (40177 bytes)
+    evidence/demo1a_runs/RUN-20260925T210101Z-7c71f659/package.json   sha256 e97ac837449d996785e74e3eff00b53f79e7c35c84ec1e3f953abcda3ec2405c (39069 bytes)
+    evidence/demo1a_runs/RUN-20260925T210105Z-4b18b075/package.json   sha256 8b2cc2398141206287144b1da49442eea63b94bc5d7091541d82c546fdf63e5f (11642 bytes)
+
+Each sha256 above equals the replay's own `replayed_canonical_sha256` for that scenario exactly
+(asserted programmatically by the measurement-record build script, not eyeballed).
+
+A Write-tool scratch script, `$S/p2706_remove.py`, removed exactly these three files with
+`os.remove`, then `os.rmdir` on each now-empty parent up to and including `evidence/` -- never a
+recursive delete, and it would have stopped at the first non-empty directory (design decision 3;
+none was encountered). Removed paths, in removal order:
+
+    evidence/demo1a_runs/RUN-20260925T210056Z-55fedd9c/package.json
+    evidence/demo1a_runs/RUN-20260925T210101Z-7c71f659/package.json
+    evidence/demo1a_runs/RUN-20260925T210105Z-4b18b075/package.json
+    evidence/demo1a_runs/RUN-20260925T210056Z-55fedd9c
+    evidence/demo1a_runs/RUN-20260925T210101Z-7c71f659
+    evidence/demo1a_runs/RUN-20260925T210105Z-4b18b075
+    evidence/demo1a_runs
+    evidence
+
+`evidence/` confirmed absent again immediately after (`evidence_exists_after False`, the script's
+own final print).
+
+### The measurement record
+
+A bound-interpreter scratch script (H10), `$S/p2706_build.py`, was written with the Write tool and
+run once. It reads the full-suite output file, the replay's stdout file and exit file, and the
+certification record's own git blob -- every verbatim field copied programmatically, never
+retyped -- and writes `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` with
+`json.dumps(..., indent=2, ensure_ascii=False) + "\n"`, UTF-8, binary mode.
+`measured_at_head` is `af76aff7701b14e5aa1902f2e8dfe5119adb8a9a` (Task 2's own commit, HEAD at the
+moment the script ran) -- not this task's own commit, for the same reason 27-05's
+`measured_at_commit` used the prior commit: a commit cannot contain its own SHA.
+`certification_record_blob` is `c04c2bee21ea13ce853532ffe6af5542fbebf4fd`
+(`git rev-parse HEAD:docs/demo1a/DEMO_1A_CERTIFICATION.json`).
+
+### Deviation: the full-suite output file is not entirely UTF-8
+
+`full_suite_bytes.decode("utf-8")` raised `UnicodeDecodeError` at byte offset 11437: one stray
+`\xa7` byte (a cp1252-encoded section-mark character embedded in a quoted docstring inside the
+suite's own printed failure text) is not valid UTF-8. This is upstream test output, not something
+this task writes. Resolved (Rule 3, auto-fixed blocking issue) by decoding with
+`errors="replace"` **only** to locate the summary and `FAILED` lines by text; `output_sha256`
+above is computed on the file's raw bytes, never on this decoded form, so the recorded digest is
+unaffected. Neither the `summary_line` nor `exit_line` field written into the record contains this
+byte -- both are plain ASCII, matched against the lenient-decoded text and asserted equal to the
+literal already recorded in Task 2's own ledger section.
+
+### Deviation: two `tests_modified_since_phase_start` citation sentences originally read "GREEN"
+
+A first draft of two of the four `tests_modified_since_phase_start` statements cited "27-01 Task 2
+-- GREEN" and "DI-25-03a reflowed, GREEN" (this ledger's own section headings). `grep -ci "green"
+docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` printed `2` against Task 3's own acceptance
+criterion of `0` -- the record must describe results only by the runner's own words and counts,
+never a paraphrase like "green". Resolved (Rule 1, auto-fixed bug, caught before commit) by citing
+the same two ledger sections by their task number only ("27-01 Task 2", "27-02 Task 2 -- DI-25-03a
+reflowed"), dropping the word "GREEN" without changing which section is cited or the substance of
+either statement. Re-run confirmed `grep -ci "green" docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`
+now prints `0`.
+
+### `tests_modified_since_phase_start`
+
+Four `M` (modified) tracked test files between `860f6aa110f29e8e9708e8e5254e448681afd792` (Phase
+27's start revision) and the certifying commit `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`
+(`git diff --name-status`, three `A` (added) files excluded -- an added file cannot be a
+relaxation of an existing check):
+
+- `tests/test_demo1a_demo0_byte_unchanged.py` -- the two `hash-object` reads pinned to
+  `-c core.autocrlf=true` (D27-12, 27-01 Task 2); not a relaxation, same operands and comparisons.
+- `tests/test_demo1a_evidence_acquisition.py` -- two docstring citation lines reflowed for line
+  length (27-02 Task 2); not a relaxation, no test body touched.
+- `tests/test_demo1a_profile_ancestry.py` -- the declared-path cardinality pins moved 26 -> 34
+  (27-03 Task 1); not a relaxation, the same count-pin assertions still fire on the new, wider,
+  explicitly-declared total.
+- `tests/test_demo1a_reconciliation.py` -- pinned `hash-object` reads (27-01 Task 2) plus a dated
+  supersession leg and five new tests added to the moved-path check (27-03 Task 2/3); not a
+  relaxation, every change adds or re-targets an assertion, and none removes one.
+
+### Verify run -- the plan's full `<verify>` command
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_aa4_run_record_sink.py tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py
+
+Runner summary line (verbatim):
+
+    39 passed in 30.46s
+
+0 failed across all three files, matching the plan's acceptance criterion. `evidence/` confirmed
+absent.
+
+### Post-write acceptance checks
+
+    ./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"
+
+prints `False`.
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json','rb').read().decode('utf-8')); print(sorted(s['golden_path'] for s in d['replay']['output']['scenarios']))"
+
+prints exactly the three `tests/fixtures/demo1a/golden/phase26-*/package.json` paths.
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json','rb').read().decode('utf-8')); print(d['full_suite']['summary_line']); print(d['v3_0_bar'])"
+
+prints `3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)` and the v3.0 bar exactly as Task 2
+computed it (`passed_not_smaller: True`, `failures_only_the_two_d2_residuals: False`,
+`failures_outside_the_d2_residuals: ['DI-25-03b']`).
+
+`grep -ci "green" docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` -> `0`.
+
+The record contains 0 CR bytes (H12), and no `%` character.
+
+    git diff --quiet f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc HEAD -- <the 25 digested paths>; echo "EXIT=$?"
+
+-> `EXIT=0`. No digested path moved by this task's own commit.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task records the certifying measurement; it assigns no new
+disposition to any DI item.

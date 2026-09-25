@@ -1681,3 +1681,91 @@ prints `cr_count 0`. The skeleton contains no CR byte.
 
 No new `DISPOSITION` line: this task writes the unruled skeleton record; it assigns no new
 disposition to any DI item.
+
+## 27-07 Task 2 -- the certifying measurement's consistency checks
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git status --porcelain | wc -l` -> `265`.
+- `git rev-parse HEAD` -> `6447215ef0...` (Task 1's own commit).
+- `ps -W | grep -ci "\.venv"` -> `0` (no live interpreter process).
+
+### The seven tests, appended first (implements CERTIFY-03's written record, D27-13, D27-15)
+
+Tests 13-19 were appended to `tests/test_demo1a_certification_gate_record.py`, each referencing
+`_measurement_problems` (not yet defined). `_git_blob` and `EXPECTED_GROUP_PATHS` are imported from
+`test_demo1a_certification`; `CERTIFICATION_REPLAY_SCENARIOS` from `test_demo1a_certification_replay`.
+
+### RED run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Runner summary line (verbatim):
+
+    5 failed, 14 passed in 1.23s
+
+Failing node ids, verbatim:
+
+    FAILED tests/test_demo1a_certification_gate_record.py::test_every_certifying_run_failure_is_attributed
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_measurement_computes_the_v3_0_bar_from_its_own_counts
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_measurement_lists_every_modified_test_file_since_the_phase_start
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_measurement_check_fires_on_a_planted_inconsistency
+
+Each fails with `NameError: name '_measurement_problems' is not defined`. Tests 13
+(`test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification`) and 17
+(`test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest`) check the committed
+measurement record directly and pass, together with all twelve Task 1 tests -- exactly the plan's
+own pre-registered figure (`5 failed, 14 passed`). No third, unexpected failure appeared.
+
+### GREEN edit
+
+`_parse_summary_counts`, `_modified_test_paths` and `_measurement_problems` were implemented per
+`27-07-PLAN.md`'s Task 2 `<behavior>`; tests 14, 15, 16 and 18 delegate to `_measurement_problems`,
+as the plan's own action step names.
+
+### Deviation: five ruff findings in the new Task 2 additions (H5)
+
+`ruff check tests/test_demo1a_certification_gate_record.py` reported three `E501` (an over-length
+comment naming the Phase 23 module attribute, a default-argument function signature, a SHA-shape
+boolean expression), one `FURB188` (a slice-based prefix strip the linter prefers as
+`str.removeprefix`) and one `ISC004` (unparenthesised implicit string concatenation in a list
+literal for the provenance line). Resolved (Rule 3, blocking; the plan's own H5 hazard requires
+ruff-clean test code): the comment was reworded across two lines, the function signature reflowed
+onto its own line, `removeprefix` used in place of the ternary slice, the provenance line's two
+literals wrapped in parentheses, and the SHA-shape expression split across an intermediate
+`stripped_note` variable. No assertion, docstring claim or test behaviour changed; re-run confirmed
+`All checks passed!` and the full 39-test verify command below unchanged at `39 passed`.
+
+### GREEN run -- the plan's full `<verify>` command
+
+Command (bound form, H1), run only after `ps -W` confirmed no live `.venv` process:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py
+
+Runner summary line (verbatim):
+
+    39 passed in 19.03s
+
+0 failed: `tests/test_demo1a_certification_gate_record.py` reads 19 passed (12 Task 1 + 7 Task 2),
+`tests/test_demo1a_certification.py` reads 12 passed, `tests/test_demo1a_phase27_governance.py`
+reads 8 passed -- matching the plan's acceptance criteria exactly.
+
+### Line-length regression gate
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    1 failed, 7 passed in 2.66s
+
+The single failure, verbatim: `tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree`
+(DI-25-03b, unchanged, naming exactly `['.claude/hooks/guard.py', '.claude/hooks/sweep.py']`) --
+unchanged by this task's own edits.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task checks CERTIFY-03's written measurement record for internal
+honesty; it assigns no new disposition to any DI item.

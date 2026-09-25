@@ -1,5 +1,6 @@
-"""CERTIFY-02: the DEMO-1B closing review gate's unruled skeleton record, its item grammar and
-its mechanical disposition derivation.
+"""CERTIFY-02/CERTIFY-03: the DEMO-1B closing review gate's unruled skeleton record, its item
+grammar, its mechanical disposition derivation, and the certifying measurement's internal
+consistency.
 
 **What this file proves, and what it cannot prove.** `27-CHECKPOINT-DEMO1B-GATE.md` is a skeleton:
 every item reads `NOT YET ASKED` / `NOT YET RULED`, written by an executor that rules on nothing.
@@ -24,6 +25,14 @@ memory (either from the committed text or from a hand-built synthetic record) an
 reimplemented; an absent or broken gate is a collection error for this whole file, never a silent
 pass.
 
+**Task 2's half** checks CERTIFY-03's written record, `DEMO_1A_CERTIFYING_MEASUREMENT.json`, for
+internal honesty: every certifying-suite failure attributed, the v3.0 bar computed from the
+record's own counts, a timeout rerun (if any) recorded beside -- never instead of -- the full run,
+the fresh replay reproducing all three goldens, and every test file modified since the phase start
+named with a non-empty statement. `_measurement_problems` is the one pure helper these checks
+share; it never mutates anything, though it does its own read-only git reads (T-1-11: no verb
+beyond `diff --name-status`/`log`, no write, no lock).
+
 Reproduction (never an unbound interpreter invocation, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo1a_certification_gate_record.py
@@ -31,11 +40,17 @@ Reproduction (never an unbound interpreter invocation, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 from typing import Final
 
+from test_demo1a_certification import EXPECTED_GROUP_PATHS, _git_blob
+from test_demo1a_certification_replay import CERTIFICATION_REPLAY_SCENARIOS
+
+from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_profile_approval_gate as gate
 from hayes_verify.demo1a_profile_consumption_gate import (
@@ -54,6 +69,11 @@ CERTIFICATION_JSON_PATH: Final[Path] = REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_
 MEASUREMENT_JSON_PATH: Final[Path] = (
     REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_CERTIFYING_MEASUREMENT.json"
 )
+
+# 27-04-PLAN.md's own start-revision pin, redeclared here rather than imported: a data constant,
+# not behaviour, following the same convention `test_demo1a_phase27_governance.py` and
+# `demo1a_profile_ancestry.py`'s supersession module each already use for their own copy.
+PHASE_TWENTY_SEVEN_START_REVISION: Final[str] = "860f6aa110f29e8e9708e8e5254e448681afd792"
 
 # Design decision 1 (27-07-PLAN.md): the twelve pinned items, their headers, titles and offered
 # option labels, in the order the checkpoint asks them. The thirteenth-and-beyond items -- one
@@ -129,7 +149,8 @@ NOT_A_DEMO1B_PRECONDITION_ITEMS: Final[tuple[str, ...]] = ("P23-5", "P23-6A", "P
 # The three items whose selections together name the DEMO-1B target tuple AUTHZ binds (D27-09).
 _TARGET_TUPLE_ITEMS: Final[tuple[str, ...]] = ("TARGET", "SHA", "OWNER")
 
-# Grammar, copied from Phase 23's own record parser (`demo1a_profile_approval_gate._SELECTION_PATTERN`).
+# Grammar, copied from Phase 23's own record parser (`demo1a_profile_approval_gate`, the
+# `_SELECTION_PATTERN` module attribute).
 _SELECTION_PATTERN: Final[str] = r'^\*\*Option selected \(verbatim\):\*\* "(.+)"$'
 _OPTION_LINE_RE: Final[re.Pattern[str]] = re.compile(_SELECTION_PATTERN, re.MULTILINE)
 _NOTES_LINE_RE: Final[re.Pattern[str]] = re.compile(
@@ -146,6 +167,12 @@ _ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
 # no text this module builds can be mistaken for a real ruling by a reader or a text search.
 SYNTHETIC_OPTION: Final[str] = "SYNTHETIC-OPTION"
 
+# A pytest `-q` summary line's own counts, e.g. "3 failed, 3980 passed, 1 skipped in 4063.47s
+# (1:07:43)". `skipped` is optional -- a wholly-green run's line carries no such clause.
+_SUMMARY_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+) failed, (\d+) passed(?:, (\d+) skipped)? in"
+)
+
 
 # ---------------------------------------------------------------------------------------------
 # Readers
@@ -158,6 +185,10 @@ def _read_record() -> str:
 
 def _certification() -> dict:
     return json.loads(CERTIFICATION_JSON_PATH.read_bytes().decode("utf-8"))
+
+
+def _measurement() -> dict:
+    return json.loads(MEASUREMENT_JSON_PATH.read_bytes().decode("utf-8"))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -196,8 +227,7 @@ def item_header(item_id: str) -> str:
     `"Open " + <failure id without its "DI-" prefix>` (design decision 1)."""
     if item_id.startswith("UNFIXED-"):
         failure_id = _unfixed_failure_id(item_id)
-        suffix = failure_id[len("DI-") :] if failure_id.startswith("DI-") else failure_id
-        return f"Open {suffix}"
+        return f"Open {failure_id.removeprefix('DI-')}"
     return ITEM_HEADERS[item_id]
 
 
@@ -320,7 +350,9 @@ def _record_shape_problems(text: str, certification: dict) -> list[str]:
     return problems
 
 
-def _synthetic_ruling_body(*, option: str = SYNTHETIC_OPTION, provenance_date: str = "2026-01-01") -> str:
+def _synthetic_ruling_body(
+    *, option: str = SYNTHETIC_OPTION, provenance_date: str = "2026-01-01"
+) -> str:
     """An in-memory, clearly-synthetic post-ruling body in the pinned format. Never written to any
     file."""
     return "\n".join(
@@ -387,8 +419,10 @@ def _synthetic_item_section(item_id: str, title: str, *, selected: str, notes: s
             "",
             f'**Option selected (verbatim):** "{selected}"',
             f"**Free-text notes (verbatim):** {notes_line}",
-            "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main "
-            "session on 2026-01-01; not relayed through any subagent.",
+            (
+                "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main "
+                "session on 2026-01-01; not relayed through any subagent."
+            ),
             "",
         ]
     )
@@ -481,7 +515,8 @@ def derive_dispositions(text: str, certification: dict) -> dict[str, str]:
             named = selected == "Other" and bool(note and note.strip())
             line = "NAMED" if named else "NOT NAMED"
             if item_id == "SHA":
-                shape_ok = bool(note) and re.fullmatch(r"[0-9a-f]{40}", (note or "").strip()) is not None
+                stripped_note = (note or "").strip()
+                shape_ok = bool(note) and re.fullmatch(r"[0-9a-f]{40}", stripped_note) is not None
                 line += "; SHA_SHAPE_MATCH" if shape_ok else "; SHA_SHAPE_MISMATCH"
             result[item_id] = line
         elif item_id in ("AUTHZ", "SCOPE"):
@@ -706,3 +741,307 @@ def test_the_derivation_never_reads_an_unruled_item_as_anything_but_not_yet_rule
     derived = derive_dispositions(text, certification)
     assert set(derived) == set(all_item_ids(certification))
     assert set(derived.values()) == {NOT_YET_RULED_SENTINEL}
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the certifying measurement's internal consistency
+# ---------------------------------------------------------------------------------------------
+
+
+def _parse_summary_counts(summary_line: str) -> tuple[int, int, int]:
+    """Pure: `(failed, passed, skipped)` parsed from a pytest `-q` summary line. `skipped` is `0`
+    when the line carries no `skipped` clause."""
+    match = _SUMMARY_LINE_RE.search(summary_line)
+    assert match is not None, summary_line
+    failed = int(match.group(1))
+    passed = int(match.group(2))
+    skipped = int(match.group(3)) if match.group(3) else 0
+    return failed, passed, skipped
+
+
+def _modified_test_paths(start_revision: str, end_revision: str) -> tuple[str, ...]:
+    """Read-only git: the sorted `M` (modified) paths under `tests/` between two revisions."""
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "diff",
+            "--name-status",
+            start_revision,
+            end_revision,
+            "--",
+            "tests",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    modified: list[str] = []
+    for line in completed.stdout.splitlines():
+        if not line:
+            continue
+        status, path = line.split("\t", 1)
+        if status == "M":
+            modified.append(path)
+    return tuple(sorted(modified))
+
+
+def _measurement_problems(measurement: dict, certification: dict) -> list[str]:
+    """Pure over its two dict arguments, plus this function's own read-only git reads (never a
+    mutation): every internal-consistency problem in `measurement` against `certification` -- an
+    unattributed certifying-suite failure, a `FIXED_IN_PHASE_27` node id reappearing as a failure,
+    a full-suite count disagreeing with its own summary line, a v3.0-bar boolean disagreeing with
+    the counts it is computed from, a `timeout_rerun` recorded without a `DI-26-06-TIMEOUT`
+    classification or a positive `full_suite.failed`, or a `tests_modified_since_phase_start` entry
+    that is missing, extra, or carries an empty statement. Empty over an honest record."""
+    problems: list[str] = []
+
+    close_run_failures = certification["close_run_failures"]
+    fixed_node_ids = {
+        failure["node_id"]
+        for failure in close_run_failures
+        if failure["disposition"] == "FIXED_IN_PHASE_27"
+    }
+    non_fixed_node_ids = {
+        failure["node_id"]
+        for failure in close_run_failures
+        if failure["disposition"] != "FIXED_IN_PHASE_27"
+    }
+
+    full_suite = measurement.get("full_suite", {})
+    failed_node_ids = full_suite.get("failed_node_ids", [])
+    classification = measurement.get("failure_classification", {})
+
+    for node_id in failed_node_ids:
+        if node_id in fixed_node_ids:
+            problems.append(
+                f"{node_id}: a FIXED_IN_PHASE_27 node id appears as a certifying failure"
+            )
+        code = classification.get(node_id)
+        if code is None:
+            problems.append(f"{node_id}: not attributed in failure_classification")
+            continue
+        if code == "DI-26-06-TIMEOUT":
+            if not node_id.startswith("tests/test_demo0_terminal_determinism.py::"):
+                problems.append(
+                    f"{node_id}: classified DI-26-06-TIMEOUT but is not a "
+                    "test_demo0_terminal_determinism.py node id"
+                )
+        elif node_id not in non_fixed_node_ids:
+            problems.append(
+                f"{node_id}: not a disclosed non-fixed close_run_failure and not DI-26-06-TIMEOUT"
+            )
+
+    summary_line = full_suite.get("summary_line", "")
+    failed, passed, skipped = _parse_summary_counts(summary_line)
+    if full_suite.get("failed") != failed:
+        problems.append(f"full_suite.failed {full_suite.get('failed')!r} != {failed} (parsed)")
+    if full_suite.get("passed") != passed:
+        problems.append(f"full_suite.passed {full_suite.get('passed')!r} != {passed} (parsed)")
+    if full_suite.get("skipped") != skipped:
+        problems.append(f"full_suite.skipped {full_suite.get('skipped')!r} != {skipped} (parsed)")
+
+    v3_0_bar = measurement.get("v3_0_bar", {})
+    expected_passed_not_smaller = passed >= 2481
+    if v3_0_bar.get("passed_not_smaller") != expected_passed_not_smaller:
+        problems.append(
+            f"v3_0_bar.passed_not_smaller {v3_0_bar.get('passed_not_smaller')!r} != "
+            f"{expected_passed_not_smaller} (passed={passed})"
+        )
+    v3_0_failed = set(v3_0_bar.get("v3_0_failed_node_ids", []))
+    expected_only_two = set(failed_node_ids) == v3_0_failed
+    if v3_0_bar.get("failures_only_the_two_d2_residuals") != expected_only_two:
+        problems.append(
+            "v3_0_bar.failures_only_the_two_d2_residuals disagrees with the failed-node-id sets"
+        )
+
+    timeout_rerun = measurement.get("timeout_rerun")
+    if timeout_rerun is not None:
+        if "DI-26-06-TIMEOUT" not in classification.values():
+            problems.append(
+                "timeout_rerun is recorded but no failed id is classified DI-26-06-TIMEOUT"
+            )
+        if full_suite.get("failed", 0) <= 0:
+            problems.append("timeout_rerun is recorded but full_suite.failed is not > 0")
+
+    certifying_commit = measurement.get("certifying_commit")
+    recorded = measurement.get("tests_modified_since_phase_start", [])
+    if certifying_commit:
+        expected_modified = _modified_test_paths(
+            PHASE_TWENTY_SEVEN_START_REVISION, certifying_commit
+        )
+        recorded_paths = tuple(entry.get("path") for entry in recorded)
+        if recorded_paths != expected_modified:
+            problems.append(
+                f"tests_modified_since_phase_start paths {recorded_paths} != {expected_modified}"
+            )
+    for entry in recorded:
+        if not str(entry.get("statement", "")).strip():
+            problems.append(f"{entry.get('path')}: empty statement")
+
+    return problems
+
+
+def test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification() -> None:
+    measurement = _measurement()
+    certifying_commit = measurement["certifying_commit"]
+    certification_path = "docs/demo1a/DEMO_1A_CERTIFICATION.json"
+
+    blob_at_commit = _git_blob(certifying_commit, certification_path)
+    assert blob_at_commit == measurement["certification_record_blob"]
+    blob_at_head = _git_blob("HEAD", certification_path)
+    assert blob_at_head == blob_at_commit
+
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "log",
+            "--format=%H",
+            "-1",
+            certifying_commit,
+            "--",
+            certification_path,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert completed.stdout.strip() == certifying_commit
+
+    all_paths = [path for paths in EXPECTED_GROUP_PATHS.values() for path in paths]
+    diff = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "diff",
+            "--quiet",
+            certifying_commit,
+            "HEAD",
+            "--",
+            *all_paths,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert diff.returncode == 0
+
+
+def test_every_certifying_run_failure_is_attributed() -> None:
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+
+    close_run_failures = certification["close_run_failures"]
+    fixed_node_ids = {
+        failure["node_id"]
+        for failure in close_run_failures
+        if failure["disposition"] == "FIXED_IN_PHASE_27"
+    }
+    for node_id in measurement["full_suite"]["failed_node_ids"]:
+        assert node_id not in fixed_node_ids, node_id
+        assert node_id in measurement["failure_classification"], node_id
+
+
+def test_the_measurement_computes_the_v3_0_bar_from_its_own_counts() -> None:
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+
+    full_suite = measurement["full_suite"]
+    failed, passed, skipped = _parse_summary_counts(full_suite["summary_line"])
+    assert full_suite["passed"] == passed
+    assert full_suite["failed"] == failed
+    assert full_suite["skipped"] == skipped
+
+    v3_0_bar = measurement["v3_0_bar"]
+    assert v3_0_bar["passed_not_smaller"] == (passed >= 2481)
+    assert v3_0_bar["failures_only_the_two_d2_residuals"] == (
+        set(full_suite["failed_node_ids"]) == set(v3_0_bar["v3_0_failed_node_ids"])
+    )
+
+
+def test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run() -> None:
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+
+    timeout_rerun = measurement.get("timeout_rerun")
+    if timeout_rerun is not None:
+        assert "DI-26-06-TIMEOUT" in measurement["failure_classification"].values()
+        assert measurement["full_suite"]["failed"] > 0
+
+    text = MEASUREMENT_JSON_PATH.read_text(encoding="utf-8")
+    assert "green" not in text.lower()
+
+
+def test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest() -> None:
+    measurement = _measurement()
+    replay = measurement["replay"]
+    output = replay["output"]
+    assert output["all_reproduce"] is True
+
+    scenario_paths = tuple(scenario["golden_path"] for scenario in output["scenarios"])
+    assert scenario_paths == tuple(path for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS)
+
+    computed = hashlib.sha256(contracts.canonical_json_bytes(output) + b"\n").hexdigest()
+    assert replay["output_sha256"] == computed
+
+    for scenario in output["scenarios"]:
+        golden = json.loads((REPO_ROOT / scenario["golden_path"]).read_bytes().decode("utf-8"))
+        assert scenario["golden_canonical_sha256"] == contracts.document_sha256(golden)
+
+    removed = replay["removed_paths"]
+    assert len(removed) > 0
+    for path in removed:
+        assert not (REPO_ROOT / path).exists(), path
+
+
+def test_the_measurement_lists_every_modified_test_file_since_the_phase_start() -> None:
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+
+    expected = _modified_test_paths(
+        PHASE_TWENTY_SEVEN_START_REVISION, measurement["certifying_commit"]
+    )
+    recorded = measurement["tests_modified_since_phase_start"]
+    assert tuple(entry["path"] for entry in recorded) == expected
+    for entry in recorded:
+        assert entry["statement"].strip() != "", entry
+
+
+def test_the_measurement_check_fires_on_a_planted_inconsistency() -> None:
+    """Every variant below is a deep, in-memory copy -- nothing is written anywhere."""
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+
+    flipped = json.loads(json.dumps(measurement))
+    flipped["v3_0_bar"]["passed_not_smaller"] = not flipped["v3_0_bar"]["passed_not_smaller"]
+    assert any(
+        "passed_not_smaller" in problem
+        for problem in _measurement_problems(flipped, certification)
+    )
+
+    unattributed = json.loads(json.dumps(measurement))
+    victim = next(iter(unattributed["failure_classification"]))
+    unattributed["failure_classification"].pop(victim)
+    assert any(
+        "not attributed" in problem
+        for problem in _measurement_problems(unattributed, certification)
+    )
+
+    dropped = json.loads(json.dumps(measurement))
+    dropped["tests_modified_since_phase_start"] = dropped["tests_modified_since_phase_start"][:-1]
+    assert any(
+        "tests_modified_since_phase_start" in problem
+        for problem in _measurement_problems(dropped, certification)
+    )

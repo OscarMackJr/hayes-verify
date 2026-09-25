@@ -241,3 +241,42 @@ writer file after 26-08 (`34 passed`), so both replacement controls exist and pa
 
 **Why it is not corrected in place.** 26-02-PLAN.md is committed and was executed as written. The
 remedy is a deliberate register correction that cites this item, the same remedy DI-26-05 names.
+
+## Close rulings applied (26-CLOSE-RULINGS.md, 2026-09-24)
+
+These are the developer's rulings, given through the orchestrator's AskUserQuestion after
+26-VERIFICATION.md returned `human_needed`. They are recorded verbatim in `26-CLOSE-RULINGS.md`,
+committed on its own as e614b2e6e0. The paragraphs below state their effect on the items above. Each
+earlier item's own text is left as written.
+
+- **DI-26-04, R26-03, "Confirmed as stated".** DI-26-04 closes open. The remedy is a dated
+  supersession record by the RECON-01/02 baseline's next owner, and re-pinning stays rejected. The
+  verifier noted that the phase directory held only agent statements of that ruling; R26-03 is its
+  verbatim record.
+- **DI-26-07, R26-01, "Accept commit instant (Recommended)".** Platform evidence records carrying
+  the contracted commit's committer instant is now **developer-accepted**. It is no longer only an
+  orchestrator decision awaiting disclosure.
+- **IN-05, R26-02, "Gap-close IN-05 (Recommended)".** IN-05 is closed by gap-closure plan 26-13,
+  not carried open.
+
+## DI-26-09: items carried open at close by developer ruling R26-04 ("Carry as disclosed (Recommended)")
+
+None of these is a fail-open today. Each stays open, as information, for a later owner.
+
+- **WR-10 (26-REVIEW.md).** The 24-line prose-exemption set in `tests/test_demo1a_phase26_governance.py`
+  is keyed on stripped text alone, with no file or count. Seven entries are runnable bare-runner command
+  lines from the byte-pinned 26-RESEARCH.md. No offence is hidden today.
+- **IN-01.** The writer's segment check does not refuse an embedded NUL, a trailing dot or space, or a
+  reserved device name. The entry point only ever passes the constant `("package.json",)`.
+- **IN-03.** `_evidence_records_of` and `_split_conditions` de-duplicate last-wins, which is DI-25-04's
+  shape at package level. This is harmless while collectors draw from one acquisition result.
+- **T-26-110 (26-11-PLAN.md), found by the verifier.** The row names no test function. The control
+  exists: the `%ct` leg of `test_two_real_runs_over_unchanged_fixtures_agree_except_the_allowlist`.
+  This is the same register-citation class as DI-26-05 and DI-26-08.
+- **Caller-controlled `registry` and `ems_repository_root`, found by the verifier.** After CR-01's fix,
+  a caller can still supply these to `run_assessment` and `replay_sealed_package`, and `main` exposes
+  `--registry` and `--ems-repository-root`. No Phase 26 threat row names either one. This is an
+  omission in the register, not a false claim. The evidence seams themselves are accepted by T-26-94.
+- **The goldens' time coincidence, found by the verifier (minor).** The pinned fixture commit time
+  equals the goldens' fixed run-clock time (both 2026-09-23T00:00:00Z). So the goldens alone cannot
+  catch evidence stamped from the run clock. The entry-point tests enforce CR-05.

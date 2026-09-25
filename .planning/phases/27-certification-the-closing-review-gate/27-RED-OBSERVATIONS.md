@@ -800,3 +800,69 @@ confirmed absent. No `.venv` process running.
 
 No new `DISPOSITION` line: this task closes no debt item. It is the enforcing check T-27-20,
 T-27-21 and T-27-22 name, not a gap-closure fix.
+
+## 27-04 Task 2 -- the replay driver's tests, RED
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `72e2316a9d7a696d2799b4d9f550b82bb4efa005` (this plan's Task 1 commit).
+- `git status --porcelain | wc -l` -> `265` before this task's edit; `266` after (one new
+  untracked file, `tests/test_demo1a_certification_replay.py`).
+- No `.venv` interpreter process running (`ps -W`). `evidence/` absent.
+
+### The written file (implements D27-15, design decisions 1-3)
+
+`tests/test_demo1a_certification_replay.py` was written per `27-04-PLAN.md`'s Task 2 `<behavior>`:
+four tests referencing `CERTIFICATION_REPLAY_SCENARIOS`, `run_certification_replay` and `main` as
+module globals that do not exist yet (none is stubbed). `test_the_driver_reports_a_non_reproducing_
+replay`'s fake alters `known_limitations` (a non-volatile field present on all three goldens,
+including the refusal golden whose `control_results` is empty) rather than only a control result's
+`rationale`, so the negative control discriminates on every scenario, not only the two non-refusal
+ones. The golden module's own autouse fixture (`_redirect_run_output_root`) is never imported; every
+test redirects `entrypoint.RUN_OUTPUT_ROOT` inline through its own `monkeypatch` call instead.
+
+### RED run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_replay.py
+
+Runner summary line (verbatim):
+
+    4 failed in 0.32s
+
+Failing node ids, verbatim, each with a `NameError` on exactly one driver name:
+
+    FAILED tests/test_demo1a_certification_replay.py::test_the_scenarios_are_exactly_the_three_phase_twenty_six_goldens (NameError: name 'CERTIFICATION_REPLAY_SCENARIOS' is not defined)
+    FAILED tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces (NameError: name 'run_certification_replay' is not defined)
+    FAILED tests/test_demo1a_certification_replay.py::test_the_driver_reports_a_non_reproducing_replay (NameError: name 'run_certification_replay' is not defined)
+    FAILED tests/test_demo1a_certification_replay.py::test_main_prints_canonical_json_and_returns_by_all_reproduce (NameError: name 'main' is not defined)
+
+Exactly `4 failed`, matching the plan's acceptance criterion. `evidence/` confirmed absent
+immediately after the run.
+
+### Disclosure: ruff reports 5 `F821` findings, expected and not treated as blocking for this task
+
+Unlike 27-04's Task 1 (which required "ruff is clean" as an explicit acceptance criterion, per the
+standing H5 hazard, and so needed a RED-phase `NotImplementedError` stub -- see 27-01 Task 1's own
+precedent for the same condition), Task 2's own `<action>` and `<acceptance_criteria>` in
+`27-04-PLAN.md` name no lint requirement, and its `<verify>` is the pytest command only. Task 2's
+own `<action>` explicitly instructs referencing the three names "as module globals that do not
+exist yet" -- a stub would defeat the `NameError` acceptance criterion for at least
+`CERTIFICATION_REPLAY_SCENARIOS` (a stubbed empty tuple would fail the first test via
+`AssertionError`, not `NameError`). `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_
+certification_replay.py` reports `F821 Undefined name` five times (the three names, referenced
+five times across the four test bodies) -- expected, and resolved by Task 3's GREEN, which defines
+all three and lints clean per its own explicit `<action>` step ("Keep every line at 100 columns or
+fewer. Lint.").
+
+### Post-run checks
+
+`git status --porcelain | wc -l` -> `266` (one new untracked file; the ledger's own edit not yet
+staged). `evidence/` absent. No `.venv` process running.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task writes failing tests only, no gap-closure fix.

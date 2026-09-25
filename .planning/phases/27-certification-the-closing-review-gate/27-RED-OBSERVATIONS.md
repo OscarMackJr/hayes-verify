@@ -1306,3 +1306,92 @@ The orchestrator launches, once, immediately after this commit:
 
 Output path:
 `C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-06-full-suite.txt`.
+
+## 27-06 Task 2 -- certifying run, result
+
+**Dated:** 2026-09-25 (UTC).
+
+### Orchestrator deviation, continued: the run itself was launched and read by the orchestrator
+
+Per Task 1's own recorded deviation, the certifying full-suite command was launched by the
+orchestrator (not this executor) from the main session, in the background, exactly once,
+immediately after Task 1's commit (`7f676ac5c1`) landed. This executor was dispatched only after
+the run's own `EXIT=` line was already present in the output file. This is the same procedural
+substitution Task 1 already disclosed -- who issues and who reads the command -- not a change to
+the command, the netblock plugin, the redirection target, or the `EXIT=$?` capture (Rule 3,
+auto-fixed blocking issue; an executor session cannot carry a 1-8 hour background run to its own
+completion).
+
+### Start time and output path
+
+Start time (UTC): `2026-09-25T19:49:19Z`. Output path:
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-06-full-suite.txt`.
+Command (bound form, H1), exactly as Task 1 recorded it:
+
+    ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > "$S/27-06-full-suite.txt" 2>&1; echo "EXIT=$?" >> "$S/27-06-full-suite.txt"
+
+### Preconditions re-confirmed before reading the result
+
+`ps -W | grep -ci "\.venv"` -> `0` (no live interpreter process). `git rev-parse HEAD` ->
+`7f676ac5c12e5dc3264ebc2c32edb216261e2da1` (this plan's Task 1 commit, unchanged since Task 1).
+`git status --porcelain | wc -l` -> `265`, unchanged.
+
+### Runner summary line and EXIT line, verbatim, read from the file only
+
+    3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)
+    EXIT=1
+
+Whole-file sha256 (`$S/27-06-full-suite.txt`, 15760 bytes):
+`1b663e5dad62d85cf70d7f5c91b07f4c4ff19103526e619ad0807aa2e149ba8f`.
+
+### Failed node ids, verbatim, in the order pytest reported them
+
+    FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+    FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+    FAILED tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree
+
+`grep -c "TimeoutExpired" "$S/27-06-full-suite.txt"` -> `0`. No `DI-26-06` `TimeoutExpired` failure
+in `tests/test_demo0_terminal_determinism.py` appeared, so D27-13's rerun condition does not hold
+(`timeout_rerun: null`).
+
+### Classification against `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s `close_run_failures`
+
+Every failed node id is attributed, none is `FIXED_IN_PHASE_27`, and no unattributed failure
+appeared -- exactly Task 1's own prediction (design decision 1), with no `DI-26-06` timeout:
+
+| Failed node id | `di_id` / `failure_id` | Certification disposition |
+| --- | --- | --- |
+| `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries` | DI-26-01 | `V3_0_ACCEPTED_RESIDUAL` |
+| `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module` | DI-26-02 | `V3_0_ACCEPTED_RESIDUAL` |
+| `tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree` | DI-25-03b | `UNFIXED_WITHIN_RULES` |
+
+No `FIXED_IN_PHASE_27` node id failed. This plan does **not** stop at
+`## CERTIFYING RUN DIVERGED`: every failed node id resolves to a `close_run_failures` entry whose
+`disposition` is not `FIXED_IN_PHASE_27`, exactly the design decision 1 prediction.
+
+### D27-13 rerun
+
+Not applicable: no `DI-26-06` `TimeoutExpired` failure appeared (confirmed above by the
+`TimeoutExpired` grep returning `0`). `timeout_rerun` is `null`. The full run's own summary line
+above is the only summary line for this run; it is not described as green anywhere in this section
+(it reads `3 failed, 3980 passed, 1 skipped`, transcribed verbatim, not paraphrased).
+
+### v3.0 bar comparison, computed from the recorded counts and node ids
+
+- `v3_0_passed` = 2481 (from `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s `suite_bar`). Measured
+  `passed` = 3980 (from the summary line above). `3980 >= 2481` -> `passed_not_smaller: true`.
+- `v3_0_failed_node_ids` = the two `V3_0_ACCEPTED_RESIDUAL` node ids above (DI-26-01, DI-26-02).
+  The measured failed set is those two node ids **plus** `DI-25-03b`'s node id -- not equal to the
+  v3.0 set -> `failures_only_the_two_d2_residuals: false`.
+- `failures_outside_the_d2_residuals`: `["DI-25-03b"]` (the
+  `tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree`
+  node id, `UNFIXED_WITHIN_RULES`, unchanged from every prior plan's disposition of it).
+
+This is exactly design decision 1's pre-registered expectation
+(`passed_not_smaller: true`, `failures_only_the_two_d2_residuals: false (DI-25-03b)`), written down
+as computed, not asserted in advance of the run.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task reads and classifies the certifying run's own result; it
+assigns no new disposition to any DI item.

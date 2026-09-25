@@ -1,0 +1,1756 @@
+{
+  "record_type": "DEMO1A_RECONCILIATION_SUPERSESSION",
+  "measured_on": "2026-09-25",
+  "superseded_measurement_commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+  "superseding_measurement_commit": "c237996abe39e005c0d4d686a07113ddf75cec84",
+  "last_gitattributes_edit_commit": "e492d4e979bd8262ee28e87f2cead69458b61e0a",
+  "cause": "Plan 26-05's .gitattributes edit (3f6519465c) added three `-text` pins that changed the .gitattributes blob itself; the 26-06 LF restore (e492d4e979) is the last edit to that file in this phase. T-26-52 flagged that a .gitattributes edit moves a RECON population path; DI-26-04 is the resulting test failure; R26-03 (\"Confirmed as stated\") assigns this phase as the RECON-01/02 baseline's next owner. This record is a dated supersession by record -- a new measurement, written down, with its date and cause -- never a silent re-pin of the Phase 20 record's BRANCH_MEASUREMENT_COMMIT or any of its literals.",
+  "authority": "D27-11 (developer ruling 2026-09-25, 27-CONTEXT.md)",
+  "population_count": 289,
+  "presence_class_counts": {
+    "ABSENT": 219,
+    "TRACKED_DIFF": 19,
+    "TRACKED_SAME": 3,
+    "UNTRACKED_SAME": 38,
+    "UNTRACKED_DIFF": 10
+  },
+  "moved_paths": [
+    ".gitattributes"
+  ],
+  "rows": [
+    {
+      "path": ".gitattributes",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "cfbe71d54975b36b7ebb60883211d02b94f3e517",
+      "blob_at_superseding": "f609b4c5940caafbe6a980dc168ed77bf43b1c2f"
+    },
+    {
+      "path": ".gitignore",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "131669fb90330a0a79080b8f201b6f47a0888d10",
+      "blob_at_superseding": "131669fb90330a0a79080b8f201b6f47a0888d10"
+    },
+    {
+      "path": "certifications/aa4/aa4_d2_release_approver_authority_publication_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d4_target_ctrl039_binding_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_post_client_binding_readiness_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_post_implementation_readiness_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_real_evidence_acquisition_contract_publication_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_real_evidence_readiness_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d5_runtime_binding_and_governed_result_publication_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d8_pre_execution_capability_gap_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "certifications/aa4/aa4_d8_run_002_pre_execution_capability_reconciliation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued_002.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authorities/aa4/ems_aa4_real_evidence_acquisition_contract_1.0.0.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authorities/aa4/ems_aa4_release_approver_authority_1.0.0.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authorities/aa4/ems_aa4_runtime_binding_and_governed_result_contract_1.0.0.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d1_reviewer_identity_and_access_verification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_live_runtime_recovery_contract.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_evidence_authority_designation.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_github_read_only_client_binding.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract_decision_request.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_runtime_binding_and_governed_result_contract.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization_002.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d7_one_run_authorization_issuance_record.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d7_one_run_authorization_issuance_record_002.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/bindings/aa4/aa4_d4_target_ctrl039_binding.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/bindings/aa4/aa4_d5_github_read_only_client_binding.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/consumer_manifest.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "b0dc32db3be5cf487711a840385e57b477954717",
+      "blob_at_superseding": "b0dc32db3be5cf487711a840385e57b477954717"
+    },
+    {
+      "path": "contracts/contract_bundle_history.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/contract_freeze.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "cf4290665f74889307dbf1b4ffa9c03ef3504035",
+      "blob_at_superseding": "cf4290665f74889307dbf1b4ffa9c03ef3504035"
+    },
+    {
+      "path": "contracts/schemas/aa4_release_approver_authority.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "contracts/schemas/wave2d_evaluation_request.schema.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "85ab7a2e535c2eb3cafaf43213ca6e1818fc3f54",
+      "blob_at_superseding": "85ab7a2e535c2eb3cafaf43213ca6e1818fc3f54"
+    },
+    {
+      "path": "contracts/schemas/wave2d_evaluation_result.schema.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "86b0f91ef5b0850054b882e00393511c18c986e0",
+      "blob_at_superseding": "86b0f91ef5b0850054b882e00393511c18c986e0"
+    },
+    {
+      "path": "docs/EXTERNAL_REVIEW_HAYES_ONBOARDING_GUIDE.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "docs/WAVE2D_IMMUTABLE_BATCH_RUNTIME.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "docs/WAVE2D_ORGANIZATION_TARGET_RUNTIME.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "docs/aa4/AA4_D5_REAL_EVIDENCE_CONTRACT_REVIEW.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "docs/aa4/AA4_D5_RUNTIME_RESULT_CONTRACT_REVIEW.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "docs/aa4/AA4_D6_ONE_RUN_AUTHORIZATION_REVIEW.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/AR3F_RUNTIME_AUTHORITY_PUBLICATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/AR3F_RUNTIME_AUTHORITY_PUBLICATION_CERTIFICATION.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/ar3f_publication_staging_allowlist.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/ar3f_runtime_authority_publication_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/ci/contract_hash_ci_failure_analysis.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/publication_audit.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/archive-assessment/ar3f/publication_audit_script_failure.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/external-review/publication/hayes_onboarding_external_review_publication_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/external-review/publication/hayes_onboarding_external_review_publication_certification_v2.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/external-review/publication/hayes_onboarding_external_review_publication_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/NEW_REPOSITORY_ONBOARDING_AUDITOR_REPORT_TEMPLATE.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/NEW_REPOSITORY_ONBOARDING_HAYES_AUTHORITY_PREFLIGHT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/NEW_REPOSITORY_ONBOARDING_MVP_ASSESSMENT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/NEW_REPOSITORY_ONBOARDING_MVP_USER_JOURNEY.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS10_REASSESSMENT_CHANGE_DETECTION_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS1_REPOSITORY_IDENTITY_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS2_CLASSIFICATION_SNAPSHOT_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS3_EFFECTIVE_APPLICABILITY_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS4_ASSESSMENT_PLAN_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS5_EVIDENCE_REQUEST_COMPOSITION_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS6_CHECKOUT_IDENTITY_VERIFICATION_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS7_HUMAN_REVIEW_QUEUE_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS8_ASSESSMENT_OUTCOME_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/WS9_EVIDENCE_BUNDLE_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_capability_inventory.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_gap_matrix.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_architecture_closure.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_architecture_decisions.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_authority_preflight.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_capability_mapping.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_contract_impact.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_implementation_plan.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_implementation_plan_v2.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_hayes_pilot_exit_criteria.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_implementation_plan.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/new_repository_onboarding_mvp_assessment.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/CONTROLLED_SYNTHETIC_END_TO_END_PILOT_REPORT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/SYNTHETIC_PILOT_CONTRACT_SEAM_ANALYSIS.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/SYNTHETIC_PILOT_ORCHESTRATION_IMPLEMENTATION.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/controlled_synthetic_end_to_end_pilot_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/controlled_synthetic_end_to_end_pilot_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/controlled_synthetic_end_to_end_pilot_preflight_inventories.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/synthetic_pilot_contract_seam_analysis.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/synthetic_pilot_orchestration_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/synthetic-pilot/synthetic_pilot_orchestration_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws10_prior_run_inventory.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws10_reassessment_change_detection_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws10_reassessment_change_detection_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws10_synthetic_change_detection.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws1_repository_identity_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws1_repository_identity_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws2_classification_snapshot_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws2_classification_snapshot_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws3_effective_applicability_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws3_effective_applicability_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws4_assessment_plan_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws4_assessment_plan_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws5_evidence_request_composition_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws5_evidence_request_composition_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws6_checkout_identity_verification_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws6_checkout_identity_verification_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws7_human_review_queue_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws7_human_review_queue_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws8_assessment_outcome_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws8_assessment_outcome_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws9_evidence_bundle_completion.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/onboarding/ws9_evidence_bundle_implementation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/batch-runtime/organization_target_runtime_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/batch-runtime/organization_target_runtime_gap_analysis.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/batch-runtime/wave2d_batch_runtime_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/batch-runtime/wave2d_batch_runtime_dependency_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/batch-runtime/wave2d_batch_runtime_provenance.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/batch-runtime/wave2d_batch_runtime_recovery_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/DEPENDENCY_SUPPLY_CHAIN_V110_AUTHORITY_PREFLIGHT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/DEPENDENCY_SUPPLY_CHAIN_V1_10_CLOSURE.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/POST_V19_REMAINING_ASSESSMENT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/POST_V1_10_BASELINE_ASSESSMENT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/PRIORITY2_COMPLETION_SUMMARY.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/TEST_QUALITY_V19_AUTHORITY_PREFLIGHT.md",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency-supply-chain-v110-verification/verification_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency-supply-chain-verification/verification_manifest.json",
+      "presence_class": "TRACKED_SAME",
+      "blob_at_superseded": "00ef66121d7c1b1266b67f0570a6261079855e39",
+      "blob_at_superseding": "00ef66121d7c1b1266b67f0570a6261079855e39"
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_batch_registry.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_definitions.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_family_coverage.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_registry_v1_10_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_registry_v1_5_certification.json",
+      "presence_class": "TRACKED_SAME",
+      "blob_at_superseded": "44551076a878a974efcf2588e1b7806f5a630550",
+      "blob_at_superseding": "44551076a878a974efcf2588e1b7806f5a630550"
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_v110_authority_preflight.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_v110_family_coverage.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_v110_implementation_matrix.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_v110_prebatch_validation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_v110_publication_recovery_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/dependency_supply_chain_v1_10_closure.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/documentation-governance-verification/verification_manifest.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/documentation_governance_batch_registry.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/documentation_governance_family_coverage.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/documentation_governance_implementation_matrix.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/documentation_governance_registry_v1_8_certification.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/post_v19_remaining_controls.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/post_v1_10_baseline_assessment.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_completion_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_completion_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_expansion_summary.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_family_expansion_plan.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_implementation_backlog.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_remaining_family_plan.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "a307cb72e406505998c7fdc05dffb0b26f0effd0",
+      "blob_at_superseding": "a307cb72e406505998c7fdc05dffb0b26f0effd0"
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_remaining_implementation_backlog.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "42526b4bee30a530489a05bd1192beb4be9e7f93",
+      "blob_at_superseding": "42526b4bee30a530489a05bd1192beb4be9e7f93"
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/priority2_remaining_summary.json",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "d9707362b7d38849cb11f3933aab465eeb7af804",
+      "blob_at_superseding": "d9707362b7d38849cb11f3933aab465eeb7af804"
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/release-integrity-verification/verification_manifest.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/release_integrity_batch_registry.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/release_integrity_family_coverage.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/release_integrity_implementation_matrix.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/release_integrity_registry_v1_7_certification.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test-quality-v19-verification/verification_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test-quality-verification/verification_manifest.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_batch_registry.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_definitions.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_family_coverage.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_registry_v1_6_certification.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_registry_v1_9_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_v19_authority_preflight.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_v19_family_coverage.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_v19_implementation_matrix.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/test_quality_v19_prebatch_validation.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/wave2d_v1_10_publication_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "generated/wave2d/evaluator-expansion/wave2d_v1_9_publication_manifest.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/dependency_supply_chain_rules.json",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/documentation_governance_rules.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/release_integrity_rules.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/test_quality_rules.json",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_batch_run_identity_spec.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_10.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_10_publication_allowlist.txt",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_10_publication_spec.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_11.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_5.json",
+      "presence_class": "TRACKED_SAME",
+      "blob_at_superseded": "426a7bbcb65e9a81391d0a50cde4ce95f8bef960",
+      "blob_at_superseding": "426a7bbcb65e9a81391d0a50cde4ce95f8bef960"
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_6.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_7.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_8.json",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_8_publication_allowlist.txt",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_8_publication_spec.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_9.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_evaluator_registry_v1_9_publication_spec.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_organization_evidence_overrides.example.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_organization_runtime_applicability.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_organization_targets.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_repository_map.json",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_repository_path_overrides.example.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "registry/wave2d_runtime_bindings_v1_0.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/assessment_plan.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/checkout_verification.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/classification_snapshot.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/effective_applicability_snapshot.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/evidence_resolution.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/execution_readiness_manifest.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/onboarding_orchestration_manifest.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/repository_snapshot.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "schemas/request_composition_manifest.schema.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Build-Wave2DPriority2CompletionArtifacts.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Build-Wave2DPriority2RemainingBacklog.ps1",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "94af1306470beaf9ca9266fe29f28ab82c186633",
+      "blob_at_superseding": "94af1306470beaf9ca9266fe29f28ab82c186633"
+    },
+    {
+      "path": "scripts/Publish-Wave2DEvaluatorRegistryV18.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Publish-Wave2DEvaluatorRegistryV19.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Run-Wave2DImmutableBatch.ps1",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Stage-Wave2DEvaluatorRegistryV18ForPublish.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Stage-Wave2DEvaluatorRegistryV19ForPublish.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Test-Wave2DEvaluatorRegistryV18PublicationPreflight.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/Test-Wave2DEvaluatorRegistryV19PublicationPreflight.ps1",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/audit_ar3f_publication.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_ar3f_publication_artifacts.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_priority2_completion.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_priority2_remaining_backlog.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "2d8d2bca7b819c172671210dbe184fadea6d451b",
+      "blob_at_superseding": "2d8d2bca7b819c172671210dbe184fadea6d451b"
+    },
+    {
+      "path": "scripts/build_test_quality_batch_registry.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_test_quality_v19_artifacts.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_test_quality_v19_authority_preflight.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_wave2d_active_runtime_registry.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_wave2d_batch_requests_scoped.py",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_wave2d_batch_runtime_artifacts.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/build_wave2d_v19_publication_artifacts.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/create_wave2d_batch_run.py",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/promote_test_quality_v19_batch.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/run_registry_evaluator.py",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/run_wave2d_batch_registry_scoped.py",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/update_contract_bundle.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/validate_ar3f_runtime_authority.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/validate_contract_bundle.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "cbf6bdb66ae9e817838b3e6ae4cb5c778ee17a4c",
+      "blob_at_superseding": "cbf6bdb66ae9e817838b3e6ae4cb5c778ee17a4c"
+    },
+    {
+      "path": "scripts/validate_priority2_completion.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "scripts/validate_test_quality_v19_prebatch.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/aa4_live_evaluator.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/aa4_live_runtime.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "1e2c3a6dcce754807036fd08aa03ccfae3dfb499",
+      "blob_at_superseding": "1e2c3a6dcce754807036fd08aa03ccfae3dfb499"
+    },
+    {
+      "path": "src/hayes_verify/aa4_real_evidence.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "671a278dac09adba37260f814b2ee4e8722e46b7",
+      "blob_at_superseding": "671a278dac09adba37260f814b2ee4e8722e46b7"
+    },
+    {
+      "path": "src/hayes_verify/aa4_run_orchestration.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "e6ae5a918f376d8e58d9e9aef9e7236b8bbd2d1c",
+      "blob_at_superseding": "e6ae5a918f376d8e58d9e9aef9e7236b8bbd2d1c"
+    },
+    {
+      "path": "src/hayes_verify/contract_hashing.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/__init__.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/dependency_supply_chain.py",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/documentation_governance.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/release_integrity.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/test_quality.py",
+      "presence_class": "UNTRACKED_DIFF",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/evaluator_registry.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_applicability.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_bundle.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_checkout.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_classification.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_execution.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_identity.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_orchestrator.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_plan.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_reassessment.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_review.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/onboarding_summary.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "src/hayes_verify/wave2d_targets.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/conftest.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/fixtures/onboarding_authority/test_quality_control_requirements.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/fixtures/onboarding_authority/test_quality_publication_certification.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/fixtures/wave2d/organization_evidence_example.json",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/fixtures/wave2d/organization_test_evaluator.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_aa4_live_evaluator.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_aa4_live_runtime.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "4e713ced5dc7d8125fa7f01c363418de2caa24fc",
+      "blob_at_superseding": "4e713ced5dc7d8125fa7f01c363418de2caa24fc"
+    },
+    {
+      "path": "tests/test_aa4_real_evidence.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "5f5bf28f3983ded987bfbab54e05bc1f5ea34940",
+      "blob_at_superseding": "5f5bf28f3983ded987bfbab54e05bc1f5ea34940"
+    },
+    {
+      "path": "tests/test_aa4_run_orchestration.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "ed8f9825c47ef082e7c7fa07636c93b1bd552ffa",
+      "blob_at_superseding": "ed8f9825c47ef082e7c7fa07636c93b1bd552ffa"
+    },
+    {
+      "path": "tests/test_archive_target_contract.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_contract_hashing.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_contracts.py",
+      "presence_class": "TRACKED_DIFF",
+      "blob_at_superseded": "0ba678cbb53540a6f25097e968b4faa9267a1d24",
+      "blob_at_superseding": "0ba678cbb53540a6f25097e968b4faa9267a1d24"
+    },
+    {
+      "path": "tests/test_dependency_supply_chain_family.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_dependency_supply_chain_v110.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_documentation_governance_family.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_evaluator_registry.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_applicability.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_bundle.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_checkout.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_classification.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_execution.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_identity.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_orchestrator.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_plan.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_reassessment.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_review.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_onboarding_summary.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_release_integrity_family.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_test_quality_ctrl026_ctrl032_ctrl060.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_test_quality_family.py",
+      "presence_class": "UNTRACKED_SAME",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_test_quality_v19.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_wave2d_batch_runtime.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_wave2d_organization_runtime_integration.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    },
+    {
+      "path": "tests/test_wave2d_organization_targets.py",
+      "presence_class": "ABSENT",
+      "blob_at_superseded": null,
+      "blob_at_superseding": null
+    }
+  ]
+}

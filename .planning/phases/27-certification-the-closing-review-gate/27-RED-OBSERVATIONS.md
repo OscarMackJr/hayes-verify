@@ -632,3 +632,92 @@ moved-path test and new tests 1-4, each failing on `FileNotFoundError` for the a
 `test_the_moved_path_check_fires_on_a_planted_move` (new test 5, pure/in-memory) is not in the
 failure list -- it passes, as the plan's acceptance criterion requires. No third, unexpected
 failure appeared.
+
+## 27-03 Task 3 -- the supersession record, GREEN
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `c237996abe39e005c0d4d686a07113ddf75cec84` (this plan's Task 2 commit).
+- `git status --porcelain | wc -l` -> `265` before this task; `266` after (one new untracked
+  file, the record itself).
+- `git log -1 --format=%H -- .gitattributes` -> `e492d4e979bd8262ee28e87f2cead69458b61e0a`
+  (unchanged; Phase 27 makes no `.gitattributes` edit).
+- `evidence/` -> absent. No `.venv` interpreter process running.
+
+### The measurement (implements D27-11)
+
+A bound-interpreter scratch script (H10), `$S/p2703_measure.py`, was written with the Write tool
+and run once:
+
+    ./.venv/Scripts/python.exe "$S/p2703_measure.py"
+
+It reads `git rev-parse HEAD` as the superseding commit, asserts the last `.gitattributes` edit
+equals `e492d4e979bd8262ee28e87f2cead69458b61e0a`, calls
+`demo1a_reconciliation.build_record(repository_root=REPO_ROOT)`, reads `git ls-tree -r -z` at
+`BRANCH_MEASUREMENT_COMMIT` and at the superseding commit, and writes the record with
+`json.dumps(record, indent=2, ensure_ascii=False) + "\n"`, encoded UTF-8, in binary mode, LF only.
+
+Script stdout (verbatim):
+
+    superseding_commit: c237996abe39e005c0d4d686a07113ddf75cec84
+    moved_paths: ['.gitattributes']
+    population_count: 289
+    rows_written: 289
+
+The superseding commit is HEAD at the time of this measurement, which is Task 2's own commit
+(written down, never inferred). `evidence/` confirmed still absent immediately after the run. The
+one moved tracked path is exactly `.gitattributes`, `cfbe71d54975b36b7ebb60883211d02b94f3e517` ->
+`f609b4c5940caafbe6a980dc168ed77bf43b1c2f` -- the same pair the planner measured
+(`27-03-PLAN.md`'s `<measured_ground_truth>`). The Phase 20 record's own literals
+(`BRANCH_MEASUREMENT_COMMIT`, `PRESENCE_COUNTS` and the rest) are untouched: this is a
+supersession by record, not a re-pin.
+
+Record bytes: `open(..., 'rb').read().count(b'\r') == 0` (H12). The scratch script remains in
+`$S`, outside the repository; nothing in the repository was deleted.
+
+### GREEN run -- the reconciliation file alone
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_reconciliation.py
+
+Runner summary line (verbatim):
+
+    134 passed in 200.08s (0:03:20)
+
+0 failed, matching the plan's acceptance criterion exactly.
+
+### GREEN run -- the plan's full `<verify>` command
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_reconciliation.py tests/test_demo1a_demo0_byte_unchanged.py tests/test_demo1a_phase26_governance.py tests/test_aa4_suite_credential_sweep.py
+
+Runner summary line (verbatim):
+
+    239 passed in 232.62s (0:03:52)
+
+0 failed across all four files: `tests/test_demo1a_reconciliation.py` (134), the DEMO-0 file (58),
+`tests/test_demo1a_phase26_governance.py` and `tests/test_aa4_suite_credential_sweep.py` combined
+(the remainder), matching the plan's acceptance criteria exactly.
+
+### Post-measurement checks (acceptance criteria)
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json','rb').read().decode('utf-8')); print(d['moved_paths'], d['population_count'], len(d['rows']))"
+
+prints `['.gitattributes'] 289 289` -- exactly as required.
+
+    git diff --quiet HEAD~1 HEAD -- docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json src/hayes_verify/demo1a_reconciliation.py .gitattributes; echo "EXIT=$?"
+
+prints `EXIT=0`: none of the three named files was touched by either of this plan's commits.
+
+Ruff on the one file this task adds Python-adjacent surface to (the JSON record itself is not a
+`.py` file; no `.py` file was edited in this task). `evidence/` confirmed absent again after the
+verify run. Porcelain count returns to the `265` baseline once this task's two files are
+committed.
+
+### Dispositions
+
+DISPOSITION DI-26-04 tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_measurement_commit FIXED_IN_PHASE_27 -- dated supersession record (D27-11), re-measured after the last .gitattributes edit (e492d4e979), superseding commit c237996abe39e005c0d4d686a07113ddf75cec84, moved_paths == ['.gitattributes'], Phase 20 record literals untouched

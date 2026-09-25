@@ -1216,3 +1216,93 @@ task's only edit is this ledger section, not yet staged at the moment of this re
 
 No new `DISPOSITION` line: this task re-confirms DI-25-03b's already-recorded disposition; it
 performs no gap-closure fix and changes no digested file.
+
+## 27-06 Task 1 -- certifying run, preconditions and start
+
+**Dated:** 2026-09-25 (UTC).
+
+### Orchestrator deviation: the run is started by the orchestrator, not this executor
+
+This executor performs only the precondition measurements below (steps 1-7) and commits this
+ledger section alone, before any full-suite process starts. The plan's Task 1 `<action>` also says
+to start the certifying run itself with `run_in_background` immediately after this commit. That
+step is not performed by this executor: an executor session cannot safely remain live for the
+run's own 1-8 hour duration (H13), and this dispatch is scoped to the precondition measurements
+only. Instead, the orchestrator itself launches the plan's exact command --
+`./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock >
+"$S/27-06-full-suite.txt" 2>&1; echo "EXIT=$?" >> "$S/27-06-full-suite.txt"` -- with
+`run_in_background`, from the main session, exactly once, immediately after this commit lands. A
+second executor is then dispatched to perform Tasks 2 and 3 by reading that output file once the
+`EXIT=` line appears. `$S` in that command is
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad`,
+so the run's output lands at
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-06-full-suite.txt`.
+This is a procedural substitution of who issues the command, not a change to the command itself,
+the netblock plugin, the redirection target, or the `EXIT=$?` capture; no test process starts
+before this section is committed (Rule 3, auto-fixed blocking issue -- an executor session cannot
+carry a multi-hour background run to its own completion).
+
+### Preconditions, measured in order
+
+1. `ps -W | grep -ci "\.venv"` (project override 4: the `tasklist //FI "IMAGENAME eq
+   python.exe" //NH` form is denied by the guard hook for its text) -> `0`. No `.venv` interpreter
+   process is running.
+2. `ls -la` at the repository root, filtered for `pytest-temp` -> exactly one entry,
+   `.pytest-temp` (`drwxr-xr-x 1 OMack 1049089 0 Sep 25 15:40 .pytest-temp`). No stray
+   `.pytest-temp*` directory exists; nothing was deleted.
+3. `./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+   `False`. `evidence/` is absent.
+4. `git status --porcelain | wc -l` -> `265`.
+5. `git rev-parse HEAD` -> `726b18bc126814a2191fd2ad4632d92098656253`.
+6. `git diff --quiet f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc HEAD -- <the 25 digested paths, read
+   from `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s six groups, never retyped>; echo "EXIT=$?"` ->
+   `EXIT=0`. The 25 paths, in group order (`contracts` 7, `approved_profile` 1,
+   `fixture_scenarios` 6, `golden_packages` 4, `replay_proof` 3, `debt_register_sources` 4):
+   `schemas/demo1a_adoption_manifest.schema.json`,
+   `schemas/demo1a_assessment_package.schema.json`,
+   `schemas/demo1a_contract_defs.schema.json`,
+   `schemas/demo1a_reconciliation_record.schema.json`,
+   `schemas/demo1a_supported_control_profile.schema.json`,
+   `schemas/demo1a_target_contract.schema.json`, `src/hayes_verify/demo1a_contracts.py`,
+   `docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json`,
+   `tests/fixtures/demo1a/contracts/assessment_package.valid.json`,
+   `tests/fixtures/demo1a/contracts/supported_control_profile.fixture_approved.json`,
+   `tests/fixtures/demo1a/contracts/target_contract.valid.json`,
+   `tests/fixtures/demo1a/platform/platform_response_ems_ctrl_022.json`,
+   `tests/fixtures/demo1a/platform/platform_response_ems_ctrl_042.json`,
+   `tests/fixtures/demo1a/target_repositories/fixture_target_repositories.json`,
+   `tests/fixtures/demo1a/golden/phase21-sweep-coverage/package.json`,
+   `tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json`,
+   `tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json`,
+   `tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json`,
+   `src/hayes_verify/demo1a_run_entrypoint.py`, `tests/test_demo1a_certification_replay.py`,
+   `tests/test_demo1a_golden_package_sweep_coverage.py`,
+   `.planning/phases/25-deterministic-collectors-evaluators/deferred-items.md`,
+   `.planning/phases/26-assessment-package-orchestration-entry-point/26-CLOSE-RULINGS.md`,
+   `.planning/phases/26-assessment-package-orchestration-entry-point/deferred-items.md`,
+   `docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json`.
+7. The prediction (design decision 1, `27-06-PLAN.md`), with the non-fixed failure ids read from
+   `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s `close_run_failures` (never retyped from memory): the
+   failed set is expected to be exactly the failure ids whose `disposition` is not
+   `FIXED_IN_PHASE_27` -- `DI-25-03b` (`UNFIXED_WITHIN_RULES`,
+   `tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree`),
+   `DI-26-01` (`V3_0_ACCEPTED_RESIDUAL`,
+   `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`)
+   and `DI-26-02` (`V3_0_ACCEPTED_RESIDUAL`,
+   `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`).
+   Per the orchestrator's own expectation (project override 7), two `DI-26-06` `TimeoutExpired`
+   failures in `tests/test_demo0_terminal_determinism.py` may also appear, to be handled under
+   D27-13 if present. Passed must be at least 3941; the exact collected count is read from the run
+   itself, never assumed. The v3.0 bar comparison is expected to read `passed_not_smaller: true`
+   and `failures_only_the_two_d2_residuals: false` (the extra residual being `DI-25-03b`), written
+   exactly as computed once the run completes.
+
+### Start time and output path (recorded here per project overrides; Task 2 also records them)
+
+The certifying full-suite command has not yet been launched by this executor as of this commit.
+The orchestrator launches, once, immediately after this commit:
+
+    ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > "$S/27-06-full-suite.txt" 2>&1; echo "EXIT=$?" >> "$S/27-06-full-suite.txt"
+
+Output path:
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-06-full-suite.txt`.

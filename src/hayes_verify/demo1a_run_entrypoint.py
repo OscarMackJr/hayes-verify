@@ -17,7 +17,23 @@ sealed a package, stdout carries exactly the sealed `package.json` bytes, writte
 test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file` compares a real
 child process's stdout with the sealed file. When nothing was sealed -- a seal refusal, or a clock
 refusal -- stdout carries nothing at all, and no unsealed package is ever printed. A one-line JSON
-marker with `"sealed": false`, the exit code and every refusal code goes to stderr instead.
+marker with `"sealed": false`, the exit code and every refusal code goes to stderr instead. That
+contract is unchanged by plan 26-13; the marker may now carry `"seal_refusal":
+"PATH_OUTSIDE_ROOT"`.
+
+**Every package seals under the run-output root (R26-02, IN-05; plan 26-13).** R26-02 is the
+developer's ruling in `26-CLOSE-RULINGS.md`. `RUN_OUTPUT_ROOT` is `evidence/demo1a_runs/` under
+`REPOSITORY_ROOT` -- D4's gitignored run-output root, off the credential sweep. With no run root,
+a run seals at `evidence/demo1a_runs/<run_id>/package.json`; the directory is not printed, and is
+derivable from the `run_id` inside the sealed bytes. An explicit run root is accepted only when it
+resolves lexically to the run-output root or below it; anything else is refused
+`PATH_OUTSIDE_ROOT` with `EXIT_SEAL_REFUSED` (unless a stage refusal governs), before the writer is
+called, so nothing is written outside. The writer's seal root is always the run-output root itself,
+so a link under it that escapes it is refused `PATH_OUTSIDE_ROOT` by the writer's own confinement
+walk. Two default runs in the same clock second over the same inputs share a `run_id` (D26-05), so
+the second is refused `PACKAGE_ALREADY_SEALED` and the first package is untouched. Where the check
+lives, the per-run directory and the reuse of the existing refusal vocabulary are planner decisions
+1 to 3 of `26-13-PLAN.md`, not developer rulings.
 
 **`src/hayes_verify/cli.py` and `src/hayes_verify/orchestration.py` are frozen (D26-02).** Neither
 is opened for writing anywhere in this phase; this module is the new surface, proven byte-unchanged
@@ -91,6 +107,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections.abc import Mapping
@@ -112,6 +129,36 @@ from hayes_verify import demo1a_repository_evidence_provider as repository_evide
 from hayes_verify import demo1a_target_resolution as target_resolution
 
 REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+
+# R26-02 (developer ruling, `26-CLOSE-RULINGS.md`): every package this module seals lands under
+# D4's gitignored run-output root. The precedent is `aa4_run_record_sink.EVIDENCE_RUNS_DIR`. Read
+# at call time through `_run_output_root`, never bound as a default argument, so a test can
+# redirect it (planner decision 1 of `26-13-PLAN.md`).
+RUN_OUTPUT_ROOT: Final[Path] = REPOSITORY_ROOT / "evidence" / "demo1a_runs"
+
+
+def _run_output_root() -> Path:
+    """The module's `RUN_OUTPUT_ROOT`, read at call time."""
+    return RUN_OUTPUT_ROOT
+
+
+def _run_root_segments(run_root: Path, *, output_root: Path) -> tuple[str, ...]:
+    """`run_root`'s path segments relative to `output_root`, or a `PATH_OUTSIDE_ROOT` refusal when
+    it does not resolve there (R26-02; planner decision 3 of `26-13-PLAN.md`).
+
+    Lexical only: `os.path.abspath` normalises `..` segments and never follows a link, and
+    containment is `Path` equality or `.parents` membership, never a string prefix, so a Windows
+    path compares case-insensitively. No filesystem call is made here. Following links is the
+    writer's job: its confinement walk, rooted at `output_root`, refuses a link that escapes it."""
+    candidate = Path(os.path.abspath(run_root))
+    root = Path(os.path.abspath(output_root))
+    if candidate != root and root not in candidate.parents:
+        raise writer.PackageSealRefusedError(
+            writer.PATH_OUTSIDE_ROOT,
+            f"run root {run_root} does not resolve under the run-output root {output_root} "
+            "(R26-02)",
+        )
+    return candidate.relative_to(root).parts
 
 # The named exit codes, keyed on which pipeline stage refused (a planner decision, not a developer
 # ruling): NO_CONTROL_RESOLVED is the normal outcome of a healthy DEMO-1A fixture run at the
@@ -449,7 +496,7 @@ def run_assessment(
     target_contract: dict,
     profile: dict,
     registry: Mapping[str, target_resolution.TargetRegistration],
-    run_root: Path,
+    run_root: Path | None = None,
     clock: ClockProvider,
     repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
     platform_evidence_provider: acquisition.PlatformEvidenceProvider,
@@ -480,7 +527,7 @@ def _run_pipeline(
     target_contract: dict,
     profile: dict,
     registry: Mapping[str, target_resolution.TargetRegistration],
-    run_root: Path,
+    run_root: Path | None = None,
     clock: ClockProvider,
     repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
     platform_evidence_provider: acquisition.PlatformEvidenceProvider,
@@ -527,15 +574,24 @@ def _run_pipeline(
     - `EXIT_OK` (0): every stage passed and the package was sealed.
     - `EXIT_TARGET_REFUSED` (6): `require_resolved_target` refused.
     - `EXIT_PROFILE_REFUSED` (7): `require_approved_profile` refused.
-    - `EXIT_SEAL_REFUSED` (8): no stage refused, and `seal_package` refused (including
-      `PACKAGE_WRITE_FAILED` for a filesystem failure).
+    - `EXIT_SEAL_REFUSED` (8): no stage refused, and the seal was refused: by `seal_package`
+      (including `PACKAGE_WRITE_FAILED` for a filesystem failure), or, before the writer is called,
+      as `PATH_OUTSIDE_ROOT` for a run root that does not resolve under `RUN_OUTPUT_ROOT`.
+
+    Where the package seals (R26-02, the developer's ruling; planner decisions 1 to 3 of
+    `26-13-PLAN.md`). The writer is always rooted at `RUN_OUTPUT_ROOT`, read at call time. With
+    `run_root` `None`, the package seals at `<RUN_OUTPUT_ROOT>/<run_id>/package.json`, so two
+    same-second runs over the same inputs share a directory and the second is refused
+    `PACKAGE_ALREADY_SEALED`. An explicit `run_root` must resolve, lexically, to `RUN_OUTPUT_ROOT`
+    or below it (`_run_root_segments`); a link under the root that escapes it is refused
+    `PATH_OUTSIDE_ROOT` by the writer's own confinement walk.
     - `EXIT_EVALUATION_INCOMPLETE` (9): `evaluate_every_control` reported an input problem, or
       returned a result count other than the number of bundles collected (WR-06). The run is
       refused, `EVALUATION_INPUT_INCOMPLETE` is recorded in `known_limitations`, and the governed
       record is still sealed, with empty results.
     - `EXIT_RUN_CLOCK_REFUSED` (10): the clock's start or finish reading carried no instant of the
       frozen `utc_timestamp` shape (WR-04). No schema-valid package can carry such an instant, so
-      nothing is built or sealed and `run_root` is never touched.
+      nothing is built or sealed and nothing is written under the run-output root.
 
     A stage refusal governs the exit code: a seal refusal after it is reported in `seal` beside
     it, never instead of it (WR-05). `package` is `None` only for `EXIT_RUN_CLOCK_REFUSED`.
@@ -665,9 +721,19 @@ def _run_pipeline(
         "known_limitations": known_limitations,
     }
 
+    # R26-02: the writer is always rooted at the run-output root, so its own confinement walk
+    # covers every link under it. An explicit run root outside it is refused here, lexically,
+    # before the writer is called; the `except` below maps both refusal sources alike.
     seal_exit_code = EXIT_OK
     try:
-        seal = writer.seal_package(package, segments=("package.json",), root=run_root)
+        segments = (
+            (run_id,)
+            if run_root is None
+            else _run_root_segments(run_root, output_root=_run_output_root())
+        )
+        seal = writer.seal_package(
+            package, segments=(*segments, "package.json"), root=_run_output_root()
+        )
     except writer.PackageSealRefusedError as exc:
         seal_exit_code = EXIT_SEAL_REFUSED
         seal = {
@@ -694,7 +760,7 @@ def replay_sealed_package(
     sealed: dict,
     *,
     registry: Mapping[str, target_resolution.TargetRegistration],
-    run_root: Path,
+    run_root: Path | None = None,
     clock: ClockProvider,
     repository_evidence_provider: acquisition.RepositoryEvidenceProvider,
     platform_evidence_provider: acquisition.PlatformEvidenceProvider,
@@ -702,7 +768,10 @@ def replay_sealed_package(
 ) -> dict:
     """Replay a sealed package: re-run `_run_pipeline` -- the same stage composition
     `run_assessment` uses, never a second, parallel pipeline (T-26-41) -- from the sealed package's
-    own recorded inputs, and seal the result under `run_root` (ENTRY-02).
+    own recorded inputs, and seal the result under the run-output root (ENTRY-02): at
+    `evidence/demo1a_runs/<run_id>/` when `run_root` is `None`, or at `run_root` when it resolves
+    under `RUN_OUTPUT_ROOT`; otherwise the seal is refused `PATH_OUTSIDE_ROOT` (R26-02, the
+    developer's ruling; planner decisions 1 to 3 of `26-13-PLAN.md`; see `_run_pipeline`).
 
     Replay **re-executes** the collectors and evaluators from those inputs (D26-03) -- it is the
     strong claim that the pipeline is deterministic, not merely that the sealed package is
@@ -799,7 +868,9 @@ def _applicability_records_for(profile: dict, *, ems_repository_root: Path) -> t
 
 def main(argv: list[str] | None = None) -> int:
     """Build the assessment package from `--target-contract`, `--profile` and `--registry`, and
-    seal it under `--run-root`. Reproduction is always
+    seal it under the run-output root: at `evidence/demo1a_runs/<run_id>/` by default, or at the
+    optional `--run-root`, which must resolve under `evidence/demo1a_runs/` (R26-02; otherwise the
+    seal is refused `PATH_OUTSIDE_ROOT`). Reproduction is always
     `./.venv/Scripts/python.exe -m hayes_verify.demo1a_run_entrypoint` (T-1-28).
 
     There is no repository-root flag (WR-07): the Phase 23 gate's trust anchor is always
@@ -817,7 +888,10 @@ def main(argv: list[str] | None = None) -> int:
         "--registry", required=True, help="Path to a fixture target registry JSON document."
     )
     parser.add_argument(
-        "--run-root", required=True, help="Directory the sealed package is written under."
+        "--run-root",
+        default=None,
+        help="Optional directory the sealed package is written under. It must resolve under "
+        "evidence/demo1a_runs/, and defaults to evidence/demo1a_runs/<run_id>/.",
     )
     parser.add_argument(
         "--ems-repository-root",
@@ -834,7 +908,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     target_contract = json.loads(Path(args.target_contract).read_bytes().decode("utf-8"))
     profile = json.loads(Path(args.profile).read_bytes().decode("utf-8"))
-    run_root = Path(args.run_root)
+    run_root = Path(args.run_root) if args.run_root is not None else None
 
     built = build_fixture_providers(
         repository_root=REPOSITORY_ROOT, registry_path=Path(args.registry)

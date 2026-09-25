@@ -118,7 +118,7 @@ def _redirect_run_output_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     The one documented exception is
     `test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file`: a real child
     process, which no monkeypatch can reach, and which cleans up after itself."""
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1380,7 +1380,7 @@ def test_a_run_without_a_run_root_seals_under_the_run_output_root_by_run_id(
     """R26-02 (T-26-128): a library run given no run root seals at
     `<run-output root>/<run_id>/package.json`."""
     runs = tmp_path / "runs"
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
     fixture_set = _fixture_set(tmp_path / "fixtures")
 
     result = _drive_fixture_set_by_default(fixture_set, clock=FixedInstantClock(_FIXED_INSTANT))
@@ -1400,7 +1400,7 @@ def test_main_without_a_run_root_seals_under_the_run_output_root(
     package seals at `<run-output root>/<run_id>/package.json`, stdout carries exactly those bytes
     and stderr carries nothing (plan 26-10's contract, unchanged)."""
     runs = tmp_path / "runs"
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
     paths = _write_main_inputs(tmp_path, repository_name=FIXTURE_REPOSITORY_NAME)
     del paths["--run-root"]
     capsysbinary.readouterr()
@@ -1432,7 +1432,7 @@ def test_a_run_root_outside_the_run_output_root_is_refused(
     rebuilt under `tmp_path`, never pointed at the repository; the real tracked path is covered
     without I/O by `test_the_run_root_check_refuses_a_tracked_repository_path_without_io`."""
     runs = tmp_path / "runs"
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
     run_root = tmp_path.joinpath(*parts)
     fixture_set = _fixture_set(tmp_path / "fixtures")
 
@@ -1469,7 +1469,7 @@ def test_a_stage_refused_run_outside_the_run_output_root_keeps_the_stage_exit_co
     run-output root keeps the stage's exit code; the outside-root seal refusal is reported beside
     it, and nothing is created."""
     runs = tmp_path / "runs"
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
     fixture_root = tmp_path / "fixtures"
     fixture_root.mkdir()
     registration, shas = _registration_for(fixture_root, FIXTURE_REPOSITORY_NAME)
@@ -1507,7 +1507,7 @@ def test_a_link_under_the_run_output_root_that_escapes_it_is_refused(
     link = runs / "escape"
     _make_junction(outside, link)
     try:
-        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
         fixture_set = _fixture_set(tmp_path / "fixtures")
 
         result = _drive_fixture_set(
@@ -1529,7 +1529,7 @@ def test_a_run_root_inside_the_run_output_root_is_accepted(
     """R26-02's positive control (T-26-130): a run root under the run-output root seals, including
     a case-variant spelling of it, so the refusal is not a blanket ban."""
     runs = tmp_path / "runs"
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
     run_root = Path(str(runs / "explicit-case").upper()) if upper_cased else runs / "explicit"
     fixture_set = _fixture_set(tmp_path / "fixtures")
 
@@ -1549,7 +1549,7 @@ def test_two_same_second_default_runs_collide_and_the_second_is_refused(
     inputs share a `run_id`, so they share a per-run directory. The second is refused
     `PACKAGE_ALREADY_SEALED` and the first package is untouched."""
     runs = tmp_path / "runs"
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
     fixture_set = _fixture_set(tmp_path / "fixtures")
 
     first = _drive_fixture_set_by_default(fixture_set, clock=FixedInstantClock(_FIXED_INSTANT))

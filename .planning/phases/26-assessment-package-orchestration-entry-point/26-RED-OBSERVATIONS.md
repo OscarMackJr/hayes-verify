@@ -1569,3 +1569,40 @@ test; the autouse redirect is inert until Task 2.
 After the run: `evidence/` still does not exist, `tests/fixtures/must-not-exist-26-13` does not
 exist, and the porcelain count reads 268 -- the 265 baseline plus the three edited test files,
 listed as modified tracked paths. It returns to 265 once they are committed.
+
+## 26-13 Task 2 -- GREEN
+
+`src/hayes_verify/demo1a_run_entrypoint.py` now carries `RUN_OUTPUT_ROOT` (`REPOSITORY_ROOT /
+"evidence" / "demo1a_runs"`), `_run_output_root()`, read at call time, and
+`_run_root_segments(run_root, *, output_root)`, a lexical `os.path.abspath` containment check that
+raises `PackageSealRefusedError(PATH_OUTSIDE_ROOT, ...)`. `run_assessment`, `_run_pipeline` and
+`replay_sealed_package` take `run_root: Path | None = None`. `_run_pipeline` seals with
+`root=_run_output_root()` and `segments=(*segments, "package.json")`, where `segments` is
+`(run_id,)` with no run root, or the run root's parts under the run-output root. `main`'s
+`--run-root` is optional (`default=None`). The docstrings cite R26-02 as the developer's ruling
+and the plan's design decisions 1 to 3 as planner decisions. `raising=False` is gone from both
+test files: `grep -c "raising=False"` reads 0 and 0, the Task 1 baseline.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rfE --tb=short -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_phase26_governance.py tests/test_demo1a_profile_boundaries.py tests/test_demo1a_phase_governance.py tests/test_demo1a_assessment_package_writer.py tests/test_aa4_run_record_sink.py tests/test_lint_line_length_regression.py
+
+    2 failed, 169 passed, 1 skipped in 188.89s (0:03:08)
+
+Collected 172. Per file: entry point 48 passed and 1 skipped, of 49; golden 13 of 13; phase-26
+governance 18 of 18; profile boundaries 23 of 23; phase governance 8 of 8; writer 34 of 34;
+run-record sink 19 of 19; line-length 6 passed and 2 failed. The two line-length failures are the
+Task 1 baseline ids, `test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree`, and their output names no file this plan
+edits. The exit code is 1 by construction and was read without a pipe.
+
+All eleven Task 1 REDs pass, and both positive-control cases still pass. The pins
+`test_the_named_exit_codes_are_distinct_and_pinned`,
+`test_the_seal_refusal_vocabulary_is_exactly_eight_codes`,
+`test_the_volatile_pointer_tuple_is_exactly_the_three_D3_pointers` and
+`test_each_phase_twenty_six_golden_reproduces_from_a_fresh_run` pass, unedited.
+`git diff --quiet -- tests/fixtures/demo1a/golden` exits 0, and so does
+`git diff --quiet -- src/hayes_verify/cli.py src/hayes_verify/orchestration.py pyproject.toml schemas src/hayes_verify/demo1a_assessment_package_writer.py`.
+
+The real-process test ran under the real, gitignored `evidence/demo1a_runs/`. `evidence/` did not
+exist before the run and does not exist after it, and `tests/test_aa4_run_record_sink.py` passed
+in the same session, after it. The linter reported `All checks passed!` for the three edited
+Python files, which carry no CR byte.

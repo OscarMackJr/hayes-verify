@@ -93,7 +93,7 @@ def _redirect_run_output_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     root to the test's own `tmp_path`, which every golden builder's run root already sits under.
     The one real-process test that does write to the real, gitignored root lives in
     `tests/test_demo1a_run_entrypoint.py` and cleans up after itself."""
-    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path, raising=False)
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path)
 
 
 def _planted_marker_json() -> bytes:

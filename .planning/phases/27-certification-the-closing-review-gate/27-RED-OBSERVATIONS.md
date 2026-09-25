@@ -1152,3 +1152,5 @@ final print lines above, and independently by
 
 No new `DISPOSITION` line: this task builds the certification record, D27-10's own dispositions are
 transcribed from the ledger's prior sections, not newly assigned here.
+
+CERTIFYING COMMIT = f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc

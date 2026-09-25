@@ -1746,3 +1746,18 @@ passed the new check. `evidence/` did not exist before the run and does not exis
 Environment: the first background launch of this command died before starting, with Git Bash's
 known `add_item ... errno 1` error, and wrote no output. A process check found no test runner
 running, and the command was launched once more; the counts above come from that single run.
+
+## 26-14 Task 3 -- close-out measurements
+
+Measured after the Task 2 commit `d45ccb5246`, before the SUMMARY was written, with a
+bound-interpreter script file that makes no shell git call:
+
+- porcelain: `git status --porcelain` lists 265 entries, equal to the Task 1 baseline, and none of
+  them is a path this plan modified;
+- `evidence/`: `exists` False and `lexists` False. It was absent at the Task 1 baseline, and it is
+  absent now, so this plan's tests left no `demo1a_runs/<run_id>` directory and no link there;
+- the repository root `C:\temp\standars\hayes-verify`: `os.path.islink` False, `is_junction` False,
+  reparse tag `0x0`, and it resolves to itself. This plan created no link in the real repository.
+
+The SUMMARY adds one untracked path until it is committed. The Task 3 verify command and the
+governance re-run after the SUMMARY are recorded in `26-14-SUMMARY.md`.

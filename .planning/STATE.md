@@ -5,15 +5,15 @@ milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certific
 current_phase: 26
 current_phase_name: Assessment Package & Orchestration Entry Point
 status: in_progress
-stopped_at: PHASE 26 COMPLETE 2026-09-25 -- verification PASSED 11/11 must-haves, all five requirements (PACKAGE-01..03, ENTRY-01..02) satisfied, no human items remaining (final report committed after 371791fb07). 14 plans: 5 original + 7 gap-closure against 26-REVIEW.md (5 critical / 12 warning / 5 info; CR-01..05 closed, each re-checked against the orchestrator's own pre-fix reproduction) + 26-13 (IN-05, developer ruling R26-02) + 26-14 (a linked run-output root, R26-05). Developer rulings R26-01..06 are recorded verbatim in 26-CLOSE-RULINGS.md (e614b2e6e0, 2b6e33d6ec), each through the orchestrator's own AskUserQuestion; do NOT re-rule or re-open them. D26-05 is developer-ruled; never re-rule it. Final full suite at 371791fb07: 8 failed / 3941 passed / 1 skipped, all 8 attributed and none Phase 26's regression (DI-25-01 x2, DI-25-02, DI-26-04 closed open per R26-03, DI-26-01, DI-26-02, DI-25-03 x2). Carried open as information: DI-26-09 (R26-04: WR-10, IN-01, IN-03, T-26-110, the caller-controlled registry and EMS root) and DI-26-10 (R26-06: the golden time coincidence, the T-26-01/02 citation shape, the 26-12-SUMMARY note); register miscitations DI-26-05 and DI-26-08; DI-26-06, an inherited 180 s timeout margin. DI-26-07 is developer-accepted (R26-01). NEXT: Phase 27 (Certification & the Closing Review Gate), a BLOCKING human gate -- run up to it, then stop for the developer; it stays 'reached and not performed' until the developer rules. Keep this file hand-written; guard.py denies the tracking helpers.
+stopped_at: PHASE 27 PLANNED 2026-09-25 -- 9 plans, waves 1-9 strictly sequential, plan-checker VERIFICATION PASSED on iteration 1 (0 blockers, 2 cosmetic warnings); orchestrator's own full threat audit: 68 rows (62 mitigate / 6 accept), 0 violations. Context 551f39bfdc (developer rulings D27-01..17, recorded verbatim, main-session AskUserQuestion), research+validation 2448df6828, patterns a7e177e9d7. Orchestrator-measured: the two v3.0 D2 residuals ARE DI-26-01 and DI-26-02, so 6 of the Phase 26 close run's 8 failures are regressions vs v3.0; DI-25-01 and DI-25-02 are both the repo-local core.autocrlf=false drift (pinned reads 9be5952c / a23e230f); DI-25-03 node ids confirmed (2 failed / 6 passed). Planner decisions (not developer rulings): 27-01 pins `-c core.autocrlf=true` on test-code hash-object reads (judged not a weakening under D27-12); DI-25-03b routes to an UNFIXED checkpoint item; no .gitattributes edit in Phase 27. NEXT: /gsd-execute-phase 27 -- unattended through 27-08; 27-06 is the one certifying full suite (1-8 h, backgrounded); 27-09 is the BLOCKING checkpoint only the developer rules, never auto-approved. Keep this file hand-written; guard.py denies the tracking helpers.
 last_updated: "2026-09-25T00:00:00.000Z"
 last_activity: 2026-09-25
-last_activity_desc: Phase 26 COMPLETE (2026-09-25) -- 14 plans, verification passed 11/11, rulings R26-01..06 recorded verbatim; Phase 27 (blocking gate) is next.
+last_activity_desc: Phase 27 PLANNED (2026-09-25) -- 9 plans, plan-checker passed iteration 1, 68 threat rows audited in full; execute next, stopping at 27-09's blocking gate.
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 77
+  total_plans: 86
   completed_plans: 77
   percent: 87
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.

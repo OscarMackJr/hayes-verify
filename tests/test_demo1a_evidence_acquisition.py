@@ -424,8 +424,9 @@ def test_evidence_acquisition_import_closure_is_allowlisted() -> None:
     `FORBIDDEN_CALLS` -- so what this gate bounds is this module's
     imports and call sites, never its capability in general.
     The capability claim this gate contributes to rests on
-    this gate **together with** the zero-argument seam contract, whose enforcing check is
-    `tests/test_demo1a_evidence_acquisition.py::test_every_acquisition_seam_call_signature_is_zero_argument`
+    this gate **together with** the zero-argument seam contract, whose enforcing check is in
+    `tests/test_demo1a_evidence_acquisition.py`, the test
+    `test_every_acquisition_seam_call_signature_is_zero_argument`
     -- named here so a reader can find the other half.
     """
     assert ALLOWED_IMPORTS == frozenset({"__future__", "typing"})
@@ -438,7 +439,8 @@ def test_evidence_acquisition_import_closure_is_allowlisted() -> None:
 
 def test_the_import_closure_gate_states_its_narrower_true_claim_and_names_the_other_half() -> None:
     """The enforcing check for the gate above's own docstring, following
-    `tests/test_aa4_real_evidence_purity.py::test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`
+    `tests/test_aa4_real_evidence_purity.py`, the test
+    `test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`
     verbatim in shape. A docstring requirement nothing tests is a description of an intention, which
     is the failure class CLAUDE.md's threat-model rule exists to catch.
 

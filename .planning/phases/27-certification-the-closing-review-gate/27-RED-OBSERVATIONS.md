@@ -334,3 +334,143 @@ ruled; D2 is listed under "Already ruled, not asked again").
 DISPOSITION DI-25-03b tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree UNFIXED_WITHIN_RULES -- editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06)
 DISPOSITION DI-26-01 tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries V3_0_ACCEPTED_RESIDUAL -- byte-for-byte the v3.0 D2 accepted residual (`19-CLOSE-MEASUREMENTS.md` SS K, run 2); a fix would re-open the developer's D2 acceptance, which this phase has no authority to do
 DISPOSITION DI-26-02 tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module V3_0_ACCEPTED_RESIDUAL -- byte-for-byte the v3.0 D2 accepted residual (`19-CLOSE-MEASUREMENTS.md` SS K, run 2), a direct downstream consequence of DI-26-01's baseline check; a fix would re-open the developer's D2 acceptance, which this phase has no authority to do
+
+## 27-02 Task 2 -- DI-25-03a reflowed, GREEN
+
+**Dated:** 2026-09-25 (UTC).
+
+### Edits made (implements D27-10 for DI-25-03a)
+
+Docstring text only, three lines, no other line touched:
+
+- `src/hayes_verify/demo1a_reconciliation.py`, `_origin_record`'s docstring (about line 806): the
+  single-line citation `` `tests/test_demo1a_reconciliation.py::test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read` ``
+  (108 columns) reflowed into two lines -- the path in its own backticks, joined by "in the test"
+  to the function name in its own backticks on the next line.
+- `tests/test_demo1a_evidence_acquisition.py`, `test_evidence_acquisition_import_closure_is_allowlisted`'s
+  docstring (about line 428): the citation of `test_every_acquisition_seam_call_signature_is_zero_argument`
+  reflowed the same way ("whose enforcing check is in `<path>`, the test `<name>`").
+- `tests/test_demo1a_evidence_acquisition.py`, `test_the_import_closure_gate_states_its_narrower_true_claim_and_names_the_other_half`'s
+  docstring (about line 441): the citation of
+  `test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half` (a different file,
+  `tests/test_aa4_real_evidence_purity.py`) reflowed the same way.
+
+Each function name stays whole, contiguous and backticked on one line. No word was added beyond
+the joining prose ("in the test" / "the test"). The pinned 16-member single-token carve-out set in
+`tests/test_lint_line_length_regression.py` is unchanged -- these three lines leave that class
+entirely (they are no longer single-unsplittable-token lines at all, since each now carries
+joining prose), which is exactly what removes them from the arrival list.
+
+### Verbatim diff hunks (`git diff` before this task's commit, docstring text only)
+
+    diff --git a/src/hayes_verify/demo1a_reconciliation.py b/src/hayes_verify/demo1a_reconciliation.py
+    @@ -802,8 +802,8 @@ def _origin_record(
+         The `_needs_origin_record` gate is unchanged -- the set of blobs read is never widened by this
+    -    refusal, proven by
+    -    `tests/test_demo1a_reconciliation.py::test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`
+    +    refusal, proven by `tests/test_demo1a_reconciliation.py`, in the test
+    +    `test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`
+         (T-20-135). Once a blob is read, though, it must be readable and must parse to a JSON object:
+
+    diff --git a/tests/test_demo1a_evidence_acquisition.py b/tests/test_demo1a_evidence_acquisition.py
+    @@ -424,8 +424,9 @@ def test_evidence_acquisition_import_closure_is_allowlisted() -> None:
+         `FORBIDDEN_CALLS` -- so what this gate bounds is this module's
+         imports and call sites, never its capability in general.
+         The capability claim this gate contributes to rests on
+    -    this gate **together with** the zero-argument seam contract, whose enforcing check is
+    -    `tests/test_demo1a_evidence_acquisition.py::test_every_acquisition_seam_call_signature_is_zero_argument`
+    +    this gate **together with** the zero-argument seam contract, whose enforcing check is in
+    +    `tests/test_demo1a_evidence_acquisition.py`, the test
+    +    `test_every_acquisition_seam_call_signature_is_zero_argument`
+         -- named here so a reader can find the other half.
+         """
+    @@ -438,7 +439,8 @@ def test_evidence_acquisition_import_closure_is_allowlisted() -> None:
+
+     def test_the_import_closure_gate_states_its_narrower_true_claim_and_names_the_other_half() -> None:
+         """The enforcing check for the gate above's own docstring, following
+    -    `tests/test_aa4_real_evidence_purity.py::test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`
+    +    `tests/test_aa4_real_evidence_purity.py`, the test
+    +    `test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`
+         verbatim in shape. A docstring requirement nothing tests is a description of an intention, which
+         is the failure class CLAUDE.md's threat-model rule exists to catch.
+
+Both hunks change only lines inside docstrings; no code line, string constant outside a docstring,
+or any other line was touched.
+
+### Deviation: a first background-verification attempt ran two pytest processes concurrently
+
+The plan's Task 2 `<verify>` names two separate `<automated>` commands. The first
+(`tests/test_lint_line_length_regression.py tests/test_demo1a_evidence_acquisition.py
+tests/test_demo1a_capability_figures.py tests/test_demo1a_phase_governance.py`) was launched in
+the background; before polling confirmed it had finished, a second background command (the
+`tests/test_demo1a_reconciliation.py tests/test_demo1a_reconciliation_mutation_kills.py` pair) was
+launched while the first was still running (confirmed: `tests/test_lint_line_length_regression.py`
+alone takes under 2s, but the combined four-file first command took 154.36s; the second was
+started only ~45s after the first, while the first's own log still showed an in-progress dot
+sequence with no `EXIT=` marker). This is exactly the concurrent-pytest condition CLAUDE.md's
+Environment invariants and this plan's own project overrides (#3, #9 guard-hook denials) forbid.
+`ps -W` located both `.venv/Scripts/python.exe` processes (PIDs 1507 and 1559, Windows PIDs 302676
+and 260676) and both were terminated (`kill`, SIGTERM, exit 143 in both logs) before either
+produced a result. Neither log's output was used for anything; both runs were discarded in full.
+`ps -W` then confirmed no `.venv` process remained, and both `<automated>` commands were re-run
+from a clean baseline, this time strictly sequentially: the second command was not started until
+the first's own `EXIT=` marker had appeared in its log and `ps -W` had confirmed no live `.venv`
+process. No file under test was touched between the discarded attempt and the clean re-run; no
+test outcome was affected, since the discarded runs' output was never read for a result claim
+(Rule 3, auto-fixed blocking issue; the fix is procedural, not a code or ledger change to any
+already-committed section).
+
+### GREEN run -- verify command 1 (re-run, clean, sequential)
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py tests/test_demo1a_evidence_acquisition.py tests/test_demo1a_capability_figures.py tests/test_demo1a_phase_governance.py
+
+Runner summary line (verbatim):
+
+    1 failed, 84 passed in 154.36s (0:02:34)
+
+The single failure, verbatim: `tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree`
+(DI-25-03b, unchanged, `UNFIXED_WITHIN_RULES` as recorded in Task 1) -- message names exactly
+`['.claude/hooks/guard.py', '.claude/hooks/sweep.py']`. `test_no_tracked_python_file_carries_an_over_length_line`
+(DI-25-03a) is not in the failure list -- it now passes.
+
+Two follow-up single-file runs, each launched only after the prior process had fully exited
+(`ps -W` confirmed clear each time), isolate the counts the plan's acceptance criteria name:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    1 failed, 7 passed in 1.67s
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_evidence_acquisition.py
+
+    45 passed in 117.51s (0:01:57)
+
+`1 failed, 7 passed` and `45 passed` match the plan's acceptance criteria exactly. By arithmetic
+(8 + 45 = 53; 84 - 53 = 31 remaining for `test_demo1a_capability_figures.py` and
+`test_demo1a_phase_governance.py` combined, with the sole failure already accounted for in the
+lint file), both of those files show 0 failed in the combined run.
+
+### GREEN run -- verify command 2
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_reconciliation.py tests/test_demo1a_reconciliation_mutation_kills.py
+
+Runner summary line (verbatim):
+
+    1 failed, 148 passed in 456.97s (0:07:36)
+
+The single failure, verbatim: `tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_measurement_commit`
+(DI-26-04, owned by 27-03) -- `.gitattributes` blob differs from the pinned `branch_blob`, the
+same known, disclosed DI-26-04 consequence 27-01 recorded. `tests/test_demo1a_reconciliation_mutation_kills.py`
+shows 0 failed.
+
+### Ruff
+
+`./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1a_reconciliation.py tests/test_demo1a_evidence_acquisition.py`
+printed `All checks passed!`.
+
+### Dispositions
+
+DISPOSITION DI-25-03a tests/test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_over_length_line FIXED_IN_PHASE_27 -- three docstring citations reflowed onto two lines each (path, then name), leaving the pinned 16-member single-token carve-out set and the test itself unchanged

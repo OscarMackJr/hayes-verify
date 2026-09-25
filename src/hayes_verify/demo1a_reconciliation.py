@@ -802,8 +802,8 @@ def _origin_record(
     """The origin blob parsed as JSON, for the rows whose basis or status text can depend on it.
 
     The `_needs_origin_record` gate is unchanged -- the set of blobs read is never widened by this
-    refusal, proven by
-    `tests/test_demo1a_reconciliation.py::test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`
+    refusal, proven by `tests/test_demo1a_reconciliation.py`, in the test
+    `test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`
     (T-20-135). Once a blob is read, though, it must be readable and must parse to a JSON object:
     an undecodable or unparseable blob, or one that parses to something other than an object, is
     refused rather than treated as "no authority" (U-02, review WR-03).

@@ -1154,3 +1154,65 @@ No new `DISPOSITION` line: this task builds the certification record, D27-10's o
 transcribed from the ledger's prior sections, not newly assigned here.
 
 CERTIFYING COMMIT = f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc
+
+## 27-05 Task 3 -- pre-measurement confirmation
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `942f8a569a1f53e23fe4c1472e1912ced67e3f4b` (this plan's Task 2 follow-up
+  commit).
+- `git status --porcelain | wc -l` -> `265`. No `.venv` interpreter process running (`ps -W`, no
+  `venv` entry present). `evidence/` absent.
+
+### Deviation: the first background-run attempt crashed at the Bash-tool level before pytest ran
+
+The first launch of this task's targeted run (`$S/p2705_task3_premeasure.log`) produced only
+
+    0 [main] bash (304604) C:\Program Files\Git\bin\..\usr\bin\bash.exe: *** fatal error - add_item ("\??\C:\Program Files\Git", "/", ...) failed, errno 1
+
+with exit code 5 -- a Git-Bash process-spawn crash, the same class this session had already hit
+earlier in this plan on a handful of unrelated single-line `git`/`./.venv` commands. The scratch
+log file was never created (confirmed: absent), so no pytest process ever started and no test
+outcome exists from this attempt to discard. `ps -W` confirmed no `.venv` process was left running.
+Resolved (Rule 3, auto-fixed blocking issue; procedural, not a code or ledger change to any
+already-committed section) by re-running the identical command a second time, which started
+normally (confirmed by an immediate `ps -W` reading of `1`) and ran to completion.
+
+### The targeted run
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_demo0_byte_unchanged.py tests/test_demo1a_reconciliation.py tests/test_lint_line_length_regression.py tests/test_demo1a_evidence_acquisition.py tests/test_demo1a_profile_ancestry.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_certification_replay.py tests/test_demo1a_certification.py tests/test_aa4_run_record_sink.py tests/test_aa4_suite_credential_sweep.py
+
+Runner summary line (verbatim):
+
+    1 failed, 367 passed in 612.58s (0:10:12)
+
+The single failure, verbatim: `tests/test_lint_line_length_regression.py::
+test_the_gate_surface_and_the_ruff_config_reach_agree`, naming exactly
+`['.claude/hooks/guard.py', '.claude/hooks/sweep.py']` -- DI-25-03b, `UNFIXED_WITHIN_RULES`
+(27-02's own disposition, re-transcribed into the certification's `close_run_failures` and into
+`KL-UNFIXED-DI-25-03b`), unchanged. This is exactly the plan's own named acceptance criterion: "The
+only failure is `tests/test_lint_line_length_regression.py::
+test_the_gate_surface_and_the_ruff_config_reach_agree` (DI-25-03b)." No other failure appeared.
+
+### Digested-path diff against the certifying commit
+
+Command (bound form, H1), the 25 digested paths named individually:
+
+    git diff --quiet f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc HEAD -- <the 25 digested paths>; echo "EXIT=$?"
+
+Output (verbatim):
+
+    EXIT=0
+
+No digested path has changed since the certifying commit. `evidence/` confirmed absent again after
+the run. `git status --porcelain | wc -l` -> `265`, unchanged from this task's own baseline (this
+task's only edit is this ledger section, not yet staged at the moment of this reading).
+
+### Dispositions
+
+No new `DISPOSITION` line: this task re-confirms DI-25-03b's already-recorded disposition; it
+performs no gap-closure fix and changes no digested file.

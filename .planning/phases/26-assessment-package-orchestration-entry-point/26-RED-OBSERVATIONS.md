@@ -1619,3 +1619,12 @@ Measured after the Task 2 commit `76d0e5d0dc`, before the SUMMARY was written:
 
 The SUMMARY adds one untracked path until it is committed. The Task 3 verify command and the
 governance re-run after the SUMMARY are recorded in `26-13-SUMMARY.md`.
+
+## Erratum: 26-13 Task 1 function count (orchestrator, 2026-09-24)
+
+The 26-13 Task 1 section above says "nine new test functions (eleven cases)". The correct count is
+**eight** new test functions, plus one rewritten function
+(`test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file`): eleven failing
+cases in all. The case count and the quoted failure list in that section are correct. The 26-13
+executor found the error, and it is corrected here by appending, because this ledger is append-only
+and its earlier bytes are never edited.

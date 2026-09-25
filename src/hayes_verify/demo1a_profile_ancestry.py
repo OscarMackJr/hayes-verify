@@ -78,7 +78,7 @@ Phase 21 ancestry module and, since Phase 24, `hayes_verify.demo1a_git_reader` d
 four verbs `declared_path_artifact_commits` needs. It never imports `subprocess` and never shells
 out on its own.
 
-**The cardinality pins are raises, not asserts (IN-06).** The 4, 15, 71 and 15 pins below go
+**The cardinality pins are raises, not asserts (IN-06).** The 4, 15, 71 and 34 pins below go
 through `_require_cardinality`, which raises `PathSetCardinalityError`. An `assert` statement is
 stripped under an optimised interpreter, and these pins are load-bearing: the Phase 20-23 union
 is exactly the set `is_phase_twenty_four_to_twenty_seven_path` subtracts, so a silently short
@@ -199,7 +199,8 @@ _require_cardinality(
 # the composed end-to-end test file below. Plan 26-02 added the two writer-plan paths (PACKAGE-01):
 # the module and its own test file. Plan 26-03 added the two entry-point-plan paths (ENTRY-01):
 # the module and its own test file. Plan 26-05 added the three golden `package.json` fixtures and
-# the phase's own governance test file (PACKAGE-02).
+# the phase's own governance test file (PACKAGE-02). Plan 27-03 declared Phase 27's eight new paths
+# outside its planning directory, before any exists.
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
     {
         "src/hayes_verify/demo1a_target_resolution.py",
@@ -228,12 +229,20 @@ PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozen
         "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json",
         "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json",
         "tests/test_demo1a_phase26_governance.py",
+        "docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json",
+        "tests/test_demo1a_phase27_governance.py",
+        "tests/test_demo1a_certification_replay.py",
+        "tests/test_demo1a_certification.py",
+        "docs/demo1a/DEMO_1A_CERTIFICATION.json",
+        "docs/demo1a/DEMO_1A_CERTIFICATION.md",
+        "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json",
+        "tests/test_demo1a_certification_gate_record.py",
     }
 )
 _require_cardinality(
     "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
     PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
-    26,
+    34,
 )
 
 # Every declared capability control paired with the named test that enforces it

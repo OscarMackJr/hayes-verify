@@ -474,3 +474,103 @@ printed `All checks passed!`.
 ### Dispositions
 
 DISPOSITION DI-25-03a tests/test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_over_length_line FIXED_IN_PHASE_27 -- three docstring citations reflowed onto two lines each (path, then name), leaving the pinned 16-member single-token carve-out set and the test itself unchanged
+
+## 27-03 Task 1 -- declared paths widened to 34
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `fb43b50b2d009d918efa11130f6b8f91402a9084`.
+- `git status --porcelain | wc -l` -> `265`.
+- `git config --get core.autocrlf` -> `false` (unchanged from 27-01/27-02's baseline).
+- No `.venv` interpreter process running (`ps -W`, no `venv` entry present).
+
+### RED run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_ancestry.py
+
+Runner summary line (verbatim):
+
+    3 failed, 22 passed in 229.18s (0:03:49)
+
+Failing node ids, verbatim:
+
+    FAILED tests/test_demo1a_profile_ancestry.py::test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface
+    FAILED tests/test_demo1a_profile_ancestry.py::test_the_phase_24_declared_paths_carry_no_escaping_shape
+    FAILED tests/test_demo1a_profile_ancestry.py::test_the_path_set_cardinality_pins_survive_optimisation
+
+Each failure reads `assert 26 == 34` -- exactly the three count-pin failures the plan's behavior
+block names, with the module still at 26 members. No fourth, unexpected failure appeared.
+
+### GREEN edit (implements D27-17, design decisions 2 and 3)
+
+- Added the eight paths of design decision 2 to
+  `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`, one per line:
+  `docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json`,
+  `tests/test_demo1a_phase27_governance.py`, `tests/test_demo1a_certification_replay.py`,
+  `tests/test_demo1a_certification.py`, `docs/demo1a/DEMO_1A_CERTIFICATION.json`,
+  `docs/demo1a/DEMO_1A_CERTIFICATION.md`, `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`,
+  `tests/test_demo1a_certification_gate_record.py`.
+- Changed `_require_cardinality("PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS", ..., 26)`'s
+  literal to `34`.
+- Extended the comment above the set with one sentence: "Plan 27-03 declared Phase 27's eight new
+  paths outside its planning directory, before any exists."
+- Corrected the module docstring's stale "The 4, 15, 71 and 15 pins below" to "The 4, 15, 71 and
+  34 pins below" (DI-26-03, design decision 3). No line exceeds 100 columns (measured directly:
+  zero lines over 100 columns in the edited file).
+
+### Deviation: a fourth `26` literal, outside the three named pins, also had to move to 34
+
+The plan's Task 1 names three test pins (`== 26`, lines ~628, 652, 681) as the whole surface to
+edit. A first GREEN attempt (the four-file command below) found a fourth, distinct occurrence:
+`test_the_cardinality_pin_fires_on_a_planted_short_set` (about line 711) builds a `real` tuple of
+`(name, set, expected_cardinality)` triples and asserts `ancestry._require_cardinality(name, paths,
+expected) is None` for each -- i.e. it exercises the *real* set against its *real* expected count as
+a positive control, alongside its two planted-failure legs. Its own literal for
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` was still `26`, so once the module moved to 34
+members this positive control called `_require_cardinality(..., 34-member-set, 26)`, which raises
+`PathSetCardinalityError` by design -- an unhandled exception, not an assertion failure, but a
+genuine, caused-by-this-task red.
+
+Resolved (Rule 1, auto-fixed bug -- directly caused by this task's own edit, in scope): the
+literal `26` at that call site was changed to `34`, the same and only change already made
+everywhere else in this task. No other line in `test_the_cardinality_pin_fires_on_a_planted_short_set`
+was touched; its two planted-failure legs (`PHASE_TWENTY_TWO_DEMO1A_PATHS` short/long) are untouched
+and still assert against the unrelated, unchanged 4-member set.
+
+### First GREEN attempt (before the fourth-literal fix), for the record
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_ancestry.py tests/test_demo1a_checkpoint_ancestry.py tests/test_demo1a_phase_governance.py tests/test_demo1a_profile_boundaries.py
+
+Runner summary line (verbatim):
+
+    1 failed, 79 passed in 352.87s (0:05:52)
+
+The single failure, verbatim: `tests/test_demo1a_profile_ancestry.py::test_the_cardinality_pin_fires_on_a_planted_short_set`,
+`hayes_verify.demo1a_profile_ancestry.PathSetCardinalityError: PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+holds 34 paths, expected 26` -- exactly the deviation above. No other failure appeared.
+
+### GREEN run (after the fourth-literal fix, clean)
+
+Command (bound form, H1), run only after `ps -W` confirmed no live `.venv` process from the first
+attempt:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_ancestry.py tests/test_demo1a_checkpoint_ancestry.py tests/test_demo1a_phase_governance.py tests/test_demo1a_profile_boundaries.py
+
+Runner summary line (verbatim):
+
+    80 passed in 359.43s (0:05:59)
+
+0 failed across the four files, matching the acceptance criterion. `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`
+holds 34 members, `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` a member (confirmed separately
+by `./.venv/Scripts/python.exe -c` import check: `34 True`), and the module carries no `ast.Assert`
+node (proven by `test_the_path_set_cardinality_pins_survive_optimisation`, itself green above).
+
+### Dispositions
+
+DISPOSITION DI-26-03 - FIXED_IN_PHASE_27 -- stale docstring cardinality corrected

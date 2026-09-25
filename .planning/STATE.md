@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
-current_phase: 26
-current_phase_name: Assessment Package & Orchestration Entry Point
+current_phase: 27
+current_phase_name: Certification & the Closing Review Gate
 status: in_progress
-stopped_at: PHASE 27 PLANNED 2026-09-25 -- 9 plans, waves 1-9 strictly sequential, plan-checker VERIFICATION PASSED on iteration 1 (0 blockers, 2 cosmetic warnings); orchestrator's own full threat audit: 68 rows (62 mitigate / 6 accept), 0 violations. Context 551f39bfdc (developer rulings D27-01..17, recorded verbatim, main-session AskUserQuestion), research+validation 2448df6828, patterns a7e177e9d7. Orchestrator-measured: the two v3.0 D2 residuals ARE DI-26-01 and DI-26-02, so 6 of the Phase 26 close run's 8 failures are regressions vs v3.0; DI-25-01 and DI-25-02 are both the repo-local core.autocrlf=false drift (pinned reads 9be5952c / a23e230f); DI-25-03 node ids confirmed (2 failed / 6 passed). Planner decisions (not developer rulings): 27-01 pins `-c core.autocrlf=true` on test-code hash-object reads (judged not a weakening under D27-12); DI-25-03b routes to an UNFIXED checkpoint item; no .gitattributes edit in Phase 27. NEXT: /gsd-execute-phase 27 -- unattended through 27-08; 27-06 is the one certifying full suite (1-8 h, backgrounded); 27-09 is the BLOCKING checkpoint only the developer rules, never auto-approved. Keep this file hand-written; guard.py denies the tracking helpers.
+stopped_at: PHASE 27 EXECUTING 2026-09-25 -- 27-01..27-07 complete and audited (see Current Position); certifying commit f8d913d32d; certifying run 3 failed, 3980 passed, 1 skipped (DI-26-01, DI-26-02, DI-25-03b), replay reproduces. NEXT: 27-08 (review packet), then 27-09 -- the BLOCKING checkpoint only the developer rules, asked item by item by the orchestrator's own AskUserQuestion, never auto-approved. Keep this file hand-written; guard.py denies the tracking helpers.
 last_updated: "2026-09-25T00:00:00.000Z"
 last_activity: 2026-09-25
-last_activity_desc: Phase 27 PLANNED (2026-09-25) -- 9 plans, plan-checker passed iteration 1, 68 threat rows audited in full; execute next, stopping at 27-09's blocking gate.
+last_activity_desc: Phase 27 executing (2026-09-25) -- 27-01..27-07 complete; 27-08 next, then the blocking 27-09 gate.
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 86
-  completed_plans: 77
+  completed_plans: 84
   percent: 87
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.
 # v4.0 phases: 20 Complete (16/16), 21 Complete (11/11), 22 Complete (12/12), 23 Complete (13/13,
@@ -24,7 +24,7 @@ progress:
 # verification passed 11/11 2026-09-25), 27 Not started
 # -> completed_phases 7 of 8; percent 7/8 = 87.5, floored to 87.
 # total_plans/completed_plans count the phases whose plans are enumerated: 20 (16) + 21 (11) + 22 (12)
-# + 23 (13) + 24 (8) + 25 (3) + 26 (14) = 77, all 77 of which have SUMMARYs; 27 reads 0/TBD.
+# + 23 (13) + 24 (8) + 25 (3) + 26 (14) = 77, plus 27 (7 of 9 executed, 2026-09-25) = 84 of 86; 27 in progress.
 # The 25-04 gap-closure pair added no plan file, so it does not move the plan denominator.
 # percent is an integer floor. No SDK helper computed any of this. state.begin-phase was invoked
 # once at the start of the 2026-09-22 execution session and deleted current_phase,
@@ -54,6 +54,8 @@ developer names the target, its SHA and owner approval and issues a single-use a
 `.planning/v4.0-MILESTONE-START-RULINGS.md`. CLAUDE.md scope unchanged. Phases continue from 20.
 
 ## Current Position
+
+Phase 27 execution (2026-09-25, /gsd-execute-phase 27; developer in-session: "run unattended, validate and audit until the phase is closed" -- this does not extend to ruling on 27-09's gate). One sequential gsd-executor per plan, each audited by the orchestrator against figures it measured before dispatch; porcelain 265 and 0 python processes after every plan; ledger 27-RED-OBSERVATIONS.md 0 removed lines in every commit. 27-01 (82e5c15bf4..28e5a500ab): pinned `-c core.autocrlf=true` reads close DI-25-01a/b and DI-25-02 (pinned reads 9be5952c / a23e230f, as pre-registered). 27-02 (d95cd6367d..fb43b50b2d): three docstring reflows close DI-25-03a (the 3 over-length lines pre-registered at 806/428/441); DI-25-03b UNFIXED_WITHIN_RULES; DI-26-01/02 re-confirmed V3_0_ACCEPTED_RESIDUAL. Disclosed: its executor briefly ran two pytest processes at once; both runs were killed and discarded, and the guard hook did not deny the second launch. 27-03 (2f28cce2d8..a1c98a10b4): declared paths 26 -> 34; supersession record docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json closes DI-26-04 (289 rows, 219/19/3/38/10, only `.gitattributes` moved cfbe71d5 -> f609b4c5, all as pre-registered). 27-04 (72e2316a9d..067d866e9a): Phase 27 governance checks + certification replay driver; orchestrator re-run 12 passed. 27-05 (5690959d8e..726b18bc12): CERTIFYING COMMIT f8d913d32d; dispositions 5 FIXED / 1 UNFIXED (DI-25-03b) / 2 V3_0 residual, as pre-registered; orchestrator re-run 12 passed. 27-06 (7f676ac5c1..4729d17a96): orchestrator deviation, recorded in the ledger -- the orchestrator, not an executor, launched the plan's exact certifying command once (2026-09-25T19:49:19Z): `3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)`, EXIT=1, output sha256 1b663e5d..., failures exactly DI-26-01, DI-26-02, DI-25-03b as predicted, no DI-26-06 timeout (D27-13 not applied); v3.0 bar: passed_not_smaller true, failures_only_the_two_d2_residuals false (DI-25-03b); fresh replay EXIT=0, all_reproduce true, sealed files removed, evidence/ absent. Record docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json. 27-07 (6447215ef0..dfce93e70d): unruled skeleton 27-CHECKPOINT-DEMO1B-GATE.md, 13 items (12 fixed + UNFIXED-DI-25-03b, as pre-registered), none asked, none ruled. Tracking written by hand before 27-08, because no tracking write may fall between 27-08's packet commit and the ruling-record commit: ROADMAP 27-01..07 ticked, Progress row 7/9 In Progress (CRLF preserved); completed_plans 84 of 86.
 
 Phase: 23 (Supported-Control Profile & Its Approval Gate) — PAUSED MID-PHASE 2026-09-19 at the developer's request. 23-01..23-06 complete (6 of 8); 23-07 Tasks 1-2 complete and its blocking checkpoint PERFORMED by the developer, recorded verbatim and committed alone at 3c8e899f0c; 23-08 not started. See stopped_at for the full handoff.
 Plan: 16 of 16 executed (20-01..20-16), each gated by the orchestrator

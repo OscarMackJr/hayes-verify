@@ -9,17 +9,25 @@ changed artifacts, and agreeing with itself is not evidence. The tag is checked 
 (`::test_the_v3_0_tag_still_names_the_pinned_commit`), so a moved tag is reported rather than
 silently tolerated.
 
-**Why the carriage returns are pinned per file, and why nine of them are zero.** This repository
-runs `core.autocrlf=true` with no `.gitattributes`. `git hash-object -- <path>` applies the clean
-filter, so it returns the committed blob id for all ten files whatever their line endings are on
-disk -- which is exactly the property that makes a line-ending-only change invisible to a
-blob-identity comparison. Measured 2026-09-15 and re-measured by the orchestrator before this plan
-ran: `generated/demo/demo_0_external_target_criteria.json` carries **137** carriage returns on
-disk, every one of them part of a CRLF pair, from a checkout conversion; the other nine carry
-zero. That is a checkout artefact, not a finding and not a corruption -- the file is never
-rewritten to "fix" it. Pinning the count per file is what turns a line-ending-only change into a
-failure: `::test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin` shows the
-normalised blob id still matching while the pin fails.
+**Why the carriage returns are pinned per file, and why nine of them are zero.** `true` was the
+measured value of `core.autocrlf` through Phases 20-23 (this module's premise when every literal
+below was pinned). The repository-local value was re-measured `false` starting sometime between
+Phase 23's close and 2026-09-24 (DI-25-01; cause undetermined from the written record) -- a
+repository-local override of the system-wide `true`. A `.gitattributes` now exists too, and it
+does not name any of these ten paths. Every `hash-object` read in this file therefore pins
+`-c core.autocrlf=true` (`_pinned_hash_object`, `_PINNED_CLEAN_FILTER`), the setting every literal
+below was measured under, so the address no longer depends on the untracked local configuration
+(D27-12, 27-01). Pinned, `git hash-object -- <path>` applies the clean filter, so it returns the
+committed blob id for all ten files whatever their line endings are on disk -- which is exactly
+the property that makes a line-ending-only change invisible to a blob-identity comparison alone.
+Measured 2026-09-15 and re-measured by the orchestrator before this plan ran:
+`generated/demo/demo_0_external_target_criteria.json` carries **137** carriage returns on disk,
+every one of them part of a CRLF pair, from a checkout conversion; the other nine carry zero. That
+is a checkout artefact, not a finding and not a corruption -- the file is never rewritten to "fix"
+it. Pinning the count per file is what turns a line-ending-only change into a failure -- this leg
+still reads raw bytes and is unaffected by the clean-filter pin:
+`::test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin` shows the normalised
+blob id still matching while the pin fails.
 
 **Nothing under `generated/demo/` or `docs/demo/` is ever opened for writing here** (start ruling
 Q8, T-1-11). Both RED controls copy a file into `tmp_path` and change the copy; the originals are
@@ -130,6 +138,12 @@ RED_CONTROL_PATH: Final[str] = "generated/demo/demo_0_summary.json"
 
 PINNED_PATHS: Final[tuple[str, ...]] = tuple(sorted(DEMO0_PINNED_BLOBS))
 
+# DI-25-01, D27-12, 27-01. The clean-filter setting every literal in this file was measured under
+# (Phases 20-23), pinned explicitly on every `hash-object` read so the address no longer depends
+# on the untracked, repository-local `core.autocrlf` value (measured `false` since sometime
+# between Phase 23's close and 2026-09-24; `.git/config` is never written by this fix).
+_PINNED_CLEAN_FILTER: Final[tuple[str, str]] = ("-c", "core.autocrlf=true")
+
 
 # ---------------------------------------------------------------------------------------------
 # Read-only git, and the per-file assertion both RED controls drive.
@@ -151,13 +165,56 @@ def _git(*args: str) -> str:
     return completed.stdout.strip()
 
 
-def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
-    """RED-phase stub (27-01 Task 1, D27-12). Declared now only so ruff's F821 check (H5) does not
-    flag the three new controls that call it by name; it carries none of Task 2's real behavior
-    (the pinned `git hash-object --stdin` invocation), so every caller still fails RED, honestly,
-    via this exception rather than a missing symbol.
+def _pinned_hash_object(path: str) -> str:
+    """`git hash-object` with the clean filter pinned (DI-25-01, D27-12, 27-01), read-only.
+
+    The independent, git-owned address `assert_demo0_file_matches_pin`'s comparisons and the
+    parametrized per-file tests both need -- pinned rather than ambient, so the result no longer
+    depends on the untracked, repository-local `core.autocrlf` value.
     """
-    raise NotImplementedError("_hash_object_of_bytes is implemented in 27-01 Task 2 (D27-12)")
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            *_PINNED_CLEAN_FILTER,
+            "-C",
+            str(REPO_ROOT),
+            "hash-object",
+            "--",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
+def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
+    """`git hash-object --stdin` over in-memory bytes, with the clean filter pinned explicitly by
+    the caller (never ambient) -- the RED controls' own proof that the pin is load-bearing and
+    that it still detects a genuine content change (T-27-01, T-27-02). Never passes `-w`: nothing
+    is ever written into the object database.
+    """
+    if autocrlf not in ("true", "false"):
+        raise ValueError(f"autocrlf must be 'true' or 'false', got {autocrlf!r}")
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-c",
+            f"core.autocrlf={autocrlf}",
+            "-C",
+            str(REPO_ROOT),
+            "hash-object",
+            "--stdin",
+            f"--path={path}",
+        ],
+        input=data,
+        capture_output=True,
+        check=True,
+    )
+    return completed.stdout.decode("utf-8").strip()
 
 
 def _git_returncode(*args: str) -> int:
@@ -250,7 +307,7 @@ def test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blo
     pinned = DEMO0_PINNED_BLOBS[path]
     head_blob = _git("rev-parse", f"HEAD:{path}")
     tag_blob = _git("rev-parse", f"{V3_0_TAG}:{path}")
-    working_blob = _git("hash-object", "--", path)
+    working_blob = _pinned_hash_object(path)
 
     assert head_blob == pinned, f"{path}: HEAD blob {head_blob}, pinned {pinned}"
     assert tag_blob == pinned, f"{path}: {V3_0_TAG} blob {tag_blob}, pinned {pinned}"
@@ -269,7 +326,7 @@ def test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact(
     computed = git_blob_id(normalise_line_endings(working_bytes))
 
     assert computed == pinned, f"{path}: computed {computed}, pinned {pinned}"
-    assert computed == _git("hash-object", "--", path), path
+    assert computed == _pinned_hash_object(path), path
 
 
 @pytest.mark.parametrize("path", PINNED_PATHS)

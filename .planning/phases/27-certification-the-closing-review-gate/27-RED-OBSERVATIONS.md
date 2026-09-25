@@ -103,3 +103,126 @@ This satisfies ruff (`All checks passed!` on both files, confirmed) while keepin
 RED genuine: each of the three new tests that call it fails via that exception, not via a missing
 symbol. `git show --name-status --format= HEAD` after this task's commit lists exactly the three
 declared files.
+
+## 27-01 Task 2 -- GREEN
+
+**Dated:** 2026-09-25 (UTC).
+
+### Edits made (implements D27-12 by design decision 2)
+
+**`tests/test_demo1a_demo0_byte_unchanged.py`.**
+- Added `_PINNED_CLEAN_FILTER: Final[tuple[str, str]] = ("-c", "core.autocrlf=true")`.
+- Added `_pinned_hash_object(path: str) -> str`: one pinned `hash-object -- <path>` read, same
+  `subprocess.run` shape as `_git` (`capture_output`, `text=True`, `check=True`).
+- Replaced the Task 1 RED-phase stub `_hash_object_of_bytes` with its real implementation: pinned
+  `hash-object --stdin --path=<path>` under an explicit, caller-supplied `-c core.autocrlf=<...>`,
+  bytes in, decoded/stripped stdout out, `ValueError` unless `autocrlf` is `"true"`/`"false"`,
+  never `-w`.
+- Replaced `_git("hash-object", "--", path)` with `_pinned_hash_object(path)` at its two call
+  sites (the working-blob read in
+  `test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob`, and the
+  Python-leg comparison in
+  `test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact`). No other operand
+  changed.
+- Rewrote the module docstring's `core.autocrlf` paragraph as a dated, measured statement: `true`
+  measured through Phases 20-23; the repository-local value measured `false` since sometime
+  between Phase 23's close and 2026-09-24 (DI-25-01, cause undetermined from the written record);
+  a `.gitattributes` now exists and does not name these ten paths; every `hash-object` read here
+  therefore pins `-c core.autocrlf=true`; the raw carriage-return pins still read raw bytes.
+
+**`tests/test_demo1a_reconciliation.py`.**
+- Added the same `_PINNED_CLEAN_FILTER`, defined again in this file (design decision 3: test files
+  do not import each other's private helpers here).
+- Added `_pinned_hash_objects(paths: list[str]) -> list[str]`: one pinned `hash-object -- <paths...>`
+  call, split into lines.
+- Replaced the Task 1 RED-phase stub `_hash_object_of_bytes` with the same real implementation as
+  above, defined again in this file.
+- `test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row` now reads
+  `hashes` through `_pinned_hash_objects`; one docstring sentence added citing DI-25-02's measured
+  cause (the same repository-local `core.autocrlf` drift).
+- `test_no_untracked_twin_content_or_digest_enters_the_record` keeps its original ambient
+  `_git_text(["hash-object", "--", row["path"]])` read on `UNTRACKED_DIFF` rows, and additionally
+  adds `_pinned_hash_objects([row["path"]])[0]` to `forbidden` -- the forbidden set only grows
+  (design decision 3). The call site was never swapped.
+
+### Deviation, continued: the stub's removal shows up in the diff
+
+Because Task 1 added the RED-phase `_hash_object_of_bytes` stub (documented above) rather than
+leaving the name entirely undefined, `git diff HEAD~1 HEAD` for this commit also removes that
+stub's docstring and its `raise NotImplementedError(...)` line in each file, in addition to the
+three lines the plan names. This is the direct, expected consequence of Task 1's own documented
+deviation being subsumed into Task 2's real implementation -- it is not a second, independent
+change, and it introduces no new removed `assert` line beyond the one the plan names.
+
+### Verbatim removed and added code lines (non-docstring-prose), `git diff HEAD~1 HEAD` after this task's commit
+
+Removed:
+- `tests/test_demo1a_demo0_byte_unchanged.py`:
+  `    working_blob = _git("hash-object", "--", path)`
+  `    assert computed == _git("hash-object", "--", path), path`
+  `    raise NotImplementedError("_hash_object_of_bytes is implemented in 27-01 Task 2 (D27-12)")`
+  (the last, the Task 1 stub body, once)
+- `tests/test_demo1a_reconciliation.py`:
+  `    hashes = _git_text(["hash-object", "--", *[row["path"] for row in untracked]]).splitlines()`
+  `    raise NotImplementedError("_hash_object_of_bytes is implemented in 27-01 Task 2 (D27-12)")`
+  (the Task 1 stub body, once)
+
+Added (the same call sites, and only these, now read through the pin):
+- `tests/test_demo1a_demo0_byte_unchanged.py`:
+  `    working_blob = _pinned_hash_object(path)`
+  `    assert computed == _pinned_hash_object(path), path`
+- `tests/test_demo1a_reconciliation.py`:
+  `    hashes = _pinned_hash_objects([row["path"] for row in untracked])`
+  `            forbidden.add(_pinned_hash_objects([row["path"]])[0])` (new line, additive only)
+
+The only removed `assert` line in the whole diff is the Python-leg comparison, and it comes back
+immediately with the same left operand (`computed`), now compared with `_pinned_hash_object(path)`
+instead of the ambient `_git("hash-object", "--", path)`. No other `assert` line in either file
+was touched.
+
+### GREEN run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_demo0_byte_unchanged.py tests/test_demo1a_reconciliation.py tests/test_demo1a_phase_governance.py
+
+Runner summary line (verbatim):
+
+    1 failed, 194 passed in 205.06s (0:03:25)
+
+The single failure, verbatim: `tests/test_demo1a_reconciliation.py::
+test_no_tracked_population_path_has_moved_since_the_measurement_commit` (DI-26-04, owned by
+27-03) -- `.gitattributes` blob differs from the pinned `branch_blob`, exactly the known,
+disclosed DI-26-04 consequence. This matches the plan's `1 failed, 194 passed (58 + 129 + 8
+collected)` figure exactly.
+
+`git diff --quiet HEAD -- generated/demo docs/demo; echo "EXIT=$?"` printed `EXIT=0`: no DEMO-0 or
+Wave 2D artifact was written.
+
+`git config --get core.autocrlf` printed `false` -- unchanged from the Task 1 baseline. The
+environment was not touched.
+
+### Line-length regression gate
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    2 failed, 6 passed in 3.51s
+
+Failing exactly the plan's two named baseline ids --
+`test_no_tracked_python_file_carries_an_over_length_line` and
+`test_the_gate_surface_and_the_ruff_config_reach_agree` -- with the arrival list unchanged from
+the three pre-existing arrivals (`src/hayes_verify/demo1a_reconciliation.py`,
+`tests/test_demo1a_evidence_acquisition.py` x2) and the ungated-remainder finding
+(`.claude/hooks/guard.py`, `.claude/hooks/sweep.py`), neither naming a file this plan edits.
+
+### Dispositions
+
+    DISPOSITION DI-25-01a tests/test_demo1a_demo0_byte_unchanged.py::test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob[generated/demo/demo_0_external_target_criteria.json] FIXED_IN_PHASE_27 -- pinned `-c core.autocrlf=true` on the working-blob `hash-object` read (D27-12); no weakening, judgement in design decision 2
+    DISPOSITION DI-25-01b tests/test_demo1a_demo0_byte_unchanged.py::test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact[generated/demo/demo_0_external_target_criteria.json] FIXED_IN_PHASE_27 -- pinned `-c core.autocrlf=true` on the Python-leg comparison's `hash-object` read (D27-12); no weakening, judgement in design decision 2
+    DISPOSITION DI-25-02 tests/test_demo1a_reconciliation.py::test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row FIXED_IN_PHASE_27 -- re-attributed: config drift, not Wave 2D content
+
+### Ruff and byte-form checks
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_demo0_byte_unchanged.py
+tests/test_demo1a_reconciliation.py` printed `All checks passed!`. Both files: 0 CR bytes, no line
+over 100 columns.

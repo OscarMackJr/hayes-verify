@@ -120,15 +120,58 @@ def _git_text(args: list[str]) -> str:
     return _git_bytes(args).decode("utf-8").strip()
 
 
+# DI-25-02, D27-12, 27-01. The same clean-filter pin `test_demo1a_demo0_byte_unchanged.py` uses,
+# defined again in this file rather than imported from it: test files do not import each other's
+# private helpers here.
+_PINNED_CLEAN_FILTER: Final[tuple[str, str]] = ("-c", "core.autocrlf=true")
+
+
+def _pinned_hash_objects(paths: list[str]) -> list[str]:
+    """`git hash-object` over one or more paths with the clean filter pinned (DI-25-02, D27-12),
+    read-only. One pinned call, split into lines, mirroring `_git_text`'s batch shape."""
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            *_PINNED_CLEAN_FILTER,
+            "-C",
+            str(REPO_ROOT),
+            "hash-object",
+            "--",
+            *paths,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.splitlines()
+
+
 def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
-    """RED-phase stub (27-01 Task 1, D27-12). Declared now only so ruff's F821 check (H5) does not
-    flag the new control that calls it by name; it carries none of Task 2's real behavior (the
-    pinned `git hash-object --stdin` invocation), so the caller still fails RED, honestly, via this
-    exception rather than a missing symbol. Defined again in this file rather than imported from
-    the DEMO-0 test file (design decision 3: test files do not import each other's private
-    helpers here).
+    """`git hash-object --stdin` over in-memory bytes, with the clean filter pinned explicitly by
+    the caller (never ambient) -- the RED control's own proof that the pin is load-bearing
+    (T-27-02). Defined again in this file rather than imported from the DEMO-0 test file (design
+    decision 3). Never passes `-w`: nothing is ever written into the object database.
     """
-    raise NotImplementedError("_hash_object_of_bytes is implemented in 27-01 Task 2 (D27-12)")
+    if autocrlf not in ("true", "false"):
+        raise ValueError(f"autocrlf must be 'true' or 'false', got {autocrlf!r}")
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-c",
+            f"core.autocrlf={autocrlf}",
+            "-C",
+            str(REPO_ROOT),
+            "hash-object",
+            "--stdin",
+            f"--path={path}",
+        ],
+        input=data,
+        capture_output=True,
+        check=True,
+    )
+    return completed.stdout.decode("utf-8").strip()
 
 
 def _ls_tree_map(commit: str) -> dict[str, str]:
@@ -255,12 +298,14 @@ def test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_
     """D20-17's cross-check. The ruling chose a CRLF-to-LF normalised in-memory comparison over a
     blob-hashing helper in shipped code; the two must still agree on every untracked row, or the
     normalisation rule is wrong. `hash-object` is run from test code only, which is exactly the
-    latitude the ruling grants."""
+    latitude the ruling grants. Read through the pinned helper (DI-25-02, D27-12): the untracked
+    Wave 2D rows this cross-check reads are exactly where the repository-local `core.autocrlf`
+    drift was measured to move 24 of 48 rows off their recorded presence class."""
     untracked = [
         row for row in fresh_record["rows"] if row["presence_class"].startswith("UNTRACKED")
     ]
     assert len(untracked) == PRESENCE_COUNTS["UNTRACKED_SAME"] + PRESENCE_COUNTS["UNTRACKED_DIFF"]
-    hashes = _git_text(["hash-object", "--", *[row["path"] for row in untracked]]).splitlines()
+    hashes = _pinned_hash_objects([row["path"] for row in untracked])
     assert len(hashes) == len(untracked)
     for row, working_blob in zip(untracked, hashes, strict=True):
         expected = "UNTRACKED_SAME" if working_blob.strip() == row["origin_blob"] else (
@@ -428,6 +473,7 @@ def test_no_untracked_twin_content_or_digest_enters_the_record(fresh_record) -> 
         }
         if row["presence_class"] == "UNTRACKED_DIFF":
             forbidden.add(_git_text(["hash-object", "--", row["path"]]))
+            forbidden.add(_pinned_hash_objects([row["path"]])[0])
         leaked = forbidden & present_hexes
         assert not leaked, (row["path"], sorted(leaked))
 

@@ -1385,9 +1385,10 @@ transaction with machine-readable JSON output and proven deterministic replay.
      `src/hayes_verify/orchestration.py` stay byte-unchanged.
   5. The entry point replays a sealed package's manifest and reproduces its results under PACKAGE-03's
      byte-identity rule.
-**Plans**: 13 plans -- 5 original in 4 waves; 7 gap-closure (26-06..26-12, waves 5-11 sequential)
+**Plans**: 14 plans -- 5 original in 4 waves; 7 gap-closure (26-06..26-12, waves 5-11 sequential)
 added 2026-09-24 against 26-REVIEW.md (5 critical / 12 warning / 5 info); 26-13 (wave 12) added
-2026-09-24 under developer ruling R26-02 after 26-VERIFICATION.md returned human_needed
+2026-09-24 under developer ruling R26-02 after 26-VERIFICATION.md returned human_needed; 26-14
+(wave 13) added 2026-09-25 under developer ruling R26-05 after the re-verification
 Plans:
 - [x] 26-01-PLAN.md — D26-05 blocking developer ruling: how run_id is derived, given the frozen
       schema pattern and D3/D26-04 pulling in opposite directions (wave 1)
@@ -1418,6 +1419,8 @@ WR-10, IN-01, IN-03, IN-05 stay open as information; sequential)*
       regenerated, every real package discloses the seal residual (wave 11)
 - [x] 26-13-PLAN.md — IN-05, per developer ruling R26-02: the default run root is
       evidence/demo1a_runs/<run_id>/, and a path outside it is refused (wave 12)
+- [x] 26-14-PLAN.md — per developer ruling R26-05: a run-output root, or any ancestor of it,
+      that is a link or does not resolve to itself is refused (wave 13)
 
 ### Phase 27: Certification & the Closing Review Gate
 **Goal**: A DEMO-1A certification package records the verified build, a review-gate packet names every
@@ -1473,7 +1476,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | Complete | 2026-09-20 |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
-| 26. Assessment Package & Orchestration Entry Point | v4.0 | 13/13 | Complete | 2026-09-24 |
+| 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
 | 27. Certification & the Closing Review Gate | v4.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

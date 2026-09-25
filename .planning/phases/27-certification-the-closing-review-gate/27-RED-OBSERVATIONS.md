@@ -721,3 +721,82 @@ committed.
 ### Dispositions
 
 DISPOSITION DI-26-04 tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_measurement_commit FIXED_IN_PHASE_27 -- dated supersession record (D27-11), re-measured after the last .gitattributes edit (e492d4e979), superseding commit c237996abe39e005c0d4d686a07113ddf75cec84, moved_paths == ['.gitattributes'], Phase 20 record literals untouched
+
+## 27-04 Task 1 -- Phase 27 governance
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `a1c98a10b46e9f4e7f87a36a22a673fc6eb78189` (27-03's plan-metadata commit).
+- `git status --porcelain | wc -l` -> `265`.
+- No `.venv` interpreter process running (`ps -W`, no `venv` entry present). `evidence/` absent.
+
+### The written file (implements D27-17, T-27-20, T-27-21, T-27-22)
+
+`tests/test_demo1a_phase27_governance.py` was written per `27-04-PLAN.md`'s Task 1 `<behavior>` in
+full, with no RED phase separate from GREEN (a single write-then-run task, not a RED/GREEN pair).
+The detectors are imported identity-imports (`_line_has_offending_interpreter`,
+`_line_has_offending_runner` from `test_demo0_phase_governance`; `_git_diff_quiet`, `_REVISION_RE`
+from `test_demo1a_target_allowlist_pins`), never restated.
+
+`_test_function_qualified_names_at(revision)` reads tracked `tests/**/*.py` files through
+`git ls-tree -r -z <revision> -- tests` and `git cat-file blob <id>`, never the working tree, and
+collects every top-level and class-level `test_*` function name with `ast` (nested/function-in-
+function definitions are deliberately excluded, matching the plan's own "top-level and class-level"
+wording).
+
+### Start-revision measurement (PHASE_TWENTY_SEVEN_START_REVISION = 860f6aa110f29e8e9708e8e5254e448681afd792)
+
+    files: 151
+    test_functions: 2495
+
+`files: 151` matches the orchestrator's pre-registration exactly (`git ls-files 'tests/*.py' | wc
+-l` = 151 at the phase start). `test_functions: 2495` is this file's own AST-based, top-level-and-
+class-level-only count -- lower than the orchestrator's naive `^\s*(async )?def test_` line count
+of 2513, exactly as expected: that naive count "includes nested defs", which the AST walk in this
+file deliberately excludes (design decision in `27-04-PLAN.md`'s own `<behavior>` block, "never a
+nested (function-in-function) definition"). The two figures are not in tension; the plan's own
+ground truth names the naive count "a reference, not an exact prediction for your AST-based check".
+
+### Run 1 -- the file alone
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase27_governance.py
+
+Runner summary line (verbatim):
+
+    8 passed in 14.26s
+
+Matches the plan's acceptance criterion exactly (`8 passed`). No failure, no error.
+
+### Ruff
+
+    ./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_phase27_governance.py
+
+Output (verbatim): `All checks passed!`
+
+### Run 2 -- the plan's full `<verify>` command
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process from Run 1:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_aa4_suite_credential_sweep.py
+
+Runner summary line (verbatim):
+
+    45 passed in 47.87s
+
+0 failed across all three files (8 + the Phase 20 sweep's own tests + the credential sweep's own
+tests), matching the plan's acceptance criterion ("the other two files show 0 failed") exactly.
+
+### Post-run checks
+
+`git status --porcelain | wc -l` -> `266` before commit (one new untracked file, this test module;
+the ledger's own edit is in-place and not yet staged at the moment of this reading). `evidence/`
+confirmed absent. No `.venv` process running.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task closes no debt item. It is the enforcing check T-27-20,
+T-27-21 and T-27-22 name, not a gap-closure fix.

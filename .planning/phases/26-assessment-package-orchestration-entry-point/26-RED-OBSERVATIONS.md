@@ -1606,3 +1606,16 @@ The real-process test ran under the real, gitignored `evidence/demo1a_runs/`. `e
 exist before the run and does not exist after it, and `tests/test_aa4_run_record_sink.py` passed
 in the same session, after it. The linter reported `All checks passed!` for the three edited
 Python files, which carry no CR byte.
+
+## 26-13 Task 3 -- close-out measurements
+
+Measured after the Task 2 commit `76d0e5d0dc`, before the SUMMARY was written:
+
+- porcelain: `git status --porcelain | wc -l` reads 265, equal to the Task 1 baseline;
+- `evidence/` listing, taken with a bound-interpreter one-liner: `evidence exists: False`, so there
+  is no listing and no `demo1a_runs/<run_id>` directory left by this plan's tests. `evidence/` was
+  absent at the Task 1 baseline, and it is absent now;
+- `tests/fixtures/must-not-exist-26-13` does not exist.
+
+The SUMMARY adds one untracked path until it is committed. The Task 3 verify command and the
+governance re-run after the SUMMARY are recorded in `26-13-SUMMARY.md`.

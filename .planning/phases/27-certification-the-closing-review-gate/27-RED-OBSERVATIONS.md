@@ -866,3 +866,108 @@ staged). `evidence/` absent. No `.venv` process running.
 ### Dispositions
 
 No new `DISPOSITION` line: this task writes failing tests only, no gap-closure fix.
+
+## 27-04 Task 3 -- the replay driver and its certifying main(), GREEN
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `015b447c6fb5d0c2adfdc22edef6f1730535b791` (this plan's Task 2 commit).
+- `git status --porcelain | wc -l` -> `265` before this task's edit.
+- No `.venv` interpreter process running (`ps -W`). `evidence/` absent.
+
+### The edit (implements D27-15 per design decisions 1-3)
+
+`CERTIFICATION_REPLAY_SCENARIOS`, `_hayes_verify_origin_in_repository`, `run_certification_replay`
+and `main` were added to `tests/test_demo1a_certification_replay.py`, between the imports and the
+Task 2 test bodies (which are otherwise byte-unchanged). `_registration_for`,
+`FIXTURE_REPOSITORY_NAME` and `SUBSTITUTED_REPOSITORY_NAME` are imported from
+`test_demo1a_target_resolution` (their defining module); `_pinned_fixture_commit_clock`,
+`_golden_fixture_seams`, `_with_golden_known_limitations`, `_golden_reproduces`,
+`_GOLDEN_REPRODUCTION_IGNORED_POINTERS` and `_EMS_ROOT` from
+`test_demo1a_golden_package_sweep_coverage` (the golden module) -- never restated. `run_id` in
+each scenario entry is the replayed package's own `run_manifest.run_id`;
+`sealed_path_under_run_output_root` is `result["seal"]["relative_path"]`, already POSIX-relative
+to `RUN_OUTPUT_ROOT` as the writer computed it (`demo1a_assessment_package_writer.seal_package`).
+`entrypoint.replay_sealed_package` and `run_certification_replay` are both called as bare/module-
+attribute lookups resolved at call time, per the plan's own instruction, so Task 2's two
+monkeypatch-based negative controls are observed. `main` consumes `argv` through
+`argparse.ArgumentParser().parse_args(argv)` (no flags defined; unused-argument-clean, and
+consistent with `demo1a_run_entrypoint.main`'s own shape) before building the throwaway fixture
+parent with `tempfile.TemporaryDirectory(ignore_cleanup_errors=True)`.
+
+### Deviation: ruff's import-sort order for the golden module's names is not alphabetical-by-name
+
+A first attempt ordered the `from test_demo1a_golden_package_sweep_coverage import (...)` block
+alphabetically by name ignoring case (`_EMS_ROOT, _golden_fixture_seams, _golden_reproduces,
+_GOLDEN_REPRODUCTION_IGNORED_POINTERS, _pinned_fixture_commit_clock,
+_with_golden_known_limitations, EXPECTED_GOLDEN_FILES`). `ruff check` (I001) rejected it: ruff's
+isort implementation groups by `CONSTANTS` (all-uppercase, whether or not underscore-prefixed)
+ahead of lowercase-led names, each group then sorted case-insensitively including the leading
+underscore in the comparison. `--fix` was not used (T-1-11, guard-hook-enforced ban); the block was
+reordered by hand to `_EMS_ROOT, _GOLDEN_REPRODUCTION_IGNORED_POINTERS, EXPECTED_GOLDEN_FILES,
+_golden_fixture_seams, _golden_reproduces, _pinned_fixture_commit_clock,
+_with_golden_known_limitations`, matching ruff's own printed suggestion exactly (Rule 1,
+auto-fixed bug; the file's own content, never ruff's config).
+
+### GREEN run -- the file alone
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_replay.py
+
+Runner summary line (verbatim):
+
+    4 passed in 11.33s
+
+Exactly the plan's acceptance criterion (`4 passed`), on the first attempt -- no failing scenario,
+no widened ignored-pointer set, no golden edited.
+
+### Ruff
+
+    ./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_replay.py
+
+Output (verbatim, after the import-order fix above): `All checks passed!`
+
+### GREEN run -- the plan's full `<verify>` command
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_replay.py tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_phase27_governance.py tests/test_aa4_run_record_sink.py
+
+Runner summary line (verbatim):
+
+    44 passed in 43.17s
+
+0 failed across all four files, matching the plan's acceptance criterion ("the replay file reads 4
+passed. The other three files show 0 failed"). `evidence/` confirmed absent immediately after
+(`tests/test_aa4_run_record_sink.py`'s own pass is corroborating, not the only proof).
+
+### The line-length gate (acceptance criterion: fails on exactly DI-25-03b)
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+Runner summary line (verbatim):
+
+    1 failed, 7 passed in 1.69s
+
+The single failure, verbatim: `tests/test_lint_line_length_regression.py::
+test_the_gate_surface_and_the_ruff_config_reach_agree`, naming exactly
+`['.claude/hooks/guard.py', '.claude/hooks/sweep.py']` -- DI-25-03b, `UNFIXED_WITHIN_RULES`
+(27-02's own disposition), unchanged. No new arrival.
+
+### Post-run checks
+
+    git diff --quiet HEAD~1 HEAD -- src tests/fixtures .gitattributes; echo "EXIT=$?"
+
+prints `EXIT=0` against the prior commit; the working-tree leg (`git diff --quiet -- src
+tests/fixtures .gitattributes`, before this task's own commit) also printed `EXIT=0`. `evidence/`
+absent. `git status --porcelain | wc -l` -> `266` before this task's commit (one modified tracked
+file, `tests/test_demo1a_certification_replay.py`; the ledger's own edit not yet staged).
+
+### Dispositions
+
+No new `DISPOSITION` line: this task builds the replay proof's driver, not a gap-closure fix.

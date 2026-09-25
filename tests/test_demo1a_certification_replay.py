@@ -46,18 +46,159 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import argparse
 import copy
+import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Final
 
 import pytest
-from test_demo1a_golden_package_sweep_coverage import EXPECTED_GOLDEN_FILES
+from test_demo1a_golden_package_sweep_coverage import (
+    _EMS_ROOT,
+    _GOLDEN_REPRODUCTION_IGNORED_POINTERS,
+    EXPECTED_GOLDEN_FILES,
+    _golden_fixture_seams,
+    _golden_reproduces,
+    _pinned_fixture_commit_clock,
+    _with_golden_known_limitations,
+)
+from test_demo1a_target_resolution import (
+    FIXTURE_REPOSITORY_NAME,
+    SUBSTITUTED_REPOSITORY_NAME,
+    _registration_for,
+)
 
+import hayes_verify
+from hayes_verify import demo0_summary
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_run_entrypoint as entrypoint
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+
+# D27-15: each entry is (golden path, recipe repository name). The fixture-run and refusal
+# goldens both replay over the fixture recipe; the substituted-run golden replays over the
+# substituted recipe -- exactly the recipe each golden's own builder used in
+# `test_demo1a_golden_package_sweep_coverage.py`. Sorted by path (the tuple's own first element).
+CERTIFICATION_REPLAY_SCENARIOS: Final[tuple[tuple[str, str], ...]] = tuple(
+    sorted(
+        (
+            (
+                "tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json",
+                FIXTURE_REPOSITORY_NAME,
+            ),
+            (
+                "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json",
+                SUBSTITUTED_REPOSITORY_NAME,
+            ),
+            (
+                "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json",
+                FIXTURE_REPOSITORY_NAME,
+            ),
+        )
+    )
+)
+
+
+def _hayes_verify_origin_in_repository() -> bool:
+    """T-1-28: whether the imported `hayes_verify` resolves under this repository's own `src/` --
+    never a sibling worktree's shadow (CLAUDE.md's Interpreter binding invariant, measured)."""
+    origin = Path(hayes_verify.__file__).resolve()
+    return origin.is_relative_to(REPO_ROOT / "src")
+
+
+def run_certification_replay(*, fixture_parent: Path) -> dict:
+    """D27-15's own driver: replays each of `CERTIFICATION_REPLAY_SCENARIOS` through
+    `entrypoint.replay_sealed_package`, over a fixture repository rebuilt fresh under
+    `fixture_parent` inside `_pinned_fixture_commit_clock()` (so the rebuilt commit SHAs equal the
+    goldens' own), and reports whether each reproduces under `_golden_reproduces`, the goldens'
+    own cross-session rule.
+
+    `entrypoint.replay_sealed_package` is resolved through the module attribute at call time
+    (`entrypoint.replay_sealed_package(...)`, never a name bound at import time), so a caller that
+    monkeypatches it -- this file's own `test_the_driver_reports_a_non_reproducing_replay` -- is
+    observed. `default_clock` is used, never a fixed instant: this is a fresh run (design
+    decision 2, `27-04-PLAN.md`)."""
+    scenarios: list[dict] = []
+    all_reproduce = True
+
+    for golden_path, recipe in CERTIFICATION_REPLAY_SCENARIOS:
+        golden = json.loads((REPO_ROOT / golden_path).read_bytes().decode("utf-8"))
+        scenario_root = fixture_parent / Path(golden_path).parent.name
+        scenario_root.mkdir(parents=True, exist_ok=True)
+
+        with _pinned_fixture_commit_clock():
+            registration, _shas = _registration_for(scenario_root, recipe)
+            registry = {recipe: registration}
+            seams = _golden_fixture_seams(
+                recipe,
+                contract=golden["target_binding"]["target_contract"],
+                registry=registry,
+            )
+
+        result = entrypoint.replay_sealed_package(
+            golden,
+            registry=registry,
+            run_root=None,
+            clock=entrypoint.default_clock,
+            ems_repository_root=_EMS_ROOT,
+            **seams,
+        )
+        package = result["package"]
+        amended = _with_golden_known_limitations(package)
+
+        golden_stripped_sha256 = contracts.document_sha256(
+            demo0_summary.strip_volatile_fields(
+                golden, pointers=_GOLDEN_REPRODUCTION_IGNORED_POINTERS
+            )
+        )
+        replayed_stripped_sha256 = contracts.document_sha256(
+            demo0_summary.strip_volatile_fields(
+                amended, pointers=_GOLDEN_REPRODUCTION_IGNORED_POINTERS
+            )
+        )
+        reproduces = _golden_reproduces(golden, amended)
+
+        scenarios.append(
+            {
+                "golden_path": golden_path,
+                "golden_canonical_sha256": contracts.document_sha256(golden),
+                "replay_exit_code": result["exit_code"],
+                "sealed": result["sealed"],
+                "run_id": package["run_manifest"]["run_id"],
+                "sealed_path_under_run_output_root": result["seal"]["relative_path"],
+                "replayed_canonical_sha256": contracts.document_sha256(package),
+                "golden_stripped_sha256": golden_stripped_sha256,
+                "replayed_stripped_sha256": replayed_stripped_sha256,
+                "reproduces": reproduces,
+            }
+        )
+        if not reproduces:
+            all_reproduce = False
+
+    return {
+        "record_type": "DEMO1A_CERTIFICATION_REPLAY",
+        "hayes_verify_origin_in_repository": _hayes_verify_origin_in_repository(),
+        "ignored_pointers": sorted(_GOLDEN_REPRODUCTION_IGNORED_POINTERS),
+        "scenarios": scenarios,
+        "all_reproduce": all_reproduce,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The certifying command's own entry point (D27-15): a fresh replay of the three Phase 26
+    goldens over a throwaway fixture parent outside the repository, printed as one line of
+    canonical JSON. Never run against the real run root in this plan -- 27-06 owns that act.
+    `run_certification_replay` is called through the module global, so a caller that
+    monkeypatches it observes the substitution."""
+    argparse.ArgumentParser(
+        description="Replay the three Phase 26 goldens at the certifying commit (D27-15)."
+    ).parse_args(argv)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as fixture_parent:
+        record = run_certification_replay(fixture_parent=Path(fixture_parent))
+    sys.stdout.buffer.write(contracts.canonical_json_bytes(record) + b"\n")
+    return 0 if record["all_reproduce"] else 1
 
 
 def test_the_scenarios_are_exactly_the_three_phase_twenty_six_goldens() -> None:
@@ -163,3 +304,7 @@ def test_main_prints_canonical_json_and_returns_by_all_reproduce(
         raising=False,
     )
     assert main([]) == 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

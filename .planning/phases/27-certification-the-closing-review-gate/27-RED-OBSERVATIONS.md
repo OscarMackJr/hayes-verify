@@ -1053,3 +1053,102 @@ wrapping six `E501` over-100-column lines).
 ### Dispositions
 
 No new `DISPOSITION` line: this task writes failing tests only, no gap-closure fix.
+
+## 27-05 Task 2 -- the certification, GREEN
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `5690959d8e183a517e353d369c3375dda4ca939c` (this plan's Task 1 commit).
+- `git status --porcelain | wc -l` -> `265` before this task's edit.
+- No `.venv` interpreter process running (`ps -W`, no `venv` entry present). `evidence/` absent.
+
+### The written script (implements D27-14, D27-16, D27-10 and D27-04)
+
+A bound-interpreter scratch script (H10), `$S/p2705_build.py`, was written with the Write tool and
+run once. It inserts `tests` into `sys.path`, imports `test_demo1a_certification` and
+`test_demo1a_certification_replay` as modules, and reuses every one of Task 1's helpers
+(`_git_blob`, `_git_show_bytes`, `_ledger_dispositions`, `_ledger_disposition_reasons`,
+`_ledger_evidence_headings`, `_deferred_item_headings`, `_v3_0_suite_bar`,
+`_di_id_from_failure_id`, `render_certification_markdown`) rather than restating any of them. The
+executor-authored literals -- `opening_statement`, the debt-register citation map, the fifteen
+known-limitation entries and their citations, and the `replay_proof` block's fixed fields -- are
+literals in the script, each verified against its cited file or test before being written (per the
+plan's own instruction: "if a claim cannot be cited, it is not written").
+
+### Script output (verbatim)
+
+    measured_at_commit: 5690959d8e183a517e353d369c3375dda4ca939c
+      group contracts: 7 entries
+      group approved_profile: 1 entries
+      group fixture_scenarios: 6 entries
+      group golden_packages: 4 entries
+      group replay_proof: 3 entries
+      group debt_register_sources: 4 entries
+    unfixed_failure_ids: ['DI-25-03b']
+    debt_register: 15 entries
+    suite_bar: {'v3_0_passed': 2481, 'v3_0_failed_node_ids': ['tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries', 'tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module']}
+    known_limitations: 15
+    wrote C:\temp\standars\hayes-verify\docs\demo1a\DEMO_1A_CERTIFICATION.json
+    wrote C:\temp\standars\hayes-verify\docs\demo1a\DEMO_1A_CERTIFICATION.md
+    json CR bytes: 0
+    md CR bytes: 0
+    json has %: False
+    md has %: False
+
+`measured_at_commit` is `5690959d8e183a517e353d369c3375dda4ca939c` (Task 1's own commit, HEAD at
+the moment the script ran) -- not this task's own certifying commit, for the same reason the
+`CERTIFYING COMMIT` line below needs a follow-up commit: a commit cannot contain its own SHA. None
+of the six digest groups' paths is a file this task's own commit touches (only the two new output
+files, `DEMO_1A_CERTIFICATION.json`/`.md`, are added, and neither is itself a digested path), so
+`HEAD:<path>` after this commit still equals `measured_at_commit:<path>` for every digested entry.
+
+`unfixed_failure_ids: ['DI-25-03b']` -- exactly the plan's expected single entry, measured from the
+ledger's own `DISPOSITION` lines via `_ledger_dispositions`, never assumed.
+
+### GREEN run -- the certification file alone
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py
+
+Runner summary line (verbatim):
+
+    12 passed in 3.86s
+
+All twelve tests pass on the first attempt: no digest mismatch, no dropped path, no malformed
+citation, no score wording, no CR byte, no unedited-view drift.
+
+### Post-measurement check (acceptance criterion)
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFICATION.json','rb').read().decode('utf-8')); print({k: len(v) for k, v in d['groups'].items()}, len(d['close_run_failures']))"
+
+prints `{'contracts': 7, 'approved_profile': 1, 'fixture_scenarios': 6, 'golden_packages': 4,
+'replay_proof': 3, 'debt_register_sources': 4} 8` -- exactly the plan's pre-registered figure, no
+measured difference to record.
+
+### GREEN run -- the plan's full `<verify>` command
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process; ran past
+the 120s foreground window and was moved to background automatically, polled to its own
+`[exited with code 0]` marker:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_profile_ancestry.py tests/test_aa4_suite_credential_sweep.py
+
+Runner summary line (verbatim):
+
+    74 passed in 245.90s (0:04:05)
+
+0 failed across all four files, matching the plan's acceptance criterion ("`tests/test_demo1a_certification.py` reads `12 passed`. The other three files show 0 failed.") exactly.
+
+### Byte-form and score-word checks
+
+Both output files carry 0 CR bytes (H12) and no `%` character (confirmed by the build script's own
+final print lines above, and independently by
+`test_the_certification_carries_no_aggregate_score`, itself green above).
+
+### Dispositions
+
+No new `DISPOSITION` line: this task builds the certification record, D27-10's own dispositions are
+transcribed from the ledger's prior sections, not newly assigned here.

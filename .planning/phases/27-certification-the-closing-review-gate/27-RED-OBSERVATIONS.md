@@ -1997,3 +1997,128 @@ unchanged by this task.
 
 No new `DISPOSITION` line: this task writes the review packet CERTIFY-02 requires; it assigns no
 new disposition to any DI item.
+
+## 27-09 Task 1 -- the gate is reached and not performed
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `034dbe130cf7fbe445f226597a773b6e32f99e85` (27-08's own tracking commit,
+  this plan's dispatch commit).
+- `git status --porcelain | wc -l` -> `265`.
+- `ps -W | grep -ci "\.venv"` -> `0`. No `.venv` interpreter process is running.
+- `./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+  `False`. `evidence/` is absent.
+- `git config --get core.autocrlf` -> `false` (unchanged from every prior plan's baseline).
+
+### Step 1 -- background run over the named files, one process
+
+Command (bound form, H1), launched only after `ps -W` confirmed no live `.venv` process, in the
+background, with output written outside the repository:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_certification_replay.py tests/test_demo1a_demo0_byte_unchanged.py tests/test_demo1a_reconciliation.py tests/test_lint_line_length_regression.py tests/test_aa4_run_record_sink.py tests/test_aa4_suite_credential_sweep.py
+
+Output path (outside the repository):
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-09-task1-run.txt`.
+Polled until the summary line and `EXIT=` line both appeared; read from the file only, never from
+the piped exit code.
+
+Runner summary line and EXIT line, verbatim:
+
+    1 failed, 301 passed in 247.47s (0:04:07)
+    EXIT=1
+
+The single failure, verbatim: `tests/test_lint_line_length_regression.py::
+test_the_gate_surface_and_the_ruff_config_reach_agree` (DI-25-03b, `UNFIXED_WITHIN_RULES`, naming
+exactly `['.claude/hooks/guard.py', '.claude/hooks/sweep.py']`) -- exactly the plan's own named
+expectation ("0 failed except DI-25-03b's line-length node; and nothing else"). No other failure
+appeared.
+
+**The gate-record file's own 30 tests, confirmed included and all passing.**
+`git diff --quiet 2cdebf0c9315cdc65043d04e282b690159b55508 HEAD --
+tests/test_demo1a_certification_gate_record.py; echo "EXIT=$?"` -> `EXIT=0`: the file is byte-for-
+byte unchanged since 27-08 Task 2's own commit (2cdebf0c93), whose ledger section already recorded
+`30 passed` for this exact file content. A collection-only pass (no test body executed, no second
+result claim) confirms the count is still 30:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock --collect-only
+tests/test_demo1a_certification_gate_record.py` -> `30 tests collected`. Since the combined run's
+only failure is in `tests/test_lint_line_length_regression.py`, all 30 of the gate-record file's
+own tests are among the 301 passed -- the gate-record file reads 30 passed, exactly the acceptance
+criterion.
+
+`evidence/` confirmed absent, and `ps -W | grep -ci "\.venv"` confirmed `0`, immediately after the
+run.
+
+### Step 2 -- the unruled-state one-liner
+
+Command (bound form, H1), exactly the plan's own `<verify>`:
+
+    ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import json, pathlib; import test_demo1a_certification_gate_record as t; from hayes_verify.demo1a_profile_consumption_gate import ruling_record_problems as p; c = json.loads(pathlib.Path('docs/demo1a/DEMO_1A_CERTIFICATION.json').read_bytes().decode('utf-8')); x = t.RECORD_PATH.read_text(encoding='utf-8'); ids = t.all_item_ids(c); r = p(x); d = t.derive_dispositions(x, c); row = (len(r) == len(ids), sorted({s.split(':')[0] for s in r}), sorted(set(d.values()))); print(ids); print(row); raise SystemExit(0 if row == (True, ['RULING_SECTION_NOT_YET_RULED'], ['NOT YET RULED']) else 1)"
+
+Output (verbatim):
+
+    ('CERT', 'TARGET', 'SHA', 'OWNER', 'PROFILE', 'CLASSES', 'AUTHZ', 'SCOPE', 'P23-5', 'P23-6A', 'P23-6B', 'P23-7', 'UNFIXED-DI-25-03b')
+    (True, ['RULING_SECTION_NOT_YET_RULED'], ['NOT YET RULED'])
+
+Script exit code `0`. Every item is `NOT YET RULED`; every mechanical disposition reads
+`NOT YET RULED`; `ruling_record_problems` raises exactly one `RULING_SECTION_NOT_YET_RULED`
+problem per item, and their count equals the item count. Nothing here is ruled.
+
+### Step 3 -- the tracking order, no forbidden merge verb
+
+Commands (bound form, H1):
+
+    T=$(git log -1 --format=%H -- .planning/STATE.md .planning/ROADMAP.md .planning/REQUIREMENTS.md)
+    K=$(git log -1 --format=%H -- .planning/phases/27-certification-the-closing-review-gate/27-REVIEW-PACKET.md)
+    git rev-list --count "$K..$T"
+
+Measured: `T=f94e9e076be741dd969f500a0b28f5163114e2fb` (the orchestrator's own hand-written
+`docs(27)` tracking commit, matching the orchestrator's pre-registration exactly).
+`K=2cdebf0c9315cdc65043d04e282b690159b55508` (27-08 Task 2's packet commit). `git rev-list --count
+"$K..$T"` prints `0`: no tracking commit (`STATE.md`, `ROADMAP.md`, `REQUIREMENTS.md`) followed the
+packet commit.
+
+### Step 4 -- the digested-path diff against the certifying commit
+
+The 25 digested paths were read programmatically from `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s
+six `groups` (never retyped):
+
+    ./.venv/Scripts/python.exe -c "import json, pathlib; c = json.loads(pathlib.Path('docs/demo1a/DEMO_1A_CERTIFICATION.json').read_bytes().decode('utf-8')); paths = [entry['path'] for group in c['groups'].values() for entry in group]; print(len(paths))"
+
+prints `25`. Command (bound form, H1), the certifying commit
+`f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`, those 25 paths, passed as an array, never retyped by
+hand:
+
+    git diff --quiet f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc HEAD -- <the 25 digested paths>; echo "EXIT=$?"
+
+Output (verbatim):
+
+    EXIT=0
+
+No digested path has changed since the certifying commit.
+
+### Step 5 -- the item list, in order, and its derived count
+
+Read from Step 2's own `ids` output, not fixed by the plan: `CERT`, `TARGET`, `SHA`, `OWNER`,
+`PROFILE`, `CLASSES`, `AUTHZ`, `SCOPE`, `P23-5`, `P23-6A`, `P23-6B`, `P23-7`, `UNFIXED-DI-25-03b`.
+Count: **13**, matching the packet's own "item list, in the order asked" line
+(`27-REVIEW-PACKET.md`) and the orchestrator's pre-registration exactly.
+
+### Post-measurement confirmation
+
+`git status --porcelain | wc -l` -> `265`, unchanged from this task's own baseline (this task's
+only edit is this ledger section, not yet staged at the moment of this reading). `evidence/`
+confirmed absent. No `.venv` interpreter process running.
+
+### Gate status
+
+The gate is reached and not performed. Every item above is `NOT YET ASKED` and `NOT YET RULED` in
+`27-CHECKPOINT-DEMO1B-GATE.md`. Nothing in this section rules on, infers, pre-fills or approves any
+item. Task 2 is a `checkpoint:human-verify gate="blocking"`; this executor performs no step of it
+beyond returning `## CHECKPOINT REACHED`.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task confirms the gate is ready and unruled; it performs no
+gap-closure fix and assigns no new disposition to any DI item.

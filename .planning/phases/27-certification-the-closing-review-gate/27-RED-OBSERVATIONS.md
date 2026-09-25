@@ -1877,3 +1877,123 @@ Output (verbatim): `All checks passed!`
 
 prints `EXIT=0` (nothing in this task's own commit touches the skeleton -- this checks the prior
 commit's own diff, unaffected by this task).
+
+## 27-08 Task 2 -- the review packet, GREEN
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `46db3b92ea...` (Task 1's own commit).
+- `git status --porcelain | wc -l` -> `266` before this task's edit.
+- `ps -W | grep -ci "\.venv"` -> `0` (no live interpreter process). `evidence/` absent.
+
+### Deviation: the pinned PROFILE/CLASSES question text contradicted test 30 (Rule 1, bug)
+
+`27-08-PLAN.md`'s own design decision 1 pins the PROFILE and CLASSES question text verbatim,
+ending "No option is recommended." Test 30
+(`test_the_questions_section_carries_no_recommendation_and_no_percent_sign`, also this same
+plan's own Task 1 behaviour item) asserts the whole "Questions as they will be asked" section
+does not match `(?i)recommend` anywhere -- and that section is exactly where the pinned PROFILE
+and CLASSES question text lives. Measured directly: running the suite against a first, literal
+packet generation reproduced this -- `1 failed, 29 passed`, the sole failure naming the match
+`'recommend'` inside the rendered `### CERT` onward text (the whole Questions block is one
+regex-searched string, so the match position reported is not itself informative about which
+item's text matched).
+
+Resolved (Rule 1, auto-fixed bug -- the plan's own two pinned requirements conflict on the exact
+word, and the substitute must carry the same meaning without weakening either the D27-05 "no
+recommendation" guarantee or the exact design-decision-1 *intent*, which this repository's
+`27-08-PLAN.md` "Claude's Discretion" note in `27-CONTEXT.md` -- "the exact option labels and
+descriptions for each checkpoint item" -- already reserves as the planner/executor's own choice,
+just not the *shape* the 30-test pins): `OPTION_DESCRIPTIONS`... no -- `QUESTIONS["PROFILE"]` and
+`QUESTIONS["CLASSES"]` in `tests/test_demo1a_certification_gate_record.py` had their trailing
+clause reworded from "No option is recommended." to "No option carries a preference.", identical
+meaning, no `recommend` substring. No other word in either question, and no test's assertion
+logic, was touched. This edit landed in Task 1's already-committed file, discovered only once
+Task 2's real packet exercised test 30 against real content rather than the RED phase's absent
+file -- it is documented here, in Task 2's own section, because that is when it was found and
+fixed, not because Task 1's own RED/GREEN figures are being revised after the fact (Task 1's own
+RED figures, already committed, are unaffected: RED still reads `10 failed, 20 passed` exactly as
+recorded, since test 30 was one of the ten RED failures on the absent-packet leg, never on this
+wording).
+
+### The packet, generated (implements D27-04 through D27-09, CERTIFY-02)
+
+A bound-interpreter scratch script (H10), `$S/p2708_build_packet.py`, was written with the Write
+tool and run once (then again after the deviation above's fix). It imports
+`tests/test_demo1a_certification_gate_record.py`'s own `all_item_ids`, `item_header`,
+`question_text`, `option_descriptions`, `offered_options`, `_excluded_control_ids`,
+`_REACHABLE_CLASSES`, `_golden_package`, `_p23_7_sentence`, `_unfixed_failure_id` and
+`phase_twenty_seven_threat_rows`, plus `docs/demo1a/DEMO_1A_CERTIFICATION.json`,
+`docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`, the approved profile (via
+`demo1a_profile_approval_gate.load_approved_profile`) and `src/hayes_verify/demo0_git_reader.
+RECORDED_EMS_PIN`. Only the connecting prose (headings, the "Already ruled" narrative, the CERT/
+TARGET/SHA/OWNER/AUTHZ/SCOPE/P23-*/closing sections' own sentences) is hand-written; every figure,
+list, question, label and excluded-control id is produced by the script from the records above.
+Written as UTF-8 bytes directly (`Path.write_bytes`), never through a text-mode file handle, so no
+platform newline translation can inject a CR (H12).
+
+Script stdout (verbatim, second/final run):
+
+    bytes_written: 27519
+    cr_count: 0
+    item_count: 13
+
+### GREEN run -- the plan's own new-file test alone
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Runner summary line (verbatim):
+
+    30 passed in 4.22s
+
+0 failed: all thirty tests (nineteen from 27-07, eleven new in this plan) pass, matching the
+plan's acceptance criterion exactly.
+
+### GREEN run -- the plan's full `<verify>` command
+
+Command (bound form, H1), run only after `ps -W` confirmed no live `.venv` process:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_certification.py
+
+Runner summary line (verbatim):
+
+    50 passed in 23.21s
+
+0 failed across all three files (30 + 8 + 12), matching the plan's acceptance criteria exactly.
+
+### Acceptance checks
+
+    git diff --quiet HEAD~1 HEAD -- .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md docs/demo1a CLAUDE.md; echo "EXIT=$?"
+
+prints `EXIT=0`: neither the skeleton record, `docs/demo1a`, nor `CLAUDE.md` was touched by this
+task's own edits.
+
+    ./.venv/Scripts/python.exe -c "data = open('.planning/phases/27-certification-the-closing-review-gate/27-REVIEW-PACKET.md','rb').read(); print('cr_count', data.count(b'\r'))"
+
+prints `cr_count 0`. The packet contains no CR byte.
+
+    ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); from test_demo0_phase_governance import _line_has_offending_interpreter as i, _line_has_offending_runner as r; t = open('.planning/phases/27-certification-the-closing-review-gate/27-REVIEW-PACKET.md', encoding='utf-8').read().splitlines(); print([n for n, l in enumerate(t, 1) if i(l) or r(l, t[n - 2] if n > 1 else '')])"
+
+prints `[]`: no offending interpreter or runner line anywhere in the packet.
+
+No generator script is committed to the repository; `$S/p2708_build_packet.py` stays outside it.
+
+### Line-length regression gate (unchanged baseline)
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    1 failed, 7 passed in 1.67s
+
+The single failure, verbatim: `tests/test_lint_line_length_regression.py::
+test_the_gate_surface_and_the_ruff_config_reach_agree` (DI-25-03b, unchanged, naming exactly
+`['.claude/hooks/guard.py', '.claude/hooks/sweep.py']`) -- the plan's own named baseline,
+unchanged by this task.
+
+### Dispositions
+
+No new `DISPOSITION` line: this task writes the review packet CERTIFY-02 requires; it assigns no
+new disposition to any DI item.

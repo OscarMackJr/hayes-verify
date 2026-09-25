@@ -1105,12 +1105,12 @@ QUESTIONS: Final[dict[str, str]] = {
     "PROFILE": (
         "Which supported-control profile should DEMO-1B run? Each option's excluded controls, "
         "and how they would resolve, are in § PROFILE, measured from the approved profile and "
-        "the fixture golden. No option is recommended. (27-REVIEW-PACKET.md § PROFILE)"
+        "the fixture golden. No option carries a preference. (27-REVIEW-PACKET.md § PROFILE)"
     ),
     "CLASSES": (
         "Which evidence-source classes may DEMO-1B acquire? § CLASSES cites, per class, what "
         "acquisition exists in this codebase and what is not verified about a read-only GitHub API "
-        "run. No option is recommended. (27-REVIEW-PACKET.md § CLASSES)"
+        "run. No option carries a preference. (27-REVIEW-PACKET.md § CLASSES)"
     ),
     "AUTHZ": (
         "Do you adopt the agent-drafted single-use authorization in § AUTHZ? Adopting it is "

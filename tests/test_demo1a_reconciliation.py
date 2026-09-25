@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import inspect
 import json
 import re
 import subprocess
@@ -33,6 +34,7 @@ from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 
 from hayes_verify import demo0_component_discovery, demo1a_git_reader
 from hayes_verify import demo1a_reconciliation as m
+from hayes_verify.demo1a_adoption_manifest import git_blob_id
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 AUTHORITY_RECORD_PATH: Final[Path] = (
@@ -116,6 +118,17 @@ def _git_bytes(args: list[str]) -> bytes:
 
 def _git_text(args: list[str]) -> str:
     return _git_bytes(args).decode("utf-8").strip()
+
+
+def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
+    """RED-phase stub (27-01 Task 1, D27-12). Declared now only so ruff's F821 check (H5) does not
+    flag the new control that calls it by name; it carries none of Task 2's real behavior (the
+    pinned `git hash-object --stdin` invocation), so the caller still fails RED, honestly, via this
+    exception rather than a missing symbol. Defined again in this file rather than imported from
+    the DEMO-0 test file (design decision 3: test files do not import each other's private
+    helpers here).
+    """
+    raise NotImplementedError("_hash_object_of_bytes is implemented in 27-01 Task 2 (D27-12)")
 
 
 def _ls_tree_map(commit: str) -> dict[str, str]:
@@ -254,6 +267,36 @@ def test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_
             "UNTRACKED_DIFF"
         )
         assert row["presence_class"] == expected, row["path"]
+
+
+def test_the_pinned_hash_object_reads_a_crlf_twin_as_its_lf_blob() -> None:
+    """T-27-02's RED control (DI-25-02, D27-12). Proves the pin is load-bearing for the
+    reconciliation file's own `hash-object` read: a CRLF twin's bytes must read as its LF blob only
+    when the clean filter is explicitly pinned `true`; pinned `false` must disagree. The Wave 2D
+    file itself is never opened -- only its path is passed to `--path`, exercising `hash-object`'s
+    own clean-filter decision rather than reading anything under a protected path (T-1-11).
+    """
+    path = "generated/wave2d/evaluator-expansion/dependency_supply_chain_batch_registry.json"
+    crlf_twin = b"alpha\r\nbeta\r\n"
+    lf_blob = git_blob_id(b"alpha\nbeta\n")
+
+    assert _hash_object_of_bytes(crlf_twin, path=path, autocrlf="true") == lf_blob
+    assert _hash_object_of_bytes(crlf_twin, path=path, autocrlf="false") != lf_blob
+
+
+def test_every_hash_object_read_in_this_file_pins_the_clean_filter() -> None:
+    """T-27-03's RED control. A later edit reverting the untracked-row cross-check to the ambient
+    `hash-object` read must fail this. The forbidden-digest leg keeps its original ambient read by
+    design decision 3, and also gains the pinned digest, so its forbidden set only grows.
+    """
+    untracked_source = inspect.getsource(
+        test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row
+    )
+    assert "_pinned_hash_objects(" in untracked_source
+
+    forbidden_source = inspect.getsource(test_no_untracked_twin_content_or_digest_enters_the_record)
+    assert "_pinned_hash_objects(" in forbidden_source
+    assert '"hash-object"' in forbidden_source
 
 
 def test_a_crlf_only_difference_is_same_and_a_one_byte_difference_is_diff(tmp_path) -> None:

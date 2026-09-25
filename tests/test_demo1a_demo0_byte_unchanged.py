@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import inspect
 import json
 import shutil
 import subprocess
@@ -148,6 +149,15 @@ def _git(*args: str) -> str:
         check=True,
     )
     return completed.stdout.strip()
+
+
+def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
+    """RED-phase stub (27-01 Task 1, D27-12). Declared now only so ruff's F821 check (H5) does not
+    flag the three new controls that call it by name; it carries none of Task 2's real behavior
+    (the pinned `git hash-object --stdin` invocation), so every caller still fails RED, honestly,
+    via this exception rather than a missing symbol.
+    """
+    raise NotImplementedError("_hash_object_of_bytes is implemented in 27-01 Task 2 (D27-12)")
 
 
 def _git_returncode(*args: str) -> int:
@@ -337,6 +347,52 @@ def test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin(tmp_pa
             DEMO0_PINNED_BLOBS[RED_CONTROL_PATH],
             DEMO0_PINNED_RAW_CARRIAGE_RETURNS[RED_CONTROL_PATH],
         )
+
+
+def test_the_pinned_hash_object_reads_a_crlf_copy_as_the_committed_blob() -> None:
+    """T-27-02's RED control (DI-25-01, D27-12). Proves the pin is load-bearing rather than
+    decorative: a CRLF copy of the control path's bytes reads as the committed blob only when the
+    clean filter is explicitly pinned `true`; pinned `false` must disagree. Both settings are
+    explicit here, so the result does not depend on the ambient `.git/config` value the local drift
+    changed. Read-only: the bytes are taken from disk and never written back.
+    """
+    original = (REPO_ROOT / RED_CONTROL_PATH).read_bytes()
+    crlf = original.replace(b"\n", b"\r\n")
+
+    assert _hash_object_of_bytes(crlf, path=RED_CONTROL_PATH, autocrlf="true") == (
+        DEMO0_PINNED_BLOBS[RED_CONTROL_PATH]
+    )
+    assert _hash_object_of_bytes(crlf, path=RED_CONTROL_PATH, autocrlf="false") != (
+        DEMO0_PINNED_BLOBS[RED_CONTROL_PATH]
+    )
+
+
+def test_a_one_byte_change_is_detected_through_the_pinned_hash_object() -> None:
+    """T-27-01's RED control. The pinned read must still see a genuine content change, so the pin
+    can never be read as hiding one: a one-byte XOR flip of
+    `generated/demo/demo_0_external_target_criteria.json`'s first byte, through the pinned helper,
+    must not equal the pin, and the unflipped bytes must. The file is only read.
+    """
+    path = "generated/demo/demo_0_external_target_criteria.json"
+    original = (REPO_ROOT / path).read_bytes()
+    flipped = bytes([original[0] ^ 0x01]) + original[1:]
+
+    assert _hash_object_of_bytes(original, path=path, autocrlf="true") == DEMO0_PINNED_BLOBS[path]
+    assert _hash_object_of_bytes(flipped, path=path, autocrlf="true") != DEMO0_PINNED_BLOBS[path]
+
+
+def test_every_hash_object_read_in_this_file_pins_the_clean_filter() -> None:
+    """T-27-03's RED control. A later edit reverting a call site to the ambient
+    `_git("hash-object"` read must fail this: both `hash-object` call sites in this file must read
+    through `_pinned_hash_object`, and neither may call `_git("hash-object"` directly.
+    """
+    for target in (
+        test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob,
+        test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact,
+    ):
+        source = inspect.getsource(target)
+        assert "_pinned_hash_object(" in source, target.__name__
+        assert '_git("hash-object"' not in source, target.__name__
 
 
 def test_no_commit_since_the_measurement_commit_touches_a_demo0_artifact() -> None:

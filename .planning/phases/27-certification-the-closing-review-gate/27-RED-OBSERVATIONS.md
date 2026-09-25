@@ -226,3 +226,17 @@ the three pre-existing arrivals (`src/hayes_verify/demo1a_reconciliation.py`,
 `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_demo0_byte_unchanged.py
 tests/test_demo1a_reconciliation.py` printed `All checks passed!`. Both files: 0 CR bytes, no line
 over 100 columns.
+
+### Correction: the Dispositions section above was indented, breaking the column-0 grep gate
+
+The three `DISPOSITION` lines in the "Dispositions" section above were written inside a 4-space
+markdown code fence, so each carries 4 leading spaces and does not start at column 0. The plan's
+own acceptance criterion, `grep -c "^DISPOSITION DI-2[56]-"
+.planning/phases/27-certification-the-closing-review-gate/27-RED-OBSERVATIONS.md` printing `3`,
+therefore read `0` against that section. This ledger is append-only (H8): the indented section
+above is left as written rather than edited, and the corrected lines -- identical in content,
+starting at column 0 -- are appended here instead (Rule 1, auto-fixed bug).
+
+DISPOSITION DI-25-01a tests/test_demo1a_demo0_byte_unchanged.py::test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob[generated/demo/demo_0_external_target_criteria.json] FIXED_IN_PHASE_27 -- pinned `-c core.autocrlf=true` on the working-blob `hash-object` read (D27-12); no weakening, judgement in design decision 2
+DISPOSITION DI-25-01b tests/test_demo1a_demo0_byte_unchanged.py::test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact[generated/demo/demo_0_external_target_criteria.json] FIXED_IN_PHASE_27 -- pinned `-c core.autocrlf=true` on the Python-leg comparison's `hash-object` read (D27-12); no weakening, judgement in design decision 2
+DISPOSITION DI-25-02 tests/test_demo1a_reconciliation.py::test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row FIXED_IN_PHASE_27 -- re-attributed: config drift, not Wave 2D content

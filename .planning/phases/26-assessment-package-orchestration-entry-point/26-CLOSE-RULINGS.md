@@ -56,3 +56,38 @@ be handled?"
 
 **Effect:** each item is recorded in `deferred-items.md` as open, with its rationale. IN-05 is
 excluded from this, because R26-02 gap-closes it.
+
+## Second round: after the re-verification (2026-09-25)
+
+These rulings were given the same way, through the orchestrator's own AskUserQuestion, after
+26-VERIFICATION.md was re-verified at 11/11 must-haves but still returned `human_needed`, on two new
+items (committed 982ac337aa). The questions and selections are reproduced verbatim.
+
+## R26-05: the run-output root itself can be a link
+
+**Question:** "The re-verification found a new residual. If the run-output root evidence/demo1a_runs
+is itself replaced by a junction or link to an outside folder, 26-13's lexical check accepts the path
+and the writer follows the link: in a scratch reproduction the package landed outside the repo.
+Setting this up requires local write access to the repository tree, the same local-tampering class
+as the accepted directory-swap window (T-26-136). No threat row covers the root or its ancestors.
+What is your ruling?"
+
+**Selected:** "Gap-close it (Recommended)"
+
+**Option text as shown to the developer:** "One small plan: refuse unless the run-output root and
+its ancestors resolve to themselves (no link), RED-first, reusing PATH_OUTSIDE_ROOT with exit 8.
+Then close the phase."
+
+## R26-06: three items R26-04 did not name
+
+**Question:** "R26-04 carried open the items its question named. Three minor items were never put
+to you: (a) the goldens' pinned commit time equals their fixed run-clock time, so only the
+entry-point tests catch run-clock evidence stamps; (b) T-26-01 and T-26-02 cite checks in the same
+task-scoped way DI-26-05 records for T-26-03; (c) 26-12-SUMMARY doesn't mention that the regenerated
+goldens bake in the DI-26-07 commit instant. I also filed (a) under R26-04's heading in error, and
+I'll correct that record. How should these three be handled?"
+
+**Selected:** "Carry as disclosed (Recommended)"
+
+**Option text as shown to the developer:** "Record all three as open, as information, under this new
+ruling. The R26-04 heading is corrected so it names only what R26-04 covered."

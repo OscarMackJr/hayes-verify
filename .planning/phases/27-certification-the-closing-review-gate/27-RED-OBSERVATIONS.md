@@ -1769,3 +1769,111 @@ unchanged by this task's own edits.
 
 No new `DISPOSITION` line: this task checks CERTIFY-03's written measurement record for internal
 honesty; it assigns no new disposition to any DI item.
+
+## 27-08 Task 1 -- packet checks, RED
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `f94e9e076be741dd969f500a0b28f5163114e2fb` (27-07's own tracking commit,
+  the orchestrator's hand-written `docs(27)` commit).
+- `git status --porcelain | wc -l` -> `265` before this task's edit; `266` after (one modified
+  tracked file, `tests/test_demo1a_certification_gate_record.py`).
+- `ps -W | grep -ci "\.venv"` -> `0` (no live interpreter process). `evidence/` absent.
+- `git config --get core.autocrlf` -> `false` (unchanged from every earlier plan's baseline).
+
+### The added constants, helpers and tests (implements D27-04 through D27-09, design decisions 1-4)
+
+Added to `tests/test_demo1a_certification_gate_record.py`, after the Task 2 (27-07) content:
+`QUESTIONS`, `_UNFIXED_QUESTION_TEMPLATE`, `OPTION_DESCRIPTIONS`, `UNFIXED_OPTION_DESCRIPTIONS`,
+`option_descriptions`, `question_text`, `phase_twenty_seven_threat_rows` (with its
+`_last_threat_model_block`/`_THREAT_ROW_RE` machinery, asserting a row count of at least 40),
+`_packet_sections`, `_questions_block`, `_question_item_sections`, `_record_asked_question`,
+`_option_lines`, `_packet_fidelity_problems`, `_synthetic_packet_text`, plus the pure profile/golden
+helpers `_profile_control_ids_by_class`, `_excluded_control_ids`, `_format_control_id_list`,
+`_four_seam_sentence` and `_subset_sentence`. Then tests 20-30 exactly as `27-08-PLAN.md`'s Task 1
+`<behavior>` names them.
+
+### Threat-row parse verified against a hand count before writing the derivation, not after
+
+Before trusting `phase_twenty_seven_threat_rows()`, its ground truth was measured directly with
+shell tools (`awk`/`grep`) over the nine `27-0N-PLAN.md` files' last `<threat_model>` blocks: 68
+total rows (7+6+6+8+8+7+9+9+8), of which exactly 6 carry `accept` and, of those, exactly one --
+`T-27-67` (27-09, `high`) -- carries a Severity of `high` or `critical`. This matches the
+orchestrator's own pre-registration (68 rows; 62 mitigate / 6 accept; accept-and-high/critical =
+`[T-27-67]`) exactly, and matches P23-7's expected derived list of that one row alone. Every threat
+row line in the nine files carries exactly 7 `|` characters (6 columns), confirmed directly, so the
+simple `| col | col | col | col | col | col |` regex used in `_THREAT_ROW_RE` is safe: no cell in
+this phase's threat register embeds a literal `|`.
+
+### Deviation: two of the four `_packet_fidelity_problems`-firing legs in test 29 needed a global,
+not a first, mutation
+
+A first draft of `test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row` used
+`str.replace(old, new, 1)` (first occurrence only) for both the "drop an excluded control" leg and
+the "drop one 'Not a DEMO-1B precondition.'" leg. Both target strings appear more than once in the
+synthetic packet -- an excluded control id appears once in its own material `## PROFILE` line and
+again inside the generated PROFILE-item option descriptions in the compact "Questions as they will
+be asked" entry (the four-seam sentence and the exclusion description both cite it); "Not a DEMO-1B
+precondition." appears once in each of the four items' own question text (part of `QUESTIONS`) and
+again in each of their four material sections -- eight occurrences total, with the compact
+"Questions" section's four preceding all four material sections in document order. Replacing only
+the first occurrence therefore left the id, or the phrase, still present in the packet, and the
+mutation went undetected: `assert any(...)` read `False` (measured directly, both legs, before this
+fix).
+
+Resolved (Rule 1, auto-fixed bug -- directly caused by this task's own test-writing, in scope): the
+excluded-control leg now replaces every occurrence (`str.replace(old, new)`, no count limit) rather
+than just the first, matching what "dropping a control" actually means -- the id gone from the whole
+packet, not from one citation of it. The precondition leg now removes only the **last** occurrence
+(via `str.rindex`), which document order guarantees lands in the final material section (`## P23-7`)
+rather than in a compact question entry, so the raised problem's message names the item id and the
+missing phrase, matching the assertion's own substring check. No other test's logic, and no
+production helper (`_packet_fidelity_problems` itself), was changed to make this pass -- only the
+two mutation constructions in the test.
+
+### RED run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Runner summary line (verbatim):
+
+    10 failed, 20 passed in 2.08s
+
+Failing node ids, verbatim:
+
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_packet_opens_prepared_by_an_agent_ruling_on_nothing
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_packet_presents_every_item_with_its_header_question_and_options_verbatim
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_profile_and_class_sections_list_every_excluded_control
+    FAILED tests/test_demo1a_certification_gate_record.py::test_every_class_placement_cites_its_evidence
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_packet_names_no_candidate_target
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_drafts_are_labelled_agent_drafts_and_bind_placeholders
+    FAILED tests/test_demo1a_certification_gate_record.py::test_every_phase_twenty_three_item_is_marked_not_a_demo1b_precondition
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_high_risk_list_is_derived_from_the_phase_twenty_seven_threat_registers
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_cert_section_quotes_the_certifying_summary_line_verbatim
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_questions_section_carries_no_recommendation_and_no_percent_sign
+
+Exactly the plan's pre-registered figure (`10 failed, 20 passed`): tests 20-28 and 30 fail --
+every one on `FileNotFoundError` from `_read_packet()`, since `27-REVIEW-PACKET.md` does not exist
+yet, including test 27 (`test_the_high_risk_list_is_derived_from_the_phase_twenty_seven_threat_
+registers`), whose own row-count assertion (`len(threat_rows) >= 40`) is proven to pass first --
+the failure is only in the packet-reading leg that follows it, confirmed by the traceback pointing
+at `_read_packet` rather than at `phase_twenty_seven_threat_rows`. Test 29
+(`test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row`, pure/in-memory) and the
+nineteen 27-07 tests all pass. No third, unexpected failure appeared.
+
+### Ruff
+
+    ./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py
+
+Output (verbatim): `All checks passed!`
+
+### The skeleton record is untouched
+
+    git diff --quiet HEAD~1 HEAD -- .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md; echo "EXIT=$?"
+
+prints `EXIT=0` (nothing in this task's own commit touches the skeleton -- this checks the prior
+commit's own diff, unaffected by this task).

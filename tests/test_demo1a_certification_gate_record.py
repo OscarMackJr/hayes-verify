@@ -1045,3 +1045,754 @@ def test_the_measurement_check_fires_on_a_planted_inconsistency() -> None:
         "tests_modified_since_phase_start" in problem
         for problem in _measurement_problems(dropped, certification)
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-08: the review packet -- pinned questions, option descriptions, and fidelity checks
+# ---------------------------------------------------------------------------------------------
+
+_GOLDEN_PACKAGE_PATH: Final[Path] = (
+    REPO_ROOT
+    / "tests"
+    / "fixtures"
+    / "demo1a"
+    / "golden"
+    / "phase26-fixture-repository-run"
+    / "package.json"
+)
+
+# The two evidence-source classes an acquisition seam exists for today (ACQUIRE-01;
+# `demo1a_repository_evidence_provider.py`, `demo1a_platform_evidence_provider.py`).
+_REACHABLE_CLASSES: Final[frozenset[str]] = frozenset(
+    {"EMS_REPOSITORY_EVIDENCE", "EMS_PLATFORM_EVIDENCE"}
+)
+
+# The four controls whose sole evidence-source class carries no acquisition seam (measured against
+# the approved profile below; restated here only as the design decision's own worked example, never
+# read by a check in place of the derivation).
+_FOUR_SEAM_CONTROL_IDS: Final[tuple[str, ...]] = (
+    "EMS-CTRL-030",
+    "EMS-CTRL-052",
+    "EMS-CTRL-062",
+    "EMS-CTRL-075",
+)
+
+# Design decision 1 (27-08-PLAN.md): each pinned item's question, exactly as it will be asked.
+# `{p23_7_sentence}` is filled by `question_text`, never typed into the packet by hand.
+QUESTIONS: Final[dict[str, str]] = {
+    "CERT": (
+        "Do you accept the DEMO-1A certification package "
+        "(docs/demo1a/DEMO_1A_CERTIFICATION.json, its generated view, and the certifying "
+        "measurement docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json) as a record of the verified "
+        "build? It certifies the build, never any target's compliance. Your answer here does not "
+        "change how any other item is asked or recorded. (27-REVIEW-PACKET.md § CERT)"
+    ),
+    "TARGET": (
+        "Which repository is DEMO-1B's single target? § TARGET states the criteria it must "
+        "meet. To name one, choose Other and type it: it is recorded verbatim, and no agent "
+        "verifies, looks up, resolves or contacts it. (27-REVIEW-PACKET.md § TARGET)"
+    ),
+    "SHA": (
+        "Which exact commit of that repository does DEMO-1B assess? The criterion is a full "
+        "40-hex commit SHA. To give it, choose Other and type it: it is recorded verbatim and "
+        "never resolved against any repository. (27-REVIEW-PACKET.md § SHA)"
+    ),
+    "OWNER": (
+        "What evidence shows the target's owner approved the DEMO-1B run? § OWNER states "
+        "what counts. To give it, choose Other and type it: it is recorded verbatim and never "
+        "verified or followed up by an agent. (27-REVIEW-PACKET.md § OWNER)"
+    ),
+    "PROFILE": (
+        "Which supported-control profile should DEMO-1B run? Each option's excluded controls, "
+        "and how they would resolve, are in § PROFILE, measured from the approved profile and "
+        "the fixture golden. No option is recommended. (27-REVIEW-PACKET.md § PROFILE)"
+    ),
+    "CLASSES": (
+        "Which evidence-source classes may DEMO-1B acquire? § CLASSES cites, per class, what "
+        "acquisition exists in this codebase and what is not verified about a read-only GitHub API "
+        "run. No option is recommended. (27-REVIEW-PACKET.md § CLASSES)"
+    ),
+    "AUTHZ": (
+        "Do you adopt the agent-drafted single-use authorization in § AUTHZ? Adopting it is "
+        "your act. If the target repository, commit SHA and owner approval are not all named at "
+        "this gate, an adopted authorization is recorded as incomplete and is not valid until a "
+        "later ruling binds them (D27-09). For Adopt with edits, give your edited wording; it is "
+        "recorded verbatim. (27-REVIEW-PACKET.md § AUTHZ)"
+    ),
+    "SCOPE": (
+        "Do you adopt the agent-drafted CLAUDE.md Scope amendment in § SCOPE, for v4.1's "
+        "opening? CLAUDE.md is not edited in v4.0, whatever you choose. For Adopt with edits, "
+        "give your edited wording; it is recorded verbatim. (27-REVIEW-PACKET.md § SCOPE)"
+    ),
+    "P23-5": (
+        "Not a DEMO-1B precondition. Should the EMS authority request register "
+        "(docs/demo1a/DEMO_1A_EMS_AUTHORITY_REQUESTS.md) be sent, and if so, to whom? Hayes wrote "
+        "it; sending it is not Hayes's act. (27-REVIEW-PACKET.md § P23-5)"
+    ),
+    "P23-6A": (
+        "Not a DEMO-1B precondition. May any later phase draw on an origin/main row? No v4.0 "
+        "phase has drawn on one. (27-REVIEW-PACKET.md § P23-6A)"
+    ),
+    "P23-6B": (
+        "Not a DEMO-1B precondition. Should RECORDED_EMS_PIN be retired in favour of one "
+        "milestone-wide pin record? (27-REVIEW-PACKET.md § P23-6B)"
+    ),
+    "P23-7": (
+        "Not a DEMO-1B precondition. Do you accept the risk acceptances rated high or above that "
+        "are listed in § P23-7? {p23_7_sentence} (27-REVIEW-PACKET.md § P23-7)"
+    ),
+}
+
+_UNFIXED_QUESTION_TEMPLATE: Final[str] = (
+    "The certifying run still fails {node_id} ({failure_id}), which Phase 27 could not fix "
+    "within the rules: {reason} How is it handled? (27-REVIEW-PACKET.md § UNFIXED-{failure_id})"
+)
+
+# Design decision 2 (27-08-PLAN.md): pinned, verbatim option descriptions for every item whose
+# labels are not generated from the records. PROFILE and CLASSES are generated by
+# `option_descriptions` below, from the approved profile and the fixture golden.
+OPTION_DESCRIPTIONS: Final[dict[str, dict[str, str]]] = {
+    "CERT": {
+        "Accept as build record": (
+            "Accepted as a record of the verified DEMO-1A build; not a compliance claim about "
+            "any target."
+        ),
+        "Reject": (
+            "Recorded verbatim; say why in the notes. Every other item is still asked "
+            "(D27-03, D27-04)."
+        ),
+    },
+    "TARGET": {
+        "Leave unnamed for now": "Recorded NOT NAMED. v4.1 cannot open until it is named.",
+        "Type it via Other": (
+            "Choose Other and type the value; it is recorded verbatim, never verified or "
+            "contacted."
+        ),
+    },
+    "AUTHZ": {
+        "Adopt as drafted": "The drafted wording becomes yours, as written.",
+        "Adopt with edits": (
+            "Give your edited wording; it is recorded verbatim and becomes the adopted text."
+        ),
+        "Not adopt now": "Nothing is adopted; v4.1 cannot open without it.",
+    },
+    "P23-5": {
+        "Do not send now": "The register stays written and unsent.",
+        "Send: recipient in Other": (
+            "Choose Other and type to whom; it is recorded verbatim. Sending is not an agent's "
+            "act."
+        ),
+    },
+    "P23-6A": {
+        "None may be drawn on": "Later phases draw on no origin/main row.",
+        "Ask per row when needed": (
+            "Each row a later phase wants is put to you as its own question."
+        ),
+    },
+    "P23-6B": {
+        "Keep RECORDED_EMS_PIN": "The pin constant stays as it is.",
+        "Retire for one pin record": (
+            "A later phase replaces it with one milestone-wide pin record; nothing changes in "
+            "v4.0."
+        ),
+    },
+    "P23-7": {
+        "Accept as listed": "The listed acceptances are accepted, as listed.",
+        "Reject as listed": "The listed acceptances are rejected; say why in the notes.",
+    },
+}
+OPTION_DESCRIPTIONS["SHA"] = dict(OPTION_DESCRIPTIONS["TARGET"])
+OPTION_DESCRIPTIONS["OWNER"] = dict(OPTION_DESCRIPTIONS["TARGET"])
+OPTION_DESCRIPTIONS["SCOPE"] = dict(OPTION_DESCRIPTIONS["AUTHZ"])
+
+UNFIXED_OPTION_DESCRIPTIONS: Final[dict[str, str]] = {
+    "Carry open as disclosed": (
+        "The failure stays disclosed in the certification and carries into v4.1."
+    ),
+    "Authorize a v4.1 fix": "Authorizes planning a fix in v4.1; authorizes no change in v4.0.",
+}
+
+_PACKET_ITEM_TOKEN_RE: Final[re.Pattern[str]] = re.compile(
+    r"^(#{2,3}) (CERT|TARGET|SHA|OWNER|PROFILE|CLASSES|AUTHZ|SCOPE|P23-5|P23-6A|P23-6B|P23-7|"
+    r"UNFIXED-\S+?)(?:\s|$)",
+    re.MULTILINE,
+)
+
+
+def _golden_package() -> dict:
+    return json.loads(_GOLDEN_PACKAGE_PATH.read_bytes().decode("utf-8"))
+
+
+def _profile_control_ids_by_class(profile: dict) -> dict[str, tuple[str, ...]]:
+    """Pure: each evidence_source_class -> the sorted control ids that carry it. Every approved
+    control carries exactly one class (proven by `test_the_profile_labels_state_the_measured_
+    counts`); this walk asserts that shape again rather than assuming it."""
+    by_class: dict[str, list[str]] = {}
+    for control in profile["controls"]:
+        classes = control["evidence_source_classes"]
+        assert len(classes) == 1, control
+        by_class.setdefault(classes[0], []).append(control["control_id"])
+    return {cls: tuple(sorted(ids)) for cls, ids in by_class.items()}
+
+
+def _excluded_control_ids(profile: dict, *, classes: frozenset[str]) -> tuple[str, ...]:
+    """Pure: the sorted control ids whose sole evidence-source class is not in `classes`."""
+    by_class = _profile_control_ids_by_class(profile)
+    return tuple(
+        sorted(
+            control_id
+            for cls, ids in by_class.items()
+            if cls not in classes
+            for control_id in ids
+        )
+    )
+
+
+def _format_control_id_list(ids: tuple[str, ...]) -> str:
+    """Pure: `('EMS-CTRL-030', 'EMS-CTRL-052')` -> `'EMS-CTRL-030, 052'` -- the first id whole, the
+    rest by their numeric suffix, matching design decision 2's own worked example verbatim."""
+    ordered = sorted(ids)
+    first, *rest = ordered
+    return ", ".join([first, *(control_id.removeprefix("EMS-CTRL-") for control_id in rest)])
+
+
+def _four_seam_sentence(profile: dict, golden: dict) -> str:
+    """Pure: design decision 2's four-seam sentence, generated from the fixture golden and the
+    profile -- never hand-typed twice."""
+    no_seam_ids = _excluded_control_ids(profile, classes=_REACHABLE_CLASSES)
+    total = len(profile["controls"])
+    unsupported = golden["per_state_counts"]["UNSUPPORTED"]
+    assert unsupported == total, (unsupported, total)
+    return (
+        f"In the fixture golden all {total} resolve UNSUPPORTED; the four controls with no "
+        f"acquisition seam ({_format_control_id_list(no_seam_ids)}) resolve UNSUPPORTED whatever "
+        "the transport."
+    )
+
+
+def _subset_sentence() -> str:
+    """Pure: design decision 2's subset sentence, written after reading `demo1a_profile_approval_
+    gate.py`'s approval binding in source (`_digest_as_ruled`): the approved profile's controls are
+    pinned to the digest Phase 23's M2 ruling carried for R1 (21 controls), so a 17- or
+    15-control document is not itself an approved profile under that gate."""
+    return (
+        "demo1a_profile_approval_gate.py's approval chain (_digest_as_ruled) binds the approved "
+        "profile's controls to the digest Phase 23's M2 ruling carried for R1 (21 controls); a "
+        "17- or 15-control document is not itself an approved profile under that gate. Selecting "
+        "this option scopes which of the already-approved 21 controls' results DEMO-1B's run "
+        "declares in scope; it does not produce, or require producing, a new approved-profile "
+        "document."
+    )
+
+
+def option_descriptions(item_id: str, *, profile: dict, golden: dict) -> dict[str, str]:
+    """Pure: `item_id`'s offered option labels mapped to their descriptions, in order. PROFILE and
+    CLASSES are generated from `profile` and `golden` (design decision 2); every other item's
+    descriptions are the pinned literals above."""
+    if item_id.startswith("UNFIXED-"):
+        return dict(UNFIXED_OPTION_DESCRIPTIONS)
+    if item_id == "PROFILE":
+        four_seam = _four_seam_sentence(profile, golden)
+        subset = _subset_sentence()
+        repo_platform_excluded = _excluded_control_ids(profile, classes=_REACHABLE_CLASSES)
+        repo_only_excluded = _excluded_control_ids(
+            profile, classes=frozenset({"EMS_REPOSITORY_EVIDENCE"})
+        )
+        full_label, repo_platform_label, repo_only_label = OFFERED_OPTIONS["PROFILE"]
+        return {
+            full_label: f"The Phase 23 approved profile, unchanged; excludes none. {four_seam}",
+            repo_platform_label: (
+                f"Excludes {_format_control_id_list(repo_platform_excluded)}, which are then "
+                f"outside the run's declared scope and not assessed. {subset}"
+            ),
+            repo_only_label: f"Excludes {_format_control_id_list(repo_only_excluded)}. {subset}",
+        }
+    if item_id == "CLASSES":
+        all_label, repo_platform_label, repo_only_label = OFFERED_OPTIONS["CLASSES"]
+        no_seam_count = len(set(profile["evidence_source_classes"]) - _REACHABLE_CLASSES)
+        return {
+            all_label: (
+                f"{no_seam_count} of the six classes have no acquisition seam in this codebase "
+                "(§ CLASSES)."
+            ),
+            repo_platform_label: "The two classes Phase 24 built a fixture-backed seam for.",
+            repo_only_label: "The repository class alone.",
+        }
+    return dict(OPTION_DESCRIPTIONS[item_id])
+
+
+def _p23_7_sentence(threat_rows: list[dict]) -> str:
+    """Pure: design decision 1's two filled sentences for {p23_7_sentence}, never typed."""
+    assert len(threat_rows) >= 40, len(threat_rows)
+    accepted_high = [
+        row
+        for row in threat_rows
+        if row["disposition"] == "accept" and row["severity"] in ("high", "critical")
+    ]
+    if not accepted_high:
+        return (
+            "The list is empty: no Phase 27 plan's threat register rates an accepted risk high "
+            f"or above ({len(threat_rows)} rows measured), and the Phase 24-26 registers carry no "
+            "severity rating."
+        )
+    ids = ", ".join(row["threat_id"] for row in accepted_high)
+    return f"The list: {ids}."
+
+
+def question_text(
+    item_id: str, certification: dict, measurement: dict, threat_rows: list[dict]
+) -> str:
+    """Pure: `item_id`'s question exactly as it will be asked, every brace filled from the
+    committed records, never typed. `measurement` is accepted for a uniform call shape across every
+    item, even where today's fixed items do not read it."""
+    assert isinstance(measurement, dict)
+    if item_id.startswith("UNFIXED-"):
+        failure_id = _unfixed_failure_id(item_id)
+        failure = next(
+            failure
+            for failure in certification["close_run_failures"]
+            if failure["failure_id"] == failure_id
+        )
+        return _UNFIXED_QUESTION_TEMPLATE.format(
+            node_id=failure["node_id"], failure_id=failure_id, reason=failure["reason"]
+        )
+    if item_id == "P23-7":
+        return QUESTIONS["P23-7"].format(p23_7_sentence=_p23_7_sentence(threat_rows))
+    return QUESTIONS[item_id]
+
+
+_THREAT_MODEL_START_RE: Final[re.Pattern[str]] = re.compile(r"<threat_model>")
+_THREAT_ROW_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\| (T-27-\d+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| (.+) \|$", re.MULTILINE
+)
+
+
+def _last_threat_model_block(text: str) -> str | None:
+    """Pure: the **last** `<threat_model>...</threat_model>` block in `text`, or `None`. A plan may
+    mention the literal tag earlier in prose (a verify one-liner); taking the first match would
+    read that prose instead of the real register."""
+    starts = [match.start() for match in _THREAT_MODEL_START_RE.finditer(text)]
+    if not starts:
+        return None
+    start = starts[-1]
+    end = text.find("</threat_model>", start)
+    if end == -1:
+        return None
+    return text[start:end]
+
+
+def phase_twenty_seven_threat_rows() -> list[dict]:
+    """Pure (over the committed tree): every STRIDE row of the last `<threat_model>` block of every
+    `27-NN-PLAN.md` in this phase directory, in file order. Asserts a total row count of at least
+    40, so this parse cannot pass vacuously (design decision 4)."""
+    rows: list[dict] = []
+    for plan_path in sorted(_PHASE_DIR.glob("27-*-PLAN.md")):
+        text = plan_path.read_text(encoding="utf-8")
+        block = _last_threat_model_block(text)
+        if block is None:
+            continue
+        for match in _THREAT_ROW_RE.finditer(block):
+            rows.append(
+                {
+                    "threat_id": match.group(1),
+                    "category": match.group(2).strip(),
+                    "component": match.group(3).strip(),
+                    "severity": match.group(4).strip(),
+                    "disposition": match.group(5).strip(),
+                    "mitigation_plan": match.group(6).strip(),
+                    "plan": plan_path.name,
+                }
+            )
+    assert len(rows) >= 40, len(rows)
+    return rows
+
+
+def _read_packet() -> str:
+    return PACKET_PATH.read_text(encoding="utf-8")
+
+
+def _section_body(lines: list[str], start: int, level: int) -> tuple[str, int]:
+    """Pure: the body of the heading at `lines[start]` (of `level` `#`s) -- from the next line to
+    the line before the next heading of the same or a shallower level, or the end of `lines`."""
+    prefixes = tuple(f"{'#' * n} " for n in range(1, level + 1))
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if lines[index].startswith(prefixes):
+            end = index
+            break
+    return "\n".join(lines[start + 1 : end]), end
+
+
+def _packet_sections(text: str) -> dict[str, str]:
+    """Pure: every heading in `text` whose token is a checkpoint item id, keyed by id, holding the
+    section body. An id that heads more than one section (the compact `### <Id>` entry under
+    '## Questions as they will be asked', and the fuller `## <Id> ...` material section) keeps its
+    **last** section's body, since every material section is written after the compact one
+    (the pinned section order)."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    sections: dict[str, str] = {}
+    for index, line in enumerate(lines):
+        match = _PACKET_ITEM_TOKEN_RE.match(line)
+        if not match:
+            continue
+        level = len(match.group(1))
+        body, _end = _section_body(lines, index, level)
+        sections[match.group(2)] = body
+    return sections
+
+
+def _questions_block(text: str) -> str:
+    """Pure: the body of the '## Questions as they will be asked' section alone."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    start = next(
+        index
+        for index, line in enumerate(lines)
+        if line.strip() == "## Questions as they will be asked"
+    )
+    body, _end = _section_body(lines, start, 2)
+    return body
+
+
+def _question_item_sections(text: str) -> dict[str, str]:
+    """Pure: each item's compact `### <Id>` body inside the 'Questions as they will be asked'
+    section only -- never a later material `## <Id>` section, even one repeating the id token."""
+    block_lines = _questions_block(text).split("\n")
+    sections: dict[str, str] = {}
+    for index, line in enumerate(block_lines):
+        match = re.match(r"^### (\S+)", line)
+        if not match:
+            continue
+        body, _end = _section_body(block_lines, index, 3)
+        sections[match.group(1)] = body
+    return sections
+
+
+_QUESTION_AS_ASKED_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Question as asked:\*\* (.+)$")
+_OPTIONS_OFFERED_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Options offered, in order:\*\* (.+)$"
+)
+
+
+def _record_asked_question(text: str, item_id: str) -> str | None:
+    """Pure: `item_id`'s own 'Question as asked' line from the checkpoint record `text`, or `None`
+    when the item's section is not found uniquely or still reads NOT YET ASKED."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    starts = [
+        index
+        for index, line in enumerate(lines)
+        if (match := _ITEM_HEADING_RE.match(line)) and match.group(1) == item_id
+    ]
+    if len(starts) != 1:
+        return None
+    start = starts[0]
+    end = next(
+        (index for index in range(start + 1, len(lines)) if lines[index].startswith("## ")),
+        len(lines),
+    )
+    section = lines[start:end]
+    question = next(
+        (match.group(1) for line in section if (match := _QUESTION_AS_ASKED_RE.match(line))), None
+    )
+    if question is None or question.strip() == "NOT YET ASKED":
+        return None
+    return question
+
+
+def _option_lines(body: str) -> list[str]:
+    """Pure: every `- <label> -- <description>` line in `body`, in the order it appears."""
+    return [line for line in body.split("\n") if line.startswith("- ")]
+
+
+def _packet_fidelity_problems(
+    packet_text: str,
+    certification: dict,
+    measurement: dict,
+    profile: dict,
+    golden: dict,
+    threat_rows: list[dict],
+) -> list[str]:
+    """Pure: every fidelity problem `packet_text` carries against the committed records. Empty over
+    an honest packet. Never reads or writes any file itself -- every input is already loaded."""
+    problems: list[str] = []
+    ids = all_item_ids(certification)
+    question_sections = _question_item_sections(packet_text)
+    material_sections = _packet_sections(packet_text)
+
+    for item_id in ids:
+        if item_id not in question_sections:
+            problems.append(f"{item_id}: missing from the Questions section")
+            continue
+        body = question_sections[item_id]
+        header_line = f"**Header:** {item_header(item_id)}"
+        if header_line not in body:
+            problems.append(f"{item_id}: header line missing or wrong")
+        question_line = (
+            f"**Question:** {question_text(item_id, certification, measurement, threat_rows)}"
+        )
+        if question_line not in body:
+            problems.append(f"{item_id}: question line missing or wrong")
+        descriptions = option_descriptions(item_id, profile=profile, golden=golden)
+        expected_lines = [
+            f"- {label} -- {descriptions[label]}" for label in offered_options(item_id)
+        ]
+        if _option_lines(body) != expected_lines:
+            problems.append(f"{item_id}: option lines missing, altered or out of order")
+
+    repo_platform_excluded = _excluded_control_ids(profile, classes=_REACHABLE_CLASSES)
+    repo_only_excluded = _excluded_control_ids(
+        profile, classes=frozenset({"EMS_REPOSITORY_EVIDENCE"})
+    )
+    for control_id in {*repo_platform_excluded, *repo_only_excluded}:
+        if control_id not in packet_text:
+            problems.append(f"{control_id}: excluded control id missing from the packet")
+
+    for item_id in NOT_A_DEMO1B_PRECONDITION_ITEMS:
+        if "Not a DEMO-1B precondition." not in material_sections.get(item_id, ""):
+            problems.append(f"{item_id}: missing 'Not a DEMO-1B precondition.'")
+
+    return problems
+
+
+def _synthetic_packet_text(
+    certification: dict,
+    measurement: dict,
+    profile: dict,
+    golden: dict,
+    threat_rows: list[dict],
+) -> str:
+    """An in-memory-only, minimal packet carrying exactly what `_packet_fidelity_problems` checks.
+    Never written anywhere -- used only so `test_the_packet_fidelity_check_fires_on_a_dropped_or_
+    altered_row` can hold before the real packet exists and after, without depending on it."""
+    lines = [
+        "Prepared by an agent. It rules on nothing.",
+        "",
+        "## Questions as they will be asked",
+        "",
+    ]
+    for item_id in all_item_ids(certification):
+        lines.append(f"### {item_id}")
+        lines.append("")
+        lines.append(f"**Header:** {item_header(item_id)}")
+        lines.append("")
+        lines.append(
+            f"**Question:** {question_text(item_id, certification, measurement, threat_rows)}"
+        )
+        lines.append("")
+        descriptions = option_descriptions(item_id, profile=profile, golden=golden)
+        for label in offered_options(item_id):
+            lines.append(f"- {label} -- {descriptions[label]}")
+        lines.append("")
+
+    repo_platform_excluded = _excluded_control_ids(profile, classes=_REACHABLE_CLASSES)
+    repo_only_excluded = _excluded_control_ids(
+        profile, classes=frozenset({"EMS_REPOSITORY_EVIDENCE"})
+    )
+    lines.append("## PROFILE")
+    lines.append("")
+    lines.append("Excluded: " + ", ".join({*repo_platform_excluded, *repo_only_excluded}))
+    lines.append("")
+
+    for item_id in NOT_A_DEMO1B_PRECONDITION_ITEMS:
+        lines.append(f"## {item_id}")
+        lines.append("")
+        lines.append("Not a DEMO-1B precondition.")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# Tests 20-30 (27-08-PLAN.md's own numbering)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_packet_opens_prepared_by_an_agent_ruling_on_nothing() -> None:
+    packet_text = _read_packet()
+    first_paragraph = packet_text.split("\n\n", 1)[0]
+    assert "Prepared by an agent. It rules on nothing." in first_paragraph
+
+
+def test_the_packet_presents_every_item_with_its_header_question_and_options_verbatim() -> None:
+    certification = _certification()
+    measurement = _measurement()
+    threat_rows = phase_twenty_seven_threat_rows()
+    packet_text = _read_packet()
+    sections = _question_item_sections(packet_text)
+    ids = all_item_ids(certification)
+    assert set(sections) == set(ids), set(ids) - set(sections)
+
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    profile = gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
+    golden = _golden_package()
+
+    for item_id in ids:
+        body = sections[item_id]
+        assert f"**Header:** {item_header(item_id)}" in body, item_id
+        expected_question = question_text(item_id, certification, measurement, threat_rows)
+        assert f"**Question:** {expected_question}" in body, item_id
+        descriptions = option_descriptions(item_id, profile=profile, golden=golden)
+        expected_lines = [
+            f"- {label} -- {descriptions[label]}" for label in offered_options(item_id)
+        ]
+        assert _option_lines(body) == expected_lines, item_id
+
+    record_text = _read_record()
+    for item_id in ids:
+        recorded_question = _record_asked_question(record_text, item_id)
+        if recorded_question is not None:
+            assert recorded_question == question_text(
+                item_id, certification, measurement, threat_rows
+            )
+
+
+def test_the_profile_and_class_sections_list_every_excluded_control() -> None:
+    packet_text = _read_packet()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    profile = gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
+    golden = _golden_package()
+
+    repo_platform_excluded = _excluded_control_ids(profile, classes=_REACHABLE_CLASSES)
+    assert set(repo_platform_excluded) == set(_FOUR_SEAM_CONTROL_IDS)
+    repo_only_excluded = _excluded_control_ids(
+        profile, classes=frozenset({"EMS_REPOSITORY_EVIDENCE"})
+    )
+    for control_id in {*repo_platform_excluded, *repo_only_excluded}:
+        assert control_id in packet_text, control_id
+
+    assert str(golden["per_state_counts"]["UNSUPPORTED"]) in packet_text
+    assert "UNSUPPORTED" in packet_text
+
+
+def test_every_class_placement_cites_its_evidence() -> None:
+    packet_text = _read_packet()
+    assert "src/hayes_verify/demo1a_repository_evidence_provider.py" in packet_text
+    assert "src/hayes_verify/demo1a_platform_evidence_provider.py" in packet_text
+    assert "no acquisition seam" in packet_text
+    assert "ACQUIRE-01" in packet_text
+    assert "not verified" in packet_text
+
+
+def test_the_packet_names_no_candidate_target() -> None:
+    """The forbidden names are built from fragments below, so this test file is not itself a match
+    surface for any of them."""
+    packet_text = _read_packet().lower()
+    fragments = (
+        ("diagram", "telerik", "blazor"),
+        ("tele", "rik"),
+        ("pb", "connect"),
+        ("home", "town"),
+        ("blu", "to"),
+    )
+    for parts in fragments:
+        forbidden = "".join(parts)
+        assert forbidden not in packet_text, forbidden
+
+
+def test_the_drafts_are_labelled_agent_drafts_and_bind_placeholders() -> None:
+    packet_text = _read_packet()
+    sections = _packet_sections(packet_text)
+    placeholders = (
+        "<TARGET as ruled>",
+        "<SHA as ruled>",
+        "<OWNER as ruled>",
+        "<PROFILE as ruled>",
+        "<CLASSES as ruled>",
+    )
+    for item_id in ("AUTHZ", "SCOPE"):
+        body = sections[item_id]
+        assert "AGENT DRAFT -- NOT ADOPTED" in body, item_id
+        for placeholder in placeholders:
+            assert placeholder in body, (item_id, placeholder)
+    assert "CLAUDE.md is not edited in v4.0" in sections["SCOPE"]
+
+
+def test_every_phase_twenty_three_item_is_marked_not_a_demo1b_precondition() -> None:
+    certification = _certification()
+    measurement = _measurement()
+    threat_rows = phase_twenty_seven_threat_rows()
+    packet_text = _read_packet()
+    sections = _packet_sections(packet_text)
+    for item_id in NOT_A_DEMO1B_PRECONDITION_ITEMS:
+        question = question_text(item_id, certification, measurement, threat_rows)
+        assert "Not a DEMO-1B precondition." in question, item_id
+        assert "Not a DEMO-1B precondition." in sections[item_id], item_id
+
+
+def test_the_high_risk_list_is_derived_from_the_phase_twenty_seven_threat_registers() -> None:
+    threat_rows = phase_twenty_seven_threat_rows()
+    assert len(threat_rows) >= 40, len(threat_rows)
+    accepted_high = [
+        row
+        for row in threat_rows
+        if row["disposition"] == "accept" and row["severity"] in ("high", "critical")
+    ]
+    packet_text = _read_packet()
+    sections = _packet_sections(packet_text)
+    if accepted_high:
+        for row in accepted_high:
+            assert row["threat_id"] in sections["P23-7"], row["threat_id"]
+    else:
+        assert "list is empty" in sections["P23-7"]
+
+
+def test_the_cert_section_quotes_the_certifying_summary_line_verbatim() -> None:
+    measurement = _measurement()
+    packet_text = _read_packet()
+    assert measurement["full_suite"]["summary_line"] in packet_text
+    v3_0_bar = measurement["v3_0_bar"]
+    for key in ("passed_not_smaller", "failures_only_the_two_d2_residuals"):
+        token = "true" if v3_0_bar[key] else "false"
+        assert token in packet_text
+    assert "green" not in packet_text.lower()
+
+
+def test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
+    """In memory. Nothing here reads or writes the committed packet."""
+    certification = _certification()
+    measurement = _measurement()
+    threat_rows = phase_twenty_seven_threat_rows()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    profile = gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
+    golden = _golden_package()
+    args = (certification, measurement, profile, golden, threat_rows)
+
+    honest = _synthetic_packet_text(*args)
+    assert _packet_fidelity_problems(honest, *args) == []
+
+    repo_platform_excluded = _excluded_control_ids(profile, classes=_REACHABLE_CLASSES)
+    dropped_control = honest.replace(repo_platform_excluded[0], "zzz-dropped-zzz")
+    dropped_control_problems = _packet_fidelity_problems(dropped_control, *args)
+    assert any(repo_platform_excluded[0] in problem for problem in dropped_control_problems)
+
+    altered_label = honest.replace("Carry open as disclosed", "Carry open, disclosed", 1)
+    assert altered_label != honest
+    assert _packet_fidelity_problems(altered_label, *args) != []
+
+    ids = all_item_ids(certification)
+    victim = next(item_id for item_id in ids if len(offered_options(item_id)) >= 2)
+    descriptions = option_descriptions(victim, profile=profile, golden=golden)
+    label_a, label_b = offered_options(victim)[0], offered_options(victim)[1]
+    line_a = f"- {label_a} -- {descriptions[label_a]}"
+    line_b = f"- {label_b} -- {descriptions[label_b]}"
+    reordered = honest.replace(f"{line_a}\n{line_b}", f"{line_b}\n{line_a}", 1)
+    assert reordered != honest
+    assert _packet_fidelity_problems(reordered, *args) != []
+
+    # The **last** occurrence of the phrase is the one in the final material section
+    # (`## P23-7`) -- the compact 'Questions as they will be asked' entries, which also carry the
+    # phrase as part of their question text, all precede every material section in document order.
+    marker = "Not a DEMO-1B precondition."
+    last_index = honest.rindex(marker)
+    dropped_precondition = honest[:last_index] + honest[last_index + len(marker) :]
+    assert dropped_precondition != honest
+    assert any(
+        "Not a DEMO-1B precondition" in problem
+        for problem in _packet_fidelity_problems(dropped_precondition, *args)
+    )
+
+
+def test_the_questions_section_carries_no_recommendation_and_no_percent_sign() -> None:
+    packet_text = _read_packet()
+    questions_block = _questions_block(packet_text)
+    assert not re.search(r"(?i)recommend", questions_block)
+    assert "%" not in packet_text

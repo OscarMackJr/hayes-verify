@@ -1628,3 +1628,71 @@ The 26-13 Task 1 section above says "nine new test functions (eleven cases)". Th
 cases in all. The case count and the quoted failure list in that section are correct. The 26-13
 executor found the error, and it is corrected here by appending, because this ledger is append-only
 and its earlier bytes are never edited.
+
+## 26-14 Task 1 -- R26-05 linked run-output root, RED
+
+Plan 26-14 implements R26-05, the developer's ruling recorded in `26-CLOSE-RULINGS.md` (selected
+verbatim: "Gap-close it (Recommended)"). This section cites it by id and does not restate it.
+
+Baselines, measured at `80f68123da` before the first edit:
+
+- porcelain: `git status --porcelain | wc -l` read 265;
+- `evidence/` did not exist in the repository root (`exists` and `lexists` both False);
+- the line-length gate failed on exactly two ids,
+  `test_no_tracked_python_file_carries_an_over_length_line` and
+  `test_the_gate_surface_and_the_ruff_config_reach_agree` (2 failed, 6 passed), neither naming a
+  file this plan edits;
+- this ledger was 101912 bytes with 0 CR, and its first 39569 bytes hashed to the pinned
+  `97505d59…`;
+- the ancestor chain `C:\temp\standars\hayes-verify`, `C:\temp\standars`, `C:\temp`, `C:\`: each
+  not a link, not a junction, reparse tag `0x0`, and resolving to itself -- the planner's
+  measurement, reproduced.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    2 failed, 6 passed in 3.51s
+
+Tests written in `tests/test_demo1a_run_entrypoint.py`: the helpers `_make_symlink`, `_make_link`,
+`_remove_link`, `_written_under` and `_assert_linked_root_refused`, and seven new test functions
+(twelve cases). Every link is created under `tmp_path`, points at `tmp_path / "outside"`, and is
+removed in a `finally` block. Collected went from 49 to 61.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rfE --tb=short -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py
+
+    10 failed, 50 passed, 1 skipped in 210.30s (0:03:30)
+
+The ten failures, one assertion each. Every path quoted is under that test's own `tmp_path`, in
+the in-repository test base `.pytest-temp/`:
+
+- `test_a_linked_run_output_root_is_refused[junction-default]`: `assert 0 == 8`; the package
+  landed at `outside/RUN-20260923T000000Z-4d9de8e9/package.json`
+- `test_a_linked_run_output_root_is_refused[junction-explicit]`: `assert 0 == 8`; the package
+  landed at `outside/r/package.json`
+- `test_a_linked_run_output_root_is_refused[symlink-default]`: `assert 0 == 8`; the package landed
+  at `outside/RUN-20260923T000000Z-a0be95a8/package.json`
+- `test_a_linked_run_output_root_is_refused[symlink-explicit]`: `assert 0 == 8`; the package
+  landed at `outside/r/package.json`
+- `test_a_run_output_root_under_a_linked_ancestor_is_refused[junction]`: `assert 0 == 8`; the
+  first seal created `runs` through the link, and the package landed at
+  `outside/runs/RUN-20260923T000000Z-4d1d26a8/package.json`
+- `test_a_run_output_root_under_a_linked_ancestor_is_refused[symlink]`: `assert 0 == 8`; the
+  package landed at `outside/runs/RUN-20260923T000000Z-50d08079/package.json`
+- `test_a_stage_refused_run_under_a_linked_run_output_root_keeps_the_stage_exit_code`: the exit
+  code was already 6; `assert result["sealed"] is False` failed as `assert True is False`, with
+  the refused run's package at `outside/RUN-20260923T000000Z-59911198/package.json`
+- `test_main_under_a_linked_run_output_root_refuses_and_prints_nothing`: `assert 0 == 8`; the
+  package landed at `outside/RUN-20260925T120857Z-8d2232be/package.json` (`main` reads the real
+  clock)
+- `test_replay_under_a_linked_run_output_root_is_refused`: `assert 0 == 8`; the replay sealed at
+  `outside/RUN-20260923T000010Z-2246cbba/package.json`
+- `test_the_output_root_link_check_refuses_without_writing`: `AttributeError: module
+  'hayes_verify.demo1a_run_entrypoint' has no attribute '_require_unlinked_output_root'`; nothing
+  was written
+
+Both cases of the positive control `test_a_plain_run_output_root_still_seals` (`existing`,
+`absent`) pass today, as planned: they guard against a blanket ban, and there is no refusal yet.
+Every pre-existing test passes, including the real-process test and its cleanup.
+
+After the run: `evidence/` still does not exist, and the porcelain count reads 266 -- the 265
+baseline plus the edited test file, listed as a modified tracked path. It returns to 265 once the
+Task 1 commit lands (this ledger is also a tracked path, and is committed with it).

@@ -1564,3 +1564,250 @@ def test_two_same_second_default_runs_collide_and_the_second_is_refused(
     assert second["package"]["run_manifest"]["run_id"] == run_id
     assert first_bytes == contracts.canonical_json_bytes(first["package"])
     assert sealed.read_bytes() == first_bytes
+
+
+# ---------------------------------------------------------------------------------------------
+# R26-05 (developer ruling, 26-CLOSE-RULINGS.md; plan 26-14): a linked run-output root
+# ---------------------------------------------------------------------------------------------
+#
+# Every link below is created under `tmp_path`, points at `tmp_path / "outside"`, and is removed
+# in a `finally` block: `os.rmdir` for a junction, `os.unlink` for a symlink. The autouse
+# `_redirect_run_output_root` keeps the real `evidence/` out of reach; no test here names it.
+
+_LINK_KINDS: Final[tuple[str, ...]] = ("junction", "symlink")
+
+
+def _make_symlink(target: Path, link: Path) -> None:
+    """`os.symlink(target, link, target_is_directory=True)`, failing loudly on `OSError` -- the
+    shape of `tests/test_demo1a_assessment_package_writer.py::_make_symlink`, copied rather than
+    imported. A skipped symlink leg would be a vacuous control, so it is never skipped."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+    except OSError as exc:
+        pytest.fail(f"could not create a symlink {link} -> {target}: {exc!r}")
+
+
+def _make_link(kind: str, target: Path, link: Path) -> None:
+    if kind == "junction":
+        _make_junction(target, link)
+    else:
+        _make_symlink(target, link)
+
+
+def _remove_link(kind: str, link: Path) -> None:
+    """Remove only the link itself, never what it points at: `os.rmdir` for a junction,
+    `os.unlink` for a symlink."""
+    if not os.path.lexists(link):
+        return
+    if kind == "junction":
+        os.rmdir(link)
+    else:
+        os.unlink(link)
+
+
+def _written_under(outside: Path) -> list[Path]:
+    return sorted(outside.rglob("*"))
+
+
+def _assert_linked_root_refused(result: dict, outside: Path) -> None:
+    written = _written_under(outside)
+    assert result["exit_code"] == entrypoint.EXIT_SEAL_REFUSED, (result["seal"], written)
+    assert result["sealed"] is False, (result["seal"], written)
+    assert result["seal"].get("refusal") == writer.PATH_OUTSIDE_ROOT, result["seal"]
+    assert result["stage_refusal"] is None, result["stage_refusal"]
+    assert written == [], written
+
+
+@pytest.mark.parametrize("mode", ["default", "explicit"])
+@pytest.mark.parametrize("kind", _LINK_KINDS)
+def test_a_linked_run_output_root_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, mode: str
+) -> None:
+    """R26-05 (T-26-139): a run-output root that is itself a junction or a symlink to an outside
+    folder is refused `PATH_OUTSIDE_ROOT` with `EXIT_SEAL_REFUSED`, for the default per-run
+    directory and for an explicit run root under it, and nothing lands outside."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    runs = tmp_path / "runs"
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    _make_link(kind, outside, runs)
+    try:
+        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
+        clock = FixedInstantClock(_FIXED_INSTANT)
+        if mode == "default":
+            result = _drive_fixture_set_by_default(fixture_set, clock=clock)
+        else:
+            result = _drive_fixture_set(fixture_set, clock=clock, run_root=runs / "r")
+
+        _assert_linked_root_refused(result, outside)
+    finally:
+        _remove_link(kind, runs)
+
+
+@pytest.mark.parametrize("kind", _LINK_KINDS)
+def test_a_run_output_root_under_a_linked_ancestor_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """R26-05 (T-26-140): a run-output root whose ancestor is a link is refused, including when
+    the root itself does not exist yet and the first seal would create it through the link."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    ancestor = tmp_path / "anc"
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+    _make_link(kind, outside, ancestor)
+    try:
+        runs = ancestor / "runs"
+        assert not os.path.lexists(runs), runs
+        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
+
+        result = _drive_fixture_set_by_default(
+            fixture_set, clock=FixedInstantClock(_FIXED_INSTANT)
+        )
+
+        _assert_linked_root_refused(result, outside)
+    finally:
+        _remove_link(kind, ancestor)
+
+
+def test_a_stage_refused_run_under_a_linked_run_output_root_keeps_the_stage_exit_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R26-05 with WR-05's rule (T-26-141): a target-refused run under a linked run-output root
+    keeps the stage's exit code; the linked-root seal refusal is reported beside it, and nothing
+    lands outside."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    runs = tmp_path / "runs"
+    fixture_root = tmp_path / "fixtures"
+    fixture_root.mkdir()
+    registration, shas = _registration_for(fixture_root, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(_UNREGISTERED_REPOSITORY_NAME, shas[-1])
+    seams = _fixture_seams(fixture_root, contract=contract, registry=registry)
+    _make_junction(outside, runs)
+    try:
+        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
+
+        result = entrypoint.run_assessment(
+            target_contract=contract,
+            profile=_approved_profile(),
+            registry=registry,
+            clock=FixedInstantClock(_FIXED_INSTANT),
+            ems_repository_root=EMS_ROOT,
+            **seams,
+        )
+
+        written = _written_under(outside)
+        assert result["exit_code"] == entrypoint.EXIT_TARGET_REFUSED, result["exit_code"]
+        assert result["sealed"] is False, (result["seal"], written)
+        assert result["seal"].get("refusal") == writer.PATH_OUTSIDE_ROOT, result["seal"]
+        assert written == [], written
+    finally:
+        os.rmdir(runs)
+
+
+def test_main_under_a_linked_run_output_root_refuses_and_prints_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    """R26-05 (T-26-142): the module-execution surface under a linked run-output root exits 8,
+    prints nothing to stdout, and writes one `sealed: false` marker naming `PATH_OUTSIDE_ROOT` to
+    stderr (plan 26-10's contract, unchanged)."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    runs = tmp_path / "runs"
+    inputs = tmp_path / "main-inputs"
+    inputs.mkdir()
+    paths = _write_main_inputs(inputs, repository_name=FIXTURE_REPOSITORY_NAME)
+    del paths["--run-root"]
+    _make_junction(outside, runs)
+    try:
+        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
+        capsysbinary.readouterr()
+
+        exit_code = entrypoint.main(_argv_of(paths))
+
+        captured = capsysbinary.readouterr()
+        written = _written_under(outside)
+        assert exit_code == entrypoint.EXIT_SEAL_REFUSED, (exit_code, written)
+        assert captured.out == b"", captured.out[:200]
+        lines = captured.err.decode("utf-8").splitlines()
+        assert len(lines) == 1, lines
+        marker = json.loads(lines[0])
+        assert marker["sealed"] is False, marker
+        assert marker["seal_refusal"] == "PATH_OUTSIDE_ROOT", marker
+        assert written == [], written
+    finally:
+        os.rmdir(runs)
+
+
+def test_replay_under_a_linked_run_output_root_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R26-05 (T-26-143): replay seals through the same `_run_pipeline`, so a replay under a
+    linked run-output root is refused alike, and nothing lands outside."""
+    plain_runs = tmp_path / "plain-runs"
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", plain_runs)
+    sealed, registry, seams = _seal_and_seams(
+        tmp_path / "fixtures", run_root=plain_runs / "r", instant=_FIXED_INSTANT
+    )
+    assert (plain_runs / "r" / "package.json").is_file()
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    linked_runs = tmp_path / "linked-runs"
+    _make_junction(outside, linked_runs)
+    try:
+        monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", linked_runs)
+
+        result = entrypoint.replay_sealed_package(
+            sealed,
+            clock=FixedInstantClock("2026-09-23T00:00:10Z"),
+            registry=registry,
+            ems_repository_root=EMS_ROOT,
+            **seams,
+        )
+
+        _assert_linked_root_refused(result, outside)
+    finally:
+        os.rmdir(linked_runs)
+
+
+def test_the_output_root_link_check_refuses_without_writing(tmp_path: Path) -> None:
+    """R26-05 (T-26-144's positive leg, T-26-139's negative leg): the pure check refuses a linked
+    root with `PATH_OUTSIDE_ROOT`, and accepts a root whose missing components are skipped and
+    whose existing ancestors are real. No seal is attempted and nothing is written."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    runs = tmp_path / "runs"
+    _make_junction(outside, runs)
+    try:
+        with pytest.raises(writer.PackageSealRefusedError) as excinfo:
+            entrypoint._require_unlinked_output_root(runs)
+        assert excinfo.value.code == writer.PATH_OUTSIDE_ROOT
+        assert _written_under(outside) == []
+    finally:
+        os.rmdir(runs)
+
+    absent = tmp_path / "plain" / "absent"
+    assert entrypoint._require_unlinked_output_root(absent) is None
+    assert not (tmp_path / "plain").exists()
+
+
+@pytest.mark.parametrize("state", ["existing", "absent"])
+def test_a_plain_run_output_root_still_seals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    """R26-05's positive control (T-26-144): a plain, real run-output root still seals, whether it
+    exists beforehand or is created by the first seal, so the refusal is not a blanket ban."""
+    runs = tmp_path / "runs"
+    if state == "existing":
+        runs.mkdir()
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", runs)
+    fixture_set = _fixture_set(tmp_path / "fixtures")
+
+    result = _drive_fixture_set_by_default(fixture_set, clock=FixedInstantClock(_FIXED_INSTANT))
+
+    assert result["exit_code"] == entrypoint.EXIT_OK, result["seal"]
+    run_id = result["package"]["run_manifest"]["run_id"]
+    sealed = runs / run_id / "package.json"
+    assert sealed.read_bytes() == contracts.canonical_json_bytes(result["package"])

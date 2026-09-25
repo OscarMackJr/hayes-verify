@@ -971,3 +971,85 @@ file, `tests/test_demo1a_certification_replay.py`; the ledger's own edit not yet
 ### Dispositions
 
 No new `DISPOSITION` line: this task builds the replay proof's driver, not a gap-closure fix.
+
+## 27-05 Task 1 -- certification checks, RED
+
+**Dated:** 2026-09-25 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git rev-parse HEAD` -> `067d866e9a59858b31d677dda1fe6ac684407581` (this plan's dispatch commit,
+  27-04's own plan-metadata commit).
+- `git status --porcelain | wc -l` -> `265`.
+- `git config --get core.autocrlf` -> `false` (unchanged from every prior plan's baseline).
+- No `.venv` interpreter process running (`ps -W`, no `venv` entry present). `evidence/` absent.
+
+### The written file (implements D27-14, D27-16 and D27-10)
+
+`tests/test_demo1a_certification.py` was written per `27-05-PLAN.md`'s Task 1 `<behavior>` in
+full: the module constants (`CERTIFICATION_JSON_PATH`, `CERTIFICATION_MD_PATH`, `LEDGER_PATH`,
+`PHASE_TWENTY_SIX_CLOSE_RUN_FAILED_NODE_IDS`, `EXPECTED_GROUP_PATHS`, `DISPOSITIONS`,
+`REQUIRED_LIMITATION_IDS`, `CERTIFYING_REPLAY_COMMAND`), the four named pure helpers
+(`render_certification_markdown`, `_digest_problems`, `_ledger_dispositions`, `_git_blob`), and
+the twelve tests, each loading the record fresh with `json.loads(path.read_bytes().decode(...))`
+inside its own body -- never a fixture.
+
+`EXPECTED_GROUP_PATHS`'s six groups were built by direct measurement against the tree at this
+baseline commit: `git ls-files 'schemas/demo1a_*.schema.json'` (six files) plus
+`src/hayes_verify/demo1a_contracts.py` for `contracts`; a single literal for `approved_profile`;
+`git ls-files tests/fixtures/demo1a` minus any `/golden/` row (six files) for `fixture_scenarios`;
+`git ls-files tests/fixtures/demo1a/golden` (four files, including the pre-existing
+`phase21-sweep-coverage` golden) for `golden_packages`; and the two curated, literal,
+cross-directory lists design decision 2 names for `replay_proof` (three files) and
+`debt_register_sources` (four files: both `deferred-items.md` files, `26-CLOSE-RULINGS.md`, and
+`docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json`). Total declared paths: 7 + 1 + 6 + 4 + 3 +
+4 = 25, of which 18 are `.json` paths (every one parses to an object, confirmed by direct
+`./.venv/Scripts/python.exe -c` reads before writing the literal) and so carry a
+`canonical_json_sha256`; the remaining 7 (`.py`/`.md`) do not.
+
+`PHASE_TWENTY_SIX_CLOSE_RUN_FAILED_NODE_IDS` is transcribed verbatim from
+`27-05-PLAN.md`'s own `<measured_ground_truth>` (the same eight ids 27-01/27-02/27-03's own
+`DISPOSITION` lines already cover). `DISPOSITIONS` is design decision 3's six-token closed
+vocabulary. `_DEBT_ITEM_FAILURE_IDS` and `_DEBT_ITEM_DISPOSITIONS_WITHOUT_FAILURES` encode design
+decision 3's per-DI rule as literal module constants the tests apply, rather than accept from the
+record.
+
+All three of this plan's new tracked paths
+(`tests/test_demo1a_certification.py`, `docs/demo1a/DEMO_1A_CERTIFICATION.json`,
+`docs/demo1a/DEMO_1A_CERTIFICATION.md`) were already added to
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` by 27-03 Task 1 (confirmed by reading the
+current 34-member set directly) -- no further governance-pin widening is needed by this plan.
+
+### RED run
+
+Command (bound form, H1):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py
+
+Runner summary line (verbatim):
+
+    10 failed, 2 passed in 0.49s
+
+Passing tests, verbatim (both pure, no file read):
+`test_the_digest_check_fires_on_a_drifted_or_dropped_entry` and
+`test_the_markdown_check_fires_on_an_edited_view`. Every other test fails on
+`FileNotFoundError: [Errno 2] No such file or directory:
+'.../docs/demo1a/DEMO_1A_CERTIFICATION.json'`, raised from `_load()` -- the record does not exist
+yet. This matches the plan's acceptance criterion exactly: "RED reads `10 failed, 2 passed`. Tests
+4 and 11 pass, and every other test fails because the record is absent." No third, unexpected
+failure appeared.
+
+### Ruff
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification.py` printed
+`All checks passed!` (after reflowing eight `ISC004` implicit-string-concatenation findings inside
+`PHASE_TWENTY_SIX_CLOSE_RUN_FAILED_NODE_IDS`'s literal into parenthesised single strings, and
+wrapping six `E501` over-100-column lines).
+
+### Byte-form check
+
+`open('tests/test_demo1a_certification.py','rb').read().count(b'\r') == 0` (H12).
+
+### Dispositions
+
+No new `DISPOSITION` line: this task writes failing tests only, no gap-closure fix.

@@ -101,6 +101,7 @@ from test_demo0_phase_governance import (
 from test_demo1a_run_entrypoint import PHASE_TWENTY_SIX_PIN_REVISION
 from test_demo1a_target_allowlist_pins import _REVISION_RE, _git_diff_quiet
 
+from hayes_verify import demo1a_run_entrypoint as entrypoint
 from hayes_verify.aa4_git_object_provider import ALLOWED_GIT_ENV_NAMES, GIT_CONFIG_OVERRIDES
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -719,6 +720,16 @@ def test_the_ignored_run_root_is_off_the_sweep_surface() -> None:
     for directory in PHASE_TWENTY_SIX_FIXTURE_DIRECTORIES:
         for entry in _fixture_files(directory):
             assert entry in surface, entry
+
+
+def test_the_run_output_root_is_the_gitignored_run_root() -> None:
+    """R26-02 (developer ruling, plan 26-13; T-26-128, T-26-133, T-26-137): the shipped run-output
+    root every sealed package lands under is `evidence/demo1a_runs/`, and a per-run package path
+    under it is gitignored. This file has no autouse redirect, so it reads the shipped value -- the
+    two test files that redirect the root to `tmp_path` cannot mask a change to it here."""
+    assert entrypoint.RUN_OUTPUT_ROOT == REPO_ROOT / "evidence" / "demo1a_runs"
+    probe = "evidence/demo1a_runs/RUN-20260923T000000Z-0a1b2c3d/package.json"
+    assert _git_check_ignore(probe) == 0, probe
 
 
 # ---------------------------------------------------------------------------------------------

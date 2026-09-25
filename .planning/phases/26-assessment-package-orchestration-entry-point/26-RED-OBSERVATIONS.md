@@ -1501,3 +1501,71 @@ file.
     594 passed, 1 skipped in 1252.44s (0:20:52)
 
 None of those ten files differs from the plan's starting commit.
+
+## 26-13 Task 1 -- R26-02 run-output root, RED
+
+Plan 26-13 implements R26-02, the developer's ruling recorded in `26-CLOSE-RULINGS.md` (selected
+verbatim: "Gap-close IN-05 (Recommended)"). This section cites it by id and does not restate it.
+
+Baselines, measured at `413b262e4a` before the first edit:
+
+- porcelain: `git status --porcelain | wc -l` read 265;
+- the line-length gate failed on exactly two ids,
+  `test_no_tracked_python_file_carries_an_over_length_line` and
+  `test_the_gate_surface_and_the_ruff_config_reach_agree` (2 failed, 6 passed), neither naming a
+  file this plan edits;
+- `grep -c "raising=False"` read 0 in `tests/test_demo1a_run_entrypoint.py` and 0 in
+  `tests/test_demo1a_golden_package_sweep_coverage.py`;
+- `evidence/` did not exist in the repository root.
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+
+    2 failed, 6 passed in 1.62s
+
+Tests written: an autouse `_redirect_run_output_root` in the entry-point file and in the golden
+file (with a temporary `raising=False`, because the attribute does not exist yet); nine new test
+functions (eleven cases) in the entry-point file; the rewritten real-process test under its
+existing name; and `test_the_run_output_root_is_the_gitignored_run_root` in the phase-26
+governance file.
+
+    ./.venv/Scripts/python.exe -m pytest -q -rfE --tb=short -p tests.aa4_suite_netblock tests/test_demo1a_run_entrypoint.py tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_phase26_governance.py
+
+    11 failed, 68 passed, 1 skipped in 166.79s (0:02:46)
+
+Collected 80: the entry-point file 49 (was 38), the golden file 13 (unchanged), the governance
+file 18 (was 17). Per file: entry point 10 failed, 38 passed, 1 skipped; golden 13 passed;
+governance 1 failed, 17 passed. The eleven failures, one assertion each:
+
+- `test_a_run_without_a_run_root_seals_under_the_run_output_root_by_run_id`:
+  `TypeError: run_assessment() missing 1 required keyword-only argument: 'run_root'`
+- `test_main_without_a_run_root_seals_under_the_run_output_root`:
+  `argparse.ArgumentError: the following arguments are required: --run-root`, then
+  `SystemExit: 2`
+- `test_a_run_root_outside_the_run_output_root_is_refused[sibling]`: `assert 0 == 8`, with the
+  seal `{'relative_path': 'package.json', 'written': True, ...}` -- sealed under `tmp_path` only
+- `test_a_run_root_outside_the_run_output_root_is_refused[traversal]`: `assert 0 == 8`, sealed
+- `test_a_run_root_outside_the_run_output_root_is_refused[tracked-shape]`: `assert 0 == 8`,
+  sealed under the tracked shape rebuilt beneath `tmp_path`
+- `test_the_run_root_check_refuses_a_tracked_repository_path_without_io`:
+  `AttributeError: module 'hayes_verify.demo1a_run_entrypoint' has no attribute
+  '_run_root_segments'`
+- `test_a_stage_refused_run_outside_the_run_output_root_keeps_the_stage_exit_code`: the exit code
+  was already 6; `assert result["sealed"] is False` failed as `assert True is False`
+- `test_a_link_under_the_run_output_root_that_escapes_it_is_refused`: `assert 0 == 8`, sealed
+  through the junction into `outside/r`, because the writer's root is the run root itself
+- `test_two_same_second_default_runs_collide_and_the_second_is_refused`:
+  `TypeError: run_assessment() missing 1 required keyword-only argument: 'run_root'`
+- `test_the_module_execution_surface_stdout_is_byte_identical_to_the_sealed_file`: `assert 2 == 0`,
+  the child's stderr reading `error: the following arguments are required: --run-root`; nothing
+  was written, and the `finally` found nothing new
+- `test_the_run_output_root_is_the_gitignored_run_root`:
+  `AttributeError: module 'hayes_verify.demo1a_run_entrypoint' has no attribute 'RUN_OUTPUT_ROOT'`
+
+Both cases of the positive control `test_a_run_root_inside_the_run_output_root_is_accepted`
+(`plain`, `upper-cased`) pass today, as planned: the refusal they guard against is a blanket ban,
+and there is no refusal yet. Every pre-existing test passes, apart from the rewritten real-process
+test; the autouse redirect is inert until Task 2.
+
+After the run: `evidence/` still does not exist, `tests/fixtures/must-not-exist-26-13` does not
+exist, and the porcelain count reads 268 -- the 265 baseline plus the three edited test files,
+listed as modified tracked paths. It returns to 265 once they are committed.

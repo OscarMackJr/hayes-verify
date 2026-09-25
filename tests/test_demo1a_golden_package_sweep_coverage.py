@@ -86,6 +86,16 @@ _OFFENDER_MESSAGE_PREFIX: Final[str] = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _redirect_run_output_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R26-02 (plan 26-13): every package the entry point seals lands under its run-output root,
+    so no test in this file may seal into the real tree through that seam. This redirects the
+    root to the test's own `tmp_path`, which every golden builder's run root already sits under.
+    The one real-process test that does write to the real, gitignored root lives in
+    `tests/test_demo1a_run_entrypoint.py` and cleans up after itself."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path, raising=False)
+
+
 def _planted_marker_json() -> bytes:
     """A token-shaped marker built from fragments at call time -- this file's own source never
     holds a contiguous, real-shaped token (D21-16's own prohibition, and the same discipline

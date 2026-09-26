@@ -1949,6 +1949,18 @@ def test_the_packet_presents_every_item_with_its_header_question_and_options_ver
                 item_id, certification, measurement, threat_rows
             )
 
+    assert (
+        _packet_fidelity_problems(
+            packet_text,
+            _gate_time_certification(),
+            _gate_time_measurement(),
+            profile,
+            golden,
+            threat_rows,
+        )
+        == []
+    )
+
 
 def test_the_profile_and_class_sections_list_every_excluded_control() -> None:
     packet_text = _read_packet()
@@ -1966,6 +1978,16 @@ def test_the_profile_and_class_sections_list_every_excluded_control() -> None:
 
     assert str(golden["per_state_counts"]["UNSUPPORTED"]) in packet_text
     assert "UNSUPPORTED" in packet_text
+
+    certification = _gate_time_certification()
+    measurement = _gate_time_measurement()
+    threat_rows = phase_twenty_seven_threat_rows()
+    assert (
+        _packet_fidelity_problems(
+            packet_text, certification, measurement, profile, golden, threat_rows
+        )
+        == []
+    )
 
 
 def test_every_class_placement_cites_its_evidence() -> None:
@@ -2022,6 +2044,21 @@ def test_every_phase_twenty_three_item_is_marked_not_a_demo1b_precondition() -> 
         assert "Not a DEMO-1B precondition." in question, item_id
         assert "Not a DEMO-1B precondition." in sections[item_id], item_id
 
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    profile = gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
+    golden = _golden_package()
+    assert (
+        _packet_fidelity_problems(
+            packet_text,
+            _gate_time_certification(),
+            _gate_time_measurement(),
+            profile,
+            golden,
+            threat_rows,
+        )
+        == []
+    )
+
 
 def test_the_high_risk_list_is_derived_from_the_phase_twenty_seven_threat_registers() -> None:
     threat_rows = phase_twenty_seven_threat_rows()
@@ -2041,7 +2078,7 @@ def test_the_high_risk_list_is_derived_from_the_phase_twenty_seven_threat_regist
 
 
 def test_the_cert_section_quotes_the_certifying_summary_line_verbatim() -> None:
-    measurement = _measurement()
+    measurement = _gate_time_measurement()
     packet_text = _read_packet()
     assert measurement["full_suite"]["summary_line"] in packet_text
     v3_0_bar = measurement["v3_0_bar"]
@@ -2049,6 +2086,7 @@ def test_the_cert_section_quotes_the_certifying_summary_line_verbatim() -> None:
         token = "true" if v3_0_bar[key] else "false"
         assert token in packet_text
     assert "green" not in packet_text.lower()
+    assert _cert_bar_problems(packet_text, measurement) == []
 
 
 def test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
@@ -2151,24 +2189,168 @@ def _gate_time_measurement() -> dict:
     return json.loads(_git_show_text(RULING_RECORD_COMMIT, path))
 
 
+def _record_offered_options_line(text: str, item_id: str) -> str | None:
+    """Pure: `item_id`'s own 'Options offered, in order' line from record text `text`, or `None`
+    when the item's section is not found uniquely (mirrors `_record_asked_question`, reading
+    `_OPTIONS_OFFERED_RE` instead of `_QUESTION_AS_ASKED_RE`)."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    starts = [
+        index
+        for index, line in enumerate(lines)
+        if (match := _ITEM_HEADING_RE.match(line)) and match.group(1) == item_id
+    ]
+    if len(starts) != 1:
+        return None
+    start = starts[0]
+    end = next(
+        (index for index in range(start + 1, len(lines)) if lines[index].startswith("## ")),
+        len(lines),
+    )
+    section = lines[start:end]
+    return next(
+        (match.group(1) for line in section if (match := _OPTIONS_OFFERED_RE.match(line))), None
+    )
+
+
 def _unrecorded_ruling_problems(then_text: str, now_text: str) -> list[str]:
-    """RED stub (G8): models today's absence of this check -- always empty."""
-    return []
+    """Pure (CR-04; CLAUDE.md § "Never re-open a genuinely-performed checkpoint"): every item
+    `ruled_selection(then_text)` reads as ruled, and any difference at `now_text` in its
+    selection, its notes (`ruled_notes`), its whole `### Developer Ruling` body (so the
+    provenance line is covered), its `Question as asked` line or its `Options offered` line --
+    each reported, naming the item. Monotonic: an item unruled at `then_text` may later be ruled
+    without being reported here (design decision 1, 27-11-PLAN.md)."""
+    problems: list[str] = []
+    then_selection = ruled_selection(then_text)
+    then_notes = ruled_notes(then_text)
+    then_sections = _item_sections(then_text)
+    now_selection = ruled_selection(now_text)
+    now_notes = ruled_notes(now_text)
+    now_sections = _item_sections(now_text)
+    for item_id, selected in then_selection.items():
+        if selected is None:
+            continue
+        if now_selection.get(item_id) != selected:
+            problems.append(
+                f"{item_id}: selection changed since {RULING_RECORD_COMMIT} "
+                f"({selected!r} -> {now_selection.get(item_id)!r})"
+            )
+        if now_notes.get(item_id) != then_notes.get(item_id):
+            problems.append(f"{item_id}: notes changed since {RULING_RECORD_COMMIT}")
+        if now_sections.get(item_id) != then_sections.get(item_id):
+            problems.append(
+                f"{item_id}: Developer Ruling body changed since {RULING_RECORD_COMMIT}"
+            )
+        then_question = _record_asked_question(then_text, item_id)
+        now_question = _record_asked_question(now_text, item_id)
+        if now_question != then_question:
+            problems.append(f"{item_id}: Question as asked changed since {RULING_RECORD_COMMIT}")
+        then_options = _record_offered_options_line(then_text, item_id)
+        now_options = _record_offered_options_line(now_text, item_id)
+        if now_options != then_options:
+            problems.append(f"{item_id}: Options offered changed since {RULING_RECORD_COMMIT}")
+    return problems
 
 
 def _offered_and_selected_problems(text: str, certification: dict) -> list[str]:
-    """RED stub (G8): models today's absence of this check -- always empty."""
-    return []
+    """Pure (CR-05): for each item of `all_item_ids(certification)` whose 'Options offered, in
+    order' line in `text` is not `NOT YET ASKED`, the line must equal each of
+    `offered_options(item_id)`'s labels, backtick-quoted and joined by "; "; for each item
+    `ruled_selection` reads as ruled, the selection must be an offered label or `Other`. Each
+    problem names its item."""
+    problems: list[str] = []
+    selections = ruled_selection(text)
+    for item_id in all_item_ids(certification):
+        options_line = _record_offered_options_line(text, item_id)
+        if options_line is not None and options_line != "NOT YET ASKED":
+            expected = "; ".join(f"`{label}`" for label in offered_options(item_id))
+            if options_line != expected:
+                problems.append(
+                    f"{item_id}: Options offered line {options_line!r} != {expected!r}"
+                )
+        selected = selections.get(item_id)
+        if selected is not None and selected not in (*offered_options(item_id), "Other"):
+            problems.append(f"{item_id}: selected {selected!r} is not an offered label or Other")
+    return problems
+
+
+_DERIVATION_ROW_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\| (\S+) \| (.+?) \| (.+) \|$", re.MULTILINE
+)
 
 
 def _derivation_table_problems(text: str, certification: dict) -> list[str]:
-    """RED stub (G8): models today's absence of this check -- always empty."""
-    return []
+    """Pure (CR-05): the '## Disposition derivation (orchestrator, mechanical)' table's rows,
+    parsed with `_DERIVATION_ROW_RE` (the header row's id `Item` is skipped by name; the
+    separator row's dashes never match the pattern's required space after each pipe), must
+    equal, over exactly `all_item_ids(certification)`: the row ids in order,
+    `ruled_selection(text)`'s selections and `derive_dispositions(text, certification)`'s
+    dispositions (design decision 2, 27-11-PLAN.md)."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    heading = "## Disposition derivation (orchestrator, mechanical)"
+    start = next((index for index, line in enumerate(lines) if line.strip() == heading), None)
+    if start is None:
+        return ["Disposition derivation section missing"]
+    body, _end = _section_body(lines, start, 2)
+
+    rows = [
+        (match.group(1), match.group(2), match.group(3))
+        for match in _DERIVATION_ROW_RE.finditer(body)
+        if match.group(1) != "Item"
+    ]
+
+    problems: list[str] = []
+    expected_ids = list(all_item_ids(certification))
+    row_ids = [row[0] for row in rows]
+    if row_ids != expected_ids:
+        problems.append(f"derivation table ids {row_ids} != {expected_ids}")
+
+    row_selected = {row[0]: row[1] for row in rows}
+    expected_selected = ruled_selection(text)
+    row_disposition = {row[0]: row[2] for row in rows}
+    expected_disposition = derive_dispositions(text, certification)
+
+    for item_id in expected_ids:
+        if item_id not in row_selected:
+            continue
+        if row_selected[item_id] != expected_selected.get(item_id):
+            problems.append(
+                f"{item_id}: derivation table selection {row_selected[item_id]!r} != "
+                f"ruled_selection {expected_selected.get(item_id)!r}"
+            )
+        if row_disposition[item_id] != expected_disposition.get(item_id):
+            problems.append(
+                f"{item_id}: derivation table disposition {row_disposition[item_id]!r} != "
+                f"derive_dispositions {expected_disposition.get(item_id)!r}"
+            )
+    return problems
 
 
 def _cert_bar_problems(packet_text: str, measurement: dict) -> list[str]:
-    """RED stub (G8): models today's absence of this check -- always empty."""
-    return []
+    """Pure (WR-05): the v3.0-comparison line, built exactly as the 27-08 builder builds it from
+    `measurement`'s own `v3_0_bar`, must occur as a whole line inside the packet's CERT material
+    section, and `measurement["full_suite"]["summary_line"]` must occur in that same section.
+    Binds the exact rendered booleans and residual list, never a bare `true`/`false` token
+    anywhere in the packet."""
+    problems: list[str] = []
+    sections = _packet_sections(packet_text)
+    cert_section = sections.get("CERT", "")
+    v3_0_bar = measurement.get("v3_0_bar", {})
+    outside = v3_0_bar.get("failures_outside_the_d2_residuals", [])
+    outside_text = ", ".join(outside) if outside else "none"
+    expected_line = (
+        f"**The v3.0 comparison, as computed:** v3.0 passed {v3_0_bar.get('v3_0_passed')}; "
+        "passed_not_smaller is "
+        f"{'true' if v3_0_bar.get('passed_not_smaller') else 'false'}; "
+        "failures_only_the_two_d2_residuals is "
+        f"{'true' if v3_0_bar.get('failures_only_the_two_d2_residuals') else 'false'}; "
+        f"failures outside the two D2 residuals: {outside_text}."
+    )
+    if expected_line not in cert_section.split("\n"):
+        problems.append(f"CERT: v3.0 comparison line missing or altered: {expected_line!r}")
+    summary_line = measurement.get("full_suite", {}).get("summary_line", "")
+    if summary_line and summary_line not in cert_section:
+        problems.append(f"CERT: summary line {summary_line!r} not found")
+    return problems
 
 
 def test_no_recorded_ruling_has_been_unrecorded_or_altered_since_the_ruling_commit() -> None:

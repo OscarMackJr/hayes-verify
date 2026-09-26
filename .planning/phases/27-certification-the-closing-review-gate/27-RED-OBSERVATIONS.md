@@ -2386,3 +2386,107 @@ echo "EXIT=$?"` -> `EXIT=0`: neither frozen record was touched.
 --porcelain | wc -l` -> `267` (265 baseline + this task's own now-modified test file and this
 ledger; both land in this task's single commit, returning the count to 265 post-commit).
 `evidence/` confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).
+
+## 27-11 Task 2 -- GREEN: the ruling record is pinned to its own history, its options and its
+derivation; R27-03 (2) applied
+
+**Dated:** 2026-09-26 (UTC).
+
+### Deviation: `_derivation_table_problems`'s dict-equality messages did not name the tampered item
+
+The plan's design decision 2 specifies whole-dict comparisons (`{id: selected} == ruled_selection`,
+`{id: disposition} == derive_dispositions`). A first GREEN implementation reported a mismatch as one
+opaque `derivation table selections {...} != ruled_selection {...}` line covering every item, which
+`test_the_offered_selected_and_table_checks_fire_on_a_tampered_record`'s `selection_only` leg failed
+to find a `CERT`-prefixed problem in (the row-id check alone is unaffected by a same-position
+same-length dict; only the per-key comparison needed narrowing). Measured directly: the mismatch was
+present (`_derivation_table_problems` was non-empty) but not `CERT`-named, so
+`any(problem.startswith("CERT") ...)` read `False`.
+
+Resolved (Rule 1, auto-fixed bug -- directly caused by this task's own new function, in scope): the
+per-key comparisons are now looped per `item_id`, each mismatch reported as
+`"{item_id}: derivation table selection ... != ruled_selection ..."` or the disposition equivalent,
+preserving the same overall equality semantics (still checked over exactly `all_item_ids`, still
+skips an item absent from the table -- covered separately by the `derivation table ids` mismatch).
+
+### GREEN run
+
+Command (bound form, H1; ran in the background, H4):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase27_governance.py tests/test_lint_line_length_regression.py
+
+Runner summary line (verbatim):
+
+    67 passed in 21.75s
+
+Solo run of the gate-record file (bound form, H1; ran in the background, H4):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Summary line (verbatim): `43 passed in 5.42s`.
+
+### Numstat and the one removed line (R27-03 (2))
+
+`git diff --numstat 21935cd43b0b47a122587deafdf880acffb54222 -- tests/test_demo1a_certification_
+gate_record.py` (27-11 BASE against the working tree, pre-commit) -> `477   1
+tests/test_demo1a_certification_gate_record.py` -- exactly `1` deleted.
+
+`git diff -U0 21935cd43b0b47a122587deafdf880acffb54222 -- tests/test_demo1a_certification_gate_
+record.py`'s only `-` line: `-    measurement = _measurement()`.
+
+**R27-03 (2), developer ruling, e5295bebda, "Allow both, scoped":**
+
+Before: `    measurement = _measurement()`
+After: `    measurement = _gate_time_measurement()`
+
+Design decision 3's accurate statement of the change's effect: at this plan's HEAD the two records
+(the live measurement and the measurement at `RULING_RECORD_COMMIT`) are byte-identical (the
+measurement last changed at 92176e20b2, before the ruling commit), so the test's outcome is the same
+today; from 27-16 on, the test no longer reads the live measurement at all, and the live
+measurement's summary line is not compared with the packet by this test. This is the one change
+R27-03 (2) allows -- nothing else in the file was relaxed.
+
+### Ruff
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py` ->
+`All checks passed!`. No line of the edited file exceeds 100 columns (checked by script, H5, G10).
+
+### Each 27-REVIEW.md repro now reported
+
+- **CR-04** (a genuine ruling un-recorded or altered, undetected since 3d976cda7d): now reported.
+  Repro3.py's exact unrecording of CERT, an altered OWNER note, an altered P23-5 provenance line and
+  an altered SHA selection each produce a problem naming the item.
+- **CR-05** (offered options, selected label and derivation table bound by no test): now reported.
+  Repro2.py's offered-line edit, selection edit and table-row edit -- alone and combined -- each
+  produce a `CERT`-named problem from `_offered_and_selected_problems` and/or
+  `_derivation_table_problems`; dropping the UNFIXED-DI-25-03b table row is reported as an id
+  mismatch.
+- **WR-05** (the v3.0-bar pin satisfied by any bare `true`/`false`): now reported. Altering the
+  `passed_not_smaller` token, or removing the comparison line outright, is reported by
+  `_cert_bar_problems`, while unrelated `true` tokens elsewhere in the packet remain untouched and
+  do not satisfy the check.
+- **WR-06** (the packet-fidelity helper never applied to the committed packet): now reported.
+  `_packet_fidelity_problems` is applied to the committed packet directly
+  (`test_the_committed_packet_passes_the_fidelity_helper`) and inserted into the three pre-existing
+  "inline copy" tests
+  (`test_the_packet_presents_every_item_with_its_header_question_and_options_verbatim`,
+  `test_the_profile_and_class_sections_list_every_excluded_control`,
+  `test_every_phase_twenty_three_item_is_marked_not_a_demo1b_precondition`). No failing-first
+  control exists for WR-06's own new assertion (the committed packet already passes it); its negative
+  control is the pre-existing `test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row`.
+
+### Carried
+
+IN-05 is not implemented: widening the notes grammar changes what an existing shape assertion
+accepts, and no ruling covers that change; disclosed and carried, per this plan's must_haves.
+
+### Post-task confirmation (pre-commit)
+
+`git diff --quiet 21935cd43b0b47a122587deafdf880acffb54222 HEAD -- .planning/phases/27-
+certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md .planning/phases/27-
+certification-the-closing-review-gate/27-REVIEW-PACKET.md; echo "EXIT=$?"` -> `EXIT=0`: neither
+frozen record was touched. `git diff --quiet 21935cd43b0b47a122587deafdf880acffb54222 HEAD --
+docs/demo1a; echo "EXIT=$?"` -> `EXIT=0`. `git status --porcelain | wc -l` -> `266` (265 baseline +
+this task's own now-modified test file; the ledger edit lands in the same commit, returning the
+count to 265 post-commit). `evidence/` confirmed absent. No `.venv` interpreter process running (G1
+probe -> `0`).

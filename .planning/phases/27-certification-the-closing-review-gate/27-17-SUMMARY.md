@@ -209,3 +209,14 @@ and `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` were read only, never writ
 - FOUND commit `2f37839bca` (Task 1, ledger only)
 - CONFIRMED: `git status --porcelain | wc -l` reads `265` (matches the pre-task baseline)
 - CONFIRMED: `grep -c "^## R27-02" 27-CLOSE-RULINGS.md` still reads `0` (unchanged by this task)
+
+## Task 2 -- Checkpoint Status (orchestrator, appended after the ruling commit)
+
+**Performed.** The extension question was asked by the orchestrator's own AskUserQuestion in the
+main session on 2026-09-26, exactly as the filled question file held it. The developer selected
+"Extends to re-certified". The answer is recorded verbatim as `## R27-02` in 27-CLOSE-RULINGS.md,
+committed alone at dda9140d23bed6aa94edcddf0b555729c5f09544 (20 inserted / 0 deleted;
+`git rev-list --count "$K..$T"` printed `0` immediately before it; the gate record is unchanged
+since e92a5c7ad6). Task 2 verify: `48 passed`. Orchestrator inference, labelled as such: the
+recorded CERT acceptance now covers the package certified at 11fbac04aa as a build record, and
+nothing else was ruled by this answer.

@@ -3587,3 +3587,109 @@ tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_c
 
 Summary line (verbatim): `122 passed in 78.85s (0:01:18)`. `EXIT=0`. `evidence/` absent.
 `evidence/` confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).
+
+## 27-17 Task 1 -- the extension question is ready and unasked
+
+**Dated:** 2026-09-26 (UTC). HEAD at task start: `cbe8695fe2b6e61971eaa622c0abdd386b179139`
+(matches R27-04 (A)'s own commit, above). `git status --porcelain | wc -l` -> `265`. G1 probe
+(`ps -W | grep -ci "\.venv"`) -> `0` before the run below.
+
+**1. Background run, the files in this task's own `<verify>` (one process):**
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_certification.py tests/test_demo1a_certification_replay.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py tests/test_aa4_run_record_sink.py tests/test_aa4_suite_credential_sweep.py
+
+Summary line (verbatim): `151 passed in 94.12s (0:01:34)`. `EXIT=0`. `0` failed.
+
+**2. Gate record untouched since the CERT ruling:**
+
+    git diff --quiet e92a5c7ad69653a36d3b977fa19e79033edbba5c HEAD -- .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md; echo "EXIT=$?"
+
+-> `EXIT=0`.
+
+**3. No R27-02 section exists yet:**
+
+    grep -c "^## R27-02" .planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md
+
+-> `0`.
+
+**4. Tracking order (no `state.*`/`roadmap.*`/`requirements.*` write since the last measurement
+write), recorded for the orchestrator to re-check immediately before its own ruling commit (its
+own `K` will be this plan's own SUMMARY commit, taken after both this task's commits):**
+
+    T=$(git log -1 --format=%H -- .planning/STATE.md .planning/ROADMAP.md .planning/REQUIREMENTS.md)
+    K=$(git log -1 --format=%H -- docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json)
+    git rev-list --count "$K..$T"
+
+`T` -> `d7bfdf599e28795c5830aaeb0b2cb5a3c0e4a751`. `K` -> `cbe8695fe2b6e61971eaa622c0abdd386b179139`
+(the R27-04 (A) fix commit, the measurement record's last touch). `git rev-list --count "$K..$T"`
+-> `0`.
+
+**5. The extension question, filled from the committed records by a Write-tool scratch script
+(`$S/27-17-fill-question.py`, never by hand), written to `$S/27-17-question.txt`. This is an
+agent draft; not asked; not a ruling.**
+
+Filled placeholders: `<RE-CERTIFYING COMMIT>` = `11fbac04aa` (first 10 characters of
+`docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`'s own `certifying_commit`,
+`11fbac04aa88ff26ef69806fbf4600dddcc2a601`). `<full_suite.summary_line>` = `3 failed, 4041
+passed, 1 skipped in 4266.66s (1:11:06)`. `<FAILURE SENTENCE>`, built from
+`failure_classification` in `full_suite.failed_node_ids` order (`timeout_rerun` is `null`, so no
+extra clause is appended): `MEASUREMENT-RECORD-PENDING
+(test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification); DI-26-01
+(test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries); DI-26-02
+(test_the_mutation_harness_is_not_vacuous_and_restores_every_module)`.
+
+Since this plan (`27-17-PLAN.md`) was drafted before R27-04 was ruled, the question also states
+R27-04 factually, in its own sentence, naming both of its clauses and the commit each applies at,
+with no recommendation and no re-asking: this is an addition beyond the plan's own design decision
+2 template, made because the checkpoint's own threat register (T-27-111) requires the question not
+to omit a since-ruled assertion change from the disclosure a developer needs to answer it. Nothing
+about R27-04 is re-asked; only R27-01's CERT-extension question is asked.
+
+The filled question and both option descriptions, quoted verbatim from `$S/27-17-question.txt`:
+
+```
+Header: CERT extend
+
+Question:
+At the closing review gate you accepted the DEMO-1A certification package certified at f8d913d32d as a build record (CERT, recorded at e92a5c7ad6). Under your ruling R27-01 the certifying replay command was fixed and the package re-certified at 11fbac04aa: docs/demo1a/DEMO_1A_CERTIFICATION.json now digests the fixed driver, supersedes the f8d913d32d package by record, and records DI-25-03b as resolved by your commits 8e99dd42f6, 95e2d99b2f and 074858bff6. Its certifying run read `3 failed, 4041 passed, 1 skipped in 4266.66s (1:11:06)`. Failures, as classified: MEASUREMENT-RECORD-PENDING (test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification); DI-26-01 (test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries); DI-26-02 (test_the_mutation_harness_is_not_vacuous_and_restores_every_module). Under your ruling R27-03 two existing assertions changed as you allowed them: (1) the measurement check admits one MEASUREMENT-RECORD-PENDING failure of the measurement-record test only, only while the measurement names the commit that last changed the certification, and only with its predicted assertion line; (2) the packet's CERT-section test compares against the measurement at e92a5c7ad6 instead of the live one. Separately, under R27-01 clause (b) the replay driver's main() test no longer uses a zero-scenario record as its reproducing case (it now uses three reproducing, sealed scenarios); that and the other 12 pre-existing lines 27-12 replaced in the replay driver are listed in 27-12-SUMMARY.md. The run at 074858bff6 is carried as the pre-fix reference. Since this plan was drafted, a further ruling, R27-04 (27-CLOSE-RULINGS.md, commit 07efa48c31), addressed two more assertion changes 27-16 made outside R27-01/R27-03: (A) restored, byte-for-byte, the existing assertion that the measurement record never states the run is green, narrowing failure_assertion_lines instead to hold only the window test's own line (applied at cbe8695fe2); (B) allowed the generalisation of the CR-01 victim node id used by the omitted-failure check. Neither is re-asked here. Does your CERT acceptance extend to the re-certified package? It certifies the build, never any target's compliance.
+
+Option 1: Extends to re-certified
+Your recorded CERT acceptance is extended to the package certified at 11fbac04aa, as a build record; nothing else is ruled.
+
+Option 2: Does not extend
+Recorded verbatim; say why in the notes. Your CERT ruling on the f8d913d32d package stays as recorded.
+```
+
+**Grep checks over `$S/27-17-question.txt`:**
+
+    grep -ci -e recommend -e prefer -e suggest "$S/27-17-question.txt"
+
+-> `0`.
+
+    grep -c "R27-03" "$S/27-17-question.txt"
+
+-> `1`.
+
+    grep -c "MEASUREMENT-RECORD-PENDING" "$S/27-17-question.txt"
+
+-> `1`.
+
+    grep -c "e92a5c7ad6" "$S/27-17-question.txt"
+
+-> `1`.
+
+**6. The re-certified record names the accepted package as superseded, and claims no acceptance:**
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFICATION.json','rb').read().decode('utf-8'))['supersedes']; print(d['certifying_commit'], d['cert_ruling'])"
+
+->
+
+    f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc {'path': '.planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md', 'item': 'CERT', 'ruling_commit': 'e92a5c7ad69653a36d3b977fa19e79033edbba5c'}
+
+The `supersedes.statement` field (read above, § the re-certifying measurement record) already states
+in full: "This record does not state or assume that the CERT acceptance extends to it; whether it
+does is a separate question the developer will be asked."
+
+**The re-certified package is complete, the gate record untouched, and the extension question is
+drafted and unasked.** Task 2 for an executor is: return `## CHECKPOINT REACHED`. Only the
+orchestrator's own `AskUserQuestion` in the main session may ask it.

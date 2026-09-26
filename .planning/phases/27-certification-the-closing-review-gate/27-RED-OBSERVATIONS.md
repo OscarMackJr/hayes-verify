@@ -3156,3 +3156,102 @@ committed before the orchestrator launches the run. Measured at HEAD `ca2b3d18f2
 
 No test process was started by this task beyond step 1's probe. `evidence/` remains absent; the
 porcelain count is unchanged at `265`.
+
+## 27-16 Task 1 -- re-certifying run, result
+
+2026-09-26 (read after the orchestrator's own run completed). Implements R27-01, R27-03 (1),
+CERTIFY-03 and D27-13. Read entirely from the run's own output file, never from a piped exit code.
+
+**`<RUN_FILE>`:**
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-15-full-suite.txt`
+(12386 bytes; sha256
+`4b18e01790d877d300bc5db2620b4452cb6c9ade88468a99459e751f780274be`).
+
+**Launch.** Started by the orchestrator at `2026-09-26T18:14:23Z` (UTC), HEAD
+`7d4bd9dbbad48f454a6a0ac11f2467df978ee993`, with exactly:
+
+    ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > "$S/27-15-full-suite.txt" 2>&1; echo "EXIT=$?" >> "$S/27-15-full-suite.txt"
+
+**Precondition check (step 2 of the action).** `git log -1 --format=%cI
+4e5478e136bf5f4bcd0e60bc6396e894742c86a1` -> `2026-09-26T14:11:50-04:00` ==
+`2026-09-26T18:11:50Z`, before the run's `2026-09-26T18:14:23Z` launch time: the prediction
+preceded the run. `git rev-list 7d4bd9dbbad48f454a6a0ac11f2467df978ee993 | grep -c
+"^4e5478e136bf5f4bcd0e60bc6396e894742c86a1$"` -> `1`: the prediction commit is an ancestor of the
+launch HEAD. The digested-path diff against the re-certifying commit, over all 25 of the
+certification's own `groups` paths:
+
+    git diff --quiet 11fbac04aa88ff26ef69806fbf4600dddcc2a601 HEAD -- <25 paths>; echo "EXIT=$?"
+
+-> `EXIT=0`. Nothing digested has drifted since the re-certifying commit, at the launch HEAD or
+now (HEAD is still `7d4bd9dbbad48f454a6a0ac11f2467df978ee993`, unchanged since the run's launch).
+
+**Summary line (verbatim, from the file):**
+
+    3 failed, 4041 passed, 1 skipped in 4266.66s (1:11:06)
+
+**`EXIT=` line (verbatim, from the file):** `EXIT=1`
+
+**Every `FAILED` line and its first `E ` line (verbatim, from the file), each classified (step 3):**
+
+1. `FAILED tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification`
+
+       E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'
+
+   Classification: `MEASUREMENT-RECORD-PENDING` -- this is the one pinned window node id
+   (`_MEASUREMENT_WINDOW_NODE_IDS`, R27-03 (1)), and its first `E ` line equals the ledger's
+   `PREDICTED WINDOW ASSERTION LINE` (`## 27-15 Task 1`, step 8) character for character.
+
+2. `FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+
+       E       AssertionError: the repaired fence mask still hides a real Markdown heading: ["14-14-SUMMARY.md :: 118 :: '## Task 3 -- ... Status'", "14-14-SUMMARY.md :: 124 :: '## Task 5 -- ... Status'"]
+       E       assert ["14-14-SUMMA... ... Status'"] == []
+
+   Classification: `DI-26-01` (the certification's own node id for this failure,
+   `disposition: "V3_0_ACCEPTED_RESIDUAL"`).
+
+3. `FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+
+       E           AssertionError: unmutated baseline (zero-argument tests only -- parametrized tests [] are excluded, see run_module_tests) is not green before the sweep in test_governance_coverage_phase_fourteen_checkpoint: {'test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries': 'the repaired fence mask still hides...s 2 more items, first extra item: "14-14-SUMMARY.md :: 118 :: \'## Task 3 -- ... Status\'"\n  Use -v to get more diff'}
+       E           assert not {'test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries': 'the repaired fence mask still hides...s 2 more items, first extra item: "14-14-SUMMARY.md :: 118 :: \'## Task 3 -- ... Status\'"\n  Use -v to get more diff'}
+
+   Classification: `DI-26-02` (the certification's own node id for this failure,
+   `disposition: "V3_0_ACCEPTED_RESIDUAL"`, a direct downstream consequence of DI-26-01's
+   baseline check).
+
+No unattributed failure. No `FIXED_IN_PHASE_27` node id failed. DI-25-03b's node id
+(`tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree`)
+is **not** among the three `FAILED` lines: the developer's resolution is confirmed by measurement.
+No `DI-26-06-TIMEOUT` (no `TimeoutExpired` anywhere in the file) -- D27-13 does not apply, and step
+5's rerun is not run. **No divergence: the plan continues.**
+
+**Comparison with 27-15's prediction (`## 27-15 Task 1`, step 8):**
+
+| Figure | Predicted | Measured | |
+|---|---|---|---|
+| Summary line | `3 failed, 4041 passed, 1 skipped` | `3 failed, 4041 passed, 1 skipped in 4266.66s (1:11:06)` | matches |
+| Failed node ids (3) | DI-26-01, DI-26-02, the window test | the same three, in a different print order (window test first, then DI-26-01, then DI-26-02) | matches (same set) |
+| DI-25-03b | predicted to pass | passed (not among the failures) | matches |
+| DI-26-06 timeout | may appear | did not appear | matches (the "may" leg) |
+| Window assertion line | `E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'` | the same line, character for character | matches |
+
+Every predicted figure matches the measured one. No difference to reconcile, and no
+`## CERTIFYING RUN DIVERGED` stop.
+
+**Rerun:** none -- D27-13 does not apply (no `DI-26-06-TIMEOUT` failure). This is the difference
+from R27-03's ruled "3 failed": the ruled question named exactly three failures (DI-26-01, DI-26-02,
+the window test), and the measured run reproduces exactly those three and no DI-26-06 timeout
+addition; there is nothing here to classify under D27-13.
+
+**v3.0 comparison (computed by 27-10's rules, `certification.suite_bar`):**
+
+- `v3_0_passed`: `2481`; `passed_not_smaller`: `4041 >= 2481` = `true`.
+- `v3_0_failed_node_ids` (from `certification.suite_bar`): the DI-26-01 and DI-26-02 node ids
+  (2 ids).
+- `failures_only_the_two_d2_residuals`: the measured failed-node-id set (3 ids, including the
+  window test) does not equal the 2-id `v3_0_failed_node_ids` set -> `false`.
+- `failures_outside_the_d2_residuals`: the one failed id outside `v3_0_failed_node_ids`, classified
+  -> `["MEASUREMENT-RECORD-PENDING"]`.
+
+**G1 process probe (before this read):** `ps -W | grep -ci "\.venv"` -> `0`. **`evidence/`
+absence:** `./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"`
+-> `False`. **Porcelain count (pre-commit):** `git status --porcelain | wc -l` -> `265`.

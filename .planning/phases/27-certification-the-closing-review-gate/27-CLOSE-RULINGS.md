@@ -47,3 +47,27 @@ for the CERT-extension answer at 27-17, which the gap plans already name.)
 **Free-text notes (verbatim):** none
 
 **Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-26; not relayed through any subagent.
+
+## R27-04 -- Two assertion changes made by 27-16 (commit 1be633926d), outside R27-01/R27-03
+
+**Context (orchestrator).** The orchestrator's audit of 27-16 found that commit 1be633926d changed
+two existing assertions that no ruling covered. Both were put to the developer through the
+orchestrator's own AskUserQuestion, as two questions in one call.
+
+**Question (A) as asked:** 27-16 changed two existing assertions not covered by R27-01/R27-03. (A) test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run asserted 'green' appears nowhere in the measurement record; it was narrowed to skip a new failure_assertion_lines field, because DI-26-02's verbatim E line contains 'is not green'. Avoidable: store only the window test's E line (all R27-03 (1)(c) needs) and restore the original assertion byte-for-byte. How is (A) handled?
+
+**Options offered, in order:** `Restore the assertion (Recommended)`; `Allow the narrowing`
+
+**Option selected (verbatim):** "Restore the assertion (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Question (B) as asked:** (B) test_the_measurement_check_fires_on_an_omitted_certifying_failure hard-coded DI-25-03b as the certifying failure it hides; DI-25-03b now passes, so the original cannot run (StopIteration). It was generalised to hide whichever failure lies outside the two v3.0 D2 residuals (now the R27-03 window test); its check and power are unchanged. How is (B) handled?
+
+**Options offered, in order:** `Allow the generalisation`; `Pin the window node id`
+
+**Option selected (verbatim):** "Allow the generalisation"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-26; not relayed through any subagent.

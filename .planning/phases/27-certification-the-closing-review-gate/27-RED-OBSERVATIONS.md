@@ -3038,3 +3038,5 @@ before this task is dropped from the record's shape.
 `evidence/` confirmed absent. `git status --porcelain | wc -l` -> `267` pre-commit (265 baseline +
 the two now-modified record files; this ledger addition brings it to `268` before the commit,
 returning to `265` after). No `.venv` interpreter process running (G1 probe -> `0`).
+
+RE-CERTIFYING COMMIT = 11fbac04aa88ff26ef69806fbf4600dddcc2a601

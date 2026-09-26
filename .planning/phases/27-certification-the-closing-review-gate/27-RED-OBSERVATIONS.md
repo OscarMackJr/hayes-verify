@@ -3359,3 +3359,13 @@ id, (b) `certifying_commit` matches the certification's own last-changed commit,
 assertion line matches both the freshly-computed predicted line and the record's own
 `preconditions.predicted_window_assertion_line`, each unmet condition its own named problem, no
 existing line of `_measurement_problems` removed or edited.
+
+### Numstat (taken after the commit, G11, T-27-110)
+
+    git diff --numstat 7b262ed14a5a2c4cb9a175d4a08a50181acacf1a HEAD -- tests/test_demo1a_certification_gate_record.py
+
+-> `484	0	tests/test_demo1a_certification_gate_record.py`: `0` deleted, every change an insertion.
+`git show --numstat --format= HEAD` -> the same line plus `104	0	...27-RED-OBSERVATIONS.md`
+(the commit lists exactly these two files, both `0` deleted). Porcelain count (post-commit):
+`265`, back to baseline. `evidence/` confirmed absent. No `.venv` interpreter process running
+(G1 probe -> `0`).

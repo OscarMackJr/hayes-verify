@@ -1442,7 +1442,7 @@ golden packages and replay proof)
      run 2: 2481 passed, with only the two D2 accepted-residual failures), and a written record
      confirms no existing test was relaxed or deleted, no DEMO-0 artifact changed, and
      `pyproject.toml` is byte-unchanged.
-**Plans**: 9 plans
+**Plans**: 17 plans (9 + 8 gap closure)
 - [x] 27-01-PLAN.md -- DI-25-01/02: pinned-clean-filter hash-object reads (wave 1)
 - [x] 27-02-PLAN.md -- DI-25-03a reflow; DI-25-03b unfixed; D2 residual re-confirmed (wave 2)
 - [x] 27-03-PLAN.md -- declared paths 26->34; dated RECON supersession, DI-26-04 (wave 3)
@@ -1452,6 +1452,14 @@ golden packages and replay proof)
 - [x] 27-07-PLAN.md -- unruled gate record and measurement-consistency checks (wave 7)
 - [x] 27-08-PLAN.md -- the review packet and its fidelity checks (wave 8)
 - [x] 27-09-PLAN.md -- the blocking human checkpoint (wave 9)
+- [x] 27-10-PLAN.md -- gap: measurement checks CR-01/CR-02/CR-03 half, WR-09 clauses (wave 10)
+- [x] 27-11-PLAN.md -- gap: record pinned to e92a5c7ad6, CR-04/CR-05, WR-05/06; R27-03 (2) (wave 11)
+- [x] 27-12-PLAN.md -- gap: R27-01 replay main() fails closed; WR-01, WR-07 (wave 12)
+- [x] 27-13-PLAN.md -- gap: WR-02/03/04 certification checks; WR-08 pinned DEMO-0 re-hash (wave 13)
+- [x] 27-14-PLAN.md -- gap: re-certification at 11fbac04aa; DI-25-03b resolution (wave 14)
+- [x] 27-15-PLAN.md -- gap: re-certifying run preconditions and prediction (wave 15)
+- [x] 27-16-PLAN.md -- gap: re-certifying measurement; R27-03 (1); R27-04 (wave 16)
+- [x] 27-17-PLAN.md -- gap: blocking checkpoint, CERT extension (R27-02) (wave 17)
 
 ## Progress
 
@@ -1486,7 +1494,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
-| 27. Certification & the Closing Review Gate | v4.0 | 9/9 | In Progress | - |
+| 27. Certification & the Closing Review Gate | v4.0 | 17/17 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -2,7 +2,16 @@
 
 This record certifies the DEMO-1A build. It certifies the build, not any target's compliance: no target repository is named, evaluated or authorized by this record. What it certifies is the contracts, the approved supported-control profile, the fixture scenarios, the golden packages, the replay proof, the carried debt register and the enumerated known limitations, all as they stand at the measured commit. Every result this record references was produced from fixtures only, never from a live run (CLAUDE.md SS Scope). No aggregate score, grade or percentage appears anywhere in this record or its generated Markdown view.
 
-Measured at commit `5690959d8e183a517e353d369c3375dda4ca939c`.
+Measured at commit `d82dc71cb8f202af75f6d0f0c7bf298ecf9e512a`.
+
+## Supersedes
+
+Certifying commit: `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`
+Record blob: `c04c2bee21ea13ce853532ffe6af5542fbebf4fd`
+Measurement commit: `92176e20b251c6accd0abc11fcc3060605eb6c4c`
+Measurement blob: `6fdc060bf55676aa4534a537d9916ee5988e90a6`
+
+This record supersedes, by record, the DEMO-1A package certified at f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc, which the developer accepted at CERT (27-CHECKPOINT-DEMO1B-GATE.md, ruling commit e92a5c7ad69653a36d3b977fa19e79033edbba5c). The reason is R27-01 (27-CLOSE-RULINGS.md): the certifying replay driver's CR-03 defect is fixed, and the certifying run is repeated at this record's own measured_at_commit, digesting the fixed file. This record does not state or assume that the CERT acceptance extends to it; whether it does is a separate question the developer will be asked (27-CLOSE-RULINGS.md's R27-01 scope note).
 
 ## Digest group: contracts
 
@@ -47,7 +56,7 @@ Measured at commit `5690959d8e183a517e353d369c3375dda4ca939c`.
 | Path | Blob | Canonical sha256 |
 |---|---|---|
 | src/hayes_verify/demo1a_run_entrypoint.py | dd555b563bc5ae64b1e3ad5b9ea6f6d3bc64320f | n/a |
-| tests/test_demo1a_certification_replay.py | 80cf1d1a9eac86447e9a503223ac7ffb1a56f187 | n/a |
+| tests/test_demo1a_certification_replay.py | 4f88a9c416a244d5b96a8611999c2dc8faee238b | n/a |
 | tests/test_demo1a_golden_package_sweep_coverage.py | eeecc4503895c05bf6be22b62b0e8058076ec1d8 | n/a |
 
 ## Digest group: debt_register_sources
@@ -90,6 +99,12 @@ v3.0 failed node ids:
 | DI-25-03b | DI-25-03 | tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree | UNFIXED_WITHIN_RULES | editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06) | 27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed |
 | DI-26-01 | DI-26-01 | tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries | V3_0_ACCEPTED_RESIDUAL | byte-for-byte the v3.0 D2 accepted residual (`19-CLOSE-MEASUREMENTS.md` SS K, run 2); a fix would re-open the developer's D2 acceptance, which this phase has no authority to do | 27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed |
 | DI-26-02 | DI-26-02 | tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module | V3_0_ACCEPTED_RESIDUAL | byte-for-byte the v3.0 D2 accepted residual (`19-CLOSE-MEASUREMENTS.md` SS K, run 2), a direct downstream consequence of DI-26-01's baseline check; a fix would re-open the developer's D2 acceptance, which this phase has no authority to do | 27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed |
+
+## Resolutions recorded outside Phase 27
+
+### DI-25-03b
+
+Phase 27 did not fix this failure within its rules, and its disposition stays UNFIXED_WITHIN_RULES as the ledger records it. The developer resolved it outside every Phase 27 file set by the three commits listed, as the developer's own ruling text at the gate records (27-CHECKPOINT-DEMO1B-GATE.md § UNFIXED-DI-25-03b). This entry records that resolution; it re-rules nothing.
 
 ## Debt register
 
@@ -142,7 +157,8 @@ v3.0 failed node ids:
    - `.planning/phases/26-assessment-package-orchestration-entry-point/26-CLOSE-RULINGS.md` -- ## R26-04: items carried open at close
 14. **KL-DI-26-10** -- Three further items R26-04 did not name -- the goldens' pinned-commit/run-clock time coincidence, the T-26-01/T-26-02 citation shape, and 26-12-SUMMARY's missing DI-26-07 note -- are carried open by developer ruling R26-06, 'Carry as disclosed'.
    - `.planning/phases/26-assessment-package-orchestration-entry-point/26-CLOSE-RULINGS.md` -- ## R26-06: three items R26-04 did not name
-15. **KL-UNFIXED-DI-25-03b** -- DI-25-03b is unfixed within the rules: editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06).
+15. **KL-UNFIXED-DI-25-03b** -- DI-25-03b is unfixed within the rules: editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06). It was later resolved outside every Phase 27 file set by the developer's commits 8e99dd42f6, 95e2d99b2f, 074858bff6, as the developer's ruling text at the gate records; see this record's resolution entry.
    - `.planning/phases/27-certification-the-closing-review-gate/27-RED-OBSERVATIONS.md` -- 27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed
+   - `.planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md` -- UNFIXED-DI-25-03b
 
 This Markdown view is generated from `docs/demo1a/DEMO_1A_CERTIFICATION.json`, the source of truth.

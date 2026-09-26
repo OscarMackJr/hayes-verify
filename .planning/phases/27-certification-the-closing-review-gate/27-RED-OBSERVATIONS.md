@@ -2936,3 +2936,105 @@ Both `0` deleted: every line present in the file before this plan is still prese
 `evidence/` confirmed absent. `git status --porcelain | wc -l` -> `268` (265 baseline + the two
 now-modified test files + this now-modified ledger; all three land in the same commit, returning
 the count to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).
+
+### Correction to the Task 1 section above
+
+Task 1's own `E ` line note for the gate-record file's G5 window failure speculated that
+`docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json` had "moved since f8d913d32d" alongside the
+replay file. Re-checked directly before writing this task
+(`_git_blob(f8d913d32d..., "docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json")` at both
+revisions): the blob is `02f4fd3326bb41f5dbc27e124a85cfec7c9c4a34` at both, unchanged. A full sweep
+of every `EXPECTED_GROUP_PATHS` entry between `f8d913d32d` and HEAD found exactly one moved digest:
+`tests/test_demo1a_certification_replay.py`
+(`80cf1d1a9eac86447e9a503223ac7ffb1a56f187` -> `4f88a9c416a244d5b96a8611999c2dc8faee238b`), matching
+the orchestrator's own pre-registration exactly. Task 1's speculative second path was inaccurate;
+disclosed here rather than silently corrected, per H1. Nothing in Task 1's own commit depended on
+that speculation (it was descriptive prose only, not an assertion any test made).
+
+## 27-14 Task 2 -- the re-certification, GREEN (the re-certifying commit)
+
+2026-09-26T19:30:00Z (UTC).
+
+Implements R27-01 and design decisions 1, 2 and 5. `$S/p2714_build.py` (written with the Write
+tool, H10) inserts `tests` into `sys.path`, imports `test_demo1a_certification`'s helpers and
+constants, reads the committed record via `git show HEAD:docs/demo1a/DEMO_1A_CERTIFICATION.json`,
+deep-copies it, and:
+
+- carries every executor-authored part (opening statement, debt register, suite bar, replay proof,
+  close-run failures other than DI-25-03b, known limitations other than KL-UNFIXED-DI-25-03b) over
+  unmodified, never retyped;
+- sets `measured_at_commit` to `git rev-parse HEAD` (Task 1's own RED commit, `d82dc71cb8`) and
+  rebuilds every group entry by derivation (blob by `git rev-parse <commit>:<path>`, canonical
+  sha256 by `document_sha256` of the parsed blob), exactly as 27-05 did;
+- inserts `supersedes` after `measured_at_commit`, with design decision 1's pinned keys;
+- adds DI-25-03b's `resolution` and extends `KL-UNFIXED-DI-25-03b`, per design decision 2;
+- asserts, before writing, that the only differences from the committed record are
+  `measured_at_commit`, any moved group digest, `supersedes`, the one `resolution` key and the one
+  known-limitation entry's `statement`/`citations`; the script raises `SystemExit` on any other
+  difference. It found none unexpected.
+
+Script output (verbatim):
+
+    measured_at_commit: d82dc71cb8f202af75f6d0f0c7bf298ecf9e512a
+    group contracts count 7
+    group approved_profile count 1
+    group fixture_scenarios count 6
+    group golden_packages count 4
+    group replay_proof count 3
+    group debt_register_sources count 4
+    moved digests: [('tests/test_demo1a_certification_replay.py', '80cf1d1a9eac86447e9a503223ac7ffb1a56f187', '4f88a9c416a244d5b96a8611999c2dc8faee238b')]
+    close_run_failures with resolution: ['DI-25-03b']
+    supersedes.certifying_commit: f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc
+
+Exactly one digest moved (the fixed replay driver, matching the orchestrator's own
+pre-registration byte for byte); no other group digest changed.
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+
+Runner summary line (verbatim): `1 failed, 73 passed in 25.65s`. Split by file: certification file
+`17 passed`; gate-record file `1 failed, 45 passed` -- the one failure is the pre-registered G5
+window `test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification` (the
+measurement still names f8d913d32d, per R27-03 (1)); governance file `11 passed`, `0 failed`.
+
+Its first `E ` line, verbatim:
+
+    E       assert diff.returncode == 0
+    E        +  where 1 = CompletedProcess(args=['git', '--no-optional-locks', '-C',
+    'C:\\temp\\standars\\hayes-verify', 'diff', '--quiet', 'f8d...-point/deferred-items.md',
+    'docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json'], returncode=1, ...).returncode
+
+### The pinned print check (Task 2 acceptance)
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFICATION.json','rb').read().decode('utf-8')); print({k: len(v) for k, v in d['groups'].items()}, len(d['close_run_failures']), [f['failure_id'] for f in d['close_run_failures'] if 'resolution' in f], d['supersedes']['certifying_commit'])"
+
+printed exactly:
+
+    {'contracts': 7, 'approved_profile': 1, 'fixture_scenarios': 6, 'golden_packages': 4, 'replay_proof': 3, 'debt_register_sources': 4} 8 ['DI-25-03b'] f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc
+
+matching the plan's own pinned figure exactly.
+
+### Ledger, gate record and packet untouched (G7, T-27-92)
+
+`grep -c "^DISPOSITION " 27-RED-OBSERVATIONS.md` -> `9`, unchanged. `git diff --quiet HEAD --
+.planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md
+.planning/phases/27-certification-the-closing-review-gate/27-REVIEW-PACKET.md; echo "EXIT=$?"` ->
+`EXIT=0`.
+
+### Byte hygiene
+
+Both record files carry no CR byte and no `%` (`grep -c $'\r' ...` -> `0` for both;
+`grep -c '%' ...` -> `0` for both).
+
+### Numstat, evidence and porcelain (pre-commit)
+
+`git diff --stat -- docs/demo1a/DEMO_1A_CERTIFICATION.json docs/demo1a/DEMO_1A_CERTIFICATION.md`:
+43 insertions / 7 deletions (JSON), 22 insertions / 3 deletions (MD) -- every deletion is a
+single-line value replacement (`measured_at_commit`, the moved replay blob, the extended
+`KL-UNFIXED-DI-25-03b` statement/citations rendering), never a structural removal; no line present
+before this task is dropped from the record's shape.
+
+`evidence/` confirmed absent. `git status --porcelain | wc -l` -> `267` pre-commit (265 baseline +
+the two now-modified record files; this ledger addition brings it to `268` before the commit,
+returning to `265` after). No `.venv` interpreter process running (G1 probe -> `0`).

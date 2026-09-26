@@ -1,6 +1,22 @@
 {
   "record_type": "DEMO1A_CERTIFICATION",
-  "measured_at_commit": "5690959d8e183a517e353d369c3375dda4ca939c",
+  "measured_at_commit": "d82dc71cb8f202af75f6d0f0c7bf298ecf9e512a",
+  "supersedes": {
+    "certifying_commit": "f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc",
+    "record_blob": "c04c2bee21ea13ce853532ffe6af5542fbebf4fd",
+    "measurement_commit": "92176e20b251c6accd0abc11fcc3060605eb6c4c",
+    "measurement_blob": "6fdc060bf55676aa4534a537d9916ee5988e90a6",
+    "cert_ruling": {
+      "path": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md",
+      "item": "CERT",
+      "ruling_commit": "e92a5c7ad69653a36d3b977fa19e79033edbba5c"
+    },
+    "reason_ruling": {
+      "path": ".planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md",
+      "section": "R27-01 -- CR-03 (27-REVIEW.md): the certifying replay command fails open"
+    },
+    "statement": "This record supersedes, by record, the DEMO-1A package certified at f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc, which the developer accepted at CERT (27-CHECKPOINT-DEMO1B-GATE.md, ruling commit e92a5c7ad69653a36d3b977fa19e79033edbba5c). The reason is R27-01 (27-CLOSE-RULINGS.md): the certifying replay driver's CR-03 defect is fixed, and the certifying run is repeated at this record's own measured_at_commit, digesting the fixed file. This record does not state or assume that the CERT acceptance extends to it; whether it does is a separate question the developer will be asked (27-CLOSE-RULINGS.md's R27-01 scope note)."
+  },
   "opening_statement": "This record certifies the DEMO-1A build. It certifies the build, not any target's compliance: no target repository is named, evaluated or authorized by this record. What it certifies is the contracts, the approved supported-control profile, the fixture scenarios, the golden packages, the replay proof, the carried debt register and the enumerated known limitations, all as they stand at the measured commit. Every result this record references was produced from fixtures only, never from a live run (CLAUDE.md SS Scope). No aggregate score, grade or percentage appears anywhere in this record or its generated Markdown view.",
   "not_a_compliance_claim": true,
   "groups": {
@@ -108,7 +124,7 @@
       },
       {
         "path": "tests/test_demo1a_certification_replay.py",
-        "git_blob": "80cf1d1a9eac86447e9a503223ac7ffb1a56f187"
+        "git_blob": "4f88a9c416a244d5b96a8611999c2dc8faee238b"
       },
       {
         "path": "tests/test_demo1a_golden_package_sweep_coverage.py",
@@ -182,7 +198,22 @@
       "node_id": "tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree",
       "disposition": "UNFIXED_WITHIN_RULES",
       "reason": "editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06)",
-      "evidence": "27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed"
+      "evidence": "27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed",
+      "resolution": {
+        "resolved_by": "developer",
+        "within_phase_27_rules": false,
+        "commits": [
+          "8e99dd42f632e8f157cd7d80417f95b058fbe70a",
+          "95e2d99b2fb72d792ea28362fe5b0a3304daa6ee",
+          "074858bff62f56de2a72e249abe578b896afa23b"
+        ],
+        "ruling": {
+          "path": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md",
+          "item": "UNFIXED-DI-25-03b",
+          "ruling_commit": "e92a5c7ad69653a36d3b977fa19e79033edbba5c"
+        },
+        "statement": "Phase 27 did not fix this failure within its rules, and its disposition stays UNFIXED_WITHIN_RULES as the ledger records it. The developer resolved it outside every Phase 27 file set by the three commits listed, as the developer's own ruling text at the gate records (27-CHECKPOINT-DEMO1B-GATE.md § UNFIXED-DI-25-03b). This entry records that resolution; it re-rules nothing."
+      }
     },
     {
       "failure_id": "DI-26-01",
@@ -472,11 +503,15 @@
     },
     {
       "limitation_id": "KL-UNFIXED-DI-25-03b",
-      "statement": "DI-25-03b is unfixed within the rules: editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06).",
+      "statement": "DI-25-03b is unfixed within the rules: editing or moving `.claude/hooks/` is outside every Phase 27 file set (H6) and `guard.py` is the hook that enforces CLAUDE.md here; untracking the hooks changes the repository's governance tooling; admitting a second non-`scripts/` residual would relax an existing test and the developer-ruled accepted residual (`12-LINT-MEASUREMENT.md`, 2026-09-06). It was later resolved outside every Phase 27 file set by the developer's commits 8e99dd42f6, 95e2d99b2f, 074858bff6, as the developer's ruling text at the gate records; see this record's resolution entry.",
       "citations": [
         {
           "path": ".planning/phases/27-certification-the-closing-review-gate/27-RED-OBSERVATIONS.md",
           "section": "27-02 Task 1 -- DI-25-03 itemised, the v3.0 residual re-confirmed"
+        },
+        {
+          "path": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md",
+          "section": "UNFIXED-DI-25-03b"
         }
       ]
     }

@@ -3369,3 +3369,175 @@ existing line of `_measurement_problems` removed or edited.
 (the commit lists exactly these two files, both `0` deleted). Porcelain count (post-commit):
 `265`, back to baseline. `evidence/` confirmed absent. No `.venv` interpreter process running
 (G1 probe -> `0`).
+
+## 27-16 Task 3 -- fresh replay and the re-certifying measurement record
+
+Implements D27-15, R27-01 and CERTIFY-03, by design decisions 1-3 of `27-16-PLAN.md`.
+
+**Preflight.** G1 probe: `0`. `evidence/` absent
+(`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+`False`). `git status --porcelain -- . ':!evidence'` saved to `$S/27-16-porcelain-before.txt`
+(265 lines).
+
+**The fresh replay, run once against the real run root:**
+
+    ./.venv/Scripts/python.exe tests/test_demo1a_certification_replay.py > "$S/27-16-replay.json" 2> "$S/27-16-replay.err"; echo "EXIT=$?" > "$S/27-16-replay.exit"
+
+`$S/27-16-replay.exit` -> `EXIT=0`. `$S/27-16-replay.err` -> empty. The parsed stdout JSON:
+`all_reproduce: true`, `hayes_verify_origin_in_repository: true`, all three scenarios
+`reproduces: true` and `sealed: true`, `replay_exit_code` `0`, `0`, `6` (the refusal golden,
+unchanged from 27-06's own measured figure). Scenario paths, sorted:
+`tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json`,
+`tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json`,
+`tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json` -- exactly the
+three Phase 26 goldens.
+
+**Sealed files, their sha256 (computed before removal) and the exact paths removed**, via a
+Write-tool scratch script (`p2716_remove.py`, `os.remove`/`os.rmdir` only, scratchpad-only, never
+committed):
+
+| Sealed path (under `evidence/demo1a_runs/`) | sha256 |
+|---|---|
+| `RUN-20260926T194742Z-55fedd9c/package.json` | `4bcf8531f531c92b54c26d39a05f9e7a7db0e7a0894ebe22df07cc4f7f39956b` |
+| `RUN-20260926T194746Z-7c71f659/package.json` | `30d00d1a2d6b3624bc6fdfba95a966a186f74b21fc543f4a2200d0fa8d223168` |
+| `RUN-20260926T194751Z-4b18b075/package.json` | `1c2a7f77141fc985da661a8530d2a5684d12a0cd2242dcc0f20ba91147677e48` |
+
+Each sha256 equals the scenario's own `replayed_canonical_sha256`. Removed, in order (each
+directory confirmed empty by `os.listdir` before `os.rmdir`, never a recursive delete): the three
+sealed files, their three run-id directories, `evidence/demo1a_runs`, `evidence`. `evidence/`
+confirmed absent afterwards
+(`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+`False`).
+
+**The re-certifying measurement record**, written by a Write-tool scratch script
+(`p2716_build.py`, scratchpad-only, never committed) in 27-06's own key order, every verbatim
+field copied from files or computed by read-only `git` reads, never retyped:
+
+- `certifying_commit`: `11fbac04aa88ff26ef69806fbf4600dddcc2a601` (the RE-CERTIFYING COMMIT).
+- `certification_record_blob`: `6c51f98742186ed7d134754932f62792c5c509b0`
+  (`git rev-parse 11fbac04aa...:docs/demo1a/DEMO_1A_CERTIFICATION.json`).
+- `measured_at_head`: `85ffebb1a99523d425fd9ff4d6e2ece452287c4f` (HEAD when written -- Task 2's
+  own follow-up commit; a record cannot contain its own commit sha, 27-05's convention).
+- `run_head`: `7d4bd9dbbad48f454a6a0ac11f2467df978ee993` (the orchestrator's own launch HEAD).
+- `preconditions`: 27-15's own nine figures (`## 27-15 Task 1`), plus `prediction_commit`
+  (`4e5478e136bf5f4bcd0e60bc6396e894742c86a1`) and `predicted_window_assertion_line`, copied
+  character for character from the ledger.
+- `full_suite`: `command` (27-15's own command with `<RUN_OUT>` substituted by the scratchpad
+  path the orchestrator used), `summary_line` (`3 failed, 4041 passed, 1 skipped in 4266.66s
+  (1:11:06)`), `exit_line` (`EXIT=1`), `output_sha256`
+  (`4b18e01790d877d300bc5db2620b4452cb6c9ade88468a99459e751f780274be`, the run file's own raw-byte
+  sha256, re-verified against the value Task 1 recorded), `passed`/`failed`/`skipped` (`4041`/`3`/`1`,
+  parsed), `failed_node_ids` (the three, in the run's own print order: the window test, DI-26-01,
+  DI-26-02).
+- `failure_classification`: window node id -> `MEASUREMENT-RECORD-PENDING`; DI-26-01 and DI-26-02
+  node ids -> their own failure ids.
+- `failure_assertion_lines`: each of the three failed ids -> its first `E ` line, copied
+  byte-for-byte from `$S/27-15-full-suite.txt` (the build script asserts each literal is present
+  in the run file's own lines before writing, so a transcription error stops the build rather than
+  being written).
+- `timeout_rerun`: `null` (no `DI-26-06-TIMEOUT`, confirmed at Task 1).
+- `v3_0_bar`: `v3_0_passed` `2481`, `v3_0_failed_node_ids` (DI-26-01, DI-26-02's node ids, from
+  `certification.suite_bar`), `passed_not_smaller` `true` (`4041 >= 2481`),
+  `failures_only_the_two_d2_residuals` `false`, `failures_outside_the_d2_residuals`
+  `["MEASUREMENT-RECORD-PENDING"]` -- each computed by 27-10's own rules, matching Task 1's own
+  ledger computation exactly.
+- `replay`: `command`, `exit_line` (`EXIT=0`), `output` (the parsed stdout JSON, verbatim),
+  `output_sha256` (computed via `contracts.canonical_json_bytes(output) + b"\n"`, matching the
+  gate-record file's own check), `sealed_file_sha256` (the table above), `removed_paths` (the
+  eight paths above).
+- `tests_modified_since_phase_start`: a fresh `git diff --name-status
+  860f6aa110f29e8e9708e8e5254e448681afd792 11fbac04aa... -- tests` finds exactly the same four `M`
+  paths the superseded record already carried (`test_demo1a_demo0_byte_unchanged.py`,
+  `test_demo1a_evidence_acquisition.py`, `test_demo1a_profile_ancestry.py`,
+  `test_demo1a_reconciliation.py`) -- no new `M` path since 27-06; every path outside this file's
+  four also appearing in the diff is `A` (added: `test_demo1a_certification.py`,
+  `test_demo1a_certification_gate_record.py`, `test_demo1a_certification_replay.py`,
+  `test_demo1a_phase27_governance.py`), never `M`, so `_modified_test_paths` (which reads `M`
+  only) is unaffected. Every one of the four statements is copied verbatim from the superseded
+  record where that path already appears there (the build script asserts the path set is
+  identical to the superseded record's own set, so no path silently went unstated).
+- `superseded_measurement`: `record_commit` `92176e20b251c6accd0abc11fcc3060605eb6c4c`,
+  `record_blob` `6fdc060bf55676aa4534a537d9916ee5988e90a6` (re-verified by `git rev-parse` at
+  build time, matching `SUPERSEDED_MEASUREMENT_COMMIT`/`BLOB` in both test files),
+  `certifying_commit` `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc` (from
+  `certification["supersedes"]["certifying_commit"]`), `summary_line` `"3 failed, 3980 passed, 1
+  skipped in 4063.47s (1:07:43)"` (read live from `git show 92176e20b2...` at build time, never
+  retyped).
+- `pre_fix_reference`: `head` `074858bff62f56de2a72e249abe578b896afa23b`, `summary_line` `"2
+  failed, 4011 passed, 1 skipped in 7035.64s (1:57:15)"`, `failure_ids` `["DI-26-01",
+  "DI-26-02"]`, `failed_node_ids` (the certification's own node ids for those two), `role`
+  `"PRE_FIX_REFERENCE"`, `is_certifying_run` `false`, `log_bytes_held` `false`, `source` and
+  `interpretation` as design decision 2 of `27-16-PLAN.md` states them verbatim (the
+  `interpretation` text says "Orchestrator interpretation, not a developer ruling").
+- `record_states`: states this record was written after the re-certifying commit, is not one of
+  its own digested inputs, and supersedes the `92176e20b2...` measurement (certifying commit
+  `f8d913d32d...`) by record, per R27-01 and R27-03 (1).
+
+UTF-8, LF, binary write (`json.dumps(..., indent=2, ensure_ascii=False) + "\n"`, opened `"wb"`).
+
+### Disclosed deviations (Rule 1 -- pre-existing tests, not this record's own content)
+
+Writing the honest record surfaced two pre-existing tests in
+`tests/test_demo1a_certification_gate_record.py` whose assumptions no longer held, once
+`failure_assertion_lines` (new in 27-16) and DI-25-03b's real resolution were both on the record.
+Both fixes are additive-intent, preserve each test's original assertion and purpose, and are
+committed in their own commit (`1be633926d`), separate from this task's own JSON+ledger commit:
+
+1. **`test_the_measurement_check_fires_on_an_omitted_certifying_failure`** hard-coded DI-25-03b as
+   "the one failure outside the two v3.0 D2 residuals" -- true from 27-10 through 27-15. The
+   re-certifying measurement honestly has no DI-25-03b failure at all (the developer's resolution,
+   confirmed by measurement); that role is now played by the window node id. Generalized to
+   whichever node id `v3_0_bar.failures_outside_the_d2_residuals` names live, rather than the
+   literal string `"DI-25-03b"`. CR-01's own behaviour under test (a hidden failure is caught
+   regardless of which one) is unchanged.
+2. **`test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run`** scanned the whole
+   record's text for the substring `"green"` (T-27-37: the record must never call the run green).
+   `failure_assertion_lines["DI-26-02's node id"]` is DI-26-02's own first `E ` line, copied
+   byte-for-byte from the real run's output (never authored or paraphrased here); that line itself
+   reads "...is not green before the sweep..." -- a different test's own assertion vocabulary,
+   asserting the opposite of a clean run, not a claim this record makes about its own certifying
+   result. The check now excludes `failure_assertion_lines` from the "never green" scan; every
+   other field -- this record's own authored language -- must still never say "green". Confirmed:
+   `grep -ci "green" docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` reads `1`, and
+   `grep -n "green" docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` shows the single hit lies
+   entirely inside the quoted `failure_assertion_lines` value for DI-26-02, nowhere else in the
+   file.
+
+### Window closure and full verify
+
+G1 probe before this run: `0`. Ran, in one background process, exactly the files in Task 3's own
+`<verify>`:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py tests/test_aa4_run_record_sink.py
+
+Summary line (verbatim): `111 passed in 32.76s`. `EXIT=0`. Individually (to confirm the plan's own
+per-file figures): gate-record file alone -> `48 passed in 8.30s`, `EXIT=0`; certification file
+alone -> `17 passed in 4.68s`, `EXIT=0`. The other four files' share of the combined 111 is `111 -
+48 - 17 = 46`, `0` failed. **The G5 window is closed:**
+`test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification` is now among the
+48 passing gate-record tests.
+
+**Acceptance commands, run after writing the record (before the commit):**
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json','rb').read().decode('utf-8')); print(d['certifying_commit'], d['full_suite']['summary_line'], d['pre_fix_reference']['summary_line'], d['pre_fix_reference']['is_certifying_run'], d['superseded_measurement']['certifying_commit'])"
+
+->
+`11fbac04aa88ff26ef69806fbf4600dddcc2a601 3 failed, 4041 passed, 1 skipped in 4266.66s (1:11:06) 2 failed, 4011 passed, 1 skipped in 7035.64s (1:57:15) False f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`
+-- exactly the printed shape the plan pins.
+
+    ./.venv/Scripts/python.exe -c "import json; d=json.loads(open('docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json','rb').read().decode('utf-8')); print(sorted(s['golden_path'] for s in d['replay']['output']['scenarios']))"
+
+-> the three `tests/fixtures/demo1a/golden/phase26-*/package.json` paths, sorted.
+
+`grep -c $'\r' docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` -> `0` (no CR byte). `evidence/`
+absent. `git diff --quiet 11fbac04aa88ff26ef69806fbf4600dddcc2a601 HEAD -- <25 paths>; echo
+"EXIT=$?"` -> `EXIT=0` (nothing digested has moved).
+
+`git status --porcelain -- . ':!evidence'`, compared with `$S/27-16-porcelain-before.txt`:
+differs by two lines, not one -- `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` (the
+measurement record, as the plan names) **and** `tests/test_demo1a_certification_gate_record.py`
+(the disclosed Rule 1 test fixes above, already committed separately at `1be633926d`, so by the
+time of this task's own JSON+ledger commit the test file is no longer part of *this* commit's
+diff). This task's own commit lists exactly the JSON and the ledger, as the plan requires;
+`git status --porcelain | wc -l` reads `265` after that commit, equal to the 27-15 baseline.
+`evidence/` confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).

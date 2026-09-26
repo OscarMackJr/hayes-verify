@@ -1,9 +1,10 @@
 {
   "record_type": "DEMO1A_CERTIFYING_MEASUREMENT",
   "certification_record": "docs/demo1a/DEMO_1A_CERTIFICATION.json",
-  "certifying_commit": "f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc",
-  "certification_record_blob": "c04c2bee21ea13ce853532ffe6af5542fbebf4fd",
-  "measured_at_head": "af76aff7701b14e5aa1902f2e8dfe5119adb8a9a",
+  "certifying_commit": "11fbac04aa88ff26ef69806fbf4600dddcc2a601",
+  "certification_record_blob": "6c51f98742186ed7d134754932f62792c5c509b0",
+  "measured_at_head": "85ffebb1a99523d425fd9ff4d6e2ece452287c4f",
+  "run_head": "7d4bd9dbbad48f454a6a0ac11f2467df978ee993",
   "preconditions": {
     "no_python_process_running": true,
     "pytest_temp_dirs": [
@@ -11,38 +12,44 @@
     ],
     "evidence_absent": true,
     "porcelain_count": 265,
-    "head_at_task1": "726b18bc126814a2191fd2ad4632d92098656253",
+    "head_at_task1": "ca2b3d18f2c4b96a795ce3a93a02abe13abfd6c3",
     "digested_path_diff_exit": 0,
+    "prediction_commit": "4e5478e136bf5f4bcd0e60bc6396e894742c86a1",
     "prediction": {
-      "expected_non_fixed_failure_ids": [
-        "DI-25-03b",
-        "DI-26-01",
-        "DI-26-02"
+      "expected_failed_node_ids": [
+        "tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries",
+        "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module",
+        "tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification"
       ],
+      "predicted_summary_line": "3 failed, 4041 passed, 1 skipped",
       "di_26_06_timeout_may_appear": true,
-      "min_passed": 3941,
-      "expected_passed_not_smaller": true,
-      "expected_failures_only_the_two_d2_residuals": false
-    }
+      "expected_passed_not_smaller": true
+    },
+    "predicted_window_assertion_line": "E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'"
   },
   "full_suite": {
-    "command": "./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > \"$S/27-06-full-suite.txt\" 2>&1; echo \"EXIT=$?\" >> \"$S/27-06-full-suite.txt\"",
-    "summary_line": "3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)",
+    "command": "./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > \"C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-15-full-suite.txt\" 2>&1; echo \"EXIT=$?\" >> \"C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/81c09e1d-f2f3-49a6-b86b-24b9092317d2/scratchpad/27-15-full-suite.txt\"",
+    "summary_line": "3 failed, 4041 passed, 1 skipped in 4266.66s (1:11:06)",
     "exit_line": "EXIT=1",
-    "output_sha256": "1b663e5dad62d85cf70d7f5c91b07f4c4ff19103526e619ad0807aa2e149ba8f",
-    "passed": 3980,
+    "output_sha256": "4b18e01790d877d300bc5db2620b4452cb6c9ade88468a99459e751f780274be",
+    "passed": 4041,
     "failed": 3,
     "skipped": 1,
     "failed_node_ids": [
+      "tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification",
       "tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries",
-      "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module",
-      "tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree"
+      "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module"
     ]
   },
   "failure_classification": {
+    "tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification": "MEASUREMENT-RECORD-PENDING",
     "tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries": "DI-26-01",
-    "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module": "DI-26-02",
-    "tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree": "DI-25-03b"
+    "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module": "DI-26-02"
+  },
+  "failure_assertion_lines": {
+    "tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification": "E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'",
+    "tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries": "E       AssertionError: the repaired fence mask still hides a real Markdown heading: [\"14-14-SUMMARY.md :: 118 :: '## Task 3 -- ... Status'\", \"14-14-SUMMARY.md :: 124 :: '## Task 5 -- ... Status'\"]",
+    "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module": "E           AssertionError: unmutated baseline (zero-argument tests only -- parametrized tests [] are excluded, see run_module_tests) is not green before the sweep in test_governance_coverage_phase_fourteen_checkpoint: {'test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries': 'the repaired fence mask still hides a real Markdown heading: [\"14-14-SUMMARY.md :: 118 :: \\'## Task 3 -- ... Status\\'\", \"14-14-SUMMARY.md :: 124 :: \\'## Task 5 -- ... Status\\'\"]\\nassert [\"14-14-SUMMA... ... Status\\'\"] == []\\n  \\n  Left contains 2 more items, first extra item: \"14-14-SUMMARY.md :: 118 :: \\'## Task 3 -- ... Status\\'\"\\n  Use -v to get more diff'}"
   },
   "timeout_rerun": null,
   "v3_0_bar": {
@@ -54,7 +61,7 @@
     "passed_not_smaller": true,
     "failures_only_the_two_d2_residuals": false,
     "failures_outside_the_d2_residuals": [
-      "DI-25-03b"
+      "MEASUREMENT-RECORD-PENDING"
     ]
   },
   "replay": {
@@ -76,64 +83,64 @@
           "golden_path": "tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json",
           "golden_stripped_sha256": "3766ae07a08231c26d222431bdc7f5a947e4c5ca80b2cb0e87de129cbe783735",
           "replay_exit_code": 0,
-          "replayed_canonical_sha256": "e5959cb8aa5e1862921263ec9d1cf58332bcb847832137357fe975fec7c46606",
+          "replayed_canonical_sha256": "4bcf8531f531c92b54c26d39a05f9e7a7db0e7a0894ebe22df07cc4f7f39956b",
           "replayed_stripped_sha256": "3766ae07a08231c26d222431bdc7f5a947e4c5ca80b2cb0e87de129cbe783735",
           "reproduces": true,
-          "run_id": "RUN-20260925T210056Z-55fedd9c",
+          "run_id": "RUN-20260926T194742Z-55fedd9c",
           "sealed": true,
-          "sealed_path_under_run_output_root": "RUN-20260925T210056Z-55fedd9c/package.json"
+          "sealed_path_under_run_output_root": "RUN-20260926T194742Z-55fedd9c/package.json"
         },
         {
           "golden_canonical_sha256": "1793448e9ed4509191e41571d93fffc432b1e0b344a4d4e1a0f9116e4fc97aa8",
           "golden_path": "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json",
           "golden_stripped_sha256": "4ba17e40ed58216103fcd50b54770541dc29f40678b6684eb2e44a81b5fffb11",
           "replay_exit_code": 0,
-          "replayed_canonical_sha256": "e97ac837449d996785e74e3eff00b53f79e7c35c84ec1e3f953abcda3ec2405c",
+          "replayed_canonical_sha256": "30d00d1a2d6b3624bc6fdfba95a966a186f74b21fc543f4a2200d0fa8d223168",
           "replayed_stripped_sha256": "4ba17e40ed58216103fcd50b54770541dc29f40678b6684eb2e44a81b5fffb11",
           "reproduces": true,
-          "run_id": "RUN-20260925T210101Z-7c71f659",
+          "run_id": "RUN-20260926T194746Z-7c71f659",
           "sealed": true,
-          "sealed_path_under_run_output_root": "RUN-20260925T210101Z-7c71f659/package.json"
+          "sealed_path_under_run_output_root": "RUN-20260926T194746Z-7c71f659/package.json"
         },
         {
           "golden_canonical_sha256": "eda601d4edfaab9ada1833bacb26f88a99ad82f58c41e38cbec4f9412cbb6ba8",
           "golden_path": "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json",
           "golden_stripped_sha256": "033af6c700b2697231e146442d49e0e2ac50ff52badd77064405a98a69011349",
           "replay_exit_code": 6,
-          "replayed_canonical_sha256": "8b2cc2398141206287144b1da49442eea63b94bc5d7091541d82c546fdf63e5f",
+          "replayed_canonical_sha256": "1c2a7f77141fc985da661a8530d2a5684d12a0cd2242dcc0f20ba91147677e48",
           "replayed_stripped_sha256": "033af6c700b2697231e146442d49e0e2ac50ff52badd77064405a98a69011349",
           "reproduces": true,
-          "run_id": "RUN-20260925T210105Z-4b18b075",
+          "run_id": "RUN-20260926T194751Z-4b18b075",
           "sealed": true,
-          "sealed_path_under_run_output_root": "RUN-20260925T210105Z-4b18b075/package.json"
+          "sealed_path_under_run_output_root": "RUN-20260926T194751Z-4b18b075/package.json"
         }
       ]
     },
-    "output_sha256": "d7a65e0310626e60dd300c7fb0705867573d3b6faa86de64ea729e70806e2af4",
+    "output_sha256": "9f899ec880b70b3583b367ea925a1d83b5c8faa6f72a39a51e989f830d0badab",
     "sealed_file_sha256": [
       {
         "golden_path": "tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json",
-        "sealed_path_under_run_output_root": "RUN-20260925T210056Z-55fedd9c/package.json",
-        "sha256": "e5959cb8aa5e1862921263ec9d1cf58332bcb847832137357fe975fec7c46606"
+        "sealed_path_under_run_output_root": "RUN-20260926T194742Z-55fedd9c/package.json",
+        "sha256": "4bcf8531f531c92b54c26d39a05f9e7a7db0e7a0894ebe22df07cc4f7f39956b"
       },
       {
         "golden_path": "tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json",
-        "sealed_path_under_run_output_root": "RUN-20260925T210101Z-7c71f659/package.json",
-        "sha256": "e97ac837449d996785e74e3eff00b53f79e7c35c84ec1e3f953abcda3ec2405c"
+        "sealed_path_under_run_output_root": "RUN-20260926T194746Z-7c71f659/package.json",
+        "sha256": "30d00d1a2d6b3624bc6fdfba95a966a186f74b21fc543f4a2200d0fa8d223168"
       },
       {
         "golden_path": "tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json",
-        "sealed_path_under_run_output_root": "RUN-20260925T210105Z-4b18b075/package.json",
-        "sha256": "8b2cc2398141206287144b1da49442eea63b94bc5d7091541d82c546fdf63e5f"
+        "sealed_path_under_run_output_root": "RUN-20260926T194751Z-4b18b075/package.json",
+        "sha256": "1c2a7f77141fc985da661a8530d2a5684d12a0cd2242dcc0f20ba91147677e48"
       }
     ],
     "removed_paths": [
-      "evidence/demo1a_runs/RUN-20260925T210056Z-55fedd9c/package.json",
-      "evidence/demo1a_runs/RUN-20260925T210101Z-7c71f659/package.json",
-      "evidence/demo1a_runs/RUN-20260925T210105Z-4b18b075/package.json",
-      "evidence/demo1a_runs/RUN-20260925T210056Z-55fedd9c",
-      "evidence/demo1a_runs/RUN-20260925T210101Z-7c71f659",
-      "evidence/demo1a_runs/RUN-20260925T210105Z-4b18b075",
+      "evidence/demo1a_runs/RUN-20260926T194742Z-55fedd9c/package.json",
+      "evidence/demo1a_runs/RUN-20260926T194746Z-7c71f659/package.json",
+      "evidence/demo1a_runs/RUN-20260926T194751Z-4b18b075/package.json",
+      "evidence/demo1a_runs/RUN-20260926T194742Z-55fedd9c",
+      "evidence/demo1a_runs/RUN-20260926T194746Z-7c71f659",
+      "evidence/demo1a_runs/RUN-20260926T194751Z-4b18b075",
       "evidence/demo1a_runs",
       "evidence"
     ]
@@ -156,5 +163,28 @@
       "statement": "`hash-object` reads were pinned to `-c core.autocrlf=true` (27-01 Task 2), and the moved-path check gained a dated supersession leg plus five new tests (27-03 Task 2/3); not a relaxation because every change adds or re-targets an assertion, and none removes one (`test_no_tracked_population_path_has_moved_since_the_measurement_commit` still asserts both the original leg and the new superseding-commit leg)."
     }
   ],
-  "record_states": "This record was written after the certifying commit (f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc) and is not one of its digested inputs: docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json names no group in docs/demo1a/DEMO_1A_CERTIFICATION.json's own `groups`, so writing it moves no digested path and stales no certifying-commit comparison."
+  "superseded_measurement": {
+    "record_commit": "92176e20b251c6accd0abc11fcc3060605eb6c4c",
+    "record_blob": "6fdc060bf55676aa4534a537d9916ee5988e90a6",
+    "certifying_commit": "f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc",
+    "summary_line": "3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)"
+  },
+  "pre_fix_reference": {
+    "head": "074858bff62f56de2a72e249abe578b896afa23b",
+    "summary_line": "2 failed, 4011 passed, 1 skipped in 7035.64s (1:57:15)",
+    "failure_ids": [
+      "DI-26-01",
+      "DI-26-02"
+    ],
+    "failed_node_ids": [
+      "tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries",
+      "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module"
+    ],
+    "role": "PRE_FIX_REFERENCE",
+    "is_certifying_run": false,
+    "log_bytes_held": false,
+    "source": "The orchestrator's own read of the developer's `.scratch/certify.log` on 2026-09-26, recorded in the orchestrator's scope note to R27-01 (27-CLOSE-RULINGS.md); the log has left the working tree and its bytes are not held. Node ids are mapped from the two failure ids the orchestrator read, through the certification.",
+    "interpretation": "Orchestrator interpretation, not a developer ruling: R27-01's 'figures sheet' is read as this measurement record, so the pre-fix reference is retained here."
+  },
+  "record_states": "This record was written after the re-certifying commit (11fbac04aa88ff26ef69806fbf4600dddcc2a601) and is not one of its digested inputs: docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json names no group in docs/demo1a/DEMO_1A_CERTIFICATION.json's own `groups`, so writing it moves no digested path and stales no certifying-commit comparison. This record supersedes, by record, the measurement package at 92176e20b251c6accd0abc11fcc3060605eb6c4c (certifying commit f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc), per R27-01 and R27-03 (1)."
 }

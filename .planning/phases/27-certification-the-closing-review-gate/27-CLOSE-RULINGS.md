@@ -1,0 +1,32 @@
+# Phase 27 -- Close Rulings
+
+Developer rulings given during the Phase 27 close, recorded verbatim by the orchestrator in the
+main session. Nothing here is agent-authored beyond the headings, the context line and the
+provenance line of each ruling. Committed alone, before any work that acts on it.
+
+## R27-01 -- CR-03 (27-REVIEW.md): the certifying replay command fails open
+
+**Context (orchestrator).** The Phase 27 code review (27-REVIEW.md, commit 7aa40d4cbf) found CR-03:
+`main()` in `tests/test_demo1a_certification_replay.py` exits 0 when `hayes_verify` loads from
+outside this repository and when the scenario set is empty. The orchestrator reproduced it
+independently. That file is a digested `replay_proof` path of the certification accepted at CERT
+(certifying commit f8d913d32d). The orchestrator put the choice to the developer through its own
+AskUserQuestion on 2026-09-26; the developer declined that question to clarify, then gave this
+ruling as typed text in the main session.
+
+**Ruling (verbatim):**
+
+> CR-03: fix in Phase 27, not carried. main() in tests/test_demo1a_certification_replay.py must exit non-zero (a) when hayes_verify.__file__ does not resolve under this repository's src/, and (b) when the scenario count is zero; each proven RED-first against the actual defect (the shadow import and an empty scenario set), with the RED lines quoted in the SUMMARY. No relaxation of any existing assertion. The certifying run is repeated at the resulting HEAD and the certification package digests the fixed file. The 2026-09-26 run at 074858bff6 is retained on the figures sheet as the pre-fix reference, not as the certifying run.
+
+**Provenance:** Typed by the developer in the main session on 2026-09-26, after declining the
+orchestrator's own AskUserQuestion on CR-03 to clarify; not relayed through any subagent.
+
+**Scope (orchestrator note, not part of the ruling).** This ruling covers CR-03 as quoted. It does
+not re-rule CERT: the recorded CERT acceptance (27-CHECKPOINT-DEMO1B-GATE.md, e92a5c7ad6) names
+the package at certifying commit f8d913d32d, and whether it extends to the re-certified package is
+a separate question the orchestrator will ask. CR-01, CR-02, CR-04, CR-05 and CR-03's
+measurement-check half lie in undigested test files and are gap-closed under the standing
+2026-09-17 ruling (Criticals are always gap-closed). The run at 074858bff6 is known to the
+orchestrator from its own read of the developer's log `.scratch/certify.log` on 2026-09-26: its
+last line was `2 failed, 4011 passed, 1 skipped in 7035.64s (1:57:15)`, with FAILED lines for
+DI-26-01 and DI-26-02 only; that log has since left the working tree, so its bytes are not held.

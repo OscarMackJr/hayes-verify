@@ -3255,3 +3255,107 @@ addition; there is nothing here to classify under D27-13.
 **G1 process probe (before this read):** `ps -W | grep -ci "\.venv"` -> `0`. **`evidence/`
 absence:** `./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"`
 -> `False`. **Porcelain count (pre-commit):** `git status --porcelain | wc -l` -> `265`.
+
+## 27-16 Task 2 -- R27-03 (1) and the re-certifying measurement checks, RED
+
+27-16 BASE = `7b262ed14a5a2c4cb9a175d4a08a50181acacf1a` (HEAD before this task's commit; Task 1's
+own ledger commit). G1 probe before this task's own run: `0`. `evidence/` absent. Porcelain count
+(pre-commit): `265`.
+
+Implements R27-03 (1) (`_measurement_problems`'s inserted `MEASUREMENT-RECORD-PENDING` branch) and
+R27-01's pre-fix retention (`_recertification_measurement_problems`,
+`_synthetic_recertifying_measurement`, `_predicted_window_assertion_line`), in full, in this task,
+per design decisions 2-4 of `27-16-PLAN.md`. Two new tests added:
+`test_the_recertifying_measurement_records_supersession_and_pre_fix_reference` (real, RED here --
+the plan's own proposed name,
+`test_the_recertifying_measurement_records_its_supersession_its_pre_fix_reference_and_every_
+resolution`, is 123 columns as a `def` line and not in the pinned D12-20 exemption set in
+`tests/test_lint_line_length_regression.py` -- a file this plan may not touch to add one --
+shortened per 27-14's own precedent for this exact situation, every assertion and docstring
+intent unchanged) and `test_the_recertification_measurement_check_fires_on_a_planted_inconsistency`
+(the synthetic-record negative control, passes here -- it never depends on the committed file).
+
+Lint (H5): `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py`
+-> `All checks passed!`. No line of the edited file exceeds 100 columns (checked directly, not by
+ruff alone, since the project's own line-length gate is a Python-level check, not a `noqa`-suppressible
+one): a length scan of every line in the file found none over 100.
+
+Ran, in the background, `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock
+tests/test_demo1a_certification_gate_record.py`. Summary line (verbatim): `2 failed, 46 passed in
+8.09s`. `EXIT=1`.
+
+The two failing tests' first `E ` lines, verbatim:
+
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_recertifying_measurement_records_supersession_and_pre_fix_reference
+    E       assert ['DI-25-03b: ...57:15)'", ...] == []
+
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification
+    E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'
+
+The first is the new real test: `_measurement_problems` already returns `[]` against the committed
+(superseded) measurement, but `_recertification_measurement_problems` does not -- the committed
+record still lists DI-25-03b's node id as a certifying failure, and the re-certified
+`DEMO_1A_CERTIFICATION.json` now carries a `resolution` block for it (27-14), so the check
+correctly reports the resolution as contradicted by the still-superseded measurement (14 problems
+total, the first being the DI-25-03b resolution-contradiction leg). This is exactly the RED this
+task's own design calls for: the helpers are complete and correct; the record is what still needs
+rewriting (27-16 Task 3). The second is the pre-registered G5 window, unchanged since 27-14 and
+27-15: it is not affected by this task's own additions (the currently-committed measurement's
+`failure_classification` values are `DI-26-01`, `DI-26-02` and `DI-25-03b`, none of which is
+`MEASUREMENT-RECORD-PENDING`, so the newly-inserted branch is never exercised against the
+committed record before Task 3 rewrites it).
+
+**R27-03 (1), developer ruling (`e5295bebda`, "Allow both, scoped"), the inserted branch,
+verbatim** (lines 933-971 as committed):
+
+    elif code == "MEASUREMENT-RECORD-PENDING":
+        # R27-03 (1), developer ruling (e5295bebda, "Allow both, scoped"): admits exactly
+        # this one pinned failure class, for the single window test, only while
+        # certifying_commit is the commit that last changed the certification, and only
+        # when its assertion line matches the predicted one. Each unmet condition is its
+        # own named problem; this elif is inserted before the pre-existing branch below and
+        # removes or edits no line of it (G11, T-27-110).
+        if node_id not in _MEASUREMENT_WINDOW_NODE_IDS:
+            problems.append(
+                f"{node_id}: classified MEASUREMENT-RECORD-PENDING but is not the pinned "
+                "measurement window node id"
+            )
+        recertifying_commit = measurement.get("certifying_commit")
+        last_certification_commit = _certification_last_commit()
+        if recertifying_commit != last_certification_commit:
+            problems.append(
+                "MEASUREMENT-RECORD-PENDING: measurement.certifying_commit "
+                f"{recertifying_commit!r} != the certification's own last-changed commit "
+                f"{last_certification_commit!r}"
+            )
+        recorded_line = measurement.get("failure_assertion_lines", {}).get(node_id)
+        expected_line = _predicted_window_assertion_line(
+            measurement.get("certification_record_blob", ""),
+            certification.get("supersedes", {}).get("record_blob", ""),
+        )
+        preconditions_line = measurement.get("preconditions", {}).get(
+            "predicted_window_assertion_line"
+        )
+        if recorded_line != expected_line:
+            problems.append(
+                "MEASUREMENT-RECORD-PENDING: failure_assertion_lines[node_id] "
+                f"{recorded_line!r} != the predicted line {expected_line!r}"
+            )
+        if recorded_line != preconditions_line:
+            problems.append(
+                "MEASUREMENT-RECORD-PENDING: failure_assertion_lines[node_id] "
+                f"{recorded_line!r} != preconditions.predicted_window_assertion_line "
+                f"{preconditions_line!r}"
+            )
+
+**The ruled question's wording, quoted beside it** (27-CLOSE-RULINGS.md SS R27-03): "(1)
+`_measurement_problems` admits exactly one pinned failure class, MEASUREMENT-RECORD-PENDING, for
+the single window test, only while `certifying_commit` is the commit that last changed the
+certification, and only when its assertion line matches the predicted one; the repeated
+certifying run will read 3 failed (DI-26-01, DI-26-02, that window test), recorded verbatim,
+closed when 27-16 commits the new measurement." Option selected (verbatim): "Allow both, scoped".
+This branch implements exactly that scope: three conditions (a) node id is the one pinned window
+id, (b) `certifying_commit` matches the certification's own last-changed commit, (c) the recorded
+assertion line matches both the freshly-computed predicted line and the record's own
+`preconditions.predicted_window_assertion_line`, each unmet condition its own named problem, no
+existing line of `_measurement_problems` removed or edited.

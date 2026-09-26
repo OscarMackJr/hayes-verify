@@ -814,6 +814,81 @@ def _modified_test_paths(start_revision: str, end_revision: str) -> tuple[str, .
     return tuple(sorted(modified))
 
 
+# R27-03 (1): the one pinned window node id `_measurement_problems`'s inserted branch admits.
+# Written as parenthesised implicit concatenation (G10): the literal is over 100 columns as one
+# token.
+_MEASUREMENT_WINDOW_NODE_IDS: Final[tuple[str, ...]] = (
+    (
+        "tests/test_demo1a_certification_gate_record.py::"
+        "test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification"
+    ),
+)
+
+# R27-01's pinned pre-fix-reference literals (27-CLOSE-RULINGS.md's own R27-01 context note): the
+# orchestrator's own read of the developer's `.scratch/certify.log` on 2026-09-26, whose bytes are
+# not held.
+PRE_FIX_REFERENCE_HEAD: Final[str] = "074858bff62f56de2a72e249abe578b896afa23b"
+PRE_FIX_REFERENCE_SUMMARY_LINE: Final[str] = (
+    "2 failed, 4011 passed, 1 skipped in 7035.64s (1:57:15)"
+)
+PRE_FIX_REFERENCE_FAILURE_IDS: Final[tuple[str, ...]] = ("DI-26-01", "DI-26-02")
+
+# Design decision 1 (27-16-PLAN.md): the f8d913d32d measurement package this re-certifying
+# measurement supersedes by record. The same literals `test_demo1a_certification.py` already
+# pins for its own certification-side check, redeclared here rather than imported -- the
+# established convention this file's own `RULING_RECORD_COMMIT` and that module's own
+# `GATE_RULING_COMMIT` each already follow.
+SUPERSEDED_MEASUREMENT_COMMIT: Final[str] = "92176e20b251c6accd0abc11fcc3060605eb6c4c"
+SUPERSEDED_MEASUREMENT_BLOB: Final[str] = "6fdc060bf55676aa4534a537d9916ee5988e90a6"
+
+
+def _predicted_window_assertion_line(new_blob: str, superseded_blob: str) -> str:
+    """Pure: R27-03 (1)'s predicted window assertion line -- pytest `-q`'s own truncation of a
+    40-character blob-comparison string to its first 12 and last 13 characters (planner-measured
+    2026-09-26; 27-15 registered the concrete line and confirmed it against the observed one)."""
+    return (
+        f"E       AssertionError: assert '{new_blob[:12]}...{new_blob[-13:]}' == "
+        f"'{superseded_blob[:12]}...{superseded_blob[-13:]}'"
+    )
+
+
+def _git_rev_list(revision: str) -> frozenset[str]:
+    """Read-only git: every commit id `git rev-list <revision>` prints, as a set (T-1-11: no verb
+    beyond `rev-list`, no write, no lock; no merge verb is used). Redeclared here rather than
+    imported from `test_demo1a_certification`'s own `_git_rev_list` -- the established convention
+    this file's own `RULING_RECORD_COMMIT`/that module's `GATE_RULING_COMMIT` already follow, and
+    the only way to add this read without touching either module's existing import line (G11)."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), "rev-list", revision],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return frozenset(completed.stdout.split())
+
+
+def _certification_last_commit() -> str:
+    """Read-only git: the commit that last changed docs/demo1a/DEMO_1A_CERTIFICATION.json at HEAD
+    (T-1-11: `log` only, no write, no lock)."""
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "log",
+            "--format=%H",
+            "-1",
+            "--",
+            "docs/demo1a/DEMO_1A_CERTIFICATION.json",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
 def _measurement_problems(measurement: dict, certification: dict) -> list[str]:
     """Pure over its two dict arguments, plus this function's own read-only git reads (never a
     mutation): every internal-consistency problem in `measurement` against `certification` -- an
@@ -854,6 +929,45 @@ def _measurement_problems(measurement: dict, certification: dict) -> list[str]:
                 problems.append(
                     f"{node_id}: classified DI-26-06-TIMEOUT but is not a "
                     "test_demo0_terminal_determinism.py node id"
+                )
+        elif code == "MEASUREMENT-RECORD-PENDING":
+            # R27-03 (1), developer ruling (e5295bebda, "Allow both, scoped"): admits exactly
+            # this one pinned failure class, for the single window test, only while
+            # certifying_commit is the commit that last changed the certification, and only
+            # when its assertion line matches the predicted one. Each unmet condition is its
+            # own named problem; this elif is inserted before the pre-existing branch below and
+            # removes or edits no line of it (G11, T-27-110).
+            if node_id not in _MEASUREMENT_WINDOW_NODE_IDS:
+                problems.append(
+                    f"{node_id}: classified MEASUREMENT-RECORD-PENDING but is not the pinned "
+                    "measurement window node id"
+                )
+            recertifying_commit = measurement.get("certifying_commit")
+            last_certification_commit = _certification_last_commit()
+            if recertifying_commit != last_certification_commit:
+                problems.append(
+                    "MEASUREMENT-RECORD-PENDING: measurement.certifying_commit "
+                    f"{recertifying_commit!r} != the certification's own last-changed commit "
+                    f"{last_certification_commit!r}"
+                )
+            recorded_line = measurement.get("failure_assertion_lines", {}).get(node_id)
+            expected_line = _predicted_window_assertion_line(
+                measurement.get("certification_record_blob", ""),
+                certification.get("supersedes", {}).get("record_blob", ""),
+            )
+            preconditions_line = measurement.get("preconditions", {}).get(
+                "predicted_window_assertion_line"
+            )
+            if recorded_line != expected_line:
+                problems.append(
+                    "MEASUREMENT-RECORD-PENDING: failure_assertion_lines[node_id] "
+                    f"{recorded_line!r} != the predicted line {expected_line!r}"
+                )
+            if recorded_line != preconditions_line:
+                problems.append(
+                    "MEASUREMENT-RECORD-PENDING: failure_assertion_lines[node_id] "
+                    f"{recorded_line!r} != preconditions.predicted_window_assertion_line "
+                    f"{preconditions_line!r}"
                 )
         elif node_id not in non_fixed_node_ids:
             problems.append(
@@ -942,6 +1056,376 @@ def _measurement_problems(measurement: dict, certification: dict) -> list[str]:
             problems.append(f"{entry.get('path')}: empty statement")
 
     return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-16 (R27-01, R27-03 (1)): the re-certifying measurement's own supersession, pre-fix-reference
+# and resolution checks. `_measurement_problems`'s R27-03 (1) branch (above) is exercised by the
+# tests in this section too, through the honest synthetic record and the real committed one.
+# ---------------------------------------------------------------------------------------------
+
+
+def _recertification_measurement_problems(measurement: dict, certification: dict) -> list[str]:
+    """Pure over its two dict arguments, plus this function's own read-only git reads (T-1-11: no
+    verb beyond `show`/`rev-list`, no write, no lock): every problem in `measurement`'s own
+    supersession, pre-fix-reference and resolution fields (R27-01, R27-03 (1); design decision 4,
+    27-16-PLAN.md) -- a failed node id whose certification entry carries a developer `resolution`
+    (the resolution contradicted by measurement), a `superseded_measurement` field disagreeing
+    with a fresh `git show`/`git rev-parse` read or with `certification['supersedes']
+    ['certifying_commit']`, a `preconditions.prediction_commit` unreachable from `run_head`, or a
+    `pre_fix_reference` disagreeing with any of R27-01's pinned figures. Empty over an honest
+    re-certifying record."""
+    problems: list[str] = []
+    measurement_path = "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json"
+
+    failed_node_ids = set(measurement.get("full_suite", {}).get("failed_node_ids", []))
+    for failure in certification.get("close_run_failures", []):
+        if "resolution" not in failure:
+            continue
+        if failure["node_id"] in failed_node_ids:
+            problems.append(
+                f"{failure['failure_id']}: the developer's resolution is contradicted by "
+                "measurement -- its node id reappears as a certifying failure"
+            )
+
+    superseded = measurement.get("superseded_measurement", {})
+    record_commit = superseded.get("record_commit")
+    if record_commit != SUPERSEDED_MEASUREMENT_COMMIT:
+        problems.append(
+            f"superseded_measurement.record_commit {record_commit!r} != "
+            f"{SUPERSEDED_MEASUREMENT_COMMIT!r}"
+        )
+    elif _git_blob(record_commit, measurement_path) != superseded.get("record_blob"):
+        problems.append(
+            f"superseded_measurement.record_blob {superseded.get('record_blob')!r} != the blob "
+            f"git rev-parse reports at {record_commit!r}"
+        )
+    expected_certifying_commit = certification.get("supersedes", {}).get("certifying_commit")
+    if superseded.get("certifying_commit") != expected_certifying_commit:
+        problems.append(
+            f"superseded_measurement.certifying_commit {superseded.get('certifying_commit')!r} "
+            f"!= certification.supersedes.certifying_commit {expected_certifying_commit!r}"
+        )
+    if record_commit:
+        try:
+            superseded_record = json.loads(_git_show_text(record_commit, measurement_path))
+            expected_summary_line = superseded_record.get("full_suite", {}).get("summary_line")
+        except (subprocess.CalledProcessError, json.JSONDecodeError):
+            expected_summary_line = None
+        if superseded.get("summary_line") != expected_summary_line:
+            problems.append(
+                f"superseded_measurement.summary_line {superseded.get('summary_line')!r} != "
+                f"{expected_summary_line!r} (read from the blob at {record_commit!r})"
+            )
+
+    preconditions = measurement.get("preconditions", {})
+    prediction_commit = preconditions.get("prediction_commit")
+    run_head = measurement.get("run_head")
+    if not prediction_commit:
+        problems.append("preconditions.prediction_commit is missing")
+    elif not run_head:
+        problems.append("run_head is missing")
+    elif prediction_commit not in _git_rev_list(run_head):
+        problems.append(
+            f"preconditions.prediction_commit {prediction_commit!r} not in "
+            f"git rev-list {run_head!r}"
+        )
+
+    pre_fix = measurement.get("pre_fix_reference", {})
+    if pre_fix.get("head") != PRE_FIX_REFERENCE_HEAD:
+        problems.append(
+            f"pre_fix_reference.head {pre_fix.get('head')!r} != {PRE_FIX_REFERENCE_HEAD!r}"
+        )
+    if pre_fix.get("summary_line") != PRE_FIX_REFERENCE_SUMMARY_LINE:
+        problems.append(
+            f"pre_fix_reference.summary_line {pre_fix.get('summary_line')!r} != "
+            f"{PRE_FIX_REFERENCE_SUMMARY_LINE!r}"
+        )
+    close_rulings_text = (_PHASE_DIR / "27-CLOSE-RULINGS.md").read_text(encoding="utf-8")
+    if PRE_FIX_REFERENCE_SUMMARY_LINE not in close_rulings_text:
+        problems.append(
+            "PRE_FIX_REFERENCE_SUMMARY_LINE does not occur verbatim in 27-CLOSE-RULINGS.md"
+        )
+    if tuple(pre_fix.get("failure_ids", [])) != PRE_FIX_REFERENCE_FAILURE_IDS:
+        problems.append(
+            f"pre_fix_reference.failure_ids {pre_fix.get('failure_ids')!r} != "
+            f"{list(PRE_FIX_REFERENCE_FAILURE_IDS)!r}"
+        )
+    failure_by_id = {
+        failure["failure_id"]: failure for failure in certification.get("close_run_failures", [])
+    }
+    expected_failed_node_ids = [
+        failure_by_id[failure_id]["node_id"]
+        for failure_id in PRE_FIX_REFERENCE_FAILURE_IDS
+        if failure_id in failure_by_id
+    ]
+    if pre_fix.get("failed_node_ids") != expected_failed_node_ids:
+        problems.append(
+            f"pre_fix_reference.failed_node_ids {pre_fix.get('failed_node_ids')!r} != "
+            f"{expected_failed_node_ids!r}"
+        )
+    if pre_fix.get("summary_line"):
+        pre_fix_failed, _passed, _skipped = _parse_summary_counts(pre_fix["summary_line"])
+        if pre_fix_failed != len(pre_fix.get("failed_node_ids", [])):
+            problems.append(
+                f"pre_fix_reference: parsed failed count {pre_fix_failed} != "
+                f"len(failed_node_ids) {len(pre_fix.get('failed_node_ids', []))}"
+            )
+    if pre_fix.get("role") != "PRE_FIX_REFERENCE":
+        problems.append(f"pre_fix_reference.role {pre_fix.get('role')!r} != 'PRE_FIX_REFERENCE'")
+    if pre_fix.get("is_certifying_run") is not False:
+        problems.append(
+            f"pre_fix_reference.is_certifying_run {pre_fix.get('is_certifying_run')!r} != False"
+        )
+    if pre_fix.get("log_bytes_held") is not False:
+        problems.append(
+            f"pre_fix_reference.log_bytes_held {pre_fix.get('log_bytes_held')!r} != False"
+        )
+    interpretation = str(pre_fix.get("interpretation", ""))
+    for required in ("interpretation", "figures sheet", "not a developer ruling"):
+        if required not in interpretation:
+            problems.append(f"pre_fix_reference.interpretation is missing {required!r}")
+    certifying_commit = measurement.get("certifying_commit")
+    pre_fix_head = pre_fix.get("head")
+    if pre_fix_head and certifying_commit:
+        if pre_fix_head == certifying_commit:
+            problems.append("pre_fix_reference.head equals certifying_commit")
+        elif pre_fix_head not in _git_rev_list(certifying_commit):
+            problems.append(
+                f"pre_fix_reference.head {pre_fix_head!r} not in "
+                f"git rev-list {certifying_commit!r}"
+            )
+
+    return problems
+
+
+def _synthetic_recertifying_measurement(certification: dict) -> dict:
+    """An honest, in-memory-only re-certifying measurement built entirely from real, read-only git
+    reads and the live certification -- never the committed measurement file (which, until this
+    plan's own Task 3 GREEN commit, still names the superseded f8d913d32d package). Passes both
+    `_measurement_problems` and `_recertification_measurement_problems` unchanged; every field a
+    test tampers with is named in
+    `test_the_recertification_measurement_check_fires_on_a_planted_inconsistency`. Never written
+    anywhere."""
+    certifying_commit = _certification_last_commit()
+    certification_record_blob = _git_blob(
+        certifying_commit, "docs/demo1a/DEMO_1A_CERTIFICATION.json"
+    )
+    superseded_record_blob = certification["supersedes"]["record_blob"]
+    window_node_id = _MEASUREMENT_WINDOW_NODE_IDS[0]
+    assertion_line = _predicted_window_assertion_line(
+        certification_record_blob, superseded_record_blob
+    )
+
+    modified_paths = _modified_test_paths(PHASE_TWENTY_SEVEN_START_REVISION, certifying_commit)
+
+    superseded_measurement_record = json.loads(
+        _git_show_text(
+            SUPERSEDED_MEASUREMENT_COMMIT, "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json"
+        )
+    )
+    superseded_summary_line = superseded_measurement_record["full_suite"]["summary_line"]
+
+    failure_by_id = {
+        failure["failure_id"]: failure for failure in certification["close_run_failures"]
+    }
+    pre_fix_failed_node_ids = [
+        failure_by_id[failure_id]["node_id"] for failure_id in PRE_FIX_REFERENCE_FAILURE_IDS
+    ]
+
+    summary_line = "1 failed, 1 passed in 1.00s"
+    return {
+        "record_type": "DEMO1A_CERTIFYING_MEASUREMENT",
+        "certification_record": "docs/demo1a/DEMO_1A_CERTIFICATION.json",
+        "certifying_commit": certifying_commit,
+        "certification_record_blob": certification_record_blob,
+        "measured_at_head": certifying_commit,
+        "run_head": certifying_commit,
+        "preconditions": {
+            "prediction_commit": certifying_commit,
+            "predicted_window_assertion_line": assertion_line,
+        },
+        "full_suite": {
+            "command": "synthetic, in-memory only, never run",
+            "summary_line": summary_line,
+            "exit_line": "EXIT=1",
+            "output_sha256": "0" * 64,
+            "passed": 1,
+            "failed": 1,
+            "skipped": 0,
+            "failed_node_ids": [window_node_id],
+        },
+        "failure_classification": {window_node_id: "MEASUREMENT-RECORD-PENDING"},
+        "failure_assertion_lines": {window_node_id: assertion_line},
+        "timeout_rerun": None,
+        "v3_0_bar": {
+            "v3_0_passed": certification["suite_bar"]["v3_0_passed"],
+            "v3_0_failed_node_ids": certification["suite_bar"]["v3_0_failed_node_ids"],
+            "passed_not_smaller": 1 >= certification["suite_bar"]["v3_0_passed"],
+            "failures_only_the_two_d2_residuals": False,
+            "failures_outside_the_d2_residuals": ["MEASUREMENT-RECORD-PENDING"],
+        },
+        "tests_modified_since_phase_start": [
+            {"path": path, "statement": f"synthetic control: {path} is not touched by this test"}
+            for path in modified_paths
+        ],
+        "superseded_measurement": {
+            "record_commit": SUPERSEDED_MEASUREMENT_COMMIT,
+            "record_blob": SUPERSEDED_MEASUREMENT_BLOB,
+            "certifying_commit": certification["supersedes"]["certifying_commit"],
+            "summary_line": superseded_summary_line,
+        },
+        "pre_fix_reference": {
+            "head": PRE_FIX_REFERENCE_HEAD,
+            "summary_line": PRE_FIX_REFERENCE_SUMMARY_LINE,
+            "failure_ids": list(PRE_FIX_REFERENCE_FAILURE_IDS),
+            "failed_node_ids": pre_fix_failed_node_ids,
+            "role": "PRE_FIX_REFERENCE",
+            "is_certifying_run": False,
+            "log_bytes_held": False,
+            "interpretation": (
+                "Orchestrator interpretation, not a developer ruling: R27-01's 'figures sheet' "
+                "is read as this measurement record, so the pre-fix reference is retained here."
+            ),
+        },
+        "record_states": "synthetic, in-memory only, never written",
+    }
+
+
+def test_the_recertifying_measurement_records_supersession_and_pre_fix_reference() -> None:
+    """The real, committed record -- the plan's own
+    `test_the_recertifying_measurement_records_its_supersession_its_pre_fix_reference_and_every_
+    resolution` (123 columns as a `def` line, over the 100-column gate and not in the pinned
+    D12-20 exemption set) shortened here, every assertion and docstring intent unchanged (27-14's
+    own precedent for this exact situation). Fails RED (Task 2) against the still-superseded
+    measurement, which names f8d913d32d and carries neither `superseded_measurement` nor
+    `pre_fix_reference`; passes GREEN (Task 3) once the record is rewritten for the re-certifying
+    commit."""
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+    assert _recertification_measurement_problems(measurement, certification) == []
+
+
+def test_the_recertification_measurement_check_fires_on_a_planted_inconsistency() -> None:
+    """The synthetic honest record is built from real, read-only git and certification data --
+    never the committed measurement file, so this control never depends on it. Every variant
+    below is a deep, in-memory copy; nothing is written anywhere."""
+    certification = _certification()
+    synthetic = _synthetic_recertifying_measurement(certification)
+    assert _measurement_problems(synthetic, certification) == []
+    assert _recertification_measurement_problems(synthetic, certification) == []
+
+    window_node_id = _MEASUREMENT_WINDOW_NODE_IDS[0]
+
+    # (i) the window class on another node id
+    other_node_id = json.loads(json.dumps(synthetic))
+    planted_id = "tests/test_planted.py::test_planted"
+    other_node_id["full_suite"]["failed_node_ids"] = [planted_id]
+    other_node_id["failure_classification"] = {planted_id: "MEASUREMENT-RECORD-PENDING"}
+    other_node_id["failure_assertion_lines"] = {
+        planted_id: synthetic["failure_assertion_lines"][window_node_id]
+    }
+    assert any(
+        "not the pinned measurement window node id" in problem
+        for problem in _measurement_problems(other_node_id, certification)
+    )
+
+    # (ii) the window class with certifying_commit set to the superseded commit
+    wrong_commit = json.loads(json.dumps(synthetic))
+    wrong_commit["certifying_commit"] = certification["supersedes"]["certifying_commit"]
+    assert any(
+        "MEASUREMENT-RECORD-PENDING" in problem
+        for problem in _measurement_problems(wrong_commit, certification)
+    )
+
+    # (iii) the window class with its recorded E line altered by one character
+    altered_line = json.loads(json.dumps(synthetic))
+    original = altered_line["failure_assertion_lines"][window_node_id]
+    replacement = "0" if original[-1] != "0" else "1"
+    altered_line["failure_assertion_lines"][window_node_id] = original[:-1] + replacement
+    assert any(
+        "MEASUREMENT-RECORD-PENDING" in problem
+        for problem in _measurement_problems(altered_line, certification)
+    )
+
+    # (iv) the window class with no recorded E line
+    missing_line = json.loads(json.dumps(synthetic))
+    missing_line["failure_assertion_lines"] = {}
+    assert any(
+        "MEASUREMENT-RECORD-PENDING" in problem
+        for problem in _measurement_problems(missing_line, certification)
+    )
+
+    # (v) DI-25-03b's node id added to failed_node_ids (and classified) while the certification
+    # records its resolution
+    di_25_03b = next(
+        failure
+        for failure in certification["close_run_failures"]
+        if failure["failure_id"] == "DI-25-03b"
+    )
+    resolution_contradicted = json.loads(json.dumps(synthetic))
+    resolution_contradicted["full_suite"]["failed_node_ids"].append(di_25_03b["node_id"])
+    resolution_contradicted["failure_classification"][di_25_03b["node_id"]] = "DI-25-03b"
+    assert any(
+        "DI-25-03b" in problem
+        for problem in _recertification_measurement_problems(
+            resolution_contradicted, certification
+        )
+    )
+
+    # (vi) pre_fix_reference.summary_line altered by one character
+    pre_fix_altered = json.loads(json.dumps(synthetic))
+    line = pre_fix_altered["pre_fix_reference"]["summary_line"]
+    replacement = "0" if line[-1] != "0" else "1"
+    pre_fix_altered["pre_fix_reference"]["summary_line"] = line[:-1] + replacement
+    assert any(
+        "summary_line" in problem
+        for problem in _recertification_measurement_problems(pre_fix_altered, certification)
+    )
+
+    # (vii) is_certifying_run: true
+    is_certifying = json.loads(json.dumps(synthetic))
+    is_certifying["pre_fix_reference"]["is_certifying_run"] = True
+    assert any(
+        "is_certifying_run" in problem
+        for problem in _recertification_measurement_problems(is_certifying, certification)
+    )
+
+    # (viii) log_bytes_held: true
+    log_bytes = json.loads(json.dumps(synthetic))
+    log_bytes["pre_fix_reference"]["log_bytes_held"] = True
+    assert any(
+        "log_bytes_held" in problem
+        for problem in _recertification_measurement_problems(log_bytes, certification)
+    )
+
+    # (ix) interpretation without 'not a developer ruling'
+    interpretation = json.loads(json.dumps(synthetic))
+    interpretation["pre_fix_reference"]["interpretation"] = (
+        "Orchestrator interpretation: R27-01's 'figures sheet' is read as this measurement "
+        "record."
+    )
+    assert any(
+        "interpretation" in problem
+        for problem in _recertification_measurement_problems(interpretation, certification)
+    )
+
+    # (x) superseded_measurement.record_blob altered
+    blob_altered = json.loads(json.dumps(synthetic))
+    blob_altered["superseded_measurement"]["record_blob"] = "0" * 40
+    assert any(
+        "record_blob" in problem
+        for problem in _recertification_measurement_problems(blob_altered, certification)
+    )
+
+    # (xi) preconditions.prediction_commit set to a commit not reachable from run_head
+    unreachable = json.loads(json.dumps(synthetic))
+    unreachable["preconditions"]["prediction_commit"] = "f" * 40
+    assert any(
+        "prediction_commit" in problem
+        for problem in _recertification_measurement_problems(unreachable, certification)
+    )
 
 
 def test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification() -> None:

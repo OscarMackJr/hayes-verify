@@ -1450,8 +1450,8 @@ golden packages and replay proof)
 - [x] 27-05-PLAN.md -- the DEMO-1A certification record (certifying commit) (wave 5)
 - [x] 27-06-PLAN.md -- certifying full suite, fresh replay, measurement record (wave 6)
 - [x] 27-07-PLAN.md -- unruled gate record and measurement-consistency checks (wave 7)
-- [ ] 27-08-PLAN.md -- the review packet and its fidelity checks (wave 8)
-- [ ] 27-09-PLAN.md -- the blocking human checkpoint (wave 9)
+- [x] 27-08-PLAN.md -- the review packet and its fidelity checks (wave 8)
+- [x] 27-09-PLAN.md -- the blocking human checkpoint (wave 9)
 
 ## Progress
 
@@ -1486,7 +1486,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
-| 27. Certification & the Closing Review Gate | v4.0 | 7/9 | In Progress | - |
+| 27. Certification & the Closing Review Gate | v4.0 | 9/9 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

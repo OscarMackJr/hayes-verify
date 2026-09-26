@@ -2564,3 +2564,124 @@ pre-commit) -> `229	0	tests/test_demo1a_certification_replay.py` -- `0` deleted.
 
 `evidence/` confirmed absent after the run. No `.pytest-temp` leak outside the gitignored basetemp
 (`pyproject.toml`'s `--basetemp=.pytest-temp`, pre-existing, unrelated to `evidence/`).
+
+## 27-12 Task 2 -- GREEN
+
+2026-09-26T17:00:00Z (UTC).
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_replay.py tests/test_demo1a_certification.py tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase27_governance.py tests/test_lint_line_length_regression.py tests/test_aa4_run_record_sink.py
+
+Runner summary line (verbatim): `2 failed, 107 passed in 43.83s`. The replay file run solo (same
+command, that one file only) reads `11 passed`.
+
+Failing ids, each classified:
+
+- `tests/test_demo1a_certification.py::test_every_digest_matches_the_committed_blob_at_head` -- G5
+  window (the digested replay file has moved; expected until 27-14 re-certifies).
+- `tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification`
+  -- G5 window (same cause).
+
+Neither is a divergence: both are exactly the two tests 27-10 § G5 names.
+
+### The removed-set check
+
+Command:
+
+    ./.venv/Scripts/python.exe -c "import collections, pathlib, re, subprocess; L = pathlib.Path('.planning/phases/27-certification-the-closing-review-gate/27-RED-OBSERVATIONS.md').read_text(encoding='utf-8'); B = re.search(r'^27-12 BASE = ([0-9a-f]{40})$', L, re.M).group(1); E = L.split('BEGIN EXPECTED-REMOVED 27-12\n', 1)[1].split('\nEND EXPECTED-REMOVED 27-12', 1)[0].split('\n'); P = 'tests/test_demo1a_certification_replay.py'; old = subprocess.run(['git', 'show', B + ':' + P], capture_output=True, text=True, check=True).stdout.split('\n'); new = pathlib.Path(P).read_text(encoding='utf-8').split('\n'); k = lambda s: bool(s.strip()) and not re.fullmatch(r'[\s)\]},]*', s); d = collections.Counter(x for x in old if k(x)) - collections.Counter(x for x in new if k(x)); print(len(list(d.elements())), d == collections.Counter(E)); raise SystemExit(0 if d == collections.Counter(E) else 1)"
+
+Printed line: `13 True`. Exit status `0`.
+
+One deviation from a first attempt, corrected before this printed line: the first draft of
+`test_main_exits_non_zero_when_hayes_verify_resolves_outside_src_in_process` (Task 1) split
+`monkeypatch.setattr(hayes_verify, "__file__", ...)` across multiple lines, and its opening line
+`    monkeypatch.setattr(` collided with one of the two identical pre-registered lines (row 8 or
+11), masking one of the two removals in the multiset diff (`13 False`, with
+`monkeypatch.setattr(` under-counted by one and a docstring line over-counted -- see below). Fixed
+by rewriting that call as a single line (`shadow_init = ...; monkeypatch.setattr(hayes_verify,
+"__file__", str(shadow_init))`), which does not reproduce the pre-registered line. This is a
+Task 1 test-only fix (Rule 1, a genuine bug in the RED test's own formatting); it does not touch
+any of the 13 pre-registered lines or their replacements, and the RED figures (`6 failed, 5
+passed`) are unaffected by it (verified by re-running Task 1's own solo command after the fix,
+same summary line).
+
+A second, related mistake in this same first attempt: the new prose I added to
+`test_main_prints_canonical_json_and_returns_by_all_reproduce`'s docstring replaced its own last
+line, `    with."""`, with new wording ending the docstring differently -- an edit to a
+pre-existing docstring line, which R27-01's "no relaxation" and this plan's stricter multiset check
+both forbid outside the 13 pre-registered removals. Fixed by restoring that docstring to its
+original four lines, byte-for-byte, and moving the WR-07/design-decision-3 explanation into new
+`#` comment lines after the docstring, before the first statement -- the same technique design
+decision 2 uses above `main` itself. Neither mistake reached a commit; both are corrected in the
+Task 2 diff below.
+
+### Each of the 13 removed lines, its replacement, grouped by cause
+
+**R27-01 driver (`run_certification_replay`/`main`):**
+
+1. Before: `    all_reproduce = True` -- After: removed; folded into the one-line computation below.
+2. Before: `        if not reproduces:` -- After: removed; folded into the one-line computation below.
+3. Before: `            all_reproduce = False` -- After: removed; folded into the one-line
+   computation below. Lines 1-3's replacement (one new line, after the loop):
+   `all_reproduce = bool(scenarios) and all(scenario["reproduces"] for scenario in scenarios)`.
+4. Before: `    return 0 if record["all_reproduce"] else 1` -- After: `main`'s own origin-first
+   refusal (returns `2` before any replay when `_hayes_verify_origin_in_repository()` is false),
+   and, after the replay, `return 0 if ok else 1` where `ok` requires the record's own origin flag,
+   a non-empty scenario set, every scenario's `reproduces` and `sealed`, and `all_reproduce`.
+
+**The R27-01(b)-covered test record (design decision 3):**
+
+5. Before: `        "scenarios": [],` -- After:
+   `"scenarios": [{"golden_path": path, "reproduces": True, "sealed": True} for path, _recipe in
+   CERTIFICATION_REPLAY_SCENARIOS]` -- three reproducing, sealed scenarios, not zero.
+
+**WR-07 (the same test's signature and patch mechanism):**
+
+6. Before: `    monkeypatch: pytest.MonkeyPatch, capsysbinary: pytest.CaptureFixture[bytes]` --
+   After: `    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsysbinary:
+   pytest.CaptureFixture[bytes]` (adds the `tmp_path` parameter the `RUN_OUTPUT_ROOT` redirect
+   needs).
+7. Before: `    this_module = sys.modules[__name__]` -- After: removed; `main.__globals__` used
+   directly.
+8. Before: `    monkeypatch.setattr(` (first occurrence) -- After:
+   `monkeypatch.setitem(main.__globals__, "run_certification_replay", lambda **_kwargs:
+   reproducing_record)` (one line).
+9. Before: `        this_module, "run_certification_replay", lambda **_kwargs:
+   reproducing_record,` -- After: folded into item 8's one-line call.
+10. Before: `        raising=False,` (first occurrence) -- After: removed (`setitem` takes no
+    `raising` keyword).
+11. Before: `    monkeypatch.setattr(` (second occurrence) -- After:
+    `monkeypatch.setitem(main.__globals__, "run_certification_replay", lambda **_kwargs:
+    failing_record)` (one line).
+12. Before: `        this_module, "run_certification_replay", lambda **_kwargs: failing_record,` --
+    After: folded into item 11's one-line call.
+13. Before: `        raising=False,` (second occurrence) -- After: removed.
+
+No "relaxation" judgement is made about any of the above (G11): they are reported as changes, not
+characterised.
+
+### WR-07's own failing-first control
+
+None exists. WR-07 removes a fail-open path (`raising=False` silently creating an attribute rather
+than patching the real one) that no test can observe failing -- the change is disclosed, not proven
+RED-first, exactly as `27-12-PLAN.md`'s must_haves state.
+
+### Ruff and line length
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_replay.py` ->
+`All checks passed!`. No line of the file exceeds 100 columns (checked by script, H5, G10).
+
+### Numstat, evidence and porcelain (pre-commit)
+
+`git diff --stat HEAD -- src tests/test_demo1a_golden_package_sweep_coverage.py docs` -> empty:
+only the replay file and this ledger changed.
+
+`evidence/` confirmed absent. `git status --porcelain | wc -l` -> `266` (265 baseline + this
+task's own now-modified replay file; the ledger edit lands in the same commit, returning the count
+to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).
+
+The new blob (`git hash-object tests/test_demo1a_certification_replay.py`, taken on the working
+tree immediately before this commit -- content-addressed, so it is byte-identical to
+`git rev-parse HEAD:tests/test_demo1a_certification_replay.py` once committed, since no further
+edit to the file follows): `4f88a9c416a244d5b96a8611999c2dc8faee238b`.

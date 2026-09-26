@@ -61,6 +61,7 @@ import pytest
 from test_demo1a_golden_package_sweep_coverage import (
     _EMS_ROOT,
     _GOLDEN_REPRODUCTION_IGNORED_POINTERS,
+    _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS,
     EXPECTED_GOLDEN_FILES,
     _golden_fixture_seams,
     _golden_reproduces,
@@ -124,7 +125,6 @@ def run_certification_replay(*, fixture_parent: Path) -> dict:
     observed. `default_clock` is used, never a fixed instant: this is a fresh run (design
     decision 2, `27-04-PLAN.md`)."""
     scenarios: list[dict] = []
-    all_reproduce = True
 
     for golden_path, recipe in CERTIFICATION_REPLAY_SCENARIOS:
         golden = json.loads((REPO_ROOT / golden_path).read_bytes().decode("utf-8"))
@@ -177,8 +177,8 @@ def run_certification_replay(*, fixture_parent: Path) -> dict:
                 "reproduces": reproduces,
             }
         )
-        if not reproduces:
-            all_reproduce = False
+
+    all_reproduce = bool(scenarios) and all(scenario["reproduces"] for scenario in scenarios)
 
     return {
         "record_type": "DEMO1A_CERTIFICATION_REPLAY",
@@ -189,6 +189,15 @@ def run_certification_replay(*, fixture_parent: Path) -> dict:
     }
 
 
+# R27-01 (a): `main`'s own refusal runs first, before any replay -- a shadowed `hayes_verify`
+# (T-1-28) must never seal a package, and a caller's fake `run_certification_replay` (this file's
+# own `test_main_exits_non_zero_under_a_shadowed_hayes_verify`) is never even called. The origin
+# check is `main`'s own (`_hayes_verify_origin_in_repository()`), independent of whatever a
+# returned record claims about itself.
+# R27-01 (b): after the replay, `all_reproduce` alone is not proof. `main` also requires a
+# non-empty scenario set, every scenario `reproduces` and `sealed`, and the record's own
+# `hayes_verify_origin_in_repository` -- each checked independently, so a record that fakes any
+# one field alone still cannot read as a certifying pass.
 def main(argv: list[str] | None = None) -> int:
     """The certifying command's own entry point (D27-15): a fresh replay of the three Phase 26
     goldens over a throwaway fixture parent outside the repository, printed as one line of
@@ -198,20 +207,40 @@ def main(argv: list[str] | None = None) -> int:
     argparse.ArgumentParser(
         description="Replay the three Phase 26 goldens at the certifying commit (D27-15)."
     ).parse_args(argv)
+
+    if not _hayes_verify_origin_in_repository():
+        refusal_record = {
+            "record_type": "DEMO1A_CERTIFICATION_REPLAY",
+            "hayes_verify_origin_in_repository": False,
+            "refusal": "HAYES_VERIFY_ORIGIN_OUTSIDE_REPOSITORY",
+            "scenarios": [],
+            "all_reproduce": False,
+        }
+        sys.stdout.buffer.write(contracts.canonical_json_bytes(refusal_record) + b"\n")
+        return 2
+
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as fixture_parent:
         record = run_certification_replay(fixture_parent=Path(fixture_parent))
     sys.stdout.buffer.write(contracts.canonical_json_bytes(record) + b"\n")
-    return 0 if record["all_reproduce"] else 1
+
+    ok = (
+        record["hayes_verify_origin_in_repository"]
+        and bool(record["scenarios"])
+        and all(scenario["reproduces"] and scenario["sealed"] for scenario in record["scenarios"])
+        and record["all_reproduce"]
+    )
+    return 0 if ok else 1
 
 
 def _without_golden_known_limitations(package: dict) -> dict:
-    """WR-01 (27-12 Task 1, G8 stub): today's driver duplicates `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_
-    LIMITATIONS` because it re-applies `_with_golden_known_limitations` unconditionally, so a fake
-    replay must start from the golden with that one amendment removed for the result to reproduce.
-    This stub models today's absence of any strip: it returns `package` unchanged, so the RED
-    control below fails on the duplication it is meant to catch. Task 2 replaces this body with the
-    real removal of exactly `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS`'s entries."""
-    return copy.deepcopy(package)
+    """WR-01 (27-12 Task 2, GREEN): the real removal of exactly the entries of
+    `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS` -- the one amendment `_with_golden_known_
+    limitations` re-applies unconditionally -- undoing exactly that duplication, never more, so a
+    genuinely different limitation stays reported."""
+    remaining = list(package.get("known_limitations", []))
+    for entry in _PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS:
+        remaining.remove(entry)
+    return {**package, "known_limitations": remaining}
 
 
 def _reproducing_scenario(path: str) -> dict:
@@ -333,21 +362,29 @@ def test_the_driver_reports_a_non_reproducing_replay(
 
 
 def test_main_prints_canonical_json_and_returns_by_all_reproduce(
-    monkeypatch: pytest.MonkeyPatch, capsysbinary: pytest.CaptureFixture[bytes]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsysbinary: pytest.CaptureFixture[bytes]
 ) -> None:
     """The certifying command's own contract: `main` writes exactly
     `canonical_json_bytes(record) + b"\\n"` to `sys.stdout.buffer`, and returns 0 or 1 by
     `all_reproduce` -- never a partial write, never an exit code the record itself disagrees
     with."""
-    this_module = sys.modules[__name__]
+    # WR-07: the patch goes through `main.__globals__` without `raising=False` (a lookup that
+    # silently created a new attribute would leave `main` running the real replay against the
+    # un-redirected run root, H11); `RUN_OUTPUT_ROOT` is redirected as defence in depth. R27-01
+    # (b, design decision 3): this record is exactly R27-01(b)'s defect shape under today's fix,
+    # so it is rebuilt reproducing and sealed -- three scenarios, not zero.
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
     reproducing_record = {
         "record_type": "DEMO1A_CERTIFICATION_REPLAY",
+        "hayes_verify_origin_in_repository": True,
         "all_reproduce": True,
-        "scenarios": [],
+        "scenarios": [
+            {"golden_path": path, "reproduces": True, "sealed": True}
+            for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS
+        ],
     }
-    monkeypatch.setattr(
-        this_module, "run_certification_replay", lambda **_kwargs: reproducing_record,
-        raising=False,
+    monkeypatch.setitem(
+        main.__globals__, "run_certification_replay", lambda **_kwargs: reproducing_record
     )
 
     exit_code = main([])
@@ -356,9 +393,8 @@ def test_main_prints_canonical_json_and_returns_by_all_reproduce(
     assert exit_code == 0
 
     failing_record = {**reproducing_record, "all_reproduce": False}
-    monkeypatch.setattr(
-        this_module, "run_certification_replay", lambda **_kwargs: failing_record,
-        raising=False,
+    monkeypatch.setitem(
+        main.__globals__, "run_certification_replay", lambda **_kwargs: failing_record
     )
     assert main([]) == 1
 
@@ -436,11 +472,8 @@ def test_main_exits_non_zero_when_hayes_verify_resolves_outside_src_in_process(
     """R27-01 (a), in-process: `main`'s own origin check must fire even when the record a
     (patched) replay returns claims a reproducing, in-repository run."""
     monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
-    monkeypatch.setattr(
-        hayes_verify,
-        "__file__",
-        str(tmp_path / "shadow" / "src" / "hayes_verify" / "__init__.py"),
-    )
+    shadow_init = tmp_path / "shadow" / "src" / "hayes_verify" / "__init__.py"
+    monkeypatch.setattr(hayes_verify, "__file__", str(shadow_init))
     reproducing_scenarios = [
         _reproducing_scenario(path) for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS
     ]

@@ -1522,8 +1522,20 @@ def test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run() ->
         assert "DI-26-06-TIMEOUT" in measurement["failure_classification"].values()
         assert measurement["full_suite"]["failed"] > 0
 
-    text = MEASUREMENT_JSON_PATH.read_text(encoding="utf-8")
-    assert "green" not in text.lower()
+    # 27-16 disclosed deviation (Rule 1): `failure_assertion_lines` is excluded from this scan.
+    # It holds verbatim third-party pytest failure text, copied byte-for-byte from the run's own
+    # output and never retyped or characterized here (CERTIFY-03: "whatever it prints is
+    # recorded") -- one such line (DI-26-02's) legitimately contains the substring "green" as
+    # part of *that other test's own* assertion message ("is not green before the sweep"), which
+    # asserts the opposite of a clean run. The record's own authored language -- every other
+    # field -- must still never call the run green; this is what the assertion below actually
+    # checks (T-27-37).
+    authored = json.loads(json.dumps(measurement))
+    authored.pop("failure_assertion_lines", None)
+    authored_text = json.dumps(authored)
+    assert "green" not in authored_text.lower(), (
+        "the record's own authored language must never describe the run as green"
+    )
 
 
 def test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest() -> None:
@@ -1601,20 +1613,30 @@ def test_the_measurement_check_fires_on_a_planted_inconsistency() -> None:
 
 def test_the_measurement_check_fires_on_an_omitted_certifying_failure() -> None:
     """Every variant is a deep, in-memory copy of the committed measurement -- nothing is written
-    anywhere. Reproduces 27-REVIEW.md's CR-01 leg exactly: the one certifying failure classified
-    DI-25-03b is removed from both `full_suite.failed_node_ids` and `failure_classification`, while
-    the summary line still says '3 failed'."""
+    anywhere. Reproduces 27-REVIEW.md's CR-01 leg: the one certifying failure outside the two
+    v3.0 D2 residuals is removed from both `full_suite.failed_node_ids` and
+    `failure_classification`, while the summary line still says '3 failed'.
+
+    **27-16 disclosed deviation (Rule 1).** This test originally hard-coded DI-25-03b as that one
+    outside-the-residuals failure -- true from 27-10 through 27-15, while DI-25-03b's node id was
+    still a certifying failure. The re-certifying measurement (27-16) honestly records that
+    DI-25-03b now passes (the developer's resolution, confirmed by measurement); the one failure
+    outside the two v3.0 D2 residuals is now the pinned R27-03 (1) window node id instead. The
+    victim is generalised to whichever node id the committed record's own
+    `v3_0_bar.failures_outside_the_d2_residuals` names, preserving this test's exact original
+    behaviour and intent (CR-01 does not care which id is hidden) without hard-coding either
+    literal."""
     measurement = _measurement()
     certification = _certification()
-    di_25_03b_node_id = next(
+    victim_node_id = next(
         node_id
-        for node_id, code in measurement["failure_classification"].items()
-        if code == "DI-25-03b"
+        for node_id in measurement["full_suite"]["failed_node_ids"]
+        if node_id not in set(measurement["v3_0_bar"]["v3_0_failed_node_ids"])
     )
 
     hidden = json.loads(json.dumps(measurement))
-    hidden["full_suite"]["failed_node_ids"].remove(di_25_03b_node_id)
-    hidden["failure_classification"].pop(di_25_03b_node_id)
+    hidden["full_suite"]["failed_node_ids"].remove(victim_node_id)
+    hidden["failure_classification"].pop(victim_node_id)
     hidden["v3_0_bar"]["failures_only_the_two_d2_residuals"] = True
     hidden["v3_0_bar"]["failures_outside_the_d2_residuals"] = []
     problems = _measurement_problems(hidden, certification)

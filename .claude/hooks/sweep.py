@@ -7,7 +7,13 @@ It does nothing unless the tool call's cwd is inside REPO. It never modifies a f
 import json, os, sys
 
 REPO = os.path.normcase(os.path.abspath("C:/temp/standars/hayes-verify"))
-BANNED = [b"applicability_state", b"run_evaluation", b"EvaluatorRegistry", b"collect_repository_evidence", b"live_evaluat"]
+BANNED = [
+    b"applicability_state",
+    b"run_evaluation",
+    b"EvaluatorRegistry",
+    b"collect_repository_evidence",
+    b"live_evaluat",
+]
 
 
 def in_repo(cwd: str) -> bool:
@@ -35,9 +41,11 @@ def main() -> int:
     if "/src/" in path.replace("\\", "/") or path.endswith(".py"):
         for tok in BANNED:
             if tok in data:
-                problems.append(f"banned discovery token {tok.decode()} (D24-01 / Phase 15 collision)")
+                problems.append(
+                    f"banned discovery token {tok.decode()} (D24-01 / Phase 15 collision)")
     if problems:
-        print("SWEEP FAILED on " + path + ": " + "; ".join(problems) + ". Fix before continuing.", file=sys.stderr)
+        print("SWEEP FAILED on " + path
+              + ": " + "; ".join(problems) + ". Fix before continuing.", file=sys.stderr)
         return 2
     return 0
 

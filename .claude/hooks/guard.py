@@ -19,14 +19,17 @@ import json, os, re, subprocess, sys
 REPO = os.path.normcase(os.path.abspath("C:/temp/standars/hayes-verify"))
 
 DENY_BASH = [
-    (r"""(^|[\s;&|"'(`])python(3)?(\.exe)?(\s|$|["'])""", "Use ./.venv/Scripts/python.exe, never bare python (T-1-28)."),
-    (r"""(^|[\s;&|"'(`])(?<!-m\s)pytest(\s|$|["'])""", "Use ./.venv/Scripts/python.exe -m pytest, never bare pytest."),
+    (r"""(^|[\s;&|"'(`])python(3)?(\.exe)?(\s|$|["'])""",
+     "Use ./.venv/Scripts/python.exe, never bare python (T-1-28)."),
+    (r"""(^|[\s;&|"'(`])(?<!-m\s)pytest(\s|$|["'])""",
+     "Use ./.venv/Scripts/python.exe -m pytest, never bare pytest."),
     (r"git\s+(clean|reset|stash|push|merge)\b", "Banned git verb (T-1-11). Hand-revert instead."),
     (r"git\s+(checkout|restore)\s+--", "Banned git verb (T-1-11). Hand-revert instead."),
     (r"ruff\s+check.*--fix", "ruff --fix is banned. Lint only the files this task edits."),
     (r"--basetemp", "Never pass your own --basetemp; pyproject.toml owns it."),
     (r"\.\./ems|standars[/\\]ems", "Never touch ../ems from a command."),
-    (r"(?i:gsd[-_](?:tools|sdk|core)|get-shit-done|\bgsd)\b.*\b(state|roadmap|requirements|phase)\.|phase\.complete", "Tracking is written by hand in this project."),
+    (r"(?i:gsd[-_](?:tools|sdk|core)|get-shit-done|\bgsd)\b.*\b(state|roadmap|requirements|phase)\.|phase\.complete",
+     "Tracking is written by hand in this project."),
 ]
 DENY_PATHS = [
     (r"\.git[/\\]logs", "Never edit .git/logs; it is tamper evidence."),
@@ -35,8 +38,10 @@ DENY_PATHS = [
     (r"standars[/\\]hayes-aa4-runtime-promotion", "Wrong repository."),
 ]
 
-LOG = "C:/temp/standars/.hayes-scratch/guard.log"  # every call the guard sees, for diagnosing misses
-PROCESS_QUERY_TIMEOUT = 8  # seconds; raise to 15 (and the hook timeout in settings.json to 20) if CIM is slow
+# Every call the guard sees, for diagnosing misses.
+LOG = "C:/temp/standars/.hayes-scratch/guard.log"
+# Seconds; raise to 15 (and the hook timeout in settings.json to 20) if CIM is slow.
+PROCESS_QUERY_TIMEOUT = 8
 
 
 def in_repo(cwd: str) -> bool:
@@ -62,7 +67,8 @@ def pytest_running() -> bool:
     """True if any python.exe command line contains 'pytest'. Matches command lines, not image
     names: this guard is itself a python.exe (twice, via the venv launcher), so counting images
     is never zero. Fails closed on error or timeout."""
-    ps = "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | ForEach-Object { $_.CommandLine }"
+    ps = ("Get-CimInstance Win32_Process -Filter \"Name='python.exe'\""
+          " | ForEach-Object { $_.CommandLine }")
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
                              capture_output=True, text=True, timeout=PROCESS_QUERY_TIMEOUT).stdout
@@ -88,7 +94,9 @@ def main() -> int:
             if re.search(pat, cmd):
                 print(f"DENIED: {why}", file=sys.stderr); return 2
         if "-m pytest" in cmd and pytest_running():
-            print("DENIED: a pytest is already running (or the process query timed out). One pytest at a time. Wait ten seconds, then retry.", file=sys.stderr); return 2
+            print("DENIED: a pytest is already running (or the process query timed out). "
+                  "One pytest at a time. Wait ten seconds, then retry.", file=sys.stderr)
+            return 2
     if tool in ("Edit", "Write", "MultiEdit"):
         path = inp.get("file_path", "")
         for pat, why in DENY_PATHS:

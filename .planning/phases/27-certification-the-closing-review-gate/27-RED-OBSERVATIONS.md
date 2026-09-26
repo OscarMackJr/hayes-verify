@@ -2189,3 +2189,107 @@ reads `192   0   tests/test_demo1a_certification_gate_record.py` -- `0` deleted.
 `git status --porcelain | wc -l` -> `266` (265 baseline + this file's own now-modified status; both
 files land in this task's single commit, returning the count to 265). `evidence/` confirmed absent.
 No `.venv` interpreter process running (G1 probe -> `0`).
+
+## 27-10 Task 2 -- measurement-check Criticals, GREEN (2026-09-26)
+
+### What changed, by addition only
+
+In `_measurement_problems`: after the summary-line parse, `problems.extend(_summary_line_problems
+(summary_line))` (WR-09 clause half); a CR-01 leg comparing `len(failed_node_ids)`/`len(set(...))`
+against the parsed `failed` count; and, in the `v3_0_bar` block, four CR-02 legs binding
+`v3_0_bar.v3_0_failed_node_ids`, `v3_0_bar.v3_0_passed`, a second `passed_not_smaller` comparison
+computed from `certification.suite_bar.v3_0_passed`, and `failures_outside_the_d2_residuals` to
+`certification["suite_bar"]` and `failed_node_ids`/`classification`. Every existing line, including
+`expected_passed_not_smaller = passed >= 2481`, is unchanged (G11).
+
+`_replay_output_problems` (Task 1's RED stub) now also checks
+`hayes_verify_origin_in_repository is True`, `ignored_pointers ==
+sorted(_GOLDEN_REPRODUCTION_IGNORED_POINTERS)`, and, per scenario, `reproduces is True`, `sealed is
+True`, `isinstance(replay_exit_code, int)`, and `replayed_stripped_sha256 ==
+golden_stripped_sha256 ==` a fresh `contracts.document_sha256(demo0_summary.strip_volatile_fields(
+golden, pointers=_GOLDEN_REPRODUCTION_IGNORED_POINTERS))`. No check demands `replay_exit_code ==
+0` (the refusal golden replays with `6`). `_summary_line_problems` (Task 1's RED stub) now reports
+one problem per summary-line clause word outside `{"failed", "passed", "skipped", "warning",
+"warnings"}`, naming the word, plus one for any unparseable clause; `_parse_summary_counts` and
+`_SUMMARY_LINE_RE` are unchanged (the clean-run half is carried, per must_haves).
+
+`test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest` gained one inserted
+line, `assert _replay_output_problems(replay) == []`, after its existing `removed_paths` checks;
+every prior line of that test is unchanged.
+
+Two imports were added: `from test_demo1a_golden_package_sweep_coverage import
+_GOLDEN_REPRODUCTION_IGNORED_POINTERS` (the constant only, never the module's autouse fixture) and
+`from hayes_verify import demo0_summary`.
+
+One defensive change beyond the plan's literal text: `expected_outside` reads
+`classification.get(n)` rather than `classification[n]`, so a failed id absent from
+`failure_classification` (already reported by the existing "not attributed" leg earlier in the
+function) cannot raise `KeyError` out of this new comparison instead of contributing a normal
+`problems` entry. Verified against `test_the_measurement_check_fires_on_a_planted_inconsistency`'s
+`unattributed` variant, whose popped victim happens to be a `v3_0_failed` id and so was never
+exercised via `classification[n]` either way; the `.get` form is strictly safer over inputs where
+that is not the case.
+
+### RED -> GREEN run
+
+Command (bound form, H1; ran in the foreground -- under one minute, H4):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Summary line (verbatim): `34 passed in 3.18s`
+
+Combined run with the other three named files (bound form, H1; ran in the foreground -- under one
+minute, H4):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase27_governance.py tests/test_lint_line_length_regression.py
+
+Summary line (verbatim): `58 passed in 21.84s` (34 + 8 + 8 + 8; 0 failed in every file).
+
+`git diff --numstat 961711d5d29628f3f0d7898e0069882bbddfd3e1 -- tests/test_demo1a_certification_
+gate_record.py` (27-10 BASE against the working tree, pre-commit) reads `281   0
+tests/test_demo1a_certification_gate_record.py` -- `0` deleted (G11).
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py` ->
+`All checks passed!`. No line of the edited file exceeds 100 columns (checked by script, H5, G10).
+
+Sanity command (bound form, H1) and its output, verbatim:
+
+    ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import test_demo1a_certification_gate_record as g; print(g._measurement_problems(g._measurement(), g._certification()), g._replay_output_problems(g._measurement()['replay']))"
+
+Output: `[] []` -- the committed measurement is unchanged and passes every new check.
+
+`git diff --quiet HEAD -- docs/demo1a; echo "EXIT=$?"` -> `EXIT=0`: `docs/demo1a` was not touched
+by this task.
+
+### Each 27-REVIEW.md repro now reported
+
+- **CR-01** (a certifying failure omitted, `_measurement_problems == []` before this task):
+  `test_the_measurement_check_fires_on_an_omitted_certifying_failure` now passes, and the reviewer's
+  own hidden-failure shape produces a `failed_node_ids has 2 ids (2 distinct); summary says 3
+  failed` problem.
+- **CR-02** (the v3.0 bar self-certified, `_measurement_problems == []` before this task):
+  `test_the_measurement_check_fires_on_a_self_supplied_residual_set` now passes; the widened,
+  zeroed and cleared legs each produce a problem naming `v3_0_failed_node_ids`, `v3_0_passed` and
+  `failures_outside_the_d2_residuals` respectively.
+- **CR-03** (a shadowed/non-reproducing replay output, every assertion of the digest test held
+  before this task): `test_the_replay_output_check_fires_on_a_shadowed_or_non_reproducing_output`
+  now passes, and the reviewer's own shadow shape (origin `false`; scenario 0 `reproduces=false`,
+  `replayed_stripped_sha256="0"*64`, `replay_exit_code=3`, `sealed=false`) is reported by
+  `_replay_output_problems` (non-empty); the inserted line in
+  `test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest` now also asserts
+  `_replay_output_problems(replay) == []` over the committed replay.
+- **WR-09** (clause half; an `error`/`xfailed`/`xpassed`/`deselected` clause passing unremarked):
+  `test_the_summary_line_grammar_flags_unknown_clauses` now passes; each of the four unknown-clause
+  lines is reported by `_summary_line_problems`, naming the clause word.
+
+### Carried
+
+WR-09's clean-run half (parsing a summary line with no `failed` clause) is not implemented: it
+would change what the existing `_parse_summary_counts` assertion and `_SUMMARY_LINE_RE` accept, and
+neither R27-01 nor R27-03 authorises that change (G11). Disclosed, per this plan's must_haves.
+
+### Post-task confirmation (pre-commit)
+
+`git status --porcelain | wc -l` -> `267` (265 baseline + this task's own now-modified test file and
+ledger; both files land in this task's single commit, returning the count to 265). `evidence/`
+confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).

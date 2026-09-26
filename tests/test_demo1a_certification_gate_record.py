@@ -49,7 +49,9 @@ from typing import Final
 
 from test_demo1a_certification import EXPECTED_GROUP_PATHS, _git_blob
 from test_demo1a_certification_replay import CERTIFICATION_REPLAY_SCENARIOS
+from test_demo1a_golden_package_sweep_coverage import _GOLDEN_REPRODUCTION_IGNORED_POINTERS
 
+from hayes_verify import demo0_summary
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_profile_approval_gate as gate
@@ -860,6 +862,14 @@ def _measurement_problems(measurement: dict, certification: dict) -> list[str]:
 
     summary_line = full_suite.get("summary_line", "")
     failed, passed, skipped = _parse_summary_counts(summary_line)
+    problems.extend(_summary_line_problems(summary_line))
+
+    if len(failed_node_ids) != failed or len(set(failed_node_ids)) != len(failed_node_ids):
+        problems.append(
+            f"failed_node_ids has {len(failed_node_ids)} ids "
+            f"({len(set(failed_node_ids))} distinct); summary says {failed} failed"
+        )
+
     if full_suite.get("failed") != failed:
         problems.append(f"full_suite.failed {full_suite.get('failed')!r} != {failed} (parsed)")
     if full_suite.get("passed") != passed:
@@ -879,6 +889,32 @@ def _measurement_problems(measurement: dict, certification: dict) -> list[str]:
     if v3_0_bar.get("failures_only_the_two_d2_residuals") != expected_only_two:
         problems.append(
             "v3_0_bar.failures_only_the_two_d2_residuals disagrees with the failed-node-id sets"
+        )
+
+    suite_bar = certification.get("suite_bar", {})
+    if v3_0_bar.get("v3_0_failed_node_ids") != suite_bar.get("v3_0_failed_node_ids"):
+        problems.append(
+            f"v3_0_bar.v3_0_failed_node_ids {v3_0_bar.get('v3_0_failed_node_ids')!r} != "
+            f"certification.suite_bar.v3_0_failed_node_ids "
+            f"{suite_bar.get('v3_0_failed_node_ids')!r}"
+        )
+    if v3_0_bar.get("v3_0_passed") != suite_bar.get("v3_0_passed"):
+        problems.append(
+            f"v3_0_bar.v3_0_passed {v3_0_bar.get('v3_0_passed')!r} != "
+            f"certification.suite_bar.v3_0_passed {suite_bar.get('v3_0_passed')!r}"
+        )
+    expected_passed_not_smaller_bar = passed >= suite_bar.get("v3_0_passed", 0)
+    if v3_0_bar.get("passed_not_smaller") != expected_passed_not_smaller_bar:
+        problems.append(
+            f"v3_0_bar.passed_not_smaller {v3_0_bar.get('passed_not_smaller')!r} != "
+            f"{expected_passed_not_smaller_bar} (passed={passed}, "
+            f"certification.suite_bar.v3_0_passed={suite_bar.get('v3_0_passed')!r})"
+        )
+    expected_outside = [classification.get(n) for n in failed_node_ids if n not in v3_0_failed]
+    if v3_0_bar.get("failures_outside_the_d2_residuals") != expected_outside:
+        problems.append(
+            "v3_0_bar.failures_outside_the_d2_residuals "
+            f"{v3_0_bar.get('failures_outside_the_d2_residuals')!r} != {expected_outside!r}"
         )
 
     timeout_rerun = measurement.get("timeout_rerun")
@@ -1027,6 +1063,8 @@ def test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest()
     for path in removed:
         assert not (REPO_ROOT / path).exists(), path
 
+    assert _replay_output_problems(replay) == []
+
 
 def test_the_measurement_lists_every_modified_test_file_since_the_phase_start() -> None:
     measurement = _measurement()
@@ -1132,17 +1170,22 @@ def test_the_measurement_check_fires_on_a_self_supplied_residual_set() -> None:
 
 
 def _replay_output_problems(replay: dict) -> list[str]:
-    """RED stub (27-10 Task 1): only the four checks
-    `test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest` already makes --
-    `all_reproduce`, the scenario path order, `output_sha256`'s own digest, and each scenario's
-    `golden_canonical_sha256`. Task 2 adds the origin, ignored-pointers and per-scenario
-    reproduces/sealed/stripped-digest legs 27-REVIEW.md's CR-03 leg showed this stub does not yet
-    catch."""
+    """Pure: every consistency problem `replay` (a `measurement["replay"]`-shaped dict) carries --
+    the four checks `test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest`
+    already made (`all_reproduce`, the scenario path order, `output_sha256`'s own digest, and each
+    scenario's `golden_canonical_sha256`), plus CR-03's measurement-check half (27-REVIEW.md):
+    `hayes_verify_origin_in_repository`, `ignored_pointers`, and, per scenario, `reproduces`,
+    `sealed`, `replay_exit_code`'s shape, and `replayed_stripped_sha256 == golden_stripped_sha256`
+    against a fresh strip of the committed golden. No check demands `replay_exit_code == 0`
+    (measured: the refusal golden replays with `6`). Empty over an honest replay record."""
     problems: list[str] = []
     output = replay["output"]
 
     if output.get("all_reproduce") is not True:
         problems.append("all_reproduce is not True")
+
+    if output.get("hayes_verify_origin_in_repository") is not True:
+        problems.append("hayes_verify_origin_in_repository is not True")
 
     scenario_paths = tuple(scenario["golden_path"] for scenario in output["scenarios"])
     expected_paths = tuple(path for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS)
@@ -1153,12 +1196,39 @@ def _replay_output_problems(replay: dict) -> list[str]:
     if replay.get("output_sha256") != computed:
         problems.append(f"output_sha256 {replay.get('output_sha256')!r} != {computed!r}")
 
+    expected_ignored = sorted(_GOLDEN_REPRODUCTION_IGNORED_POINTERS)
+    if output.get("ignored_pointers") != expected_ignored:
+        problems.append(
+            f"ignored_pointers {output.get('ignored_pointers')!r} != {expected_ignored!r}"
+        )
+
     for scenario in output["scenarios"]:
         golden_path = scenario["golden_path"]
         golden = json.loads((REPO_ROOT / golden_path).read_bytes().decode("utf-8"))
         expected_sha = contracts.document_sha256(golden)
         if scenario.get("golden_canonical_sha256") != expected_sha:
             problems.append(f"{golden_path}: golden_canonical_sha256 != {expected_sha!r}")
+
+        if scenario.get("reproduces") is not True:
+            problems.append(f"{golden_path}: reproduces is not True")
+        if scenario.get("sealed") is not True:
+            problems.append(f"{golden_path}: sealed is not True")
+        if not isinstance(scenario.get("replay_exit_code"), int):
+            problems.append(f"{golden_path}: replay_exit_code is not an int")
+
+        expected_stripped = contracts.document_sha256(
+            demo0_summary.strip_volatile_fields(
+                golden, pointers=_GOLDEN_REPRODUCTION_IGNORED_POINTERS
+            )
+        )
+        replayed_stripped = scenario.get("replayed_stripped_sha256")
+        golden_stripped = scenario.get("golden_stripped_sha256")
+        if not (replayed_stripped == golden_stripped == expected_stripped):
+            problems.append(
+                f"{golden_path}: replayed_stripped_sha256 {replayed_stripped!r}, "
+                f"golden_stripped_sha256 {golden_stripped!r}, fresh strip "
+                f"{expected_stripped!r} disagree"
+            )
 
     return problems
 
@@ -1238,10 +1308,29 @@ def _summary_clauses(line: str) -> dict[str, int]:
     return clauses
 
 
+_KNOWN_SUMMARY_CLAUSE_WORDS: Final[frozenset[str]] = frozenset(
+    {"failed", "passed", "skipped", "warning", "warnings"}
+)
+
+
 def _summary_line_problems(line: str) -> list[str]:
-    """RED stub (27-10 Task 1): returns no problems. Task 2 adds WR-09's clause-half check: one
-    problem per clause word outside the known set, naming the word."""
-    return []
+    """Pure (WR-09's clause half, 27-REVIEW.md): one problem per summary-line clause word outside
+    `_KNOWN_SUMMARY_CLAUSE_WORDS`, naming the word, plus one if any comma-separated part before
+    ' in ' does not match `_summary_clauses`' own `(\\d+) (\\w+)` pattern. The clean-run half
+    (parsing a line with no `failed` clause) is not implemented here -- carried, see this plan's
+    must_haves; `_parse_summary_counts` and `_SUMMARY_LINE_RE` are unchanged."""
+    problems: list[str] = []
+    head = line.split(" in ", 1)[0]
+    for part in head.split(", "):
+        stripped = part.strip()
+        match = re.fullmatch(r"(\d+) (\w+)", stripped)
+        if match is None:
+            problems.append(f"unparseable summary clause: {stripped!r}")
+            continue
+        word = match.group(2)
+        if word not in _KNOWN_SUMMARY_CLAUSE_WORDS:
+            problems.append(f"unknown summary clause: {word!r}")
+    return problems
 
 
 def test_the_summary_line_grammar_flags_unknown_clauses() -> None:

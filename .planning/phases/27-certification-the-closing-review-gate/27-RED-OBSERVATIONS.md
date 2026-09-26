@@ -3540,4 +3540,50 @@ measurement record, as the plan names) **and** `tests/test_demo1a_certification_
 time of this task's own JSON+ledger commit the test file is no longer part of *this* commit's
 diff). This task's own commit lists exactly the JSON and the ledger, as the plan requires;
 `git status --porcelain | wc -l` reads `265` after that commit, equal to the 27-15 baseline.
+
+## R27-04 (A) -- the green-scan assertion restored
+
+Developer ruling R27-04 (A) (27-CLOSE-RULINGS.md, verbatim selection "Restore the assertion
+(Recommended)"): the narrowing commit `1be633926d` added to
+`test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run` is removed, and the
+original two-line assertion is restored byte-for-byte. Confirmed against
+`git show 1be633926d^:tests/test_demo1a_certification_gate_record.py`: the test body is now
+identical to its pre-`1be633926d` form. R27-04 (B) -- the CR-01 victim-id generalisation in
+`test_the_measurement_check_fires_on_an_omitted_certifying_failure` -- is untouched, per the
+developer's separate "Allow the generalisation" ruling for (B).
+
+**Restored lines (verbatim, now the whole of the post-record-check body):**
+
+```python
+    text = MEASUREMENT_JSON_PATH.read_text(encoding="utf-8")
+    assert "green" not in text.lower()
+```
+
+**`docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`'s own `failure_assertion_lines`** is narrowed
+to carry only what R27-03 (1)(c) needs -- the pinned window test's own node id and its verbatim
+first `E ` line, copied programmatically (never retyped) from the run file that produced this
+measurement. The DI-26-01 and DI-26-02 entries (the ones that made the pre-ruling assertion
+narrowing "necessary" -- DI-26-02's own line contains the substring "is not green before the
+sweep") are dropped; nothing in this file or `_measurement_problems` reads either entry, so
+dropping them changes no check. Kept entry:
+
+```
+tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification
+  -> "E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'"
+```
+
+`grep -ci "green" docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` -> `0`.
+
+**Numstat (both files, this change only):**
+
+```
+1  3  docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json
+2  14 tests/test_demo1a_certification_gate_record.py
+```
+
+**Verify (one background process, before the commit):**
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_certification.py tests/test_demo1a_certification_replay.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py tests/test_aa4_run_record_sink.py
+
+Summary line (verbatim): `122 passed in 78.85s (0:01:18)`. `EXIT=0`. `evidence/` absent.
 `evidence/` confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).

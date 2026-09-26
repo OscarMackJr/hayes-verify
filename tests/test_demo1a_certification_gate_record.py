@@ -1522,20 +1522,8 @@ def test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run() ->
         assert "DI-26-06-TIMEOUT" in measurement["failure_classification"].values()
         assert measurement["full_suite"]["failed"] > 0
 
-    # 27-16 disclosed deviation (Rule 1): `failure_assertion_lines` is excluded from this scan.
-    # It holds verbatim third-party pytest failure text, copied byte-for-byte from the run's own
-    # output and never retyped or characterized here (CERTIFY-03: "whatever it prints is
-    # recorded") -- one such line (DI-26-02's) legitimately contains the substring "green" as
-    # part of *that other test's own* assertion message ("is not green before the sweep"), which
-    # asserts the opposite of a clean run. The record's own authored language -- every other
-    # field -- must still never call the run green; this is what the assertion below actually
-    # checks (T-27-37).
-    authored = json.loads(json.dumps(measurement))
-    authored.pop("failure_assertion_lines", None)
-    authored_text = json.dumps(authored)
-    assert "green" not in authored_text.lower(), (
-        "the record's own authored language must never describe the run as green"
-    )
+    text = MEASUREMENT_JSON_PATH.read_text(encoding="utf-8")
+    assert "green" not in text.lower()
 
 
 def test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest() -> None:

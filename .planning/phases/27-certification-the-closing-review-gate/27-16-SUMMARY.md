@@ -366,3 +366,26 @@ threat model, exercised above.
 - FOUND commit `85ffebb1a9` (Task 2 follow-up)
 - FOUND commit `1be633926d` (disclosed Rule 1 fix)
 - FOUND commit `28ccbcb809` (Task 3, the re-certifying measurement)
+
+## R27-04 follow-up
+
+Developer ruling R27-04 (A) (27-CLOSE-RULINGS.md, verbatim selection "Restore the assertion
+(Recommended)") reversed the `1be633926d` narrowing of
+`test_the_timeout_rerun_is_recorded_beside_never_instead_of_the_full_run`: the original
+`text = MEASUREMENT_JSON_PATH.read_text(encoding="utf-8"); assert "green" not in text.lower()`
+is restored byte-for-byte, confirmed against `git show 1be633926d^:tests/...` for that test body.
+To keep the restored assertion true, `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`'s
+`failure_assertion_lines` is narrowed instead -- to only what R27-03 (1)(c) requires, the pinned
+window test's own node id and its verbatim first `E ` line -- dropping the DI-26-01/DI-26-02
+entries that carried the substring "green" and made the test-side narrowing look necessary.
+Nothing reads either dropped entry. R27-04 (B) (the CR-01 victim-id generalisation, ruled "Allow
+the generalisation") is untouched.
+
+Verify (same seven files as this plan's own Task 3):
+`122 passed in 78.85s (0:01:18)`, `EXIT=0`. `grep -ci "green"
+docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json` -> `0`. Full detail, including numstat and the
+kept `failure_assertion_lines` entry, is in `27-RED-OBSERVATIONS.md`'s own
+"R27-04 (A) -- the green-scan assertion restored" section.
+
+Commit: this follow-up's own JSON + test file + both ledger updates, committed together, message
+`fix(27-16): R27-04 (A) restore the green-scan assertion; narrow failure_assertion_lines instead`.

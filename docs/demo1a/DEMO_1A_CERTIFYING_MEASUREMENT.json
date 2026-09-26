@@ -47,9 +47,7 @@
     "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module": "DI-26-02"
   },
   "failure_assertion_lines": {
-    "tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification": "E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'",
-    "tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries": "E       AssertionError: the repaired fence mask still hides a real Markdown heading: [\"14-14-SUMMARY.md :: 118 :: '## Task 3 -- ... Status'\", \"14-14-SUMMARY.md :: 124 :: '## Task 5 -- ... Status'\"]",
-    "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module": "E           AssertionError: unmutated baseline (zero-argument tests only -- parametrized tests [] are excluded, see run_module_tests) is not green before the sweep in test_governance_coverage_phase_fourteen_checkpoint: {'test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries': 'the repaired fence mask still hides a real Markdown heading: [\"14-14-SUMMARY.md :: 118 :: \\'## Task 3 -- ... Status\\'\", \"14-14-SUMMARY.md :: 124 :: \\'## Task 5 -- ... Status\\'\"]\\nassert [\"14-14-SUMMA... ... Status\\'\"] == []\\n  \\n  Left contains 2 more items, first extra item: \"14-14-SUMMARY.md :: 118 :: \\'## Task 3 -- ... Status\\'\"\\n  Use -v to get more diff'}"
+    "tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification": "E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'"
   },
   "timeout_rerun": null,
   "v3_0_bar": {

@@ -632,19 +632,31 @@ def test_the_record_shape_check_accepts_a_fully_ruled_variant() -> None:
 
 def test_the_phase_twenty_one_parser_reads_exactly_the_unruled_items_as_not_yet_ruled() -> None:
     """`ruling_record_problems`, over the committed record, reports one
-    `RULING_SECTION_NOT_YET_RULED` per item, in order. On the fully-ruled synthetic copy it reports
-    none. With exactly one item reset to unruled, it reports exactly one."""
+    `RULING_SECTION_NOT_YET_RULED` per item still unruled there, in order, and nothing else. This
+    holds before the 27-09 ruling (every item unruled) and after it (only unanswered items). On the
+    fully-unruled and fully-ruled synthetic copies it reports every item and none. With exactly one
+    item reset to unruled, it reports exactly one."""
     certification = _certification()
     text = _read_record()
     ids = all_item_ids(certification)
+    selections = ruled_selection(text)
 
     problems = ruling_record_problems(text)
-    expected = {f"RULING_SECTION_NOT_YET_RULED: {index + 1}" for index in range(len(ids))}
+    expected = {
+        f"RULING_SECTION_NOT_YET_RULED: {index + 1}"
+        for index, item_id in enumerate(ids)
+        if selections.get(item_id) is None
+    }
     assert set(problems) == expected
-    assert len(problems) == len(ids)
+    assert len(problems) == len(expected)
     assert not any(
         problem.startswith(("NO_RULING_SECTION", "RULING_SECTION_EMPTY")) for problem in problems
     )
+
+    fully_unruled = _ruled_variant(text, certification, unrule=frozenset(ids))
+    assert set(ruling_record_problems(fully_unruled)) == {
+        f"RULING_SECTION_NOT_YET_RULED: {index + 1}" for index in range(len(ids))
+    }
 
     fully_ruled = _ruled_variant(text, certification)
     assert ruling_record_problems(fully_ruled) == []
@@ -736,11 +748,23 @@ def test_the_derivation_marks_an_authorization_without_a_named_tuple_incomplete(
 
 
 def test_the_derivation_never_reads_an_unruled_item_as_anything_but_not_yet_ruled() -> None:
+    """Over the committed record, every item still unruled there derives `NOT YET RULED` and no
+    ruled item does -- before the 27-09 ruling and after it. Over the fully-unruled synthetic copy,
+    every item derives `NOT YET RULED`."""
     certification = _certification()
     text = _read_record()
+    ids = all_item_ids(certification)
+    selections = ruled_selection(text)
     derived = derive_dispositions(text, certification)
-    assert set(derived) == set(all_item_ids(certification))
-    assert set(derived.values()) == {NOT_YET_RULED_SENTINEL}
+    assert set(derived) == set(ids)
+    for item_id in ids:
+        is_unruled = selections.get(item_id) is None
+        assert (derived[item_id] == NOT_YET_RULED_SENTINEL) == is_unruled, item_id
+
+    fully_unruled = _ruled_variant(text, certification, unrule=frozenset(ids))
+    assert set(derive_dispositions(fully_unruled, certification).values()) == {
+        NOT_YET_RULED_SENTINEL
+    }
 
 
 # ---------------------------------------------------------------------------------------------

@@ -71,3 +71,23 @@ orchestrator's own AskUserQuestion, as two questions in one call.
 **Free-text notes (verbatim):** none
 
 **Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-26; not relayed through any subagent.
+
+## R27-02 -- CERT and the re-certified package
+
+**Context (orchestrator).** Under R27-01 the certifying replay command was fixed and the DEMO-1A
+package re-certified at 11fbac04aa88ff26ef69806fbf4600dddcc2a601, superseding by record the package
+certified at f8d913d32d that the developer accepted at CERT (27-CHECKPOINT-DEMO1B-GATE.md,
+e92a5c7ad6). R27-03 and R27-04 scoped the assertion changes that re-certification forced. Plan
+27-17 asked whether the CERT acceptance extends to the re-certified package; the orchestrator put
+it to the developer through its own AskUserQuestion. This answer does not edit or re-rule the CERT
+ruling in 27-CHECKPOINT-DEMO1B-GATE.md.
+
+**Question as asked:** At the closing review gate you accepted the DEMO-1A certification package certified at f8d913d32d as a build record (CERT, recorded at e92a5c7ad6). Under your ruling R27-01 the certifying replay command was fixed and the package re-certified at 11fbac04aa: docs/demo1a/DEMO_1A_CERTIFICATION.json now digests the fixed driver, supersedes the f8d913d32d package by record, and records DI-25-03b as resolved by your commits 8e99dd42f6, 95e2d99b2f and 074858bff6. Its certifying run read `3 failed, 4041 passed, 1 skipped in 4266.66s (1:11:06)`. Failures, as classified: MEASUREMENT-RECORD-PENDING (test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification); DI-26-01 (test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries); DI-26-02 (test_the_mutation_harness_is_not_vacuous_and_restores_every_module). Under your ruling R27-03 two existing assertions changed as you allowed them: (1) the measurement check admits one MEASUREMENT-RECORD-PENDING failure of the measurement-record test only, only while the measurement names the commit that last changed the certification, and only with its predicted assertion line; (2) the packet's CERT-section test compares against the measurement at e92a5c7ad6 instead of the live one. Separately, under R27-01 clause (b) the replay driver's main() test no longer uses a zero-scenario record as its reproducing case (it now uses three reproducing, sealed scenarios); that and the other 12 pre-existing lines 27-12 replaced in the replay driver are listed in 27-12-SUMMARY.md. The run at 074858bff6 is carried as the pre-fix reference. Since this plan was drafted, a further ruling, R27-04 (27-CLOSE-RULINGS.md, commit 07efa48c31), addressed two more assertion changes 27-16 made outside R27-01/R27-03: (A) restored, byte-for-byte, the existing assertion that the measurement record never states the run is green, narrowing failure_assertion_lines instead to hold only the window test's own line (applied at cbe8695fe2); (B) allowed the generalisation of the CR-01 victim node id used by the omitted-failure check. Neither is re-asked here. Does your CERT acceptance extend to the re-certified package? It certifies the build, never any target's compliance.
+
+**Options offered, in order:** `Extends to re-certified`; `Does not extend`
+
+**Option selected (verbatim):** "Extends to re-certified"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-26; not relayed through any subagent.

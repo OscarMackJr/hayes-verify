@@ -3040,3 +3040,39 @@ the two now-modified record files; this ledger addition brings it to `268` befor
 returning to `265` after). No `.venv` interpreter process running (G1 probe -> `0`).
 
 RE-CERTIFYING COMMIT = 11fbac04aa88ff26ef69806fbf4600dddcc2a601
+
+## 27-14 Task 3 -- pre-measurement confirmation
+
+2026-09-26T20:00:00Z (UTC).
+
+One background targeted run (H4, G1) of the plan's own thirteen files, at HEAD ==
+`d0763927a7...` (the ledger-only follow-up commit; this task changes no digested file).
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_demo0_byte_unchanged.py tests/test_demo1a_reconciliation.py tests/test_lint_line_length_regression.py tests/test_demo1a_evidence_acquisition.py tests/test_demo1a_profile_ancestry.py tests/test_demo1a_phase_governance.py tests/test_demo1a_phase26_governance.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_certification_replay.py tests/test_demo1a_certification.py tests/test_demo1a_certification_gate_record.py tests/test_aa4_run_record_sink.py tests/test_aa4_suite_credential_sweep.py
+
+Runner summary line (verbatim): `1 failed, 428 passed in 663.15s (0:11:03)`.
+
+The only failure, verbatim `FAILED` line and first `E ` line:
+
+    FAILED tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification
+    E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'
+
+This is exactly the pre-registered G5 window (R27-03 (1)): the certifying measurement still names
+`f8d913d32d` and its own pinned `certification_record_blob`, which now disagrees with the
+re-certified record's blob at HEAD. 27-15 pre-registers this same line as R27-03 (1)'s predicted
+assertion; 27-16 closes it. Nothing else failed.
+
+### Digested-path diff (T-27-94)
+
+Every path from `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s own `groups` (25 paths, read from the
+committed JSON, never retyped):
+
+    git diff --quiet 11fbac04aa88ff26ef69806fbf4600dddcc2a601 HEAD -- <25 paths>; echo "EXIT=$?"
+
+-> `EXIT=0`. Nothing digested has changed since the re-certifying commit.
+
+`evidence/` confirmed absent. `git status --porcelain | wc -l` -> `265`, unchanged (this task
+changes no digested file; only this ledger section is added, in its own commit). No `.venv`
+interpreter process running (G1 probe -> `0`).

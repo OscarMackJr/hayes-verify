@@ -39,7 +39,7 @@ $Expected = @{
     ProfilePath     = 'docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json'
     ProfileSha256   = '347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74'
     ProfileBytes    = 8107
-    ModuleCount     = 15
+    ModuleCount     = 19
     Demo1aGlob      = 1286
 }
 

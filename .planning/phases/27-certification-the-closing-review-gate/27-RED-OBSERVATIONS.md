@@ -2122,3 +2122,70 @@ beyond returning `## CHECKPOINT REACHED`.
 
 No new `DISPOSITION` line: this task confirms the gate is ready and unruled; it performs no
 gap-closure fix and assigns no new disposition to any DI item.
+
+## 27-10 Task 1 -- measurement-check Criticals, RED (2026-09-26)
+
+### Baseline
+
+- `git status --porcelain | wc -l` -> `265` (before this task's own edits).
+- G1 process probe: `ps -W | grep -ci "\.venv"` -> `0`.
+- `evidence/` confirmed absent (G9).
+- HEAD: `961711d5d29628f3f0d7898e0069882bbddfd3e1`.
+- `27-10 BASE = 961711d5d29628f3f0d7898e0069882bbddfd3e1`
+
+### 27-10-PLAN.md's own measured ground truth, quoted
+
+> Measured by the planner on 2026-09-26 at HEAD a99c8a6c65, with no other test process running.
+>
+> - `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_certification.py tests/test_demo1a_certification_replay.py tests/test_demo1a_phase27_governance.py tests/test_lint_line_length_regression.py`
+>   printed `62 passed in 40.01s` (30 + 12 + 4 + 8 + 8). DI-25-03b's gate passes at HEAD.
+> - The reviewer's `repro.py`, re-run: the CR-01 leg (DI-25-03b's id removed from `failed_node_ids`
+>   and `failure_classification`, bar booleans made consistent) gives `_measurement_problems(...) == []`
+>   while the summary line still reads `3 failed`; the CR-02 leg (v3.0 ids widened to all three
+>   failed ids, `v3_0_passed = 0`, `failures_outside_the_d2_residuals = []`) gives `[]`; the CR-03 leg
+>   (origin `false`; scenario 0 `reproduces=false`, `replayed_stripped_sha256="0"*64`,
+>   `replay_exit_code=3`, `sealed=false`; `output_sha256` recomputed) passes every assertion of
+>   `test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest`.
+> - The committed measurement satisfies every check this plan adds (planner scratch script,
+>   2026-09-26): `len(failed_node_ids) == failed == len(set(...)) == 3`; v3.0 ids and `v3_0_passed`
+>   equal the certification's `suite_bar`; `failures_outside_the_d2_residuals == ["DI-25-03b"]`
+>   equals the classification of the one non-v3.0 failed id; origin `true`; all three scenarios
+>   `reproduces`, `sealed`, and `replayed_stripped == golden_stripped ==` a fresh strip of the
+>   committed golden; `ignored_pointers` equals `sorted(_GOLDEN_REPRODUCTION_IGNORED_POINTERS)`
+>   (four pointers). The summary line's clauses are `failed`, `passed`, `skipped`.
+> - The refusal golden's `replay_exit_code` is `6`, the other two `0`: an exit-code check must not
+>   demand `0`.
+> - `git status --porcelain | wc -l` read 265. `evidence/` is absent.
+
+### RED run
+
+Command (bound form, H1; ran in the foreground -- under one minute, H4):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Summary line (verbatim): `4 failed, 30 passed in 3.20s`
+
+Each failing test's first `E ` assertion line, verbatim:
+
+- `test_the_measurement_check_fires_on_an_omitted_certifying_failure`:
+  `E       AssertionError: []`
+- `test_the_measurement_check_fires_on_a_self_supplied_residual_set`:
+  `E       AssertionError: []`
+- `test_the_replay_output_check_fires_on_a_shadowed_or_non_reproducing_output`:
+  `E       AssertionError: assert [] != []`
+- `test_the_summary_line_grammar_flags_unknown_clauses`:
+  `E           AssertionError: 1 failed, 2 passed, 1 error in 3.00s`
+
+Every failure is an `AssertionError` on the tampered/stub input, never a `NameError` (G8). No
+existing line of `tests/test_demo1a_certification_gate_record.py` was touched: `git diff --numstat
+HEAD -- tests/test_demo1a_certification_gate_record.py` (working tree against HEAD, pre-commit)
+reads `192   0   tests/test_demo1a_certification_gate_record.py` -- `0` deleted.
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py` ->
+`All checks passed!`. No line of the edited file exceeds 100 columns (checked by script, H5, G10).
+
+### Post-task confirmation (pre-commit)
+
+`git status --porcelain | wc -l` -> `266` (265 baseline + this file's own now-modified status; both
+files land in this task's single commit, returning the count to 265). `evidence/` confirmed absent.
+No `.venv` interpreter process running (G1 probe -> `0`).

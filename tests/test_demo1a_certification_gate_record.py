@@ -1072,6 +1072,198 @@ def test_the_measurement_check_fires_on_a_planted_inconsistency() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# 27-10: CR-01/CR-02's measurement-check legs, CR-03's measurement-check half, and WR-09's clause
+# half (27-REVIEW.md; the reviewer's repro.py, read-only, outside this repository).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_measurement_check_fires_on_an_omitted_certifying_failure() -> None:
+    """Every variant is a deep, in-memory copy of the committed measurement -- nothing is written
+    anywhere. Reproduces 27-REVIEW.md's CR-01 leg exactly: the one certifying failure classified
+    DI-25-03b is removed from both `full_suite.failed_node_ids` and `failure_classification`, while
+    the summary line still says '3 failed'."""
+    measurement = _measurement()
+    certification = _certification()
+    di_25_03b_node_id = next(
+        node_id
+        for node_id, code in measurement["failure_classification"].items()
+        if code == "DI-25-03b"
+    )
+
+    hidden = json.loads(json.dumps(measurement))
+    hidden["full_suite"]["failed_node_ids"].remove(di_25_03b_node_id)
+    hidden["failure_classification"].pop(di_25_03b_node_id)
+    hidden["v3_0_bar"]["failures_only_the_two_d2_residuals"] = True
+    hidden["v3_0_bar"]["failures_outside_the_d2_residuals"] = []
+    problems = _measurement_problems(hidden, certification)
+    assert any("failed_node_ids" in problem for problem in problems), problems
+
+    duplicated = json.loads(json.dumps(measurement))
+    duplicated["full_suite"]["failed_node_ids"].append(
+        duplicated["full_suite"]["failed_node_ids"][0]
+    )
+    problems = _measurement_problems(duplicated, certification)
+    assert any("failed_node_ids" in problem for problem in problems), problems
+
+
+def test_the_measurement_check_fires_on_a_self_supplied_residual_set() -> None:
+    """Every variant is a deep, in-memory copy of the committed measurement -- nothing is written
+    anywhere. Reproduces 27-REVIEW.md's CR-02 leg: the v3.0 residual set the measurement checks
+    itself against is supplied by the measurement, never bound to `certification.suite_bar`."""
+    measurement = _measurement()
+    certification = _certification()
+
+    widened = json.loads(json.dumps(measurement))
+    widened["v3_0_bar"]["v3_0_failed_node_ids"] = list(widened["full_suite"]["failed_node_ids"])
+    widened["v3_0_bar"]["failures_only_the_two_d2_residuals"] = True
+    widened["v3_0_bar"]["failures_outside_the_d2_residuals"] = []
+    problems = _measurement_problems(widened, certification)
+    assert any("v3_0_failed_node_ids" in problem for problem in problems), problems
+
+    zeroed = json.loads(json.dumps(measurement))
+    zeroed["v3_0_bar"]["v3_0_passed"] = 0
+    problems = _measurement_problems(zeroed, certification)
+    assert any("v3_0_passed" in problem for problem in problems), problems
+
+    cleared = json.loads(json.dumps(measurement))
+    cleared["v3_0_bar"]["failures_outside_the_d2_residuals"] = []
+    problems = _measurement_problems(cleared, certification)
+    assert any("failures_outside_the_d2_residuals" in problem for problem in problems), problems
+
+
+def _replay_output_problems(replay: dict) -> list[str]:
+    """RED stub (27-10 Task 1): only the four checks
+    `test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest` already makes --
+    `all_reproduce`, the scenario path order, `output_sha256`'s own digest, and each scenario's
+    `golden_canonical_sha256`. Task 2 adds the origin, ignored-pointers and per-scenario
+    reproduces/sealed/stripped-digest legs 27-REVIEW.md's CR-03 leg showed this stub does not yet
+    catch."""
+    problems: list[str] = []
+    output = replay["output"]
+
+    if output.get("all_reproduce") is not True:
+        problems.append("all_reproduce is not True")
+
+    scenario_paths = tuple(scenario["golden_path"] for scenario in output["scenarios"])
+    expected_paths = tuple(path for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS)
+    if scenario_paths != expected_paths:
+        problems.append(f"scenario paths {scenario_paths!r} != {expected_paths!r}")
+
+    computed = hashlib.sha256(contracts.canonical_json_bytes(output) + b"\n").hexdigest()
+    if replay.get("output_sha256") != computed:
+        problems.append(f"output_sha256 {replay.get('output_sha256')!r} != {computed!r}")
+
+    for scenario in output["scenarios"]:
+        golden_path = scenario["golden_path"]
+        golden = json.loads((REPO_ROOT / golden_path).read_bytes().decode("utf-8"))
+        expected_sha = contracts.document_sha256(golden)
+        if scenario.get("golden_canonical_sha256") != expected_sha:
+            problems.append(f"{golden_path}: golden_canonical_sha256 != {expected_sha!r}")
+
+    return problems
+
+
+def _mutated_replay(mutate) -> dict:
+    """An in-memory copy of the committed measurement's `replay` record with `mutate` applied to
+    its `output` dict and `output_sha256` recomputed to match -- isolating one tampered field the
+    way 27-REVIEW.md's CR-03 leg recomputed the digest after mutating `output`. Never written
+    anywhere."""
+    variant = json.loads(json.dumps(_measurement()["replay"]))
+    mutate(variant["output"])
+    variant["output_sha256"] = hashlib.sha256(
+        contracts.canonical_json_bytes(variant["output"]) + b"\n"
+    ).hexdigest()
+    return variant
+
+
+def test_the_replay_output_check_fires_on_a_shadowed_or_non_reproducing_output() -> None:
+    """Every variant is a deep, in-memory copy of the committed replay output -- nothing is written
+    anywhere. Reproduces 27-REVIEW.md's CR-03 leg exactly, then isolates each field the reviewer's
+    combined leg touched."""
+    committed_replay = _measurement()["replay"]
+
+    def _shadow(output: dict) -> None:
+        output["hayes_verify_origin_in_repository"] = False
+        output["scenarios"][0]["reproduces"] = False
+        output["scenarios"][0]["replayed_stripped_sha256"] = "0" * 64
+        output["scenarios"][0]["replay_exit_code"] = 3
+        output["scenarios"][0]["sealed"] = False
+
+    assert _replay_output_problems(_mutated_replay(_shadow)) != []
+
+    def _origin_false(output: dict) -> None:
+        output["hayes_verify_origin_in_repository"] = False
+
+    assert _replay_output_problems(_mutated_replay(_origin_false)) != []
+
+    def _not_reproduces(output: dict) -> None:
+        output["scenarios"][0]["reproduces"] = False
+
+    assert _replay_output_problems(_mutated_replay(_not_reproduces)) != []
+
+    def _not_sealed(output: dict) -> None:
+        output["scenarios"][0]["sealed"] = False
+
+    assert _replay_output_problems(_mutated_replay(_not_sealed)) != []
+
+    def _replayed_altered(output: dict) -> None:
+        output["scenarios"][0]["replayed_stripped_sha256"] = "1" * 64
+
+    assert _replay_output_problems(_mutated_replay(_replayed_altered)) != []
+
+    def _golden_altered(output: dict) -> None:
+        output["scenarios"][0]["golden_stripped_sha256"] = "2" * 64
+        output["scenarios"][0]["replayed_stripped_sha256"] = "2" * 64
+
+    assert _replay_output_problems(_mutated_replay(_golden_altered)) != []
+
+    def _pointer_dropped(output: dict) -> None:
+        output["ignored_pointers"] = output["ignored_pointers"][1:]
+
+    assert _replay_output_problems(_mutated_replay(_pointer_dropped)) != []
+
+    assert _replay_output_problems(committed_replay) == []
+
+
+def _summary_clauses(line: str) -> dict[str, int]:
+    """Pure: every `N <word>` clause before the first ' in ' in a pytest `-q` summary line, keyed by
+    the word. E.g. "3 failed, 3980 passed, 1 skipped in 4063.47s" -> `{"failed": 3, "passed": 3980,
+    "skipped": 1}`."""
+    head = line.split(" in ", 1)[0]
+    clauses: dict[str, int] = {}
+    for part in head.split(", "):
+        match = re.fullmatch(r"(\d+) (\w+)", part.strip())
+        if match:
+            clauses[match.group(2)] = int(match.group(1))
+    return clauses
+
+
+def _summary_line_problems(line: str) -> list[str]:
+    """RED stub (27-10 Task 1): returns no problems. Task 2 adds WR-09's clause-half check: one
+    problem per clause word outside the known set, naming the word."""
+    return []
+
+
+def test_the_summary_line_grammar_flags_unknown_clauses() -> None:
+    assert _summary_clauses("3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)") == {
+        "failed": 3,
+        "passed": 3980,
+        "skipped": 1,
+    }
+    assert _summary_line_problems("3 failed, 3980 passed, 1 skipped, 5 warnings in 4.00s") == []
+
+    for line, word in (
+        ("1 failed, 2 passed, 1 error in 3.00s", "error"),
+        ("2 passed, 1 xfailed in 1.00s", "xfailed"),
+        ("2 passed, 1 xpassed in 1.00s", "xpassed"),
+        ("2 passed, 3 deselected in 1.00s", "deselected"),
+    ):
+        problems = _summary_line_problems(line)
+        assert problems != [], line
+        assert any(word in problem for problem in problems), (line, problems)
+
+
+# ---------------------------------------------------------------------------------------------
 # 27-08: the review packet -- pinned questions, option descriptions, and fidelity checks
 # ---------------------------------------------------------------------------------------------
 

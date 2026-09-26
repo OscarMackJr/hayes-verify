@@ -3076,3 +3076,83 @@ committed JSON, never retyped):
 `evidence/` confirmed absent. `git status --porcelain | wc -l` -> `265`, unchanged (this task
 changes no digested file; only this ledger section is added, in its own commit). No `.venv`
 interpreter process running (G1 probe -> `0`).
+
+## 27-15 Task 1 -- re-certifying run, preconditions and prediction
+
+2026-09-26T18:09:56Z (UTC). Implements R27-01, R27-03 (1) and CERTIFY-03, with D27-13 in force.
+This section records the re-certifying run's preconditions and its pre-registered prediction,
+committed before the orchestrator launches the run. Measured at HEAD `ca2b3d18f2c4b96a795ce3a93a02abe13abfd6c3`.
+
+1. **G1 process probe.** `ps -W | grep -ci "\.venv"` -> `0`. No `.venv` interpreter process
+   running.
+2. **`.pytest-temp*` directories at the repository root.** Only `.pytest-temp` exists (`ls -1d
+   .pytest-temp*` lists exactly one entry: `.pytest-temp`). No stray directory found.
+3. **`evidence/` absence.** `./.venv/Scripts/python.exe -c "import pathlib;
+   print(pathlib.Path('evidence').exists())"` -> `False`.
+4. **Porcelain count.** `git status --porcelain | wc -l` -> `265`.
+5. **`git rev-parse HEAD`** -> `ca2b3d18f2c4b96a795ce3a93a02abe13abfd6c3`.
+6. **Digested-path diff (T-27-97).** Every path from `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s
+   own `groups` (25 paths, read from the committed JSON, never retyped):
+
+       git diff --quiet 11fbac04aa88ff26ef69806fbf4600dddcc2a601 HEAD -- schemas/demo1a_adoption_manifest.schema.json schemas/demo1a_assessment_package.schema.json schemas/demo1a_contract_defs.schema.json schemas/demo1a_reconciliation_record.schema.json schemas/demo1a_supported_control_profile.schema.json schemas/demo1a_target_contract.schema.json src/hayes_verify/demo1a_contracts.py docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json tests/fixtures/demo1a/contracts/assessment_package.valid.json tests/fixtures/demo1a/contracts/supported_control_profile.fixture_approved.json tests/fixtures/demo1a/contracts/target_contract.valid.json tests/fixtures/demo1a/platform/platform_response_ems_ctrl_022.json tests/fixtures/demo1a/platform/platform_response_ems_ctrl_042.json tests/fixtures/demo1a/target_repositories/fixture_target_repositories.json tests/fixtures/demo1a/golden/phase21-sweep-coverage/package.json tests/fixtures/demo1a/golden/phase26-fixture-repository-run/package.json tests/fixtures/demo1a/golden/phase26-substituted-repository-run/package.json tests/fixtures/demo1a/golden/phase26-target-not-registered-refusal/package.json src/hayes_verify/demo1a_run_entrypoint.py tests/test_demo1a_certification_replay.py tests/test_demo1a_golden_package_sweep_coverage.py .planning/phases/25-deterministic-collectors-evaluators/deferred-items.md .planning/phases/26-assessment-package-orchestration-entry-point/26-CLOSE-RULINGS.md .planning/phases/26-assessment-package-orchestration-entry-point/deferred-items.md docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json; echo "EXIT=$?"
+
+   -> `EXIT=0`. Nothing digested has changed since the re-certifying commit.
+7. **The re-certification window, stated as measured.**
+   `git log -1 --format=%H -- docs/demo1a/DEMO_1A_CERTIFICATION.json` -> `11fbac04aa88ff26ef69806fbf4600dddcc2a601`,
+   equal to `RE-CERTIFYING COMMIT`. The measurement record's `certifying_commit`
+   (`./.venv/Scripts/python.exe -c "import pathlib, json; print(pathlib.Path('evidence').exists(),
+   json.loads(pathlib.Path('docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json').read_bytes().decode('utf-8'))['certifying_commit'])"`)
+   still reads `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc` -> output `False
+   f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`. This is exactly the window R27-03 (1) admits: the
+   measurement has not yet been rewritten for the re-certifying commit.
+8. **The pre-registered prediction (design decision 2).**
+   - `N`, summed from the five SUMMARYs' own recorded net new test counts: 27-10 = 4 (30 -> 34,
+     `27-10-SUMMARY.md`), 27-11 = 9 (34 -> 43, `27-11-SUMMARY.md`), 27-12 = 7 (`27-12-SUMMARY.md`
+     § Net new test count, replay file 4 pre-existing + 7 new = 11), 27-13 = 6 (3 in
+     `tests/test_demo1a_certification.py` + 3 elsewhere, `27-13-SUMMARY.md`), 27-14 = 5 (two new
+     tests in `tests/test_demo1a_certification.py` + three new tests in
+     `tests/test_demo1a_certification_gate_record.py`, `27-14-SUMMARY.md`). `N = 4 + 9 + 7 + 6 + 5 =
+     31`, matching the planner's own figure.
+   - **Predicted summary line:** `3 failed, 4041 passed, 1 skipped` (4014 collected at 074858bff6,
+     `<4014 + 31 - 4>` passed = `4041`, per design decision 2's arithmetic: `4 = the three
+     failures and the one skip`).
+   - **Predicted failed node ids, in full, spelled out (never abbreviated):**
+     1. `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+        (DI-26-01, read from `docs/demo1a/DEMO_1A_CERTIFICATION.json`'s `close_run_failures`
+        entry `failure_id: "DI-26-01"`, `disposition: "V3_0_ACCEPTED_RESIDUAL"`; the same node id
+        also appears verbatim in `suite_bar.v3_0_failed_node_ids`).
+     2. `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+        (DI-26-02, same source, `disposition: "V3_0_ACCEPTED_RESIDUAL"`, also in
+        `suite_bar.v3_0_failed_node_ids`).
+     3. `tests/test_demo1a_certification_gate_record.py::test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification`
+        (the R27-03 (1) window test; step 7 above).
+
+     DI-25-03b's node id is predicted to pass (the developer's resolution, recorded in the
+     re-certified `close_run_failures` entry's `resolution` block; 27-14-SUMMARY.md).
+   - **D27-13 note.** Two `TimeoutExpired` failures in `tests/test_demo0_terminal_determinism.py`
+     (DI-26-06) may also appear; if they do, the full run's summary line is still recorded exactly
+     as printed, that file is rerun alone with no other test process running, and the run is never
+     described as green (27-06 precedent, design decision 2 of this plan).
+   - **The window test's predicted assertion line (R27-03 (1)'s "predicted one"), computed by a
+     Write-tool scratch script from `git rev-parse` only, never typed**
+     (`p2715_predict_line.py`, run at `./.venv/Scripts/python.exe`): reading
+     `git rev-parse f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc:docs/demo1a/DEMO_1A_CERTIFICATION.json`
+     (`c04c2bee21ea13ce853532ffe6af5542fbebf4fd`) and
+     `git rev-parse 11fbac04aa88ff26ef69806fbf4600dddcc2a601:docs/demo1a/DEMO_1A_CERTIFICATION.json`
+     (`6c51f98742186ed7d134754932f62792c5c509b0`), each truncated to its first 12 and last 13
+     characters under pytest `-q`'s printing rule:
+
+     `PREDICTED WINDOW ASSERTION LINE = E       AssertionError: assert '6c51f9874218...62792c5c509b0' == 'c04c2bee21ea...f5542fbebf4fd'`
+
+     This equals, character for character, the line `27-14 Task 3` recorded above (`## 27-14 Task
+     3 -- pre-measurement confirmation`, the `E ` line under its `FAILED` line). The prediction
+     and the prior observed line agree; nothing to reconcile.
+9. **The exact command the orchestrator will run**, with `<RUN_OUT>` a directory outside the
+   repository the orchestrator chooses:
+
+       ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > "<RUN_OUT>/27-15-full-suite.txt" 2>&1; echo "EXIT=$?" >> "<RUN_OUT>/27-15-full-suite.txt"
+
+   No basetemp flag; nothing piped.
+
+No test process was started by this task beyond step 1's probe. `evidence/` remains absent; the
+porcelain count is unchanged at `265`.

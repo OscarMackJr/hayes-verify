@@ -1353,6 +1353,115 @@ def test_the_summary_line_grammar_flags_unknown_clauses() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# 27-14 (R27-01): the re-certification's gate-projection design (T-27-92) and the ruled-text
+# citation check for DI-25-03b's developer resolution (T-27-91). Design decisions 1-3,
+# 27-14-PLAN.md. Pins a design, not a defect: the live item set and every UNFIXED question must
+# stay exactly what the developer ruled from, so the committed ruled record needs no edit.
+# ---------------------------------------------------------------------------------------------
+
+
+def _gate_projection_problems(live: dict, gate_time: dict) -> list[str]:
+    """Pure: every drift between `live` (the certification as it stands now) and `gate_time` (the
+    certification the developer ruled from, at `RULING_RECORD_COMMIT`) that the gate-time ruled
+    record cannot survive unedited -- a changed `all_item_ids` set, a gate-time close-run failure
+    whose live entry (`resolution` removed) no longer matches it, or a changed UNFIXED question.
+    Empty over an honest re-certification."""
+    problems: list[str] = []
+
+    live_ids = all_item_ids(live)
+    gate_ids = all_item_ids(gate_time)
+    if live_ids != gate_ids:
+        problems.append(f"all_item_ids {live_ids} != {gate_ids}")
+
+    live_by_id = {failure["failure_id"]: failure for failure in live["close_run_failures"]}
+    for failure in gate_time["close_run_failures"]:
+        failure_id = failure["failure_id"]
+        live_failure = live_by_id.get(failure_id)
+        if live_failure is None:
+            problems.append(f"{failure_id}: missing from the live certification")
+            continue
+        projected = {key: value for key, value in live_failure.items() if key != "resolution"}
+        if projected != failure:
+            problems.append(f"{failure_id}: live entry (resolution removed) != gate-time entry")
+
+    for item_id in unfixed_item_ids(gate_time):
+        live_question = question_text(item_id, live, {}, [])
+        gate_question = question_text(item_id, gate_time, {}, [])
+        if live_question != gate_question:
+            problems.append(f"{item_id}: UNFIXED question changed since the ruling")
+
+    return problems
+
+
+def test_the_gate_item_set_and_unfixed_questions_are_unchanged_since_the_ruling() -> None:
+    assert _gate_projection_problems(_certification(), _gate_time_certification()) == []
+
+
+def test_the_gate_projection_check_fires_on_a_changed_unfixed_entry() -> None:
+    """Every variant is a deep, in-memory copy of the live certification -- nothing is written
+    anywhere."""
+    gate_time = _gate_time_certification()
+    live = _certification()
+
+    reason_altered = json.loads(json.dumps(live))
+    victim = next(
+        failure
+        for failure in reason_altered["close_run_failures"]
+        if failure["failure_id"] == "DI-25-03b"
+    )
+    victim["reason"] = victim["reason"] + " -- altered for the negative control"
+    assert _gate_projection_problems(reason_altered, gate_time) != []
+
+    disposition_changed = json.loads(json.dumps(live))
+    victim = next(
+        failure
+        for failure in disposition_changed["close_run_failures"]
+        if failure["failure_id"] == "DI-25-03b"
+    )
+    victim["disposition"] = "FIXED_IN_PHASE_27"
+    assert _gate_projection_problems(disposition_changed, gate_time) != []
+
+    ninth_planted = json.loads(json.dumps(live))
+    ninth_planted["close_run_failures"].append(
+        {
+            "failure_id": "PLANTED-09",
+            "di_id": "DI-99-99",
+            "node_id": "tests/test_planted.py::test_planted",
+            "disposition": "UNFIXED_WITHIN_RULES",
+            "reason": "planted for the negative control",
+            "evidence": "n/a",
+        }
+    )
+    assert _gate_projection_problems(ninth_planted, gate_time) != []
+
+
+def test_every_certification_resolution_cites_the_developers_ruled_text() -> None:
+    certification = _certification()
+    with_resolution = [
+        failure for failure in certification["close_run_failures"] if "resolution" in failure
+    ]
+    assert with_resolution, "no live failure carries a resolution"
+
+    for failure in with_resolution:
+        resolution = failure["resolution"]
+        ruling = resolution["ruling"]
+        item_id = "UNFIXED-" + failure["failure_id"]
+        assert ruling["item"] == item_id, ruling
+
+        record_text = _git_show_text(ruling["ruling_commit"], ruling["path"])
+        selection = ruled_selection(record_text).get(item_id)
+        assert selection is not None, item_id
+        notes = ruled_notes(record_text).get(item_id) or ""
+        for commit in resolution["commits"]:
+            assert commit[:10] in notes, (commit, notes)
+
+    supersedes = certification["supersedes"]
+    cert_ruling = supersedes["cert_ruling"]
+    cert_record_text = _git_show_text(cert_ruling["ruling_commit"], cert_ruling["path"])
+    assert ruled_selection(cert_record_text).get("CERT") == "Accept as build record"
+
+
+# ---------------------------------------------------------------------------------------------
 # 27-08: the review packet -- pinned questions, option descriptions, and fidelity checks
 # ---------------------------------------------------------------------------------------------
 

@@ -2832,3 +2832,107 @@ figure that matters (above).
 `evidence/` confirmed absent. `git status --porcelain | wc -l` -> `268` (265 baseline + the two
 now-modified test files + this now-modified ledger; all three land in the same commit, returning
 the count to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).
+
+## 27-14 Task 1 -- the re-certification's pins, RED
+
+2026-09-26T19:00:00Z (UTC).
+
+Baselines, taken before this task's own edits:
+
+- `git status --porcelain | wc -l` -> `265`.
+- G1 probe (`ps -W | grep -ci "\.venv"`) -> `0`.
+- `evidence/` confirmed absent.
+- HEAD -> `7fab6e3caeecf4e02bd7dc3936a00ef23eedd398`.
+
+27-14 BASE = 7fab6e3caeecf4e02bd7dc3936a00ef23eedd398
+
+Design decision 2 (`27-14-PLAN.md`), stated in substance -- a planner decision, not a developer
+ruling: DI-25-03b's ledger `DISPOSITION` line and its close-run-failure entry (`failure_id`,
+`di_id`, `node_id`, `disposition`, `reason`, `evidence`) stay byte-identical and
+`UNFIXED_WITHIN_RULES` stays true as written; the entry gains one new key, `resolution`, naming the
+developer's three commits, `within_phase_27_rules: false`, `resolved_by: "developer"`, and a
+`ruling` block pointing at `UNFIXED-DI-25-03b`'s own ruled text at `e92a5c7ad6`. The derived item
+set and every UNFIXED question are therefore unchanged, and the ruled gate record needs no edit.
+
+This plan's measured ground truth (`27-14-PLAN.md`), reproduced independently before writing any
+test:
+
+- Superseded record: certifying commit `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`, record blob
+  `c04c2bee21ea13ce853532ffe6af5542fbebf4fd`
+  (`git rev-parse HEAD:docs/demo1a/DEMO_1A_CERTIFICATION.json` agrees). Superseded measurement:
+  commit `92176e20b251c6accd0abc11fcc3060605eb6c4c`, blob
+  `6fdc060bf55676aa4534a537d9916ee5988e90a6` (both re-derived independently, confirmed).
+  `git rev-list HEAD | grep -c f8d913d32d...` -> `1` (an ancestor).
+- The three developer commits (`git diff-tree --no-commit-id --name-only -r --no-renames <sha>`,
+  each re-run independently): `8e99dd42f6` touches `.claude/hooks/guard.py`,
+  `.claude/hooks/sweep.py`; `95e2d99b2f` touches those same two paths plus
+  `scripts/claude_hooks/guard.py`, `scripts/claude_hooks/sweep.py`; `074858bff6` touches
+  `scripts/preflight.ps1`. All three are ancestors of HEAD (`git rev-list HEAD | grep -c <sha>` ->
+  `1` each). None of these five paths appears in the union of every `27-NN-PLAN.md`'s
+  `files_modified:` frontmatter across 27-01..27-17 (checked by hand, all seventeen plans),
+  confirming design decision 3's own measurement.
+- `grep -c "^DISPOSITION " 27-RED-OBSERVATIONS.md` -> `9`, unchanged (G7).
+- `git status --porcelain | wc -l` -> `265`; `evidence/` absent; no `.venv` process.
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py tests/test_demo1a_certification_gate_record.py
+
+Runner summary line (verbatim): `5 failed, 58 passed in 9.23s`. Split by file: certification file
+`3 failed, 14 passed`; gate-record file `2 failed, 44 passed` -- exactly the plan's own acceptance
+figures.
+
+Each failing test's first `E ` line, verbatim:
+
+- `test_every_digest_matches_the_committed_blob_at_head` (certification file, the pre-registered
+  G5 window, not a new test): `E               assert head_blob == commit_blob, path`
+  (`AssertionError: tests/test_demo1a_certification_replay.py`, `4f88a9c416a2...` !=
+  `80cf1d1a9eac...`).
+- `test_the_certification_supersedes_the_accepted_package_by_record` (new): `E     KeyError:
+  'supersedes'` -- no `supersedes` key exists in the record yet.
+- `test_every_resolution_names_developer_commits_outside_the_phase_27_file_set` (new):
+  `E       AssertionError: assert () == ('DI-25-03b',)` -- no `close_run_failures` entry carries a
+  `resolution` key yet.
+- `test_the_measurement_names_the_certifying_commit_and_an_unchanged_certification` (gate-record
+  file, the pre-registered G5 window, not a new test): `E       assert 1 == 0` (the digested-path
+  diff between the old measurement's `certifying_commit` and HEAD is non-empty, since
+  `tests/test_demo1a_certification_replay.py` and
+  `docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json` have moved since f8d913d32d).
+- `test_every_certification_resolution_cites_the_developers_ruled_text` (new):
+  `E       AssertionError: no live failure carries a resolution` -- `assert []`.
+
+Classification: exactly the two pre-registered G5 window failures (one per file, unchanged since
+27-12's own GREEN ledger section and 27-13's Task 2 section), plus the three new tests, each
+failing because the record does not yet carry `supersedes` or `resolution` -- never a `NameError`
+or a collection error (G8).
+
+### Ruff and line length
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification.py
+tests/test_demo1a_certification_gate_record.py` -> `All checks passed!`. No line of either file
+exceeds 100 columns (checked by script, H5, G10). The plan's own proposed test name for the "names
+developer commits" test
+(`test_every_resolution_sits_on_an_unfixed_failure_and_names_developer_commits_outside_every_phase
+_27_file_set`) does not fit under a 100-column `def` line and is not in the pinned D12-20
+irreducible-signature exemption list in `tests/test_lint_line_length_regression.py` (not a file
+this plan may touch); it is shortened, preserving the same assertions and docstring, to
+`test_every_resolution_names_developer_commits_outside_the_phase_27_file_set`. No `must_haves`
+artifact check in `27-14-PLAN.md` pins the literal test name (only `_gate_projection_problems` is
+pinned by name); this is a disclosed naming deviation, not a behavioural one.
+
+### Numstat against the plan BASE (G11)
+
+`git diff --numstat 7fab6e3caeecf4e02bd7dc3936a00ef23eedd398 --
+tests/test_demo1a_certification.py tests/test_demo1a_certification_gate_record.py` (27-14 BASE,
+working tree pre-commit):
+
+    195  0  tests/test_demo1a_certification.py
+    109  0  tests/test_demo1a_certification_gate_record.py
+
+Both `0` deleted: every line present in the file before this plan is still present, in order.
+
+### Numstat, evidence and porcelain (pre-commit)
+
+`evidence/` confirmed absent. `git status --porcelain | wc -l` -> `268` (265 baseline + the two
+now-modified test files + this now-modified ledger; all three land in the same commit, returning
+the count to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).

@@ -370,6 +370,18 @@ def render_certification_markdown(record: dict) -> str:
     lines.append(f"Measured at commit `{record['measured_at_commit']}`.")
     lines.append("")
 
+    if "supersedes" in record:
+        supersedes = record["supersedes"]
+        lines.append("## Supersedes")
+        lines.append("")
+        lines.append(f"Certifying commit: `{supersedes['certifying_commit']}`")
+        lines.append(f"Record blob: `{supersedes['record_blob']}`")
+        lines.append(f"Measurement commit: `{supersedes['measurement_commit']}`")
+        lines.append(f"Measurement blob: `{supersedes['measurement_blob']}`")
+        lines.append("")
+        lines.append(supersedes["statement"])
+        lines.append("")
+
     for group in EXPECTED_GROUP_PATHS:
         lines.append(f"## Digest group: {group}")
         lines.append("")
@@ -413,6 +425,17 @@ def render_certification_markdown(record: dict) -> str:
             )
         )
     lines.append("")
+
+    resolved = [failure for failure in record["close_run_failures"] if "resolution" in failure]
+    if resolved:
+        lines.append("## Resolutions recorded outside Phase 27")
+        lines.append("")
+        for failure in resolved:
+            resolution = failure["resolution"]
+            lines.append(f"### {failure['failure_id']}")
+            lines.append("")
+            lines.append(resolution["statement"])
+            lines.append("")
 
     lines.append("## Debt register")
     lines.append("")
@@ -871,3 +894,175 @@ def test_the_ledger_carries_exactly_one_disposition_per_failure() -> None:
     )
     problems = _ledger_disposition_problems(duplicated)
     assert any("DI-25-03b" in problem for problem in problems), problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-14 (R27-01): re-certification by supersession, and DI-25-03b's developer resolution recorded
+# beside an unchanged disposition (design decisions 1-3, 27-14-PLAN.md). No re-ruling: every check
+# below reads committed records and reports drift; it never authors a ruling.
+# ---------------------------------------------------------------------------------------------
+
+# Design decision 1: the superseded package's pinned identity -- the certifying commit the
+# developer accepted at CERT (GATE_RULING_COMMIT), that record's own blob, and its certifying
+# measurement's commit and blob. Never re-derived: a later edit to any of these four values is
+# exactly what T-27-89 (the acceptance read as extending, or the superseded package lost) needs.
+SUPERSEDED_CERTIFYING_COMMIT: Final[str] = "f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc"
+SUPERSEDED_CERTIFICATION_BLOB: Final[str] = "c04c2bee21ea13ce853532ffe6af5542fbebf4fd"
+SUPERSEDED_MEASUREMENT_COMMIT: Final[str] = "92176e20b251c6accd0abc11fcc3060605eb6c4c"
+SUPERSEDED_MEASUREMENT_BLOB: Final[str] = "6fdc060bf55676aa4534a537d9916ee5988e90a6"
+
+# The commit that recorded the developer's CERT and UNFIXED-DI-25-03b rulings (27-09-SUMMARY.md
+# SS Task 2 -- Checkpoint Status). Redeclared here as a data constant, following the same
+# convention `test_demo1a_certification_gate_record.py`'s own `RULING_RECORD_COMMIT` already uses,
+# rather than imported: this module must not import that one (it imports this one instead).
+GATE_RULING_COMMIT: Final[str] = "e92a5c7ad69653a36d3b977fa19e79033edbba5c"
+
+# Design decision 2: the one certifying-suite failure the developer resolved outside every Phase
+# 27 file set, and the three full commit SHAs the developer's own ruled text names.
+DEVELOPER_RESOLVED_FAILURE_IDS: Final[tuple[str, ...]] = ("DI-25-03b",)
+DEVELOPER_RESOLUTION_COMMITS: Final[tuple[str, ...]] = (
+    "8e99dd42f632e8f157cd7d80417f95b058fbe70a",
+    "95e2d99b2fb72d792ea28362fe5b0a3304daa6ee",
+    "074858bff62f56de2a72e249abe578b896afa23b",
+)
+
+# The checkpoint gate record's own path, relative to the repository root (design decision 2's
+# pinned `ruling.path`, and design decision 1's `cert_ruling.path`).
+_GATE_RECORD_REL_PATH: Final[str] = (
+    ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md"
+)
+
+
+def _git_rev_list(revision: str) -> tuple[str, ...]:
+    """Read-only: every commit id `git rev-list <revision>` prints (T-1-11: no verb beyond
+    `rev-list`, no write, no lock; no merge verb is used)."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), "rev-list", revision],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return tuple(completed.stdout.split())
+
+
+def _commit_touched_paths(commit: str) -> tuple[str, ...]:
+    """Read-only: the sorted paths `commit` touches, via `git diff-tree --no-commit-id --name-only
+    -r --no-renames` (design decision 3: a rename yields both paths; no merge verb is used)."""
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "diff-tree",
+            "--no-commit-id",
+            "--name-only",
+            "-r",
+            "--no-renames",
+            commit,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return tuple(sorted(line for line in completed.stdout.splitlines() if line))
+
+
+def _phase_twenty_seven_file_set() -> frozenset[str]:
+    """Pure over the committed tree (design decision 3): the union of every path listed under
+    `files_modified:` in every `27-NN-PLAN.md`'s frontmatter, across all Phase 27 plans including
+    the gap-closure plans -- the "Phase 27 file set" a developer resolution commit must sit outside
+    of."""
+    paths: set[str] = set()
+    for plan_path in sorted(_PHASE_DIR.glob("27-*-PLAN.md")):
+        in_block = False
+        for line in plan_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("files_modified:"):
+                in_block = True
+                continue
+            if not in_block:
+                continue
+            if line.startswith("  - "):
+                paths.add(line[len("  - ") :].strip())
+                continue
+            in_block = False
+    return frozenset(paths)
+
+
+def test_the_certification_supersedes_the_accepted_package_by_record() -> None:
+    record = _load()
+    supersedes = record["supersedes"]
+    assert set(supersedes) == {
+        "certifying_commit",
+        "record_blob",
+        "measurement_commit",
+        "measurement_blob",
+        "cert_ruling",
+        "reason_ruling",
+        "statement",
+    }
+    assert supersedes["certifying_commit"] == SUPERSEDED_CERTIFYING_COMMIT
+    assert supersedes["record_blob"] == SUPERSEDED_CERTIFICATION_BLOB
+    assert supersedes["measurement_commit"] == SUPERSEDED_MEASUREMENT_COMMIT
+    assert supersedes["measurement_blob"] == SUPERSEDED_MEASUREMENT_BLOB
+
+    cert_path = CERTIFICATION_JSON_PATH.relative_to(REPO_ROOT).as_posix()
+    measurement_path = "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json"
+    assert _git_blob(SUPERSEDED_CERTIFYING_COMMIT, cert_path) == SUPERSEDED_CERTIFICATION_BLOB
+    assert (
+        _git_blob(SUPERSEDED_MEASUREMENT_COMMIT, measurement_path) == SUPERSEDED_MEASUREMENT_BLOB
+    )
+
+    assert supersedes["cert_ruling"] == {
+        "path": _GATE_RECORD_REL_PATH,
+        "item": "CERT",
+        "ruling_commit": GATE_RULING_COMMIT,
+    }
+
+    close_rulings_text = (_PHASE_DIR / "27-CLOSE-RULINGS.md").read_text(encoding="utf-8")
+    assert supersedes["reason_ruling"]["section"] in close_rulings_text
+    assert "R27-01" in supersedes["reason_ruling"]["section"]
+    assert supersedes["statement"].strip() != ""
+
+    measured_at_commit = record["measured_at_commit"]
+    assert SUPERSEDED_CERTIFYING_COMMIT in _git_rev_list(measured_at_commit)
+    assert measured_at_commit != SUPERSEDED_CERTIFYING_COMMIT
+
+
+def test_every_resolution_names_developer_commits_outside_the_phase_27_file_set() -> None:
+    """Every path this test reads about a developer commit comes from a read-only `git diff-tree`
+    over an already-committed SHA (D27-14's own commits, made outside this milestone's tooling
+    entirely); nothing here writes anything."""
+    record = _load()
+    failures = record["close_run_failures"]
+    with_resolution = tuple(
+        failure["failure_id"] for failure in failures if "resolution" in failure
+    )
+    assert with_resolution == DEVELOPER_RESOLVED_FAILURE_IDS
+
+    measured_at_commit = record["measured_at_commit"]
+    ancestry = set(_git_rev_list(measured_at_commit))
+    file_set = _phase_twenty_seven_file_set()
+
+    superseded = json.loads(
+        _git_show_bytes(SUPERSEDED_CERTIFYING_COMMIT, "docs/demo1a/DEMO_1A_CERTIFICATION.json")
+    )
+    superseded_by_id = {
+        failure["failure_id"]: failure for failure in superseded["close_run_failures"]
+    }
+
+    for failure_id in with_resolution:
+        failure = next(f for f in failures if f["failure_id"] == failure_id)
+        assert failure["disposition"] == "UNFIXED_WITHIN_RULES", failure
+        resolution = failure["resolution"]
+        assert resolution["resolved_by"] == "developer", resolution
+        assert resolution["within_phase_27_rules"] is False, resolution
+        assert resolution["commits"] == list(DEVELOPER_RESOLUTION_COMMITS), resolution
+        for commit in resolution["commits"]:
+            assert commit in ancestry, commit
+            for path in _commit_touched_paths(commit):
+                assert path not in file_set, (commit, path)
+        without_resolution = {
+            key: value for key, value in failure.items() if key != "resolution"
+        }
+        assert without_resolution == superseded_by_id[failure_id], failure_id

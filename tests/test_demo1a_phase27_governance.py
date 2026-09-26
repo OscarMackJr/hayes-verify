@@ -14,6 +14,13 @@ no DEMO-0 artifact changed since `v3.0`, and `.gitattributes` unchanged since th
   `test_no_demo0_artifact_has_changed_since_v3_0`,
   `test_gitattributes_has_not_changed_since_the_phase_start`: T-27-22 -- `pyproject.toml`, every
   DEMO-0 artifact and `.gitattributes` are unchanged (D27-17).
+- `test_every_tracked_demo0_artifact_hashes_to_its_v3_0_blob_under_the_pinned_clean_filter`,
+  `test_the_pinned_clean_filter_is_load_bearing_for_the_demo0_tree`,
+  `test_no_untracked_file_exists_under_the_demo0_directories`: WR-08, D27-12 -- CERTIFY-03's "no
+  DEMO-0 artifact changed since v3.0" no longer depends on the index stat cache or the ambient,
+  untracked `core.autocrlf` value; every tracked DEMO-0 path is re-hashed under the pinned clean
+  filter and compared to its `v3.0` blob, the pin is shown load-bearing, and no untracked file
+  exists under `generated/demo` or `docs/demo`.
 
 **Scope and exclusions (design decision 4, `27-04-PLAN.md`).** The document sweep covers exactly
 the files this phase's executors write -- `27-NN-PLAN.md`, `27-NN-SUMMARY.md`,
@@ -289,24 +296,25 @@ def test_no_demo0_artifact_has_changed_since_v3_0() -> None:
 
 
 def _pinned_hash_object(path: str) -> str:
-    """WR-08 stub (RED): the ambient read `test_no_demo0_artifact_has_changed_since_v3_0` above
-    effectively trusts -- no `-c core.autocrlf=...` pin. Task 2 replaces this with `-c
-    core.autocrlf=true` (D27-12, the same pin `test_demo1a_demo0_byte_unchanged.py` uses), defined
+    """WR-08, D27-12's pinned read: `git hash-object` under `-c core.autocrlf=true`, never the
+    ambient, untracked repository-local setting `test_no_demo0_artifact_has_changed_since_v3_0`
+    above effectively trusts. The same pin `test_demo1a_demo0_byte_unchanged.py` uses, defined
     again here since test files here do not import each other's private helpers."""
-    return _git_text(["hash-object", "--", path])
+    return _git_text(["-c", "core.autocrlf=true", "hash-object", "--", path])
 
 
 def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
-    """WR-08 stub (RED): accepts `autocrlf` but ignores it, running the ambient
-    `hash-object --stdin --path=<path>` regardless of the caller's request. Task 2 replaces this
-    with a read that honours `autocrlf` explicitly. Never passes `-w`: nothing is ever written into
-    the object database."""
+    """WR-08's load-bearing control: `git hash-object --stdin` over in-memory bytes, with the
+    clean filter pinned explicitly by the caller -- never ambient. Never passes `-w`: nothing is
+    ever written into the object database."""
     if autocrlf not in ("true", "false"):
         raise ValueError(f"autocrlf must be 'true' or 'false', got {autocrlf!r}")
     completed = subprocess.run(
         [
             "git",
             "--no-optional-locks",
+            "-c",
+            f"core.autocrlf={autocrlf}",
             "-C",
             str(REPO_ROOT),
             "hash-object",
@@ -321,10 +329,10 @@ def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
 
 
 def _untracked_demo0_problems(listing: str) -> list[str]:
-    """WR-08 stub (RED): models today's behaviour -- the existing check cannot see a new untracked
-    file under `generated/demo` or `docs/demo` at all, so this always returns `[]`. Task 2 replaces
-    this with one problem per untracked path named in `listing`."""
-    return []
+    """WR-08: one problem per untracked path named in a `git ls-files --others` listing (design
+    decision 1: without `--exclude-standard`, so an ignored file is seen too -- stricter than the
+    reviewer's suggestion)."""
+    return [f"{line}: untracked under a DEMO-0 directory" for line in listing.splitlines() if line]
 
 
 def _demo0_v3_0_tracked_paths() -> tuple[str, ...]:

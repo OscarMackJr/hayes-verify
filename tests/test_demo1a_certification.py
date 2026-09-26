@@ -30,6 +30,7 @@ import ast
 import json
 import re
 import subprocess
+from itertools import zip_longest
 from pathlib import Path
 from typing import Final
 
@@ -477,21 +478,67 @@ def _defined_test_names(path: Path) -> set[str]:
 
 
 def _markdown_problems(view_text: str, record: dict) -> list[str]:
-    """WR-02 stub (G8, RED): models today's absence of a check -- always `[]`. Task 2 replaces this
-    with a genuine comparison against `render_certification_markdown(record)`."""
+    """WR-02: `[]` when `view_text` is exactly what `render_certification_markdown` renders for
+    `record`; otherwise one problem naming the first differing line number. Splitting on `"\\n"`
+    (never `splitlines()`) so a trailing appended line is compared against the padding `None`
+    `zip_longest` supplies, rather than being silently dropped."""
+    expected = render_certification_markdown(record)
+    if view_text == expected:
+        return []
+    expected_lines = expected.split("\n")
+    view_lines = view_text.split("\n")
+    for number, (want, got) in enumerate(zip_longest(expected_lines, view_lines), start=1):
+        if want != got:
+            return [f"line {number}: expected {want!r}, got {got!r}"]
     return []
 
 
 def _debt_register_coverage_problems(register: dict) -> list[str]:
-    """WR-03 stub (G8, RED): models today's absence of a check -- always `[]`. Task 2 replaces this
-    with the coverage and vocabulary checks."""
-    return []
+    """WR-03: every register key is covered by exactly one of the two pinned rule maps
+    (`_DEBT_ITEM_FAILURE_IDS`, `_DEBT_ITEM_DISPOSITIONS_WITHOUT_FAILURES`), and every register
+    disposition is in the closed `DISPOSITIONS` vocabulary -- not just the entries the two maps
+    happen to name."""
+    problems: list[str] = []
+    covered = set(_DEBT_ITEM_FAILURE_IDS) | set(_DEBT_ITEM_DISPOSITIONS_WITHOUT_FAILURES)
+    register_keys = set(register)
+    for di_id in sorted(register_keys - covered):
+        problems.append(f"{di_id}: not covered by either rule map")
+    for di_id in sorted(covered - register_keys):
+        problems.append(f"{di_id}: named by a rule map but absent from the register")
+    for di_id, entry in register.items():
+        disposition = entry.get("disposition")
+        if disposition not in DISPOSITIONS:
+            problems.append(f"{di_id}: disposition {disposition!r} not in the closed vocabulary")
+    return problems
 
 
 def _ledger_disposition_problems(text: str) -> list[str]:
-    """WR-04 stub (G8, RED): models today's absence of a check -- always `[]`. Task 2 replaces this
-    with the one-disposition-per-failure and one-disposition-per-node rule."""
-    return []
+    """WR-04: every failure id appearing on more than one column-0 `DISPOSITION` line is reported,
+    and every node id other than `-` that does too -- the check `_ledger_dispositions`'s dict build
+    cannot make, since a second line for the same failure id silently overwrites the first."""
+    problems: list[str] = []
+    failure_ids: list[str] = []
+    node_ids: list[str] = []
+    for match in _DISPOSITION_LINE_RE.finditer(text):
+        failure_id, node_id, _code, _reason = match.groups()
+        failure_ids.append(failure_id)
+        if node_id != "-":
+            node_ids.append(node_id)
+
+    failure_counts: dict[str, int] = {}
+    for failure_id in failure_ids:
+        failure_counts[failure_id] = failure_counts.get(failure_id, 0) + 1
+    for failure_id, count in failure_counts.items():
+        if count > 1:
+            problems.append(f"{failure_id}: {count} DISPOSITION lines, expected exactly one")
+
+    node_counts: dict[str, int] = {}
+    for node_id in node_ids:
+        node_counts[node_id] = node_counts.get(node_id, 0) + 1
+    for node_id, count in node_counts.items():
+        if count > 1:
+            problems.append(f"{node_id}: {count} DISPOSITION lines, expected exactly one")
+    return problems
 
 
 def _is_tracked(relative_path: str) -> bool:
@@ -588,6 +635,7 @@ def test_every_close_run_failure_has_exactly_one_disposition() -> None:
     assert node_ids == PHASE_TWENTY_SIX_CLOSE_RUN_FAILED_NODE_IDS
 
     ledger_text = LEDGER_PATH.read_text(encoding="utf-8")
+    assert _ledger_disposition_problems(ledger_text) == []
     ledger = _ledger_dispositions(ledger_text)
     by_node = {
         node_id: (failure_id, code)
@@ -609,6 +657,7 @@ def test_every_deferred_item_appears_once_in_the_debt_register() -> None:
     record = _load()
     register = {entry["di_id"]: entry for entry in record["debt_register"]}
     assert len(register) == len(record["debt_register"]), "duplicate di_id in debt_register"
+    assert _debt_register_coverage_problems(register) == []
 
     phase25_text = (
         REPO_ROOT
@@ -738,6 +787,8 @@ def test_the_markdown_view_is_generated_from_the_record() -> None:
     record = _load()
     rendered = render_certification_markdown(record)
     assert CERTIFICATION_MD_PATH.read_text(encoding="utf-8") == rendered
+    view = CERTIFICATION_MD_PATH.read_text(encoding="utf-8")
+    assert _markdown_problems(view, record) == []
 
 
 def test_the_markdown_check_fires_on_an_edited_view() -> None:
@@ -746,6 +797,7 @@ def test_the_markdown_check_fires_on_an_edited_view() -> None:
     edited = rendered + "EDITED BY HAND\n"
     assert edited != rendered
     assert edited != render_certification_markdown(synthetic)
+    assert _markdown_problems(edited, synthetic) != []
 
 
 def test_the_replay_proof_names_the_fresh_command_and_the_three_goldens() -> None:

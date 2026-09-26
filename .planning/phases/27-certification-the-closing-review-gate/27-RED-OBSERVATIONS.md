@@ -2763,3 +2763,72 @@ tests/test_demo1a_phase27_governance.py` -> `All checks passed!`. No line of eit
 `evidence/` confirmed absent. `git status --porcelain | wc -l` -> `268` (265 baseline + the two
 now-modified test files + this now-modified ledger; all three land in the same commit, returning
 the count to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).
+
+## 27-13 Task 2 -- GREEN
+
+2026-09-26T18:30:00Z (UTC).
+
+Implements WR-02, WR-03, WR-04 and WR-08 by design decisions 1 and 2, over Task 1's stubs. Every
+change to a pre-existing function or test is an inserted line; the fix log below records one
+correction made before committing.
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+Runner summary line (verbatim): `1 failed, 41 passed in 21.66s`. The one failure is the
+pre-registered G5 window, `test_every_digest_matches_the_committed_blob_at_head` (identical `E `
+line to Task 1's and to 27-12's own GREEN ledger section). Split by file: certification file `1
+failed, 14 passed`; governance file `11 passed`; the other two files, `0 failed`.
+
+### Ruff and line length
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification.py
+tests/test_demo1a_phase27_governance.py` -> `All checks passed!`. No line of either file exceeds
+100 columns (checked by script, H5, G10).
+
+### Numstat against the plan BASE (G11)
+
+`git diff --numstat dd7277958ec12332701483f811646e16d8d9b728 --
+tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py` (the 27-13 BASE,
+working tree pre-commit):
+
+    133  0  tests/test_demo1a_certification.py
+    110  0  tests/test_demo1a_phase27_governance.py
+
+Both `0` deleted against the plan's own BASE (dd7277958e, before Task 1's stubs existed): every
+line present in the file before this plan is still present, in order, in every insertion the two
+tasks together make.
+
+### A fix made before committing, disclosed rather than silently corrected
+
+The first draft of `test_the_markdown_view_is_generated_from_the_record`'s edit replaced its
+pre-existing line `assert CERTIFICATION_MD_PATH.read_text(encoding="utf-8") == rendered` with a
+`view = ...` assignment plus a rewritten `assert view == rendered` -- a **changed**, not merely
+inserted, line. `git diff --numstat` against the plan's true BASE (not Task 2's own start point)
+caught it: `tests/test_demo1a_certification.py` briefly showed `134  1`, one deletion, which G11
+forbids outside the two developer-ruled and one orchestrator-ruled exceptions (none of which name
+this test). Before: `assert CERTIFICATION_MD_PATH.read_text(encoding="utf-8") == rendered`.
+Corrected by restoring that exact line and adding the `view = ...` read and the
+`_markdown_problems` assertion as two new lines after it (the file is read twice, which is
+harmless -- both reads are the same immutable committed path). Re-run of the numstat check above,
+after the fix, reads `133 0`, confirming the correction. This mistake never reached a commit; the
+GREEN summary line above (`1 failed, 41 passed`) was measured after the fix, not before.
+
+### DEMO-0 tree and local config unchanged (H6, T-1-11)
+
+`git config --get core.autocrlf` -> `false`, unchanged from the Task 1 baseline (the pinned reads
+above pass `-c` explicitly on each call; `.git/config` is never written). `git diff --quiet HEAD --
+generated/demo docs/demo; echo "EXIT=$?"` -> `EXIT=0`.
+
+### Numstat, evidence and porcelain (pre-commit)
+
+`git diff --numstat HEAD -- tests/test_demo1a_certification.py
+tests/test_demo1a_phase27_governance.py` (working tree against the Task 1 commit, pre-commit)
+shows edits within the lines Task 1 itself added (stub bodies replaced by real implementations,
+existing tests gaining inserted assertions) -- `0` deleted against the plan's true BASE is the
+figure that matters (above).
+
+`evidence/` confirmed absent. `git status --porcelain | wc -l` -> `268` (265 baseline + the two
+now-modified test files + this now-modified ledger; all three land in the same commit, returning
+the count to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).

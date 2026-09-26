@@ -2490,3 +2490,77 @@ docs/demo1a; echo "EXIT=$?"` -> `EXIT=0`. `git status --porcelain | wc -l` -> `2
 this task's own now-modified test file; the ledger edit lands in the same commit, returning the
 count to 265 post-commit). `evidence/` confirmed absent. No `.venv` interpreter process running (G1
 probe -> `0`).
+
+## 27-12 Task 1 -- R27-01 main() refusals and WR-01, RED
+
+2026-09-26T16:00:00Z (UTC).
+
+Baselines, taken before this task's own edits:
+
+- `git status --porcelain | wc -l` -> `265`.
+- G1 probe (`ps -W | grep -ci "\.venv"`) -> `0`.
+- `evidence/` confirmed absent.
+- HEAD -> `9f513ac09bd96a79f64a62a6718747f2aced9b9b`.
+- `git rev-parse HEAD:tests/test_demo1a_certification_replay.py` ->
+  `80cf1d1a9eac86447e9a503223ac7ffb1a56f187`.
+
+27-12 BASE = 9f513ac09bd96a79f64a62a6718747f2aced9b9b
+
+**R27-01, quoted verbatim from `27-CLOSE-RULINGS.md`:**
+
+> CR-03: fix in Phase 27, not carried. main() in tests/test_demo1a_certification_replay.py must exit non-zero (a) when hayes_verify.__file__ does not resolve under this repository's src/, and (b) when the scenario count is zero; each proven RED-first against the actual defect (the shadow import and an empty scenario set), with the RED lines quoted in the SUMMARY. No relaxation of any existing assertion. The certifying run is repeated at the resulting HEAD and the certification package digests the fixed file. The 2026-09-26 run at 074858bff6 is retained on the figures sheet as the pre-fix reference, not as the certifying run.
+
+**Design decision 5's pre-registered removed set (`27-12-PLAN.md`), copied exactly:**
+
+```
+BEGIN EXPECTED-REMOVED 27-12
+    all_reproduce = True
+        if not reproduces:
+            all_reproduce = False
+    return 0 if record["all_reproduce"] else 1
+    monkeypatch: pytest.MonkeyPatch, capsysbinary: pytest.CaptureFixture[bytes]
+    this_module = sys.modules[__name__]
+        "scenarios": [],
+    monkeypatch.setattr(
+        this_module, "run_certification_replay", lambda **_kwargs: reproducing_record,
+        raising=False,
+    monkeypatch.setattr(
+        this_module, "run_certification_replay", lambda **_kwargs: failing_record,
+        raising=False,
+END EXPECTED-REMOVED 27-12
+```
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_replay.py
+
+Runner summary line (verbatim): `6 failed, 5 passed in 16.73s`.
+
+Each failing test's first `E ` line, verbatim:
+
+- `test_main_exits_non_zero_under_a_shadowed_hayes_verify`:
+  `E       assert 0 != 0`
+- `test_main_exits_non_zero_on_an_empty_scenario_set`:
+  `E       assert 0 != 0`
+- `test_main_exits_non_zero_when_hayes_verify_resolves_outside_src_in_process`:
+  `E       assert 0 != 0`
+- `test_main_exits_non_zero_when_a_scenario_is_not_sealed`:
+  `E       assert 0 != 0`
+- `test_main_exits_non_zero_when_the_record_reports_an_outside_origin`:
+  `E       assert 0 != 0`
+- `test_an_unplanted_fake_replay_reproduces_every_golden`:
+  `E       assert False is True`
+
+`test_a_planted_marker_alone_makes_the_stripped_fake_not_reproduce` passed at RED (the stripped
+fake plus the planted marker is already non-reproducing without any driver fix).
+
+R27-01's two RED lines this SUMMARY must quote (a and b): the shadow test's
+`E       assert 0 != 0` and the empty-set test's `E       assert 0 != 0`.
+
+### Numstat and evidence
+
+`git diff --numstat HEAD -- tests/test_demo1a_certification_replay.py` (working tree against HEAD,
+pre-commit) -> `229	0	tests/test_demo1a_certification_replay.py` -- `0` deleted.
+
+`evidence/` confirmed absent after the run. No `.pytest-temp` leak outside the gitignored basetemp
+(`pyproject.toml`'s `--basetemp=.pytest-temp`, pre-existing, unrelated to `evidence/`).

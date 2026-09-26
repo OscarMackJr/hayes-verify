@@ -49,6 +49,9 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -201,6 +204,60 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if record["all_reproduce"] else 1
 
 
+def _without_golden_known_limitations(package: dict) -> dict:
+    """WR-01 (27-12 Task 1, G8 stub): today's driver duplicates `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_
+    LIMITATIONS` because it re-applies `_with_golden_known_limitations` unconditionally, so a fake
+    replay must start from the golden with that one amendment removed for the result to reproduce.
+    This stub models today's absence of any strip: it returns `package` unchanged, so the RED
+    control below fails on the duplication it is meant to catch. Task 2 replaces this body with the
+    real removal of exactly `_PHASE_TWENTY_SIX_GOLDEN_KNOWN_LIMITATIONS`'s entries."""
+    return copy.deepcopy(package)
+
+
+def _reproducing_scenario(path: str) -> dict:
+    """A minimal per-scenario shape sufficient for `main`'s own refusal checks below -- these
+    fakes replace `run_certification_replay` outright, so no real replay ever runs."""
+    return {"golden_path": path, "reproduces": True, "sealed": True}
+
+
+def _stripped_fake_replay(*, marker: bool):
+    """WR-01: a fake `entrypoint.replay_sealed_package` that starts from `sealed` (the golden
+    itself, the parameter name `replay_sealed_package` and the existing `_fake_replay` both use)
+    with the golden-only amendment stripped by `_without_golden_known_limitations`. With
+    `marker=True`, `PLANTED_NON_REPRODUCTION_MARKER` is appended after the strip -- the one planted
+    difference the negative control must be the cause of."""
+
+    def _fake(sealed: dict, **_kwargs: object) -> dict:
+        package = _without_golden_known_limitations(copy.deepcopy(sealed))
+        if marker:
+            package["known_limitations"] = [
+                *package.get("known_limitations", []),
+                {
+                    "limitation_code": "PLANTED_NON_REPRODUCTION_MARKER",
+                    "statement": "WR-01's own negative control -- never a real limitation.",
+                },
+            ]
+        run_id = "wr01-0000000000000000000000000000000000000000"
+        return {
+            "package": package,
+            "seal": {
+                "written": True,
+                "relative_path": f"{run_id}/package.json",
+                "package_sha256": "0" * 64,
+                "byte_count": 0,
+                "refusal": None,
+                "refusal_detail": None,
+            },
+            "sealed": True,
+            "exit_code": entrypoint.EXIT_OK,
+            "stage_refusal": None,
+            "run_refusal": None,
+            "run_refusal_detail": None,
+        }
+
+    return _fake
+
+
 def test_the_scenarios_are_exactly_the_three_phase_twenty_six_goldens() -> None:
     """T-27-26: the scenario set is exactly the three Phase 26 goldens, sorted by path -- a
     dropped scenario would make the proof cover fewer than three."""
@@ -304,6 +361,178 @@ def test_main_prints_canonical_json_and_returns_by_all_reproduce(
         raising=False,
     )
     assert main([]) == 1
+
+
+def test_main_exits_non_zero_under_a_shadowed_hayes_verify(tmp_path: Path) -> None:
+    """R27-01 (a), the actual defect (T-1-28's shape, design decision 1, `27-12-PLAN.md`): a real
+    subprocess whose import path is shadowed by a copy of `src/hayes_verify` and `schemas/`, placed
+    first via `PYTHONPATH` -- never a simulation. `sys.executable` is this suite's bound
+    interpreter; the unbound spelling is never written (H1). Today, `main([])` calls the replay and
+    returns `0` without ever refusing."""
+    shadow_src = tmp_path / "shadow" / "src"
+    shutil.copytree(REPO_ROOT / "src" / "hayes_verify", shadow_src / "hayes_verify")
+    shutil.copytree(REPO_ROOT / "schemas", tmp_path / "shadow" / "schemas")
+    run_root = tmp_path / "runs"
+
+    wrapper_lines = (
+        "import sys",
+        f"sys.path.insert(0, {str(REPO_ROOT / 'tests')!r})",
+        "import test_demo1a_certification_replay as m",
+        f"m.entrypoint.RUN_OUTPUT_ROOT = __import__('pathlib').Path({str(run_root)!r})",
+        "def _fake(**_kwargs):",
+        "    sys.stderr.write('FAKE-REPLAY-CALLED')",
+        "    scenarios = [",
+        "        {'golden_path': p, 'reproduces': True, 'sealed': True}",
+        "        for p, _recipe in m.CERTIFICATION_REPLAY_SCENARIOS",
+        "    ]",
+        "    return {",
+        "        'record_type': 'DEMO1A_CERTIFICATION_REPLAY',",
+        "        'hayes_verify_origin_in_repository': True,",
+        "        'ignored_pointers': [],",
+        "        'scenarios': scenarios,",
+        "        'all_reproduce': True,",
+        "    }",
+        "m.main.__globals__['run_certification_replay'] = _fake",
+        "raise SystemExit(m.main([]))",
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", "\n".join(wrapper_lines)],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(shadow_src)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode != 0
+    record = json.loads(completed.stdout)
+    assert record["hayes_verify_origin_in_repository"] is False
+    assert "FAKE-REPLAY-CALLED" not in completed.stderr
+    assert run_root.exists() is False
+    assert (REPO_ROOT / "evidence").exists() is False
+
+
+def test_main_exits_non_zero_on_an_empty_scenario_set(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    """R27-01 (b), the actual defect: the real `run_certification_replay` runs over zero
+    scenarios (`all_reproduce` starts `True`), and `main` must not read that as proof."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
+    monkeypatch.setitem(main.__globals__, "CERTIFICATION_REPLAY_SCENARIOS", ())
+
+    exit_code = main([])
+    captured = capsysbinary.readouterr()
+    record = json.loads(captured.out)
+
+    assert exit_code != 0
+    assert record["scenarios"] == []
+
+
+def test_main_exits_non_zero_when_hayes_verify_resolves_outside_src_in_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R27-01 (a), in-process: `main`'s own origin check must fire even when the record a
+    (patched) replay returns claims a reproducing, in-repository run."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
+    monkeypatch.setattr(
+        hayes_verify,
+        "__file__",
+        str(tmp_path / "shadow" / "src" / "hayes_verify" / "__init__.py"),
+    )
+    reproducing_scenarios = [
+        _reproducing_scenario(path) for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS
+    ]
+    reproducing_record = {
+        "record_type": "DEMO1A_CERTIFICATION_REPLAY",
+        "hayes_verify_origin_in_repository": True,
+        "ignored_pointers": [],
+        "scenarios": reproducing_scenarios,
+        "all_reproduce": True,
+    }
+    monkeypatch.setitem(
+        main.__globals__, "run_certification_replay", lambda **_kwargs: reproducing_record
+    )
+
+    assert main([]) != 0
+
+
+def test_main_exits_non_zero_when_a_scenario_is_not_sealed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R27-01, `main`'s own per-scenario check: `all_reproduce` alone is not enough -- an
+    unsealed scenario is a real replay that never reached the run root."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
+    scenarios = [
+        _reproducing_scenario(path) for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS
+    ]
+    scenarios[0] = {**scenarios[0], "sealed": False}
+    unsealed_record = {
+        "record_type": "DEMO1A_CERTIFICATION_REPLAY",
+        "hayes_verify_origin_in_repository": True,
+        "ignored_pointers": [],
+        "scenarios": scenarios,
+        "all_reproduce": True,
+    }
+    monkeypatch.setitem(
+        main.__globals__, "run_certification_replay", lambda **_kwargs: unsealed_record
+    )
+
+    assert main([]) != 0
+
+
+def test_main_exits_non_zero_when_the_record_reports_an_outside_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R27-01, `main`'s own record-origin check: `all_reproduce` alone is not enough -- a record
+    that itself reports an outside origin must not read as proof."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
+    reproducing_scenarios = [
+        _reproducing_scenario(path) for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS
+    ]
+    outside_record = {
+        "record_type": "DEMO1A_CERTIFICATION_REPLAY",
+        "hayes_verify_origin_in_repository": False,
+        "ignored_pointers": [],
+        "scenarios": reproducing_scenarios,
+        "all_reproduce": True,
+    }
+    monkeypatch.setitem(
+        main.__globals__, "run_certification_replay", lambda **_kwargs: outside_record
+    )
+
+    assert main([]) != 0
+
+
+def test_an_unplanted_fake_replay_reproduces_every_golden(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-01: with the golden-only amendment removed and no marker planted, an unmodified fake
+    reproduces every golden -- the control the existing non-reproduction test never proved."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
+    monkeypatch.setattr(entrypoint, "replay_sealed_package", _stripped_fake_replay(marker=False))
+
+    record = run_certification_replay(fixture_parent=tmp_path / "fixtures")
+
+    assert record["all_reproduce"] is True
+    for scenario in record["scenarios"]:
+        assert scenario["reproduces"] is True, scenario["golden_path"]
+
+
+def test_a_planted_marker_alone_makes_the_stripped_fake_not_reproduce(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-01: the same stripped fake, with only the planted marker appended, must not reproduce --
+    the marker is what the control proves, not incidental duplication."""
+    monkeypatch.setattr(entrypoint, "RUN_OUTPUT_ROOT", tmp_path / "runs")
+    monkeypatch.setattr(entrypoint, "replay_sealed_package", _stripped_fake_replay(marker=True))
+
+    record = run_certification_replay(fixture_parent=tmp_path / "fixtures")
+
+    assert record["all_reproduce"] is False
+    for scenario in record["scenarios"]:
+        assert scenario["reproduces"] is False, scenario["golden_path"]
 
 
 if __name__ == "__main__":

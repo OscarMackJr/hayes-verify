@@ -2101,3 +2101,297 @@ def test_the_questions_section_carries_no_recommendation_and_no_percent_sign() -
     questions_block = _questions_block(packet_text)
     assert not re.search(r"(?i)recommend", questions_block)
     assert "%" not in packet_text
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-11: CR-04 (an unrecorded or altered ruling), CR-05 (the offered options, the selected label
+# and the mechanical derivation table), WR-05 (the packet's v3.0-comparison line) and WR-06 (the
+# fidelity helper applied to the committed packet)
+# ---------------------------------------------------------------------------------------------
+
+# The commit that recorded the developer's thirteen rulings (27-09-SUMMARY.md § Task 2 --
+# Checkpoint Status). CLAUDE.md § "Never re-open a genuinely-performed checkpoint" forbids
+# un-recording or altering any of them; the checks below compare the record at this commit with
+# the record at HEAD and author nothing.
+RULING_RECORD_COMMIT: Final[str] = "e92a5c7ad69653a36d3b977fa19e79033edbba5c"
+
+# R27-03 (2): the measurement blob the packet's CERT section was generated from, at
+# `RULING_RECORD_COMMIT` -- measured by the planner (27-11-PLAN.md), pinned here so a later
+# rewrite of the live measurement (27-16) cannot silently change what this file compares the
+# packet with.
+PACKET_SOURCE_MEASUREMENT_BLOB: Final[str] = "6fdc060bf55676aa4534a537d9916ee5988e90a6"
+
+
+def _git_show_text(revision: str, path: str) -> str:
+    """Read-only: `path`'s text at `revision`, via `git show` (T-1-11: no verb beyond `show`, no
+    write, no lock). Decodes the raw bytes as UTF-8 explicitly (mirrors `_git_show_bytes` in
+    `test_demo1a_certification.py`): `subprocess.run(..., text=True)` would decode with this
+    process's locale-preferred encoding instead, corrupting the record's own em dashes on
+    Windows."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), "show", f"{revision}:{path}"],
+        capture_output=True,
+        check=True,
+    )
+    return completed.stdout.decode("utf-8")
+
+
+def _gate_time_certification() -> dict:
+    """Pure read-only (R27-03 (2)): the certification record as it stood at
+    `RULING_RECORD_COMMIT` -- the record the packet was generated from and the developer ruled on,
+    never the live one."""
+    path = CERTIFICATION_JSON_PATH.relative_to(REPO_ROOT).as_posix()
+    return json.loads(_git_show_text(RULING_RECORD_COMMIT, path))
+
+
+def _gate_time_measurement() -> dict:
+    """Pure read-only (R27-03 (2)): the measurement record as it stood at
+    `RULING_RECORD_COMMIT` -- the record the packet's CERT section quotes, never the live one."""
+    path = MEASUREMENT_JSON_PATH.relative_to(REPO_ROOT).as_posix()
+    return json.loads(_git_show_text(RULING_RECORD_COMMIT, path))
+
+
+def _unrecorded_ruling_problems(then_text: str, now_text: str) -> list[str]:
+    """RED stub (G8): models today's absence of this check -- always empty."""
+    return []
+
+
+def _offered_and_selected_problems(text: str, certification: dict) -> list[str]:
+    """RED stub (G8): models today's absence of this check -- always empty."""
+    return []
+
+
+def _derivation_table_problems(text: str, certification: dict) -> list[str]:
+    """RED stub (G8): models today's absence of this check -- always empty."""
+    return []
+
+
+def _cert_bar_problems(packet_text: str, measurement: dict) -> list[str]:
+    """RED stub (G8): models today's absence of this check -- always empty."""
+    return []
+
+
+def test_no_recorded_ruling_has_been_unrecorded_or_altered_since_the_ruling_commit() -> None:
+    """CR-04 (27-REVIEW.md); CLAUDE.md § "Never re-open a genuinely-performed checkpoint".
+    Compares the record at `RULING_RECORD_COMMIT` with the record at HEAD and authors nothing.
+    Non-vacuity: the pin commit's own record must already carry at least one ruled item."""
+    record_rel_path = RECORD_PATH.relative_to(REPO_ROOT).as_posix()
+    at_ruling = _git_show_text(RULING_RECORD_COMMIT, record_rel_path)
+    ruled_at_pin = {
+        item_id: selected
+        for item_id, selected in ruled_selection(at_ruling).items()
+        if selected is not None
+    }
+    assert ruled_at_pin, "the ruling commit's own record carries no ruled item"
+    assert _unrecorded_ruling_problems(at_ruling, _read_record()) == []
+
+
+def test_the_unrecorded_ruling_check_fires_on_a_reverted_or_altered_ruling() -> None:
+    """CR-04, negative control, in memory only: repro3's exact unrecording of CERT, and one
+    altered field each for OWNER (notes), P23-5 (provenance) and SHA (selection) -- each reported,
+    naming its item. Never reads the record at any commit but `RULING_RECORD_COMMIT`, never
+    writes."""
+    record_rel_path = RECORD_PATH.relative_to(REPO_ROOT).as_posix()
+    at_ruling = _git_show_text(RULING_RECORD_COMMIT, record_rel_path)
+    text = _read_record()
+
+    cert_ruled_lines = (
+        '**Option selected (verbatim):** "Accept as build record"\n'
+        "**Free-text notes (verbatim):** none\n"
+        "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session "
+        "on 2026-09-25; not relayed through any subagent."
+    )
+    assert text.count(cert_ruled_lines) == 1
+    unrecorded = text.replace(cert_ruled_lines, NOT_YET_RULED_SENTINEL)
+    assert unrecorded != text
+    problems = _unrecorded_ruling_problems(at_ruling, unrecorded)
+    assert any(problem.startswith("CERT") for problem in problems), problems
+
+    owner_notes_before = (
+        '"Developer is the sole owner and committer; approval is this ruling. Dated."'
+    )
+    owner_notes_after = (
+        '"Developer is the sole owner and committer; approval is this ruling. Dated!"'
+    )
+    assert text.count(owner_notes_before) == 1
+    owner_altered = text.replace(owner_notes_before, owner_notes_after)
+    assert owner_altered != text
+    problems = _unrecorded_ruling_problems(at_ruling, owner_altered)
+    assert any(problem.startswith("OWNER") for problem in problems), problems
+
+    p23_5_provenance_before = (
+        "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session "
+        "on 2026-09-25. It returned this label with no recipient; a follow-up "
+        "AskUserQuestion for the recipient was interrupted by the developer before any "
+        "answer, so no recipient is recorded. Not relayed through any subagent."
+    )
+    p23_5_provenance_after = p23_5_provenance_before.replace(
+        "Not relayed through any subagent.", "Not relayed through any other subagent."
+    )
+    assert text.count(p23_5_provenance_before) == 1
+    p23_5_altered = text.replace(p23_5_provenance_before, p23_5_provenance_after)
+    assert p23_5_altered != text
+    problems = _unrecorded_ruling_problems(at_ruling, p23_5_altered)
+    assert any(problem.startswith("P23-5") for problem in problems), problems
+
+    sha_ruled_before = (
+        '**Option selected (verbatim):** "Other"\n'
+        '**Free-text notes (verbatim):** "42aa362c76980a934fbaa470e603b48c7ef4b0b7"'
+    )
+    sha_ruled_after = (
+        '**Option selected (verbatim):** "Leave unnamed for now"\n'
+        '**Free-text notes (verbatim):** "42aa362c76980a934fbaa470e603b48c7ef4b0b7"'
+    )
+    assert text.count(sha_ruled_before) == 1
+    sha_altered = text.replace(sha_ruled_before, sha_ruled_after)
+    assert sha_altered != text
+    problems = _unrecorded_ruling_problems(at_ruling, sha_altered)
+    assert any(problem.startswith("SHA") for problem in problems), problems
+
+
+def test_every_asked_item_records_exactly_its_offered_options_and_an_offered_selection() -> None:
+    """CR-05, real: over the committed record, every item's offered-options line equals the
+    pinned labels and every selection is an offered label or `Other`."""
+    certification = _certification()
+    assert _offered_and_selected_problems(_read_record(), certification) == []
+
+
+def test_the_derivation_table_equals_derive_dispositions_over_the_record() -> None:
+    """CR-05, real: the '## Disposition derivation' table's ids, selections and dispositions
+    equal `all_item_ids`, `ruled_selection` and `derive_dispositions` over the committed
+    record."""
+    certification = _certification()
+    assert _derivation_table_problems(_read_record(), certification) == []
+
+
+def test_the_offered_selected_and_table_checks_fire_on_a_tampered_record() -> None:
+    """CR-05, negative control, in memory only: repro2's three edits applied one at a time and
+    together over the committed text, plus the UNFIXED-DI-25-03b table row dropped. Never
+    writes."""
+    certification = _certification()
+    text = _read_record()
+
+    offered_before = "**Options offered, in order:** `Accept as build record`; `Reject`"
+    offered_after = "**Options offered, in order:** `Accept as build record (Recommended)`"
+    selection_before = '**Option selected (verbatim):** "Accept as build record"'
+    selection_after = '**Option selected (verbatim):** "Accept as build record (Recommended)"'
+    row_before = "| CERT | Accept as build record | ACCEPTED |"
+    row_after = "| CERT | Accept | ACCEPTED |"
+    assert text.count(offered_before) == 1
+    assert text.count(selection_before) == 1
+    assert text.count(row_before) == 1
+
+    offered_only = text.replace(offered_before, offered_after)
+    assert offered_only != text
+    assert any(
+        problem.startswith("CERT")
+        for problem in _offered_and_selected_problems(offered_only, certification)
+    )
+
+    selection_only = text.replace(selection_before, selection_after)
+    assert selection_only != text
+    assert any(
+        problem.startswith("CERT")
+        for problem in _offered_and_selected_problems(selection_only, certification)
+    )
+    assert any(
+        problem.startswith("CERT")
+        for problem in _derivation_table_problems(selection_only, certification)
+    )
+
+    table_only = text.replace(row_before, row_after)
+    assert table_only != text
+    assert any(
+        problem.startswith("CERT")
+        for problem in _derivation_table_problems(table_only, certification)
+    )
+
+    combined = (
+        text.replace(offered_before, offered_after)
+        .replace(selection_before, selection_after)
+        .replace(row_before, row_after)
+    )
+    assert combined != text
+    assert any(
+        problem.startswith("CERT")
+        for problem in _offered_and_selected_problems(combined, certification)
+    )
+    assert any(
+        problem.startswith("CERT")
+        for problem in _derivation_table_problems(combined, certification)
+    )
+
+    dropped_row_marker = "| UNFIXED-DI-25-03b | Other | OTHER ("
+    row_start = text.index(dropped_row_marker)
+    row_end = text.index("\n", row_start)
+    dropped_row = text[:row_start] + text[row_end + 1 :]
+    assert dropped_row != text
+    assert any(
+        "derivation table ids" in problem
+        for problem in _derivation_table_problems(dropped_row, certification)
+    )
+
+
+def test_the_cert_section_quotes_the_v3_0_comparison_line_exactly() -> None:
+    """WR-05, real: the packet's CERT section quotes the exact rendered v3.0-comparison line
+    built from the gate-time measurement's own `v3_0_bar` (R27-03 (2)), not any bare
+    `true`/`false`."""
+    measurement = _gate_time_measurement()
+    assert _cert_bar_problems(_read_packet(), measurement) == []
+
+
+def test_the_cert_bar_check_fires_on_an_altered_comparison_line() -> None:
+    """WR-05, negative control, in memory only. Altering the `passed_not_smaller` token inside
+    the CERT-section line (other `true` tokens remain elsewhere in the packet) is reported; so is
+    removing the line outright."""
+    measurement = _gate_time_measurement()
+    packet_text = _read_packet()
+
+    line = (
+        "**The v3.0 comparison, as computed:** v3.0 passed 2481; passed_not_smaller is true; "
+        "failures_only_the_two_d2_residuals is false; failures outside the two D2 residuals: "
+        "DI-25-03b."
+    )
+    assert packet_text.count(line) == 1
+
+    altered = packet_text.replace(
+        "passed_not_smaller is true; failures_only_the_two_d2_residuals is false",
+        "passed_not_smaller is false; failures_only_the_two_d2_residuals is false",
+    )
+    assert altered != packet_text
+    assert "true" in altered  # other `true` tokens remain in the packet (measured: 5 more)
+    assert _cert_bar_problems(altered, measurement) != []
+
+    removed = packet_text.replace(line + "\n", "")
+    assert removed != packet_text
+    assert _cert_bar_problems(removed, measurement) != []
+
+
+def test_the_committed_packet_passes_the_fidelity_helper() -> None:
+    """WR-06: `_packet_fidelity_problems` applied to the committed packet, against the gate-time
+    records the developer ruled from (R27-03 (2)). No failing-first control exists for this: the
+    committed packet already passes it; WR-06's negative control is the pre-existing
+    `test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row`."""
+    certification = _gate_time_certification()
+    measurement = _gate_time_measurement()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    profile = gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
+    golden = _golden_package()
+    threat_rows = phase_twenty_seven_threat_rows()
+    assert (
+        _packet_fidelity_problems(
+            _read_packet(), certification, measurement, profile, golden, threat_rows
+        )
+        == []
+    )
+
+
+def test_the_packet_and_its_source_measurement_are_unchanged_since_the_ruling() -> None:
+    """R27-03 (2)'s pin: the packet the developer ruled on stays byte-frozen since
+    `RULING_RECORD_COMMIT`, and its source measurement's blob there is the one this file pins."""
+    packet_rel_path = PACKET_PATH.relative_to(REPO_ROOT).as_posix()
+    measurement_rel_path = MEASUREMENT_JSON_PATH.relative_to(REPO_ROOT).as_posix()
+    assert _git_blob("HEAD", packet_rel_path) == _git_blob(RULING_RECORD_COMMIT, packet_rel_path)
+    assert (
+        _git_blob(RULING_RECORD_COMMIT, measurement_rel_path) == PACKET_SOURCE_MEASUREMENT_BLOB
+    )

@@ -2293,3 +2293,96 @@ neither R27-01 nor R27-03 authorises that change (G11). Disclosed, per this plan
 `git status --porcelain | wc -l` -> `267` (265 baseline + this task's own now-modified test file and
 ledger; both files land in this task's single commit, returning the count to 265). `evidence/`
 confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).
+
+## 27-11 Task 1 -- the ruling record's history, options and table, RED
+
+**Dated:** 2026-09-26 (UTC).
+
+### Baselines recorded before this task's edit
+
+- `git status --porcelain | wc -l` -> `265`.
+- `ps -W | grep -ci "\.venv"` -> `0` (G1 probe; no `.venv` interpreter process running).
+- `evidence/` -> absent.
+- `git rev-parse HEAD` -> `21935cd43b0b47a122587deafdf880acffb54222`.
+- `27-11 BASE = 21935cd43b0b47a122587deafdf880acffb54222`.
+- `grep -c "^def test_" tests/test_demo1a_certification_gate_record.py` -> `34` (27-10's GREEN
+  figure, confirmed before this task's edit).
+
+### Measured ground truth (27-11-PLAN.md, quoted in substance)
+
+- The record at HEAD is byte-identical to the record at e92a5c7ad6; `ruled_selection` reads all 13
+  items ruled there.
+- The reviewer's `repro3.py` (CERT's three ruled lines replaced by `NOT YET RULED`) passes every
+  record-state check: names, sections, shape `[]`, parser leg, derivation leg; CERT derives
+  `NOT YET RULED`.
+- The reviewer's `repro2.py` (CERT's offered line `` `Accept as build record (Recommended)` ``, its
+  selection `"Accept as build record (Recommended)"`, its table row selection `Accept`) passes
+  every record test; the selected label is not an offered option; `derive_dispositions` gives CERT
+  `REJECTED` while the table still says `ACCEPTED`.
+- On the committed record: every asked item's offered line equals the pinned labels (13 of 13);
+  every selection is an offered label or `Other` (13 of 13); the table's ids equal `all_item_ids`,
+  its selections equal `ruled_selection` and its dispositions equal `derive_dispositions`.
+- The packet's CERT section carries exactly one line
+  `**The v3.0 comparison, as computed:** v3.0 passed 2481; passed_not_smaller is true; failures_only_the_two_d2_residuals is false; failures outside the two D2 residuals: DI-25-03b.`
+- The measurement's blob at 92176e20b2 is `6fdc060bf55676aa4534a537d9916ee5988e90a6`; the
+  certification and measurement at e92a5c7ad6 equal those at HEAD.
+
+### Deviation: `_git_show_text` decoding via `text=True` corrupted the record's em dashes
+
+The plan's own design decision 1 names `_git_show_text(revision, path)` as a reader, without
+specifying its decoding. A first implementation used `subprocess.run(..., text=True)`, which
+decodes with this process's locale-preferred encoding rather than UTF-8. Measured directly: the
+record's `## CERT` heading em dash (bytes `\xe2\x80\x94`) decoded under `text=True` as three
+separate cp1252 characters (`\xe2`, `€`, `”`) instead of one `—`, so
+`_ITEM_HEADING_RE` (`^## (\S+) — `) matched nothing against text read this way, and
+`ruled_selection(at_ruling)` read every item as unruled.
+
+Resolved (Rule 1, auto-fixed bug -- directly caused by this task's own new function, in scope):
+`_git_show_text` now calls `subprocess.run(..., capture_output=True, check=True)` without
+`text=True` and decodes `completed.stdout.decode("utf-8")` explicitly, mirroring
+`_git_show_bytes` in `tests/test_demo1a_certification.py`. Verified: `ruled_selection(at_ruling)`
+over the pin-commit record now reads all 13 items ruled, matching the record at HEAD.
+
+### RED run (after the `_git_show_text` fix)
+
+Command (bound form, H1; ran in the background, H4):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py
+
+Runner summary line (verbatim):
+
+    3 failed, 40 passed in 5.38s
+
+Each failing test's first `E ` assertion line, verbatim:
+
+- `test_the_unrecorded_ruling_check_fires_on_a_reverted_or_altered_ruling`:
+  `E       AssertionError: []`
+- `test_the_offered_selected_and_table_checks_fire_on_a_tampered_record`:
+  `E       assert False`
+- `test_the_cert_bar_check_fires_on_an_altered_comparison_line`:
+  `E       assert [] != []`
+
+Exactly the three failures the plan's acceptance criteria name (tests 2, 5 and 7); tests 1, 3, 4,
+6, 8 and 9 passed. Every failure is an `AssertionError` on the tampered/stub input, never a
+`NameError` (G8).
+
+### Ruff
+
+A first pass flagged FLY002 ("Consider f-string instead of string join") and ISC004 (unparenthesized
+implicit concatenation inside a list) on `test_the_unrecorded_ruling_check_fires_on_a_reverted_or_
+altered_ruling`'s `cert_ruled_lines` construction. Rewritten as a single implicitly-concatenated
+string (no `"\n".join([...])`), matching repro3.py's own three-line block verbatim.
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py` ->
+`All checks passed!`. No line of the edited file exceeds 100 columns (checked by script, H5, G10).
+
+### Post-task confirmation (pre-commit)
+
+`git diff --numstat HEAD -- tests/test_demo1a_certification_gate_record.py` -> `294   0
+tests/test_demo1a_certification_gate_record.py` -- `0` deleted (no pre-existing line touched).
+`git diff --quiet HEAD -- .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-
+DEMO1B-GATE.md .planning/phases/27-certification-the-closing-review-gate/27-REVIEW-PACKET.md;
+echo "EXIT=$?"` -> `EXIT=0`: neither frozen record was touched.
+`grep -c "^def test_" tests/test_demo1a_certification_gate_record.py` -> `43` (34 + 9). `git status
+--porcelain | wc -l` -> `267` (265 baseline + this task's own now-modified test file and this
+ledger; both land in this task's single commit, returning the count to 265 post-commit).
+`evidence/` confirmed absent. No `.venv` interpreter process running (G1 probe -> `0`).

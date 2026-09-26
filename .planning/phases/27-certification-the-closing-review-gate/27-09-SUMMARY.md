@@ -94,10 +94,69 @@ None — no external service configuration required.
 
 **Not yet performed.** Task 2 is `checkpoint:human-verify gate="blocking"`. This executor performed no step of it beyond confirming Task 1's ledger commit exists and returning `## CHECKPOINT REACHED` to the orchestrator, per the plan's own `<how-to-verify>` for an executor reaching this task. No `AskUserQuestion` call was made. `27-CHECKPOINT-DEMO1B-GATE.md` was not edited. No ruling was written, inferred, pre-filled, suggested or recorded anywhere by this executor. The orchestrator alone performs the seven steps in `27-09-PLAN.md`'s Task 2 `<how-to-verify>` and, if a genuine developer ruling is obtained, appends its own account of that ruling below this section, labelling every orchestrator inference as such.
 
+## Task 2 -- Checkpoint Status (orchestrator, appended after the ruling-record commit)
+
+**Performed.** The blocking checkpoint was asked by the orchestrator's own AskUserQuestion in the
+main session on 2026-09-25/26; no subagent asked, relayed or recorded any answer. The ruling
+record `27-CHECKPOINT-DEMO1B-GATE.md` was committed alone at
+`e92a5c7ad69653a36d3b977fa19e79033edbba5c` (`git show --name-status` lists exactly that file;
+`git rev-list --count "$K..$T"` printed `0` immediately before it). The rulings are in that record,
+verbatim, and are not restated here beyond the mechanical derivation:
+
+| Item | Disposition (mechanical, `derive_dispositions`) |
+|------|--------------------------------------------------|
+| CERT | ACCEPTED |
+| TARGET | NAMED |
+| SHA | NAMED; SHA_SHAPE_MATCH |
+| OWNER | NAMED |
+| PROFILE | SELECTED: Full profile: 21 controls |
+| CLASSES | SELECTED: All six classes |
+| AUTHZ | ADOPTED AS DRAFTED (target tuple named, so not INCOMPLETE) |
+| SCOPE | ADOPTED AS DRAFTED |
+| P23-5 | SELECTED: Send: recipient in Other |
+| P23-6A | SELECTED: Ask per row when needed |
+| P23-6B | SELECTED: Keep RECORDED_EMS_PIN |
+| P23-7 | SELECTED: Accept as listed |
+| UNFIXED-DI-25-03b | OTHER (the developer's typed text, in the record) |
+
+No item was rejected, so D27-03's separate milestone-level question does not arise.
+
+**How each answer arrived (facts, recorded in each item's Provenance line).**
+- The first TARGET/SHA/OWNER call was declined by the developer to ask what section TARGET states;
+  the orchestrator quoted it and re-asked. The re-asked call returned the label `Type it via
+  Other` with no value for all three; a follow-up AskUserQuestion returned the three typed values.
+  Before the re-ask the developer had also named the repository in a chat message; the recorded
+  value is the one the follow-up AskUserQuestion returned, which is identical.
+- P23-5 returned the label `Send: recipient in Other` with no recipient. The follow-up asking for
+  the recipient was interrupted by the developer before any answer, so **no recipient is
+  recorded**. That is an open gap for v4.1; the orchestrator did not infer a recipient.
+- UNFIXED-DI-25-03b: the developer interrupted the AskUserQuestion call and typed the answer
+  directly in the main session; it is recorded as `Other` with that text verbatim.
+
+**Developer actions outside the phase's file sets (observed by the orchestrator, not agent work).**
+Between the Task 1 pre-gate check and the ruling, the developer committed `8e99dd42f6` (reflow of
+the two hooks), `95e2d99b2f` (relocation of `.claude/hooks/` to `scripts/claude_hooks/`) and
+`074858bff6` (preflight module count 19), and ran a full suite at `074858bff6` whose log is the
+untracked `.scratch/certify.log`: `2 failed, 4011 passed, 1 skipped in 7035.64s (1:57:15)`, the two
+failures being exactly DI-26-01 and DI-26-02. The orchestrator re-checked the gate's preconditions
+after those commits: the certification's 25 digested paths are unchanged since the certifying
+commit `f8d913d32d`, and `K..T` still read `0`. The certification and the certifying-measurement
+record are not amended by the developer's run (orchestrator observation: they still describe the
+run at `f8d913d32d`, which is what they certify).
+
+**Deviation (orchestrator), disclosed.** Step 5's check, run over the ruled record before its
+commit, read `2 failed, 28 passed`: two 27-07 tests asserted every item of the committed record
+unruled, so they failed by construction once the developer ruled (the plan's "these checks hold
+before and after the ruling" was wrong for them). The ruling record was committed unchanged, then
+the two tests were generalised to assert what their names say -- exactly the items still unruled
+read NOT YET RULED -- in a separate commit `3d976cda7d`, verified over the pre-ruling record (13
+unruled) and the ruled record: `30 passed`. This follows the Phase 23 precedent: repair the tests,
+never the record.
+
 ## Next Phase Readiness
 
-The gate is reached and not performed. `27-CHECKPOINT-DEMO1B-GATE.md` remains entirely `NOT YET ASKED` / `NOT YET RULED` for all thirteen items. v4.1 cannot open until every item is ruled (D27-02). This plan halts at Task 2; nothing downstream is ready until the orchestrator obtains and records a genuine developer ruling.
+Superseded by the checkpoint status above (orchestrator, 2026-09-26): the gate was performed and all thirteen items ruled. As written by the Task 1 executor: "The gate is reached and not performed. `27-CHECKPOINT-DEMO1B-GATE.md` remains entirely `NOT YET ASKED` / `NOT YET RULED` for all thirteen items."
 
 ---
 *Phase: 27-certification-the-closing-review-gate*
-*Completed: 2026-09-25 (Task 1 only)*
+*Completed: 2026-09-25 (Task 1); Task 2 performed 2026-09-26*

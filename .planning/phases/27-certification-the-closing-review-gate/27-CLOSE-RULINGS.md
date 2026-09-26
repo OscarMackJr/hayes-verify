@@ -30,3 +30,20 @@ measurement-check half lie in undigested test files and are gap-closed under the
 orchestrator from its own read of the developer's log `.scratch/certify.log` on 2026-09-26: its
 last line was `2 failed, 4011 passed, 1 skipped in 7035.64s (1:57:15)`, with FAILED lines for
 DI-26-01 and DI-26-02 only; that log has since left the working tree, so its bytes are not held.
+
+## R27-03 -- Two forced assertion changes under R27-01's "No relaxation"
+
+**Context (orchestrator).** The plan-checker (gap plans 27-10..27-17) found that re-certifying in
+place forces two assertion changes, and that no planner may rule either one "not a relaxation".
+The orchestrator put both to the developer through its own AskUserQuestion. (R27-02 is reserved
+for the CERT-extension answer at 27-17, which the gap plans already name.)
+
+**Question as asked:** R27-01 says 'No relaxation of any existing assertion'. Re-certifying in place forces two assertion changes (no alternative found by planner, checker or orchestrator): (1) _measurement_problems admits exactly one pinned failure class, MEASUREMENT-RECORD-PENDING, for the single window test, only while certifying_commit is the commit that last changed the certification, and only when its assertion line matches the predicted one; the repeated certifying run will read 3 failed (DI-26-01, DI-26-02, that window test), recorded verbatim, closed when 27-16 commits the new measurement. (2) The packet's CERT-section test compares against the measurement at your ruling commit e92a5c7ad6 instead of the live one (the packet you ruled from stays byte-frozen and pinned). Both would be audited line by line and disclosed. How do you rule?
+
+**Options offered, in order:** `Allow both, scoped`; `Allow (2) only`; `Allow neither`
+
+**Option selected (verbatim):** "Allow both, scoped"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-26; not relayed through any subagent.

@@ -476,6 +476,24 @@ def _defined_test_names(path: Path) -> set[str]:
     }
 
 
+def _markdown_problems(view_text: str, record: dict) -> list[str]:
+    """WR-02 stub (G8, RED): models today's absence of a check -- always `[]`. Task 2 replaces this
+    with a genuine comparison against `render_certification_markdown(record)`."""
+    return []
+
+
+def _debt_register_coverage_problems(register: dict) -> list[str]:
+    """WR-03 stub (G8, RED): models today's absence of a check -- always `[]`. Task 2 replaces this
+    with the coverage and vocabulary checks."""
+    return []
+
+
+def _ledger_disposition_problems(text: str) -> list[str]:
+    """WR-04 stub (G8, RED): models today's absence of a check -- always `[]`. Task 2 replaces this
+    with the one-disposition-per-failure and one-disposition-per-node rule."""
+    return []
+
+
 def _is_tracked(relative_path: str) -> bool:
     completed = subprocess.run(
         [
@@ -738,3 +756,66 @@ def test_the_replay_proof_names_the_fresh_command_and_the_three_goldens() -> Non
         path for path, _recipe in CERTIFICATION_REPLAY_SCENARIOS
     )
     assert replay_proof["measurement_record"] == "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json"
+
+
+def test_the_markdown_problems_helper_fires_on_an_edit_anywhere() -> None:
+    """WR-02: the tautology `test_the_markdown_check_fires_on_an_edited_view` never ran the real
+    comparison. `_markdown_problems` is that comparison, proven to fire on an edit appended to the
+    view and on a one-character edit in the middle of the rendered text."""
+    record = _synthetic_record()
+    rendered = render_certification_markdown(record)
+    assert _markdown_problems(rendered, record) == []
+
+    appended = rendered + "EDITED BY HAND\n"
+    assert _markdown_problems(appended, record) != []
+
+    index = len(rendered) // 2
+    while not rendered[index].isalpha():
+        index += 1
+    replacement = "X" if rendered[index] != "X" else "Y"
+    edited_middle = rendered[:index] + replacement + rendered[index + 1 :]
+    assert edited_middle != rendered
+    assert _markdown_problems(edited_middle, record) != []
+
+
+def test_every_debt_register_entry_is_covered_by_a_rule_and_the_closed_vocabulary() -> None:
+    """WR-03: the union of the two pinned rule maps' keys equals `set(register)`, and every
+    register disposition is in the closed `DISPOSITIONS` vocabulary -- not just the entries the two
+    maps happen to name."""
+    record = _load()
+    register = {entry["di_id"]: entry for entry in record["debt_register"]}
+    assert _debt_register_coverage_problems(register) == []
+
+    planted = dict(register)
+    planted["DI-26-11"] = {
+        "di_id": "DI-26-11",
+        "title": "Planted entry outside both rule maps",
+        "disposition": "ANYTHING",
+        "close_run_failure_ids": [],
+        "citation": "n/a",
+    }
+    problems = _debt_register_coverage_problems(planted)
+    assert any("DI-26-11" in problem for problem in problems), problems
+    assert any("ANYTHING" in problem for problem in problems), problems
+
+    changed = json.loads(json.dumps(register))
+    some_key = next(iter(sorted(changed)))
+    changed[some_key]["disposition"] = "ANYTHING"
+    problems = _debt_register_coverage_problems(changed)
+    assert any("ANYTHING" in problem for problem in problems), problems
+
+
+def test_the_ledger_carries_exactly_one_disposition_per_failure() -> None:
+    """WR-04: a second column-0 `DISPOSITION` line for a failure id already carrying one is
+    reported by name, rather than silently overwriting the first in `_ledger_dispositions`'s dict
+    build."""
+    ledger_text = LEDGER_PATH.read_text(encoding="utf-8")
+    assert _ledger_disposition_problems(ledger_text) == []
+
+    duplicated = ledger_text + (
+        "\nDISPOSITION DI-25-03b tests/test_lint_line_length_regression.py::"
+        "test_the_gate_surface_and_the_ruff_config_reach_agree FIXED_IN_PHASE_27 -- "
+        "planted duplicate\n"
+    )
+    problems = _ledger_disposition_problems(duplicated)
+    assert any("DI-25-03b" in problem for problem in problems), problems

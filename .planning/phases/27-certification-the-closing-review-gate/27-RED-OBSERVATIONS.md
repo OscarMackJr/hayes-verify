@@ -2685,3 +2685,81 @@ The new blob (`git hash-object tests/test_demo1a_certification_replay.py`, taken
 tree immediately before this commit -- content-addressed, so it is byte-identical to
 `git rev-parse HEAD:tests/test_demo1a_certification_replay.py` once committed, since no further
 edit to the file follows): `4f88a9c416a244d5b96a8611999c2dc8faee238b`.
+
+## 27-13 Task 1 -- certification view, register, ledger and DEMO-0 checks, RED
+
+2026-09-26T18:00:00Z (UTC).
+
+Baselines, taken before this task's own edits:
+
+- `git status --porcelain | wc -l` -> `265`.
+- G1 probe (`ps -W | grep -ci "\.venv"`) -> `0`.
+- `evidence/` confirmed absent.
+- HEAD -> `dd7277958ec12332701483f811646e16d8d9b728`.
+
+27-13 BASE = dd7277958ec12332701483f811646e16d8d9b728
+
+This plan's measured ground truth (`27-13-PLAN.md`), reproduced independently before writing any
+test:
+
+- `git --no-optional-locks hash-object -- generated/demo/demo_0_external_target_criteria.json`
+  (ambient, no `-c`) -> `8e696abd4ae2e4105ff5394247ee593033b5d015`; `git rev-parse
+  c197a6f3f288d17aa81dc7649fb1790e396f25f1:generated/demo/demo_0_external_target_criteria.json` ->
+  `9be5952caf36c3b7b1ec71a3c1d2cace75acd585`. Confirmed to disagree, matching the plan.
+- `git ls-tree -r --name-only c197a6f3f288d17aa81dc7649fb1790e396f25f1 -- generated/demo docs/demo`
+  and `git ls-files -- generated/demo docs/demo` (HEAD) both list the same ten tracked paths.
+- `git ls-files --others -- generated/demo docs/demo`, with and without `--exclude-standard`, both
+  print nothing.
+- `git config --get core.autocrlf` -> `false` (unchanged from the plan's measurement).
+
+Command (bound form, H1; ran in the background):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py
+
+Runner summary line (verbatim): `7 failed, 19 passed in 19.55s`. Split by file from the failure
+listing (matches the plan's per-file acceptance criteria exactly): certification file `4 failed,
+11 passed`; governance file `3 failed, 8 passed`.
+
+Each failing test's first `E ` line, verbatim:
+
+- `test_every_digest_matches_the_committed_blob_at_head` (certification file, the pre-registered
+  G5 window, not a new test):
+  `E               assert head_blob == commit_blob, path`
+  (`AssertionError: tests/test_demo1a_certification_replay.py`, `4f88a9c416a2...` !=
+  `80cf1d1a9eac...`).
+- `test_the_markdown_problems_helper_fires_on_an_edit_anywhere` (WR-02):
+  `E       assert _markdown_problems(appended, record) != []`
+- `test_every_debt_register_entry_is_covered_by_a_rule_and_the_closed_vocabulary` (WR-03):
+  `E       assert any("DI-26-11" in problem for problem in problems), problems`
+- `test_the_ledger_carries_exactly_one_disposition_per_failure` (WR-04):
+  `E       assert any("DI-25-03b" in problem for problem in problems), problems`
+- `test_every_tracked_demo0_artifact_hashes_to_its_v3_0_blob_under_the_pinned_clean_filter`
+  (WR-08):
+  `E           assert _pinned_hash_object(path) == pinned_blob, path`
+  (`AssertionError: generated/demo/demo_0_external_target_criteria.json`, `8e696abd...` !=
+  `9be5952c...`).
+- `test_the_pinned_clean_filter_is_load_bearing_for_the_demo0_tree` (WR-08):
+  `E       assert _hash_object_of_bytes(data, path=path, autocrlf="true") == pinned_blob`
+  (`8e696abd...` != `9be5952c...`).
+- `test_no_untracked_file_exists_under_the_demo0_directories` (WR-08):
+  `E       assert _untracked_demo0_problems("generated/demo/planted.json\n") != []`
+
+Classification: exactly one pre-existing failure, the G5 window
+(`test_every_digest_matches_the_committed_blob_at_head`), pre-registered by the orchestrator and
+27-12's own GREEN ledger section above. The other six are the six new tests, each failing on the
+stub's modelled today's-behaviour, per G8 -- never a `NameError`.
+
+### Ruff and line length
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification.py
+tests/test_demo1a_phase27_governance.py` -> `All checks passed!`. No line of either file exceeds
+100 columns (checked by script, H5, G10).
+
+### Numstat, evidence and porcelain (pre-commit)
+
+`git diff --numstat HEAD -- tests/test_demo1a_certification.py tests/test_demo1a_phase27_governance.py`
+(working tree against HEAD, pre-commit): both files show `0` deleted (additions only).
+
+`evidence/` confirmed absent. `git status --porcelain | wc -l` -> `268` (265 baseline + the two
+now-modified test files + this now-modified ledger; all three land in the same commit, returning
+the count to 265 post-commit). No `.venv` interpreter process running (G1 probe -> `0`).

@@ -279,3 +279,105 @@ def test_no_demo0_artifact_has_changed_since_v3_0() -> None:
     """CERTIFY-03. A tree-to-tree comparison, the working-tree legs of
     `tests/test_demo1a_demo0_byte_unchanged.py`'s own claim."""
     assert _git_diff_quiet(V3_0_TAG_COMMIT, ("generated/demo", "docs/demo")) == 0
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-08 stubs (G8, RED): each models today's behaviour, so this Task's own RED failures are
+# `AssertionError`s on the ambient/stat-cache defect, never `NameError`s. Task 2 replaces each with
+# a pinned read (D27-12).
+# ---------------------------------------------------------------------------------------------
+
+
+def _pinned_hash_object(path: str) -> str:
+    """WR-08 stub (RED): the ambient read `test_no_demo0_artifact_has_changed_since_v3_0` above
+    effectively trusts -- no `-c core.autocrlf=...` pin. Task 2 replaces this with `-c
+    core.autocrlf=true` (D27-12, the same pin `test_demo1a_demo0_byte_unchanged.py` uses), defined
+    again here since test files here do not import each other's private helpers."""
+    return _git_text(["hash-object", "--", path])
+
+
+def _hash_object_of_bytes(data: bytes, *, path: str, autocrlf: str) -> str:
+    """WR-08 stub (RED): accepts `autocrlf` but ignores it, running the ambient
+    `hash-object --stdin --path=<path>` regardless of the caller's request. Task 2 replaces this
+    with a read that honours `autocrlf` explicitly. Never passes `-w`: nothing is ever written into
+    the object database."""
+    if autocrlf not in ("true", "false"):
+        raise ValueError(f"autocrlf must be 'true' or 'false', got {autocrlf!r}")
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "hash-object",
+            "--stdin",
+            f"--path={path}",
+        ],
+        input=data,
+        capture_output=True,
+        check=True,
+    )
+    return completed.stdout.decode("utf-8").strip()
+
+
+def _untracked_demo0_problems(listing: str) -> list[str]:
+    """WR-08 stub (RED): models today's behaviour -- the existing check cannot see a new untracked
+    file under `generated/demo` or `docs/demo` at all, so this always returns `[]`. Task 2 replaces
+    this with one problem per untracked path named in `listing`."""
+    return []
+
+
+def _demo0_v3_0_tracked_paths() -> tuple[str, ...]:
+    """The tracked path set under `generated/demo` and `docs/demo` at `V3_0_TAG_COMMIT`, via
+    `git ls-tree -r --name-only` -- never the working tree, so a checkout state can never change
+    the set this compares HEAD's own tracked set against."""
+    listing = _git_text(
+        ["ls-tree", "-r", "--name-only", V3_0_TAG_COMMIT, "--", "generated/demo", "docs/demo"]
+    )
+    return tuple(sorted(line for line in listing.splitlines() if line))
+
+
+def test_every_tracked_demo0_artifact_hashes_to_its_v3_0_blob_under_the_pinned_clean_filter() -> (
+    None
+):
+    """WR-08, design decision 1. The tracked path set at HEAD equals the set at `v3.0`, and every
+    path re-hashed through `_pinned_hash_object` equals its `v3.0` blob -- never the index stat
+    entry `test_no_demo0_artifact_has_changed_since_v3_0` above trusts."""
+    v3_0_paths = _demo0_v3_0_tracked_paths()
+    assert v3_0_paths, "the v3.0 tracked-path derivation found nothing -- gate would be vacuous"
+
+    head_paths = tuple(
+        sorted(
+            line
+            for line in _git_text(["ls-files", "--", "generated/demo", "docs/demo"]).splitlines()
+            if line
+        )
+    )
+    assert head_paths == v3_0_paths
+
+    for path in v3_0_paths:
+        pinned_blob = _git_text(["rev-parse", f"{V3_0_TAG_COMMIT}:{path}"])
+        assert _pinned_hash_object(path) == pinned_blob, path
+
+
+def test_the_pinned_clean_filter_is_load_bearing_for_the_demo0_tree() -> None:
+    """WR-08, design decision 1's control. The criteria file's raw bytes, fed through
+    `hash-object --stdin` under explicit `true` and explicit `false`, must disagree with each
+    other: `true` gives the `v3.0` blob and `false` does not (measured: `9be5952c...` vs
+    `8e696abd...`) -- proof that the pin is load-bearing, not incidental."""
+    path = "generated/demo/demo_0_external_target_criteria.json"
+    pinned_blob = _git_text(["rev-parse", f"{V3_0_TAG_COMMIT}:{path}"])
+    data = (REPO_ROOT / path).read_bytes()
+
+    assert _hash_object_of_bytes(data, path=path, autocrlf="true") == pinned_blob
+    assert _hash_object_of_bytes(data, path=path, autocrlf="false") != pinned_blob
+
+
+def test_no_untracked_file_exists_under_the_demo0_directories() -> None:
+    """WR-08. `git ls-files --others` (without `--exclude-standard`, stricter than the reviewer's
+    suggestion, so an ignored file is seen too) over `generated/demo` and `docs/demo` names
+    nothing; `_untracked_demo0_problems` fires on a planted listing."""
+    listing = _git_text(["ls-files", "--others", "--", "generated/demo", "docs/demo"])
+    assert _untracked_demo0_problems(listing) == []
+
+    assert _untracked_demo0_problems("generated/demo/planted.json\n") != []

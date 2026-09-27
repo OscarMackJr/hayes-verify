@@ -88,3 +88,24 @@ explicit ruling on which of the two fixes above to take (or a third option), sco
 `src/hayes_verify/demo1a_profile_ancestry.py` and/or `tests/test_demo1a_profile_ancestry.py`
 alone -- outside this phase's currently planned wave set (28-01 through 28-06 none currently
 declare either file).
+
+### Resolution (orchestrator, 2026-09-27)
+
+**Developer ruling (verbatim selection, via the orchestrator's own AskUserQuestion in the main
+session on 2026-09-27):** "Test-only Phase 28 set".
+
+**Applied in commit `a4fca61c79`** (touches only `tests/test_demo1a_profile_ancestry.py`, +18/-0):
+`PHASE_TWENTY_EIGHT_DEMO1A_TEST_PATHS` names the three Phase 28 files
+(`tests/test_demo1a_w1_diagnosis.py`, `tests/test_demo1a_phase28_governance.py`,
+`tests/test_demo1a_w1_gate_record.py`). T-23-52 asserts that the set has 3 members and that all
+three are tracked at HEAD, and adds the set to its accepted union. No `src/` file changed, and
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` is not widened.
+
+**Measured by the orchestrator:** before the fix, `1 failed, 24 passed in 265.22s`, with extra
+items exactly the two then-committed Phase 28 test files. After it, `25 passed in 269.61s`.
+`tests/test_lint_line_length_regression.py`: `8 passed`. Ruff is clean.
+
+**Orchestrator inference, not ruled:** 28-RESEARCH.md § Declared-Paths said that a new
+`demo1a_`-prefixed file "needs no declaration there at all". That holds for the ancestry predicate,
+but not for T-23-52's completeness check. Future phases that add a `tests/test_demo1a_*.py` file
+will meet the same check.

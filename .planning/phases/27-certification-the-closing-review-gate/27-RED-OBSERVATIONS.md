@@ -3814,3 +3814,93 @@ Per-file split: gate-record file `51 passed, 3 failed`; governance file `11 pass
 plan's own pre-registered RED (`4 failed, 78 passed`, `EXIT=1`) exactly; no adjustment made.
 
 G1 probe after this run: `0`. `evidence/` absent.
+
+## 27-18 Task 2 -- provenance, label, prediction and DEMO-0 checks, GREEN
+
+2026-09-26. Implements design decisions 2-7 (27-18-PLAN.md). The only lines replaced are the six
+stub bodies Task 1 added; the one new line among pre-existing lines is one import insertion in the
+gate-record file (`from datetime import UTC, datetime`, directly above `from pathlib import
+Path`).
+
+**Implemented in full:**
+
+- `_certifying_run_provenance_problems` (GC-CR-01, decisions 2-3; GC-IN-02, decision 4): the
+  ancestry, reachability and digested-diff legs for `run_head` and `measured_at_head`; the run-id
+  time-window legs (`_RUN_ID_RE`, each scenario's instant against `measured_at_head`'s committer
+  time and the first-parent successor's); `replay.exit_line`/`full_suite.exit_line` against
+  `full_suite.failed`; and the ledger-binding legs via `_ledger_binding_problems`.
+- `_ledger_binding_problems` (GC-CR-01, decision 3): `run_head` bound in backticks to the
+  `## 27-16 Task 1` section; `measured_at_head`, every scenario's
+  `sealed_path_under_run_output_root` and `replayed_canonical_sha256` bound in backticks to the
+  `## 27-16 Task 3` section.
+- `_classification_label_problems` (GC-WR-01, decision 5): every failed node id's label compared
+  with the certification's own `failure_id`; the pinned window node id pinned to
+  `MEASUREMENT-RECORD-PENDING`; every `failure_classification` key checked against the failed
+  node id set.
+- `_prediction_text_problems`/`_prediction_section_problems` (GC-WR-02, decision 6): the ledger's
+  `## 27-15 Task 1` section read at `preconditions.prediction_commit` and its parent, and every
+  text leg (summary line, node ids, window line, `head_at_task1`, the DI-26-06 "may also appear"
+  clause).
+- `_pinned_demo0_diff_exit` (WR-08, decision 7, governance file): the `-c
+  core.autocrlf=<autocrlf>` pair added, with the same `autocrlf in ("true", "false")` validation
+  `_hash_object_of_bytes` uses.
+
+**Lint.** `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py
+tests/test_demo1a_phase27_governance.py` -> `All checks passed!`.
+
+**Numstat against `27-18 BASE` (G11, before the commit).**
+`git diff --numstat 3add4494b76ca3c62e5b2b083493bbffda08431f -- tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py`
+-> `640	0	tests/test_demo1a_certification_gate_record.py`,
+`92	0	tests/test_demo1a_phase27_governance.py`: `0` deleted on both.
+
+**Verify, run once in the background:**
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+Summary line (verbatim): `82 passed in 34.96s`. `EXIT=0`. Matches the plan's own pre-registered
+GREEN (`82 passed`, `EXIT=0`) exactly; no adjustment made.
+
+**Pinned print check (acceptance criteria):**
+
+    ./.venv/Scripts/python.exe -c "import sys; sys.path[:0] = ['tests', 'src']; import test_demo1a_certification_gate_record as g; m, c = g._measurement(), g._certification(); print(g._measurement_problems(m, c), g._recertification_measurement_problems(m, c), g._certifying_run_provenance_problems(m), g._classification_label_problems(m, c), g._prediction_text_problems(m))"
+
+-> `[] [] [] [] []`.
+
+**Confirm script (`p2718_confirm.py`, session scratchpad, run with `./.venv/Scripts/python.exe`),
+output verbatim:**
+
+    === baseline (healthy record) ===
+    provenance: []
+    label: []
+    prediction: []
+
+    === gc_repro2.py legs ===
+    transplant, provenance: ["certifying_commit '11fbac04aa88ff26ef69806fbf4600dddcc2a601' is not an ancestor of run_head 'f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc'", "run_head: digested path(s) changed since certifying_commit: ['tests/test_demo1a_certification_replay.py']", "certifying_commit '11fbac04aa88ff26ef69806fbf4600dddcc2a601' is not an ancestor of measured_at_head 'f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc'", "measured_at_head: digested path(s) changed since certifying_commit: ['tests/test_demo1a_certification_replay.py']", "run_id 'RUN-20260925T210056Z-55fedd9c': instant is at or after the first-parent successor's committer time", "run_id 'RUN-20260925T210101Z-7c71f659': instant is at or after the first-parent successor's committer time", "run_id 'RUN-20260925T210105Z-4b18b075': instant is at or after the first-parent successor's committer time", "run_head 'f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc' is not bound in backticks to '## 27-16 Task 1 -- re-certifying run, result'", "sealed_path_under_run_output_root 'RUN-20260925T210056Z-55fedd9c/package.json' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 'e5959cb8aa5e1862921263ec9d1cf58332bcb847832137357fe975fec7c46606' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "sealed_path_under_run_output_root 'RUN-20260925T210101Z-7c71f659/package.json' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 'e97ac837449d996785e74e3eff00b53f79e7c35c84ec1e3f953abcda3ec2405c' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "sealed_path_under_run_output_root 'RUN-20260925T210105Z-4b18b075/package.json' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 '8b2cc2398141206287144b1da49442eea63b94bc5d7091541d82c546fdf63e5f' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'"]
+    run_head=074858bff6, provenance: ["certifying_commit '11fbac04aa88ff26ef69806fbf4600dddcc2a601' is not an ancestor of run_head '074858bff62f56de2a72e249abe578b896afa23b'", "run_head: digested path(s) changed since certifying_commit: ['tests/test_demo1a_certification_replay.py']", "run_head '074858bff62f56de2a72e249abe578b896afa23b' is not bound in backticks to '## 27-16 Task 1 -- re-certifying run, result'"]
+
+    === gc_repro.py legs ===
+    [A] run_head=measured_at_head=074858bff6, provenance: ["certifying_commit '11fbac04aa88ff26ef69806fbf4600dddcc2a601' is not an ancestor of run_head '074858bff62f56de2a72e249abe578b896afa23b'", "run_head: digested path(s) changed since certifying_commit: ['tests/test_demo1a_certification_replay.py']", "certifying_commit '11fbac04aa88ff26ef69806fbf4600dddcc2a601' is not an ancestor of measured_at_head '074858bff62f56de2a72e249abe578b896afa23b'", "measured_at_head: digested path(s) changed since certifying_commit: ['tests/test_demo1a_certification_replay.py']", "run_id 'RUN-20260926T194742Z-55fedd9c': instant is at or after the first-parent successor's committer time", "run_id 'RUN-20260926T194746Z-7c71f659': instant is at or after the first-parent successor's committer time", "run_id 'RUN-20260926T194751Z-4b18b075': instant is at or after the first-parent successor's committer time", "run_head '074858bff62f56de2a72e249abe578b896afa23b' is not bound in backticks to '## 27-16 Task 1 -- re-certifying run, result'"]
+    [A2] run_head=f8d913d32d, provenance: ["certifying_commit '11fbac04aa88ff26ef69806fbf4600dddcc2a601' is not an ancestor of run_head 'f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc'", "run_head: digested path(s) changed since certifying_commit: ['tests/test_demo1a_certification_replay.py']", "run_head 'f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc' is not bound in backticks to '## 27-16 Task 1 -- re-certifying run, result'"]
+    [B] labels swapped, label problems: ["tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries: classified 'DI-26-02', certification names 'DI-26-01'", "tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module: classified 'DI-26-01', certification names 'DI-26-02'"]
+    [B2] DI-26-01 relabelled ANYTHING, label problems: ["tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries: classified 'ANYTHING', certification names 'DI-26-01'"]
+    [D] prediction rewritten, prediction problems: ["predicted_summary_line '0 failed, 1 passed' is not in the section verbatim", 'expected_failed_node_ids is empty']
+
+    === replay-only transplant (gc_repro2 leg 4 shape) ===
+    replay-only transplant, provenance: ["run_id 'RUN-20260925T210056Z-55fedd9c': instant precedes measured_at_head's committer time", "run_id 'RUN-20260925T210101Z-7c71f659': instant precedes measured_at_head's committer time", "run_id 'RUN-20260925T210105Z-4b18b075': instant precedes measured_at_head's committer time", "sealed_path_under_run_output_root 'RUN-20260925T210056Z-55fedd9c/package.json' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 'e5959cb8aa5e1862921263ec9d1cf58332bcb847832137357fe975fec7c46606' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "sealed_path_under_run_output_root 'RUN-20260925T210101Z-7c71f659/package.json' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 'e97ac837449d996785e74e3eff00b53f79e7c35c84ec1e3f953abcda3ec2405c' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "sealed_path_under_run_output_root 'RUN-20260925T210105Z-4b18b075/package.json' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 '8b2cc2398141206287144b1da49442eea63b94bc5d7091541d82c546fdf63e5f' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'"]
+
+    === rewritten-run-id transplant (leg 10) ===
+    existing _replay_output_problems on transplant: []
+    rewritten-run-id transplant, provenance: ["replayed_canonical_sha256 'e5959cb8aa5e1862921263ec9d1cf58332bcb847832137357fe975fec7c46606' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 'e97ac837449d996785e74e3eff00b53f79e7c35c84ec1e3f953abcda3ec2405c' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replayed_canonical_sha256 '8b2cc2398141206287144b1da49442eea63b94bc5d7091541d82c546fdf63e5f' is not bound in backticks to '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'"]
+
+Every `gc_repro2.py` leg, gc_repro [A]/[A2]/[B]/[B2]/[D], the replay-only transplant and the
+rewritten-run-id transplant each produce a non-empty problem list; the rewritten-run-id
+transplant is reported by name (`replayed_canonical_sha256`) even though the existing
+`_replay_output_problems` still returns `[]` on it, exactly as design decision 3 predicted.
+
+`git config --show-origin --get core.autocrlf` -> `file:.git/config	false` -- unchanged from
+Task 1. Digested-path diff against the re-certifying commit over all 25 `EXPECTED_GROUP_PATHS`:
+`git --no-optional-locks diff --quiet 11fbac04aa88ff26ef69806fbf4600dddcc2a601 HEAD -- <25
+paths>` -> `EXIT=0`. `git diff --quiet <27-18 BASE> HEAD -- docs
+.planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md
+.planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md` ->
+`EXIT=0`. Porcelain `265` after the commit. `evidence/` absent. No CR byte in either edited file.

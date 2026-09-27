@@ -44,6 +44,7 @@ import hashlib
 import json
 import re
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -3235,41 +3236,333 @@ def _git_rev_list_or_none(revision: str) -> frozenset[str] | None:
 
 
 def _certifying_run_provenance_problems(measurement: dict) -> list[str]:
-    """27-18 RED stub (G8): models today's behaviour -- the certifying run and the replay's own
-    provenance are not yet bound to git history or the committed ledger. Task 2 implements the
-    ancestry, reachability, digested-diff, run-id-window and ledger-binding legs (GC-CR-01, design
-    decisions 2-3, 27-18-PLAN.md) and the recorded-exit-line legs (GC-IN-02, design decision 4)."""
-    return []
+    """GC-CR-01 (27-REVIEW-GAPCLOSURE.md), design decisions 2-3 (27-18-PLAN.md): every problem in
+    binding the certifying run (`run_head`) and the replay (bound to `measured_at_head`) to a
+    tree that descends from `certifying_commit`, is reachable from HEAD, has no digested path
+    changed since `certifying_commit`, and is bound to the committed ledger through
+    `_ledger_binding_problems`. GC-IN-02 (design decision 4): the recorded exit lines against the
+    run's own counts. Never raises on a malformed record -- a missing key, an unresolvable
+    revision or an unparseable run id is a problem string, never an exception. Empty over an
+    honest record."""
+    problems: list[str] = []
+    certifying_commit = measurement.get("certifying_commit")
+    digested_paths = [path for paths in EXPECTED_GROUP_PATHS.values() for path in paths]
+
+    def _suite_leg(field: str) -> None:
+        field_value = measurement.get(field)
+        if not field_value:
+            problems.append(f"{field} is missing")
+            return
+        ancestors = _git_rev_list_or_none(field_value)
+        if ancestors is None:
+            problems.append(f"{field} {field_value!r} does not resolve")
+            return
+        if certifying_commit not in ancestors:
+            problems.append(
+                f"certifying_commit {certifying_commit!r} is not an ancestor of {field} "
+                f"{field_value!r}"
+            )
+        head_ancestors = _git_rev_list_or_none("HEAD")
+        if head_ancestors is None or field_value not in head_ancestors:
+            problems.append(f"{field} {field_value!r} is not reachable from HEAD")
+        diff = subprocess.run(
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(REPO_ROOT),
+                "diff",
+                "--name-only",
+                certifying_commit,
+                field_value,
+                "--",
+                *digested_paths,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        changed = [line for line in diff.stdout.splitlines() if line]
+        if diff.returncode != 0 or changed:
+            problems.append(
+                f"{field}: digested path(s) changed since certifying_commit: "
+                f"{changed if changed else diff.returncode}"
+            )
+
+    _suite_leg("run_head")
+    _suite_leg("measured_at_head")
+
+    replay = measurement.get("replay", {})
+    measured_at_head = measurement.get("measured_at_head")
+    measured_at_head_ct: int | None = None
+    successor_ct: int | None = None
+    if measured_at_head:
+        committer_time = subprocess.run(
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(REPO_ROOT),
+                "log",
+                "-1",
+                "--format=%ct",
+                measured_at_head,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if committer_time.returncode == 0 and committer_time.stdout.strip():
+            measured_at_head_ct = int(committer_time.stdout.strip())
+        successors = subprocess.run(
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(REPO_ROOT),
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                "--ancestry-path",
+                f"{measured_at_head}..HEAD",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        successor_lines = [line for line in successors.stdout.split() if line]
+        if successors.returncode == 0 and successor_lines:
+            successor_time = subprocess.run(
+                [
+                    "git",
+                    "--no-optional-locks",
+                    "-C",
+                    str(REPO_ROOT),
+                    "log",
+                    "-1",
+                    "--format=%ct",
+                    successor_lines[0],
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if successor_time.returncode == 0 and successor_time.stdout.strip():
+                successor_ct = int(successor_time.stdout.strip())
+
+    for scenario in replay.get("output", {}).get("scenarios", []):
+        run_id = scenario.get("run_id", "") or ""
+        match = _RUN_ID_RE.match(run_id)
+        if not match:
+            problems.append(f"run_id {run_id!r} does not match {_RUN_ID_RE.pattern!r}")
+            continue
+        try:
+            instant = (
+                datetime.strptime(match.group(1), "%Y%m%dT%H%M%SZ")
+                .replace(tzinfo=UTC)
+                .timestamp()
+            )
+        except ValueError:
+            problems.append(f"run_id {run_id!r}: unparseable instant")
+            continue
+        if measured_at_head_ct is not None and instant < measured_at_head_ct:
+            problems.append(
+                f"run_id {run_id!r}: instant precedes measured_at_head's committer time"
+            )
+        if successor_ct is not None and instant >= successor_ct:
+            problems.append(
+                f"run_id {run_id!r}: instant is at or after the first-parent successor's "
+                "committer time"
+            )
+
+    if replay.get("exit_line") != "EXIT=0":
+        problems.append(f"replay.exit_line {replay.get('exit_line')!r} != 'EXIT=0'")
+
+    full_suite = measurement.get("full_suite", {})
+    expected_exit_line = "EXIT=1" if full_suite.get("failed", 0) > 0 else "EXIT=0"
+    if full_suite.get("exit_line") != expected_exit_line:
+        problems.append(
+            f"full_suite.exit_line {full_suite.get('exit_line')!r} != {expected_exit_line!r}"
+        )
+
+    ledger_text = _git_show_text("HEAD", _LEDGER_REL_PATH)
+    problems.extend(_ledger_binding_problems(measurement, ledger_text))
+
+    return problems
 
 
 def _ledger_binding_problems(measurement: dict, ledger_text: str) -> list[str]:
-    """27-18 RED stub (G8): models today's behaviour -- nothing in `measurement` is yet bound to
-    `ledger_text`. Task 2 implements the `run_head`/`measured_at_head`/sealed-path/canonical-
-    digest legs (GC-CR-01, design decision 3, 27-18-PLAN.md)."""
-    return []
+    """GC-CR-01 (27-REVIEW-GAPCLOSURE.md), design decisions 2-3 (27-18-PLAN.md), pure over its two
+    arguments: `run_head` bound in backticks to the `## 27-16 Task 1` ledger section;
+    `measured_at_head`, every scenario's `sealed_path_under_run_output_root` and every scenario's
+    `replayed_canonical_sha256` bound in backticks to the `## 27-16 Task 3` ledger section. One
+    problem per missing value, each naming its own field. Empty when every value is present."""
+    problems: list[str] = []
+
+    run_result_section = _ledger_section(ledger_text, _RUN_RESULT_SECTION_HEADING)
+    run_head = measurement.get("run_head")
+    if run_result_section is None or f"`{run_head}`" not in run_result_section:
+        problems.append(
+            f"run_head {run_head!r} is not bound in backticks to {_RUN_RESULT_SECTION_HEADING!r}"
+        )
+
+    replay_section = _ledger_section(ledger_text, _REPLAY_SECTION_HEADING)
+    measured_at_head = measurement.get("measured_at_head")
+    if replay_section is None or f"`{measured_at_head}`" not in replay_section:
+        problems.append(
+            f"measured_at_head {measured_at_head!r} is not bound in backticks to "
+            f"{_REPLAY_SECTION_HEADING!r}"
+        )
+
+    scenarios = measurement.get("replay", {}).get("output", {}).get("scenarios", [])
+    for scenario in scenarios:
+        sealed_path = scenario.get("sealed_path_under_run_output_root")
+        if replay_section is None or f"`{sealed_path}`" not in replay_section:
+            problems.append(
+                f"sealed_path_under_run_output_root {sealed_path!r} is not bound in backticks "
+                f"to {_REPLAY_SECTION_HEADING!r}"
+            )
+        canonical_sha = scenario.get("replayed_canonical_sha256")
+        if replay_section is None or f"`{canonical_sha}`" not in replay_section:
+            problems.append(
+                f"replayed_canonical_sha256 {canonical_sha!r} is not bound in backticks to "
+                f"{_REPLAY_SECTION_HEADING!r}"
+            )
+
+    return problems
 
 
 def _classification_label_problems(measurement: dict, certification: dict) -> list[str]:
-    """27-18 RED stub (G8): models today's behaviour -- a failure's classification label is not
-    yet compared with the certification's own `failure_id` for that node id. Task 2 implements
-    GC-WR-01 (design decision 5, 27-18-PLAN.md)."""
-    return []
+    """GC-WR-01 (27-REVIEW-GAPCLOSURE.md), design decision 5 (27-18-PLAN.md): every failed node
+    id's classification label must equal the certification's own `failure_id` for that node id;
+    the pinned R27-03 (1) window node id must be classified `MEASUREMENT-RECORD-PENDING`, and no
+    other node id may be; every `failure_classification` key must be a failed node id. A
+    `DI-26-06-TIMEOUT` label is left to `_measurement_problems`'s own existing branch. Empty over
+    an honest record."""
+    problems: list[str] = []
+    failed_node_ids = measurement.get("full_suite", {}).get("failed_node_ids", [])
+    classification = measurement.get("failure_classification", {})
+    failure_by_node = {
+        failure["node_id"]: failure for failure in certification.get("close_run_failures", [])
+    }
 
+    for node_id in failed_node_ids:
+        code = classification.get(node_id)
+        if code is None or code == "DI-26-06-TIMEOUT":
+            continue
+        if node_id in _MEASUREMENT_WINDOW_NODE_IDS:
+            if code != "MEASUREMENT-RECORD-PENDING":
+                problems.append(
+                    f"{node_id}: classified {code!r}, the pinned window node id must be "
+                    "'MEASUREMENT-RECORD-PENDING'"
+                )
+            continue
+        if code == "MEASUREMENT-RECORD-PENDING":
+            problems.append(
+                f"{node_id}: classified MEASUREMENT-RECORD-PENDING but is not the pinned "
+                "measurement window node id"
+            )
+            continue
+        failure = failure_by_node.get(node_id)
+        if failure is None:
+            continue
+        if code != failure["failure_id"]:
+            problems.append(
+                f"{node_id}: classified {code!r}, certification names {failure['failure_id']!r}"
+            )
 
-def _prediction_text_problems(measurement: dict) -> list[str]:
-    """27-18 RED stub (G8): models today's behaviour -- the pre-registered prediction is not yet
-    compared with the text committed at `preconditions.prediction_commit`. Task 2 implements
-    GC-WR-02 (design decision 6, 27-18-PLAN.md)."""
-    return []
+    for node_id in classification:
+        if node_id not in failed_node_ids:
+            problems.append(f"{node_id}: failure_classification key is not a failed node id")
+
+    return problems
 
 
 def _prediction_section_problems(
     measurement: dict, section: str | None, parent_section: str | None
 ) -> list[str]:
-    """27-18 RED stub (G8): pure over an already-read ledger section -- models today's behaviour,
-    checking none of GC-WR-02's text legs yet. Task 2 implements it (design decision 6,
-    27-18-PLAN.md)."""
-    return []
+    """GC-WR-02 (27-REVIEW-GAPCLOSURE.md), design decision 6 (27-18-PLAN.md), pure over its three
+    arguments: every problem in `measurement`'s own pre-registered prediction against the ledger
+    section text its caller already read. `section` is the `## 27-15 Task 1` section at
+    `preconditions.prediction_commit`; `parent_section` is the same section at that commit's
+    parent, or `None` when genuinely absent (the healthy state)."""
+    problems: list[str] = []
+
+    if section is None:
+        problems.append(
+            f"prediction_commit: the {_PREDICTION_SECTION_HEADING!r} section is missing at "
+            "the prediction commit"
+        )
+        return problems
+    if parent_section is not None:
+        problems.append(
+            f"prediction_commit: the {_PREDICTION_SECTION_HEADING!r} section is already "
+            "present at its parent"
+        )
+
+    preconditions = measurement.get("preconditions", {})
+    prediction = preconditions.get("prediction", {})
+
+    predicted_summary_line = prediction.get("predicted_summary_line")
+    if not predicted_summary_line or f"`{predicted_summary_line}`" not in section:
+        problems.append(
+            f"predicted_summary_line {predicted_summary_line!r} is not in the section verbatim"
+        )
+
+    expected_failed_node_ids = prediction.get("expected_failed_node_ids") or []
+    if not expected_failed_node_ids:
+        problems.append("expected_failed_node_ids is empty")
+    else:
+        for node_id in expected_failed_node_ids:
+            if f"`{node_id}`" not in section:
+                problems.append(
+                    f"expected_failed_node_ids: {node_id!r} is not in the section verbatim"
+                )
+
+    predicted_window_assertion_line = preconditions.get("predicted_window_assertion_line")
+    expected_window_text = f"PREDICTED WINDOW ASSERTION LINE = {predicted_window_assertion_line}"
+    if not predicted_window_assertion_line or f"`{expected_window_text}`" not in section:
+        problems.append(
+            "predicted_window_assertion_line "
+            f"{predicted_window_assertion_line!r} is not in the section verbatim"
+        )
+
+    head_at_task1 = preconditions.get("head_at_task1")
+    if not head_at_task1 or f"`{head_at_task1}`" not in section:
+        problems.append(f"head_at_task1 {head_at_task1!r} is not in the section verbatim")
+
+    if prediction.get("di_26_06_timeout_may_appear") and "may also appear" not in section:
+        problems.append(
+            "di_26_06_timeout_may_appear is true but 'may also appear' is not in the section"
+        )
+
+    return problems
+
+
+def _prediction_text_problems(measurement: dict) -> list[str]:
+    """GC-WR-02 (27-REVIEW-GAPCLOSURE.md), design decision 6 (27-18-PLAN.md): reads
+    `_LEDGER_REL_PATH` at `preconditions.prediction_commit` and at that commit's parent through
+    `_git_show_text`, slices both with `_ledger_section`, and returns the pure
+    `_prediction_section_problems`. A `CalledProcessError` reading either revision is a named
+    problem, never an exception."""
+    prediction_commit = measurement.get("preconditions", {}).get("prediction_commit")
+    if not prediction_commit:
+        return ["preconditions.prediction_commit is missing"]
+
+    try:
+        commit_text = _git_show_text(prediction_commit, _LEDGER_REL_PATH)
+    except subprocess.CalledProcessError:
+        return [f"prediction_commit {prediction_commit!r}: {_LEDGER_REL_PATH} unreadable"]
+    section = _ledger_section(commit_text, _PREDICTION_SECTION_HEADING)
+
+    try:
+        parent_text = _git_show_text(f"{prediction_commit}^", _LEDGER_REL_PATH)
+    except subprocess.CalledProcessError:
+        parent_section = None
+    else:
+        parent_section = _ledger_section(parent_text, _PREDICTION_SECTION_HEADING)
+
+    return _prediction_section_problems(measurement, section, parent_section)
 
 
 def test_the_certifying_run_and_the_replay_ran_on_the_recertified_tree() -> None:

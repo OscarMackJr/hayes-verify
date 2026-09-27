@@ -416,9 +416,14 @@ def _fresh_scratch_index(directory: Path) -> str:
 
 
 def _pinned_demo0_diff_exit(*, index_file: str | None, autocrlf: str) -> int:
-    """27-18 RED stub (G8): models today's ambient read -- honours `index_file` but ignores
-    `autocrlf`, running the same command `_git_diff_quiet` runs today, without a `-c` pair. Task 2
-    adds the `-c core.autocrlf=<autocrlf>` pair (WR-08, design decision 7)."""
+    """WR-08, design decision 7 (27-18-PLAN.md): `git diff --quiet <V3_0_TAG_COMMIT> --
+    generated/demo docs/demo`'s own exit code, under an explicit, caller-supplied
+    `-c core.autocrlf=<autocrlf>` -- never the ambient, untracked repository-local setting.
+    `--no-optional-locks` stops the diff refreshing a scratch index, so every leg builds its own
+    fresh index. When `index_file` is given it sets `GIT_INDEX_FILE`; `None` reads the
+    repository's own index."""
+    if autocrlf not in ("true", "false"):
+        raise ValueError(f"autocrlf must be 'true' or 'false', got {autocrlf!r}")
     env = os.environ.copy()
     if index_file is not None:
         env["GIT_INDEX_FILE"] = index_file
@@ -426,6 +431,8 @@ def _pinned_demo0_diff_exit(*, index_file: str | None, autocrlf: str) -> int:
         [
             "git",
             "--no-optional-locks",
+            "-c",
+            f"core.autocrlf={autocrlf}",
             "-C",
             str(REPO_ROOT),
             "diff",

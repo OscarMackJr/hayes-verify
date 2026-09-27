@@ -49,6 +49,7 @@ from test_demo1a_certification_gate_record import (
     _record_offered_options_line,
     _ruling_body_problems,
     _synthetic_ruling_body,
+    ruled_notes,
     ruled_selection,
 )
 from test_demo1a_phase28_governance import exit_code_paragraph_problems
@@ -215,6 +216,7 @@ def _asked_item_problems(text: str) -> list[str]:
     wholly-unruled skeleton (nothing is asked, nothing is ruled)."""
     problems: list[str] = []
     selections = ruled_selection(text)
+    notes = ruled_notes(text)
     for item_id in ITEM_IDS:
         question = _record_asked_question(text, item_id)
         options_line = _record_offered_options_line(text, item_id)
@@ -230,6 +232,10 @@ def _asked_item_problems(text: str) -> list[str]:
                 problems.append(f"{item_id}: ruled but never recorded as asked")
             elif selected not in OFFERED_OPTIONS[item_id] and selected != "Other":
                 problems.append(f"{item_id}: selection {selected!r} is not offered or Other")
+            # WR-07 (28-REVIEW.md): the record's own rule -- a free-text answer is recorded as
+            # `Other`, with the text in the notes -- so `Other` with notes `none` loses it.
+            if selected == "Other" and notes.get(item_id) is None:
+                problems.append(f"{item_id}: selection 'Other' without free-text notes")
     return problems
 
 
@@ -529,6 +535,29 @@ def test_checkpoint_asked_item_check_fires_on_an_altered_question_or_label() -> 
     ruled_but_never_asked = _ruled_variant(_synthetic_record(), unrule=frozenset({"CRITERION"}))
     problems = _asked_item_problems(ruled_but_never_asked)
     assert any("never recorded as asked" in problem for problem in problems), problems
+
+
+def test_checkpoint_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other() -> None:
+    """WR-07 negative controls, in memory only: an asked item ruled with a label never offered,
+    and an asked item ruled `Other` with notes `none`, are each reported for both items; `Other`
+    carrying its free-text notes is not."""
+    asked = "\n".join(_synthetic_asked_section(item_id) for item_id in ITEM_IDS)
+    unoffered = _ruled_variant(asked)
+    assert unoffered.count('"SYNTHETIC-OPTION"') == len(ITEM_IDS)
+    problems = _asked_item_problems(unoffered)
+    assert sum("is not offered or Other" in problem for problem in problems) == 2, problems
+
+    bare_other = unoffered.replace('"SYNTHETIC-OPTION"', '"Other"')
+    problems = _asked_item_problems(bare_other)
+    assert sum("'Other' without free-text notes" in problem for problem in problems) == 2
+    assert not any("is not offered" in problem for problem in problems), problems
+
+    other_with_notes = bare_other.replace(
+        "**Free-text notes (verbatim):** none",
+        '**Free-text notes (verbatim):** "a synthetic free-text answer"',
+    )
+    assert other_with_notes != bare_other
+    assert _asked_item_problems(other_with_notes) == []
 
 
 def test_checkpoint_no_label_description_or_question_carries_a_recommendation() -> None:

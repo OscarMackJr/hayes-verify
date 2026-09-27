@@ -312,6 +312,7 @@ PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
             "_record_offered_options_line",
             "_ruling_body_problems",
             "_synthetic_ruling_body",
+            "ruled_notes",
             "ruled_selection",
         }
     ),

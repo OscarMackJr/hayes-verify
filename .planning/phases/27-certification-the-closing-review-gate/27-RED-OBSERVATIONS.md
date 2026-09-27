@@ -4589,3 +4589,23 @@ Task 2 commit:
 
 `2` deleted. The gate-record file prints no line, because it is untouched -- R27-06 (B), G11
 satisfied for the whole plan.
+
+## 27-21 follow-up (orchestrator) -- GC4-WR-01 closed
+
+The confirmation review 27-REVIEW-GAPCLOSURE-4.md (901bb6acab) closed GC2-WR-03 (0 Critical, no
+new fail-open) and found GC4-WR-01: the pin-dependence proof ran on a copy of the diff helper, so
+removing `-c core.autocrlf=<autocrlf>` from the real `_pinned_demo0_diff_exit` turned no test red
+on an LF checkout. Because the developer asked for this fix to be designed, coded and tested
+(R27-06), the orchestrator closed it rather than carrying it:
+- RED 50f836e95e: `test_the_real_pinned_diff_helper_keeps_its_autocrlf_pin` with a stub
+  `_pin_argv_problems` returning `[]` -- `1 failed` (`E       assert [] != []`).
+- GREEN f-commit after it: `_pin_argv_problems` parses the file with `ast` and requires every
+  `subprocess.run` argv literal in the named function to carry `"-c"` immediately followed by the
+  f-string `core.autocrlf={autocrlf}`. First GREEN attempt read `1 failed, 31 passed`: the test's
+  own mutants replaced the first occurrence of the pin text in the whole file (line 318, another
+  helper), not the target; corrected to edit only the target function's text. Final:
+  `32 passed` (governance 16, phase governance 8, line length 8), EXIT=0.
+- Existing lines: vs 27-21 BASE 0a37c88de6 the file still shows exactly 2 deleted (the R27-06
+  lines); the 7 lines changed after the RED commit were all lines that commit added.
+Carried: GC4-IN-01 (stale docstrings, T-27-155), GC4-IN-02 (`w/mixed`/missing fail closed,
+T-27-154), GC4-IN-03 (CR-free-blob assumption asserted elsewhere; one tautological assertion).

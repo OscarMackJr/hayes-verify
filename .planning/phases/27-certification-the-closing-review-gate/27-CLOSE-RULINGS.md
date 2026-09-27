@@ -91,3 +91,17 @@ ruling in 27-CHECKPOINT-DEMO1B-GATE.md.
 **Free-text notes (verbatim):** none
 
 **Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-26; not relayed through any subagent.
+
+## R27-05 -- Whether CERTIFY-03 is met
+
+**Context (orchestrator).** The validation audit (27-VALIDATION.md, 13b1898765) found CERTIFY-03 covered, with one warning: the re-certified package's certifying run records three failures, the third being R27-03 (1)'s window test. The orchestrator put the question to the developer through its own AskUserQuestion before ticking any requirement.
+
+**Question as asked:** CERTIFY-03 requires a full-suite measurement 'no smaller and no less green than the v3.0 close (2481 passed, with only the two D2 accepted-residual failures)', plus a written record that no test was relaxed or deleted, no DEMO-0 artifact changed, and pyproject.toml is byte-unchanged. The recorded certifying run (re-certified package, 11fbac04aa) read `3 failed, 4041 passed, 1 skipped`: DI-26-01, DI-26-02 and the MEASUREMENT-RECORD-PENDING window test you allowed under R27-03 (1); it records failures_only_the_two_d2_residuals: false. Assertion changes are limited to R27-03 and R27-04 as you ruled; no test deleted, DEMO-0 and pyproject.toml unchanged (tested). Is CERTIFY-03 met?
+
+**Options offered, in order:** `Met under R27-03`; `Not met; carry to v4.1`; `Not met; re-measure now`
+
+**Option selected (verbatim):** "Met under R27-03"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-27; not relayed through any subagent.

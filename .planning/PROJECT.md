@@ -297,6 +297,12 @@ All four target features shipped. See
 
 ## Current State
 
+**SHIPPED: v4.0 — DEMO-1A: External Repository Assessment MVP: Build & Certification, 2026-09-27.**
+8 phases (20-27), 98 plans, 38/38 requirements; certified as a build record on fixtures only and stopped at the
+closing review gate, all 13 items ruled by the developer. Archive: `.planning/milestones/v4.0-ROADMAP.md`; audit
+`.planning/v4.0-MILESTONE-AUDIT.md` (tech_debt, carried W1-W5). Next: v4.1 DEMO-1B (one-run acceptance) is not
+opened; opening it needs `/gsd-new-milestone` and the adopted CLAUDE.md Scope amendment. The v3.0 state below is history.
+
 **SHIPPED: v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation, 2026-09-15.** 5
 phases (15–19), 66 plans, 431 commits since `v2.1`. All 23 requirements satisfied; EXEC-02 carries a
 disclosed substitution the developer ruled adequate. Every phase carries a `SECURITY.md` with

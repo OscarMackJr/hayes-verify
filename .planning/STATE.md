@@ -4,11 +4,11 @@ milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
 current_phase: 27
 current_phase_name: Certification & the Closing Review Gate
-status: phase_complete
-stopped_at: v4.0 MILESTONE CLOSE IN PROGRESS 2026-09-27 -- all 8 phases complete (27 incl. post-close 27-21). Close rulings C1-C4 in .planning/v4.0-CLOSE-RULINGS.md (audit first; close by hand, v3.0 precedent; local annotated v4.0 tag, never pushed; close process gaps first). Audit .planning/v4.0-MILESTONE-AUDIT.md (c5a77fe88b) tech_debt 38/38, 0 blockers. REMAINING, in order: (1) gsd-security-auditor for phases 21, 25, 26 (write NN-SECURITY.md each); (2) gsd-nyquist-auditor for 21, 26; (3) hand-write .planning/milestones/v4.0-ROADMAP.md and v4.0-REQUIREMENTS.md, keep ROADMAP.md/REQUIREMENTS.md in place, update MILESTONES.md and PROJECT.md, never run milestone.complete; (4) commit, then git tag -a v4.0 locally (no push). Keep this file hand-written; guard.py denies the tracking helpers.
+status: milestone_complete
+stopped_at: v4.0 SHIPPED 2026-09-27 -- closed by hand (rulings C1-C4, .planning/v4.0-CLOSE-RULINGS.md); archive .planning/milestones/v4.0-ROADMAP.md + v4.0-REQUIREMENTS.md; audit tech_debt 38/38; local annotated tag v4.0 (not pushed). NEXT: v4.1 DEMO-1B is NOT opened -- /gsd-new-milestone when the developer chooses; the adopted CLAUDE.md Scope amendment is applied only at v4.1's opening. Keep this file hand-written; guard.py denies the tracking helpers.
 last_updated: "2026-09-25T00:00:00.000Z"
 last_activity: 2026-09-27
-last_activity_desc: Phase 27 COMPLETE (2026-09-27) -- verification passed 3/3; all 8 v4.0 phases complete; milestone close next (developer decision).
+last_activity_desc: v4.0 DEMO-1A shipped (2026-09-27) -- closed by hand, local tag v4.0; v4.1 not opened.
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8

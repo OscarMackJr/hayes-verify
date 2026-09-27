@@ -6,7 +6,7 @@
 - ✅ **v2.0 — Portfolio Convergence** — Phases 7–9 (shipped 2026-09-03)
 - ✅ **v2.1 — Maintenance/Cleanup** — Phases 10–14 (shipped 2026-09-09)
 - ✅ **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (shipped 2026-09-15)
-- 🚧 **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (in progress)
+- ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -105,7 +105,7 @@ requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md). `DEMO_0_STATUS = BLOCKED
   populated from measured values, the reconciliation tooling proven deterministic and fail-closed,
   and the terminal state recorded honestly at the human review gate
 
-### 🚧 v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification (Phases 20–27, in progress)
+### ✅ v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification (Phases 20–27, shipped 2026-09-27)
 
 **Milestone Goal:** Build and certify, on fixtures only, the first complete and repeatable EMS/Hayes
 assessment transaction for a repository outside the EMS/Hayes development and certification

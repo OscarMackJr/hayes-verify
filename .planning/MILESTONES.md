@@ -1,5 +1,21 @@
 # Milestones
 
+## v4.0 DEMO-1A — External Repository Assessment MVP: Build & Certification (Shipped: 2026-09-27)
+
+**Phases completed:** 8 phases (20-27), 98 plans
+**Requirements:** 38/38 (RECON, CONTRACT, RESULT, APPLIC, PROFILE, TARGET, ACQUIRE, EVALUATE, PACKAGE, ENTRY, CERTIFY)
+**Timeline:** 2026-09-15 → 2026-09-27, 631 commits
+**Audit:** `v4.0-MILESTONE-AUDIT.md` — status `tech_debt` (no blockers); process gaps closed before the close (C4)
+
+**Delivered:** on fixtures only, the first complete, repeatable EMS/Hayes assessment transaction for a repository
+outside the EMS/Hayes baselines — contracts, an approved 21-control supported-control profile, EMS applicability,
+read-only acquisition with provenance, deterministic collectors and evaluators, fail-closed handling, a sealed
+assessment package, one orchestration entry point with JSON output and replay — certified as a build record
+(not a compliance claim) and stopped at the human review gate, where the developer ruled the DEMO-1B target tuple,
+profile, classes, single-use authorization and Scope amendment. DEMO-1B (v4.1) is not opened.
+
+**Archive:** `milestones/v4.0-ROADMAP.md`, `milestones/v4.0-REQUIREMENTS.md`; close rulings `v4.0-CLOSE-RULINGS.md`.
+
 ## v2.0 Portfolio Convergence (Shipped: 2026-09-03)
 
 **Phases completed:** 3 phases, 24 plans, 41 tasks

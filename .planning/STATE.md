@@ -3,18 +3,19 @@ gsd_state_version: "1.0"
 milestone: v4.1
 milestone_name: DEMO-1B — One-Run Acceptance
 status: planning
-stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Defining requirements, then roadmap; phases continue from 28. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
+stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; NEXT: Phase 28 W1 Diagnosis & Blocking Ruling -- /gsd-discuss-phase 28 or /gsd-plan-phase 28. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
 last_updated: "2026-09-27T00:00:00.000Z"
 last_activity: 2026-09-27
-last_activity_desc: Milestone v4.1 (DEMO-1B) started; defining requirements
+last_activity_desc: Milestone v4.1 (DEMO-1B) roadmap approved; phases 28-32; Phase 28 not started
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
   percent: 0
-# v4.1 opened 2026-09-27: progress zeroed by hand (no v4.1 phases yet). The v4.0 derivation below is history.
+# v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
+# started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.
 # v4.0 phases: 20 Complete (16/16), 21 Complete (11/11), 22 Complete (12/12), 23 Complete (13/13,
 # verified GOAL ACHIEVED 2026-09-20), 24 Complete (8/8, verification passed 11/11 must-haves and
@@ -41,7 +42,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-09-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v4.1 DEMO-1B (One-Run Acceptance). Defining requirements. One live read-only
+**Current focus:** v4.1 DEMO-1B (One-Run Acceptance). Roadmap approved; next Phase 28. One live read-only
 assessment of `https://github.com/oscarmackjr-twg/RiskMVP` at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`
 under the approved 21-control profile and all six classes, into one local non-promoted package, ending at
 DEMO-1 acceptance certification. W1 is diagnosed fixture-only first and stops at a blocking gate; a live
@@ -51,10 +52,10 @@ which the developer starts. Rulings: `27-CHECKPOINT-DEMO1B-GATE.md` and
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — not started
 Plan: —
-Status: Defining requirements
-Last activity: 2026-09-27 — Milestone v4.1 started
+Status: Ready to plan
+Last activity: 2026-09-27 — v4.1 requirements (20) and roadmap (phases 28-32) approved
 
 *Prior position (v4.0), retained as written:*
 
@@ -811,6 +812,10 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 (`cf5e3de3f1`), then the Scope amendment appended to CLAUDE.md alone (`de26f2aedd`, 26 insertions,
 0 deletions). PROJECT.md and this file edited by hand; `state.milestone-switch` and `phases.clear` not
 run (guard.py denies the first; the second deletes the phase decision record). Porcelain 265 at open.
+Research in `.planning/research/v4.1/` (`68dae537b0`; the synthesizer wrote SUMMARY.md under another name and
+renamed it after a harness guard refused the filename -- disclosed; content checked and one false "all agree on
+urllib" line corrected). Rulings Q6-Q11 recorded verbatim, each committed alone. REQUIREMENTS.md rewrite stales
+Phase 27's verification digest (closed milestone; disclosed, not recomputed).
 
 **Session resumed 2026-09-19 at HEAD `287f61fb9d`** via `/gsd-resume-work`, from the mid-Phase-23
 pause. Preconditions re-measured by the orchestrator and all equal to the pause record: porcelain

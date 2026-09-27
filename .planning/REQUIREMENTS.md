@@ -121,3 +121,23 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 | Requirement | Phase | Status |
 |---|---|---|
+| DIAG-01 | Phase 28 | Pending |
+| DIAG-02 | Phase 28 | Pending |
+| DIAG-03 | Phase 28 | Pending |
+| DIAG-04 | Phase 28 | Pending |
+| LCONTRACT-01 | Phase 29 | Pending |
+| LCONTRACT-02 | Phase 29 | Pending |
+| TRANSPORT-01 | Phase 30 | Pending |
+| TRANSPORT-02 | Phase 30 | Pending |
+| TRANSPORT-03 | Phase 30 | Pending |
+| TRANSPORT-04 | Phase 30 | Pending |
+| TRANSPORT-05 | Phase 30 | Pending |
+| TRANSPORT-06 | Phase 30 | Pending |
+| TRANSPORT-07 | Phase 30 | Pending |
+| ONERUN-01 | Phase 31 | Pending |
+| ONERUN-02 | Phase 31 | Pending |
+| ONERUN-03 | Phase 31 | Pending |
+| ONERUN-04 | Phase 31 | Pending |
+| ACCEPT-01 | Phase 32 | Pending |
+| ACCEPT-02 | Phase 32 | Pending |
+| ACCEPT-03 | Phase 32 | Pending |

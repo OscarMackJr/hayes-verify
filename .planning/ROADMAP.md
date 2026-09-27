@@ -7,6 +7,7 @@
 - ✅ **v2.1 — Maintenance/Cleanup** — Phases 10–14 (shipped 2026-09-09)
 - ✅ **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (shipped 2026-09-15)
 - ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
+- 🚧 **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -143,6 +144,34 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
 - [x] **Phase 27: Certification & the Closing Review Gate** - The DEMO-1A certification package and
   the review-gate packet are prepared, and v4.0 stops at the human review gate, reached and not
   performed until the developer rules
+
+### 🚧 v4.1 — DEMO-1B: One-Run Acceptance (Phases 28–32, in progress)
+
+**Milestone Goal:** Assess the developer-named target once, live and read-only --
+`https://github.com/oscarmackjr-twg/RiskMVP` at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`,
+under the approved 21-control profile and all six evidence classes -- into one local,
+non-promoted assessment package, and end at the DEMO-1 acceptance certification gate. Order is
+fixed by developer ruling: W1 diagnosis (fixture-only, ending at a blocking gate) then live
+contract/schema widening then live transport proven offline then the go/no-go blocking
+checkpoint and the developer-started run then live-package replay and the DEMO-1 acceptance
+blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
+`.planning/v4.1-MILESTONE-START-RULINGS.md`.
+
+- [ ] **Phase 28: W1 Diagnosis & Blocking Ruling** - A fixture-only diagnosis names the exact
+  applicability-refusal chain, classifies every candidate fix, pre-registers the predicted
+  outcome, and stops at a blocking gate for the developer's ruling
+- [ ] **Phase 29: Live Contracts (Schema Widening)** - The assessment-package and
+  target-contract schemas admit a closed live-source marker and the live target tuple shape,
+  with fixture-only shapes unchanged
+- [ ] **Phase 30: Live Transport, Proven Offline** - A live, read-only GitHub REST transport
+  satisfies the existing fixture-provider seams, GET-only and credential-safe by code, proven
+  entirely against recorded responses
+- [ ] **Phase 31: One Run -- Go/No-Go Checkpoint & The Authorized Run** - A network-free
+  preflight, a blocking go/no-go packet, and the developer-started single authorized run into
+  one local non-promoted package
+- [ ] **Phase 32: DEMO-1 Acceptance Certification** - The live package replays
+  byte-identically offline, the acceptance packet discloses per-state counts with no
+  aggregate score, and a blocking checkpoint records the developer's own acceptance ruling
 
 ### 📋 Deferred — not yet planned
 
@@ -1465,6 +1494,136 @@ golden packages and replay proof)
 - [x] 27-20-PLAN.md -- gap: T-27-129 timeout-admission cap; head_at_task1 parent binding (wave 20)
 - [x] 27-21-PLAN.md -- post-close, R27-06: GC2-WR-03 checkout-independent DEMO-0 pin controls (wave 21)
 
+### Phase 28: W1 Diagnosis & Blocking Ruling
+**Goal**: A fixture-only diagnosis names the exact applicability-refusal chain the ruled target would
+hit, classifies every candidate fix as EMS-governance action or Hayes code, pre-registers the
+predicted per-control outcome before any transport code exists, and stops at a blocking checkpoint
+for the developer's ruling on whether v4.1 proceeds to the transport and whether a per-control pass
+criterion is within Hayes's own authority.
+**Depends on**: Phase 27 (the existing applicability resolver, control evaluators, and the Phase 27
+gate rulings this diagnosis measures against)
+**Requirements**: DIAG-01, DIAG-02, DIAG-03, DIAG-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A fixture-only test runs the applicability resolver against the ruled target tuple offline and
+     names, for each of the 21 approved controls, the exact refusal chain position and code
+     (file:function), matching the measured `_entry_refusal` position-4 finding or explaining any
+     divergence.
+  2. A written table classifies every candidate path to resolving applicability as EMS-governance
+     action or Hayes code, with any new or changed request recorded in the EMS authority request
+     register; a code-inspection check confirms nothing in this phase writes to `../ems`.
+  3. A dated, written pre-registered prediction of the per-control outcome is committed before any
+     Phase 29 or Phase 30 transport code exists, checkable by commit order.
+  4. A blocking `checkpoint:human-verify gate="blocking"` packet records the developer's verbatim
+     ruling on whether v4.1 proceeds to the transport, and separately on whether declaring a
+     per-control pass criterion is within Hayes's own authority; the ruling is never agent-authored
+     and never auto-approved regardless of `workflow.auto_advance`.
+**Plans**: TBD
+
+**Open fork, not resolved here.** Whether declaring a per-control pass criterion is within Hayes's
+own authority is put to the developer at this phase's blocking checkpoint (DIAG-04); this roadmap
+does not answer it.
+
+### Phase 29: Live Contracts (Schema Widening)
+**Goal**: The assessment-package and target-contract schemas admit an explicit, closed live-source
+marker and the ruled live GitHub target tuple shape alongside the existing fixture constants, with
+every fixture-only shape still validating and still refusing exactly what it refused before.
+**Depends on**: Phase 28 (the developer's ruling to proceed to the transport)
+**Requirements**: LCONTRACT-01, LCONTRACT-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The evidence-record `source` schema pattern admits a second, closed, named live marker alongside
+     `fixture:`, and a negative-control test proves a fixture-marked record inside a live package,
+     and a live-marked record inside a fixture package, are both refused.
+  2. The target-contract schema admits exactly the ruled live GitHub target tuple shape (repository,
+     full 40-hex commit SHA, owner-approval reference, authorization reference) with
+     `additionalProperties: false` unchanged, and a negative-control test proves the fixture constants
+     still refuse a live tuple.
+  3. Each widened schema and const is reviewed the way Phase 21's CONTRACT-01..03 were, with every
+     newly admitted shape backed by its own named test function rather than asserted in prose.
+**Plans**: TBD
+
+### Phase 30: Live Transport, Proven Offline
+**Goal**: A live, read-only GitHub REST transport -- repository and platform evidence providers, a
+live target resolver, and a retained-response writer/replay provider -- satisfies the existing
+fixture-provider seam shapes exactly, enforces GET-only acquisition and credential safety by code
+rather than by credential scope alone, and is proven entirely against recorded responses; it is
+never exercised against a live network connection in this phase.
+**Depends on**: Phase 29 (the widened schemas a live record must validate against)
+**Requirements**: TRANSPORT-01, TRANSPORT-02, TRANSPORT-03, TRANSPORT-04, TRANSPORT-05, TRANSPORT-06,
+TRANSPORT-07
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named test proves the live repository evidence provider acquires the fixture-shaped repository
+     evidence (commit, then tree, then blobs) at the pinned SHA only, and never resolves a branch or
+     ref name.
+  2. A named test proves the live platform evidence provider serves EMS-CTRL-022 and EMS-CTRL-042 from
+     the endpoints the developer selects at this phase, under the narrowest token permissions unless
+     the developer grants more.
+  3. A named test (e.g. `test_the_http_verb_allowlist_is_pinned_to_exactly_get`) proves the transport
+     issues GET requests only, to the ruled repository's API paths only, refusing any other verb or
+     host.
+  4. A named test proves no credential-shaped string appears in any package, evidence record, log line
+     or raised exception, and that the credential is read only in the command the developer runs.
+  5. A named test proves every acquisition failure (403, 404, rate limit, truncated or paginated-away
+     listing) becomes a classified read error and a governed stop -- never read as absence of evidence
+     and never retried -- that every raw response is retained with its provenance under the run's
+     package directory, and that none of this phase's own tests open a network connection, running
+     only under `-p tests.aa4_suite_netblock` with the chosen client shape shown to be covered by (or
+     to explicitly compensate for) that netblock.
+**Plans**: TBD
+
+**Open forks, not resolved here.** This phase's own plan must resolve, explicitly and by developer
+ruling where research leaves it unsettled: the transport client shape (`urllib.request` vs a
+`gh api` subprocess, and its netblock-coverage consequence); the credential form (fine-grained PAT vs
+another shape); which endpoint answers EMS-CTRL-022 and EMS-CTRL-042; and the live meaning of
+`TARGET_REF_MOVED` for a target with no local git equivalent. None of these are settled by this
+roadmap.
+
+### Phase 31: One Run -- Go/No-Go Checkpoint & The Authorized Run
+**Goal**: A network-free preflight proves the full pipeline against recorded responses for the ruled
+target tuple without consuming the authorization; a blocking go/no-go packet presents the
+pre-registered prediction, the preflight result, the exact command and every credential scope; and,
+on a developer "go," the developer starts the one authorized run, which writes a dated consumption
+record and produces exactly one local, non-promoted assessment package.
+**Depends on**: Phase 30 (the transport proven offline)
+**Requirements**: ONERUN-01, ONERUN-02, ONERUN-03, ONERUN-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record -- except
+Criterion 4, checkable only by the consumption record and the package on disk):
+  1. A named test proves the network-free preflight runs the full pipeline over recorded responses for
+     the ruled target tuple and does not write the consumption record or consume the authorization.
+  2. A blocking `checkpoint:human-verify gate="blocking"` packet presents the pre-registered
+     prediction, the preflight result, the exact `!` command, and every token permission, and records
+     the developer's verbatim ruling -- including what counts as "started" for authorization
+     consumption -- never agent-authored and never auto-approved.
+  3. A named test proves a dated consumption record is written the instant live acquisition starts,
+     that a second start under the same authorization is refused, and that any start after v4.1's
+     close is refused.
+  4. The developer starts the run with the prepared `!` command; it is checkable by the dated
+     consumption record on disk and by exactly one sealed assessment package present under
+     `evidence/demo1a_runs/`, gitignored, never committed and never promoted.
+**Plans**: TBD
+
+**Open fork, not resolved here.** What counts as "started" for authorization consumption (e.g.
+whether an authenticated, metadata-only preflight call would count) is put to the developer at this
+phase's go/no-go checkpoint, not inferred by an agent.
+
+### Phase 32: DEMO-1 Acceptance Certification
+**Goal**: The sealed live package replays byte-identically from its own retained responses with no
+network access; the acceptance packet presents per-state counts, the actual outcome against the
+pre-registered prediction, and every disclosure, carrying no aggregate score and no compliance claim;
+and a blocking checkpoint records the developer's own ruling on whether the package meets the
+charter's acceptance criterion, structurally provable to never be recorded as accepted without it.
+**Depends on**: Phase 31 (the sealed package and its consumption record)
+**Requirements**: ACCEPT-01, ACCEPT-02, ACCEPT-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named replay test proves the live package reproduces the sealed package from retained responses
+     alone, with no network access, under the same byte-identity rule PACKAGE-03 established.
+  2. The acceptance packet presents per-state counts, the actual per-control outcome against the
+     pre-registered prediction, and every disclosure (W1, the four seamless classes, the absent
+     per-control pass criterion, and W2-W5), and a code-inspection check confirms no aggregate-score
+     or compliance-claim field exists anywhere in the packet's schema.
+  3. A structural test proves a sealed package can never be recorded as accepted without the
+     developer's verbatim blocking-checkpoint ruling present in the record.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -1499,6 +1658,11 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
 | 27. Certification & the Closing Review Gate | v4.0 | 21/21 | Complete | 2026-09-27 |
+| 28. W1 Diagnosis & Blocking Ruling | v4.1 | 0/TBD | Not started | - |
+| 29. Live Contracts (Schema Widening) | v4.1 | 0/TBD | Not started | - |
+| 30. Live Transport, Proven Offline | v4.1 | 0/TBD | Not started | - |
+| 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 0/TBD | Not started | - |
+| 32. DEMO-1 Acceptance Certification | v4.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

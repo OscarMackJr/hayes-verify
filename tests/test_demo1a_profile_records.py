@@ -55,6 +55,7 @@ MAP_PATH: Final[str] = "docs/demo1a/DEMO_1A_PROFILE_CONDITION_MAP.json"
 CANDIDATE_PATH: Final[str] = "docs/demo1a/DEMO_1A_PROFILE_CANDIDATE.json"
 CROSSCHECK_PATH: Final[str] = "docs/demo1a/DEMO_1A_PROFILE_DEMO0_CROSSCHECK.md"
 REQUESTS_PATH: Final[str] = "docs/demo1a/DEMO_1A_EMS_AUTHORITY_REQUESTS.md"
+APPROVED_PROFILE_PATH: Final[str] = "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json"
 
 # The test is the only reader of DEMO-0's matrix (D23-06); the module never names this path.
 DEMO0_MATRIX_PATH: Final[str] = "generated/demo/demo_0_control_support_matrix.json"
@@ -499,6 +500,18 @@ def test_every_ems_owned_gap_of_every_control_has_a_request_row() -> None:
     assert "EMSREQ-IDENTITY" not in text
     table_rows = re.findall(r"^\| (EMS-CTRL-\d{3}|ALL CONTROLS) \| ", text, re.MULTILINE)
     assert len(table_rows) == 176
+
+
+def test_every_profiled_control_has_an_applic_rules_request_row() -> None:
+    """D28-04, DIAG-02: every profiled control already has an EMSREQ-APPLIC-RULES row, so Phase 28
+    files no new or changed request; the register stays byte-stable."""
+    committed_map = _load_record(MAP_PATH)
+    candidate = _load_record(CANDIDATE_PATH)
+    rows = list(conditions.ems_authority_request_rows(committed_map, candidate))
+    applic_ids = {row["control"] for row in rows if row["request_id"] == "EMSREQ-APPLIC-RULES"}
+    profiled_ids = {c["control_id"] for c in _load_record(APPROVED_PROFILE_PATH)["controls"]}
+    assert len(profiled_ids) == 21
+    assert profiled_ids - applic_ids == set()
 
 
 def test_every_request_cites_the_ems_commit_path_and_blob() -> None:

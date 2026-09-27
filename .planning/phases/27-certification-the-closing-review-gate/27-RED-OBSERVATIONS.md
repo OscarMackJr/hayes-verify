@@ -4209,3 +4209,70 @@ Task 2 commit:
 
 `0` deleted. The governance file prints no line, because it is untouched -- R27-01, G11 satisfied
 for the whole plan.
+
+## 27-20 Task 1 -- timeout-admission cap and head_at_task1 parent controls, RED
+
+2026-09-27T02:27:22Z (UTC). Closes GC3-WR-02 (and with it the open threat T-27-129) and GC3-WR-01
+from `27-REVIEW-GAPCLOSURE-3.md`, additively (27-20-PLAN.md).
+
+1. **G1 process probe.** `ps -W | grep -ci "\.venv"` -> `0`.
+2. **Porcelain count.** `git status --porcelain | wc -l` -> `265`.
+3. **`evidence/` absence.** `./.venv/Scripts/python.exe -c "import pathlib;
+   print(pathlib.Path('evidence').exists())"` -> `False`.
+4. **`27-20 BASE`** = `ac6149cc6f67005126d37b3a3f384f7eec4ee7c7` (`git rev-parse HEAD`, the commit
+   this plan was dispatched at, `docs(27): gap-closure plan 27-20`).
+5. **Parent check, executor-measured against the planner's own figure.** The committed record's
+   `preconditions.prediction_commit` is `4e5478e136bf5f4bcd0e60bc6396e894742c86a1`.
+
+       git rev-parse --verify 4e5478e136bf5f4bcd0e60bc6396e894742c86a1^
+
+   -> `ca2b3d18f2c4b96a795ce3a93a02abe13abfd6c3` -- equal to the committed
+   `preconditions.head_at_task1` and to the planner's own measured figure
+   (`<measured_ground_truth>`, "Parent"). No disagreement.
+6. **Blob-id controls, executor-measured.**
+
+       git rev-parse f8d913d32d 11fbac04aa
+
+   -> `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc`, `11fbac04aa88ff26ef69806fbf4600dddcc2a601` --
+   both equal to the planner's own figures. `git rev-parse --verify
+   c04c2bee21ea13ce853532ffe6af5542fbebf4fd^` and `git rev-parse --verify
+   6c51f98742186ed7d134754932f62792c5c509b0^` each exit `128` (`error: object <id> is a blob, not
+   a commit`; `fatal: Needed a single revision`) -- `subprocess.CalledProcessError`, as design
+   decision 4 expects `_git_rev_parse_parent` to raise for a blob id.
+7. **Additions.** Appended to `tests/test_demo1a_certification_gate_record.py`, after its current
+   last line (line 4587 at `27-20 BASE`): the 27-20 banner; the two constants
+   `_D27_13_TIMEOUT_PREFIX` and `_D27_13_MAX_TIMEOUT_ADMISSIONS`; `_git_rev_parse_parent` in full
+   (a read-only wrapper, not a check); two RED stubs, `_timeout_admission_problems` and
+   `_head_at_task1_parent_problems`, each `return []`; then the four tests named in
+   `27-20-PLAN.md` Task 1's `<behavior>`.
+8. **Lint.** `./.venv/Scripts/python.exe -m ruff check
+   tests/test_demo1a_certification_gate_record.py` -> `All checks passed!`.
+9. **Numstat, taken before this commit.**
+
+       git diff --numstat -- tests/test_demo1a_certification_gate_record.py
+
+   -> `294\t0`. `0` deleted.
+10. **RED, verbatim.** `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock
+    tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+    tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py` ->
+
+        2 failed, 90 passed in 36.31s
+        EXIT=1
+
+    -- **exactly the plan's pre-registered figure.** Both failures, each an `AssertionError` on the
+    RED stub's `return []`:
+
+        FAILED tests/test_demo1a_certification_gate_record.py::test_the_timeout_admission_check_caps_two_requires_the_prefix_and_the_rerun
+        E       AssertionError: []
+        E       assert 0 == 2
+
+        FAILED tests/test_demo1a_certification_gate_record.py::test_the_head_at_task1_check_fires_on_a_non_parent_commit_or_an_unvalidated_value
+        E       AssertionError: []
+        E       assert 0 == 1
+
+    Per file: gate-record `64` collected, `62 passed, 2 failed` (60 existing plus the two holding
+    tests, which pass on the stubs); `12`, `8` and `8` passed in the other three files, `0` failed.
+    No line above the 27-20 banner has changed (numstat step 9, `0` deleted). Porcelain, `evidence/`
+    and the G1 probe are unchanged from step 1-3 above.
+
+**Task 1 commit:** [recorded below, once made] (test).

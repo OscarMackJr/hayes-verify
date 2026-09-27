@@ -4585,3 +4585,297 @@ def test_the_outcome_check_fires_on_a_diverged_result_and_admits_only_the_d27_13
     assert honest_result == [], honest_result
     assert diverged_result != [], diverged_result
     assert recorded == [], recorded
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-20 (GC3-WR-02/T-27-129, GC3-WR-01). Everything below this banner is an addition (G11,
+# R27-01's "No relaxation of any existing assertion"): no line above this banner is touched.
+# `_prediction_outcome_problems` is superseded in effect, not edited, for the D27-13 cap -- the
+# new `_timeout_admission_problems` below runs beside it, in its own tests. `27-SECURITY.md`
+# records T-27-129 OPEN: the D27-13 admission above has no cap and no rerun requirement, so five
+# planted determinism-file timeouts with `timeout_rerun = None` pass every helper unnoticed. The
+# two checks below close that gap (GC3-WR-02, superseding T-27-129's D27-13 half as T-27-139) and
+# separately bind `head_at_task1` to git's own first parent of `prediction_commit` (GC3-WR-01).
+# ---------------------------------------------------------------------------------------------
+
+# Design decision 2 (27-20-PLAN.md): bound below to the ledger's own D27-13 note at the record's
+# own `prediction_commit`, not merely asserted in prose.
+_D27_13_TIMEOUT_PREFIX: Final[str] = "tests/test_demo0_terminal_determinism.py::"
+_D27_13_MAX_TIMEOUT_ADMISSIONS: Final[int] = 2
+
+
+def _git_rev_parse_parent(commit: str) -> str:
+    """Read-only git (T-1-11): the first parent of `commit`, via `git rev-parse --verify
+    <commit>^` (`^` names the first parent; no verb beyond `rev-parse`, no write, no lock, no
+    merge verb). Decodes stdout as UTF-8 explicitly, stripped -- mirrors `_git_show_text` above.
+    Raises `subprocess.CalledProcessError` when the revision does not resolve (a blob id, or a
+    commit with no parent); `_head_at_task1_parent_problems` converts that into a named problem."""
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "rev-parse",
+            "--verify",
+            f"{commit}^",
+        ],
+        capture_output=True,
+        check=True,
+    )
+    return completed.stdout.decode("utf-8").strip()
+
+
+def _timeout_admission_problems(measurement: dict) -> list[str]:
+    """27-20 RED stub (GC3-WR-02, T-27-129): returns `[]` unconditionally. Task 2 replaces this
+    body only; no other line present at 27-20 BASE is touched."""
+    return []
+
+
+def _head_at_task1_parent_problems(measurement: dict) -> list[str]:
+    """27-20 RED stub (GC3-WR-01): returns `[]` unconditionally. Task 2 replaces this body only;
+    no other line present at 27-20 BASE is touched."""
+    return []
+
+
+def test_the_timeout_admissions_hold_on_the_committed_record() -> None:
+    """GC3-WR-02 (T-27-129), design decisions 2-3 (27-20-PLAN.md). The committed record's own
+    `full_suite.failed_node_ids` carries zero `DI-26-06-TIMEOUT` admissions, so
+    `_timeout_admission_problems` is `[]`; the pre-registered cap of two is bound to the ledger's
+    own D27-13 note at the record's own `prediction_commit`, never merely asserted in prose."""
+    measurement = _measurement()
+    assert _timeout_admission_problems(measurement) == []
+    assert _D27_13_MAX_TIMEOUT_ADMISSIONS == 2
+    prediction_commit = measurement["preconditions"]["prediction_commit"]
+    section = _ledger_section(
+        _git_show_text(prediction_commit, _LEDGER_REL_PATH), _PREDICTION_SECTION_HEADING
+    )
+    assert section is not None
+    d27_13_note = (
+        "Two `TimeoutExpired` failures in "
+        "`tests/test_demo0_terminal_determinism.py`"
+    )
+    assert d27_13_note in section, section
+
+
+def test_the_timeout_admission_check_caps_two_requires_the_prefix_and_the_rerun(
+    monkeypatch,
+) -> None:
+    """GC3-WR-02 (T-27-129), design decision 3 (27-20-PLAN.md). Reproduces the reviewer's
+    gc4_repro_b.py N-G2 (five planted timeouts, `timeout_rerun = None`) exactly, plus three and
+    five planted with a full rerun, one and two planted with no rerun, each rerun field missing
+    or malformed in turn, a command naming another file, a planted id outside the determinism-file
+    prefix, a non-dict `timeout_rerun`, a non-list `full_suite.failed_node_ids`, the positive
+    controls, and purity against an unvalidated git call. Every variant is a deep, in-memory copy
+    of the committed measurement -- nothing is written anywhere."""
+    base = _measurement()
+
+    def planted(k: int, rerun: object) -> dict:
+        record = json.loads(json.dumps(base))
+        full_suite = record["full_suite"]
+        for i in range(k):
+            node_id = f"tests/test_demo0_terminal_determinism.py::test_t{i}"
+            full_suite["failed_node_ids"].append(node_id)
+            record["failure_classification"][node_id] = "DI-26-06-TIMEOUT"
+        full_suite["failed"] = 3 + k
+        full_suite["passed"] = 4041 - k
+        full_suite["summary_line"] = (
+            f"{3 + k} failed, {4041 - k} passed, 1 skipped in 4266.66s (1:11:06)"
+        )
+        record["v3_0_bar"]["failures_outside_the_d2_residuals"].extend(
+            ["DI-26-06-TIMEOUT"] * k
+        )
+        record["timeout_rerun"] = rerun
+        return record
+
+    rerun = {
+        "command": (
+            "./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "
+            "tests/test_demo0_terminal_determinism.py"
+        ),
+        "summary_line": "12 passed in 100.00s",
+        "exit_line": "EXIT=0",
+    }
+
+    # (1) gc4_repro_b.py N-G2 exactly: five planted, `timeout_rerun = None`.
+    problems1 = _timeout_admission_problems(planted(5, None))
+    assert len(problems1) == 2, problems1
+    assert any("exceed the pre-registered two" in p for p in problems1), problems1
+    assert any("timeout_rerun" in p for p in problems1), problems1
+
+    # (2) Three planted, a full rerun.
+    problems2 = _timeout_admission_problems(planted(3, rerun))
+    assert len(problems2) == 1, problems2
+    assert "exceed the pre-registered two" in problems2[0], problems2
+
+    # (3) Five planted, a full rerun.
+    problems3 = _timeout_admission_problems(planted(5, rerun))
+    assert len(problems3) == 1, problems3
+    assert "exceed the pre-registered two" in problems3[0], problems3
+
+    # (4) One planted, no rerun.
+    problems4 = _timeout_admission_problems(planted(1, None))
+    assert len(problems4) == 1, problems4
+    assert "timeout_rerun" in problems4[0], problems4
+
+    # (5) Two planted, no rerun.
+    problems5 = _timeout_admission_problems(planted(2, None))
+    assert len(problems5) == 1, problems5
+    assert "timeout_rerun" in problems5[0], problems5
+
+    # (6) One planted, each rerun field missing or malformed in turn.
+    leg6_exit = planted(1, dict(rerun))
+    leg6_exit["timeout_rerun"]["exit_line"] = None
+    problems6_exit = _timeout_admission_problems(leg6_exit)
+    assert len(problems6_exit) == 1, problems6_exit
+    assert "timeout_rerun.exit_line" in problems6_exit[0], problems6_exit
+
+    leg6_command = planted(1, dict(rerun))
+    del leg6_command["timeout_rerun"]["command"]
+    problems6_command = _timeout_admission_problems(leg6_command)
+    assert len(problems6_command) == 1, problems6_command
+    assert "timeout_rerun.command" in problems6_command[0], problems6_command
+
+    leg6_summary = planted(1, dict(rerun))
+    leg6_summary["timeout_rerun"]["summary_line"] = "  "
+    problems6_summary = _timeout_admission_problems(leg6_summary)
+    assert len(problems6_summary) == 1, problems6_summary
+    assert "timeout_rerun.summary_line" in problems6_summary[0], problems6_summary
+
+    # (7) One planted, the rerun's own command names another test file.
+    leg7 = planted(1, dict(rerun))
+    leg7["timeout_rerun"]["command"] = (
+        "./.venv/Scripts/python.exe -m pytest -q tests/test_planted.py"
+    )
+    problems7 = _timeout_admission_problems(leg7)
+    assert len(problems7) == 1, problems7
+    assert "does not rerun that file" in problems7[0], problems7
+
+    # (8) One planted, its id moved outside the prefix, classification moved with it.
+    leg8 = planted(1, dict(rerun))
+    outside_id = "tests/test_planted.py::test_planted_timeout"
+    planted_id = leg8["full_suite"]["failed_node_ids"][-1]
+    leg8["full_suite"]["failed_node_ids"][-1] = outside_id
+    del leg8["failure_classification"][planted_id]
+    leg8["failure_classification"][outside_id] = "DI-26-06-TIMEOUT"
+    problems8 = _timeout_admission_problems(leg8)
+    assert len(problems8) == 1, problems8
+    assert "is outside" in problems8[0], problems8
+
+    # (9) `timeout_rerun = "x"` -- returned, not raised.
+    problems9 = _timeout_admission_problems(planted(1, "x"))
+    assert any("timeout_rerun" in p for p in problems9), problems9
+
+    # (10) `full_suite.failed_node_ids = None` -- returned, not raised; `{}` never raises.
+    leg10 = json.loads(json.dumps(base))
+    leg10["full_suite"]["failed_node_ids"] = None
+    problems10 = _timeout_admission_problems(leg10)
+    assert any("full_suite.failed_node_ids" in p for p in problems10), problems10
+    assert _timeout_admission_problems({}) != []
+
+    # (11) Positive controls: a rerun that names the file, one and two admissions.
+    assert _timeout_admission_problems(planted(1, rerun)) == []
+    assert _timeout_admission_problems(planted(2, rerun)) == []
+
+    # (12) Purity: no unvalidated record value reaches git, on the honest and a tampered record.
+    recorded: list[tuple] = []
+
+    def _raising_recorder(*args, **kwargs):
+        recorded.append((args, kwargs))
+        raise AssertionError("git was called")
+
+    honest_record = _measurement()
+    tampered_record = planted(5, None)
+    monkeypatch.setattr(subprocess, "run", _raising_recorder)
+    monkeypatch.setitem(globals(), "_git_show_text", _raising_recorder)
+    honest_result = _timeout_admission_problems(honest_record)
+    tampered_result = _timeout_admission_problems(tampered_record)
+    monkeypatch.undo()
+    assert honest_result == [], honest_result
+    assert tampered_result != [], tampered_result
+    assert recorded == [], recorded
+
+    assert _timeout_admission_problems(_measurement()) == []
+
+
+def test_head_at_task1_is_the_first_parent_of_the_prediction_commit() -> None:
+    """GC3-WR-01 (27-20-PLAN.md design decision 4). The committed record's own `head_at_task1`
+    equals git's own first parent of `preconditions.prediction_commit`."""
+    assert _head_at_task1_parent_problems(_measurement()) == []
+
+
+def test_the_head_at_task1_check_fires_on_a_non_parent_commit_or_an_unvalidated_value(
+    monkeypatch,
+) -> None:
+    """GC3-WR-01, design decision 4 (27-20-PLAN.md). Reproduces the superseded pre-fix certifying
+    commit, the re-certifying commit and a blob id each as `head_at_task1`, a blob id as
+    `prediction_commit`, both fields shape-checked before any git call, and GC3-IN-01's
+    never-raises legs. Every variant is a deep, in-memory copy of the committed measurement --
+    nothing is written anywhere."""
+    measurement = _measurement()
+
+    # (1) The superseded pre-fix certifying commit.
+    leg1 = json.loads(json.dumps(measurement))
+    leg1["preconditions"]["head_at_task1"] = "f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc"
+    problems1 = _head_at_task1_parent_problems(leg1)
+    assert len(problems1) == 1, problems1
+    assert "head_at_task1" in problems1[0], problems1
+    assert "prediction_commit^" in problems1[0], problems1
+
+    # (2) The re-certifying commit.
+    leg2 = json.loads(json.dumps(measurement))
+    leg2["preconditions"]["head_at_task1"] = "11fbac04aa88ff26ef69806fbf4600dddcc2a601"
+    problems2 = _head_at_task1_parent_problems(leg2)
+    assert len(problems2) == 1, problems2
+    assert "head_at_task1" in problems2[0], problems2
+    assert "prediction_commit^" in problems2[0], problems2
+
+    # (3) A blob id, 40-hex-shaped but not a commit.
+    leg3 = json.loads(json.dumps(measurement))
+    leg3["preconditions"]["head_at_task1"] = "c04c2bee21ea13ce853532ffe6af5542fbebf4fd"
+    problems3 = _head_at_task1_parent_problems(leg3)
+    assert len(problems3) == 1, problems3
+    assert "head_at_task1" in problems3[0], problems3
+    assert "prediction_commit^" in problems3[0], problems3
+
+    # (4) `prediction_commit` a blob id -- its parent is unresolvable.
+    leg4 = json.loads(json.dumps(measurement))
+    leg4["preconditions"]["prediction_commit"] = "6c51f98742186ed7d134754932f62792c5c509b0"
+    problems4 = _head_at_task1_parent_problems(leg4)
+    assert len(problems4) == 1, problems4
+    assert "parent unresolvable" in problems4[0], problems4
+
+    # (5) Purity: an unvalidated record value never reaches a git argv.
+    recorded: list[tuple] = []
+
+    def _raising_recorder(*args, **kwargs):
+        recorded.append((args, kwargs))
+        raise AssertionError("git was called")
+
+    monkeypatch.setattr(subprocess, "run", _raising_recorder)
+    monkeypatch.setitem(globals(), "_git_show_text", _raising_recorder)
+
+    leg_head_shape = json.loads(json.dumps(measurement))
+    leg_head_shape["preconditions"]["head_at_task1"] = "--output=x"
+    problems_head_shape = _head_at_task1_parent_problems(leg_head_shape)
+
+    leg_commit_shape = json.loads(json.dumps(measurement))
+    leg_commit_shape["preconditions"]["prediction_commit"] = "--output=x"
+    problems_commit_shape = _head_at_task1_parent_problems(leg_commit_shape)
+
+    monkeypatch.undo()
+
+    assert any(
+        p == "head_at_task1 '--output=x' is not a 40-hex commit id" for p in problems_head_shape
+    ), problems_head_shape
+    assert any(
+        p == "prediction_commit '--output=x' is not a 40-hex commit id"
+        for p in problems_commit_shape
+    ), problems_commit_shape
+    assert recorded == [], recorded
+
+    # (6) `_head_at_task1_parent_problems({})`: both fields missing -- two problems, not raised.
+    problems_empty = _head_at_task1_parent_problems({})
+    assert len(problems_empty) == 2, problems_empty
+
+    assert _head_at_task1_parent_problems(_measurement()) == []

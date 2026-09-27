@@ -1389,6 +1389,79 @@ def test_prediction_files_are_unchanged_since_the_prediction_commit() -> None:
         assert head_blobs[path][1] == prediction_blobs[path][1], path
 
 
+_PREDICTION_PATHS: Final[frozenset[str]] = frozenset({PREDICTION_JSON_PATH, PREDICTION_PROSE_PATH})
+
+
+def commits_touching(
+    *, repository_root: Path, since_commit: str, head_commit: str, paths: frozenset[str]
+) -> tuple[dict, ...]:
+    """WR-02: every commit `commits_after` reaches whose first-parent diff touches one of `paths`,
+    as `({"commit", "paths"}, ...)` ordered by commit SHA. An edit later reverted is still
+    reported, twice."""
+    findings: list[dict] = []
+    for commit, record in commits_after(
+        repository_root=repository_root, since_commit=since_commit, head_commit=head_commit
+    ):
+        changed = first_parent_changes(commit, record, repository_root=repository_root)
+        touched = tuple(sorted(set(changed) & paths))
+        if touched:
+            findings.append({"commit": commit, "paths": touched})
+    return tuple(findings)
+
+
+def test_prediction_files_are_never_touched_after_the_prediction_commit() -> None:
+    """WR-02, D28-10: no commit after the prediction commit, on any branch merged into HEAD, ever
+    touches either prediction file -- not only that the endpoints agree."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    assert (
+        commits_touching(
+            repository_root=REPO_ROOT,
+            since_commit=PREDICTION_COMMIT,
+            head_commit=head,
+            paths=_PREDICTION_PATHS,
+        )
+        == ()
+    )
+
+
+def test_prediction_edit_then_revert_is_reported(tmp_path: Path) -> None:
+    """WR-02 negative control: P -> E (edits the prediction) -> R (restores it) -> H. The
+    endpoints agree, so the endpoint check alone stays green; both E and R are reported."""
+    repo = _init_throwaway(tmp_path, "throwaway")
+    files = _base_files() | {path: "original\n" for path in sorted(_PREDICTION_PATHS)}
+    prediction = _commit_files_in_throwaway(repo, files, tmp_path=tmp_path, message="prediction")
+    edited = _commit_files_in_throwaway(
+        repo,
+        files | {PREDICTION_JSON_PATH: "edited\n"},
+        tmp_path=tmp_path,
+        parents=(prediction,),
+        message="edit",
+    )
+    reverted = _commit_files_in_throwaway(
+        repo, files, tmp_path=tmp_path, parents=(edited,), message="revert"
+    )
+    head = _commit_files_in_throwaway(
+        repo,
+        files | {"other.txt": "unrelated\n"},
+        tmp_path=tmp_path,
+        parents=(reverted,),
+        message="unrelated",
+    )
+    head_blobs = reader.walk_blobs(head, repository_root=repo)
+    prediction_blobs = reader.walk_blobs(prediction, repository_root=repo)
+    assert head_blobs[PREDICTION_JSON_PATH][1] == prediction_blobs[PREDICTION_JSON_PATH][1]
+    expected = sorted(
+        (
+            {"commit": edited, "paths": (PREDICTION_JSON_PATH,)},
+            {"commit": reverted, "paths": (PREDICTION_JSON_PATH,)},
+        ),
+        key=lambda finding: finding["commit"],
+    )
+    assert commits_touching(
+        repository_root=repo, since_commit=prediction, head_commit=head, paths=_PREDICTION_PATHS
+    ) == tuple(expected)
+
+
 def test_prediction_agrees_with_the_resolver_at_the_pin() -> None:
     prediction = _prediction()
     profile = gate.load_approved_profile(

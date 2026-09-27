@@ -2,20 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v4.1
 milestone_name: DEMO-1B — One-Run Acceptance
-status: planning
-stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; Phase 28 context gathered 2026-09-27 (28-CONTEXT.md, D28-01..14, developer selections at the orchestrator's own AskUserQuestion, 3f9c7aa334; D28-14 runs 28 unattended to its blocking gate); NEXT: /gsd-plan-phase 28. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
+status: ready_to_execute
+stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; Phase 28 context gathered 2026-09-27 (28-CONTEXT.md, D28-01..14, developer selections at the orchestrator's own AskUserQuestion, 3f9c7aa334; D28-14 runs 28 unattended to its blocking gate). Phase 28 planned 2026-09-27: research + validation 3e39b43f9e; 6 plans 28-01..28-06 in 6 sequential waves, plan-checker passed iteration 1 (0 blockers, 3 documentation warnings fixed; all 47 threat rows audited in full by the orchestrator and the checker); prediction pre-registered in 28-02 (sha256 33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704, 13199 bytes). NEXT: /gsd-execute-phase 28; 28-06 stops at the blocking gate, which the orchestrator asks and never an executor; no tracking write between 28-05's packet commit and the ruling-record commit. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
 last_updated: "2026-09-27T00:00:00.000Z"
 last_activity: 2026-09-27
-last_activity_desc: Phase 28 context gathered (28-CONTEXT.md); ready to plan
+last_activity_desc: Phase 28 planned (6 plans, 6 waves); ready to execute
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 0
+  total_plans: 6
   completed_plans: 0
   percent: 0
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
+# 2026-09-27: Phase 28 planned, 6 plans (28-01..06), 0 executed -> plans 0/6, percent 0.
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.
 # v4.0 phases: 20 Complete (16/16), 21 Complete (11/11), 22 Complete (12/12), 23 Complete (13/13,
 # verified GOAL ACHIEVED 2026-09-20), 24 Complete (8/8, verification passed 11/11 must-haves and
@@ -52,11 +53,11 @@ which the developer starts. Rulings: `27-CHECKPOINT-DEMO1B-GATE.md` and
 
 ## Current Position
 
-Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — context gathered
-Plan: —
-Status: Ready to plan
-Last activity: 2026-09-27 — Phase 28 context gathered: `.planning/phases/28-w1-diagnosis-blocking-ruling/28-CONTEXT.md`
-(D28-01..14; resume file)
+Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — planned
+Plan: 0 of 6 executed (28-01..28-06; 28-06 is the blocking gate)
+Status: Ready to execute
+Last activity: 2026-09-27 — Phase 28 planned: 28-RESEARCH.md, 28-PATTERNS.md, 28-VALIDATION.md, 28-01..06-PLAN.md
+(context: 28-CONTEXT.md, D28-01..14)
 
 *Prior position (v4.0), retained as written:*
 

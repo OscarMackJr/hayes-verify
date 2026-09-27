@@ -551,7 +551,7 @@ in-process this session or read directly from shipped source/tests/records, and 
 accordingly inline. No package-name or third-party-library claims exist in this research — the
 phase installs nothing.
 
-## Open Questions
+## Open Questions (RESOLVED as routing only; neither is answered here: Q1 goes to the DIAG-04 checkpoint, Q2 to Phase 31)
 
 1. **Whether a per-control pass criterion is within Hayes's own authority to declare.**
    - What we know: no per-control pass criterion exists anywhere in this codebase today

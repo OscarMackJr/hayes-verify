@@ -1517,7 +1517,14 @@ gate rulings this diagnosis measures against)
      ruling on whether v4.1 proceeds to the transport, and separately on whether declaring a
      per-control pass criterion is within Hayes's own authority; the ruling is never agent-authored
      and never auto-approved regardless of `workflow.auto_advance`.
-**Plans**: TBD
+**Plans**: 6 plans
+
+- [ ] 28-01-PLAN.md -- diagnosis tests: 21-control reach, Leg 1/Leg 2, Path B; register coverage (wave 1)
+- [ ] 28-02-PLAN.md -- pre-registered prediction JSON + prose, committed alone (wave 2)
+- [ ] 28-03-PLAN.md -- governance tests: EMS no-write AST sweep, prediction pin, commit order (wave 3)
+- [ ] 28-04-PLAN.md -- the W1 diagnosis record and its claim checks (wave 4)
+- [ ] 28-05-PLAN.md -- gate constants, review packet, unruled skeleton record (wave 5)
+- [ ] 28-06-PLAN.md -- the blocking human checkpoint (wave 6)
 
 **Open fork, not resolved here.** Whether declaring a per-control pass criterion is within Hayes's
 own authority is put to the developer at this phase's blocking checkpoint (DIAG-04); this roadmap
@@ -1658,7 +1665,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
 | 27. Certification & the Closing Review Gate | v4.0 | 21/21 | Complete | 2026-09-27 |
-| 28. W1 Diagnosis & Blocking Ruling | v4.1 | 0/TBD | Not started | - |
+| 28. W1 Diagnosis & Blocking Ruling | v4.1 | 0/6 | Planned | - |
 | 29. Live Contracts (Schema Widening) | v4.1 | 0/TBD | Not started | - |
 | 30. Live Transport, Proven Offline | v4.1 | 0/TBD | Not started | - |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 0/TBD | Not started | - |

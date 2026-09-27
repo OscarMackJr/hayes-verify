@@ -1,8 +1,8 @@
 ---
 phase: 28
 slug: w1-diagnosis-blocking-ruling
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-09-27
 ---
@@ -47,9 +47,9 @@ Filled by the planner/executor per plan. Requirement-level map (from 28-RESEARCH
 | DIAG-01/02 | Path B counterfactual refuses at position 3 | fixture | `... tests/test_demo1a_w1_diagnosis.py -k path_b` | ❌ W0 | ⬜ pending |
 | DIAG-02 | 21/21 profiled controls have an `EMSREQ-APPLIC-RULES` row; register regeneration still equal | fixture | `... tests/test_demo1a_profile_records.py -k "applic_rules_row or regeneration"` | ❌ W0 | ⬜ pending |
 | DIAG-02 | No write-capable call reaches the EMS root (AST sweep, with negative control) | AST | `... tests/test_demo1a_phase28_governance.py -k no_write` | ❌ W0 | ⬜ pending |
-| DIAG-03 | Prediction JSON sha256 pinned | digest | `... tests/test_demo1a_phase28_governance.py -k prediction_digest` | ❌ W0 | ⬜ pending |
+| DIAG-03 | Prediction JSON sha256 pinned | digest | `... tests/test_demo1a_phase28_governance.py -k prediction` | ❌ W0 | ⬜ pending |
 | DIAG-03 | Prediction commit is ancestor of every transport/live-path commit (positive + negative control) | git ancestry | `... tests/test_demo1a_phase28_governance.py -k commit_order` | ❌ W0 | ⬜ pending |
-| DIAG-04 | Skeleton record NOT YET ASKED / NOT YET RULED; no recommendation label; pinned option labels; never auto-approved | structural | `... tests/test_demo1a_phase28_governance.py -k checkpoint` | ❌ W0 | ⬜ pending |
+| DIAG-04 | Skeleton record NOT YET ASKED / NOT YET RULED; no recommendation label; pinned option labels; never auto-approved | structural | `... tests/test_demo1a_w1_gate_record.py -k checkpoint` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -59,7 +59,8 @@ Filled by the planner/executor per plan. Requirement-level map (from 28-RESEARCH
 
 - [ ] `tests/test_demo1a_w1_diagnosis.py` — reach, legs, Path B (DIAG-01)
 - [ ] register-coverage test in `tests/test_demo1a_profile_records.py` (DIAG-02)
-- [ ] `tests/test_demo1a_phase28_governance.py` — no-write, digest pin, commit-order, checkpoint structure (DIAG-02/03/04)
+- [ ] `tests/test_demo1a_phase28_governance.py` — no-write, prediction digest pin, commit-order (DIAG-02/03) — plan 28-03
+- [ ] `tests/test_demo1a_w1_gate_record.py` — checkpoint structure (DIAG-04) — plan 28-05
 
 ---
 
@@ -73,11 +74,11 @@ Filled by the planner/executor per plan. Requirement-level map (from 28-RESEARCH
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 120s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 120s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** plan-checker Nyquist dimension passed 2026-09-27 (plans 28-01..06); Wave 0 files are created by the plans named above

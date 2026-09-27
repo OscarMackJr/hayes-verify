@@ -16,6 +16,37 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
+## Current Milestone: v4.1 DEMO-1B — One-Run Acceptance
+
+**Goal:** Assess the developer-named target once, live and read-only — `https://github.com/oscarmackjr-twg/RiskMVP`
+at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`, under the approved 21-control profile and all six evidence
+classes — into one local, non-promoted assessment package, and end at the DEMO-1 acceptance certification gate.
+
+**Authority.** The target tuple, profile, classes, single-use authorization and Scope amendment were ruled at
+Phase 27's closing review gate (`27-CHECKPOINT-DEMO1B-GATE.md`) and are not re-opened. The v4.1 start rulings
+(`.planning/v4.1-MILESTONE-START-RULINGS.md`, Q1-Q5) add: diagnose audit W1 before anything live (Q1); leave
+the four evidence classes without an acquisition seam UNSUPPORTED, disclosed (Q2); the authorization expires
+at v4.1's close, used or not (Q3); the developer starts the run with `! <command>` and holds the credential
+(Q4). The Scope amendment is appended to CLAUDE.md (§ Scope amendment — v4.1 DEMO-1B one-run acceptance).
+
+**Target features:**
+- **W1 diagnosis, fixture-only, ending at a blocking gate.** Every real run as built resolves all 21 controls
+  UNSUPPORTED at applicability (v4.0 audit W1). Measure why for this target, and what within EMS authority
+  could change it; Hayes sets no EMS value. The developer rules before the transport build and the run.
+- **A live read-only GitHub transport** for the repository and platform providers, built and proven on
+  fixtures and never exercised live before the run.
+- **A blocking go/no-go checkpoint**, then the one authorized run, started by the developer, producing one
+  local non-promoted package under `evidence/demo1a_runs/`.
+- **DEMO-1 acceptance certification** — the developer's ruling on whether the run package meets the charter's
+  acceptance criterion. Never a compliance conclusion about the target, never an aggregate score.
+
+**Not in this milestone:** a second run; push, merge, workflow dispatch, binding activation, evidence
+promotion or target mutation; acquisition seams for the service, organizational, application and EMS classes;
+setting any EMS value; any live action before the go/no-go checkpoint; DEMO-2..9. Phases continue from 28.
+
+<details>
+<summary>v4.0 milestone goal and target features (shipped — click to expand)</summary>
+
 ## Current Milestone: v4.0 DEMO-1A — External Repository Assessment MVP: Build & Certification
 
 **Goal:** Build and certify, on fixtures only, the first complete and repeatable EMS/Hayes
@@ -110,6 +141,8 @@ rulings: `.planning/v4.0-MILESTONE-START-RULINGS.md` § Addendum (Q7-Q8).
 - **Merging, checking out, fetching or cherry-picking `origin/main`.** DEMO-1A reads its committed
   objects only; a merge stays unauthorized under CLAUDE.md § Scope (v4.0 start rulings Q7).
 - **DEMO-2..9.**
+
+</details>
 
 <details>
 <summary>v3.0 milestone goal and target features (shipped — click to expand)</summary>
@@ -296,6 +329,11 @@ All four target features shipped. See
 </details>
 
 ## Current State
+
+**OPENED: v4.1 — DEMO-1B: One-Run Acceptance, 2026-09-27.** Started with
+`/gsd-new-milestone 4.1 DEMO-1B` under the Phase 27 gate rulings and the v4.1 start rulings; the Scope
+amendment is appended to CLAUDE.md. No run has started and the authorization is unconsumed. The v4.0
+paragraph below ("v4.1 ... is not opened") is left as written because it was true when made.
 
 **SHIPPED: v4.0 — DEMO-1A: External Repository Assessment MVP: Build & Certification, 2026-09-27.**
 8 phases (20-27), 98 plans, 38/38 requirements; certified as a build record on fixtures only and stopped at the
@@ -509,7 +547,13 @@ direction — reconciling what the current EMS and Hayes sources actually suppor
 external-codebase demo — rather than continuing AA4 or portfolio work. Fresh REQ-IDs are defined in
 `REQUIREMENTS.md`.*
 
-- **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification (active).** Build
+- **v4.1 — DEMO-1B: One-Run Acceptance (active).** Diagnose W1 fixture-only and stop for a ruling;
+  build a live read-only GitHub transport proven on fixtures; pass a blocking go/no-go checkpoint;
+  the developer starts the one authorized run against the ruled target tuple into a local
+  non-promoted package; end at DEMO-1 acceptance certification. Requirement IDs are defined in
+  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+
+- **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification (shipped 2026-09-27).** Build
   and certify, on fixtures only, the assessment transaction: target contract, supported-control
   profile, EMS classification and applicability, read-only acquisition with provenance,
   deterministic collectors and evaluators, fail-closed handling, the assessment package, and one
@@ -754,7 +798,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-15 opening milestone v4.0 (DEMO-1A: External Repository Assessment MVP, Build & Certification) under the developer's start rulings; fixtures only, ending at the human review gate; DEMO-1B is v4.1 and not opened. Previously updated: 2026-09-15 after the v3.0 milestone (DEMO-0): shipped `BLOCKED` at the human review gate, which the developer performed and accepted; closed `override_closeout`; archives written by hand per the v2.1 precedent (Q9). Previously updated: 2026-09-13 after Phase 18 (AA4 Reuse & Runtime Gap Classification) was verified and closed after gap closure -- 9 plans, REUSE-01/REUSE-02/REUSE-03 complete; re-verification passed 3 of 3, security 103 threats / `threats_open: 0`, full suite 3 failed (pre-existing, disposed) / 2155 passed. Phase 18's own D18-NN decisions live in `18-CONTEXT.md` and were not transcribed into Key Decisions. ROADMAP/STATE advanced by hand rather than by `phase.complete`. Previously updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+*Last updated: 2026-09-27 opening milestone v4.1 (DEMO-1B: One-Run Acceptance) under the Phase 27 gate rulings and the v4.1 start rulings; no run started, authorization unconsumed. Previously updated: 2026-09-15 opening milestone v4.0 (DEMO-1A: External Repository Assessment MVP, Build & Certification) under the developer's start rulings; fixtures only, ending at the human review gate; DEMO-1B is v4.1 and not opened. Previously updated: 2026-09-15 after the v3.0 milestone (DEMO-0): shipped `BLOCKED` at the human review gate, which the developer performed and accepted; closed `override_closeout`; archives written by hand per the v2.1 precedent (Q9). Previously updated: 2026-09-13 after Phase 18 (AA4 Reuse & Runtime Gap Classification) was verified and closed after gap closure -- 9 plans, REUSE-01/REUSE-02/REUSE-03 complete; re-verification passed 3 of 3, security 103 threats / `threats_open: 0`, full suite 3 failed (pre-existing, disposed) / 2155 passed. Phase 18's own D18-NN decisions live in `18-CONTEXT.md` and were not transcribed into Key Decisions. ROADMAP/STATE advanced by hand rather than by `phase.complete`. Previously updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
 Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
 committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
 terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded

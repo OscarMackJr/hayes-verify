@@ -1,21 +1,20 @@
 ---
 gsd_state_version: "1.0"
-milestone: v4.0
-milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
-current_phase: 27
-current_phase_name: Certification & the Closing Review Gate
-status: milestone_complete
-stopped_at: v4.0 SHIPPED 2026-09-27 -- closed by hand (rulings C1-C4, .planning/v4.0-CLOSE-RULINGS.md); archive .planning/milestones/v4.0-ROADMAP.md + v4.0-REQUIREMENTS.md; audit tech_debt 38/38; local annotated tag v4.0 (not pushed). NEXT: v4.1 DEMO-1B is NOT opened -- /gsd-new-milestone when the developer chooses; the adopted CLAUDE.md Scope amendment is applied only at v4.1's opening. Keep this file hand-written; guard.py denies the tracking helpers. v4.1 OPENING HANDOFF (developer invoked /gsd-new-milestone 4.1 DEMO-1B on 2026-09-27; deferred to a fresh session for context): inputs already ruled at 27-CHECKPOINT-DEMO1B-GATE.md (e92a5c7ad6) -- TARGET, SHA 42aa362c76980a934fbaa470e603b48c7ef4b0b7, OWNER, PROFILE 'Full profile: 21 controls', CLASSES 'All six classes', AUTHZ and SCOPE 'Adopt as drafted' (texts: 27-REVIEW-PACKET.md § AUTHZ and § SCOPE, AGENT DRAFT bound to the ruled placeholders); P23-5 recipient omack@twgglobal.com (R27-06). The SCOPE amendment is applied to CLAUDE.md only at v4.1 opening and CLAUDE.md edits must be append-only (Lane E memory). Surface to the developer before requirements: audit W1 -- every real run resolves all 21 controls UNSUPPORTED at applicability, so a DEMO-1B run as built would yield no PASS/FAIL; and 4 of 6 evidence classes have no acquisition seam. Do NOT run new-milestone step phases.clear (memory: destroys the decision record).
-last_updated: "2026-09-25T00:00:00.000Z"
+milestone: v4.1
+milestone_name: DEMO-1B — One-Run Acceptance
+status: planning
+stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Defining requirements, then roadmap; phases continue from 28. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
+last_updated: "2026-09-27T00:00:00.000Z"
 last_activity: 2026-09-27
-last_activity_desc: v4.0 DEMO-1A shipped (2026-09-27) -- closed by hand, local tag v4.0; v4.1 not opened.
+last_activity_desc: Milestone v4.1 (DEMO-1B) started; defining requirements
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
-  total_phases: 8
-  completed_phases: 8
-  total_plans: 98
-  completed_plans: 98
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+# v4.1 opened 2026-09-27: progress zeroed by hand (no v4.1 phases yet). The v4.0 derivation below is history.
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.
 # v4.0 phases: 20 Complete (16/16), 21 Complete (11/11), 22 Complete (12/12), 23 Complete (13/13,
 # verified GOAL ACHIEVED 2026-09-20), 24 Complete (8/8, verification passed 11/11 must-haves and
@@ -39,21 +38,25 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-15)
+See: .planning/PROJECT.md (updated 2026-09-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v4.0 DEMO-1A (External Repository Assessment MVP: Build & Certification). Defining
-requirements, with research first. The goal is to build and certify, on fixtures only, the first
-complete and repeatable EMS/Hayes assessment transaction for a repository outside the EMS/Hayes
-baselines: target contract, supported-control profile, EMS classification and applicability,
-read-only acquisition with provenance, deterministic collectors and evaluators, fail-closed handling,
-the assessment package, and one orchestration entry point with JSON output and replay. Contracts
-come first and stop for developer review. The milestone ends at the human review gate, where the
-developer names the target, its SHA and owner approval and issues a single-use authorization. DEMO-1B
-(one-run acceptance) is v4.1 and not opened. Charter and rulings:
-`.planning/v4.0-MILESTONE-START-RULINGS.md`. CLAUDE.md scope unchanged. Phases continue from 20.
+**Current focus:** v4.1 DEMO-1B (One-Run Acceptance). Defining requirements. One live read-only
+assessment of `https://github.com/oscarmackjr-twg/RiskMVP` at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`
+under the approved 21-control profile and all six classes, into one local non-promoted package, ending at
+DEMO-1 acceptance certification. W1 is diagnosed fixture-only first and stops at a blocking gate; a live
+read-only transport is built and proven on fixtures; a blocking go/no-go checkpoint precedes the one run,
+which the developer starts. Rulings: `27-CHECKPOINT-DEMO1B-GATE.md` and
+`.planning/v4.1-MILESTONE-START-RULINGS.md`. CLAUDE.md § Scope amendment appended. Phases continue from 28.
 
 ## Current Position
+
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-09-27 — Milestone v4.1 started
+
+*Prior position (v4.0), retained as written:*
 
 Phase 27 execution (2026-09-25, /gsd-execute-phase 27; developer in-session: "run unattended, validate and audit until the phase is closed" -- this does not extend to ruling on 27-09's gate). One sequential gsd-executor per plan, each audited by the orchestrator against figures it measured before dispatch; porcelain 265 and 0 python processes after every plan; ledger 27-RED-OBSERVATIONS.md 0 removed lines in every commit. 27-01 (82e5c15bf4..28e5a500ab): pinned `-c core.autocrlf=true` reads close DI-25-01a/b and DI-25-02 (pinned reads 9be5952c / a23e230f, as pre-registered). 27-02 (d95cd6367d..fb43b50b2d): three docstring reflows close DI-25-03a (the 3 over-length lines pre-registered at 806/428/441); DI-25-03b UNFIXED_WITHIN_RULES; DI-26-01/02 re-confirmed V3_0_ACCEPTED_RESIDUAL. Disclosed: its executor briefly ran two pytest processes at once; both runs were killed and discarded, and the guard hook did not deny the second launch. 27-03 (2f28cce2d8..a1c98a10b4): declared paths 26 -> 34; supersession record docs/demo1a/DEMO_1A_RECONCILIATION_SUPERSESSION.json closes DI-26-04 (289 rows, 219/19/3/38/10, only `.gitattributes` moved cfbe71d5 -> f609b4c5, all as pre-registered). 27-04 (72e2316a9d..067d866e9a): Phase 27 governance checks + certification replay driver; orchestrator re-run 12 passed. 27-05 (5690959d8e..726b18bc12): CERTIFYING COMMIT f8d913d32d; dispositions 5 FIXED / 1 UNFIXED (DI-25-03b) / 2 V3_0 residual, as pre-registered; orchestrator re-run 12 passed. 27-06 (7f676ac5c1..4729d17a96): orchestrator deviation, recorded in the ledger -- the orchestrator, not an executor, launched the plan's exact certifying command once (2026-09-25T19:49:19Z): `3 failed, 3980 passed, 1 skipped in 4063.47s (1:07:43)`, EXIT=1, output sha256 1b663e5d..., failures exactly DI-26-01, DI-26-02, DI-25-03b as predicted, no DI-26-06 timeout (D27-13 not applied); v3.0 bar: passed_not_smaller true, failures_only_the_two_d2_residuals false (DI-25-03b); fresh replay EXIT=0, all_reproduce true, sealed files removed, evidence/ absent. Record docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json. 27-07 (6447215ef0..dfce93e70d): unruled skeleton 27-CHECKPOINT-DEMO1B-GATE.md, 13 items (12 fixed + UNFIXED-DI-25-03b, as pre-registered), none asked, none ruled. Tracking written by hand before 27-08, because no tracking write may fall between 27-08's packet commit and the ruling-record commit: ROADMAP 27-01..07 ticked, Progress row 7/9 In Progress (CRLF preserved); completed_plans 84 of 86. 27-08 (46db3b92ea..034dbe130c): review packet 27-REVIEW-PACKET.md, 13 questions pinned, P23-7 derived [T-27-67], as pre-registered; disclosed wording change "No option is recommended." -> "No option carries a preference." (the plan's own no-'recommend' test forbade the pinned clause). 27-09: Task 1 pre-gate 007bc4ddb5 (1 failed, 301 passed, DI-25-03b only; record fully unruled; K..T 0). Between Task 1 and the ruling the developer committed 8e99dd42f6, 95e2d99b2f (hooks relocated to scripts/claude_hooks/) and 074858bff6, and ran a full suite at 074858bff6 (.scratch/certify.log, untracked): 2 failed, 4011 passed, 1 skipped in 7035.64s, only DI-26-01/02; the certification's 25 digested paths are unchanged. Gate PERFORMED: 13 of 13 items asked by the orchestrator's own AskUserQuestion and ruled by the developer, recorded verbatim, committed alone at e92a5c7ad6 (K..T 0). Step-5 deviation: two 27-07 tests failed by construction over the ruled record (2 failed, 28 passed); repaired, not the record, at 3d976cda7d (30 passed, and holds over the pre-ruling record). 27-09 SUMMARY Task 2 status 126c6db05d. Tracking after the ruling commit: ROADMAP 27-08/09 ticked, Progress 9/9 In Progress (phase line unticked until verification); completed_plans 86 of 86. Close round 1 (2026-09-26): code review 27-REVIEW.md (7aa40d4cbf) 5 critical / 9 warning / 7 info; all 5 Criticals reproduced by the orchestrator (CR-04 hit the orchestrator's own 3d976cda7d repair). Developer rulings, verbatim in 27-CLOSE-RULINGS.md, each committed alone: R27-01 (a99c8a6c65, typed) CR-03 fixed in Phase 27 with re-certification; R27-03 (e5295bebda) 'Allow both, scoped'; R27-04 (07efa48c31) A 'Restore the assertion (Recommended)', B 'Allow the generalisation'; R27-02 (dda9140d23) 'Extends to re-certified'. Gap plans 27-10..27-17 (523f0bafcf, revised ad90ee1c85, 961711d5d2; plan-checker passed iteration 2 with 0 blockers). Each executed and audited against orchestrator pre-registration: 27-10 21935cd43b, 27-11 9f513ac09b, 27-12 dd7277958e (R27-01 RED lines 'assert 0 != 0'; removed set 13), 27-13 7fab6e3cae, 27-14 re-certifying commit 11fbac04aa (replay_proof blob 4f88a9c4 as pre-registered), 27-15 7d4bd9dbba, orchestrator-launched repeated certifying run 2026-09-26T18:14:23Z: 3 failed, 4041 passed, 1 skipped in 4266.66s, exactly as pre-registered (DI-26-01, DI-26-02, the R27-03 window test; DI-25-03b passes), 27-16 a39c0b3616 + R27-04 (A) fix cbe8695fe2 (122 passed), 27-17 37c845dc4b + R27-02. Carried as disclosed (Warning/Info, no ruling needed): WR-09 clean-run half, IN-01..IN-05, IN-07. ROADMAP gap plans 27-10..17 added ticked, Progress 17/17 In Progress; total/completed_plans 94. Close round 2 (2026-09-26): confirmation review 27-REVIEW-GAPCLOSURE.md (1461aa8f03) closed all 5 round-1 Criticals and found GC-CR-01 (the run/replay not bound to the fixed tree), reproduced by the orchestrator; gap plan 27-18 (d4e5347e4e, revised 3add4494b7 after plan-checker blockers; executed 99ea58d20e..e5c18ed60b, 82 passed, orchestrator re-ran the transplants: all reported). Round 3: 27-REVIEW-GAPCLOSURE-2.md (d574234294) found GC2-CR-01 (substring ledger binding satisfied by trivial code spans), reproduced; gap plan 27-19 (e31e8b7113, revised b8d0250ec5; the planner had amended its own unpushed plan commit, message only, disclosed; executed bb04f1b21a..44805f76b8, 88 passed, orchestrator re-ran: every token variant now 9 problems). Round 4: 27-REVIEW-GAPCLOSURE-3.md (795fcd72f8) 0 Critical; GC3-WR-01, GC3-WR-02, GC3-IN-01..03 carried as disclosed debt under the standing ruling, with GC2-WR-03 (fails closed; flagged for the developer), GC2-IN-01..03, GC-IN-01/03..08 and round-1 IN-01..05/07, WR-09 clean-run half. ROADMAP 27-18/19 added ticked, Progress 19/19; total/completed_plans 96. Phase 27 close (2026-09-27): security audit 9e71a1afd4 left T-27-129 OPEN (GC3-WR-02, timeout admission uncapped); an open threat row cannot stand behind a carried warning, so gap plan 27-20 (ac6149cc6f; executed 78f84701a3..6761b82232, 92 passed; closes GC3-WR-01 too) was run; orchestrator reproduced the shape before and after. Security re-audit 834b6a0174: 147/147 closed, 0 open (warnings W-2 and W-3/GC2-WR-03 open, disclosed). Validation 13b1898765: CERTIFY-01..03 COVERED, nyquist_compliant true, CERTIFY-03 warning put to the developer. R27-05 (ef11e50910, verbatim, committed alone): 'Met under R27-03'. CERTIFY-01..03 ticked by hand with derivations at 1495159a4a, before the verifier. Verification eb670fb631: passed 3/3. Close tracking by hand after the verifier: ROADMAP 27-20 added, phase line ticked, Progress 20/20 Complete 2026-09-27 (CRLF preserved) -- ROADMAP is likely in the report's covered files, so its digest may now read stale; disclosed, not recomputed. completed_phases 8 of 8, percent 100, plans 97 of 97. Post-close (2026-09-27): developer ruling R27-06 (fd727ac77b, typed, verbatim): P23-5's recipient recorded as omack@twgglobal.com (sending is not an agent's act; nothing sent), and GC2-WR-03 authorised for a fix. Gap plan 27-21 (0a37c88de6; executed bdefaaba53..2b1d20c60c; RED 2 failed/29 passed, GREEN 31 passed; exactly the two pre-registered lines replaced): checkout-independent DEMO-0 pin controls. Confirmation review 901bb6acab: GC2-WR-03 CLOSED, 0 Critical; GC4-WR-01 closed by the orchestrator (RED 50f836e95e, GREEN after it, 32 passed; first GREEN attempt failed on the test's own mutant targeting and was corrected, disclosed). Carried: GC4-IN-01..03. ROADMAP 27-21 added, 21/21; plans 98 of 98.
 
@@ -768,7 +771,7 @@ New decisions accumulate below this line as the next milestone executes.
 | deferred item | Phase 14 D2 (`deferred-items.md`), the corpus mask gate's accepted residual | **Carried, not re-opened.** It is the developer's 2026-09-09 ruling. Both named tests fail in every full-suite run: 19-13 run 2 was 2 failed / 2481 passed, exactly those two node IDs. Recorded under Q7 without the acknowledge CLI, which would have rewritten the D2 entry itself. | v3.0 close, 2026-09-15 |
 | verification override | Phases 15, 16, 17, 18: `verification.status` `stale` | **Closed as `override_closeout`** by developer selection Q8 ("Proceed with override (Recommended)"), after Q5 declined re-verification. Measured causes are in `v3.0-MILESTONE-AUDIT.md` § Phases: later REQUIREMENTS.md ticks, plan 19-01's 18 -> 20 gate-count strengthening, and route B's VALIDATION edits. No verified content moved and no digest was hand-recomputed. The v3.0 close also changed ROADMAP.md's milestone line (Q9), so Phase 19's report, which covers ROADMAP.md, reads `stale` for that reason alone. | v3.0 close, 2026-09-15 |
 | judgement | `HUMAN_DEMO_0_RECONCILIATION_REVIEW` | **Performed by the developer 2026-09-15:** "Accept the BLOCKED record (Recommended)" (`19-CHECKPOINT-DEMO0-REVIEW-2.md`). Closed, not pending. DEMO-1..9 remain unauthorized (spec section 18, CLAUDE.md scope); no next milestone is defined. | v3.0 close, 2026-09-15 |
-| milestone candidate | DEMO-1B One-Run Acceptance (v4.1) | **Not opened, not authorized.** It opens only after the developer's v4.0 review gate names the target repository, its exact SHA and owner approval, approves the exact supported-control profile and evidence-source classes, and issues a single-use authorization. Its bounds are in `.planning/v4.0-MILESTONE-START-RULINGS.md` Question 1. | v4.0 start, 2026-09-15 |
+| milestone candidate | DEMO-1B One-Run Acceptance (v4.1) | **Opened 2026-09-27 as v4.1** after the Phase 27 gate ruled every item (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings; the text that follows is left as written. **Not opened, not authorized.** It opens only after the developer's v4.0 review gate names the target repository, its exact SHA and owner approval, approves the exact supported-control profile and evidence-source classes, and issues a single-use authorization. Its bounds are in `.planning/v4.0-MILESTONE-START-RULINGS.md` Question 1. | v4.0 start, 2026-09-15 |
 
 **Pre-close artifact audit, v3.0 (2026-09-15).** `gsd-tools query audit-open` reported 5 open items.
 The developer chose to record them here rather than acknowledge them through the CLI (Q7,
@@ -803,6 +806,11 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**v4.1 opened 2026-09-27** via `/gsd-new-milestone 4.1 DEMO-1B`. Start rulings recorded alone first
+(`cf5e3de3f1`), then the Scope amendment appended to CLAUDE.md alone (`de26f2aedd`, 26 insertions,
+0 deletions). PROJECT.md and this file edited by hand; `state.milestone-switch` and `phases.clear` not
+run (guard.py denies the first; the second deletes the phase decision record). Porcelain 265 at open.
 
 **Session resumed 2026-09-19 at HEAD `287f61fb9d`** via `/gsd-resume-work`, from the mid-Phase-23
 pause. Preconditions re-measured by the orchestrator and all equal to the pause record: porcelain

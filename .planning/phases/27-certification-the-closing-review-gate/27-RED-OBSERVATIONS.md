@@ -4365,3 +4365,119 @@ Task 2 commit:
 
 `0` deleted. The governance file prints no line, because it is untouched -- R27-01, G11 satisfied
 for the whole plan.
+
+## 27-21 Task 1 -- checkout-independent DEMO-0 pin controls, RED (GC2-WR-03, R27-06)
+
+2026-09-27T00:00:00Z (UTC).
+
+Baselines, taken before this task's own edits:
+
+- G1 probe (`ps -W | grep -ci "\.venv"`) -> `0`.
+- `git status --porcelain | wc -l` -> `265`.
+- `evidence/` confirmed absent.
+- `git config --local --get core.autocrlf` -> `false`.
+- `git ls-files --eol -- generated/demo docs/demo` (verbatim):
+
+      i/lf    w/lf    attr/                 	docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md
+      i/lf    w/lf    attr/                 	docs/demo/DEMO_0_REPORT_NARRATIVE.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_authority_record.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_component_reuse_matrix.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_control_support_matrix.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_evaluator_code_manifest.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_execution_path_reconciliation.json
+      i/lf    w/crlf  attr/                 	generated/demo/demo_0_external_target_criteria.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_runtime_gap_matrix.json
+      i/lf    w/lf    attr/                 	generated/demo/demo_0_summary.json
+
+27-21 BASE = 0a37c88de6ac1fa524ebabf9062729cb01b12e1f
+
+**R27-06, quoted verbatim from `27-CLOSE-RULINGS.md`:**
+
+> For  P23-5: send to me: omack@twgglobal.com   Then Design, code adm test a fix for: GC2-WR-03,
+
+**Design decision 5's pre-registered removed set (`27-21-PLAN.md`), copied exactly, with leading
+spaces intact:**
+
+```text
+BEGIN EXPECTED-REMOVED 27-21
+    assert _hash_object_of_bytes(data, path=path, autocrlf="false") != pinned_blob
+        assert _pinned_demo0_diff_exit(index_file=index_file_false, autocrlf="false") != 0
+END EXPECTED-REMOVED 27-21
+```
+
+`grep -n 'autocrlf="false"' tests/test_demo1a_phase27_governance.py` (before this task's edit)
+-> exactly:
+
+    383:    assert _hash_object_of_bytes(data, path=path, autocrlf="false") != pinned_blob
+    480:        assert _pinned_demo0_diff_exit(index_file=index_file_false, autocrlf="false") != 0
+
+Matches the plan's pre-registration exactly; no disagreement.
+
+### Out-of-tree reproduction of both defects (`p2721_red.py`, session scratchpad), executor-measured
+
+**(a) Old leg-383 statement against the v3.0 LF bytes of
+`generated/demo/demo_0_external_target_criteria.json`:**
+
+    pinned_blob=9be5952caf36c3b7b1ec71a3c1d2cace75acd585
+    false_hash=9be5952caf36c3b7b1ec71a3c1d2cace75acd585
+    true_hash=9be5952caf36c3b7b1ec71a3c1d2cace75acd585
+    old leg-383 statement raised AssertionError: AssertionError()
+      false_hash == pinned_blob: True
+
+Matches planner-measured (design decision, `<measured_ground_truth>`): the v3.0 LF bytes hash to
+the v3.0 blob under `false` too, `9be5952c...`. No disagreement.
+
+**(b) Old leg-480 expectation (unconditional `!= 0`) against a planted all-`w/lf` listing:**
+
+    derived expectation (design decision 2) on this listing: == 0 is True
+    old leg-480 expectation is unconditional != 0, which would be WRONG on this listing
+
+Matches planner-measured: on an all-`w/lf` (LF) checkout the derived expectation is `== 0`, so the
+old unconditional `!= 0` is wrong. No disagreement.
+
+**(c) LF scratch work tree outside `REPO_ROOT`, `false`-pinned fresh-index diff exit:**
+
+    false-pinned fresh-index exit on the LF scratch work tree: 0
+    old leg-480 unconditional != 0 would FAIL when this is 0
+
+Matches planner-measured (`<design_decisions>` § 3, "An LF tree under `false` exits `0`"). No
+disagreement.
+
+### Governance-file append and verify
+
+`git diff --numstat -- tests/test_demo1a_phase27_governance.py` (working tree against HEAD,
+pre-commit) shows `0` deleted.
+
+`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('tests/test_demo1a_phase27_governance.py').read_bytes().count(b'\r'))"` -> `0`.
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_phase27_governance.py` -> `All checks
+passed!`.
+
+G1 probe before the run -> `0`.
+
+Command (bound form, H1; ran in the background, redirected to `$S/27-21-red.txt`):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+Runner summary line (verbatim): `2 failed, 29 passed in 21.15s`. `EXIT=1`.
+
+Per-file collected: governance `13 passed, 2 failed`; the other two files `8` and `8`. Exactly the
+plan's pre-registered figure. No disagreement.
+
+Failing node ids and each one's first `E ` line, verbatim:
+
+- `test_the_working_tree_eol_parse_fires_on_planted_listings`:
+  `E       AssertionError: assert {} == {'docs/demo/D...n': 'lf', ...}`
+- `test_the_synthesized_crlf_control_holds_and_fails_without_the_pin`:
+  `E       AssertionError: []`
+
+Both are `AssertionError`s, never `NameError`s (G8): the three new stubs
+(`_crlf_pin_control_problems` returns `[]`, `_working_tree_eols` returns `{}`,
+`_false_pinned_exit_must_be_nonzero` returns `True`) model today's checkout-dependent behaviour, so
+the two new tests that exercise design decisions 1/2's real logic fail on the stubs, and the
+scratch-tree diff test (design decision 3, written in full in Task 1) already passes.
+
+`evidence/` confirmed absent after the run. Porcelain `267` (two tracked files -- the governance
+test file and this ledger -- modified beyond the `265` baseline, mid-edit before this commit).
+
+**Task 1 commit:** recorded below, after the commit is made.

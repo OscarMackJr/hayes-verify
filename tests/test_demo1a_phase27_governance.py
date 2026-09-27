@@ -481,3 +481,266 @@ def test_the_pinned_demo0_check_holds_under_a_fresh_index_and_is_load_bearing() 
 
     after = real_index_path.read_bytes()
     assert after == before
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-21: GC2-WR-03 fix under R27-06 (B). Lines 383 and 480 above are the only pre-existing lines
+# this plan replaces, done in Task 2 -- no other line above this banner is touched (G11, R27-06).
+# ---------------------------------------------------------------------------------------------
+
+_DEMO0_CRLF_CONTROL_PATH: Final[str] = "generated/demo/demo_0_external_target_criteria.json"
+
+
+def _scratch_tree_demo0_diff_exit(*, index_file: str, work_tree: Path, autocrlf: str) -> int:
+    """27-21, GC2-WR-03, design decision 3 (the reviewer's own recommended fix). Diffs
+    `V3_0_TAG_COMMIT` against a scratch work tree outside `REPO_ROOT` (T-1-11), under an explicit
+    `-c core.autocrlf=<autocrlf>` and a caller-supplied scratch index file -- never the ambient
+    setting and never the repository's own index or work tree."""
+    if autocrlf not in ("true", "false"):
+        raise ValueError(f"autocrlf must be 'true' or 'false', got {autocrlf!r}")
+    resolved_work_tree = work_tree.resolve()
+    resolved_root = REPO_ROOT.resolve()
+    if resolved_work_tree == resolved_root or resolved_root in resolved_work_tree.parents:
+        raise ValueError(f"work_tree must be outside REPO_ROOT, got {resolved_work_tree}")
+    env = os.environ.copy()
+    env["GIT_INDEX_FILE"] = index_file
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-c",
+            f"core.autocrlf={autocrlf}",
+            "-C",
+            str(REPO_ROOT),
+            f"--work-tree={resolved_work_tree}",
+            "diff",
+            "--quiet",
+            V3_0_TAG_COMMIT,
+            "--",
+            "generated/demo",
+            "docs/demo",
+        ],
+        check=False,
+        capture_output=True,
+        cwd=REPO_ROOT,
+        env=env,
+    )
+    return completed.returncode
+
+
+def _crlf_pin_control_problems(path: str) -> list[str]:
+    """27-21 RED stub (G8, GC2-WR-03): models today's behaviour, where no checkout-independent
+    control exists yet. Task 2 replaces this body with design decision 1's real check."""
+    return []
+
+
+def _working_tree_eols(listing: str) -> dict[str, str]:
+    """27-21 RED stub (G8, GC2-WR-03): models today's behaviour, where the eol listing is never
+    parsed. Task 2 replaces this body with design decision 2's real parse."""
+    return {}
+
+
+def _false_pinned_exit_must_be_nonzero(eols: dict[str, str]) -> bool:
+    """27-21 RED stub (G8, GC2-WR-03): models today's unconditional `!= 0` expectation (old line
+    480). Task 2 replaces this body with design decision 2's derived rule."""
+    return True
+
+
+def test_the_working_tree_eol_parse_fires_on_planted_listings() -> None:
+    """27-21, design decisions 2 and 7 (GC2-WR-03). `_working_tree_eols` and
+    `_false_pinned_exit_must_be_nonzero` on planted `git ls-files --eol` listings, never the
+    working tree's own state, plus the real listing's coverage leg."""
+    v3_0_paths = _demo0_v3_0_tracked_paths()
+
+    def _planted_line(path: str, eol_token: str) -> str:
+        return f"i/lf w/{eol_token} attr/                 \t{path}"
+
+    all_lf_listing = "\n".join(_planted_line(path, "lf") for path in v3_0_paths)
+    eols = _working_tree_eols(all_lf_listing)
+    assert eols == {path: "lf" for path in v3_0_paths}
+    assert _false_pinned_exit_must_be_nonzero(eols) is False
+
+    crlf_lines = [
+        _planted_line(path, "crlf" if path == _DEMO0_CRLF_CONTROL_PATH else "lf")
+        for path in v3_0_paths
+    ]
+    crlf_eols = _working_tree_eols("\n".join(crlf_lines))
+    assert crlf_eols[_DEMO0_CRLF_CONTROL_PATH] == "crlf"
+    assert _false_pinned_exit_must_be_nonzero(crlf_eols) is True
+
+    mixed_lines = [
+        _planted_line(path, "mixed" if path == _DEMO0_CRLF_CONTROL_PATH else "lf")
+        for path in v3_0_paths
+    ]
+    mixed_eols = _working_tree_eols("\n".join(mixed_lines))
+    assert mixed_eols[_DEMO0_CRLF_CONTROL_PATH] == "mixed"
+    assert _false_pinned_exit_must_be_nonzero(mixed_eols) is False
+
+    no_tab_listing = "i/lf w/lf attr/no-tab-anywhere-in-this-line.json"
+    try:
+        _working_tree_eols(no_tab_listing)
+        raise AssertionError("expected ValueError for a line with no tab")
+    except ValueError:
+        pass
+
+    no_w_token_listing = f"i/lf attr/                 \t{v3_0_paths[0]}"
+    try:
+        _working_tree_eols(no_w_token_listing)
+        raise AssertionError("expected ValueError for metadata with no w/ token")
+    except ValueError:
+        pass
+
+    two_w_tokens_listing = f"i/lf w/lf w/crlf attr/                 \t{v3_0_paths[0]}"
+    try:
+        _working_tree_eols(two_w_tokens_listing)
+        raise AssertionError("expected ValueError for metadata with two w/ tokens")
+    except ValueError:
+        pass
+
+    repeated_path_listing = "\n".join([_planted_line(v3_0_paths[0], "lf")] * 2)
+    try:
+        _working_tree_eols(repeated_path_listing)
+        raise AssertionError("expected ValueError for a repeated path")
+    except ValueError:
+        pass
+
+    assert _working_tree_eols("") == {}
+    assert sorted({}) != list(v3_0_paths)
+
+    real_listing = _git_text(["ls-files", "--eol", "--", "generated/demo", "docs/demo"])
+    real_eols = _working_tree_eols(real_listing)
+    assert sorted(real_eols) == list(v3_0_paths)
+
+
+def test_the_synthesized_crlf_control_holds_and_fails_without_the_pin(monkeypatch) -> None:
+    """27-21, design decisions 1 and 4 (GC2-WR-03). The real helper holds on the criteria file's
+    v3.0 bytes, and four mutants of the module-global `_hash_object_of_bytes` each still trip it
+    -- proof the pin still matters, never a control that passes for any hasher."""
+    path = _DEMO0_CRLF_CONTROL_PATH
+    assert _crlf_pin_control_problems(path) == []
+
+    blob = _git_text(["rev-parse", f"{V3_0_TAG_COMMIT}:{path}"])
+    lf_bytes = _git_bytes(["cat-file", "blob", f"{V3_0_TAG_COMMIT}:{path}"])
+    assert b"\r" not in lf_bytes
+    assert _hash_object_of_bytes(lf_bytes, path=path, autocrlf="true") == blob
+    assert _hash_object_of_bytes(lf_bytes, path=path, autocrlf="false") == blob
+
+    real_hash_object_of_bytes = _hash_object_of_bytes
+
+    def _mutant_unpinned(data: bytes, *, path: str, autocrlf: str) -> str:
+        del autocrlf
+        completed = subprocess.run(
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(REPO_ROOT),
+                "hash-object",
+                "--stdin",
+                f"--path={path}",
+            ],
+            input=data,
+            capture_output=True,
+            check=True,
+        )
+        return completed.stdout.decode("utf-8").strip()
+
+    def _mutant_always_true(data: bytes, *, path: str, autocrlf: str) -> str:
+        del autocrlf
+        return real_hash_object_of_bytes(data, path=path, autocrlf="true")
+
+    def _mutant_always_false(data: bytes, *, path: str, autocrlf: str) -> str:
+        del autocrlf
+        return real_hash_object_of_bytes(data, path=path, autocrlf="false")
+
+    def _mutant_returns_blob(data: bytes, *, path: str, autocrlf: str) -> str:
+        del data, path, autocrlf
+        return blob
+
+    monkeypatch.setitem(globals(), "_hash_object_of_bytes", _mutant_unpinned)
+    problems = _crlf_pin_control_problems(path)
+    monkeypatch.undo()
+    assert problems != [], problems
+
+    monkeypatch.setitem(globals(), "_hash_object_of_bytes", _mutant_always_true)
+    problems = _crlf_pin_control_problems(path)
+    monkeypatch.undo()
+    assert any("autocrlf=false" in p for p in problems), problems
+
+    monkeypatch.setitem(globals(), "_hash_object_of_bytes", _mutant_always_false)
+    problems = _crlf_pin_control_problems(path)
+    monkeypatch.undo()
+    assert any("autocrlf=true" in p for p in problems), problems
+
+    monkeypatch.setitem(globals(), "_hash_object_of_bytes", _mutant_returns_blob)
+    problems = _crlf_pin_control_problems(path)
+    monkeypatch.undo()
+    assert any("autocrlf=false" in p for p in problems), problems
+    assert any("one-byte" in p for p in problems), problems
+
+    assert _crlf_pin_control_problems(path) == []
+
+
+def test_the_false_pinned_demo0_diff_is_load_bearing_in_a_scratch_work_tree() -> None:
+    """27-21, design decision 3 (GC2-WR-03), the reviewer's own recommended fix. An LF scratch
+    work tree reads 0 under both settings; a CRLF copy of the criteria file reads 0 only under
+    `true`; a one-byte change reads non-zero under both -- proven outside `REPO_ROOT` (T-1-11) on
+    any checkout, never on the working tree."""
+    real_index_path = Path(_git_text(["rev-parse", "--git-path", "index"]))
+    if not real_index_path.is_absolute():
+        real_index_path = REPO_ROOT / real_index_path
+    before = real_index_path.read_bytes()
+
+    v3_0_paths = _demo0_v3_0_tracked_paths()
+
+    def _exit(work_tree: Path, autocrlf: str) -> int:
+        with tempfile.TemporaryDirectory() as idx_dir:
+            index_file = _fresh_scratch_index(Path(idx_dir))
+            return _scratch_tree_demo0_diff_exit(
+                index_file=index_file, work_tree=work_tree, autocrlf=autocrlf
+            )
+
+    with tempfile.TemporaryDirectory() as work_dir:
+        work_tree = Path(work_dir).resolve()
+        assert work_tree != REPO_ROOT.resolve()
+        assert REPO_ROOT.resolve() not in work_tree.parents
+
+        for path in v3_0_paths:
+            data = _git_bytes(["cat-file", "blob", f"{V3_0_TAG_COMMIT}:{path}"])
+            assert b"\r" not in data, path
+            dest = work_tree / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+
+        assert _exit(work_tree, autocrlf="true") == 0
+        assert _exit(work_tree, autocrlf="false") == 0
+
+        criteria_dest = work_tree / _DEMO0_CRLF_CONTROL_PATH
+        lf_bytes = criteria_dest.read_bytes()
+        crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+        assert b"\r" in crlf_bytes
+        criteria_dest.write_bytes(crlf_bytes)
+
+        assert _exit(work_tree, autocrlf="true") == 0
+        assert _exit(work_tree, autocrlf="false") != 0
+
+        criteria_dest.write_bytes(b" " + crlf_bytes)
+        assert _exit(work_tree, autocrlf="true") != 0
+        assert _exit(work_tree, autocrlf="false") != 0
+
+        criteria_dest.write_bytes(b" " + lf_bytes)
+        assert _exit(work_tree, autocrlf="true") != 0
+        assert _exit(work_tree, autocrlf="false") != 0
+
+        with tempfile.TemporaryDirectory() as idx_dir:
+            index_file = _fresh_scratch_index(Path(idx_dir))
+            try:
+                _scratch_tree_demo0_diff_exit(
+                    index_file=index_file, work_tree=REPO_ROOT, autocrlf="true"
+                )
+                raise AssertionError("expected ValueError for work_tree=REPO_ROOT")
+            except ValueError:
+                pass
+
+    after = real_index_path.read_bytes()
+    assert after == before

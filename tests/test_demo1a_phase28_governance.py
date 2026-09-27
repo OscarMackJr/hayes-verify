@@ -59,6 +59,7 @@ PHASE_TWENTY_EIGHT_SCANNED_FILES: Final[frozenset[str]] = frozenset(
     {
         "tests/test_demo1a_w1_diagnosis.py",
         "tests/test_demo1a_phase28_governance.py",
+        "tests/test_demo1a_w1_gate_record.py",
     }
 )
 

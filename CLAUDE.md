@@ -149,3 +149,29 @@ report.
 
 **Prevention.** Use absolute paths in verification commands, or re-pin cwd at the start of each
 check.
+
+## Scope amendment — v4.1 DEMO-1B one-run acceptance
+
+Appended 2026-09-27 at v4.1's opening, per the developer's SCOPE ruling "Adopt as drafted"
+(`.planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md` § SCOPE)
+and the v4.1 start rulings (`.planning/v4.1-MILESTONE-START-RULINGS.md`). The adopted wording is in
+`27-REVIEW-PACKET.md` § SCOPE and § AUTHZ; below, its placeholders are bound mechanically to the
+verbatim ruled values and nothing is added to what was ruled. It applies to milestone v4.1 only. §
+Scope above is not edited; it stands for every other milestone, and for v4.1 in everything this
+amendment does not permit.
+
+**Permitted, exactly once.** One DEMO-1B run against `https://github.com/oscarmackjr-twg/RiskMVP` at
+`42aa362c76980a934fbaa470e603b48c7ef4b0b7`, owner approval evidenced by "Developer is the sole owner
+and committer; approval is this ruling. Dated.", under "Full profile: 21 controls" and "All six
+classes". Read-only GitHub API access to that repository only. One local, non-promoted assessment
+package under `evidence/demo1a_runs/`.
+
+**Bounds.** No push, merge, workflow dispatch, binding activation, evidence promotion or target
+mutation. The authorization is consumed by the first run started under it, whatever its outcome, and
+expires at the close of milestone v4.1 (start ruling Q3), used or not. Everything else § Scope
+forbids stays forbidden, including any second run.
+
+**Who starts it** (start ruling Q4). The developer runs the agent-prepared command with
+`! <command>`, supplying the read-only credential in the developer's own environment. No agent holds
+the credential or starts the run, and no run starts before the blocking go/no-go checkpoint is
+performed by the developer. Until then every v4.1 phase is fixture-only, as § Scope requires.

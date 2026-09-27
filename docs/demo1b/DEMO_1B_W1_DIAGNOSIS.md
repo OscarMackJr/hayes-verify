@@ -118,13 +118,20 @@ and `tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_
 
 ## Run-level reading
 
-A fully-sealed run against the 21 approved controls reports `per_state_counts` UNSUPPORTED 21,
-every other state (AUTHORITY_GAP, FAIL, HUMAN_REVIEW_REQUIRED, NOT_APPLICABLE, PASS) 0, together
-with `run_status: NO_CONTROL_RESOLVED` and `exit_code: 0` — all at once, never one without the
-other. This is because `demo1a_control_evaluators.RESOLVED_OUTCOME_TOKENS` is
+The Phase 26 golden fixture package, bound to the same EMS pin, approved-profile digest and
+21 controls as the prediction, reports `per_state_counts` UNSUPPORTED 21, every other state
+(AUTHORITY_GAP, FAIL, HUMAN_REVIEW_REQUIRED, NOT_APPLICABLE, PASS) 0, and
+`run_status: NO_CONTROL_RESOLVED`; a sealed fixture run over the same approved profile returns
+`exit_code: 0` (`EXIT_OK`). No single cited test asserts all three on one run: the golden
+package carries no exit code, and the exit code is asserted on a separate fixture run. The
+`run_status` follows because `demo1a_control_evaluators.RESOLVED_OUTCOME_TOKENS` is
 `("PASS", "FAIL", "NOT_APPLICABLE")` and excludes `UNSUPPORTED`, so a run where every control
-resolves cleanly to `UNSUPPORTED` reports the same `run_status` token as a run refused outright
-before evaluation ever started. A green pipeline is not acceptance. Cited:
+resolves cleanly to `UNSUPPORTED` reports the same `run_status` token as a run with no results at
+all. A green pipeline is not acceptance. Cited:
+`tests/test_demo1a_phase28_governance.py::test_prediction_agrees_with_the_phase26_golden_package`,
+`tests/test_demo1a_phase28_governance.py::test_the_phase26_golden_package_binds_the_predictions_pin_and_profile`,
+`tests/test_demo1a_phase28_governance.py::test_an_all_unsupported_run_reports_the_same_status_as_a_run_with_no_results`
+and
 `tests/test_demo1a_run_entrypoint.py::test_a_fixture_run_seals_a_schema_valid_package`.
 
 ## Nothing writes to the EMS repository

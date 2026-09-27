@@ -49,6 +49,7 @@ from test_demo1a_w1_diagnosis import _return_names
 from hayes_verify import demo1a_applicability_resolution as r
 from hayes_verify import demo1a_checkpoint_ancestry as checkpoint_ancestry
 from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_control_evaluators as evaluators
 from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_profile_approval_gate as gate
 from hayes_verify import demo1a_run_entrypoint as entrypoint
@@ -263,6 +264,9 @@ ALLOWED_HAYES_ATTRIBUTES: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "hayes_verify.demo1a_contracts": frozenset({"document_sha256"}),
+    "hayes_verify.demo1a_control_evaluators": frozenset(
+        {"NO_CONTROL_RESOLVED", "RESOLVED_OUTCOME_TOKENS", "run_status_of"}
+    ),
     "hayes_verify.demo1a_git_reader": frozenset(
         {
             "diff_tree_blobs",
@@ -1557,6 +1561,23 @@ def test_prediction_agrees_with_the_phase26_golden_package() -> None:
     assert golden["per_state_counts"] == prediction["run"]["per_state_counts"]
     assert golden["run_status"] == prediction["run"]["run_status"]
     assert prediction["run"]["exit_code"] == entrypoint.EXIT_OK
+
+
+def test_an_all_unsupported_run_reports_the_same_status_as_a_run_with_no_results() -> None:
+    """WR-09 (28-REVIEW.md): `RESOLVED_OUTCOME_TOKENS` is exactly `PASS`, `FAIL`,
+    `NOT_APPLICABLE` and excludes `UNSUPPORTED`; the Phase 26 golden package's own 21
+    `UNSUPPORTED` results derive `NO_CONTROL_RESOLVED`, which is also what an empty result set
+    derives; one resolved outcome changes the status (so the derivation is not constant)."""
+    assert evaluators.RESOLVED_OUTCOME_TOKENS == ("PASS", "FAIL", "NOT_APPLICABLE")
+    assert "UNSUPPORTED" not in evaluators.RESOLVED_OUTCOME_TOKENS
+    golden = json.loads((REPO_ROOT / GOLDEN_PACKAGE_PATH).read_bytes())
+    results = golden["control_results"]
+    assert {result["outcome"] for result in results} == {"UNSUPPORTED"}
+    assert evaluators.run_status_of(results) == evaluators.NO_CONTROL_RESOLVED
+    assert golden["run_status"] == evaluators.NO_CONTROL_RESOLVED
+    assert evaluators.run_status_of([]) == evaluators.NO_CONTROL_RESOLVED
+    one_resolved = [dict(results[0], outcome="PASS"), *results[1:]]
+    assert evaluators.run_status_of(one_resolved) != evaluators.NO_CONTROL_RESOLVED
 
 
 def golden_binding_problems(golden: dict, prediction: dict) -> list[str]:

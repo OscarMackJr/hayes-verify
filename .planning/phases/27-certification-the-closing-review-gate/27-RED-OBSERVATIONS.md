@@ -4193,3 +4193,19 @@ tests/test_demo1a_certification_gate_record.py` -> `0` (no CR byte). The numstat
 `27-19 BASE` is taken and recorded in the follow-up commit below (Task 2 step 5).
 
 **Task 1 commit:** `bb04f1b21a` (test). **Task 2 commit:** recorded below, once made.
+
+### Task 2 follow-up -- numstat confirms 0 deleted
+
+**Task 2 commit (recorded here, append-only):** `c5dddbb4ff` (test).
+
+**Numstat against `27-19 BASE`** (`b8d0250ec59b85fc8382548e559424177a00e892`), taken after the
+Task 2 commit:
+
+    git diff --numstat b8d0250ec59b85fc8382548e559424177a00e892 c5dddbb4ff -- tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+
+->
+
+    765	0	tests/test_demo1a_certification_gate_record.py
+
+`0` deleted. The governance file prints no line, because it is untouched -- R27-01, G11 satisfied
+for the whole plan.

@@ -806,3 +806,33 @@ def test_the_false_pinned_demo0_diff_is_load_bearing_in_a_scratch_work_tree() ->
 
     after = real_index_path.read_bytes()
     assert after == before
+
+
+# ---------------------------------------------------------------------------------------------
+# GC4-WR-01 (27-REVIEW-GAPCLOSURE-4.md), under R27-06: the pin-dependence proof above runs on a
+# copy of the diff helper, so nothing failed if `_pinned_demo0_diff_exit` itself lost its
+# `-c core.autocrlf=<autocrlf>` pin. Addition only; no line above this banner is touched.
+# ---------------------------------------------------------------------------------------------
+
+
+def _pin_argv_problems(source: str, function_name: str) -> list[str]:
+    """Pure: the problems with `function_name`'s pin in `source`. RED stub."""
+    return []
+
+
+def test_the_real_pinned_diff_helper_keeps_its_autocrlf_pin() -> None:
+    """GC4-WR-01. The real `_pinned_demo0_diff_exit` passes `-c` immediately followed by the
+    f-string `core.autocrlf={autocrlf}` to git; a copy of its source with that pair removed, or
+    with the value hard-coded, is reported."""
+    source = Path(__file__).read_text(encoding="utf-8")
+    assert _pin_argv_problems(source, "_pinned_demo0_diff_exit") == []
+
+    pin = '            "-c",\n            f"core.autocrlf={autocrlf}",\n'
+    assert source.count(pin) >= 1, "the pin text the mutants edit was not found -- vacuous"
+    unpinned = source.replace(pin, "", 1)
+    assert _pin_argv_problems(unpinned, "_pinned_demo0_diff_exit") != []
+    hard_coded = source.replace(
+        'f"core.autocrlf={autocrlf}"', '"core.autocrlf=true"', 1
+    )
+    assert _pin_argv_problems(hard_coded, "_pinned_demo0_diff_exit") != []
+    assert _pin_argv_problems(source, "_no_such_function") != []

@@ -380,7 +380,9 @@ def test_the_pinned_clean_filter_is_load_bearing_for_the_demo0_tree() -> None:
     data = (REPO_ROOT / path).read_bytes()
 
     assert _hash_object_of_bytes(data, path=path, autocrlf="true") == pinned_blob
-    assert _hash_object_of_bytes(data, path=path, autocrlf="false") != pinned_blob
+    # 27-21, R27-06 (B), GC2-WR-03: the working-tree-bytes `false` leg above depended on the
+    # checkout's own CRLF copy; this leg is checkout-independent, derived from the v3.0 blob.
+    assert _crlf_pin_control_problems(path) == []
 
 
 def test_no_untracked_file_exists_under_the_demo0_directories() -> None:
@@ -477,7 +479,17 @@ def test_the_pinned_demo0_check_holds_under_a_fresh_index_and_is_load_bearing() 
         assert REPO_ROOT.resolve() not in scratch_path_false.parents
         index_file_false = _fresh_scratch_index(scratch_path_false)
         assert Path(index_file_false).exists()
-        assert _pinned_demo0_diff_exit(index_file=index_file_false, autocrlf="false") != 0
+        # 27-21, R27-06 (B), GC2-WR-03: the unconditional `!= 0` above depended on the checkout's
+        # own CRLF copy; the expectation below is derived from the working tree's measured state.
+        eols = _working_tree_eols(
+            _git_text(["ls-files", "--eol", "--", "generated/demo", "docs/demo"])
+        )
+        assert sorted(eols) == list(_demo0_v3_0_tracked_paths())
+        exit_false = _pinned_demo0_diff_exit(index_file=index_file_false, autocrlf="false")
+        if _false_pinned_exit_must_be_nonzero(eols):
+            assert exit_false != 0
+        else:
+            assert exit_false == 0
 
     after = real_index_path.read_bytes()
     assert after == before
@@ -529,21 +541,71 @@ def _scratch_tree_demo0_diff_exit(*, index_file: str, work_tree: Path, autocrlf:
 
 
 def _crlf_pin_control_problems(path: str) -> list[str]:
-    """27-21 RED stub (G8, GC2-WR-03): models today's behaviour, where no checkout-independent
-    control exists yet. Task 2 replaces this body with design decision 1's real check."""
-    return []
+    """27-21, GC2-WR-03, design decision 1: replaces a checkout-dependent working-tree-bytes
+    control (the old line 383) with one derived from the pinned `v3.0` blob alone, never the
+    working tree. Synthesizes CRLF bytes from the `v3.0` LF blob and requires the pin to matter --
+    `true` must reproduce the blob and `false` must not, and a one-byte change must miss the blob
+    under either setting. Calls the module-global `_hash_object_of_bytes` (never a local alias),
+    so `test_the_synthesized_crlf_control_holds_and_fails_without_the_pin` can swap it for a
+    mutant and prove the pin still matters. A git failure raises `CalledProcessError` and this
+    fails closed."""
+    problems: list[str] = []
+    blob = _git_text(["rev-parse", f"{V3_0_TAG_COMMIT}:{path}"])
+    lf_bytes = _git_bytes(["cat-file", "blob", f"{V3_0_TAG_COMMIT}:{path}"])
+    if b"\r" in lf_bytes:
+        problems.append(f"{path}: the v3.0 blob already carries CR")
+        return problems
+
+    crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+    if b"\r" not in crlf_bytes:
+        problems.append(f"vacuous: {path}")
+        return problems
+
+    if _hash_object_of_bytes(crlf_bytes, path=path, autocrlf="true") != blob:
+        problems.append(f"autocrlf=true: the pinned hash of {path} does not match the v3.0 blob")
+    if _hash_object_of_bytes(crlf_bytes, path=path, autocrlf="false") == blob:
+        problems.append(
+            f"autocrlf=false: {path} matches the v3.0 blob -- the pin is not load-bearing"
+        )
+
+    changed_bytes = b" " + crlf_bytes
+    for setting in ("true", "false"):
+        if _hash_object_of_bytes(changed_bytes, path=path, autocrlf=setting) == blob:
+            problems.append(
+                f"one-byte change under autocrlf={setting}: {path} still matches the v3.0 blob"
+            )
+    return problems
 
 
 def _working_tree_eols(listing: str) -> dict[str, str]:
-    """27-21 RED stub (G8, GC2-WR-03): models today's behaviour, where the eol listing is never
-    parsed. Task 2 replaces this body with design decision 2's real parse."""
-    return {}
+    """27-21, GC2-WR-03, design decision 2: `path -> eol token` (the `w/` prefix removed) for a
+    `git ls-files --eol` listing, never the working tree's own state directly -- the caller
+    supplies the listing. Each non-empty line is split once on the single tab that separates the
+    metadata from the path; the metadata's whitespace-separated tokens are searched for exactly
+    one starting `w/`. Raises `ValueError` on a line with no tab, on metadata carrying zero or two
+    or more `w/` tokens, or on a repeated path. Empty input gives `{}`."""
+    eols: dict[str, str] = {}
+    for line in listing.splitlines():
+        if not line:
+            continue
+        if "\t" not in line:
+            raise ValueError(f"no tab in eol listing line: {line!r}")
+        metadata, path = line.split("\t", 1)
+        w_tokens = [token for token in metadata.split() if token.startswith("w/")]
+        if len(w_tokens) != 1:
+            raise ValueError(f"metadata does not carry exactly one w/ token: {line!r}")
+        if path in eols:
+            raise ValueError(f"repeated path in eol listing: {path!r}")
+        eols[path] = w_tokens[0][len("w/") :]
+    return eols
 
 
 def _false_pinned_exit_must_be_nonzero(eols: dict[str, str]) -> bool:
-    """27-21 RED stub (G8, GC2-WR-03): models today's unconditional `!= 0` expectation (old line
-    480). Task 2 replaces this body with design decision 2's derived rule."""
-    return True
+    """27-21, GC2-WR-03, design decision 2: the orchestrator's derived rule, replacing the old
+    unconditional `!= 0` at line 480. `True` only when some tracked DEMO-0 path's working-tree eol
+    is `crlf` -- the honest limit of design decision 7: a `w/mixed` or `w/none` copy is not
+    counted, and that leg is disclosed, not widened (T-27-154)."""
+    return any(eol == "crlf" for eol in eols.values())
 
 
 def test_the_working_tree_eol_parse_fires_on_planted_listings() -> None:
@@ -556,9 +618,9 @@ def test_the_working_tree_eol_parse_fires_on_planted_listings() -> None:
         return f"i/lf w/{eol_token} attr/                 \t{path}"
 
     all_lf_listing = "\n".join(_planted_line(path, "lf") for path in v3_0_paths)
-    eols = _working_tree_eols(all_lf_listing)
-    assert eols == {path: "lf" for path in v3_0_paths}
-    assert _false_pinned_exit_must_be_nonzero(eols) is False
+    all_lf_eols = _working_tree_eols(all_lf_listing)
+    assert all_lf_eols == {path: "lf" for path in v3_0_paths}
+    assert _false_pinned_exit_must_be_nonzero(all_lf_eols) is False
 
     crlf_lines = [
         _planted_line(path, "crlf" if path == _DEMO0_CRLF_CONTROL_PATH else "lf")

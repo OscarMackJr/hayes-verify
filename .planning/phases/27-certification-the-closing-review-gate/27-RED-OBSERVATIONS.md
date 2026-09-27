@@ -4480,4 +4480,96 @@ scratch-tree diff test (design decision 3, written in full in Task 1) already pa
 `evidence/` confirmed absent after the run. Porcelain `267` (two tracked files -- the governance
 test file and this ledger -- modified beyond the `265` baseline, mid-edit before this commit).
 
-**Task 1 commit:** recorded below, after the commit is made.
+**Task 1 commit:** `bdefaaba53` (test).
+
+## 27-21 Task 2 -- checkout-independent DEMO-0 pin controls, GREEN (GC2-WR-03, R27-06)
+
+2026-09-27T01:00:00Z (UTC).
+
+**Task 1 commit (recorded here, append-only):** `bdefaaba53` (test).
+
+Baselines, taken before this task's own edits: G1 probe -> `0`; porcelain (after Task 1's commit)
+-> `265`; `evidence/` absent; `git config --local --get core.autocrlf` -> `false`.
+
+### Implementation
+
+Design decisions 1, 2 and 4 (R27-06 (B), scoped to GC2-WR-03):
+
+- `_crlf_pin_control_problems` implemented per design decision 1, replacing the RED stub.
+- `_working_tree_eols` and `_false_pinned_exit_must_be_nonzero` implemented per design decision 2,
+  replacing their RED stubs.
+- Line 383 replaced in place with two comment lines and
+  `    assert _crlf_pin_control_problems(path) == []`. Line 382 and the docstring are untouched
+  (design decision 6).
+- Line 480 replaced in place, inside the same `with` block, after the unchanged
+  `assert Path(index_file_false).exists()`, with a comment line, the `eols = _working_tree_eols(...)`
+  read, the `sorted(eols) == list(_demo0_v3_0_tracked_paths())` coverage assertion, and the
+  `if _false_pinned_exit_must_be_nonzero(eols): ... else: ...` block (design decision 2). Every
+  other leg of that test, including its docstring, is untouched.
+- One naming fix within Task 1's own new test (never a BASE line; 27-21 BASE did not contain this
+  line, so the stop rule and G11 do not apply): the local variable in
+  `test_the_working_tree_eol_parse_fires_on_planted_listings`'s first leg was renamed from `eols`
+  to `all_lf_eols`, because it collided with the acceptance criterion's grep count for
+  `_false_pinned_exit_must_be_nonzero(eols)`. Disclosed here; no other line changed by this fix.
+
+### Checks
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_phase27_governance.py` -> `All checks
+passed!`.
+
+`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('tests/test_demo1a_phase27_governance.py').read_bytes().count(b'\r'))"` -> `0`.
+
+G1 probe before the run -> `0`.
+
+Command (bound form, H1; ran in the background, redirected to `$S/27-21-green.txt`, then re-run
+after the variable rename to `$S/27-21-green2.txt`):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+Runner summary line (verbatim, both runs identical): `31 passed in 22.56s` (first run) and
+`31 passed in 23.40s` (final run, after the rename). `EXIT=0` both times. Exactly the plan's
+pre-registered figure (`31 passed`, `EXIT=0`; per file `15`, `8`, `8`). No disagreement.
+
+### Removed-line check
+
+Counter-multiset command (bound form):
+
+    ./.venv/Scripts/python.exe -c "import collections, pathlib, re, subprocess; L = pathlib.Path('.planning/phases/27-certification-the-closing-review-gate/27-RED-OBSERVATIONS.md').read_text(encoding='utf-8'); B = re.search(r'^27-21 BASE = ([0-9a-f]{40})$', L, re.M).group(1); E = L.split('BEGIN EXPECTED-REMOVED 27-21\n', 1)[1].split('\nEND EXPECTED-REMOVED 27-21', 1)[0].split('\n'); P = 'tests/test_demo1a_phase27_governance.py'; old = subprocess.run(['git', 'show', B + ':' + P], capture_output=True, text=True, check=True).stdout.split('\n'); new = pathlib.Path(P).read_text(encoding='utf-8').split('\n'); k = lambda s: bool(s.strip()) and not re.fullmatch(r'[\s)\]},]*', s); d = collections.Counter(x for x in old if k(x)) - collections.Counter(x for x in new if k(x)); print(len(list(d.elements())), d == collections.Counter(E)); raise SystemExit(0 if d == collections.Counter(E) else 1)"
+
+Output: `2 True`. Exit `0`. Exactly the two pre-registered lines (old 383 and old 480) were removed,
+and nothing else.
+
+### Confirm script (`p2721_confirm.py`, session scratchpad), executor-measured
+
+    real: []
+    (a) unpinned: ['autocrlf=true: the pinned hash of generated/demo/demo_0_external_target_criteria.json does not match the v3.0 blob']
+    (b) always true: ['autocrlf=false: generated/demo/demo_0_external_target_criteria.json matches the v3.0 blob -- the pin is not load-bearing']
+    (c) always false: ['autocrlf=true: the pinned hash of generated/demo/demo_0_external_target_criteria.json does not match the v3.0 blob']
+    (d) returns blob: ['autocrlf=false: generated/demo/demo_0_external_target_criteria.json matches the v3.0 blob -- the pin is not load-bearing', 'one-byte change under autocrlf=true: generated/demo/demo_0_external_target_criteria.json still matches the v3.0 blob', 'one-byte change under autocrlf=false: generated/demo/demo_0_external_target_criteria.json still matches the v3.0 blob']
+    real (after mutants restored): []
+    real listing predicate: True
+    planted all-w/lf predicate: False
+
+The real helper gives `[]`; each of mutants (a)-(d) gives a non-empty list; the real listing's
+predicate is `True` (the criteria file is still `w/crlf`); the planted all-`w/lf` listing's
+predicate is `False`. Matches design decision 4 exactly. No disagreement.
+
+`grep -c 'autocrlf="false") != pinned_blob' tests/test_demo1a_phase27_governance.py` -> `0`.
+`grep -c '_false_pinned_exit_must_be_nonzero(eols)' tests/test_demo1a_phase27_governance.py` ->
+`1`.
+
+`git ls-files --eol -- generated/demo docs/demo` -> byte-identical to Task 1's listing; the
+criteria file is still `i/lf w/crlf`. `git config --local --get core.autocrlf` -> `false`.
+
+### Frozen-record check
+
+    git diff --quiet 0a37c88de6ac1fa524ebabf9062729cb01b12e1f HEAD -- docs generated/demo tests/test_demo1a_certification_gate_record.py .planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md .planning/phases/27-certification-the-closing-review-gate/27-SECURITY.md; echo "EXIT=$?"
+
+-> `EXIT=0` (nothing under `docs/`, `generated/demo`, the gate-record file, either ruling or
+checkpoint record, or the security audit has moved).
+
+`evidence/` confirmed absent. Porcelain `266` (one tracked file -- the governance test file --
+modified beyond the `265` baseline, mid-edit before this commit; the ledger edit is being made in
+this same edit). No scratch file lives in the repository.
+
+**Task 2 commit:** recorded below, after the commit is made.

@@ -4627,15 +4627,103 @@ def _git_rev_parse_parent(commit: str) -> str:
 
 
 def _timeout_admission_problems(measurement: dict) -> list[str]:
-    """27-20 RED stub (GC3-WR-02, T-27-129): returns `[]` unconditionally. Task 2 replaces this
-    body only; no other line present at 27-20 BASE is touched."""
-    return []
+    """GC3-WR-02 (T-27-129), design decision 3 (27-20-PLAN.md), pure, no git, never raises:
+    supersedes, in effect, the unbounded D27-13 admission inside `_prediction_outcome_problems`
+    (not edited here -- that function still admits any count; this one is the effective cap). An
+    admission is every entry of `full_suite.failed_node_ids` that is a `str` and whose
+    `failure_classification` value is `DI-26-06-TIMEOUT`, counted independently of the prediction
+    and the flag -- a superset of `_prediction_outcome_problems`'s own `admitted`, so this fails
+    closed where that helper does not. More than `_D27_13_MAX_TIMEOUT_ADMISSIONS` admissions, one
+    outside `_D27_13_TIMEOUT_PREFIX`, or any admission recorded without the D27-13 rerun
+    (`command`, `summary_line`, `exit_line`, 27-06-PLAN.md's `timeout_rerun` shape) is a problem
+    string, never an exception."""
+    problems: list[str] = []
+    full_suite = measurement.get("full_suite")
+    if not isinstance(full_suite, dict):
+        full_suite = {}
+    classification = measurement.get("failure_classification")
+    if not isinstance(classification, dict):
+        classification = {}
+    failed_node_ids = full_suite.get("failed_node_ids")
+    if not isinstance(failed_node_ids, list):
+        problems.append(f"full_suite.failed_node_ids {failed_node_ids!r} is not a list")
+        return problems
+
+    admissions = [
+        node_id
+        for node_id in failed_node_ids
+        if isinstance(node_id, str) and classification.get(node_id) == "DI-26-06-TIMEOUT"
+    ]
+
+    if len(admissions) > _D27_13_MAX_TIMEOUT_ADMISSIONS:
+        problems.append(
+            f"DI-26-06-TIMEOUT admissions {len(admissions)} exceed the pre-registered two"
+        )
+
+    for node_id in admissions:
+        if not node_id.startswith(_D27_13_TIMEOUT_PREFIX):
+            problems.append(
+                f"DI-26-06-TIMEOUT admission {node_id!r} is outside {_D27_13_TIMEOUT_PREFIX!r}"
+            )
+
+    if admissions:
+        timeout_rerun = measurement.get("timeout_rerun")
+        if not isinstance(timeout_rerun, dict):
+            problems.append(f"timeout_rerun {timeout_rerun!r} is not recorded (D27-13)")
+        else:
+            for key in ("command", "summary_line", "exit_line"):
+                value = timeout_rerun.get(key)
+                if not isinstance(value, str) or not value.strip():
+                    problems.append(f"timeout_rerun.{key} {value!r} is not recorded")
+            command = timeout_rerun.get("command")
+            if (
+                isinstance(command, str)
+                and command.strip()
+                and "tests/test_demo0_terminal_determinism.py" not in command
+            ):
+                problems.append(f"timeout_rerun.command {command!r} does not rerun that file")
+
+    return problems
 
 
 def _head_at_task1_parent_problems(measurement: dict) -> list[str]:
-    """27-20 RED stub (GC3-WR-01): returns `[]` unconditionally. Task 2 replaces this body only;
-    no other line present at 27-20 BASE is touched."""
-    return []
+    """GC3-WR-01, design decision 4 (27-20-PLAN.md), never raises. `preconditions.prediction_commit`
+    and `preconditions.head_at_task1` are each shape-checked against `_HEX40_RE` before any git
+    call; either failure is `<field> <value!r> is not a 40-hex commit id` (both reported if both
+    fail), and any shape failure returns without calling git. Then `_git_rev_parse_parent` runs on
+    `prediction_commit`; a `subprocess.CalledProcessError` becomes `prediction_commit <value!r>:
+    parent unresolvable`. A mismatch with `head_at_task1` is `head_at_task1 <value!r> !=
+    prediction_commit^ <parent!r>`. This binds `head_at_task1` to what the `## 27-15 Task 1`
+    section says it is -- the HEAD the prediction was committed on -- which the 27-19 whole-span
+    check cannot, since that section also carries the pre-fix and re-certifying commits and two
+    blob ids as spans."""
+    problems: list[str] = []
+    preconditions = measurement.get("preconditions")
+    if not isinstance(preconditions, dict):
+        preconditions = {}
+    prediction_commit = preconditions.get("prediction_commit")
+    head_at_task1 = preconditions.get("head_at_task1")
+
+    shape_failed = False
+    if not isinstance(prediction_commit, str) or not _HEX40_RE.fullmatch(prediction_commit):
+        problems.append(f"prediction_commit {prediction_commit!r} is not a 40-hex commit id")
+        shape_failed = True
+    if not isinstance(head_at_task1, str) or not _HEX40_RE.fullmatch(head_at_task1):
+        problems.append(f"head_at_task1 {head_at_task1!r} is not a 40-hex commit id")
+        shape_failed = True
+    if shape_failed:
+        return problems
+
+    try:
+        parent = _git_rev_parse_parent(prediction_commit)
+    except subprocess.CalledProcessError:
+        problems.append(f"prediction_commit {prediction_commit!r}: parent unresolvable")
+        return problems
+
+    if head_at_task1 != parent:
+        problems.append(f"head_at_task1 {head_at_task1!r} != prediction_commit^ {parent!r}")
+
+    return problems
 
 
 def test_the_timeout_admissions_hold_on_the_committed_record() -> None:

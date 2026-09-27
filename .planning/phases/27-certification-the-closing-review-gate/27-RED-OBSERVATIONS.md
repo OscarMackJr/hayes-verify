@@ -4275,4 +4275,77 @@ from `27-REVIEW-GAPCLOSURE-3.md`, additively (27-20-PLAN.md).
     No line above the 27-20 banner has changed (numstat step 9, `0` deleted). Porcelain, `evidence/`
     and the G1 probe are unchanged from step 1-3 above.
 
-**Task 1 commit:** [recorded below, once made] (test).
+**Task 1 commit:** `78f84701a3` (test).
+
+## 27-20 Task 2 -- timeout-admission cap and head_at_task1 parent checks, GREEN
+
+2026-09-27 (UTC). Implements design decisions 3-4 (27-20-PLAN.md), replacing only the two stub
+bodies (and their stub docstrings) Task 1 added. No line present at `27-20 BASE`
+(`ac6149cc6f67005126d37b3a3f384f7eec4ee7c7`) is touched, `_prediction_outcome_problems` is not
+edited, and no import is added.
+
+1. **Lint.** `./.venv/Scripts/python.exe -m ruff check
+   tests/test_demo1a_certification_gate_record.py` -> `All checks passed!`.
+2. **G1 process probe.** `ps -W | grep -ci "\.venv"` -> `0`.
+3. **GREEN, verbatim.** `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock
+   tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+   tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py` ->
+
+       92 passed in 38.20s
+       EXIT=0
+
+   -- **exactly the plan's pre-registered figure.** Per file: gate-record `64`, governance `12`,
+   `8` and `8` for the other two, `0` failed.
+4. **Pinned print check.**
+
+       ./.venv/Scripts/python.exe -c "import sys; sys.path[:0] = ['tests', 'src']; import test_demo1a_certification_gate_record as g; m = g._measurement(); print(g._timeout_admission_problems(m), g._head_at_task1_parent_problems(m))"
+
+   -> `[] []`.
+5. **Confirm script (`p2720_confirm.py`, session scratchpad), executor-measured.** For every
+   planted-timeout leg, the new helper is non-empty exactly where the two unedited helpers stay
+   `[]` (the defect T-27-139 supersedes, confirmed still present in both unedited helpers):
+
+   | Leg | `_timeout_admission_problems` | `_prediction_outcome_problems` | `_measurement_problems` |
+   |---|---|---|---|
+   | N-G2 (k=5, `timeout_rerun=None`) | `['...exceed the pre-registered two', '...timeout_rerun None is not recorded (D27-13)']` (2) | `[]` | `[]` |
+   | k=3, full rerun | `['...exceed the pre-registered two']` (1) | `[]` | `[]` |
+   | k=5, full rerun | `['...exceed the pre-registered two']` (1) | `[]` | `[]` |
+   | k=1, `timeout_rerun=None` | `['timeout_rerun None is not recorded (D27-13)']` (1) | `[]` | `[]` |
+   | k=2, `timeout_rerun=None` | `['timeout_rerun None is not recorded (D27-13)']` (1) | `[]` | `[]` |
+   | k=1, full rerun (positive control) | `[]` | `[]` | `[]` |
+   | k=2, full rerun (positive control) | `[]` | `[]` | `[]` |
+
+   For each of the three `head_at_task1` values, `_strict_prediction_text_problems` stays `[]`
+   while the new helper reports exactly one mismatch:
+
+   | `head_at_task1` | `_head_at_task1_parent_problems` | `_strict_prediction_text_problems` |
+   |---|---|---|
+   | `f8d913d32d6a4f3cb2cf8e4c30c356adb687e9cc` (pre-fix) | 1 (`!= prediction_commit^`) | `[]` |
+   | `11fbac04aa88ff26ef69806fbf4600dddcc2a601` (re-certifying) | 1 (`!= prediction_commit^`) | `[]` |
+   | `c04c2bee21ea13ce853532ffe6af5542fbebf4fd` (blob) | 1 (`!= prediction_commit^`) | `[]` |
+
+   The committed record: `_timeout_admission_problems` `[]`, `_head_at_task1_parent_problems` `[]`.
+   Every count above matches the planner's own `<measured_ground_truth>` figures exactly. No
+   disagreement.
+6. **Frozen-record check, taken after this commit (recorded here, before the commit is made, since
+   the check reads the working tree against `27-20 BASE`, both already committed at this point
+   except this ledger edit itself):**
+
+       git diff --quiet ac6149cc6f67005126d37b3a3f384f7eec4ee7c7 HEAD -- docs tests/test_demo1a_phase27_governance.py .planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md .planning/phases/27-certification-the-closing-review-gate/27-SECURITY.md; echo "EXIT=$?"
+
+   -> `EXIT=0` (nothing under `docs/`, the governance file, either ruling/checkpoint record, or the
+   security audit has moved). Porcelain `266` (one tracked file -- the gate-record test file --
+   modified beyond the 265 baseline, mid-edit before this commit). `evidence/` absent. `grep -c
+   $'\r' tests/test_demo1a_certification_gate_record.py` -> `0` (no CR byte).
+7. **Numstat against `27-20 BASE`, taken before this commit (recorded here; the exact commit sha
+   is appended in the follow-up commit below, per Task 2 step 5 of the plan).**
+
+       git diff --numstat ac6149cc6f67005126d37b3a3f384f7eec4ee7c7 -- tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+
+   ->
+
+       382	0	tests/test_demo1a_certification_gate_record.py
+
+   `0` deleted. The governance file prints no line, because it is untouched.
+
+**Task 2 commit:** [recorded below, once made] (test).

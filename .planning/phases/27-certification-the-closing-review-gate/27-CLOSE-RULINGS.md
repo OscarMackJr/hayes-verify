@@ -105,3 +105,15 @@ ruling in 27-CHECKPOINT-DEMO1B-GATE.md.
 **Free-text notes (verbatim):** none
 
 **Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-27; not relayed through any subagent.
+
+## R27-06 -- P23-5's recipient, and a fix for GC2-WR-03
+
+**Context (orchestrator).** After the Phase 27 close (87c687b850), the orchestrator reported that P23-5 (27-CHECKPOINT-DEMO1B-GATE.md, selection "Send: recipient in Other") has no recipient recorded, because the follow-up asking for it was interrupted, and that GC2-WR-03 (27-REVIEW-GAPCLOSURE-2.md: the pinned DEMO-0 check's load-bearing control depends on one CRLF working-tree copy, so a fresh or LF-normalised checkout turns it red) was carried and flagged for the developer. The developer then typed this instruction in the main session. The gate record is not edited: it is pinned to e92a5c7ad6 by test, so the recipient is recorded here.
+
+**Ruling (verbatim):**
+
+> For  P23-5: send to me: omack@twgglobal.com   Then Design, code adm test a fix for: GC2-WR-03,
+
+**Provenance:** Typed by the developer in the main session on 2026-09-27, in reply to the orchestrator's close report; not relayed through any subagent.
+
+**Scope (orchestrator note, not part of the ruling).** (A) P23-5's recipient is recorded as `omack@twgglobal.com`, verbatim. Sending the EMS authority request register is not an agent's act (27-REVIEW-PACKET.md § P23-5); no agent sends it. (B) GC2-WR-03 is authorised for a fix, which alters controls that plan 27-18 introduced in tests/test_demo1a_phase27_governance.py; the fix is scoped to that finding.

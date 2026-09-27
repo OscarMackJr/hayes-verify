@@ -3904,3 +3904,12 @@ paths>` -> `EXIT=0`. `git diff --quiet <27-18 BASE> HEAD -- docs
 .planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md
 .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md` ->
 `EXIT=0`. Porcelain `265` after the commit. `evidence/` absent. No CR byte in either edited file.
+
+**Task 2 commit:** `d0976aa056` (test). Numstat, taken after that commit
+(`git diff --numstat 3add4494b76ca3c62e5b2b083493bbffda08431f d0976aa056 -- tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py`):
+
+    640	0	tests/test_demo1a_certification_gate_record.py
+    92	0	tests/test_demo1a_phase27_governance.py
+
+`0` deleted on both, against `27-18 BASE` (`3add4494b76ca3c62e5b2b083493bbffda08431f`) -- R27-01,
+G11 satisfied for the whole plan.

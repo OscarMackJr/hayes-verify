@@ -360,6 +360,25 @@ def _gate_packet_fidelity_problems(packet_text: str) -> list[str]:
         ]
         if _option_lines(body) != expected_lines:
             problems.append(f"{item_id}: option lines missing, altered or out of order")
+        problems.extend(_whole_line_problems(item_id, body, header_line, question_line))
+    return problems
+
+
+def _whole_line_problems(
+    item_id: str, body: str, header_line: str, question_line: str
+) -> list[str]:
+    """WR-08 (28-REVIEW.md), pure: the header and question lines must each appear exactly once as
+    a whole line, no other `**Header:**` or `**Question:**` line may appear, and every header
+    presented is at most twelve characters -- the substring checks above accept appended text."""
+    lines = body.replace("\r\n", "\n").split("\n")
+    problems: list[str] = []
+    for prefix, expected in (("**Header:**", header_line), ("**Question:**", question_line)):
+        presented = [line for line in lines if line.startswith(prefix)]
+        if presented != [expected]:
+            problems.append(f"{item_id}: {prefix} line is not exactly the pinned line")
+    for line in lines:
+        if line.startswith("**Header:** ") and len(line.removeprefix("**Header:** ")) > 12:
+            problems.append(f"{item_id}: presented header is longer than twelve characters")
     return problems
 
 
@@ -621,6 +640,44 @@ def test_checkpoint_packet_fidelity_check_fires_on_a_dropped_or_altered_row() ->
     reordered = honest.replace(f"{line_a}\n{line_b}", f"{line_b}\n{line_a}", 1)
     assert reordered != honest
     assert _gate_packet_fidelity_problems(reordered) != []
+
+
+def test_checkpoint_every_packet_header_is_at_most_twelve_characters() -> None:
+    """WR-08: the header actually presented in the packet, not only the `ITEM_HEADERS`
+    constant, is at most twelve characters and is exactly the pinned header."""
+    sections = _question_item_sections(_read_packet())
+    assert set(sections) == set(ITEM_IDS)
+    for item_id, body in sections.items():
+        presented = [
+            line.removeprefix("**Header:** ")
+            for line in body.split("\n")
+            if line.startswith("**Header:** ")
+        ]
+        assert presented == [ITEM_HEADERS[item_id]], (item_id, presented)
+        assert all(len(header) <= 12 for header in presented), item_id
+
+
+def test_checkpoint_packet_fidelity_check_fires_on_appended_header_or_question_text() -> None:
+    """WR-08 negative controls, in memory: text appended to a header line, or to a question
+    line, is reported; a second header line is reported."""
+    honest = _synthetic_gate_packet()
+    header_line = f"**Header:** {ITEM_HEADERS['TRANSPORT']}"
+    question_line = f"**Question:** {QUESTIONS['TRANSPORT']}"
+
+    long_header = honest.replace(header_line, f"{header_line} and live run", 1)
+    assert long_header != honest
+    problems = _gate_packet_fidelity_problems(long_header)
+    assert any("**Header:** line is not exactly" in problem for problem in problems), problems
+    assert any("longer than twelve" in problem for problem in problems), problems
+
+    appended_question = honest.replace(question_line, f"{question_line} Proceeding is wise.", 1)
+    assert appended_question != honest
+    problems = _gate_packet_fidelity_problems(appended_question)
+    assert any("**Question:** line is not exactly" in problem for problem in problems), problems
+
+    second_header = honest.replace(header_line, f"{header_line}\n\n**Header:** Other", 1)
+    problems = _gate_packet_fidelity_problems(second_header)
+    assert any("**Header:** line is not exactly" in problem for problem in problems), problems
 
 
 def test_checkpoint_packet_states_exit_code_only_beside_run_status() -> None:

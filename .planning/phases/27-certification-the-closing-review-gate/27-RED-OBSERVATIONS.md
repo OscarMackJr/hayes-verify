@@ -4348,4 +4348,20 @@ edited, and no import is added.
 
    `0` deleted. The governance file prints no line, because it is untouched.
 
-**Task 2 commit:** [recorded below, once made] (test).
+**Task 2 commit:** `cce50ed201` (test).
+
+### Task 2 follow-up -- numstat confirms 0 deleted
+
+**Task 2 commit (recorded here, append-only):** `cce50ed201` (test).
+
+**Numstat against `27-20 BASE`** (`ac6149cc6f67005126d37b3a3f384f7eec4ee7c7`), taken after the
+Task 2 commit:
+
+    git diff --numstat ac6149cc6f67005126d37b3a3f384f7eec4ee7c7 cce50ed201ab64a1f64f60bc037a1d5d1e95761f -- tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+
+->
+
+    382	0	tests/test_demo1a_certification_gate_record.py
+
+`0` deleted. The governance file prints no line, because it is untouched -- R27-01, G11 satisfied
+for the whole plan.

@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v4.1
 milestone_name: DEMO-1B — One-Run Acceptance
 status: planning
-stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; NEXT: Phase 28 W1 Diagnosis & Blocking Ruling -- /gsd-discuss-phase 28 or /gsd-plan-phase 28. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
+stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; Phase 28 context gathered 2026-09-27 (28-CONTEXT.md, D28-01..14, developer selections at the orchestrator's own AskUserQuestion, 3f9c7aa334; D28-14 runs 28 unattended to its blocking gate); NEXT: /gsd-plan-phase 28. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
 last_updated: "2026-09-27T00:00:00.000Z"
 last_activity: 2026-09-27
-last_activity_desc: Milestone v4.1 (DEMO-1B) roadmap approved; phases 28-32; Phase 28 not started
+last_activity_desc: Phase 28 context gathered (28-CONTEXT.md); ready to plan
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 5
@@ -52,10 +52,11 @@ which the developer starts. Rulings: `27-CHECKPOINT-DEMO1B-GATE.md` and
 
 ## Current Position
 
-Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — not started
+Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — context gathered
 Plan: —
 Status: Ready to plan
-Last activity: 2026-09-27 — v4.1 requirements (20) and roadmap (phases 28-32) approved
+Last activity: 2026-09-27 — Phase 28 context gathered: `.planning/phases/28-w1-diagnosis-blocking-ruling/28-CONTEXT.md`
+(D28-01..14; resume file)
 
 *Prior position (v4.0), retained as written:*
 

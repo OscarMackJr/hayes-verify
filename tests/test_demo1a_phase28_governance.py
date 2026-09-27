@@ -1558,6 +1558,48 @@ def test_prediction_agrees_with_the_phase26_golden_package() -> None:
     assert prediction["run"]["exit_code"] == entrypoint.EXIT_OK
 
 
+def golden_binding_problems(golden: dict, prediction: dict) -> list[str]:
+    """WR-04, pure: every way `golden` was produced under a configuration other than the one
+    `prediction` binds -- another EMS pin, another approved profile, another control set."""
+    problems: list[str] = []
+    binding = golden.get("authority_binding", {})
+    if binding.get("ems_commit") != prediction["ems_pin"]:
+        problems.append("golden EMS pin differs from the prediction's")
+    if (
+        binding.get("supported_control_profile_sha256")
+        != prediction["approved_profile"]["document_sha256"]
+    ):
+        problems.append("golden profile digest differs from the prediction's")
+    golden_ids = {control["control_id"] for control in golden.get("control_results", [])}
+    if golden_ids != {control["control_id"] for control in prediction["controls"]}:
+        problems.append("golden control set differs from the prediction's")
+    return problems
+
+
+def test_the_phase26_golden_package_binds_the_predictions_pin_and_profile() -> None:
+    """WR-04: the golden package the prediction is corroborated against was produced at the same
+    EMS pin, under the same approved-profile digest, over the same control set. The golden
+    package carries no exit code; `exit_code` is compared only with `EXIT_OK` above."""
+    prediction = _prediction()
+    golden = json.loads((REPO_ROOT / GOLDEN_PACKAGE_PATH).read_bytes())
+    assert golden_binding_problems(golden, prediction) == []
+    assert "exit_code" not in golden
+
+
+def test_the_golden_binding_check_fires_on_another_pin_profile_or_control_set() -> None:
+    """WR-04 negative control, in memory: each altered binding is reported."""
+    prediction = _prediction()
+    golden = json.loads((REPO_ROOT / GOLDEN_PACKAGE_PATH).read_bytes())
+    other_pin = json.loads(json.dumps(golden))
+    other_pin["authority_binding"]["ems_commit"] = "0" * 40
+    other_profile = json.loads(json.dumps(golden))
+    other_profile["authority_binding"]["supported_control_profile_sha256"] = "0" * 64
+    fewer_controls = json.loads(json.dumps(golden))
+    fewer_controls["control_results"] = fewer_controls["control_results"][1:]
+    for variant in (other_pin, other_profile, fewer_controls):
+        assert len(golden_binding_problems(variant, prediction)) == 1
+
+
 # ---------------------------------------------------------------------------------------------
 # D28-09: the commit-order walker
 # ---------------------------------------------------------------------------------------------

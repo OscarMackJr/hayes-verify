@@ -34,6 +34,7 @@ from __future__ import annotations
 import ast
 import functools
 import hashlib
+import inspect
 import json
 import re
 from pathlib import Path
@@ -43,6 +44,7 @@ import pytest
 import test_demo1a_readonly_proof as readonly_proof
 from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway, _init_throwaway
 from test_demo1a_readonly_proof import _throwaway_git
+from test_demo1a_w1_diagnosis import _return_names
 
 from hayes_verify import demo1a_applicability_resolution as r
 from hayes_verify import demo1a_checkpoint_ancestry as checkpoint_ancestry
@@ -272,7 +274,7 @@ ALLOWED_HAYES_ATTRIBUTES: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "hayes_verify.demo1a_profile_approval_gate": frozenset(
-        {"load_approved_profile", "outcome_when_authority_absent"}
+        {"APPROVED_PROFILE_PATH", "load_approved_profile", "outcome_when_authority_absent"}
     ),
     "hayes_verify.demo1a_profile_conditions": frozenset(
         {"ems_authority_request_rows", "load_json_strictly"}
@@ -314,6 +316,7 @@ PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "test_demo1a_phase28_governance": frozenset({"exit_code_paragraph_problems"}),
+    "test_demo1a_w1_diagnosis": frozenset({"_return_names"}),
 }
 
 # A test module imported whole: the only attributes a scanned file may read from it. Never called
@@ -1488,6 +1491,53 @@ def test_prediction_agrees_with_the_resolver_at_the_pin() -> None:
         assert record["applicability"] == control["predicted_applicability"], control_id
         outcome = gate.outcome_when_authority_absent(profile_by_id[control_id], record["code"])
         assert outcome == control["predicted_outcome"], control_id
+
+
+# WR-03: the ruled DEMO-1B target (CLAUDE.md Section Scope amendment, verbatim) and the file the
+# predicted refusing check names.
+RULED_TARGET_REPOSITORY: Final[str] = "https://github.com/oscarmackjr-twg/RiskMVP"
+RULED_TARGET_COMMIT: Final[str] = "42aa362c76980a934fbaa470e603b48c7ef4b0b7"
+RESOLUTION_SOURCE_PATH: Final[str] = "src/hayes_verify/demo1a_applicability_resolution.py"
+
+
+def test_prediction_refusal_position_check_profile_path_and_target_are_pinned() -> None:
+    """WR-03, D28-07: each control's `predicted_refusal_position` indexes (1-based) the AST return
+    walk of `_entry_refusal` at its `predicted_refusal_code`, which occurs there exactly once;
+    `predicted_refusing_check` names that function in that file; the prediction's profile path is
+    the approval gate's `APPROVED_PROFILE_PATH`; and its target is the ruled URL and SHA, which
+    CLAUDE.md's scope amendment carries verbatim."""
+    prediction = _prediction()
+    walk = _return_names(r._entry_refusal)
+    source_file = Path(inspect.getsourcefile(r._entry_refusal) or "").resolve()
+    assert source_file == (REPO_ROOT / RESOLUTION_SOURCE_PATH).resolve()
+    for control in prediction["controls"]:
+        control_id = control["control_id"]
+        code = control["predicted_refusal_code"]
+        position = control["predicted_refusal_position"]
+        assert type(position) is int and 1 <= position <= len(walk), control_id
+        assert walk[position - 1] == code, control_id
+        assert walk.count(code) == 1, control_id
+        check_path, _, check_name = control["predicted_refusing_check"].partition(":")
+        assert check_path == RESOLUTION_SOURCE_PATH, control_id
+        assert check_name == r._entry_refusal.__name__, control_id
+
+    assert prediction["approved_profile"]["path"] == gate.APPROVED_PROFILE_PATH
+    assert prediction["target"] == {
+        "commit": RULED_TARGET_COMMIT,
+        "repository": RULED_TARGET_REPOSITORY,
+    }
+    claude_text = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    amendment = claude_text[claude_text.index("## Scope amendment") :]
+    assert f"`{RULED_TARGET_REPOSITORY}`" in amendment
+    assert f"`{RULED_TARGET_COMMIT}`" in amendment
+
+
+def test_prediction_position_check_fires_on_a_wrong_position() -> None:
+    """WR-03 negative control: position 5 names a different code from the predicted one, and the
+    duplicated rule-shape code could never be pinned by position alone."""
+    walk = _return_names(r._entry_refusal)
+    assert walk[5 - 1] != r.EMS_NOT_APPLICABLE_RULE_ABSENT
+    assert walk.count("EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED") == 2
 
 
 def test_prediction_agrees_with_the_phase26_golden_package() -> None:

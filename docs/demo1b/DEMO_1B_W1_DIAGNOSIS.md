@@ -1,0 +1,165 @@
+# DEMO-1B W1 diagnosis
+
+**Measured:** 2026-09-27
+
+This is the fixture-only diagnosis (DIAG-01, DIAG-02) of the applicability refusal chain a run
+against `https://github.com/oscarmackjr-twg/RiskMVP` at
+`42aa362c76980a934fbaa470e603b48c7ef4b0b7` would take, measured offline at EMS pin
+`62a8955dc28d9458cd1167fad314926e057c31fc` with `target_classification=None` because the ruled
+target contract cannot carry classification (D22-07, D23-20); the entry point is not run (D28-01).
+
+## Chain-position numbering
+
+"Position N" is the Nth of the nine sequential checks of `_entry_refusal` in
+`src/hayes_verify/demo1a_applicability_resolution.py`, counted only after the source admission in
+`resolve_control_applicability`, `_document_refusal`, and the entry-presence check in
+`applicability_refusal` have all already passed — `_entry_refusal` is only ever reached for an
+entry already in hand.
+
+| Position | Predicate | Code on failure |
+|---|---|---|
+| 1 | `_control_entry_well_formed` | `EMS_CONTROL_ENTRY_MALFORMED` |
+| 2 | `_control_id_shared` | `EMS_CONTROL_ENTRY_AMBIGUOUS` |
+| 3 | `_control_default_applicability_recognised` | `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED` |
+| 4 | `_not_applicable_rule_present` | `EMS_NOT_APPLICABLE_RULE_ABSENT` |
+| 5 | `_recognised_rule_when` returns `None` | `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED` |
+| 6 | `_rule_fields_declared` | `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED` (same code, second sub-check) |
+| 7 | `_not_applicable_authority_present` | `EMS_NOT_APPLICABLE_AUTHORITY_ABSENT` |
+| 8 | `_not_applicable_authority_recognised` | `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` |
+| 9 | per-field loop (`target_classification` is consulted here, first time) | `TARGET_CLASSIFICATION_UNKNOWN` |
+| (else) | — | returns `None` (resolved; caller distinguishes `RESOLVED_NOT_APPLICABLE`/`RESOLVED_APPLICABLE`) |
+
+Every position claim in this record cites
+`tests/test_demo1a_w1_diagnosis.py::test_reach_position_numbering_indexes_the_entry_refusal_walk`,
+which asserts the AST return order of `_entry_refusal`, `applicability_refusal` and
+`_document_refusal` against this exact table.
+
+## The refusal chain, per control
+
+For every one of the 21 approved-profile controls, the chain a live run would take is:
+`demo1a_applicability_resolution.py:resolve_control_applicability` (source admitted at the pin) ->
+`:_document_refusal` (`None` — the document half of the precedence walk raises no refusal) ->
+`:applicability_refusal` (entry present) -> `:_entry_refusal` positions 1-3 pass -> position 4
+refuses `EMS_NOT_APPLICABLE_RULE_ABSENT` (applicability `APPLICABILITY_UNRESOLVED`) ->
+`demo1a_profile_approval_gate.py:outcome_when_authority_absent` -> `UNSUPPORTED`.
+
+| Control ID | Refusing check | Code | Position | Fallback outcome |
+|---|---|---|---|---|
+| EMS-CTRL-009 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-010 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-011 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-012 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-013 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-014 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-015 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-017 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-018 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-019 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-020 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-021 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-022 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-030 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-033 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-039 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-042 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-052 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-062 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-075 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+| EMS-CTRL-079 | `_entry_refusal` | `EMS_NOT_APPLICABLE_RULE_ABSENT` | 4 | UNSUPPORTED |
+
+Cited:
+`tests/test_demo1a_w1_diagnosis.py::test_reach_every_profiled_control_refuses_rule_absent_and_falls_back_to_unsupported`,
+`tests/test_demo1a_w1_diagnosis.py::test_reach_every_step_of_the_chain_for_each_control` and
+`tests/test_demo1a_w1_diagnosis.py::test_reach_the_diagnosed_control_set_is_the_approved_profile`.
+
+No divergence from 28-RESEARCH.md's own position-4 measurement was found: every one of the 21
+controls refuses with the identical code `EMS_NOT_APPLICABLE_RULE_ABSENT` at position 4, exactly as
+28-RESEARCH.md § Measured 21-Control Table and 28-01-SUMMARY.md both record.
+
+## Counterfactual legs
+
+**Leg 1:** with all eight classification facts (`production`, `internet_exposed`,
+`contains_customer_data`, `ai_enabled`, `owner`, `tier`, `service_criticality`,
+`data_classification`) supplied as known, every one of the 21 controls still refuses at position 4
+(`EMS_NOT_APPLICABLE_RULE_ABSENT`) — Path C alone moves nothing. Cited:
+`tests/test_demo1a_w1_diagnosis.py::test_legs_one_all_eight_facts_known_still_refuses_at_position_four`.
+
+**Leg 2:** an in-memory rule of shape `HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1`, injected only
+into a `copy.deepcopy` of the admitted document's EMS-CTRL-009 entry, moves that control past
+position 4 once a matching classification fact is supplied. This rule is a Hayes hypothetical, never EMS data. It is never written back to the admitted document, and no entry at the confirmed
+pin carries a non-null `not_applicable_rule`. Cited:
+`tests/test_demo1a_w1_diagnosis.py::test_legs_two_an_in_memory_hayes_hypothetical_rule_moves_past_position_four`,
+`tests/test_demo1a_w1_diagnosis.py::test_legs_two_rule_is_a_hayes_hypothetical_absent_from_the_pin`
+and `tests/test_demo1a_w1_diagnosis.py::test_legs_leave_the_admitted_document_unmutated`.
+
+## Candidate paths
+
+| Path | What it requires | Classification | Measured status | Register row |
+|---|---|---|---|---|
+| A | EMS publishes a real `not_applicable_rule` + `not_applicable_authority` for one or more of the 21 profiled controls, in the recognised shape | EMS governance | Leg 2 proves reachability once published; today it exists only as a Hayes-declared hypothetical (D22-08), never real EMS data | `EMSREQ-APPLIC-RULES` |
+| B | EMS republishes `default_applicability_result` as something other than the schema-pinned const | EMS governance | Refused at position 3, `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED`, under EMS's own `not_applicable_semantics.requires_explicit_controlled_rule`; non-viable and not requested of EMS. Cited: `tests/test_demo1a_w1_diagnosis.py::test_path_b_a_republished_default_refuses_at_position_three` | none — not requested of EMS |
+| C | Hayes amends `demo1a_target_contract.schema.json` to carry the eight classification fields | Hayes code | Classified here, never built here; Leg 1 proves supplying all eight facts moves nothing while position 4 still refuses | none |
+| D | Do nothing; run as built | Already selected (D22-07) | 21/21 UNSUPPORTED, measured above | n/a |
+
+This corrects the Path B row of `.planning/research/v4.1/ARCHITECTURE.md` Part 1, which presents B
+as a viable deeper version of A; that file is not edited.
+
+## EMS authority request register
+
+Phase 28 files no new or changed request. Every one of the 21 profiled controls already has an
+`EMSREQ-APPLIC-RULES` row in `docs/demo1a/DEMO_1A_EMS_AUTHORITY_REQUESTS.md` (176 total register
+rows, 80 under `EMSREQ-APPLIC-RULES`, the 21 profiled controls a proper subset), and Path B is not
+requested. Cited:
+`tests/test_demo1a_profile_records.py::test_every_profiled_control_has_an_applic_rules_request_row`
+and `tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_its_regeneration`.
+
+## Run-level reading
+
+A fully-sealed run against the 21 approved controls reports `per_state_counts` UNSUPPORTED 21,
+every other state (AUTHORITY_GAP, FAIL, HUMAN_REVIEW_REQUIRED, NOT_APPLICABLE, PASS) 0, together
+with `run_status: NO_CONTROL_RESOLVED` and `exit_code: 0` — all at once, never one without the
+other. This is because `demo1a_control_evaluators.RESOLVED_OUTCOME_TOKENS` is
+`("PASS", "FAIL", "NOT_APPLICABLE")` and excludes `UNSUPPORTED`, so a run where every control
+resolves cleanly to `UNSUPPORTED` reports the same `run_status` token as a run refused outright
+before evaluation ever started. A green pipeline is not acceptance. Cited:
+`tests/test_demo1a_run_entrypoint.py::test_a_fixture_run_seals_a_schema_valid_package`.
+
+## Nothing writes to the EMS repository
+
+No Phase 28 test or source file, and the profile-records register-coverage test, ever reaches a
+write-capable call or a write-capable import that could reach the EMS root. Cited:
+`tests/test_demo1a_phase28_governance.py::test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call`
+and
+`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape`.
+
+## Pre-registered prediction and commit order
+
+`docs/demo1b/DEMO_1B_W1_PREDICTION.json`, sha256
+`33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704`, was committed alone at
+`bb3c009e3a385d1e6a369ffb99964934f5a84704` (28-02-SUMMARY.md), before any transport/live code
+exists. `TRANSPORT_LIVE_PATH_PATTERNS` (`tests/test_demo1a_phase28_governance.py`) pins the eleven
+regular expressions a transport/live module or artifact path must match. Phases 29-30 must name
+their transport/live modules, recorded responses and widened schemas to match it, or widen it in a
+reviewed change. Cited:
+`tests/test_demo1a_phase28_governance.py::test_prediction_digest_is_the_pre_registered_value`,
+`tests/test_demo1a_phase28_governance.py::test_prediction_commit_adds_exactly_the_two_prediction_files`
+and
+`tests/test_demo1a_phase28_governance.py::test_commit_order_no_transport_path_commit_precedes_the_prediction`.
+
+## Local EMS HEAD note (D28-03)
+
+**Measured:** 2026-09-27
+
+```
+{'ems_head': '62a8955dc28d9458cd1167fad314926e057c31fc', 'confirmed_pin': '62a8955dc28d9458cd1167fad314926e057c31fc', 'head_differs_from_pin': False, 'non_null_rule_control_ids': []}
+```
+
+Local `../ems` HEAD equals the confirmed pin, and no profiled control carries a non-null
+`not_applicable_rule` at that HEAD. This is an observation, not a test assertion: HEAD moves, and
+every test asserts only at the pin.
+
+## Not answered here
+
+Whether declaring a per-control pass criterion is within Hayes's own authority is put to the
+developer at this phase's checkpoint (DIAG-04); what counts as "started" for the single-use
+authorization is a question Phase 31 asks. This record answers neither.

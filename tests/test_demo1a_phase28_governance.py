@@ -619,3 +619,163 @@ def test_commit_order_a_head_not_descending_from_the_prediction_raises(tmp_path:
             prediction_commit=commits["prediction"],
             head_commit=sibling,
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# D28-01, D28-02, D28-03, D28-04, D28-05: diagnosis-record honesty tests (T-28-25/26/27)
+# ---------------------------------------------------------------------------------------------
+
+DIAGNOSIS_RECORD_PATH: Final[str] = "docs/demo1b/DEMO_1B_W1_DIAGNOSIS.md"
+
+_CITATION_RE: Final[re.Pattern[str]] = re.compile(r"tests/[A-Za-z0-9_]+[.]py::[A-Za-z0-9_]+")
+
+# The seventeen citations Task 1 of 28-04-PLAN.md requires, as full `tests/<file>.py::<name>`
+# strings. Extra citations in the record are allowed and must still exist; these are the floor.
+DIAGNOSIS_RECORD_REQUIRED_CITATIONS: Final[tuple[str, ...]] = (
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_reach_position_numbering_indexes_the_entry_refusal_walk"
+    ),
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_reach_every_profiled_control_refuses_rule_absent_and_falls_back_to_unsupported"
+    ),
+    "tests/test_demo1a_w1_diagnosis.py::test_reach_every_step_of_the_chain_for_each_control",
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_reach_the_diagnosed_control_set_is_the_approved_profile"
+    ),
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_legs_one_all_eight_facts_known_still_refuses_at_position_four"
+    ),
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_legs_two_an_in_memory_hayes_hypothetical_rule_moves_past_position_four"
+    ),
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_legs_two_rule_is_a_hayes_hypothetical_absent_from_the_pin"
+    ),
+    "tests/test_demo1a_w1_diagnosis.py::test_legs_leave_the_admitted_document_unmutated",
+    (
+        "tests/test_demo1a_w1_diagnosis.py::"
+        "test_path_b_a_republished_default_refuses_at_position_three"
+    ),
+    (
+        "tests/test_demo1a_profile_records.py::"
+        "test_every_profiled_control_has_an_applic_rules_request_row"
+    ),
+    "tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_its_regeneration",
+    "tests/test_demo1a_run_entrypoint.py::test_a_fixture_run_seals_a_schema_valid_package",
+    (
+        "tests/test_demo1a_phase28_governance.py::"
+        "test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call"
+    ),
+    "tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape",
+    "tests/test_demo1a_phase28_governance.py::test_prediction_digest_is_the_pre_registered_value",
+    (
+        "tests/test_demo1a_phase28_governance.py::"
+        "test_prediction_commit_adds_exactly_the_two_prediction_files"
+    ),
+    (
+        "tests/test_demo1a_phase28_governance.py::"
+        "test_commit_order_no_transport_path_commit_precedes_the_prediction"
+    ),
+)
+
+# The thirteen strings Task 1 of 28-04-PLAN.md's own verify `need` list requires.
+DIAGNOSIS_RECORD_REQUIRED_STATEMENTS: Final[tuple[str, ...]] = (
+    "## Chain-position numbering",
+    "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+    "requires_explicit_controlled_rule",
+    "This rule is a Hayes hypothetical, never EMS data.",
+    "no new or changed request",
+    "not requested of EMS",
+    "NO_CONTROL_RESOLVED",
+    "A green pipeline is not acceptance.",
+    "This is an observation, not a test assertion",
+    "EMSREQ-APPLIC-RULES",
+    "TRANSPORT_LIVE_PATH_PATTERNS",
+    "33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704",
+)
+
+
+def citation_problems(text: str) -> list[str]:
+    """For each `tests/<file>.py::<name>` citation in `text`, report a problem string unless the
+    named file exists under `REPO_ROOT` and its `ast.parse` carries a top-level `FunctionDef` of
+    that name."""
+    problems: list[str] = []
+    for citation in sorted(set(_CITATION_RE.findall(text))):
+        rel_path, _, function_name = citation.partition("::")
+        path = REPO_ROOT / rel_path
+        if not path.is_file():
+            problems.append(f"{citation}: file does not exist")
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        names = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+        if function_name not in names:
+            problems.append(f"{citation}: no top-level function {function_name!r} in {rel_path}")
+    return problems
+
+
+def exit_code_paragraph_problems(text: str) -> list[str]:
+    """Each blank-line-separated paragraph (LF-normalised) mentioning `exit_code`/`exit code`
+    (case-insensitive) without also carrying `NO_CONTROL_RESOLVED`, reported verbatim."""
+    normalised = text.replace("\r\n", "\n").replace("\r", "\n")
+    paragraphs = re.split(r"\n\s*\n", normalised)
+    problems: list[str] = []
+    for paragraph in paragraphs:
+        if re.search(r"(?i)exit[ _]code", paragraph) and "NO_CONTROL_RESOLVED" not in paragraph:
+            problems.append(paragraph)
+    return problems
+
+
+def _diagnosis_record_text() -> str:
+    return (REPO_ROOT / DIAGNOSIS_RECORD_PATH).read_text(encoding="utf-8")
+
+
+def test_diagnosis_record_cites_only_tests_that_exist() -> None:
+    text = _diagnosis_record_text()
+    citations = set(_CITATION_RE.findall(text))
+    assert len(citations) >= 17
+    assert citation_problems(text) == []
+
+
+def test_diagnosis_record_cites_every_required_test() -> None:
+    text = _diagnosis_record_text()
+    for citation in DIAGNOSIS_RECORD_REQUIRED_CITATIONS:
+        assert citation in text, citation
+
+
+def test_diagnosis_record_citation_check_fires_on_a_missing_test() -> None:
+    synthetic = "See tests/test_demo1a_w1_diagnosis.py::test_does_not_exist for proof."
+    problems = citation_problems(synthetic)
+    assert len(problems) == 1
+    assert "test_does_not_exist" in problems[0]
+
+
+def test_diagnosis_record_carries_every_required_statement() -> None:
+    text = _diagnosis_record_text()
+    for statement in DIAGNOSIS_RECORD_REQUIRED_STATEMENTS:
+        assert statement in text, statement
+    profile = gate.load_approved_profile(
+        repository_root=REPO_ROOT,
+        reachable_from=reader.resolve_head_commit(repository_root=REPO_ROOT),
+    )
+    for control in profile["controls"]:
+        assert control["control_id"] in text, control["control_id"]
+
+
+def test_exit_code_is_never_stated_without_run_status() -> None:
+    assert exit_code_paragraph_problems(_diagnosis_record_text()) == []
+    prediction_prose = (REPO_ROOT / PREDICTION_PROSE_PATH).read_text(encoding="utf-8")
+    assert exit_code_paragraph_problems(prediction_prose) == []
+
+
+def test_exit_code_rule_fires_on_a_bare_exit_code_paragraph() -> None:
+    bad = "The run exits with exit code 0."
+    assert exit_code_paragraph_problems(bad) == [bad]
+    good = "exit_code 0 with run_status NO_CONTROL_RESOLVED."
+    assert exit_code_paragraph_problems(good) == []

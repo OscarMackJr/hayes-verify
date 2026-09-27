@@ -109,3 +109,40 @@ items exactly the two then-committed Phase 28 test files. After it, `25 passed i
 `demo1a_`-prefixed file "needs no declaration there at all". That holds for the ancestry predicate,
 but not for T-23-52's completeness check. Future phases that add a `tests/test_demo1a_*.py` file
 will meet the same check.
+
+## DI-28-SUITE-01: the `origin/main` reflog is empty; 4 full-suite failures follow from it
+
+**Found by:** the orchestrator's phase-gate full-suite run on 2026-09-27, `6 failed, 4123 passed,
+1 skipped in 5038.59s (1:23:58)`. The log is in the session scratchpad.
+
+**Accepted residuals (not new):** DI-26-01
+(`test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`)
+and DI-26-02
+(`test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`),
+both `V3_0_ACCEPTED_RESIDUAL`, the same as in Phase 27's certifying run.
+
+**New failures (4):**
+- `tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch` (`assert None is not None` on `newest_reflog_entry`)
+- `tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim` (`all_layers_hold` is False)
+- `tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record` (the reflog line has no identity segment)
+- `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build`. The committed
+  `docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json` has the `REF` layer `"holds": true`, and the
+  fresh build computes `false`; the first differing byte is at index 4381, `t` versus `f`.
+
+**Measured:**
+- `.git/logs/refs/remotes/origin/main` is 0 bytes, with mtime `2026-09-27 13:40:06.88 -0400`.
+- Every file and directory under `.git/logs/refs/remotes/origin/` shares that same second.
+- `git rev-parse origin/main` is still `ee9aa255451591e1e64c611b2ffbcb6e60e43ede`, and the ref-value
+  assertion passed, so no fetch moved the ref.
+- 13:40:06 is the commit time of `3e39b43f9e` ("docs(28): research phase and add validation
+  strategy", made in the plan-phase session). That is before any Phase 28 execution commit; the
+  first is `29f47a91e6` at 15:00:35.
+- Phase 28 changed no `src/` file and wrote nothing under `.git`.
+
+**Orchestrator inference, not ruled:** git's automatic housekeeping (auto-gc / reflog expiry) ran
+during that commit and emptied the remote-tracking reflogs. The pinned fetch entry dates from
+2026-08-27, 31 days earlier.
+
+**Not fixed.** The test's docstring says the response to a red is a dated supersession record,
+never an edit to `PINNED_ORIGIN_MAIN_NEWEST_REFLOG`. A reflog entry cannot be recreated without
+fabricating it. What to do is the developer's decision.

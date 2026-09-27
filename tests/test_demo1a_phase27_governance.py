@@ -816,8 +816,52 @@ def test_the_false_pinned_demo0_diff_is_load_bearing_in_a_scratch_work_tree() ->
 
 
 def _pin_argv_problems(source: str, function_name: str) -> list[str]:
-    """Pure: the problems with `function_name`'s pin in `source`. RED stub."""
-    return []
+    """Pure: the problems with `function_name`'s pin in `source`. The function must exist exactly
+    once, and every `subprocess.run` argv list literal in it must carry the constant `"-c"`
+    immediately followed by an f-string whose text starts `core.autocrlf=` and whose only
+    interpolation is the name `autocrlf` -- never a hard-coded value. Never raises on a parse."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as error:
+        return [f"source does not parse: {error}"]
+    matches = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == function_name
+    ]
+    if len(matches) != 1:
+        return [f"{function_name}: defined {len(matches)} times, expected exactly 1"]
+    argv_lists = [
+        call.args[0]
+        for call in ast.walk(matches[0])
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and call.func.attr == "run"
+        and call.args
+        and isinstance(call.args[0], ast.List)
+    ]
+    if not argv_lists:
+        return [f"{function_name}: no subprocess.run argv list literal found"]
+    problems: list[str] = []
+    for argv in argv_lists:
+        pinned = False
+        for first, second in zip(argv.elts, argv.elts[1:], strict=False):
+            if not (isinstance(first, ast.Constant) and first.value == "-c"):
+                continue
+            if not isinstance(second, ast.JoinedStr) or len(second.values) != 2:
+                continue
+            text, value = second.values
+            if (
+                isinstance(text, ast.Constant)
+                and text.value == "core.autocrlf="
+                and isinstance(value, ast.FormattedValue)
+                and isinstance(value.value, ast.Name)
+                and value.value.id == "autocrlf"
+            ):
+                pinned = True
+        if not pinned:
+            problems.append(f"{function_name}: argv lacks '-c' f'core.autocrlf={{autocrlf}}'")
+    return problems
 
 
 def test_the_real_pinned_diff_helper_keeps_its_autocrlf_pin() -> None:
@@ -827,12 +871,16 @@ def test_the_real_pinned_diff_helper_keeps_its_autocrlf_pin() -> None:
     source = Path(__file__).read_text(encoding="utf-8")
     assert _pin_argv_problems(source, "_pinned_demo0_diff_exit") == []
 
+    # The mutants edit only the target function's own text: the same pin text also appears in
+    # other helpers earlier in this file, so a whole-file replace would miss the target.
+    start = source.index("def _pinned_demo0_diff_exit(")
+    end = source.index("\ndef ", start + 1)
+    body = source[start:end]
     pin = '            "-c",\n            f"core.autocrlf={autocrlf}",\n'
-    assert source.count(pin) >= 1, "the pin text the mutants edit was not found -- vacuous"
-    unpinned = source.replace(pin, "", 1)
+    assert body.count(pin) == 1, "the pin text the mutants edit was not found -- vacuous"
+    unpinned = source[:start] + body.replace(pin, "") + source[end:]
     assert _pin_argv_problems(unpinned, "_pinned_demo0_diff_exit") != []
-    hard_coded = source.replace(
-        'f"core.autocrlf={autocrlf}"', '"core.autocrlf=true"', 1
-    )
+    hard_coded_body = body.replace('f"core.autocrlf={autocrlf}"', '"core.autocrlf=true"')
+    hard_coded = source[:start] + hard_coded_body + source[end:]
     assert _pin_argv_problems(hard_coded, "_pinned_demo0_diff_exit") != []
     assert _pin_argv_problems(source, "_no_such_function") != []

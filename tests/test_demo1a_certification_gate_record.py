@@ -3180,3 +3180,350 @@ def test_the_packet_and_its_source_measurement_are_unchanged_since_the_ruling() 
     assert (
         _git_blob(RULING_RECORD_COMMIT, measurement_rel_path) == PACKET_SOURCE_MEASUREMENT_BLOB
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-18: GC-CR-01 (Critical), GC-WR-01, GC-WR-02, WR-08 (partial) and GC-IN-02
+# (27-REVIEW-GAPCLOSURE.md). Everything below is an addition; no line above this banner is
+# touched (G11, R27-01).
+# ---------------------------------------------------------------------------------------------
+
+# The ledger's own repository-relative path, read through `_git_show_text` -- never the working
+# tree, so a checkout state can never change what these checks bind to.
+_LEDGER_REL_PATH: Final[str] = (_PHASE_DIR / "27-RED-OBSERVATIONS.md").relative_to(
+    REPO_ROOT
+).as_posix()
+
+# The three exact ledger heading lines design decisions 2, 3 and 6 (27-18-PLAN.md) bind to.
+_PREDICTION_SECTION_HEADING: Final[str] = (
+    "## 27-15 Task 1 -- re-certifying run, preconditions and prediction"
+)
+_RUN_RESULT_SECTION_HEADING: Final[str] = "## 27-16 Task 1 -- re-certifying run, result"
+_REPLAY_SECTION_HEADING: Final[str] = (
+    "## 27-16 Task 3 -- fresh replay and the re-certifying measurement record"
+)
+
+# GC-CR-01, design decision 3: a replay scenario's own `run_id` is `RUN-` plus the driver's
+# `started_at_utc`, compacted (`demo1a_run_entrypoint.build_run_id`).
+_RUN_ID_RE: Final[re.Pattern[str]] = re.compile(r"^RUN-(\d{8}T\d{6}Z)-[0-9a-f]{8}$")
+
+
+def _ledger_section(text: str, heading: str) -> str | None:
+    """Pure: `text`'s own section under `heading` -- every line after the line exactly equal to
+    `heading`, up to (not including) the next line starting `## ` -- or `None` when `heading` is
+    not present as its own line."""
+    lines = text.splitlines()
+    try:
+        start = lines.index(heading)
+    except ValueError:
+        return None
+    section_lines: list[str] = []
+    for line in lines[start + 1 :]:
+        if line.startswith("## "):
+            break
+        section_lines.append(line)
+    return "\n".join(section_lines)
+
+
+def _git_rev_list_or_none(revision: str) -> frozenset[str] | None:
+    """`_git_rev_list`, wrapped so an unresolvable revision is a named problem for its caller,
+    never an exception (T-1-11: the same read-only `rev-list` verb, no write, no lock)."""
+    try:
+        return _git_rev_list(revision)
+    except subprocess.CalledProcessError:
+        return None
+
+
+def _certifying_run_provenance_problems(measurement: dict) -> list[str]:
+    """27-18 RED stub (G8): models today's behaviour -- the certifying run and the replay's own
+    provenance are not yet bound to git history or the committed ledger. Task 2 implements the
+    ancestry, reachability, digested-diff, run-id-window and ledger-binding legs (GC-CR-01, design
+    decisions 2-3, 27-18-PLAN.md) and the recorded-exit-line legs (GC-IN-02, design decision 4)."""
+    return []
+
+
+def _ledger_binding_problems(measurement: dict, ledger_text: str) -> list[str]:
+    """27-18 RED stub (G8): models today's behaviour -- nothing in `measurement` is yet bound to
+    `ledger_text`. Task 2 implements the `run_head`/`measured_at_head`/sealed-path/canonical-
+    digest legs (GC-CR-01, design decision 3, 27-18-PLAN.md)."""
+    return []
+
+
+def _classification_label_problems(measurement: dict, certification: dict) -> list[str]:
+    """27-18 RED stub (G8): models today's behaviour -- a failure's classification label is not
+    yet compared with the certification's own `failure_id` for that node id. Task 2 implements
+    GC-WR-01 (design decision 5, 27-18-PLAN.md)."""
+    return []
+
+
+def _prediction_text_problems(measurement: dict) -> list[str]:
+    """27-18 RED stub (G8): models today's behaviour -- the pre-registered prediction is not yet
+    compared with the text committed at `preconditions.prediction_commit`. Task 2 implements
+    GC-WR-02 (design decision 6, 27-18-PLAN.md)."""
+    return []
+
+
+def _prediction_section_problems(
+    measurement: dict, section: str | None, parent_section: str | None
+) -> list[str]:
+    """27-18 RED stub (G8): pure over an already-read ledger section -- models today's behaviour,
+    checking none of GC-WR-02's text legs yet. Task 2 implements it (design decision 6,
+    27-18-PLAN.md)."""
+    return []
+
+
+def test_the_certifying_run_and_the_replay_ran_on_the_recertified_tree() -> None:
+    """GC-CR-01 (27-REVIEW-GAPCLOSURE.md), design decisions 2-3 (27-18-PLAN.md). The committed
+    record's own `run_head` and `measured_at_head` both descend from `certifying_commit`, are
+    both reachable from HEAD, and neither's digested paths differ from `certifying_commit`; the
+    replay is bound to `measured_at_head` by its own run ids and by the committed ledger. A guard
+    against the new helper being the only thing passing: `_measurement_problems` and
+    `_recertification_measurement_problems` are also `[]` on the same record."""
+    measurement = _measurement()
+    certification = _certification()
+    assert _measurement_problems(measurement, certification) == []
+    assert _recertification_measurement_problems(measurement, certification) == []
+    assert _certifying_run_provenance_problems(measurement) == []
+
+
+def test_the_provenance_check_fires_on_a_pre_fix_run_or_a_transplanted_replay() -> None:
+    """GC-CR-01 (27-REVIEW-GAPCLOSURE.md), design decisions 2-3 (27-18-PLAN.md). Reproduces
+    `gc_repro2.py` (in the orchestrator's own session scratchpad) exactly, then isolates every
+    leg the reviewer's combined transplant touched. Every variant is a deep, in-memory copy of the
+    committed measurement -- nothing is written anywhere."""
+    measurement = _measurement()
+    certification = _certification()
+    superseded_commit = certification["supersedes"]["certifying_commit"]
+    old_measurement = json.loads(
+        _git_show_text(
+            SUPERSEDED_MEASUREMENT_COMMIT, "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json"
+        )
+    )
+
+    # (1) gc_repro2's transplant exactly.
+    leg1 = json.loads(json.dumps(measurement))
+    leg1["replay"] = old_measurement["replay"]
+    leg1["run_head"] = superseded_commit
+    leg1["measured_at_head"] = superseded_commit
+    leg1["preconditions"]["prediction_commit"] = superseded_commit
+    problems1 = _certifying_run_provenance_problems(leg1)
+    assert any("run_head" in p for p in problems1), problems1
+    assert any("measured_at_head" in p for p in problems1), problems1
+
+    # (2) gc_repro2's run_head/prediction_commit set to the pre-fix reference head.
+    leg2 = json.loads(json.dumps(measurement))
+    leg2["run_head"] = PRE_FIX_REFERENCE_HEAD
+    leg2["preconditions"]["prediction_commit"] = PRE_FIX_REFERENCE_HEAD
+    problems2 = _certifying_run_provenance_problems(leg2)
+    assert any("run_head" in p for p in problems2), problems2
+    assert any(
+        "tests/test_demo1a_certification_replay.py" in p for p in problems2
+    ), problems2
+
+    # (3) gc_repro [A]: leg (2) plus measured_at_head at the pre-fix reference head.
+    leg3 = json.loads(json.dumps(leg2))
+    leg3["measured_at_head"] = PRE_FIX_REFERENCE_HEAD
+    problems3 = _certifying_run_provenance_problems(leg3)
+    assert any("measured_at_head" in p for p in problems3), problems3
+
+    # (4) Only `replay` replaced by the superseded record's.
+    leg4 = json.loads(json.dumps(measurement))
+    leg4["replay"] = old_measurement["replay"]
+    problems4 = _certifying_run_provenance_problems(leg4)
+    assert any("run_id" in p for p in problems4), problems4
+
+    # (5) measured_at_head set to the record's own run_head.
+    leg5 = json.loads(json.dumps(measurement))
+    leg5["measured_at_head"] = measurement["run_head"]
+    problems5 = _certifying_run_provenance_problems(leg5)
+    assert any("run_id" in p for p in problems5), problems5
+
+    # (6) run_head set to an unresolvable revision -- reported, not raised.
+    leg6 = json.loads(json.dumps(measurement))
+    leg6["run_head"] = "f" * 40
+    problems6 = _certifying_run_provenance_problems(leg6)
+    assert any("run_head" in p for p in problems6), problems6
+
+    # (7) Scenario 0's run_id moved after the first-parent successor's committer time.
+    def _late_run_id(output: dict) -> None:
+        output["scenarios"][0]["run_id"] = "RUN-20260926T200300Z-55fedd9c"
+
+    leg7 = json.loads(json.dumps(measurement))
+    leg7["replay"] = _mutated_replay(_late_run_id)
+    problems7 = _certifying_run_provenance_problems(leg7)
+    assert any("run_id" in p for p in problems7), problems7
+
+    # (8) replay.exit_line contradicting the replay driver's own refusal contract.
+    leg8 = json.loads(json.dumps(measurement))
+    leg8["replay"]["exit_line"] = "EXIT=1"
+    problems8 = _certifying_run_provenance_problems(leg8)
+    assert any("exit_line" in p for p in problems8), problems8
+
+    # (9) full_suite.exit_line contradicting full_suite.failed > 0.
+    leg9 = json.loads(json.dumps(measurement))
+    leg9["full_suite"]["exit_line"] = "EXIT=0"
+    problems9 = _certifying_run_provenance_problems(leg9)
+    assert any("exit_line" in p for p in problems9), problems9
+
+    # (10) The rewritten-run-id transplant: the superseded replay, each scenario's run_id and
+    # sealed_path_under_run_output_root replaced by the committed record's, output_sha256
+    # recomputed. The existing replay-output check cannot see it.
+    transplant_replay = json.loads(json.dumps(old_measurement["replay"]))
+    for index, scenario in enumerate(transplant_replay["output"]["scenarios"]):
+        committed_scenario = measurement["replay"]["output"]["scenarios"][index]
+        scenario["run_id"] = committed_scenario["run_id"]
+        scenario["sealed_path_under_run_output_root"] = committed_scenario[
+            "sealed_path_under_run_output_root"
+        ]
+    transplant_replay["output_sha256"] = hashlib.sha256(
+        contracts.canonical_json_bytes(transplant_replay["output"]) + b"\n"
+    ).hexdigest()
+    assert _replay_output_problems(transplant_replay) == []
+
+    leg10 = json.loads(json.dumps(measurement))
+    leg10["replay"] = transplant_replay
+    problems10 = _certifying_run_provenance_problems(leg10)
+    assert any("replayed_canonical_sha256" in p for p in problems10), problems10
+
+    # Isolating legs against the pure `_ledger_binding_problems`, each a single `str.replace`
+    # over the committed ledger text.
+    ledger_text = _git_show_text("HEAD", _LEDGER_REL_PATH)
+
+    leg11_ledger = ledger_text.replace(measurement["run_head"], "0" * 40)
+    problems11 = _ledger_binding_problems(measurement, leg11_ledger)
+    assert len(problems11) == 1, problems11
+    assert "run_head" in problems11[0], problems11
+
+    leg12_ledger = ledger_text.replace(measurement["measured_at_head"], "0" * 40)
+    problems12 = _ledger_binding_problems(measurement, leg12_ledger)
+    assert len(problems12) == 1, problems12
+    assert "measured_at_head" in problems12[0], problems12
+
+    scenario_0 = measurement["replay"]["output"]["scenarios"][0]
+    leg13_ledger = ledger_text.replace(
+        scenario_0["sealed_path_under_run_output_root"],
+        "RUN-00000000T000000Z-00000000/package.json",
+    )
+    problems13 = _ledger_binding_problems(measurement, leg13_ledger)
+    assert len(problems13) == 1, problems13
+    assert "sealed_path_under_run_output_root" in problems13[0], problems13
+
+    leg14_ledger = ledger_text.replace(scenario_0["replayed_canonical_sha256"], "0" * 64)
+    problems14 = _ledger_binding_problems(measurement, leg14_ledger)
+    assert len(problems14) == 1, problems14
+    assert "replayed_canonical_sha256" in problems14[0], problems14
+
+    assert _ledger_binding_problems(measurement, ledger_text) == []
+    assert _certifying_run_provenance_problems(measurement) == []
+
+
+def test_every_failure_label_is_the_certifications_failure_id_for_its_node() -> None:
+    """GC-WR-01 (27-REVIEW-GAPCLOSURE.md), design decision 5 (27-18-PLAN.md). The committed
+    record's own failure classification labels agree exactly with the certification's own
+    `failure_id` for each node, and the pinned window node id carries
+    `MEASUREMENT-RECORD-PENDING` -- both on the real record."""
+    assert _classification_label_problems(_measurement(), _certification()) == []
+
+
+def test_the_label_check_fires_on_a_swapped_or_invented_label() -> None:
+    """GC-WR-01, design decision 5 (27-18-PLAN.md). Reproduces `gc_repro.py` [B]/[B2], plus the
+    window-relabel and extra-key legs the reviewer's sketch did not cover. Every variant is a
+    deep, in-memory copy of the committed measurement -- nothing is written anywhere."""
+    measurement = _measurement()
+    certification = _certification()
+    failed_node_ids = measurement["full_suite"]["failed_node_ids"]
+    classification = measurement["failure_classification"]
+    node_di_26_01 = next(n for n in failed_node_ids if classification[n] == "DI-26-01")
+    node_di_26_02 = next(n for n in failed_node_ids if classification[n] == "DI-26-02")
+
+    swapped = json.loads(json.dumps(measurement))
+    swapped["failure_classification"][node_di_26_01] = "DI-26-02"
+    swapped["failure_classification"][node_di_26_02] = "DI-26-01"
+    problems_swapped = _classification_label_problems(swapped, certification)
+    assert any("DI-26-01" in p for p in problems_swapped), problems_swapped
+
+    invented = json.loads(json.dumps(measurement))
+    invented["failure_classification"][node_di_26_01] = "ANYTHING"
+    problems_invented = _classification_label_problems(invented, certification)
+    assert any("ANYTHING" in p for p in problems_invented), problems_invented
+
+    window_node_id = _MEASUREMENT_WINDOW_NODE_IDS[0]
+    relabelled = json.loads(json.dumps(measurement))
+    relabelled["failure_classification"][window_node_id] = "DI-26-01"
+    problems_relabelled = _classification_label_problems(relabelled, certification)
+    assert any(
+        "MEASUREMENT-RECORD-PENDING" in p for p in problems_relabelled
+    ), problems_relabelled
+
+    extra_key = json.loads(json.dumps(measurement))
+    extra_key["failure_classification"]["tests/test_planted.py::test_planted"] = "DI-26-01"
+    problems_extra_key = _classification_label_problems(extra_key, certification)
+    assert any("test_planted" in p for p in problems_extra_key), problems_extra_key
+
+
+def test_the_prediction_is_the_text_committed_at_the_prediction_commit() -> None:
+    """GC-WR-02 (27-REVIEW-GAPCLOSURE.md), design decision 6 (27-18-PLAN.md). The committed
+    record's own prediction, every expected failed node id, the predicted window assertion line
+    and `head_at_task1` all appear verbatim in the `## 27-15 Task 1` ledger section as committed
+    at `preconditions.prediction_commit`, and that section is absent at the parent commit."""
+    assert _prediction_text_problems(_measurement()) == []
+
+
+def test_the_prediction_check_fires_on_a_rewritten_prediction() -> None:
+    """GC-WR-02, design decision 6 (27-18-PLAN.md). Reproduces `gc_repro.py` [D], plus the node-
+    id, window-line, prediction-commit-moved and isolating legs the reviewer's sketch did not
+    cover. Every variant is a deep, in-memory copy of the committed measurement -- nothing is
+    written anywhere."""
+    measurement = _measurement()
+
+    rewritten_summary = json.loads(json.dumps(measurement))
+    rewritten_summary["preconditions"]["prediction"]["predicted_summary_line"] = (
+        "0 failed, 1 passed"
+    )
+    rewritten_summary["preconditions"]["prediction"]["expected_failed_node_ids"] = []
+    problems_summary = _prediction_text_problems(rewritten_summary)
+    assert any("predicted_summary_line" in p for p in problems_summary), problems_summary
+
+    rewritten_node_id = json.loads(json.dumps(measurement))
+    node_ids = rewritten_node_id["preconditions"]["prediction"]["expected_failed_node_ids"]
+    node_ids[0] = node_ids[0][:-1] + ("0" if node_ids[0][-1] != "0" else "1")
+    problems_node_id = _prediction_text_problems(rewritten_node_id)
+    assert any(
+        "expected_failed_node_ids" in p for p in problems_node_id
+    ), problems_node_id
+
+    rewritten_window_line = json.loads(json.dumps(measurement))
+    line = rewritten_window_line["preconditions"]["predicted_window_assertion_line"]
+    rewritten_window_line["preconditions"]["predicted_window_assertion_line"] = line[
+        :-1
+    ] + ("0" if line[-1] != "0" else "1")
+    problems_window_line = _prediction_text_problems(rewritten_window_line)
+    assert any(
+        "predicted_window_assertion_line" in p for p in problems_window_line
+    ), problems_window_line
+
+    moved_commit = json.loads(json.dumps(measurement))
+    moved_commit["preconditions"]["prediction_commit"] = measurement["run_head"]
+    problems_moved_commit = _prediction_text_problems(moved_commit)
+    assert any(
+        "prediction_commit" in p for p in problems_moved_commit
+    ), problems_moved_commit
+
+    changed_head_at_task1 = json.loads(json.dumps(measurement))
+    head_at_task1 = changed_head_at_task1["preconditions"]["head_at_task1"]
+    changed_head_at_task1["preconditions"]["head_at_task1"] = head_at_task1[:-1] + (
+        "0" if head_at_task1[-1] != "0" else "1"
+    )
+    problems_head_at_task1 = _prediction_text_problems(changed_head_at_task1)
+    assert len(problems_head_at_task1) == 1, problems_head_at_task1
+    assert "head_at_task1" in problems_head_at_task1[0], problems_head_at_task1
+
+    prediction_commit = measurement["preconditions"]["prediction_commit"]
+    section = _ledger_section(
+        _git_show_text(prediction_commit, _LEDGER_REL_PATH), _PREDICTION_SECTION_HEADING
+    )
+    assert section is not None
+    tampered_section = section.replace("may also appear", "may appear")
+    problems_timeout_leg = _prediction_section_problems(measurement, tampered_section, None)
+    assert len(problems_timeout_leg) == 1, problems_timeout_leg
+    assert "di_26_06_timeout_may_appear" in problems_timeout_leg[0], problems_timeout_leg

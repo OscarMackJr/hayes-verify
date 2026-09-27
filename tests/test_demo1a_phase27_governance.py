@@ -47,8 +47,10 @@ Reproduction (never an unbound interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Final
 
@@ -389,3 +391,86 @@ def test_no_untracked_file_exists_under_the_demo0_directories() -> None:
     assert _untracked_demo0_problems(listing) == []
 
     assert _untracked_demo0_problems("generated/demo/planted.json\n") != []
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-18: WR-08's remaining half, as far as additions allow (27-REVIEW-GAPCLOSURE.md). Everything
+# below is an addition; no line above this banner is touched (G11, R27-01).
+# ---------------------------------------------------------------------------------------------
+
+
+def _fresh_scratch_index(directory: Path) -> str:
+    """WR-08, design decision 7 (27-18-PLAN.md): a fresh git index built by `git read-tree HEAD`,
+    written only to `<directory>/index` -- never the repository's own index (T-1-11). Returns the
+    scratch index file's path."""
+    index_path = str(directory / "index")
+    env = os.environ.copy()
+    env["GIT_INDEX_FILE"] = index_path
+    subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), "read-tree", "HEAD"],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+    return index_path
+
+
+def _pinned_demo0_diff_exit(*, index_file: str | None, autocrlf: str) -> int:
+    """27-18 RED stub (G8): models today's ambient read -- honours `index_file` but ignores
+    `autocrlf`, running the same command `_git_diff_quiet` runs today, without a `-c` pair. Task 2
+    adds the `-c core.autocrlf=<autocrlf>` pair (WR-08, design decision 7)."""
+    env = os.environ.copy()
+    if index_file is not None:
+        env["GIT_INDEX_FILE"] = index_file
+    completed = subprocess.run(
+        [
+            "git",
+            "--no-optional-locks",
+            "-C",
+            str(REPO_ROOT),
+            "diff",
+            "--quiet",
+            V3_0_TAG_COMMIT,
+            "--",
+            "generated/demo",
+            "docs/demo",
+        ],
+        check=False,
+        capture_output=True,
+        cwd=REPO_ROOT,
+        env=env,
+    )
+    return completed.returncode
+
+
+def test_the_pinned_demo0_check_holds_under_a_fresh_index_and_is_load_bearing() -> None:
+    """WR-08, design decision 7 (27-18-PLAN.md). The real index under a pinned `autocrlf=true`
+    reads `0`; a fresh scratch index under the same pin also reads `0`; the same scratch index
+    under `autocrlf=false` does not; each scratch directory (T-1-11) is confirmed outside
+    `REPO_ROOT` and its `_fresh_scratch_index` file exists; the repository's own index bytes
+    (T-1-11) are unchanged before the first leg and after the last."""
+    real_index_path = Path(_git_text(["rev-parse", "--git-path", "index"]))
+    if not real_index_path.is_absolute():
+        real_index_path = REPO_ROOT / real_index_path
+    before = real_index_path.read_bytes()
+
+    assert _pinned_demo0_diff_exit(index_file=None, autocrlf="true") == 0
+
+    with tempfile.TemporaryDirectory() as scratch_dir:
+        scratch_path = Path(scratch_dir).resolve()
+        assert scratch_path != REPO_ROOT.resolve()
+        assert REPO_ROOT.resolve() not in scratch_path.parents
+        index_file = _fresh_scratch_index(scratch_path)
+        assert Path(index_file).exists()
+        assert _pinned_demo0_diff_exit(index_file=index_file, autocrlf="true") == 0
+
+    with tempfile.TemporaryDirectory() as scratch_dir_false:
+        scratch_path_false = Path(scratch_dir_false).resolve()
+        assert scratch_path_false != REPO_ROOT.resolve()
+        assert REPO_ROOT.resolve() not in scratch_path_false.parents
+        index_file_false = _fresh_scratch_index(scratch_path_false)
+        assert Path(index_file_false).exists()
+        assert _pinned_demo0_diff_exit(index_file=index_file_false, autocrlf="false") != 0
+
+    after = real_index_path.read_bytes()
+    assert after == before

@@ -3693,3 +3693,124 @@ does is a separate question the developer will be asked."
 **The re-certified package is complete, the gate record untouched, and the extension question is
 drafted and unasked.** Task 2 for an executor is: return `## CHECKPOINT REACHED`. Only the
 orchestrator's own `AskUserQuestion` in the main session may ask it.
+
+## 27-18 Task 1 -- provenance, label, prediction and DEMO-0 controls, RED
+
+2026-09-26. Implements GC-CR-01 (Critical), GC-WR-01, GC-WR-02, WR-08 (partial) and GC-IN-02
+(27-REVIEW-GAPCLOSURE.md), as RED only, under R27-01's "No relaxation of any existing assertion"
+(G11).
+
+**Baselines.** G1 probe: `0`. Porcelain count: `265`. `evidence/` absent
+(`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+`False`). `git config --show-origin --get core.autocrlf` -> `file:.git/config	false`. `git
+rev-parse HEAD` -> `3add4494b76ca3c62e5b2b083493bbffda08431f`.
+
+`27-18 BASE = 3add4494b76ca3c62e5b2b083493bbffda08431f`
+
+**Re-measurement of `<measured_ground_truth>` (27-18-PLAN.md), every figure executor-measured
+against the plan's own planner-measured figure -- no disagreement found:**
+
+- **Ancestry (`git rev-list --count`).** `7d4bd9dbba..11fbac04aa` `0`; `85ffebb1a9..11fbac04aa`
+  `0`; `HEAD..7d4bd9dbba` `0`; `HEAD..85ffebb1a9` `0`; `11fbac04aa..074858bff6` `0`;
+  `11fbac04aa..f8d913d32d` `0`. `--min-parents=2 --count 11fbac04aa..HEAD` `0` (the history is
+  linear). Executor-measured, matches planner-measured exactly.
+- **Digested-path diff over the 25 `EXPECTED_GROUP_PATHS`** (read live from
+  `test_demo1a_certification.py`, via `subprocess.run(["git", "--no-optional-locks", "diff",
+  "--quiet", "11fbac04aa", <rev>, "--", *paths])` -- an argv-list call, exactly how the new helper
+  itself invokes git; a bash word-split/array expansion of the same 25 paths on this Windows
+  Git-Bash host intermittently mis-reported `EXIT=0` for `074858bff6`/`f8d913d32d` where repeated
+  Python `subprocess.run` calls, and repeated single-path bash calls, both reported the true
+  `EXIT=1` every time -- a shell-only artifact of this task's own bash verification tooling under
+  this host's fork/array-expansion behaviour, not of the git history or of any test code; recorded
+  here as an observation, never as a plan divergence): `EXIT=0` for `7d4bd9dbba`, `85ffebb1a9` and
+  `HEAD`; `EXIT=1` for `074858bff6` and `f8d913d32d`, each naming exactly
+  `tests/test_demo1a_certification_replay.py` via `--name-only`. Executor-measured, matches
+  planner-measured exactly.
+- **Committer times (`git log -1 --format=%ct`).** `11fbac04aa` `1790444882`
+  (`2026-09-26T17:48:02Z`); `7d4bd9dbba` `1790446387` (`2026-09-26T18:13:07Z`); `85ffebb1a9`
+  `1790452031` (`2026-09-26T19:47:11Z`). First-parent successors toward HEAD: from `85ffebb1a9`,
+  `1be633926d1cda434df8bcf7bc2f74aa6b23cb38` at `1790452944` (`2026-09-26T20:02:24Z`); from
+  `7d4bd9dbba`, `7b262ed14a5a2c4cb9a175d4a08a50181acacf1a` at `1790451113`
+  (`2026-09-26T19:31:53Z`). Executor-measured, matches planner-measured exactly.
+- **Ledger occurrence counts (`grep -c`, over this file as committed at HEAD before this task's
+  own commit).** `7d4bd9dbbad48f454a6a0ac11f2467df978ee993` (full) `4`;
+  `85ffebb1a99523d425fd9ff4d6e2ece452287c4f` (full) `1`;
+  `RUN-20260926T194742Z-55fedd9c/package.json` `1`;
+  `4bcf8531f531c92b54c26d39a05f9e7a7db0e7a0894ebe22df07cc4f7f39956b` (full) `1`; "may also appear"
+  `2`. Executor-measured, matches planner-measured exactly.
+
+**No disagreement found anywhere in the re-measurement; the plan continues.**
+
+**Reviewer scripts, re-run with `./.venv/Scripts/python.exe` (verbatim):**
+
+`gc_repro2.py` (GC-CR-01):
+
+    pre-fix replay record, _replay_output_problems: []
+    transplant, _measurement_problems: []
+    transplant, _recertification_measurement_problems: []
+    run_head=074858bff6, both checks: [] []
+
+`gc_repro.py`, legs [B], [B2] and [D] (GC-WR-01/GC-WR-02):
+
+    [B] DI-26-01/DI-26-02 labels swapped
+      measurement problems: []
+      recert problems: []
+
+    [B2] DI-26-01 relabelled 'ANYTHING'
+      measurement problems: []
+
+    [D] preconditions.prediction rewritten
+      measurement problems: []
+      recert problems: []
+
+**RED implementation.** Appended, additions only, to both test files (G11): `_LEDGER_REL_PATH`,
+`_PREDICTION_SECTION_HEADING`, `_RUN_RESULT_SECTION_HEADING`, `_REPLAY_SECTION_HEADING`,
+`_RUN_ID_RE`, `_ledger_section`, `_git_rev_list_or_none`, five G8 stubs each returning `[]`
+(`_certifying_run_provenance_problems`, `_ledger_binding_problems`,
+`_classification_label_problems`, `_prediction_text_problems`, `_prediction_section_problems`)
+and six new tests, all in `tests/test_demo1a_certification_gate_record.py`; two pure import
+insertions (`import os` below `import ast`, `import tempfile` below `import subprocess`),
+`_fresh_scratch_index`, a G8 stub `_pinned_demo0_diff_exit` (honours `index_file`, ignores
+`autocrlf`) and one new test in `tests/test_demo1a_phase27_governance.py`.
+
+**Lint.** `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py
+tests/test_demo1a_phase27_governance.py` -> `All checks passed!`.
+
+**Numstat before commit (G11).**
+`git diff --numstat HEAD -- tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py`
+-> `347	0	tests/test_demo1a_certification_gate_record.py`,
+`85	0	tests/test_demo1a_phase27_governance.py`: `0` deleted on both.
+
+**Verify, run once in the background:**
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+Summary line (verbatim): `4 failed, 78 passed in 27.26s`. `EXIT=1`.
+
+**Every failing test's node id, its first `E ` line:**
+
+1. `tests/test_demo1a_certification_gate_record.py::test_the_provenance_check_fires_on_a_pre_fix_run_or_a_transplanted_replay`
+
+       E       AssertionError: []
+
+2. `tests/test_demo1a_certification_gate_record.py::test_the_label_check_fires_on_a_swapped_or_invented_label`
+
+       E       AssertionError: []
+
+3. `tests/test_demo1a_certification_gate_record.py::test_the_prediction_check_fires_on_a_rewritten_prediction`
+
+       E       AssertionError: []
+
+4. `tests/test_demo1a_phase27_governance.py::test_the_pinned_demo0_check_holds_under_a_fresh_index_and_is_load_bearing`
+
+       E           AssertionError: assert 1 == 0
+
+   -- fails on the fresh-scratch-index `== 0` leg (`index_file` set, `autocrlf="true"`), because
+   the stub ignores `autocrlf` and reads the ambient (`core.autocrlf=false`) config, giving `1`,
+   exactly as the plan predicted.
+
+Per-file split: gate-record file `51 passed, 3 failed`; governance file `11 passed, 1 failed`;
+`test_demo1a_phase_governance.py` and `test_lint_line_length_regression.py` `8`/`8`. Matches the
+plan's own pre-registered RED (`4 failed, 78 passed`, `EXIT=1`) exactly; no adjustment made.
+
+G1 probe after this run: `0`. `evidence/` absent.

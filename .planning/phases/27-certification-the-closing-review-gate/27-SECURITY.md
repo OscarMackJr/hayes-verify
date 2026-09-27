@@ -3,17 +3,22 @@ phase: 27-certification-the-closing-review-gate
 audited: 2026-09-26
 auditor: gsd-security-auditor (adversarial pass)
 audit_head: 271a916593
-threats_total: 138
-threats_closed: 137
-threats_open: 1
-mitigate_rows: 127
-accept_rows: 11
+reaudited: 2026-09-26
+reaudit_head: 6761b82232
+reaudit_scope: gap plan 27-20 (78f84701a3..6761b82232); T-27-129 re-check; new rows T-27-139..T-27-147
+threats_total: 147
+threats_closed: 147
+threats_open: 0
+mitigate_rows: 134
+accept_rows: 13
 transfer_rows: 0
-blockers: 1
+blockers: 0
 warnings: 3
+warnings_open: 2
+warnings_closed_by_27_20: 1
 unregistered_flags: 0
 asvs_level: not declared for this phase
-status: open_threats
+status: secured
 row_status:
   T-27-01: closed
   T-27-02: closed
@@ -142,8 +147,8 @@ row_status:
   T-27-125: closed
   T-27-126: closed
   T-27-127: closed
-  T-27-128: closed (residual GC3-WR-01, warning W-1)
-  T-27-129: OPEN
+  T-27-128: closed (residual GC3-WR-01, warning W-1, closed by 27-20 under T-27-140)
+  T-27-129: closed (re-audit; D27-13 half superseded by T-27-139, 27-20)
   T-27-130: closed
   T-27-131: closed
   T-27-132: closed
@@ -153,6 +158,15 @@ row_status:
   T-27-136: closed (accepted)
   T-27-137: closed (accepted)
   T-27-138: closed
+  T-27-139: closed
+  T-27-140: closed
+  T-27-141: closed
+  T-27-142: closed
+  T-27-143: closed
+  T-27-144: closed
+  T-27-145: closed
+  T-27-146: closed (accepted)
+  T-27-147: closed (accepted)
 ---
 
 # Phase 27 — security audit of the threat register
@@ -168,6 +182,77 @@ or above had to have been put to the developer.
 The starting hypothesis was that every row is open. Nothing was closed on the strength of plan
 prose, a SUMMARY's self-report, or a reviewer's verdict alone.
 
+## Re-audit after gap plan 27-20 (head `6761b82232`)
+
+The first audit (commit `9e71a1afd4`, tree `271a916593`) recorded 137/138 closed with T-27-129
+OPEN. Gap plan 27-20 (`ac6149cc6f` plan; `78f84701a3` RED, `cce50ed201` GREEN, `59338afe8f`
+numstat, `6761b82232` SUMMARY) added nine rows, T-27-139..T-27-147, in the last and only
+line-anchored `<threat_model>` block of `27-20-PLAN.md` (`:345`). The register is now **147 rows**
+with ids T-27-01..T-27-147, none missing and none duplicated: **134 `mitigate`, 13 `accept`, 0
+`transfer`**. No 27-20 `accept` row is rated high or critical. T-27-146 is medium and T-27-147 is
+low.
+
+The re-audit scope was T-27-129, the nine new rows, and any earlier row whose evidence 27-20 could
+move. Every other row keeps the verdict and evidence recorded at `9e71a1afd4`. 27-20 touched only
+`tests/test_demo1a_certification_gate_record.py` (`382 0`), the ledger (`156 0`) and its own
+SUMMARY (`304 0`). The command-form checks that could have moved were re-run at `6761b82232`:
+
+- `git diff --quiet e92a5c7ad6 HEAD -- 27-CHECKPOINT-DEMO1B-GATE.md` → `EXIT=0` (T-27-73, T-27-106).
+- `git diff --quiet 3add4494b7 HEAD -- docs 27-CLOSE-RULINGS.md 27-CHECKPOINT-DEMO1B-GATE.md` →
+  `EXIT=0` (T-27-121).
+- `git diff --quiet b8d0250ec5 HEAD -- docs GOV 27-CLOSE-RULINGS.md 27-CHECKPOINT-DEMO1B-GATE.md` →
+  `EXIT=0` (T-27-134).
+- `git diff --numstat b8d0250ec5 HEAD -- tests/` → only GR `1147 0` (T-27-133). This was `765 0`
+  at the first audit, and 27-20's `382 0` is the difference, so 0 lines were deleted.
+- Summed deletions across the history of `27-CLOSE-RULINGS.md` → `0` (T-27-107).
+- Ledger: `git diff --numstat 860f6aa110 HEAD` → `4367 0`, `^DISPOSITION ` count `9`, and 0 CR
+  bytes (T-27-93, T-27-124, T-27-137).
+- `core.autocrlf` → `file:.git/config false`. Porcelain `265`. `evidence/` is absent.
+- No commit in `9e71a1afd4..HEAD` touches `docs`, `.claude`, `scripts`, `CLAUDE.md`,
+  `pyproject.toml`, `.gitattributes`, `27-CLOSE-RULINGS.md` or `27-CHECKPOINT-DEMO1B-GATE.md`.
+
+**Targeted run 3** was one process, with the G1 probe at `0` first and no basetemp:
+`./.venv/Scripts/python.exe -m pytest -v -p tests.aa4_suite_netblock
+tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py
+tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py`. Result: **`92
+passed in 39.05s`, `EXIT=0`**. All four new 27-20 tests PASSED, along with every cited
+governance and ruling-pin node.
+
+**In-memory re-audit controls** used a scratch script outside the repository (session scratchpad,
+`sec2720.py`). It imports the gate-record module and writes nothing to disk:
+
+- **The T-27-129 shape, reproduced independently.** The script plants five
+  `tests/test_demo0_terminal_determinism.py::test_audit_<i>` failures classified
+  `DI-26-06-TIMEOUT`. It shifts `failed`/`passed`/`summary_line` by 5, extends
+  `v3_0_bar.failures_outside_the_d2_residuals` by five, and sets `timeout_rerun = None`. **All ten
+  earlier measurement-side helpers still return 0** (measurement, recert, replay_output,
+  provenance, ledger, labels, prediction_text, strict_ledger, strict_pred, outcome), so the
+  unedited defect is still present in them, as disclosed. `_timeout_admission_problems` returns
+  **2**: `DI-26-06-TIMEOUT admissions 5 exceed the pre-registered two` and `timeout_rerun None is
+  not recorded (D27-13)`. The named test's leg (1) asserts this shape (`GR:4788-4792`).
+- Further shapes: k=3 with a full rerun gives 1 (exceed). k=1/k=2 with no rerun gives 1. k=1 with
+  `timeout_rerun={}` gives 3. One id duplicated to five entries gives 2, because duplicates count.
+  An id outside the prefix gives 1 (`is outside`). Every one of these returns 0 from the ten old
+  helpers.
+- `head_at_task1` set to `f8d913d32d…`, `11fbac04aa…` or blob `c04c2bee21…` gives 1 each
+  (`!= prediction_commit^ 'ca2b3d18f2…'`), while `_strict_prediction_text_problems` gives 0. This
+  is the W-1 fail-open, now reported. `--output=x` gives `is not a 40-hex commit id`.
+- **Mutation kills.** Each mutant was applied in memory to the module and the named test was run
+  under a `MonkeyPatch`. The unmutated tests all pass. Every mutant was killed:
+
+  | Mutant | Test run | Result |
+  |---|---|---|
+  | `_D27_13_MAX_TIMEOUT_ADMISSIONS = 5` | holding test; cap test | both FAIL |
+  | cap branch disabled | cap test | FAIL (leg 1) |
+  | rerun requirement disabled | cap test | FAIL (leg 1) |
+  | prefix check disabled | cap test | FAIL (leg 8) |
+  | command-names-the-file check disabled | cap test | FAIL (leg 7) |
+  | non-list `failed_node_ids` raises instead of reporting | cap test | ERROR (leg 10) |
+  | parent comparison disabled | head fires-on test | FAIL (leg 1) |
+  | shape gate removed, so git is reached first | head fires-on test | FAIL (`git was called`, leg 5) |
+  | `CalledProcessError` swallowed silently | head fires-on test | FAIL (leg 4) |
+  | wrapper resolves `^^` instead of `^` | head holding test | FAIL |
+
 ## Measurement of the register
 
 The parse used each plan's last line-anchored `<threat_model>` block. Every plan carries exactly
@@ -180,8 +265,10 @@ one such block.
 | 27-03 | 6 | 27-08 | 9 | 27-13 | 4 | 27-18 | 13 |
 | 27-04 | 8 | 27-09 | 8 | 27-14 | 6 | 27-19 | 14 |
 | 27-05 | 8 | 27-10 | 4 | 27-15 | 3 | **total** | **138** |
+| 27-20 | 9 | | | | | **total after 27-20** | **147** |
 
-The register has 138 unique ids, T-27-01..T-27-138, with none missing and none duplicated. T-27-110
+(The 138 figures in this paragraph are those of the first audit. The re-audit section above gives
+the 147-row figures.) The register has 138 unique ids, T-27-01..T-27-138, with none missing and none duplicated. T-27-110
 sits in 27-16's register and T-27-111 in 27-17's; that is how the planner numbered them. There are
 127 `mitigate` rows, 11 `accept` rows and 0 `transfer` rows. Two rows are `critical`: T-27-62 and
 T-27-105, both `mitigate`. One `accept` row is rated high or above: T-27-67.
@@ -236,6 +323,12 @@ T-27-105, both `mitigate`. One `accept` row is rated high or above: T-27-67.
 
 ## Open threats (BLOCKER)
 
+**At re-audit head `6761b82232`, no threat is open.** The single row below is kept unchanged as
+the first audit recorded it at `9e71a1afd4`, as history. Its closure evidence is in the 27-10 ..
+27-19 table under T-27-129 and in the 27-20 table under T-27-139.
+
+*As recorded at `9e71a1afd4`, now CLOSED:*
+
 | Threat ID | Category | Mitigation expected | Why OPEN | Files searched |
 |---|---|---|---|---|
 | T-27-129 | Repudiation | `::test_the_outcome_check_fires_on_a_diverged_result_and_admits_only_the_d27_13_timeout_variant` and `::test_the_measured_outcome_matches_the_pre_registered_prediction` reject "a measured outcome diverging from the pre-registered prediction … or an unpredicted failure passed off under D27-13" | **The check cannot fail on the D27-13 half of its own threat.** `_prediction_outcome_problems` (`tests/test_demo1a_certification_gate_record.py:4178-4194`) admits *every* failed node id that is classified `DI-26-06-TIMEOUT`, sits under `tests/test_demo0_terminal_determinism.py::`, and has `di_26_06_timeout_may_appear is True`. There is no cap and no requirement that `timeout_rerun` be recorded. The pre-registered text the flag binds to says "**Two** `TimeoutExpired` failures … may also appear; if they do, … that file is rerun alone" (27-RED-OBSERVATIONS.md § 27-15 Task 1, step 8). **Reproduced independently in this audit:** five planted determinism-file failures, counts adjusted to match, `v3_0_bar.failures_outside_the_d2_residuals` extended with five `DI-26-06-TIMEOUT`, and `timeout_rerun = None`. Result: **0 problems from all ten helpers**, and `_prediction_outcome_problems` alone returns `[]`. This is carried review finding **GC3-WR-02** (27-REVIEW-GAPCLOSURE-3.md), which no accept row covers because it post-dates 27-19. The honest committed record has zero admissions, so nothing is exploited today. The row's own named instance is still fail-open. | `tests/test_demo1a_certification_gate_record.py`, `docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json`, `27-RED-OBSERVATIONS.md` |
@@ -243,6 +336,16 @@ T-27-105, both `mitigate`. One `accept` row is rated high or above: T-27-67.
 **Next.** Either add the fix GC3-WR-02 describes (additive: cap admissions at the pre-registered
 two, and require `timeout_rerun` whenever any admission occurs, each with a planted leg), or have
 the developer accept the residual. This audit does neither.
+
+**Re-audit outcome.** 27-20 took the first route, additively. `_prediction_outcome_problems` is
+byte-identical. The new `_timeout_admission_problems` (`GR:4629-4686`) caps admissions at
+`_D27_13_MAX_TIMEOUT_ADMISSIONS = 2`, confines them to `_D27_13_TIMEOUT_PREFIX`, and requires
+`timeout_rerun.command`/`summary_line`/`exit_line`, with the command naming the determinism file.
+Two tests enforce it. `::test_the_timeout_admissions_hold_on_the_committed_record` runs it over
+the committed record, so a committed record carrying the five-timeout shape turns this test red.
+It also binds the cap to the ledger text at `prediction_commit`.
+`::test_the_timeout_admission_check_caps_two_requires_the_prefix_and_the_rerun` carries the
+planted legs. Both halves of the gap-closure recommendation have a planted leg.
 
 ## Accepted risks log
 
@@ -259,6 +362,8 @@ the developer accept the residual. This audit does neither.
 | T-27-124 | medium | The append-only ledger has **0 deleted lines** since the phase start (`git diff --numstat 860f6aa110 HEAD -- 27-RED-OBSERVATIONS.md` → `4211 0`). The limit is recorded in 27-18/27-19 SUMMARY. | not required |
 | T-27-136 | low | Listed under `27-19-SUMMARY.md` § Carried (`:276`), including GC2-WR-03, which is flagged for the developer (`:281`) and has not been ruled. | not required (low) |
 | T-27-137 | medium | Restates T-27-124. The ledger history shows 0 deletions (above). | not required |
+| T-27-146 | medium | **Verified (re-audit).** `_timeout_admission_problems` checks the three `timeout_rerun` fields for shape only: each must be a non-empty string, and the command must name the determinism file. A fabricated rerun is accepted. Its bounds were checked: the committed record has 0 admissions and `timeout_rerun` is `null` (`[]` from the helper, run 3). No live run is authorised in this milestone (CLAUDE.md § Scope). The limit is disclosed as a limit and not as a proof, in `27-20-SUMMARY.md:189-195` and in § Carried (`:280-282`). | not required (medium) |
+| T-27-147 | low | **Verified (re-audit).** Each carried item is listed under `27-20-SUMMARY.md` § Carried (`:259-282`). The unbounded admission inside `_prediction_outcome_problems` was reproduced here: 0 problems for five planted timeouts. It is superseded in effect, because the new helper runs over the committed record in its own holding test. Altering it would need an existing line changed, which G11/R27-01 reserves for a developer ruling. GC2-WR-03 is carried with no recommendation and has not been ruled. | not required (low) |
 
 No accept rationale was re-ruled here. The P23-7, CERT and R27-02 rulings are recorded as the
 developer gave them and are treated as genuine (CLAUDE.md § Never re-open a genuinely-performed
@@ -399,14 +504,29 @@ this audit's in-memory negative control. "Superseded by" credits a gap plan that
 | T-27-125 | mitigate | `GR::test_the_strict_ledger_binding_fires_on_short_tokens_swapped_digests_and_malformed_records` and `::test_the_strict_ledger_binding_holds_on_the_committed_record` PASSED. In the NC, sealed path `"0"` fires strict_ledger 3. |
 | T-27-126 | mitigate | The same test's legs (5), (6), (18) and (19) PASSED. |
 | T-27-127 | mitigate | The same test's legs (7)-(10), (15) and (16) PASSED. |
-| T-27-128 | mitigate | `GR::test_the_strict_prediction_binding_fires_on_trivial_tokens_or_a_partial_node_id_list` and `::test_the_strict_prediction_binding_holds_on_the_committed_record` PASSED. In the NC, `head_at_task1="0"` fires, and the node-id subset fires. **Residual GC3-WR-01 (W-1), reproduced:** `head_at_task1` set to the pre-fix certifying commit `f8d913d32d…` or to `11fbac04aa…` gives **0 problems from all ten helpers**. The binding accepts *any* 40-hex span of the 27-15 Task 1 section. That is outside the row's named instances (short spans, subsets, supersets, reorderings), and it is a record-field-only fail-open of the precondition claim, not of the suite or replay provenance. The row closes on what it names, and the residual is reported. |
+| T-27-128 | mitigate | `GR::test_the_strict_prediction_binding_fires_on_trivial_tokens_or_a_partial_node_id_list` and `::test_the_strict_prediction_binding_holds_on_the_committed_record` PASSED. In the NC, `head_at_task1="0"` fires, and the node-id subset fires. **Residual GC3-WR-01 (W-1), reproduced:** `head_at_task1` set to the pre-fix certifying commit `f8d913d32d…` or to `11fbac04aa…` gives **0 problems from all ten helpers**. The binding accepts *any* 40-hex span of the 27-15 Task 1 section. That is outside the row's named instances (short spans, subsets, supersets, reorderings), and it is a record-field-only fail-open of the precondition claim, not of the suite or replay provenance. The row closes on what it names, and the residual is reported. **Re-audit: the residual is closed by 27-20 (GC3-WR-01, T-27-140).** `_head_at_task1_parent_problems` (`GR:4689-4726`) requires `head_at_task1 == git rev-parse --verify <prediction_commit>^`. All three values above now give 1 problem each, while `_strict_prediction_text_problems` still gives 0. The shape gate runs before git. |
+| T-27-129 | mitigate | **CLOSED at re-audit (OPEN at `9e71a1afd4`).** The row's named outcome tests are unchanged and still pass. The D27-13 half they could not enforce is **superseded by T-27-139**: `GR::test_the_timeout_admission_check_caps_two_requires_the_prefix_and_the_rerun` leg (1) is exactly the five-planted/no-rerun shape, and it asserts 2 problems (`exceed the pre-registered two`, `timeout_rerun`). `::test_the_timeout_admissions_hold_on_the_committed_record` applies the cap to the committed record. Both PASSED (run 3). RED at `78f84701a3` failed on the stub (`assert 0 == 2`, ledger § 27-20 Task 1 step 10). The re-audit reproduction and mutation kills are in § Re-audit. `_prediction_outcome_problems` alone still admits any count (T-27-147, accepted low). |
 | T-27-130 | mitigate | The named legs PASSED. Carried GC3-IN-03: an unhashable `failed_node_ids` entry still raises in `_prediction_outcome_problems`, which fails closed. |
 | T-27-131 | mitigate | The `prediction_commit = "--output=x"` leg with a raising `subprocess.run` recorder, and the purity legs, PASSED. |
 | T-27-132 | mitigate | Leg (17), token `unpaired backtick`, PASSED. |
-| T-27-133 | mitigate | Re-run: `git diff --numstat b8d0250ec5 c5dddbb4ff` → GR `765 0`. `b8d0250ec5..HEAD -- tests/` shows only GR `765 0`. The missing-test check PASSED. |
+| T-27-133 | mitigate | Re-run: `git diff --numstat b8d0250ec5 c5dddbb4ff` → GR `765 0`. `b8d0250ec5..HEAD -- tests/` shows only GR `765 0`. The missing-test check PASSED. Re-audit: at `6761b82232` the same range reads GR `1147 0`. The difference is 27-20's `382 0`, and deletions are still `0`. |
 | T-27-134 | mitigate | Re-run: `git diff --quiet b8d0250ec5 HEAD -- docs GOV 27-CLOSE-RULINGS.md 27-CHECKPOINT-DEMO1B-GATE.md` → `EXIT=0`. |
 | T-27-135 | mitigate | As T-27-20. The sweep covers `27-19-PLAN/SUMMARY`. |
 | T-27-138 | mitigate | Leg (20), `removed_paths` equality, PASSED. |
+
+### 27-20 (gap-closure rows, re-audit)
+
+| ID | Disp. | Evidence |
+|---|---|---|
+| T-27-139 | mitigate | Both named tests exist (`GR:4729`, `GR:4749`) and PASSED (run 3). Legs (1)-(8) and (11) assert exact counts and tokens. The five-planted/no-rerun shape was reproduced independently and gives 2. The holding test reads `## 27-15 Task 1` at `prediction_commit` through `_git_show_text` and asserts the phrase "Two `TimeoutExpired` failures in `tests/test_demo0_terminal_determinism.py`". The mutants cap=5, no cap, no rerun, no prefix and no file-name check are each killed. RED on the stub is in ledger § 27-20 Task 1 step 10. |
+| T-27-140 | mitigate | `GR::test_the_head_at_task1_check_fires_on_a_non_parent_commit_or_an_unvalidated_value` legs (1)-(4) and `::test_head_at_task1_is_the_first_parent_of_the_prediction_commit` PASSED. Independently, `f8d913d32d…`, `11fbac04aa…` and blob `c04c2bee21…` each give 1 problem. Re-run: `git rev-parse 4e5478e136…^` equals the committed `ca2b3d18f2…` (ledger step 5, and the helper returns `[]` on the record). The no-compare, swallowed-error and `^^` mutants are killed. Uppercase hex is rejected by `_HEX40_RE`, which fails closed. |
+| T-27-141 | mitigate | Leg (5) swaps `subprocess.run` and the module-global `_git_show_text` for a raising recorder, then asserts the exact `is not a 40-hex commit id` wording for both fields and `recorded == []`. Leg (12) of the cap test does the same for `_timeout_admission_problems`, which contains no git call (`GR:4629-4686`). The shape-gate-removed mutant is killed with `git was called`. `_git_rev_parse_parent` passes argv as a list with no shell, and its only caller runs the shape gate first (`GR:4707-4718`). |
+| T-27-142 | mitigate | Cap-test legs (9) and (10) (including `{}`) and head-test leg (6) (`{}` → exactly 2) PASSED. The raises-instead-of-reports mutant errors the test. |
+| T-27-143 | mitigate | Re-run: `git diff --numstat ac6149cc6f cce50ed201 -- GR GOV` → `382 0 GR` only, with no GOV line. `ac6149cc6f..HEAD -- tests/` gives the same. `GOV::test_no_test_function_present_at_the_phase_start_is_missing_at_head` PASSED. The new block begins after the former last line (`GR:4587`, banner `:4590`). |
+| T-27-144 | mitigate | Re-run: `git diff --quiet ac6149cc6f HEAD -- docs GOV 27-CLOSE-RULINGS.md 27-CHECKPOINT-DEMO1B-GATE.md 27-SECURITY.md` → `EXIT=0`. This was taken before this re-audit edited 27-SECURITY.md, which is the one file the orchestrator dispatched it to write. `GR::test_no_recorded_ruling_has_been_unrecorded_or_altered_since_the_ruling_commit` PASSED. GC2-WR-03 remains unruled. |
+| T-27-145 | mitigate | `GOV::test_no_phase_twenty_seven_document_invokes_an_unbound_interpreter` PASSED (run 3). `_SWEPT_DOCUMENT_RE` `^27-(?:\d{2}-(?:PLAN\|SUMMARY)\|RED-OBSERVATIONS\|REVIEW-PACKET)\.md$` reaches `27-20-PLAN.md`, `27-20-SUMMARY.md` and the ledger. Its injected-line control PASSED. |
+| T-27-146 | accept (medium) | See Accepted risks log. |
+| T-27-147 | accept (low) | See Accepted risks log. |
 
 ## Warnings
 
@@ -414,6 +534,11 @@ this audit's in-memory negative control. "Superseded by" credits a gap plan that
   40-hex code span of the prediction section, including the superseded pre-fix certifying commit
   and blob ids. It is not a fail-open of suite or replay provenance. No accept row covers it
   because it post-dates 27-19.
+  **Closed by 27-20 (re-audit).** GC3-WR-01 is closed by `_head_at_task1_parent_problems`, whose
+  named checks are those of T-27-140 and T-27-141. The three reproduced values now each give 1
+  problem, the mutants that disable the comparison are killed, and the committed record passes.
+  This bears on T-27-128: its residual is no longer carried. T-27-116 is unaffected, because it
+  concerns the prediction text.
 - **W-2 (T-27-51 rationale).** The accept rationale says each modified-test statement is "the
   agent's judgement, labelled as such". No such label exists in either measurement record. The
   developer's CERT and R27-02 acceptances do cover the measurement record by name. The orchestrator
@@ -421,6 +546,12 @@ this audit's in-memory negative control. "Superseded by" credits a gap plan that
 - **W-3 (GC2-WR-03, bears on T-27-117/T-27-88).** The "load-bearing" DEMO-0 controls depend on one
   CRLF working-tree copy. This fails closed on other checkouts. It is carried and flagged for the
   developer, and has not been ruled.
+
+Re-audit status: W-1 is closed by 27-20. W-2 and W-3 are unchanged and still open as warnings;
+neither is a blocker. The re-audit raised no new warning. Two informational notes follow, and
+neither is a fail-open. First, the new cap is enforced by its holding test over the committed
+record, not inside `_measurement_problems`. That is the effective gate, and T-27-147 discloses it.
+Second, `_HEX40_RE` rejects uppercase hex that git would accept, which fails closed.
 
 ## Unregistered flags
 
@@ -432,6 +563,11 @@ hook to `scripts/claude_hooks/guard.py`. It is tracked, and its registration liv
 developer's user-level settings outside the repository. T-27-39 still cites the old path, and
 T-27-96 cites the new one.
 
+Re-audit: `27-20-SUMMARY.md` § Threat Flags reads "None beyond this plan's own threat register"
+and maps its surface to T-27-139..T-27-147. The one new subprocess surface,
+`_git_rev_parse_parent`, is registered as T-27-141 and verified above. No unregistered flag was
+found.
+
 ## Audit hygiene
 
 - Only this file was written. The probes and outputs live in the session scratchpad.
@@ -440,3 +576,7 @@ T-27-96 cites the new one.
 - `evidence/` is absent. The porcelain count was `265` before this file was added.
 - No ruling was re-ruled, questioned or edited. `27-CHECKPOINT-DEMO1B-GATE.md` and
   `27-CLOSE-RULINGS.md` were read only.
+- Re-audit: only this file was modified. There was one targeted pytest process (run 3), with the
+  G1 probe at `0` beforehand and no basetemp. The in-memory script lives in the session
+  scratchpad. Porcelain was `265` and `evidence/` was absent before the edit. No ruling (P23-7,
+  CERT, R27-01..R27-04) was re-ruled, questioned or edited.

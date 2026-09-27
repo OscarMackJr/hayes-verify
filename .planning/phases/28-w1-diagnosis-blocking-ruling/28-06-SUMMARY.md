@@ -227,3 +227,39 @@ is engaged by Task 1's read-only measurements plus the one new ledger file.
 
 - FOUND: `.planning/phases/28-w1-diagnosis-blocking-ruling/28-RED-OBSERVATIONS.md`
 - FOUND: commit `8742e4ac17` (Task 1's ledger commit)
+
+## Task 2 -- Checkpoint Status
+
+*Appended by the orchestrator after the ruling-record commit. The executor's text above covers
+Task 1 only and describes no ruling.*
+
+**Performed.** On 2026-09-27 the orchestrator asked both items in the main session, each through
+its own `AskUserQuestion` call (TRANSPORT first, then CRITERION). It used the pinned header,
+question, labels and descriptions from `tests/test_demo1a_w1_gate_record.py`, `multiSelect`
+false, with no recommendation label. No subagent asked, relayed or recorded either item.
+
+**The developer's selections (verbatim):**
+
+| Item | Option selected | Free-text notes |
+|------|-----------------|-----------------|
+| TRANSPORT | "Proceed to transport" | none |
+| CRITERION | "Only as a request to EMS" | none |
+
+**Ruling-record commit:** `68e88ab4f38139dca5d61cc6b36e20ed6d67c1ef`. It touches only
+`.planning/phases/28-w1-diagnosis-blocking-ruling/28-CHECKPOINT-W1-GATE.md`. Immediately before
+it, `git rev-list --count "$K..$T"` printed `0` (K `14cb7155a4`, T `59b8e0913d`). Over the ruled
+record, `tests/test_demo1a_w1_gate_record.py` read `15 passed`, and the record has 0 CR bytes.
+`ruling_record_problems` returns `[]`, and `ruled_selection` returns `CRITERION: Only as a request
+to EMS` and `TRANSPORT: Proceed to transport`.
+
+**Orchestrator inferences (not rulings):**
+- Under the packet's option descriptions, "Proceed to transport" means Phases 29-31 build and
+  prove the transport offline. The live run itself still waits for Phase 31's blocking go/no-go
+  checkpoint, and the developer starts it with `!` (start ruling Q4). This ruling does not start
+  or authorize a run.
+- Under the packet's option descriptions, "Only as a request to EMS" means Hayes may draft a
+  per-control criterion only as a request row in the EMS authority request register, never as a
+  value. It has no effect unless EMS adopts it. The pre-registered prediction is unchanged.
+- The orchestrator added one non-tracking commit before this gate: the DI-28-03-01 test-only fix
+  `a4fca61c79` and its log `10134215d4`. The developer ruled on it separately ("Test-only Phase 28
+  set"), through the orchestrator's own AskUserQuestion on 2026-09-27.

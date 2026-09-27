@@ -126,11 +126,21 @@ before evaluation ever started. A green pipeline is not acceptance. Cited:
 
 ## Nothing writes to the EMS repository
 
-No Phase 28 test or source file, and the profile-records register-coverage test, ever reaches a
-write-capable call or a write-capable import that could reach the EMS root. Cited:
-`tests/test_demo1a_phase28_governance.py::test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call`
+No declared Phase 28 test file, and no declared function in an older file (scanned together with
+every same-module helper it names), spells a write-capable call or import, uses a `hayes_verify`
+or test-helper name outside a pinned allowlist, or hands a sanctioned throwaway-git helper
+anything but the test's own `tmp_path` and a repository not derived from this repository's root or
+the EMS root. The sanctioned helpers route every git call through `_throwaway_git`, which refuses
+both roots at run time. The check is static: it does not trace into `hayes_verify` itself, whose
+reachable surface is the pinned allowlist, and it proves what the scanned files spell and hand
+on, not every path a run could take. Cited:
+`tests/test_demo1a_phase28_governance.py::test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_indirect_shape`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_every_write_capable_helper_refuses_this_repository_and_the_ems_root`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_the_write_capable_helpers_route_every_git_call_through_throwaway_git`
 and
-`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape`.
+`tests/test_demo1a_phase28_governance.py::test_no_write_every_allowlisted_pure_test_helper_is_write_free`.
 
 ## Pre-registered prediction and commit order
 

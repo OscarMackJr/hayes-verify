@@ -1,8 +1,12 @@
 """DIAG-02, DIAG-03, D28-06, D28-07, D28-08, D28-09, D28-10: Phase 28 governance tests.
 
-Three properties, one file. D28-06's no-write AST sweep proves that no Phase 28 test or source
-file, and the profile-records register-coverage test, ever reaches a write-capable call or a
-write-capable import -- the enforcing check the threat model's `../ems` row names. D28-07 and
+Three properties, one file. D28-06's no-write AST sweep proves that no declared Phase 28 test
+file, and no declared function (with the same-module helpers it names) in an older file, spells a
+write-capable call or import, uses a `hayes_verify` or test-helper name outside a pinned
+allowlist, or hands a sanctioned throwaway-git helper anything but the test's own `tmp_path` and a
+repository not derived from this repository's root or the EMS root -- the enforcing check the
+threat model's `../ems` row names. It is static: it does not trace into `hayes_verify` itself,
+whose reachable surface is the pinned allowlist (28-REVIEW.md CR-01). D28-07 and
 D28-08's prediction pins prove the pre-registered DEMO-1B W1 prediction
 (`docs/demo1b/DEMO_1B_W1_PREDICTION.json`) hashes to the pre-registered digest, was committed
 alone, has never been edited since, and agrees with both the resolver at the confirmed EMS pin
@@ -28,6 +32,7 @@ system interpreter):
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
 import json
 import re
@@ -154,15 +159,619 @@ def write_capable_sites(tree: ast.AST) -> list[str]:
     return sites
 
 
+# ---------------------------------------------------------------------------------------------
+# CR-01 (28-REVIEW.md): the sweep also follows what a scanned file imports and hands to a helper.
+# `write_capable_sites` above sees only a write spelled directly. The additions below close the
+# indirect routes: further direct shapes (`indirect_write_sites`), and a pinned allowlist of every
+# name a scanned file may take from `hayes_verify` or from another test module
+# (`imported_surface_problems`). Both are applied by `scan_source` and `scan_declared_surface`.
+# The original sets above stay exactly as 28-03 pinned them; the additions are separate constants.
+# ---------------------------------------------------------------------------------------------
+
+EXTRA_FORBIDDEN_IMPORT_ROOTS: Final[frozenset[str]] = frozenset(
+    {"io", "sys", "builtins", "ctypes", "multiprocessing", "pty", "codecs", "fileinput", "runpy"}
+)
+
+EXTRA_FORBIDDEN_CALL_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "FileIO",
+        "fdopen",
+        "makedirs",
+        "removedirs",
+        "rmtree",
+        "copyfile",
+        "copytree",
+        "truncate",
+        "symlink",
+        "mkfifo",
+    }
+)
+
+# A `replace` called on one of these class names is `Path.replace(p, target)`, never `str.replace`.
+PATH_CLASS_NAMES: Final[frozenset[str]] = frozenset(
+    {"Path", "PurePath", "PosixPath", "WindowsPath"}
+)
+
+# A write-capable helper's repository argument may never be derived from either of these.
+ROOT_NAMES: Final[frozenset[str]] = frozenset({"EMS_ROOT", "REPO_ROOT"})
+
+# Every `hayes_verify` module a scanned file may import, and the only attributes (functions or
+# constants) it may use from each. Measured from the declared surface on 2026-09-27 (28-REVIEW-FIX
+# CR-01). Each is a read-only resolver, reader or constant; `demo1a_run_entrypoint` is admitted for
+# its `EXIT_OK` constant only, so `entrypoint.main(...)` or `run_assessment` goes red. Adding a name
+# is a reviewed change to this table, never a silent one.
+ALLOWED_HAYES_ATTRIBUTES: Final[dict[str, frozenset[str]]] = {
+    "hayes_verify.demo1a_applicability_resolution": frozenset(
+        {
+            "APPLICABILITY_UNRESOLVED",
+            "CLASSIFICATION_KNOWN_TRUE",
+            "CONFIRMED_EMS_PIN",
+            "EMS_APPLICABILITY_AUTHORITY_PATH",
+            "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+            "EMS_NOT_APPLICABLE_RULE_ABSENT",
+            "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND",
+            "RECOGNISED_NOT_APPLICABLE_RULE_KIND",
+            "TARGET_CLASSIFICATION_UNKNOWN",
+            "_document_refusal",
+            "_entry_refusal",
+            "_read_admitted_authority",
+            "applicability_refusal",
+            "resolve_control_applicability",
+        }
+    ),
+    "hayes_verify.demo1a_checkpoint_ancestry": frozenset({"AncestryPreconditionError"}),
+    "hayes_verify.demo1a_contracts": frozenset({"document_sha256"}),
+    "hayes_verify.demo1a_git_reader": frozenset(
+        {
+            "diff_tree_blobs",
+            "is_ancestor",
+            "read_blob_bytes",
+            "read_commit",
+            "resolve_head_commit",
+            "walk_blobs",
+        }
+    ),
+    "hayes_verify.demo1a_profile_approval_gate": frozenset(
+        {"load_approved_profile", "outcome_when_authority_absent"}
+    ),
+    "hayes_verify.demo1a_profile_conditions": frozenset(
+        {"ems_authority_request_rows", "load_json_strictly"}
+    ),
+    "hayes_verify.demo1a_profile_consumption_gate": frozenset(
+        {"NOT_YET_RULED_SENTINEL", "ruling_record_problems"}
+    ),
+    "hayes_verify.demo1a_run_entrypoint": frozenset({"EXIT_OK"}),
+}
+
+# The sanctioned throwaway-git helpers: the only write-capable names a scanned file may import.
+# All three route every git call through `_throwaway_git`
+# (`test_no_write_the_write_capable_helpers_route_every_git_call_through_throwaway_git`), which
+# refuses this repository's root and the EMS root
+# (`test_no_write_every_write_capable_helper_refuses_this_repository_and_the_ems_root`). At each
+# call site the helper must be handed the test's own `tmp_path` and a repository argument not
+# derived from `ROOT_NAMES` (`imported_surface_problems`).
+WRITE_CAPABLE_TEST_HELPERS: Final[dict[str, frozenset[str]]] = {
+    "test_demo1a_readonly_proof": frozenset({"_throwaway_git"}),
+    "test_demo1a_profile_consumption_gate": frozenset(
+        {"_init_throwaway", "_commit_files_in_throwaway"}
+    ),
+}
+
+# Every other name a scanned file may import from another test module. Each is proven write-free
+# by the same sweep over its own source and same-module helpers
+# (`test_no_write_every_allowlisted_pure_test_helper_is_write_free`).
+PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
+    "test_demo1a_certification_gate_record": frozenset(
+        {
+            "_item_sections",
+            "_option_lines",
+            "_question_item_sections",
+            "_record_asked_question",
+            "_record_offered_options_line",
+            "_ruling_body_problems",
+            "_synthetic_ruling_body",
+            "ruled_selection",
+        }
+    ),
+    "test_demo1a_phase28_governance": frozenset({"exit_code_paragraph_problems"}),
+}
+
+# A test module imported whole: the only attributes a scanned file may read from it. Never called
+# through the module alias.
+TEST_MODULE_ATTRIBUTE_READS: Final[dict[str, frozenset[str]]] = {
+    "test_demo1a_readonly_proof": frozenset({"subprocess"}),
+}
+
+# The tests that deliberately hand a write-capable helper this repository's root or the EMS root,
+# to prove it refuses. Exempt from the root-argument rule only when the function replaces
+# `readonly_proof.subprocess.run` with `monkeypatch.setattr` and the call sits inside a
+# `with pytest.raises(AssertionError...)` block.
+REFUSAL_PROBE_FUNCTIONS: Final[frozenset[str]] = frozenset(
+    {
+        "test_no_write_the_throwaway_helper_refuses_the_ems_root",
+        "test_no_write_every_write_capable_helper_refuses_this_repository_and_the_ems_root",
+    }
+)
+
+_ALL_FORBIDDEN_IMPORT_ROOTS: Final[frozenset[str]] = (
+    FORBIDDEN_IMPORT_ROOTS | EXTRA_FORBIDDEN_IMPORT_ROOTS
+)
+_GETATTR_FORBIDDEN_NAMES: Final[frozenset[str]] = (
+    FORBIDDEN_CALL_NAMES | EXTRA_FORBIDDEN_CALL_NAMES | SUBPROCESS_RUN_NAMES | {"replace"}
+)
+
+
+def _root_name(expression: ast.AST) -> str | None:
+    """The `Name` an attribute, subscript or call chain starts from, or `None`."""
+    node = expression
+    while True:
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, (ast.Attribute, ast.Subscript)):
+            node = node.value
+        elif isinstance(node, ast.Call):
+            node = node.func
+        else:
+            return None
+
+
+def _indirect_call_sites(node: ast.Call) -> list[str]:
+    """The CR-01 call shapes `write_capable_sites` does not report, for one call."""
+    func = node.func
+    line = node.lineno
+    sites: list[str] = []
+    if isinstance(func, (ast.Call, ast.Subscript, ast.Lambda)):
+        sites.append(f"{line}: dynamic callee")
+    name = getattr(func, "id", None) or getattr(func, "attr", None)
+    if name in EXTRA_FORBIDDEN_CALL_NAMES:
+        sites.append(f"{line}: {name}")
+    if isinstance(func, ast.Attribute) and func.attr == "replace":
+        if node.keywords:
+            sites.append(f"{line}: replace with a keyword")
+        if isinstance(func.value, ast.Name) and func.value.id in PATH_CLASS_NAMES:
+            sites.append(f"{line}: {func.value.id}.replace")
+    root = _root_name(func)
+    if root in _ALL_FORBIDDEN_IMPORT_ROOTS:
+        sites.append(f"{line}: call through {root}")
+    if isinstance(func, ast.Name) and func.id == "getattr":
+        attribute = node.args[1] if len(node.args) >= 2 else None
+        if not (isinstance(attribute, ast.Constant) and isinstance(attribute.value, str)):
+            sites.append(f"{line}: getattr with a computed name")
+        elif attribute.value in _GETATTR_FORBIDDEN_NAMES:
+            sites.append(f"{line}: getattr {attribute.value}")
+    return sites
+
+
+def indirect_write_sites(tree: ast.AST) -> list[str]:
+    """CR-01: the write-capable shapes `write_capable_sites` does not see, as `"<line>: <shape>"`.
+
+    An import is reported when its first dotted component is in `EXTRA_FORBIDDEN_IMPORT_ROOTS`. A
+    call is reported when its callee is itself a call, subscript or lambda (`getattr(p, "x")(...)`,
+    `helpers["x"](...)`); when its name is in `EXTRA_FORBIDDEN_CALL_NAMES`; when it is `replace`
+    with any keyword, or `replace` called on a `PATH_CLASS_NAMES` class (`Path.replace(p, x)`);
+    when its callee chain starts from a forbidden import root (`io.FileIO(...)`,
+    `sys.modules["subprocess"].run(...)`); or when it is `getattr` with a computed name or with a
+    forbidden name.
+    """
+    sites: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root in EXTRA_FORBIDDEN_IMPORT_ROOTS:
+                    sites.append(f"{node.lineno}: import {root}")
+        elif isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if root in EXTRA_FORBIDDEN_IMPORT_ROOTS:
+                sites.append(f"{node.lineno}: from {root} import ...")
+        elif isinstance(node, ast.Call):
+            sites.extend(_indirect_call_sites(node))
+    return sites
+
+
+def _is_governed_module(module: str) -> bool:
+    """True for `hayes_verify` and for another test module: the imports the allowlists govern."""
+    root = module.split(".")[0]
+    return root == "hayes_verify" or root.startswith("test_") or root in {"tests", "conftest"}
+
+
+def _import_bindings(
+    module_tree: ast.AST,
+) -> tuple[dict[str, str], dict[str, tuple[str, str]], list[str]]:
+    """`(module aliases, name aliases, shape problems)` for every governed import in
+    `module_tree`. A module alias maps to the full module name; a name alias maps to
+    `(module, name)`."""
+    module_aliases: dict[str, str] = {}
+    name_aliases: dict[str, tuple[str, str]] = {}
+    problems: list[str] = []
+    for node in ast.walk(module_tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if not _is_governed_module(alias.name):
+                    continue
+                if alias.asname is None and "." in alias.name:
+                    problems.append(f"{node.lineno}: dotted import {alias.name} without an alias")
+                    continue
+                module_aliases[alias.asname or alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                problems.append(f"{node.lineno}: relative import")
+                continue
+            module = node.module or ""
+            if not _is_governed_module(module):
+                continue
+            for alias in node.names:
+                bound = alias.asname or alias.name
+                if alias.name == "*":
+                    problems.append(f"{node.lineno}: star import from {module}")
+                elif module == "hayes_verify":
+                    module_aliases[bound] = f"hayes_verify.{alias.name}"
+                else:
+                    name_aliases[bound] = (module, alias.name)
+    return module_aliases, name_aliases, problems
+
+
+def _allowed_module_attributes(module: str) -> frozenset[str]:
+    return ALLOWED_HAYES_ATTRIBUTES.get(module, frozenset()) | TEST_MODULE_ATTRIBUTE_READS.get(
+        module, frozenset()
+    )
+
+
+def _allowed_imported_names(module: str) -> frozenset[str]:
+    return (
+        ALLOWED_HAYES_ATTRIBUTES.get(module, frozenset())
+        | PURE_TEST_HELPER_IMPORTS.get(module, frozenset())
+        | WRITE_CAPABLE_TEST_HELPERS.get(module, frozenset())
+    )
+
+
+def _is_write_capable_helper(binding: tuple[str, str]) -> bool:
+    module, name = binding
+    return name in WRITE_CAPABLE_TEST_HELPERS.get(module, frozenset())
+
+
+def _test_module_tree(module: str) -> ast.Module:
+    """A fresh parse of `tests/<module>.py`, read as text, never imported."""
+    return ast.parse((REPO_ROOT / "tests" / f"{module}.py").read_text(encoding="utf-8"))
+
+
+def _top_level_def(tree: ast.Module, name: str) -> ast.FunctionDef:
+    """The one top-level `def name` in `tree`. Raises `RuntimeError` unless exactly one."""
+    matches = [
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name
+    ]
+    if len(matches) != 1:
+        raise RuntimeError(f"expected exactly one top-level def {name!r}, found {len(matches)}")
+    return matches[0]
+
+
+def _positional_parameters(function: ast.FunctionDef) -> tuple[str, ...]:
+    return tuple(arg.arg for arg in (*function.args.posonlyargs, *function.args.args))
+
+
+@functools.lru_cache(maxsize=1)
+def _write_helper_positional_parameters() -> dict[str, tuple[str, ...]]:
+    """Each sanctioned helper's positional parameter names, read from its own source by AST."""
+    return {
+        name: _positional_parameters(_top_level_def(_test_module_tree(module), name))
+        for module, names in WRITE_CAPABLE_TEST_HELPERS.items()
+        for name in names
+    }
+
+
+_MISSING: Final[object] = object()
+_UNKNOWN: Final[object] = object()
+
+
+def _bound_argument(call: ast.Call, positional: tuple[str, ...], parameter: str) -> object:
+    """The expression `call` binds to `parameter`, `_MISSING`, or `_UNKNOWN` (a `*`/`**` splat)."""
+    for keyword in call.keywords:
+        if keyword.arg is None:
+            return _UNKNOWN
+        if keyword.arg == parameter:
+            return keyword.value
+    if parameter in positional:
+        index = positional.index(parameter)
+        if any(isinstance(arg, ast.Starred) for arg in call.args[: index + 1]):
+            return _UNKNOWN
+        if index < len(call.args):
+            return call.args[index]
+    return _MISSING
+
+
+def _references(expression: ast.AST, names: frozenset[str] | set[str]) -> bool:
+    return any(isinstance(node, ast.Name) and node.id in names for node in ast.walk(expression))
+
+
+def _root_derived_names(scope_node: ast.AST) -> set[str]:
+    """Every name `scope_node` binds, directly or transitively, from an expression naming
+    `ROOT_NAMES` -- assignment, augmented or annotated assignment, walrus, `for`, comprehension
+    and `with ... as` targets. Over-approximates by design."""
+    pairs: list[tuple[list[ast.AST], ast.AST]] = []
+    for node in ast.walk(scope_node):
+        if isinstance(node, ast.Assign):
+            pairs.append((list(node.targets), node.value))
+        elif (
+            isinstance(node, (ast.AnnAssign, ast.AugAssign)) and node.value is not None
+        ) or isinstance(node, ast.NamedExpr):
+            pairs.append(([node.target], node.value))
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            pairs.append(([node.target], node.iter))
+        elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+            pairs.append(([node.optional_vars], node.context_expr))
+    derived: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for targets, value in pairs:
+            if not _references(value, ROOT_NAMES | derived):
+                continue
+            for target in targets:
+                for name in ast.walk(target):
+                    if isinstance(name, ast.Name) and name.id not in derived:
+                        derived.add(name.id)
+                        changed = True
+    return derived
+
+
+def _is_monkeypatched_refusal_probe(function: ast.AST | None) -> bool:
+    if not isinstance(function, ast.FunctionDef) or function.name not in REFUSAL_PROBE_FUNCTIONS:
+        return False
+    for node in ast.walk(function):
+        if (
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "monkeypatch.setattr"
+            and len(node.args) >= 2
+            and ast.unparse(node.args[0]) == "readonly_proof.subprocess"
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value == "run"
+        ):
+            return True
+    return False
+
+
+def _inside_raises_assertion_error(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, ast.With):
+            for item in current.items:
+                context = item.context_expr
+                if (
+                    isinstance(context, ast.Call)
+                    and ast.unparse(context.func) == "pytest.raises"
+                    and context.args
+                    and ast.unparse(context.args[0]) == "AssertionError"
+                ):
+                    return True
+        if isinstance(current, ast.FunctionDef):
+            return False
+        current = parents.get(current)
+    return False
+
+
+def _tmp_path_default_problems(function: ast.FunctionDef) -> list[str]:
+    arguments = function.args
+    positional = [*arguments.posonlyargs, *arguments.args]
+    defaulted = positional[len(positional) - len(arguments.defaults) :]
+    defaulted += [
+        arg
+        for arg, default in zip(arguments.kwonlyargs, arguments.kw_defaults, strict=True)
+        if default is not None
+    ]
+    return [
+        f"{function.lineno}: {function.name} gives tmp_path a default"
+        for arg in defaulted
+        if arg.arg == "tmp_path"
+    ]
+
+
+def _write_helper_call_problems(
+    node: ast.Call,
+    helper: str,
+    positional: tuple[str, ...],
+    *,
+    derived: set[str],
+    exempt: bool,
+) -> list[str]:
+    line = node.lineno
+    problems: list[str] = []
+    if "repo" in positional:
+        repo = _bound_argument(node, positional, "repo")
+        if repo is _UNKNOWN or repo is _MISSING:
+            problems.append(f"{line}: {helper} repository argument cannot be read")
+        elif _references(repo, ROOT_NAMES | derived) and not exempt:
+            problems.append(f"{line}: {helper} handed a repository derived from a root")
+    if helper == "_init_throwaway":
+        name = _bound_argument(node, positional, "name")
+        if not (
+            isinstance(name, ast.Constant)
+            and isinstance(name.value, str)
+            and name.value not in {"", ".", ".."}
+            and not any(separator in name.value for separator in ("/", "\\"))
+        ):
+            problems.append(f"{line}: _init_throwaway name is not a plain directory name")
+    return problems
+
+
+def imported_surface_problems(
+    module_tree: ast.Module, scope: list[ast.AST], *, check_imports: bool
+) -> list[str]:
+    """CR-01: every use, inside `scope`, of a name `module_tree` imports from `hayes_verify` or
+    from another test module that the allowlists do not admit, as `"<line>: <problem>"`.
+
+    - A module alias may be used only as `alias.<attribute>` with the attribute allowlisted for
+      that module (or as `hasattr(alias, ...)`); a test module alias is never called through.
+    - An imported name must be allowlisted for its module; a sanctioned write-capable helper may
+      be referenced only as the callee of a direct call.
+    - Every call to a sanctioned write-capable helper, or to a same-module function taking
+      `tmp_path`, binds `tmp_path` to the bare name `tmp_path`, which is never rebound and never
+      defaulted. A helper's repository argument is never derived from `ROOT_NAMES` except in a
+      monkeypatched `REFUSAL_PROBE_FUNCTIONS` test inside `pytest.raises(AssertionError)`.
+      `_init_throwaway`'s directory name is a plain constant with no separator.
+
+    With `check_imports`, every governed import statement in `module_tree` is itself checked.
+    """
+    module_aliases, name_aliases, problems = _import_bindings(module_tree)
+    if not check_imports:
+        problems = []
+    else:
+        for module in sorted(set(module_aliases.values())):
+            if module not in ALLOWED_HAYES_ATTRIBUTES and module not in TEST_MODULE_ATTRIBUTE_READS:
+                problems.append(f"import of unlisted module {module}")
+        for module, name in sorted(set(name_aliases.values())):
+            if name not in _allowed_imported_names(module):
+                problems.append(f"import of unlisted name {module}.{name}")
+
+    helper_positional = _write_helper_positional_parameters()
+    local_defs = {
+        node.name: node
+        for node in getattr(module_tree, "body", [])
+        if isinstance(node, ast.FunctionDef)
+    }
+    parents: dict[ast.AST, ast.AST] = {}
+    enclosing: dict[ast.AST, ast.AST] = {}
+    for root in scope:
+        for parent in ast.walk(root):
+            for child in ast.iter_child_nodes(parent):
+                parents[child] = parent
+        for function in ast.walk(root):
+            if isinstance(function, ast.FunctionDef):
+                for inner in ast.walk(function):
+                    enclosing[inner] = function
+    derived_by_scope: dict[ast.AST | None, set[str]] = {}
+
+    for root in scope:
+        for node in ast.walk(root):
+            if isinstance(node, ast.FunctionDef):
+                problems.extend(_tmp_path_default_problems(node))
+            elif isinstance(node, ast.Name):
+                problems.extend(
+                    _name_use_problems(node, parents, module_aliases, name_aliases)
+                )
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                callee = node.func.id
+                function = enclosing.get(node)
+                if function not in derived_by_scope:
+                    derived_by_scope[function] = _root_derived_names(function or root)
+                binding = name_aliases.get(callee)
+                if binding is not None and _is_write_capable_helper(binding):
+                    helper = binding[1]
+                    positional = helper_positional[helper]
+                    exempt = _is_monkeypatched_refusal_probe(
+                        function
+                    ) and _inside_raises_assertion_error(node, parents)
+                    problems.extend(
+                        _write_helper_call_problems(
+                            node,
+                            helper,
+                            positional,
+                            derived=derived_by_scope[function],
+                            exempt=exempt,
+                        )
+                    )
+                elif callee in local_defs and "tmp_path" in {
+                    arg.arg
+                    for arg in (
+                        *local_defs[callee].args.posonlyargs,
+                        *local_defs[callee].args.args,
+                        *local_defs[callee].args.kwonlyargs,
+                    )
+                }:
+                    positional = _positional_parameters(local_defs[callee])
+                else:
+                    continue
+                bound = _bound_argument(node, positional, "tmp_path")
+                if not (isinstance(bound, ast.Name) and bound.id == "tmp_path"):
+                    problems.append(f"{node.lineno}: {callee} is not handed the test's tmp_path")
+    return problems
+
+
+def _name_use_problems(
+    node: ast.Name,
+    parents: dict[ast.AST, ast.AST],
+    module_aliases: dict[str, str],
+    name_aliases: dict[str, tuple[str, str]],
+) -> list[str]:
+    line = node.lineno
+    if not isinstance(node.ctx, ast.Load):
+        return [f"{line}: tmp_path rebound"] if node.id == "tmp_path" else []
+    parent = parents.get(node)
+    if node.id in module_aliases:
+        module = module_aliases[node.id]
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            if parent.attr not in _allowed_module_attributes(module):
+                return [f"{line}: {module}.{parent.attr} is not allowlisted"]
+            grandparent = parents.get(parent)
+            if (
+                not module.startswith("hayes_verify")
+                and isinstance(grandparent, ast.Call)
+                and grandparent.func is parent
+            ):
+                return [f"{line}: call through test module alias {node.id}"]
+            return []
+        if (
+            isinstance(parent, ast.Call)
+            and isinstance(parent.func, ast.Name)
+            and parent.func.id == "hasattr"
+            and parent.args
+            and parent.args[0] is node
+        ):
+            return []
+        return [f"{line}: module alias {node.id} used other than as alias.<attribute>"]
+    if node.id in name_aliases:
+        module, name = name_aliases[node.id]
+        if name not in _allowed_imported_names(module):
+            return [f"{line}: {module}.{name} is not allowlisted"]
+        if _is_write_capable_helper((module, name)) and not (
+            isinstance(parent, ast.Call) and parent.func is node
+        ):
+            return [f"{line}: {name} referenced other than as the callee of a direct call"]
+    return []
+
+
+def _same_module_closure(module_tree: ast.Module, start: ast.FunctionDef) -> list[ast.AST]:
+    """`start` and every top-level `def` of `module_tree` it names, transitively."""
+    local_defs = {node.name: node for node in module_tree.body if isinstance(node, ast.FunctionDef)}
+    closure: list[ast.AST] = [start]
+    seen = {start.name}
+    queue = [start]
+    while queue:
+        function = queue.pop()
+        for node in ast.walk(function):
+            if (
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Load)
+                and node.id in local_defs
+                and node.id not in seen
+            ):
+                seen.add(node.id)
+                closure.append(local_defs[node.id])
+                queue.append(local_defs[node.id])
+    return closure
+
+
+def scan_module_scope(module_tree: ast.Module, scope: list[ast.AST], *, check_imports: bool):
+    """Every finding of the three sweeps over `scope`, a part of `module_tree`."""
+    sites: list[str] = []
+    for node in scope:
+        sites.extend(write_capable_sites(node))
+        sites.extend(indirect_write_sites(node))
+    sites.extend(imported_surface_problems(module_tree, scope, check_imports=check_imports))
+    return sites
+
+
 def scan_source(text: str) -> list[str]:
-    """`write_capable_sites` over the whole of `text`, parsed fresh."""
-    return write_capable_sites(ast.parse(text))
+    """`write_capable_sites`, `indirect_write_sites` and `imported_surface_problems` over the
+    whole of `text`, parsed fresh."""
+    tree = ast.parse(text)
+    return scan_module_scope(tree, [tree], check_imports=True)
 
 
 def scan_declared_surface() -> dict[str, list[str]]:
-    """`write_capable_sites` over every declared Phase 28 file and function, keyed by the file (or
-    `"<file>::<function>"`) with any findings. Raises `RuntimeError` unless a declared function
-    resolves to exactly one top-level `def`."""
+    """The three sweeps over every declared Phase 28 file and function, keyed by the file (or
+    `"<file>::<function>"`) with any findings. A declared function is scanned together with every
+    same-module helper it names. Raises `RuntimeError` unless a declared function resolves to
+    exactly one top-level `def`."""
     findings: dict[str, list[str]] = {}
     for rel_path in sorted(PHASE_TWENTY_EIGHT_SCANNED_FILES):
         path = REPO_ROOT / rel_path
@@ -183,7 +792,8 @@ def scan_declared_surface() -> dict[str, list[str]]:
                     f"expected exactly one top-level def {function_name!r} in {rel_path}, "
                     f"found {len(matches)}"
                 )
-            sites = write_capable_sites(matches[0])
+            closure = _same_module_closure(tree, matches[0])
+            sites = scan_module_scope(tree, closure, check_imports=False)
             if sites:
                 findings[f"{rel_path}::{function_name}"] = sites
     return findings
@@ -256,6 +866,279 @@ def test_no_write_the_throwaway_helper_refuses_the_ems_root(
     monkeypatch.setattr(readonly_proof.subprocess, "run", _fail_if_called)
     with pytest.raises(AssertionError, match="outside the test's tmp_path"):
         _throwaway_git(EMS_ROOT, "rev-parse", "HEAD", tmp_path=tmp_path)
+
+
+# CR-01 negative controls: each source below must make the sweep fire. Imports are spelled out
+# where the shape depends on them, exactly as a scanned file would have to spell them.
+_COMMIT_HELPER_IMPORT: Final[str] = (
+    "from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway\n"
+)
+_INIT_HELPER_IMPORT: Final[str] = (
+    "from test_demo1a_profile_consumption_gate import _init_throwaway\n"
+)
+_READONLY_IMPORTS: Final[str] = (
+    "import test_demo1a_readonly_proof as readonly_proof\n"
+    "from test_demo1a_readonly_proof import _throwaway_git\n"
+)
+
+_FORBIDDEN_INDIRECT_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    ("replace_keyword", 'p.replace(target=EMS_ROOT / "y")'),
+    ("path_class_replace", 'Path.replace(p, EMS_ROOT / "y")'),
+    ("io_fileio", 'io.FileIO(EMS_ROOT / "x", "w")'),
+    ("getattr_write_text", 'getattr(p, "write_text")("y")'),
+    ("getattr_computed_name", "getattr(p, name)"),
+    ("sys_modules_subprocess", 'sys.modules["subprocess"].run(["git", "commit"])'),
+    ("subscript_callee", 'helpers["x"](EMS_ROOT)'),
+    (
+        "entrypoint_main",
+        (
+            "from hayes_verify import demo1a_run_entrypoint as entrypoint\n"
+            'entrypoint.main(["--run-root", str(EMS_ROOT / "x")])'
+        ),
+    ),
+    (
+        "unlisted_hayes_name",
+        "from hayes_verify.demo1a_run_entrypoint import run_assessment",
+    ),
+    ("unlisted_hayes_module", "from hayes_verify import demo1a_evidence_writer as writer"),
+    ("unlisted_test_helper", "from test_demo1a_readonly_proof import _build_throwaway_history"),
+    (
+        "test_module_alias_call",
+        _READONLY_IMPORTS
+        + 'readonly_proof._throwaway_git(EMS_ROOT, "init", tmp_path=tmp_path)',
+    ),
+    ("test_module_alias_bare", _READONLY_IMPORTS + "alias = readonly_proof"),
+    (
+        "commit_helper_at_ems_root",
+        _COMMIT_HELPER_IMPORT
+        + "def f(tmp_path):\n"
+        + '    _commit_files_in_throwaway(EMS_ROOT, {}, tmp_path=tmp_path, message="m")\n',
+    ),
+    (
+        "commit_helper_at_repo_root_via_a_name",
+        _COMMIT_HELPER_IMPORT
+        + "def f(tmp_path):\n"
+        + '    repo = REPO_ROOT / "x"\n'
+        + '    _commit_files_in_throwaway(repo, {}, tmp_path=tmp_path, message="m")\n',
+    ),
+    (
+        "commit_helper_foreign_tmp_path",
+        _COMMIT_HELPER_IMPORT
+        + "def f(repo):\n"
+        + '    _commit_files_in_throwaway(repo, {}, tmp_path=EMS_ROOT.parent, message="m")\n',
+    ),
+    (
+        "commit_helper_missing_tmp_path",
+        _COMMIT_HELPER_IMPORT
+        + 'def f(repo):\n    _commit_files_in_throwaway(repo, {}, message="m")\n',
+    ),
+    (
+        "commit_helper_splatted_arguments",
+        _COMMIT_HELPER_IMPORT + "def f(tmp_path):\n    _commit_files_in_throwaway(**arguments)\n",
+    ),
+    ("commit_helper_aliased", _COMMIT_HELPER_IMPORT + "helper = _commit_files_in_throwaway\n"),
+    (
+        "init_helper_escaping_name",
+        _INIT_HELPER_IMPORT + 'def f(tmp_path):\n    _init_throwaway(tmp_path, "../escape")\n',
+    ),
+    (
+        "init_helper_foreign_tmp_path",
+        _INIT_HELPER_IMPORT + 'def f():\n    _init_throwaway(EMS_ROOT.parent, "ems")\n',
+    ),
+    ("tmp_path_rebound", "def f(tmp_path):\n    tmp_path = EMS_ROOT\n"),
+    ("tmp_path_defaulted", "def f(tmp_path=EMS_ROOT):\n    return tmp_path\n"),
+    (
+        "local_helper_foreign_tmp_path",
+        "def g(tmp_path):\n    return tmp_path\n\n\ndef f():\n    g(EMS_ROOT)\n",
+    ),
+    (
+        "refusal_probe_outside_raises",
+        _READONLY_IMPORTS
+        + "def test_no_write_the_throwaway_helper_refuses_the_ems_root(monkeypatch, tmp_path):\n"
+        + '    monkeypatch.setattr(readonly_proof.subprocess, "run", stub)\n'
+        + '    _throwaway_git(EMS_ROOT, "init", tmp_path=tmp_path)\n',
+    ),
+    (
+        "refusal_probe_without_monkeypatch",
+        _READONLY_IMPORTS
+        + "def test_no_write_the_throwaway_helper_refuses_the_ems_root(monkeypatch, tmp_path):\n"
+        + "    with pytest.raises(AssertionError):\n"
+        + '        _throwaway_git(EMS_ROOT, "init", tmp_path=tmp_path)\n',
+    ),
+    (
+        "unlisted_probe_name",
+        _READONLY_IMPORTS
+        + "def test_some_other_probe(monkeypatch, tmp_path):\n"
+        + '    monkeypatch.setattr(readonly_proof.subprocess, "run", stub)\n'
+        + "    with pytest.raises(AssertionError):\n"
+        + '        _throwaway_git(EMS_ROOT, "init", tmp_path=tmp_path)\n',
+    ),
+)
+
+# CR-01 positive controls: the sanctioned uses the scanned files rely on stay clean.
+_CLEAN_INDIRECT_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "helpers_in_tmp_path",
+        "from test_demo1a_profile_consumption_gate import _init_throwaway\n"
+        + _COMMIT_HELPER_IMPORT
+        + "def f(tmp_path):\n"
+        + '    repo = _init_throwaway(tmp_path, "throwaway")\n'
+        + '    _commit_files_in_throwaway(repo, {}, tmp_path=tmp_path, message="m")\n',
+    ),
+    (
+        "entrypoint_exit_ok",
+        "from hayes_verify import demo1a_run_entrypoint as entrypoint\ncode = entrypoint.EXIT_OK",
+    ),
+    (
+        "hasattr_on_a_module_alias",
+        'from hayes_verify import demo1a_applicability_resolution as r\nhasattr(r, "x")',
+    ),
+    ("getattr_constant_read", 'getattr(func, "id", None)'),
+    (
+        "sanctioned_refusal_probe",
+        _READONLY_IMPORTS
+        + "def test_no_write_the_throwaway_helper_refuses_the_ems_root(monkeypatch, tmp_path):\n"
+        + '    monkeypatch.setattr(readonly_proof.subprocess, "run", stub)\n'
+        + '    with pytest.raises(AssertionError, match="x"):\n'
+        + '        _throwaway_git(EMS_ROOT, "init", tmp_path=tmp_path)\n',
+    ),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_INDIRECT_SOURCES)
+def test_no_write_scan_fires_on_each_indirect_shape(name: str, source: str) -> None:
+    assert scan_source(source), name
+
+
+@pytest.mark.parametrize(
+    "source",
+    sorted(
+        [f"import {root}" for root in EXTRA_FORBIDDEN_IMPORT_ROOTS]
+        + [f"from {root} import anything" for root in EXTRA_FORBIDDEN_IMPORT_ROOTS]
+        + [f"{root}.anything(1)" for root in sorted(_ALL_FORBIDDEN_IMPORT_ROOTS)]
+        + [f"x.{name}(1)" for name in EXTRA_FORBIDDEN_CALL_NAMES]
+        + [f'getattr(x, "{name}")' for name in _GETATTR_FORBIDDEN_NAMES]
+    ),
+)
+def test_no_write_scan_fires_on_each_extra_forbidden_name(source: str) -> None:
+    assert scan_source(source), source
+
+
+@pytest.mark.parametrize(("name", "source"), _CLEAN_INDIRECT_SOURCES)
+def test_no_write_scan_passes_each_sanctioned_indirect_use(name: str, source: str) -> None:
+    assert scan_source(source) == [], name
+
+
+def test_no_write_every_write_capable_helper_refuses_this_repository_and_the_ems_root(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """CR-01: the two helpers taking a repository argument refuse both roots before any
+    `subprocess.run`. `_init_throwaway` takes no repository argument: its target is always
+    `tmp_path / name`, and `imported_surface_problems` refuses any other `tmp_path` or a name
+    with a separator (`init_helper_*` controls above)."""
+
+    def _fail_if_called(*args: object, **kwargs: object) -> None:
+        pytest.fail("subprocess.run must not be invoked for either root")
+
+    monkeypatch.setattr(readonly_proof.subprocess, "run", _fail_if_called)
+    with pytest.raises(AssertionError, match="this repository's root"):
+        _throwaway_git(REPO_ROOT, "hash-object", "-w", "--stdin", tmp_path=tmp_path, stdin="x")
+    with pytest.raises(AssertionError, match="outside the test's tmp_path"):
+        _throwaway_git(EMS_ROOT, "hash-object", "-w", "--stdin", tmp_path=tmp_path, stdin="x")
+    with pytest.raises(AssertionError, match="this repository's root"):
+        _commit_files_in_throwaway(REPO_ROOT, {"a.txt": "a\n"}, tmp_path=tmp_path, message="m")
+    with pytest.raises(AssertionError, match="outside the test's tmp_path"):
+        _commit_files_in_throwaway(EMS_ROOT, {"a.txt": "a\n"}, tmp_path=tmp_path, message="m")
+
+
+def _shapes(function: ast.AST) -> list[str]:
+    return [
+        site.split(": ", 1)[1]
+        for site in write_capable_sites(function) + indirect_write_sites(function)
+    ]
+
+
+def test_no_write_the_write_capable_helpers_route_every_git_call_through_throwaway_git() -> None:
+    """CR-01: read from source by AST, never imported for inspection. `_throwaway_git` spells
+    exactly one write-capable call, `subprocess.run`, after its three refusing assertions (it is
+    reported by both sweeps);
+    `_init_throwaway`'s only other write is `mkdir` of `Path(tmp_path) / name`;
+    `_commit_files_in_throwaway` spells none; both call `_throwaway_git`, imported from
+    `test_demo1a_readonly_proof`."""
+    readonly_tree = _test_module_tree("test_demo1a_readonly_proof")
+    throwaway = _top_level_def(readonly_tree, "_throwaway_git")
+    # The one call is reported twice: by name (`write_capable_sites`) and by its import root.
+    assert _shapes(throwaway) == ["subprocess.run", "call through subprocess"]
+    run_line = next(
+        node.lineno
+        for node in ast.walk(throwaway)
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "subprocess.run"
+    )
+    guards = [
+        ast.unparse(node.test)
+        for node in ast.walk(throwaway)
+        if isinstance(node, ast.Assert) and node.lineno < run_line
+    ]
+    assert len(guards) == 3, guards
+    assert any("REPO_ROOT" in guard for guard in guards), guards
+    assert any("is_relative_to" in guard for guard in guards), guards
+    assert any("redirecting" in guard for guard in guards), guards
+
+    gate_tree = _test_module_tree("test_demo1a_profile_consumption_gate")
+    imported = {
+        (node.module, alias.name)
+        for node in gate_tree.body
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+    assert ("test_demo1a_readonly_proof", "_throwaway_git") in imported
+    init = _top_level_def(gate_tree, "_init_throwaway")
+    assert _shapes(init) == ["mkdir"]
+    assigns = [ast.unparse(node) for node in ast.walk(init) if isinstance(node, ast.Assign)]
+    assert "repo = Path(tmp_path) / name" in assigns, assigns
+    commit = _top_level_def(gate_tree, "_commit_files_in_throwaway")
+    assert _shapes(commit) == []
+    for function in (init, commit):
+        called = {
+            node.func.id
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        assert "_throwaway_git" in called, function.name
+
+
+def test_no_write_every_allowlisted_pure_test_helper_is_write_free() -> None:
+    """CR-01: every `PURE_TEST_HELPER_IMPORTS` name, with every same-module helper it names, is
+    clean under all three sweeps."""
+    checked = 0
+    for module, names in PURE_TEST_HELPER_IMPORTS.items():
+        tree = _test_module_tree(module)
+        for name in sorted(names):
+            closure = _same_module_closure(tree, _top_level_def(tree, name))
+            assert scan_module_scope(tree, closure, check_imports=False) == [], (module, name)
+            checked += 1
+    assert checked == sum(len(names) for names in PURE_TEST_HELPER_IMPORTS.values())
+
+
+def test_no_write_the_closure_follows_same_module_helpers() -> None:
+    """CR-01 negative control: a declared function that is clean itself but names a same-module
+    helper that writes is reported through the closure."""
+    tree = ast.parse(
+        'def declared():\n    return helper()\n\n\ndef helper():\n    return open("x", "w")\n'
+    )
+    declared = _top_level_def(tree, "declared")
+    assert write_capable_sites(declared) == []
+    assert scan_module_scope(tree, _same_module_closure(tree, declared), check_imports=False)
+
+
+def test_no_write_the_hayes_allowlist_admits_no_writer() -> None:
+    """CR-01: the entry point is admitted for its exit constant only, and no allowlisted
+    `hayes_verify` name is spelled like a writer or a run driver."""
+    assert ALLOWED_HAYES_ATTRIBUTES["hayes_verify.demo1a_run_entrypoint"] == frozenset({"EXIT_OK"})
+    writer = re.compile(r"(?i)(write|seal|persist|save|mkdir|^main$|run_assessment)")
+    for module, names in ALLOWED_HAYES_ATTRIBUTES.items():
+        for name in names:
+            assert not writer.search(name), (module, name)
 
 
 # ---------------------------------------------------------------------------------------------

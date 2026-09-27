@@ -4572,4 +4572,20 @@ checkpoint record, or the security audit has moved).
 modified beyond the `265` baseline, mid-edit before this commit; the ledger edit is being made in
 this same edit). No scratch file lives in the repository.
 
-**Task 2 commit:** recorded below, after the commit is made.
+**Task 2 commit:** `cdbba36ff7` (test).
+
+### Task 2 follow-up -- numstat confirms exactly 2 deleted
+
+**Task 2 commit (recorded here, append-only):** `cdbba36ff7` (test).
+
+**Numstat against `27-21 BASE`** (`0a37c88de6ac1fa524ebabf9062729cb01b12e1f`), taken after the
+Task 2 commit:
+
+    git diff --numstat 0a37c88de6ac1fa524ebabf9062729cb01b12e1f cdbba36ff7ab56e1c84798178d47bf5857a4dea2 -- tests/test_demo1a_phase27_governance.py tests/test_demo1a_certification_gate_record.py
+
+->
+
+    327	2	tests/test_demo1a_phase27_governance.py
+
+`2` deleted. The gate-record file prints no line, because it is untouched -- R27-06 (B), G11
+satisfied for the whole plan.

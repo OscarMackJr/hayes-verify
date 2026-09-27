@@ -140,7 +140,7 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
 - [x] **Phase 26: Assessment Package & Orchestration Entry Point** - A schema-valid assessment
   package is sealed atomically, and one stable orchestration entry point runs the transaction with
   machine-readable JSON output and proven deterministic replay
-- [ ] **Phase 27: Certification & the Closing Review Gate** - The DEMO-1A certification package and
+- [x] **Phase 27: Certification & the Closing Review Gate** - The DEMO-1A certification package and
   the review-gate packet are prepared, and v4.0 stops at the human review gate, reached and not
   performed until the developer rules
 
@@ -1442,7 +1442,7 @@ golden packages and replay proof)
      run 2: 2481 passed, with only the two D2 accepted-residual failures), and a written record
      confirms no existing test was relaxed or deleted, no DEMO-0 artifact changed, and
      `pyproject.toml` is byte-unchanged.
-**Plans**: 19 plans (9 + 10 gap closure)
+**Plans**: 20 plans (9 + 11 gap closure)
 - [x] 27-01-PLAN.md -- DI-25-01/02: pinned-clean-filter hash-object reads (wave 1)
 - [x] 27-02-PLAN.md -- DI-25-03a reflow; DI-25-03b unfixed; D2 residual re-confirmed (wave 2)
 - [x] 27-03-PLAN.md -- declared paths 26->34; dated RECON supersession, DI-26-04 (wave 3)
@@ -1462,6 +1462,7 @@ golden packages and replay proof)
 - [x] 27-17-PLAN.md -- gap: blocking checkpoint, CERT extension (R27-02) (wave 17)
 - [x] 27-18-PLAN.md -- gap round 3: GC-CR-01 run/replay bound to the fixed tree; GC-WR-01/02 (wave 18)
 - [x] 27-19-PLAN.md -- gap round 4: GC2-CR-01 strict ledger/prediction binding; outcome check (wave 19)
+- [x] 27-20-PLAN.md -- gap: T-27-129 timeout-admission cap; head_at_task1 parent binding (wave 20)
 
 ## Progress
 
@@ -1496,7 +1497,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
-| 27. Certification & the Closing Review Gate | v4.0 | 19/19 | In Progress | - |
+| 27. Certification & the Closing Review Gate | v4.0 | 20/20 | Complete | 2026-09-27 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -37,6 +37,7 @@ import ast
 import copy
 import inspect
 import json
+import re
 import textwrap
 from pathlib import Path
 from typing import Final
@@ -187,6 +188,118 @@ def _return_names(function: object) -> tuple[object, ...]:
     return tuple(names)
 
 
+def _guard_return_pairs(function: object) -> tuple[tuple[str, object], ...]:
+    """WR-10: each `if` in `function` whose body is a single `return`, in source order, as
+    `(guard, returned name)`. The guard is the unparsed test; when the statement just before the
+    `if` assigns a name the test reads, that assignment is prefixed (`"<assign>; <test>"`); an
+    `if` inside a `for` loop is prefixed with the loop header (`"for <t> in <it>: ..."`)."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
+    parents: dict[ast.AST, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            parents[child] = parent
+    guards = sorted(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.If)
+            and len(node.body) == 1
+            and isinstance(node.body[0], ast.Return)
+        ),
+        key=lambda node: (node.lineno, node.col_offset),
+    )
+    pairs: list[tuple[str, object]] = []
+    for node in guards:
+        guard = ast.unparse(node.test)
+        container = parents[node]
+        body = getattr(container, "body", [])
+        index = body.index(node) if node in body else -1
+        previous = body[index - 1] if index > 0 else None
+        read = {name.id for name in ast.walk(node.test) if isinstance(name, ast.Name)}
+        if (
+            isinstance(previous, ast.Assign)
+            and len(previous.targets) == 1
+            and isinstance(previous.targets[0], ast.Name)
+            and previous.targets[0].id in read
+        ):
+            guard = f"{ast.unparse(previous)}; {guard}"
+        if isinstance(container, ast.For):
+            guard = f"for {ast.unparse(container.target)} in {ast.unparse(container.iter)}: {guard}"
+        value = node.body[0].value
+        pairs.append((guard, value.id if isinstance(value, ast.Name) else ast.dump(value)))
+    return tuple(pairs)
+
+
+# WR-10 (28-REVIEW.md): the guarding predicate of each position, pinned beside its code.
+ENTRY_REFUSAL_GUARDS: Final[tuple[tuple[str, str], ...]] = (
+    ("not _control_entry_well_formed(entry)", "EMS_CONTROL_ENTRY_MALFORMED"),
+    ("_control_id_shared(entry, document)", "EMS_CONTROL_ENTRY_AMBIGUOUS"),
+    (
+        "not _control_default_applicability_recognised(entry)",
+        "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+    ),
+    ("not _not_applicable_rule_present(entry)", "EMS_NOT_APPLICABLE_RULE_ABSENT"),
+    (
+        "when = _recognised_rule_when(entry); when is None",
+        "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+    ),
+    ("not _rule_fields_declared(when, document)", "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED"),
+    ("not _not_applicable_authority_present(entry)", "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT"),
+    (
+        "not _not_applicable_authority_recognised(entry.get('not_applicable_authority'))",
+        "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+    ),
+    (
+        (
+            "for field in when: actual_state = supplied.get(field, CLASSIFICATION_UNKNOWN); "
+            "not _target_fact_known(actual_state)"
+        ),
+        "TARGET_CLASSIFICATION_UNKNOWN",
+    ),
+)
+
+DIAGNOSIS_RECORD_PATH: Final[str] = "docs/demo1b/DEMO_1B_W1_DIAGNOSIS.md"
+
+_TABLE_ROW_RE: Final[re.Pattern[str]] = re.compile(r"^\| (\d+) \| (.+?) \| (.+?) \|$")
+_BACKTICKED_RE: Final[re.Pattern[str]] = re.compile(r"`([^`]+)`")
+
+
+def position_table_rows(text: str) -> dict[int, tuple[str, str]]:
+    """WR-10, pure: the record's `## Chain-position numbering` table as `{position: (predicate
+    cell, code cell)}`, read from the numbered rows only."""
+    section = text.split("## Chain-position numbering", 1)[1].split("\n## ", 1)[0]
+    rows: dict[int, tuple[str, str]] = {}
+    for line in section.split("\n"):
+        match = _TABLE_ROW_RE.match(line)
+        if match:
+            rows[int(match.group(1))] = (match.group(2), match.group(3))
+    return rows
+
+
+def position_table_problems(
+    rows: dict[int, tuple[str, str]], guards: tuple[tuple[str, object], ...]
+) -> list[str]:
+    """WR-10, pure: each numbered row's first backticked code must be its position's returned
+    code, and its first backticked predicate name must appear in its position's guard; the row
+    without a predicate name (the per-field loop) must sit on a `for` guard."""
+    problems: list[str] = []
+    if sorted(rows) != list(range(1, len(guards) + 1)):
+        problems.append(f"table positions {sorted(rows)} do not number {len(guards)} guards")
+        return problems
+    for position, (predicate_cell, code_cell) in sorted(rows.items()):
+        guard, code = guards[position - 1]
+        codes = _BACKTICKED_RE.findall(code_cell)
+        if not codes or codes[0] != code:
+            problems.append(f"position {position}: code {codes[:1]} is not {code}")
+        names = _BACKTICKED_RE.findall(predicate_cell)
+        if predicate_cell.startswith("per-field loop"):
+            if not guard.startswith("for "):
+                problems.append(f"position {position}: the per-field loop is not a for guard")
+        elif not names or names[0] not in guard:
+            problems.append(f"position {position}: predicate {names[:1]} is not in {guard!r}")
+    return problems
+
+
 def ems_head_observation() -> dict:
     """D28-03: a dated, one-time, non-test observation of local `../ems` HEAD -- never called by a
     test, because HEAD moves. Reads `../ems` HEAD, reads the authority file at that commit, and
@@ -271,6 +384,40 @@ def test_reach_position_numbering_indexes_the_entry_refusal_walk() -> None:
         assert hasattr(r, name), name
     assert _return_names(r.applicability_refusal) == APPLICABILITY_REFUSAL_WALK
     assert _return_names(r._document_refusal) == DOCUMENT_REFUSAL_WALK
+
+
+def test_reach_position_table_predicates_match_the_entry_refusal_guards() -> None:
+    """WR-10: `_entry_refusal`'s guarding `if` tests, in source order, equal
+    `ENTRY_REFUSAL_GUARDS`; their codes are the return walk; and every numbered row of the
+    record's position table names its position's predicate and code."""
+    guards = _guard_return_pairs(r._entry_refusal)
+    assert guards == ENTRY_REFUSAL_GUARDS
+    assert tuple(code for _guard, code in guards) == ENTRY_REFUSAL_WALK
+    text = (REPO_ROOT / DIAGNOSIS_RECORD_PATH).read_text(encoding="utf-8")
+    rows = position_table_rows(text)
+    assert len(rows) == len(ENTRY_REFUSAL_GUARDS)
+    assert position_table_problems(rows, guards) == []
+
+
+def test_reach_position_table_check_fires_on_a_swapped_predicate() -> None:
+    """WR-10 negative control, in memory: a table naming another predicate at position 4, or
+    another code at position 3, is reported."""
+    text = (REPO_ROOT / DIAGNOSIS_RECORD_PATH).read_text(encoding="utf-8")
+    guards = _guard_return_pairs(r._entry_refusal)
+    swapped = text.replace(
+        "| 4 | `_not_applicable_rule_present` |", "| 4 | `_control_id_shared` |", 1
+    )
+    assert swapped != text
+    problems = position_table_problems(position_table_rows(swapped), guards)
+    assert any(problem.startswith("position 4: predicate") for problem in problems), problems
+    wrong_code = text.replace(
+        "| `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED` |",
+        "| `EMS_NOT_APPLICABLE_RULE_ABSENT` |",
+        1,
+    )
+    assert wrong_code != text
+    problems = position_table_problems(position_table_rows(wrong_code), guards)
+    assert any(problem.startswith("position 3: code") for problem in problems), problems
 
 
 def test_legs_one_all_eight_facts_known_still_refuses_at_position_four() -> None:

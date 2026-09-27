@@ -32,7 +32,10 @@ entry already in hand.
 Every position claim in this record cites
 `tests/test_demo1a_w1_diagnosis.py::test_reach_position_numbering_indexes_the_entry_refusal_walk`,
 which asserts the AST return order of `_entry_refusal`, `applicability_refusal` and
-`_document_refusal` against this exact table.
+`_document_refusal` (the Code column). The Predicate column is asserted separately:
+`tests/test_demo1a_w1_diagnosis.py::test_reach_position_table_predicates_match_the_entry_refusal_guards`
+reads each numbered row of this table and checks its predicate and code against the guarding `if`
+test of the same position in `_entry_refusal`.
 
 ## The refusal chain, per control
 

@@ -49,22 +49,26 @@ options and ruling.
 
 **Presented in:** 28-REVIEW-PACKET.md § TRANSPORT
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Should v4.1 proceed to the live transport (Phases 29-31)? § TRANSPORT gives the diagnosis, the pre-registered prediction and each option's measured consequence. No option carries a preference. Your answer does not change how the other item is asked or recorded. (28-REVIEW-PACKET.md § TRANSPORT)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Proceed to transport`; `Hold for new EMS pin`; `End v4.1 at W1`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Proceed to transport"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-27; not relayed through any subagent.
 
 ## CRITERION — Whether declaring a per-control pass criterion is within Hayes's own authority
 
 **Presented in:** 28-REVIEW-PACKET.md § CRITERION
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Is declaring a per-control pass criterion within Hayes's own authority? § CRITERION states what exists today and each option's consequence. No option carries a preference. This item is asked and recorded whatever you ruled on TRANSPORT (D28-12). (28-REVIEW-PACKET.md § CRITERION)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Within Hayes's authority`; `Only as a request to EMS`; `Not Hayes's authority`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Only as a request to EMS"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-27; not relayed through any subagent.

@@ -90,7 +90,10 @@ position 4 once a matching classification fact is supplied. This rule is a Hayes
 pin carries a non-null `not_applicable_rule`. Cited:
 `tests/test_demo1a_w1_diagnosis.py::test_legs_two_an_in_memory_hayes_hypothetical_rule_moves_past_position_four`,
 `tests/test_demo1a_w1_diagnosis.py::test_legs_two_rule_is_a_hayes_hypothetical_absent_from_the_pin`
-and `tests/test_demo1a_w1_diagnosis.py::test_legs_leave_the_admitted_document_unmutated`.
+and `tests/test_demo1a_w1_diagnosis.py::test_legs_leave_the_admitted_document_unmutated`. That the
+Leg 2 and Path B tests themselves mutate only deep copies is asserted from their source by
+`tests/test_demo1a_w1_diagnosis.py::test_legs_every_mutation_runs_on_a_deep_copy`; the unmutated
+test alone re-runs the mutations on its own copies and cannot see the other tests.
 
 ## Candidate paths
 

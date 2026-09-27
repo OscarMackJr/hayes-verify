@@ -365,6 +365,145 @@ def test_legs_leave_the_admitted_document_unmutated() -> None:
     assert contracts.document_sha256(_admitted_document()) == before
 
 
+# WR-05 (28-REVIEW.md): the tests that mutate a document. Every mutation in each must land on a
+# `copy.deepcopy` result or an entry `_entry` took from one.
+LEG_MUTATING_TESTS: Final[tuple[str, ...]] = (
+    "test_legs_two_an_in_memory_hayes_hypothetical_rule_moves_past_position_four",
+    "test_legs_leave_the_admitted_document_unmutated",
+    "test_path_b_a_republished_default_refuses_at_position_three",
+)
+
+_MUTATING_METHODS: Final[frozenset[str]] = frozenset(
+    {
+        "update",
+        "pop",
+        "popitem",
+        "setdefault",
+        "clear",
+        "append",
+        "extend",
+        "insert",
+        "remove",
+        "sort",
+        "reverse",
+        "__setitem__",
+        "__delitem__",
+    }
+)
+
+
+def _base_name(expression: ast.AST) -> str | None:
+    """The `Name` a subscript or attribute chain starts from, or `None`."""
+    node = expression
+    while isinstance(node, (ast.Subscript, ast.Attribute)):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def mutation_target_problems(function: ast.AST) -> list[str]:
+    """WR-05, pure: every subscript or attribute store, `del`, or mutating method call in
+    `function` whose base name is not a `copy.deepcopy` result or an `_entry(<such a name>, ...)`
+    result; plus a problem when `function` makes no deep copy or no subscript store at all (the
+    check would be vacuous)."""
+    copies: set[str] = set()
+    assignments = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Assign)
+        and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name)
+        and isinstance(node.value, ast.Call)
+    ]
+    for node in assignments:
+        if ast.unparse(node.value.func) == "copy.deepcopy":
+            copies.add(node.targets[0].id)
+    owned = set(copies)
+    changed = True
+    while changed:
+        changed = False
+        for node in assignments:
+            name = node.targets[0].id
+            call = node.value
+            if (
+                name not in owned
+                and ast.unparse(call.func) == "_entry"
+                and call.args
+                and _base_name(call.args[0]) in owned
+            ):
+                owned.add(name)
+                changed = True
+
+    problems: list[str] = []
+    stores = 0
+    for node in ast.walk(function):
+        targets: list[ast.AST] = []
+        if isinstance(node, (ast.Assign, ast.Delete)):
+            targets = list(node.targets)
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+            targets = [node.target]
+        for target in targets:
+            if isinstance(target, (ast.Subscript, ast.Attribute)):
+                stores += isinstance(target, ast.Subscript)
+                if _base_name(target) not in owned:
+                    problems.append(f"{node.lineno}: stores into {ast.unparse(target)}")
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in _MUTATING_METHODS
+            and _base_name(node.func.value) not in owned
+        ):
+            problems.append(f"{node.lineno}: mutates {ast.unparse(node.func)}")
+    if not copies:
+        problems.append("no copy.deepcopy")
+    if not stores:
+        problems.append("no subscript store")
+    return problems
+
+
+def test_legs_every_mutation_runs_on_a_deep_copy() -> None:
+    """WR-05: in each of `LEG_MUTATING_TESTS`, read from this file's own source, every mutation
+    lands on a deep copy of the admitted document -- deleting a `copy.deepcopy` from any of them
+    turns this red."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    for name in LEG_MUTATING_TESTS:
+        assert mutation_target_problems(functions[name]) == [], name
+
+
+def test_legs_deep_copy_check_fires_on_a_mutation_of_the_admitted_document() -> None:
+    """WR-05 negative control, in memory: an entry taken from the admitted document itself, a
+    mutating call on it, and a function with no deep copy are each reported."""
+    without_copy = ast.parse(
+        "def f():\n"
+        "    document = _admitted_document()\n"
+        '    entry = _entry(document, "EMS-CTRL-009")\n'
+        '    entry["default_applicability_result"] = "NOT_APPLICABLE"\n'
+    )
+    problems = mutation_target_problems(without_copy)
+    assert any("stores into entry" in problem for problem in problems), problems
+    assert "no copy.deepcopy" in problems
+
+    mutating_call = ast.parse(
+        "def f():\n"
+        "    document = _admitted_document()\n"
+        "    mutated = copy.deepcopy(document)\n"
+        '    mutated["x"] = 1\n'
+        '    document["controls"].append({})\n'
+    )
+    assert mutation_target_problems(mutating_call) == [
+        "5: mutates document['controls'].append"
+    ]
+
+    honest = ast.parse(
+        "def f():\n"
+        "    document = _admitted_document()\n"
+        "    mutated = copy.deepcopy(document)\n"
+        '    entry = _entry(mutated, "EMS-CTRL-009")\n'
+        '    entry["default_applicability_result"] = "NOT_APPLICABLE"\n'
+    )
+    assert mutation_target_problems(honest) == []
+
+
 def test_path_b_a_republished_default_refuses_at_position_three() -> None:
     """D28-05: a deep copy with `PATH_B_CONTROL_ID`'s `default_applicability_result` set to
     `NOT_APPLICABLE` and no rule refuses `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED`; the

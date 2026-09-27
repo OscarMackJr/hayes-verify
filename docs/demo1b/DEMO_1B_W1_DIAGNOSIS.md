@@ -117,7 +117,10 @@ Phase 28 files no new or changed request. Every one of the 21 profiled controls 
 rows, 80 under `EMSREQ-APPLIC-RULES`, the 21 profiled controls a proper subset), and Path B is not
 requested. Cited:
 `tests/test_demo1a_profile_records.py::test_every_profiled_control_has_an_applic_rules_request_row`
-and `tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_its_regeneration`.
+and `tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_its_regeneration`
+(coverage and regeneration), and
+`tests/test_demo1a_phase28_governance.py::test_no_phase_twenty_eight_commit_touches_the_ems_request_register`
+(no Phase 28 commit touches the register at all, even transiently).
 
 ## Run-level reading
 

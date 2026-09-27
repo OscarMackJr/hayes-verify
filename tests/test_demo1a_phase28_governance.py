@@ -1812,6 +1812,85 @@ _MUST_NOT_MATCH: Final[tuple[str, ...]] = (
 )
 
 
+# WR-11 (28-REVIEW.md): the EMS authority request register Phase 28 files nothing new in.
+EMS_REQUEST_REGISTER_PATH: Final[str] = "docs/demo1a/DEMO_1A_EMS_AUTHORITY_REQUESTS.md"
+
+
+def phase_commits_touching(
+    *,
+    repository_root: Path,
+    since_commit: str,
+    head_commit: str,
+    paths: frozenset[str],
+    subject_re: re.Pattern[str],
+) -> tuple[dict, ...]:
+    """WR-11: `commits_touching`, restricted to commits whose subject matches `subject_re`."""
+    findings: list[dict] = []
+    for commit, record in commits_after(
+        repository_root=repository_root, since_commit=since_commit, head_commit=head_commit
+    ):
+        if not subject_re.match(record["subject"]):
+            continue
+        changed = first_parent_changes(commit, record, repository_root=repository_root)
+        touched = tuple(sorted(set(changed) & paths))
+        if touched:
+            findings.append({"commit": commit, "paths": touched})
+    return tuple(findings)
+
+
+def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None:
+    """WR-11, D28-04: no Phase 28 commit (by subject scope) since the phase base touches the EMS
+    authority request register, even transiently -- so Phase 28 files no new or changed request.
+    Scoped by subject so a later phase's reviewed register change is not attributed here."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    assert EMS_REQUEST_REGISTER_PATH in reader.walk_blobs(
+        PHASE_TWENTY_EIGHT_BASE_COMMIT, repository_root=REPO_ROOT
+    )
+    assert (
+        phase_commits_touching(
+            repository_root=REPO_ROOT,
+            since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
+            head_commit=head,
+            paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
+            subject_re=PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE,
+        )
+        == ()
+    )
+
+
+def test_a_phase_twenty_eight_register_edit_is_reported(tmp_path: Path) -> None:
+    """WR-11 negative control: B -> E (a `docs(28)` register edit) -> R (a `docs(28)` restore) ->
+    L (a `docs(29)` register edit). E and R are reported; L is not."""
+    repo = _init_throwaway(tmp_path, "throwaway")
+    files = _base_files() | {EMS_REQUEST_REGISTER_PATH: "register v1\n"}
+    base = _commit_files_in_throwaway(repo, files, tmp_path=tmp_path, message="base")
+    edited = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v2\n"},
+        tmp_path=tmp_path,
+        parents=(base,),
+        message="docs(28): add a request",
+    )
+    restored = _commit_files_in_throwaway(
+        repo, files, tmp_path=tmp_path, parents=(edited,), message="docs(28-04): restore"
+    )
+    later = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v3\n"},
+        tmp_path=tmp_path,
+        parents=(restored,),
+        message="docs(29): a later phase's reviewed change",
+    )
+    found = phase_commits_touching(
+        repository_root=repo,
+        since_commit=base,
+        head_commit=later,
+        paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
+        subject_re=PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE,
+    )
+    assert {finding["commit"] for finding in found} == {edited, restored}
+
+
 def test_commit_order_the_transport_path_patterns_are_pinned() -> None:
     assert len(TRANSPORT_LIVE_PATH_PATTERNS) == 11
     for path in _MUST_MATCH:

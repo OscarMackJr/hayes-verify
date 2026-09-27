@@ -133,7 +133,10 @@ anything but the test's own `tmp_path` and a repository not derived from this re
 the EMS root. The sanctioned helpers route every git call through `_throwaway_git`, which refuses
 both roots at run time. The check is static: it does not trace into `hayes_verify` itself, whose
 reachable surface is the pinned allowlist, and it proves what the scanned files spell and hand
-on, not every path a run could take. Cited:
+on, not every path a run could take. The declared surface is checked against history: every
+`.py` change a Phase 28 commit made is either in a fully scanned file or a declared function
+(`tests/test_demo1a_phase28_governance.py::test_no_write_every_phase_twenty_eight_python_change_is_scanned`).
+Cited:
 `tests/test_demo1a_phase28_governance.py::test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call`,
 `tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape`,
 `tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_indirect_shape`,

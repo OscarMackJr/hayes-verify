@@ -75,6 +75,31 @@ PHASE_TWENTY_EIGHT_SCANNED_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
     ),
 }
 
+# WR-01 (28-REVIEW.md): a function Phase 28 edited in an older file (commit a4fca61c79), scanned
+# the same way. `test_no_write_every_phase_twenty_eight_python_change_is_scanned` derives the
+# edited surface from history, so a further unlisted edit goes red.
+PHASE_TWENTY_EIGHT_ADDITIONAL_SCANNED_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
+    "tests/test_demo1a_profile_ancestry.py": frozenset(
+        {
+            (
+                "test_the_declared_phase_twenty_two_and_twenty_three_paths_"
+                "cover_the_new_demo1a_paths_at_head"
+            )
+        }
+    ),
+}
+
+
+def _declared_functions() -> dict[str, frozenset[str]]:
+    """Every declared function, from both declaration tables, keyed by file."""
+    merged: dict[str, frozenset[str]] = {}
+    tables = (PHASE_TWENTY_EIGHT_SCANNED_FUNCTIONS, PHASE_TWENTY_EIGHT_ADDITIONAL_SCANNED_FUNCTIONS)
+    for table in tables:
+        for rel_path, functions in table.items():
+            merged[rel_path] = merged.get(rel_path, frozenset()) | functions
+    return merged
+
+
 # The glob shapes every future Phase 28 test file must match, so it is caught by
 # `test_no_write_every_phase_twenty_eight_test_file_is_scanned` even if never added here by name.
 PHASE_TWENTY_EIGHT_TEST_GLOBS: Final[tuple[str, ...]] = (
@@ -219,7 +244,22 @@ ALLOWED_HAYES_ATTRIBUTES: Final[dict[str, frozenset[str]]] = {
             "resolve_control_applicability",
         }
     ),
-    "hayes_verify.demo1a_checkpoint_ancestry": frozenset({"AncestryPreconditionError"}),
+    "hayes_verify.demo1a_checkpoint_ancestry": frozenset(
+        {
+            "AncestryPreconditionError",
+            "PHASE_TWENTY_AND_TWENTY_ONE_DEMO1A_PATHS",
+            "demo1a_artifact_paths_at",
+            "is_demo1a_artifact_path",
+        }
+    ),
+    "hayes_verify.demo1a_profile_ancestry": frozenset(
+        {
+            "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+            "PHASE_TWENTY_THREE_DEMO1A_PATHS",
+            "PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS",
+            "PHASE_TWENTY_TWO_DEMO1A_PATHS",
+        }
+    ),
     "hayes_verify.demo1a_contracts": frozenset({"document_sha256"}),
     "hayes_verify.demo1a_git_reader": frozenset(
         {
@@ -778,7 +818,7 @@ def scan_declared_surface() -> dict[str, list[str]]:
         sites = scan_source(path.read_text(encoding="utf-8"))
         if sites:
             findings[rel_path] = sites
-    for rel_path, functions in PHASE_TWENTY_EIGHT_SCANNED_FUNCTIONS.items():
+    for rel_path, functions in _declared_functions().items():
         path = REPO_ROOT / rel_path
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for function_name in sorted(functions):
@@ -855,6 +895,153 @@ def test_no_write_every_phase_twenty_eight_test_file_is_scanned() -> None:
     unscanned = sorted(found - PHASE_TWENTY_EIGHT_SCANNED_FILES)
     assert found <= PHASE_TWENTY_EIGHT_SCANNED_FILES, unscanned
     assert len(found) >= 2
+
+
+# WR-01: a Phase 28 commit is one whose subject carries the `(28)` or `(28-NN)` scope.
+PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE: Final[re.Pattern[str]] = re.compile(
+    r"^[a-z]+\(28(?:-\d{2})?\): "
+)
+
+
+def commits_after(
+    *, repository_root: Path, since_commit: str, head_commit: str
+) -> tuple[tuple[str, dict], ...]:
+    """Every commit reachable from `head_commit` that is neither `since_commit` nor one of its
+    ancestors, as `(sha, read_commit record)` ordered by SHA. Side branches merged in are
+    included. Raises `AncestryPreconditionError` unless `since_commit` is an ancestor of
+    `head_commit`. Reads git only through `demo1a_git_reader`."""
+    if not reader.is_ancestor(since_commit, head_commit, repository_root=repository_root):
+        raise checkpoint_ancestry.AncestryPreconditionError(
+            f"{since_commit!r} is not an ancestor of {head_commit!r}"
+        )
+    records: dict[str, dict] = {}
+    visited: set[str] = set()
+    stack: list[str] = [head_commit]
+    while stack:
+        commit = stack.pop()
+        if commit in visited:
+            continue
+        visited.add(commit)
+        if commit == since_commit or reader.is_ancestor(
+            commit, since_commit, repository_root=repository_root
+        ):
+            continue
+        record = reader.read_commit(commit, repository_root=repository_root)
+        records[commit] = record
+        stack.extend(record["parents"])
+    return tuple((commit, records[commit]) for commit in sorted(records))
+
+
+def first_parent_changes(commit: str, record: dict, *, repository_root: Path) -> dict:
+    """`diff_tree_blobs` against the first parent; for a root commit, every blob as ADDED."""
+    parents = record["parents"]
+    if parents:
+        return reader.diff_tree_blobs(parents[0], commit, repository_root=repository_root)
+    return {
+        path: {"status": "ADDED", "base_blob": None, "target_blob": blob}
+        for path, (_mode, blob) in reader.walk_blobs(
+            commit, repository_root=repository_root
+        ).items()
+    }
+
+
+def _blob_text(blob: str | None) -> str | None:
+    if blob is None:
+        return None
+    return reader.read_blob_bytes(blob, repository_root=REPO_ROOT).decode("utf-8")
+
+
+def unscanned_python_changes(
+    rel_path: str, old_text: str | None, new_text: str, *, declared_functions: frozenset[str]
+) -> list[str]:
+    """WR-01, pure: what a change from `old_text` to `new_text` of a `.py` file outside
+    `PHASE_TWENTY_EIGHT_SCANNED_FILES` adds that the sweep does not scan. Any `src/` change is
+    reported. A new or changed top-level `def`/`class` is reported unless it is a `def` named in
+    `declared_functions`; a new or changed top-level statement of any other kind is reported when
+    `write_capable_sites` or `indirect_write_sites` finds anything in it."""
+    if rel_path.startswith("src/"):
+        return [f"{rel_path}: a src/ change is never scanned"]
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    old_body = ast.parse(old_text).body if old_text is not None else []
+    old_definitions = {
+        node.name: ast.dump(node) for node in old_body if isinstance(node, definitions)
+    }
+    old_statements = {ast.dump(node) for node in old_body if not isinstance(node, definitions)}
+    problems: list[str] = []
+    for node in ast.parse(new_text).body:
+        if isinstance(node, definitions):
+            if old_definitions.get(node.name) == ast.dump(node):
+                continue
+            if isinstance(node, ast.FunctionDef) and node.name in declared_functions:
+                continue
+            problems.append(f"{rel_path}::{node.name}: changed but never scanned")
+        elif ast.dump(node) not in old_statements:
+            sites = write_capable_sites(node) + indirect_write_sites(node)
+            if sites:
+                problems.append(f"{rel_path}:{node.lineno}: changed statement {sites}")
+    return problems
+
+
+def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
+    """WR-01: every `.py` path under `tests/` or `src/` that a Phase 28 commit (by subject scope)
+    changed since `PHASE_TWENTY_EIGHT_BASE_COMMIT` is scanned in full, or each changed top-level
+    `def` in it is a declared function. Derived from history, not from file-name globs."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    declared = _declared_functions()
+    problems: list[str] = []
+    seen: set[str] = set()
+    for commit, record in commits_after(
+        repository_root=REPO_ROOT, since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT, head_commit=head
+    ):
+        if not PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(record["subject"]):
+            continue
+        for path, entry in first_parent_changes(commit, record, repository_root=REPO_ROOT).items():
+            if not (path.endswith(".py") and path.startswith(("tests/", "src/"))):
+                continue
+            seen.add(path)
+            if path in PHASE_TWENTY_EIGHT_SCANNED_FILES or entry["target_blob"] is None:
+                continue
+            problems.extend(
+                unscanned_python_changes(
+                    path,
+                    _blob_text(entry["base_blob"]),
+                    _blob_text(entry["target_blob"]) or "",
+                    declared_functions=declared.get(path, frozenset()),
+                )
+            )
+    assert problems == [], problems
+    assert {
+        "tests/test_demo1a_profile_ancestry.py",
+        "tests/test_demo1a_profile_records.py",
+    } <= seen, sorted(seen)
+    for rel_path, functions in declared.items():
+        tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        names = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+        assert functions <= names, (rel_path, sorted(functions - names))
+
+
+def test_no_write_the_history_derived_surface_fires_on_an_undeclared_edit() -> None:
+    """WR-01 negative control, in memory: an undeclared new or changed `def`, a write-shaped new
+    statement and any `src/` change are each reported; a declared `def` is not."""
+    old = "def kept():\n    return 1\n\n\ndef edited():\n    return 1\n"
+    new = (
+        "def kept():\n    return 1\n\n\ndef edited():\n    return 2\n\n\n"
+        "def added():\n    return 3\n\n\nHANDLE = open('x', 'w')\n"
+    )
+    problems = unscanned_python_changes("tests/x.py", old, new, declared_functions=frozenset())
+    assert [problem.split(":")[0] for problem in problems] == ["tests/x.py"] * 3, problems
+    assert any("::edited" in problem for problem in problems), problems
+    assert any("::added" in problem for problem in problems), problems
+    assert any("changed statement" in problem for problem in problems), problems
+    declared = unscanned_python_changes(
+        "tests/x.py", old, new, declared_functions=frozenset({"edited", "added"})
+    )
+    assert len(declared) == 1 and "changed statement" in declared[0], declared
+    assert unscanned_python_changes("src/x.py", None, "", declared_functions=frozenset())
+    for subject in ("fix(28): a", "test(28-05): b"):
+        assert PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(subject), subject
+    for subject in ("docs(29): a", "fix(280): b", "fix(2): c"):
+        assert not PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(subject), subject
 
 
 def test_no_write_the_throwaway_helper_refuses_the_ems_root(

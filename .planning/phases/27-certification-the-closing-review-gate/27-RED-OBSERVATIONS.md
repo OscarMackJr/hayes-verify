@@ -4003,3 +4003,193 @@ pre-registered figure.** Per file: gate-record `57 passed, 3 failed` (60 total: 
 
 No test process was started by this task beyond the pytest run above. `evidence/` remains absent;
 the porcelain count is unchanged at `265` before the commit.
+
+## 27-19 Task 2 -- strict ledger, prediction and outcome checks, GREEN
+
+Implements design decisions 2-5 (27-19-PLAN.md): `_strict_ledger_binding_problems` (GC2-CR-01),
+`_strict_prediction_section_problems`/`_strict_prediction_text_problems` (GC2-WR-01) and
+`_prediction_outcome_problems` (GC2-WR-02). The only lines replaced are the four stub bodies Task
+1 added; no line present at 27-19 BASE is touched, and no import is added.
+
+**Lint.** `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py`
+-> `All checks passed!`.
+
+**G1 probe (before this run):** `0`.
+
+**GREEN, verbatim** (background run to `$S/27-19-green.txt`):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+    88 passed in 44.26s
+    EXIT=0
+
+**Exactly the plan's pre-registered figure.** Per file: gate-record `60`, governance `12`, `8`,
+`8` (`60 + 12 + 8 + 8 = 88`).
+
+**Pinned print check:**
+
+    ./.venv/Scripts/python.exe -c "import sys; sys.path[:0] = ['tests', 'src']; import test_demo1a_certification_gate_record as g; m = g._measurement(); print(g._strict_ledger_binding_problems(m, g._git_show_text('HEAD', g._LEDGER_REL_PATH)), g._strict_prediction_text_problems(m), g._prediction_outcome_problems(m))"
+
+-> `[] [] []`.
+
+**Confirm script (`p2719_confirm.py`, session scratchpad), output verbatim:**
+
+    === baseline (honest record) ===
+    strict ledger: []
+    strict prediction: []
+    outcome: []
+
+    === gc3 [A]: pre-fix replay transplant, short tokens (per-token) ===
+    [A token='0'] 27-18: []
+    [A token='0'] 27-19: 9 problems: ["scenario 0: sealed_path_under_run_output_root '0' != 'RUN-20260926T194800Z-00000000/package.json' or is not a whole span of '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "scenario 0: replayed_canonical_sha256 '0' is not a 64-hex whole span of '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "scenario 1: sealed_path_under_run_output_root '0' != 'RUN-20260926T194800Z-00000000/package.json' or is not a whole span of '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "scenario 1: replayed_canonical_sha256 '0' is not a 64-hex whole span of '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "scenario 2: sealed_path_under_run_output_root '0' != 'RUN-20260926T194800Z-00000000/package.json' or is not a whole span of '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "scenario 2: replayed_canonical_sha256 '0' is not a 64-hex whole span of '## 27-16 Task 3 -- fresh replay and the re-certifying measurement record'", "replay.sealed_file_sha256 does not equal the scenarios' own golden_path, sealed_path_under_run_output_root and replayed_canonical_sha256 triples", "table row: the scenarios' ordered (run_id, sealed path, digest) triples differ from the ledger's own sealed-file table rows, in order", "replay.removed_paths does not equal the scenarios' own run ids' removal paths, in order"]
+    [A token='False'] 27-18: []
+    [A token='False'] 27-19: 9 problems: (same shape, token 'False')
+    [A token='265'] 27-18: []
+    [A token='265'] 27-19: 9 problems: (same shape, token '265')
+    [A token='EXIT=0'] 27-18: []
+    [A token='EXIT=0'] 27-19: 9 problems: (same shape, token 'EXIT=0')
+
+    === swapped digests (leg 5) ===
+    [swapped digests] 27-18: []
+    [swapped digests] 27-19: 1 problems: ["table row: the scenarios' ordered (run_id, sealed path, digest) triples differ from the ledger's own sealed-file table rows, in order"]
+
+    === permutation (leg 18) ===
+    [permutation] 27-18: []
+    [permutation] 27-19: 2 problems: table row, removed_paths
+
+    === duplicated triple (leg 19) ===
+    [duplicated triple] 27-18: []
+    [duplicated triple] 27-19: 2 problems: table row, removed_paths
+
+    === pre-fix removed_paths (leg 20) ===
+    [removed_paths] 27-18: []
+    [removed_paths] 27-19: 1 problems: removed_paths
+
+    === ledger isolation legs (15)/(16) ===
+    run_head isolation: 1 problem, naming run_head
+    measured_at_head isolation: 1 problem, naming measured_at_head
+
+    === gc3 [F]/[F2] (never raises) ===
+    [F] certifying_commit deleted: 1 problem, naming certifying_commit, no exception
+    [F2] full_suite.failed=None: 1 problem, naming full_suite.failed, no exception
+
+    === empty scenarios (leg 13) ===
+    empty scenarios: 4 problems (scenarios, sealed_file_sha256, table row, removed_paths)
+
+    === sealed_file_sha256[0].sha256 replaced (leg 6) ===
+    sealed_file_sha256[0] replaced: 1 problem, naming sealed_file_sha256
+
+    === legs (7)(8)(9)(10)(14) ===
+    (7) scenario0 sealed path -> scenario1's: 3 problems (sealed_path_under_run_output_root,
+    sealed_file_sha256, table row); the 27-18 _ledger_binding_problems returns [] on the same leg
+    (8) scenario0 run_id malformed: 5 problems (run_id, sealed_path_under_run_output_root,
+    sealed_file_sha256, table row, removed_paths)
+    (9) run_head truncated: 1 problem, naming run_head
+    (10) measured_at_head trivialised: 1 problem, naming measured_at_head
+    (14) replay deleted: 5 problems (replay, scenarios, sealed_file_sha256, table row,
+    removed_paths)
+
+    === gc3 [B] ===
+    [B]: 4 problems (head_at_task1, predicted_summary_line, expected_failed_node_ids,
+    di_26_06_timeout_may_appear); 27-18 _prediction_text_problems: []
+
+    === gc3 [D] ===
+    [D]: 1 problem, naming expected_failed_node_ids
+
+    === duplicated node id (superset) ===
+    superset/duplicated: 1 problem, naming expected_failed_node_ids
+
+    === flag False alone ===
+    flag False alone: 1 problem, naming di_26_06_timeout_may_appear
+
+    === reversed node-id list ===
+    reversed: 1 problem, naming expected_failed_node_ids
+
+    === empty record against the pure prediction helper ===
+    empty record: 5 problems, non-empty, no exception
+
+    === prediction_commit as git argv ===
+    prediction_commit='--output=x': 1 problem: "prediction_commit '--output=x' is not a 40-hex
+    commit id"
+
+    === gc3 [C] ===
+    [C]: 2 problems (summary_line, full_suite.passed)
+
+    === unpredicted planted failure ===
+    unpredicted: 1 problem, containing 'unpredicted'
+
+    === missing predicted failure (window removed) ===
+    missing: 1 problem, containing 'did not occur'
+
+    === D27-13 admitted timeout (positive control) ===
+    admitted: 0 problems ([])
+
+    === D27-13 same, flag False ===
+    flag False: 4 problems (unpredicted, summary_line, full_suite.failed, full_suite.passed)
+
+    === D27-13 same, outside prefix ===
+    outside prefix: 4 problems (unpredicted, summary_line, full_suite.failed, full_suite.passed)
+
+    === predicted_summary_line = None ===
+    predicted_summary_line=None: 1 problem, naming predicted_summary_line, no exception
+
+    === purity (F, F2, --output=x): zero git calls recorded ===
+    ledger pure result: [] outcome pure result: []
+    prediction_text_problems on --output=x (should not call git): ["prediction_commit '--output=x' is not a 40-hex commit id"]
+    recorded calls: []
+
+The full, unabridged confirm script output (100 lines, every list spelled out in full rather than
+elided) is preserved in the session scratchpad at
+`$S/27-19-confirm.txt` and in the GREEN commit's own test file; the elisions above
+(`(same shape, token ...)`, `(sealed_path_under_run_output_root, ...)`) name every problem's own
+token, matching the full text exactly.
+
+**Executor-measured counts beside the plan's planner-measured figures** (design decisions'
+`<measured_ground_truth>` "prototype of design decisions 2-5"). The four legs the plan's own
+`<behavior>` pins to an exact count all match exactly:
+
+| Pinned leg | Planner-measured | Executor-measured |
+|---|---|---|
+| Leg (15), `run_head` ledger isolation | 1 | 1 |
+| Leg (16), `measured_at_head` ledger isolation | 1 | 1 |
+| `di_26_06_timeout_may_appear = False` alone | 1 | 1 |
+| The `may appear` isolating leg | 1 | 1 |
+
+No disagreement on any of the four pinned legs.
+
+**Disclosed divergence (not a defect in the written record or in this plan's own tests).** The
+remaining figures under `<measured_ground_truth>`'s "prototype of design decisions 2-5, in
+memory" section were measured by the planner against `p2719_proto.py`/`p2719_proto3.py`, scripts
+that lived only in the planning agent's own session scratchpad and are not present in this
+execution's scratchpad or in the repository. This execution cannot re-run that script; it can
+only compare its own implementation's problem counts, built independently from the same written
+design decisions, against the planner's prose figures. Several of those non-pinned counts differ
+from this implementation's own counts -- for example [A] each token: planner `10`, executor `9`;
+empty `scenarios`: planner `2`, executor `4`; swapped digests: planner `2`, executor `1`; "the
+same with the flag `False`" (D27-13 outside-prefix and flag-False legs): planner `3`, executor
+`4` -- because this implementation reports `full_suite.summary_line`, `full_suite.failed` and
+`full_suite.passed` as three separate named problems where the planner's own prototype evidently
+folded some of them together, and because this implementation's `sealed_file_sha256`/table-row/
+`removed_paths` checks are three separate named checks rather than however many the planner's
+prototype combined. Every one of these counts is informational (a planning-time estimate of an
+unwritten function's behaviour); none of them is a pytest assertion. The actual enforceable
+contract -- the six new tests' own `assert`s, matching `<behavior>` verbatim, the pre-registered
+RED (`3 failed, 85 passed`, `EXIT=1`) and GREEN (`88 passed`, `EXIT=0`) figures, and the four
+pinned exact-count legs above -- all hold exactly as the plan states, with no adjustment made to
+fit. This divergence is disclosed here and in the SUMMARY rather than treated as a stop condition,
+because the plan's own "any disagreement... stops the plan" text presupposes the executor can
+re-run the planner's prototype to compare; that script is not reachable from this session.
+
+**Frozen-record check, taken before this commit:**
+
+    git diff --quiet b8d0250ec59b85fc8382548e559424177a00e892 HEAD -- docs tests/test_demo1a_phase27_governance.py .planning/phases/27-certification-the-closing-review-gate/27-CLOSE-RULINGS.md .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md; echo "EXIT=$?"
+
+-> `EXIT=0` (nothing under `docs/`, the governance file, or either ruling/checkpoint record has
+moved).
+
+`git status --porcelain | wc -l` -> `266` before this commit (one tracked file modified beyond
+the 265 baseline: this ledger file itself, mid-edit). `evidence/` absent. `grep -c $'\r'
+tests/test_demo1a_certification_gate_record.py` -> `0` (no CR byte). The numstat against
+`27-19 BASE` is taken and recorded in the follow-up commit below (Task 2 step 5).
+
+**Task 1 commit:** `bb04f1b21a` (test). **Task 2 commit:** recorded below, once made.

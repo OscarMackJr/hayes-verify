@@ -3862,37 +3862,366 @@ def _code_spans(text: str | None) -> frozenset[str]:
 
 
 def _strict_ledger_binding_problems(measurement: dict, ledger_text: str) -> list[str]:
-    """27-19 RED stub (GC2-CR-01, 27-19-PLAN.md design decision 3). Supersedes, in effect, the
-    27-18 `_ledger_binding_problems` for the ledger-token leg: exact whole-code-span,
-    shape-checked binding rather than a substring test. Stub returns `[]` unconditionally; Task 2
-    replaces this body only, with no other line in this file touched."""
-    return []
+    """GC2-CR-01 (27-REVIEW-GAPCLOSURE-2.md), design decision 3 (27-19-PLAN.md), pure over its two
+    arguments: supersedes, in effect, the 27-18 `_ledger_binding_problems` for the ledger-token
+    leg -- exact whole-code-span, shape-checked binding rather than a substring test. Never
+    raises: a missing or malformed value is a problem string, never an exception (GC2-IN-01).
+    Every problem starts with the field it names; a 40-hex shape failure reads exactly
+    `<field> <value!r> is not a 40-hex commit id`."""
+    problems: list[str] = []
+
+    def _hex40_whole_span_problem(
+        field: str, value: object, spans: frozenset[str], heading: str
+    ) -> str | None:
+        if not isinstance(value, str) or not _HEX40_RE.fullmatch(value):
+            return f"{field} {value!r} is not a 40-hex commit id"
+        if value not in spans:
+            return f"{field} {value!r} is not a whole span of {heading!r}"
+        return None
+
+    run_result_section = _ledger_section(ledger_text, _RUN_RESULT_SECTION_HEADING)
+    if run_result_section is None:
+        problems.append(f"{_RUN_RESULT_SECTION_HEADING!r} section is missing")
+    elif run_result_section.count("`") % 2:
+        problems.append(f"{_RUN_RESULT_SECTION_HEADING!r} section has an unpaired backtick")
+    run_result_spans = _code_spans(run_result_section)
+
+    replay_section = _ledger_section(ledger_text, _REPLAY_SECTION_HEADING)
+    if replay_section is None:
+        problems.append(f"{_REPLAY_SECTION_HEADING!r} section is missing")
+    elif replay_section.count("`") % 2:
+        problems.append(f"{_REPLAY_SECTION_HEADING!r} section has an unpaired backtick")
+    replay_spans = _code_spans(replay_section)
+
+    run_head = measurement.get("run_head")
+    problem = _hex40_whole_span_problem(
+        "run_head", run_head, run_result_spans, _RUN_RESULT_SECTION_HEADING
+    )
+    if problem:
+        problems.append(problem)
+
+    measured_at_head = measurement.get("measured_at_head")
+    problem = _hex40_whole_span_problem(
+        "measured_at_head", measured_at_head, replay_spans, _REPLAY_SECTION_HEADING
+    )
+    if problem:
+        problems.append(problem)
+
+    certifying_commit = measurement.get("certifying_commit")
+    problem = _hex40_whole_span_problem(
+        "certifying_commit", certifying_commit, replay_spans, _REPLAY_SECTION_HEADING
+    )
+    if problem:
+        problems.append(problem)
+
+    full_suite = measurement.get("full_suite")
+    if not isinstance(full_suite, dict):
+        problems.append("full_suite is missing or not a dict")
+        full_suite = {}
+    failed = full_suite.get("failed")
+    if not isinstance(failed, int) or isinstance(failed, bool):
+        problems.append(f"full_suite.failed {failed!r} is not an int")
+
+    replay = measurement.get("replay")
+    if not isinstance(replay, dict):
+        problems.append("replay is missing or not a dict")
+        replay = {}
+    output = replay.get("output")
+    if not isinstance(output, dict):
+        output = {}
+    scenarios = output.get("scenarios")
+    if not isinstance(scenarios, list) or not scenarios:
+        problems.append("replay.output.scenarios is not a non-empty list")
+        scenarios = []
+
+    scenario_triples: list[tuple[object, object, object]] = []
+    for index, scenario in enumerate(scenarios):
+        if not isinstance(scenario, dict):
+            problems.append(f"scenario {index}: is not a dict")
+            scenario_triples.append((None, None, None))
+            continue
+
+        run_id = scenario.get("run_id")
+        run_id_valid = isinstance(run_id, str) and bool(_STRICT_RUN_ID_RE.fullmatch(run_id))
+        if not run_id_valid:
+            problems.append(
+                f"scenario {index}: run_id {run_id!r} does not match "
+                f"{_STRICT_RUN_ID_RE.pattern!r}"
+            )
+
+        sealed_path = scenario.get("sealed_path_under_run_output_root")
+        expected_sealed_path = f"{run_id}/package.json" if run_id_valid else None
+        if (
+            not run_id_valid
+            or sealed_path != expected_sealed_path
+            or sealed_path not in replay_spans
+        ):
+            problems.append(
+                f"scenario {index}: sealed_path_under_run_output_root {sealed_path!r} != "
+                f"{expected_sealed_path!r} or is not a whole span of "
+                f"{_REPLAY_SECTION_HEADING!r}"
+            )
+
+        digest = scenario.get("replayed_canonical_sha256")
+        digest_valid = isinstance(digest, str) and bool(_HEX64_RE.fullmatch(digest))
+        if not digest_valid or digest not in replay_spans:
+            problems.append(
+                f"scenario {index}: replayed_canonical_sha256 {digest!r} is not a 64-hex "
+                f"whole span of {_REPLAY_SECTION_HEADING!r}"
+            )
+
+        scenario_triples.append((run_id, sealed_path, digest))
+
+    expected_sealed_file_sha256 = [
+        {
+            "golden_path": scenario.get("golden_path") if isinstance(scenario, dict) else None,
+            "sealed_path_under_run_output_root": (
+                scenario.get("sealed_path_under_run_output_root")
+                if isinstance(scenario, dict)
+                else None
+            ),
+            "sha256": (
+                scenario.get("replayed_canonical_sha256")
+                if isinstance(scenario, dict)
+                else None
+            ),
+        }
+        for scenario in scenarios
+    ]
+    if replay.get("sealed_file_sha256") != expected_sealed_file_sha256:
+        problems.append(
+            "replay.sealed_file_sha256 does not equal the scenarios' own golden_path, "
+            "sealed_path_under_run_output_root and replayed_canonical_sha256 triples"
+        )
+
+    table_rows = _SEALED_TABLE_ROW_RE.findall(replay_section or "")
+    if len(set(table_rows)) != len(table_rows):
+        problems.append("table row: the sealed-file table rows are not distinct")
+    elif len(table_rows) != len(scenario_triples):
+        problems.append(
+            "table row: the sealed-file table row count differs from the scenario count"
+        )
+    else:
+        expected_triples = [
+            (run_id, f"{run_id}/package.json", digest) for run_id, digest in table_rows
+        ]
+        if scenario_triples != expected_triples:
+            problems.append(
+                "table row: the scenarios' ordered (run_id, sealed path, digest) triples "
+                "differ from the ledger's own sealed-file table rows, in order"
+            )
+
+    expected_removed_paths: list[str] = [
+        f"evidence/demo1a_runs/{run_id}/package.json" for run_id, _, _ in scenario_triples
+    ]
+    expected_removed_paths.extend(
+        f"evidence/demo1a_runs/{run_id}" for run_id, _, _ in scenario_triples
+    )
+    expected_removed_paths.append("evidence/demo1a_runs")
+    expected_removed_paths.append("evidence")
+    if replay.get("removed_paths") != expected_removed_paths:
+        problems.append(
+            "replay.removed_paths does not equal the scenarios' own run ids' removal paths, "
+            "in order"
+        )
+
+    return problems
 
 
 def _strict_prediction_section_problems(measurement: dict, section: str | None) -> list[str]:
-    """27-19 RED stub (GC2-WR-01, 27-19-PLAN.md design decision 4). Supersedes, in effect, the
-    27-18 `_prediction_section_problems` for the prediction-token leg: exact whole-code-span,
-    shape-checked binding, and exact (order-preserving, no-subset, no-superset) node-id-list
-    equality against the section's own numbered list. Stub returns `[]` unconditionally; Task 2
-    replaces this body only, with no other line in this file touched."""
-    return []
+    """GC2-WR-01 (27-REVIEW-GAPCLOSURE-2.md), design decision 4 (27-19-PLAN.md), pure over its two
+    arguments: supersedes, in effect, the 27-18 `_prediction_section_problems` for the
+    prediction-token leg -- exact whole-code-span, shape-checked binding, and exact
+    (order-preserving, no-subset, no-superset) node-id-list equality against the section's own
+    numbered list. Never raises. Every problem starts with the field it names."""
+    problems: list[str] = []
+    if section is None:
+        problems.append(
+            f"prediction_commit: the {_PREDICTION_SECTION_HEADING!r} section is missing at "
+            "the prediction commit"
+        )
+        return problems
+    if section.count("`") % 2:
+        problems.append(f"{_PREDICTION_SECTION_HEADING!r} section has an unpaired backtick")
+
+    preconditions = measurement.get("preconditions")
+    if not isinstance(preconditions, dict):
+        preconditions = {}
+    prediction = preconditions.get("prediction")
+    if not isinstance(prediction, dict):
+        prediction = {}
+    spans = _code_spans(section)
+
+    head_at_task1 = preconditions.get("head_at_task1")
+    if not isinstance(head_at_task1, str) or not _HEX40_RE.fullmatch(head_at_task1):
+        problems.append(f"head_at_task1 {head_at_task1!r} is not a 40-hex commit id")
+    elif head_at_task1 not in spans:
+        problems.append(f"head_at_task1 {head_at_task1!r} is not a whole span of the section")
+
+    predicted_summary_line = prediction.get("predicted_summary_line")
+    if not isinstance(predicted_summary_line, str) or not _PREDICTED_SUMMARY_RE.fullmatch(
+        predicted_summary_line
+    ):
+        problems.append(
+            f"predicted_summary_line {predicted_summary_line!r} does not match "
+            f"{_PREDICTED_SUMMARY_RE.pattern!r}"
+        )
+    elif predicted_summary_line not in spans:
+        problems.append(
+            f"predicted_summary_line {predicted_summary_line!r} is not a whole span of "
+            "the section"
+        )
+
+    expected_failed_node_ids = prediction.get("expected_failed_node_ids")
+    if not isinstance(expected_failed_node_ids, list):
+        expected_failed_node_ids = []
+    numbered_node_ids = _NUMBERED_NODE_ID_RE.findall(section)
+    if not numbered_node_ids:
+        problems.append("expected_failed_node_ids: the section's own numbered list is empty")
+    if expected_failed_node_ids != numbered_node_ids:
+        problems.append(
+            f"expected_failed_node_ids {expected_failed_node_ids!r} != the section's own "
+            f"numbered list {numbered_node_ids!r}"
+        )
+
+    predicted_window_assertion_line = preconditions.get("predicted_window_assertion_line")
+    expected_window_span = f"PREDICTED WINDOW ASSERTION LINE = {predicted_window_assertion_line}"
+    if predicted_window_assertion_line is None or expected_window_span not in spans:
+        problems.append(
+            "predicted_window_assertion_line "
+            f"{predicted_window_assertion_line!r} is not a whole span of the section"
+        )
+
+    di_26_06_timeout_may_appear = prediction.get("di_26_06_timeout_may_appear")
+    section_says_may_appear = "may also appear" in section
+    if not isinstance(di_26_06_timeout_may_appear, bool) or (
+        di_26_06_timeout_may_appear != section_says_may_appear
+    ):
+        problems.append(
+            f"di_26_06_timeout_may_appear {di_26_06_timeout_may_appear!r} != "
+            f"{section_says_may_appear!r} (the section's own 'may also appear' text)"
+        )
+
+    return problems
 
 
 def _strict_prediction_text_problems(measurement: dict) -> list[str]:
-    """27-19 RED stub (GC2-WR-01, 27-19-PLAN.md design decision 4). Supersedes, in effect, the
-    27-18 `_prediction_text_problems`: validates `preconditions.prediction_commit` as a 40-hex
-    commit id before it reaches any git argv, then forwards to
-    `_strict_prediction_section_problems`. Stub returns `[]` unconditionally; Task 2 replaces this
-    body only, with no other line in this file touched."""
-    return []
+    """GC2-WR-01 (27-REVIEW-GAPCLOSURE-2.md), design decision 4 (27-19-PLAN.md): supersedes, in
+    effect, the 27-18 `_prediction_text_problems`. Validates `preconditions.prediction_commit` as
+    a 40-hex commit id **before** it reaches any git argv (T-1-11), then reads `_LEDGER_REL_PATH`
+    at it through `_git_show_text`, slices with `_ledger_section`, and returns the pure
+    `_strict_prediction_section_problems`. A `subprocess.CalledProcessError` reading the revision
+    is a named problem, never an exception."""
+    preconditions = measurement.get("preconditions")
+    if not isinstance(preconditions, dict):
+        preconditions = {}
+    prediction_commit = preconditions.get("prediction_commit")
+    if not isinstance(prediction_commit, str) or not _HEX40_RE.fullmatch(prediction_commit):
+        return [f"prediction_commit {prediction_commit!r} is not a 40-hex commit id"]
+    try:
+        commit_text = _git_show_text(prediction_commit, _LEDGER_REL_PATH)
+    except subprocess.CalledProcessError:
+        return [f"prediction_commit {prediction_commit!r}: {_LEDGER_REL_PATH} unreadable"]
+    section = _ledger_section(commit_text, _PREDICTION_SECTION_HEADING)
+    return _strict_prediction_section_problems(measurement, section)
 
 
 def _prediction_outcome_problems(measurement: dict) -> list[str]:
-    """27-19 RED stub (GC2-WR-02, 27-19-PLAN.md design decision 5). New: no 27-18 helper compared
-    the pre-registered prediction with the measured outcome, so this stub supersedes nothing --
-    it closes a gap the 27-18 helpers never addressed. Stub returns `[]` unconditionally; Task 2
-    replaces this body only, with no other line in this file touched."""
-    return []
+    """GC2-WR-02 (27-REVIEW-GAPCLOSURE-2.md), design decision 5 (27-19-PLAN.md), pure, never
+    raises: compares the pre-registered prediction with the measured `full_suite` outcome. No
+    27-18 helper performed this comparison, so nothing is superseded here -- it closes a gap the
+    27-18 helpers never addressed. A `DI-26-06-TIMEOUT` failure under
+    `tests/test_demo0_terminal_determinism.py::` is admitted, moving one count from passed to
+    failed, only when `di_26_06_timeout_may_appear` is `True` (D27-13)."""
+    problems: list[str] = []
+    preconditions = measurement.get("preconditions")
+    if not isinstance(preconditions, dict):
+        preconditions = {}
+    prediction = preconditions.get("prediction")
+    if not isinstance(prediction, dict):
+        prediction = {}
+
+    predicted_summary_line = prediction.get("predicted_summary_line")
+    match = (
+        _PREDICTED_SUMMARY_RE.fullmatch(predicted_summary_line)
+        if isinstance(predicted_summary_line, str)
+        else None
+    )
+    if match is None:
+        problems.append(
+            f"predicted_summary_line {predicted_summary_line!r} does not match "
+            f"{_PREDICTED_SUMMARY_RE.pattern!r}"
+        )
+        return problems
+    predicted_failed = int(match.group(1))
+    predicted_passed = int(match.group(2))
+    predicted_skipped = int(match.group(3)) if match.group(3) is not None else None
+
+    full_suite = measurement.get("full_suite")
+    if not isinstance(full_suite, dict):
+        full_suite = {}
+    failed_node_ids = full_suite.get("failed_node_ids")
+    if not isinstance(failed_node_ids, list):
+        failed_node_ids = []
+    expected_failed_node_ids = prediction.get("expected_failed_node_ids")
+    if not isinstance(expected_failed_node_ids, list):
+        expected_failed_node_ids = []
+    failure_classification = measurement.get("failure_classification")
+    if not isinstance(failure_classification, dict):
+        failure_classification = {}
+    di_26_06_timeout_may_appear = prediction.get("di_26_06_timeout_may_appear")
+
+    for node_id in expected_failed_node_ids:
+        if node_id not in failed_node_ids:
+            problems.append(f"expected failure {node_id!r} did not occur")
+
+    admitted = 0
+    seen: set[str] = set()
+    duplicate_found = False
+    for node_id in failed_node_ids:
+        if node_id in seen:
+            duplicate_found = True
+        seen.add(node_id)
+        if node_id in expected_failed_node_ids:
+            continue
+        classified_timeout = failure_classification.get(node_id) == "DI-26-06-TIMEOUT"
+        in_prefix = isinstance(node_id, str) and node_id.startswith(
+            "tests/test_demo0_terminal_determinism.py::"
+        )
+        if classified_timeout and in_prefix and di_26_06_timeout_may_appear is True:
+            admitted += 1
+            continue
+        problems.append(f"unpredicted failure {node_id!r}")
+
+    if duplicate_found:
+        problems.append("full_suite.failed_node_ids contains a duplicate")
+
+    expected_failed = predicted_failed + admitted
+    expected_passed = predicted_passed - admitted
+    expected_line = f"{expected_failed} failed, {expected_passed} passed"
+    if predicted_skipped is not None:
+        expected_line += f", {predicted_skipped} skipped"
+    duration_re = re.compile(
+        re.escape(expected_line) + r" in \d+(?:\.\d+)?s(?: \(\d+:\d{2}:\d{2}\))?"
+    )
+    summary_line = full_suite.get("summary_line")
+    if not isinstance(summary_line, str) or not duration_re.fullmatch(summary_line):
+        problems.append(
+            f"full_suite.summary_line {summary_line!r} does not match {expected_line!r}"
+        )
+
+    failed = full_suite.get("failed")
+    if failed != expected_failed:
+        problems.append(f"full_suite.failed {failed!r} != {expected_failed}")
+    passed = full_suite.get("passed")
+    if passed != expected_passed:
+        problems.append(f"full_suite.passed {passed!r} != {expected_passed}")
+    if predicted_skipped is not None:
+        skipped = full_suite.get("skipped")
+        if skipped != predicted_skipped:
+            problems.append(f"full_suite.skipped {skipped!r} != {predicted_skipped}")
+
+    return problems
 
 
 def test_the_strict_ledger_binding_holds_on_the_committed_record() -> None:

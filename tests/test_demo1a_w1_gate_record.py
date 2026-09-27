@@ -447,6 +447,30 @@ def test_checkpoint_shape_check_fires_on_a_malformed_ruling() -> None:
     ), problems
 
 
+def test_checkpoint_record_shape_check_fires_on_a_malformed_ruled_record() -> None:
+    """WR-06 (28-REVIEW.md): whole in-memory records, routed through `_record_shape_problems`
+    itself -- the function the committed-record test calls -- so a mutant that skips every
+    non-empty ruling body goes red. Never reads or writes the committed record."""
+    ruled = _ruled_variant(_synthetic_record())
+    assert '"SYNTHETIC-OPTION"' in ruled
+    assert _record_shape_problems(ruled) == []
+
+    missing_provenance = ruled.replace("**Provenance:**", "**Source:**", 1)
+    assert missing_provenance != ruled
+    problems = _record_shape_problems(missing_provenance)
+    assert any(p.startswith("TRANSPORT") and "Provenance" in p for p in problems), problems
+
+    unquoted_option = ruled.replace('"SYNTHETIC-OPTION"', "SYNTHETIC-OPTION", 1)
+    assert unquoted_option != ruled
+    problems = _record_shape_problems(unquoted_option)
+    assert any(p.startswith("TRANSPORT") and "Option selected" in p for p in problems), problems
+
+    missing_notes = ruled.replace("**Free-text notes (verbatim):** none", "", 1)
+    assert missing_notes != ruled
+    problems = _record_shape_problems(missing_notes)
+    assert any(p.startswith("TRANSPORT") and "Free-text notes" in p for p in problems), problems
+
+
 def test_checkpoint_parser_reads_exactly_the_unruled_items_as_not_yet_ruled() -> None:
     """`ruling_record_problems`, over the committed record, reports one
     `RULING_SECTION_NOT_YET_RULED` per item still unruled there, in order, and nothing else. On

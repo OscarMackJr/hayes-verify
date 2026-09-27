@@ -3913,3 +3913,93 @@ paths>` -> `EXIT=0`. `git diff --quiet <27-18 BASE> HEAD -- docs
 
 `0` deleted on both, against `27-18 BASE` (`3add4494b76ca3c62e5b2b083493bbffda08431f`) -- R27-01,
 G11 satisfied for the whole plan.
+
+## 27-19 Task 1 -- strict ledger, prediction and outcome controls, RED
+
+2026-09-26T21:00Z (UTC, approximate). Implements GC2-CR-01 (Critical, the standing 2026-09-17
+ruling), GC2-WR-01, GC2-WR-02 and, in the new helpers only, GC2-IN-01, from
+`27-REVIEW-GAPCLOSURE-2.md` (round 3, commit `d574234294`). Every change below is an addition,
+appended after the gate-record file's own last line (the end of
+`test_the_prediction_check_fires_on_a_rewritten_prediction`).
+
+**Baselines.** `ps -W | grep -ci "\.venv"` -> `0`. `git status --porcelain | wc -l` -> `265`.
+`./.venv/Scripts/python.exe -c "import pathlib; print(pathlib.Path('evidence').exists())"` ->
+`False`. `git rev-parse HEAD` -> `b8d0250ec59b85fc8382548e559424177a00e892`.
+
+**`27-19 BASE = b8d0250ec59b85fc8382548e559424177a00e892`**
+
+**gc3_repro.py, re-run with `./.venv/Scripts/python.exe`, verbatim:**
+
+    [0] honest record:
+    [honest] total problems = 0
+    short backticked tokens in 27-16 Task 3: [' ', ' (', ' (no ', ' -> ', ' and ', ' before ', ' reads ', ' | ', '"green"', '"wb"', ') and ', '), ', '), plus ', ', ', '. ', '/', '0', '1', '3', '4041', ': ', '<verify>', 'A', 'E ', 'False', 'M', 'command', 'failed', 'git', 'passed', 'replay', 'role', 'run_head', 'skipped', 'v3_0_bar']
+    old replay run_ids: ['RUN-20260925T210056Z-55fedd9c', 'RUN-20260925T210101Z-7c71f659', 'RUN-20260925T210105Z-4b18b075']
+    [A pre-fix replay transplant, trivial tokens, ledger untouched] total problems = 0
+      token False provenance: []
+      token 265 provenance: []
+      token EXIT=0 provenance: []
+    [B trivial prediction tokens] total problems = 0
+    [C measured 3990 passed vs predicted 4041] total problems = 0
+    [D] subset prediction: []
+    [E] certifying_commit in Task 1 backticks: False
+    [F] missing certifying_commit RAISED: TypeError expected str, bytes or os.PathLike object, not NoneType
+    [F2] failed=None RAISED: TypeError '>' not supported between instances of 'NoneType' and 'int'
+    [G] extra assertion line: [] []
+
+Every leg the plan puts in scope still passes every existing check ([A] with token `"0"`
+implicitly, and explicitly `False`/`265`/`EXIT=0`, all `[]`; [B] `[]`; [C] `[]`; [D] `[]`; [F] and
+[F2] raise `TypeError`, never report) -- exactly the orchestrator's own round-3 reproduction at
+`e5c18ed60b..d574234294`, confirming the gap is still open going into this plan.
+
+**Backtick counts of the three bound ledger sections (design decision 2), executor-measured
+beside the planner-measured figures:**
+
+| Section | Planner-measured | Executor-measured |
+|---|---|---|
+| `## 27-16 Task 1` | 124 | 124 |
+| `## 27-16 Task 3` | 386 | 386 |
+| `## 27-15 Task 1` (at the prediction commit `4e5478e136...`) | 138 | 138 |
+
+No disagreement.
+
+**Appended, additions only** (design decisions 2-5): six constants (`_HEX40_RE`, `_HEX64_RE`,
+`_STRICT_RUN_ID_RE`, `_PREDICTED_SUMMARY_RE`, `_NUMBERED_NODE_ID_RE`, `_SEALED_TABLE_ROW_RE`);
+`_code_spans`; four RED stubs (`_strict_ledger_binding_problems`,
+`_strict_prediction_section_problems`, `_strict_prediction_text_problems`,
+`_prediction_outcome_problems`), each `return []`; six new tests, three holding on the committed
+record and three negative controls, to `tests/test_demo1a_certification_gate_record.py`. No
+import added (`re`, `json`, `hashlib`, `subprocess` already imported); no line above the 27-19
+banner touched.
+
+**Lint.** `./.venv/Scripts/python.exe -m ruff check tests/test_demo1a_certification_gate_record.py`
+-> `All checks passed!`.
+
+**Numstat before commit.** `git diff --numstat HEAD -- tests/test_demo1a_certification_gate_record.py`
+-> `436	0	tests/test_demo1a_certification_gate_record.py`. `0` deleted.
+
+**RED, verbatim** (background run to `$S/27-19-red.txt`):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification_gate_record.py tests/test_demo1a_phase27_governance.py tests/test_demo1a_phase_governance.py tests/test_lint_line_length_regression.py
+
+Summary line (verbatim): `3 failed, 85 passed in 39.04s`. `EXIT=1` -- **exactly the plan's
+pre-registered figure.** Per file: gate-record `57 passed, 3 failed` (60 total: 88 combined - 12 -
+8 - 8); `12`, `8`, `8` passed in the other three, `0` failed. The three failures, each an
+`AssertionError` on the RED stub's `return []`:
+
+1. `tests/test_demo1a_certification_gate_record.py::test_the_strict_ledger_binding_fires_on_short_tokens_swapped_digests_and_malformed_records`
+
+       E           AssertionError: ('0', [])
+
+2. `tests/test_demo1a_certification_gate_record.py::test_the_strict_prediction_binding_fires_on_trivial_tokens_or_a_partial_node_id_list`
+
+       E           AssertionError: ('head_at_task1', [])
+
+3. `tests/test_demo1a_certification_gate_record.py::test_the_outcome_check_fires_on_a_diverged_result_and_admits_only_the_d27_13_timeout_variant`
+
+       E       AssertionError: []
+
+-- exactly the three RED controls the plan names, failing on the reviewer's tampering shapes
+(never a `NameError`), per G8.
+
+No test process was started by this task beyond the pytest run above. `evidence/` remains absent;
+the porcelain count is unchanged at `265` before the commit.

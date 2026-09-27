@@ -3820,3 +3820,439 @@ def test_the_prediction_check_fires_on_a_rewritten_prediction() -> None:
     problems_timeout_leg = _prediction_section_problems(measurement, tampered_section, None)
     assert len(problems_timeout_leg) == 1, problems_timeout_leg
     assert "di_26_06_timeout_may_appear" in problems_timeout_leg[0], problems_timeout_leg
+
+
+# ---------------------------------------------------------------------------------------------
+# 27-19 (GC2-CR-01, GC2-WR-01, GC2-WR-02, GC2-IN-01 in the new helpers only). Everything below
+# this banner is an addition (G11, R27-01's "No relaxation of any existing assertion"): no line
+# above this banner is touched. The 27-18 helpers above this banner (`_ledger_binding_problems`,
+# `_prediction_section_problems`, `_prediction_text_problems`,
+# `_certifying_run_provenance_problems`) are unedited and still run in their own tests; the strict
+# helpers below supersede their ledger-token and prediction-token legs in effect, per
+# 27-19-PLAN.md design decision 1. `27-REVIEW-GAPCLOSURE-2.md` round 3 found that the 27-18
+# ledger binding is a substring test (`` f"`{value}`" in section ``): a one-character value, or
+# text lying between two code spans, satisfies it -- the strict helpers below bind by exact whole
+# code span instead (design decision 2).
+# ---------------------------------------------------------------------------------------------
+
+_HEX40_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+_HEX64_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}")
+_STRICT_RUN_ID_RE: Final[re.Pattern[str]] = re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{8}")
+_PREDICTED_SUMMARY_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+) failed, (\d+) passed(?:, (\d+) skipped)?"
+)
+_NUMBERED_NODE_ID_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\s+\d+\. `(tests/[^`]+)`$", re.MULTILINE
+)
+_SEALED_TABLE_ROW_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\| `(RUN-\d{8}T\d{6}Z-[0-9a-f]{8})/package\.json` \| `([0-9a-f]{64})` \|$",
+    re.MULTILINE,
+)
+
+
+def _code_spans(text: str | None) -> frozenset[str]:
+    """Design decision 2 (27-19-PLAN.md), pure: the odd-indexed segments of `text` split on the
+    backtick character -- i.e. every whole inline code span, paired whole-section rather than
+    per-line so a span that wraps across a line break is still one token -- or the empty set when
+    `text` is `None`. A section with an odd backtick count desynchronises this pairing; callers
+    report that shape as its own problem rather than trusting the resulting span set."""
+    if text is None:
+        return frozenset()
+    return frozenset(text.split("`")[1::2])
+
+
+def _strict_ledger_binding_problems(measurement: dict, ledger_text: str) -> list[str]:
+    """27-19 RED stub (GC2-CR-01, 27-19-PLAN.md design decision 3). Supersedes, in effect, the
+    27-18 `_ledger_binding_problems` for the ledger-token leg: exact whole-code-span,
+    shape-checked binding rather than a substring test. Stub returns `[]` unconditionally; Task 2
+    replaces this body only, with no other line in this file touched."""
+    return []
+
+
+def _strict_prediction_section_problems(measurement: dict, section: str | None) -> list[str]:
+    """27-19 RED stub (GC2-WR-01, 27-19-PLAN.md design decision 4). Supersedes, in effect, the
+    27-18 `_prediction_section_problems` for the prediction-token leg: exact whole-code-span,
+    shape-checked binding, and exact (order-preserving, no-subset, no-superset) node-id-list
+    equality against the section's own numbered list. Stub returns `[]` unconditionally; Task 2
+    replaces this body only, with no other line in this file touched."""
+    return []
+
+
+def _strict_prediction_text_problems(measurement: dict) -> list[str]:
+    """27-19 RED stub (GC2-WR-01, 27-19-PLAN.md design decision 4). Supersedes, in effect, the
+    27-18 `_prediction_text_problems`: validates `preconditions.prediction_commit` as a 40-hex
+    commit id before it reaches any git argv, then forwards to
+    `_strict_prediction_section_problems`. Stub returns `[]` unconditionally; Task 2 replaces this
+    body only, with no other line in this file touched."""
+    return []
+
+
+def _prediction_outcome_problems(measurement: dict) -> list[str]:
+    """27-19 RED stub (GC2-WR-02, 27-19-PLAN.md design decision 5). New: no 27-18 helper compared
+    the pre-registered prediction with the measured outcome, so this stub supersedes nothing --
+    it closes a gap the 27-18 helpers never addressed. Stub returns `[]` unconditionally; Task 2
+    replaces this body only, with no other line in this file touched."""
+    return []
+
+
+def test_the_strict_ledger_binding_holds_on_the_committed_record() -> None:
+    """GC2-CR-01 (27-REVIEW-GAPCLOSURE-2.md), design decision 3 (27-19-PLAN.md). The committed
+    record's own `run_head`, `measured_at_head`, `certifying_commit`, and every scenario's own
+    sealed path and canonical digest, all bind by exact whole code span to the committed ledger."""
+    ledger_text = _git_show_text("HEAD", _LEDGER_REL_PATH)
+    assert _strict_ledger_binding_problems(_measurement(), ledger_text) == []
+
+
+def test_the_strict_ledger_binding_fires_on_short_tokens_swapped_digests_and_malformed_records(
+    monkeypatch,
+) -> None:
+    """GC2-CR-01, design decision 3 (27-19-PLAN.md). Reproduces `gc3_repro.py` [A] (all four short
+    tokens), the swapped-digest, permutation and duplicated-triple legs, the isolating
+    ledger-substitution legs, the unpaired-backtick leg, the `removed_paths` leg and GC2-IN-01's
+    never-raises legs ([F], [F2]). Every variant is a deep, in-memory copy of the committed
+    measurement or the committed ledger text -- nothing is written anywhere."""
+    measurement = _measurement()
+    ledger_text = _git_show_text("HEAD", _LEDGER_REL_PATH)
+    old_measurement = json.loads(
+        _git_show_text(
+            SUPERSEDED_MEASUREMENT_COMMIT, "docs/demo1a/DEMO_1A_CERTIFYING_MEASUREMENT.json"
+        )
+    )
+
+    # (1)-(4) gc3_repro.py [A] exactly, once per short token.
+    leg_a_zero = None
+    for token in ("0", "False", "265", "EXIT=0"):
+        leg = json.loads(json.dumps(measurement))
+        transplant_replay = json.loads(json.dumps(old_measurement["replay"]))
+        for scenario in transplant_replay["output"]["scenarios"]:
+            scenario["run_id"] = "RUN-20260926T194800Z-00000000"
+            scenario["sealed_path_under_run_output_root"] = token
+            scenario["replayed_canonical_sha256"] = token
+        leg["replay"] = transplant_replay
+        if token == "0":
+            leg_a_zero = leg
+        problems = _strict_ledger_binding_problems(leg, ledger_text)
+        assert any(
+            "sealed_path_under_run_output_root" in p for p in problems
+        ), (token, problems)
+        assert any("replayed_canonical_sha256" in p for p in problems), (token, problems)
+    assert leg_a_zero is not None
+
+    # (5) Scenarios 0 and 1 swap `replayed_canonical_sha256`; `sealed_file_sha256` follows.
+    leg5 = json.loads(json.dumps(measurement))
+    scenarios5 = leg5["replay"]["output"]["scenarios"]
+    scenarios5[0]["replayed_canonical_sha256"], scenarios5[1]["replayed_canonical_sha256"] = (
+        scenarios5[1]["replayed_canonical_sha256"],
+        scenarios5[0]["replayed_canonical_sha256"],
+    )
+    sealed5 = leg5["replay"]["sealed_file_sha256"]
+    sealed5[0]["sha256"], sealed5[1]["sha256"] = sealed5[1]["sha256"], sealed5[0]["sha256"]
+    problems5 = _strict_ledger_binding_problems(leg5, ledger_text)
+    assert any("table row" in p for p in problems5), problems5
+
+    # (6) `sealed_file_sha256[0].sha256` replaced alone.
+    leg6 = json.loads(json.dumps(measurement))
+    leg6["replay"]["sealed_file_sha256"][0]["sha256"] = "0" * 64
+    problems6 = _strict_ledger_binding_problems(leg6, ledger_text)
+    assert any("sealed_file_sha256" in p for p in problems6), problems6
+
+    # (7) Scenario 0's sealed path set to scenario 1's own sealed path.
+    leg7 = json.loads(json.dumps(measurement))
+    scenarios7 = leg7["replay"]["output"]["scenarios"]
+    scenarios7[0]["sealed_path_under_run_output_root"] = scenarios7[1][
+        "sealed_path_under_run_output_root"
+    ]
+    problems7 = _strict_ledger_binding_problems(leg7, ledger_text)
+    assert any("sealed_path_under_run_output_root" in p for p in problems7), problems7
+
+    # (8) Scenario 0's run_id set to a malformed value, sealed path following it.
+    leg8 = json.loads(json.dumps(measurement))
+    scenarios8 = leg8["replay"]["output"]["scenarios"]
+    scenarios8[0]["run_id"] = "RUN-X"
+    scenarios8[0]["sealed_path_under_run_output_root"] = "RUN-X/package.json"
+    problems8 = _strict_ledger_binding_problems(leg8, ledger_text)
+    assert any("run_id" in p for p in problems8), problems8
+
+    # (9) `run_head` truncated to its own first 10 characters.
+    leg9 = json.loads(json.dumps(measurement))
+    leg9["run_head"] = leg9["run_head"][:10]
+    problems9 = _strict_ledger_binding_problems(leg9, ledger_text)
+    assert any("run_head" in p for p in problems9), problems9
+
+    # (10) `measured_at_head` trivialised.
+    leg10 = json.loads(json.dumps(measurement))
+    leg10["measured_at_head"] = "0"
+    problems10 = _strict_ledger_binding_problems(leg10, ledger_text)
+    assert any("measured_at_head" in p for p in problems10), problems10
+
+    # (11) gc3 [F]: `certifying_commit` deleted -- returned, not raised.
+    leg11 = json.loads(json.dumps(measurement))
+    del leg11["certifying_commit"]
+    problems11 = _strict_ledger_binding_problems(leg11, ledger_text)
+    assert any("certifying_commit" in p for p in problems11), problems11
+
+    # (12) gc3 [F2]: `full_suite.failed = None` -- returned, not raised.
+    leg12 = json.loads(json.dumps(measurement))
+    leg12["full_suite"]["failed"] = None
+    problems12 = _strict_ledger_binding_problems(leg12, ledger_text)
+    assert any("full_suite.failed" in p for p in problems12), problems12
+
+    # (13) `replay.output.scenarios` emptied.
+    leg13 = json.loads(json.dumps(measurement))
+    leg13["replay"]["output"]["scenarios"] = []
+    problems13 = _strict_ledger_binding_problems(leg13, ledger_text)
+    assert any("scenarios" in p for p in problems13), problems13
+
+    # (14) The `replay` key deleted -- returned, not raised.
+    leg14 = json.loads(json.dumps(measurement))
+    del leg14["replay"]
+    problems14 = _strict_ledger_binding_problems(leg14, ledger_text)
+    assert any("scenarios" in p for p in problems14), problems14
+
+    # Isolating legs, each a single `str.replace` over the committed ledger text.
+    leg15_ledger = ledger_text.replace(measurement["run_head"], "0" * 40)
+    problems15 = _strict_ledger_binding_problems(measurement, leg15_ledger)
+    assert len(problems15) == 1, problems15
+    assert "run_head" in problems15[0], problems15
+
+    leg16_ledger = ledger_text.replace(measurement["measured_at_head"], "0" * 40)
+    problems16 = _strict_ledger_binding_problems(measurement, leg16_ledger)
+    assert len(problems16) == 1, problems16
+    assert "measured_at_head" in problems16[0], problems16
+
+    # (17) An unpaired backtick inserted right after the `## 27-16 Task 3` heading line,
+    # anchored on newlines so only the heading line itself matches.
+    leg17_ledger = ledger_text.replace(
+        "\n" + _REPLAY_SECTION_HEADING + "\n",
+        "\n" + _REPLAY_SECTION_HEADING + "\n" + chr(96) + "\n",
+        1,
+    )
+    problems17 = _strict_ledger_binding_problems(measurement, leg17_ledger)
+    assert any("unpaired backtick" in p for p in problems17), problems17
+
+    # (18) Whole-triple permutation: scenarios and `sealed_file_sha256` both reversed.
+    leg18 = json.loads(json.dumps(measurement))
+    leg18["replay"]["output"]["scenarios"] = list(
+        reversed(leg18["replay"]["output"]["scenarios"])
+    )
+    leg18["replay"]["sealed_file_sha256"] = list(reversed(leg18["replay"]["sealed_file_sha256"]))
+    problems18 = _strict_ledger_binding_problems(leg18, ledger_text)
+    assert any("table row" in p for p in problems18), problems18
+
+    # (19) Duplicated triple: scenario 2 replaced by a copy of scenario 0.
+    leg19 = json.loads(json.dumps(measurement))
+    leg19["replay"]["output"]["scenarios"][2] = json.loads(
+        json.dumps(leg19["replay"]["output"]["scenarios"][0])
+    )
+    leg19["replay"]["sealed_file_sha256"][2] = json.loads(
+        json.dumps(leg19["replay"]["sealed_file_sha256"][0])
+    )
+    problems19 = _strict_ledger_binding_problems(leg19, ledger_text)
+    assert any("table row" in p for p in problems19), problems19
+
+    # (20) `replay.removed_paths` replaced by the superseded record's own `removed_paths`.
+    leg20 = json.loads(json.dumps(measurement))
+    leg20["replay"]["removed_paths"] = old_measurement["replay"]["removed_paths"]
+    problems20 = _strict_ledger_binding_problems(leg20, ledger_text)
+    assert any("removed_paths" in p for p in problems20), problems20
+
+    # (21) Purity: no unvalidated record value reaches git.
+    recorded: list[tuple] = []
+
+    def _raising_recorder(*args, **kwargs):
+        recorded.append((args, kwargs))
+        raise AssertionError("git was called")
+
+    monkeypatch.setattr(subprocess, "run", _raising_recorder)
+    monkeypatch.setitem(globals(), "_git_show_text", _raising_recorder)
+    honest_result = _strict_ledger_binding_problems(measurement, ledger_text)
+    tampered_result = _strict_ledger_binding_problems(leg_a_zero, ledger_text)
+    monkeypatch.undo()
+    assert honest_result == [], honest_result
+    assert tampered_result != [], tampered_result
+    assert recorded == [], recorded
+
+    assert _strict_ledger_binding_problems(_measurement(), ledger_text) == []
+
+
+def test_the_strict_prediction_binding_holds_on_the_committed_record() -> None:
+    """GC2-WR-01 (27-REVIEW-GAPCLOSURE-2.md), design decision 4 (27-19-PLAN.md). The committed
+    record's own `head_at_task1`, `predicted_summary_line`, `expected_failed_node_ids`, the
+    predicted window assertion line and `di_26_06_timeout_may_appear` all bind by exact whole
+    code span (or exact list equality) to the ledger section committed at
+    `preconditions.prediction_commit`."""
+    assert _strict_prediction_text_problems(_measurement()) == []
+
+
+def test_the_strict_prediction_binding_fires_on_trivial_tokens_or_a_partial_node_id_list(
+    monkeypatch,
+) -> None:
+    """GC2-WR-01, design decision 4 (27-19-PLAN.md). Reproduces `gc3_repro.py` [B] and [D], plus
+    the superset, reversed, flag-only and `prediction_commit`-as-git-argv legs. Every variant is a
+    deep, in-memory copy of the committed measurement -- nothing is written anywhere."""
+    measurement = _measurement()
+    prediction_commit = measurement["preconditions"]["prediction_commit"]
+    section = _ledger_section(
+        _git_show_text(prediction_commit, _LEDGER_REL_PATH), _PREDICTION_SECTION_HEADING
+    )
+    assert section is not None
+
+    # gc3 [B] exactly.
+    leg_b = json.loads(json.dumps(measurement))
+    leg_b["preconditions"]["head_at_task1"] = "0"
+    leg_b["preconditions"]["prediction"]["predicted_summary_line"] = "265"
+    leg_b["preconditions"]["prediction"]["expected_failed_node_ids"] = ["False"]
+    leg_b["preconditions"]["prediction"]["di_26_06_timeout_may_appear"] = False
+    problems_b = _strict_prediction_text_problems(leg_b)
+    for token in (
+        "head_at_task1",
+        "predicted_summary_line",
+        "expected_failed_node_ids",
+        "di_26_06_timeout_may_appear",
+    ):
+        assert any(token in p for p in problems_b), (token, problems_b)
+
+    # gc3 [D]: only the first predicted node id kept.
+    leg_d = json.loads(json.dumps(measurement))
+    prediction_d = leg_d["preconditions"]["prediction"]
+    prediction_d["expected_failed_node_ids"] = prediction_d["expected_failed_node_ids"][:1]
+    problems_d = _strict_prediction_text_problems(leg_d)
+    assert any("expected_failed_node_ids" in p for p in problems_d), problems_d
+
+    # A superset: the first node id appended again.
+    leg_superset = json.loads(json.dumps(measurement))
+    node_ids_superset = leg_superset["preconditions"]["prediction"]["expected_failed_node_ids"]
+    node_ids_superset.append(node_ids_superset[0])
+    problems_superset = _strict_prediction_text_problems(leg_superset)
+    assert any("expected_failed_node_ids" in p for p in problems_superset), problems_superset
+
+    # The list reversed.
+    leg_reversed = json.loads(json.dumps(measurement))
+    prediction_reversed = leg_reversed["preconditions"]["prediction"]
+    prediction_reversed["expected_failed_node_ids"] = list(
+        reversed(prediction_reversed["expected_failed_node_ids"])
+    )
+    problems_reversed = _strict_prediction_text_problems(leg_reversed)
+    assert any("expected_failed_node_ids" in p for p in problems_reversed), problems_reversed
+
+    # `di_26_06_timeout_may_appear = False` alone -- exactly one problem.
+    leg_flag = json.loads(json.dumps(measurement))
+    leg_flag["preconditions"]["prediction"]["di_26_06_timeout_may_appear"] = False
+    problems_flag = _strict_prediction_text_problems(leg_flag)
+    assert len(problems_flag) == 1, problems_flag
+    assert "di_26_06_timeout_may_appear" in problems_flag[0], problems_flag
+
+    # `prediction_commit = "--output=x"`: no unvalidated record value reaches a git argv.
+    leg_commit = json.loads(json.dumps(measurement))
+    leg_commit["preconditions"]["prediction_commit"] = "--output=x"
+    recorded: list[tuple] = []
+
+    def _raising_recorder(*args, **kwargs):
+        recorded.append((args, kwargs))
+        raise AssertionError("git was called")
+
+    monkeypatch.setattr(subprocess, "run", _raising_recorder)
+    monkeypatch.setitem(globals(), "_git_show_text", _raising_recorder)
+    problems_commit = _strict_prediction_text_problems(leg_commit)
+    monkeypatch.undo()
+    assert recorded == [], recorded
+    assert any(
+        p == "prediction_commit '--output=x' is not a 40-hex commit id" for p in problems_commit
+    ), problems_commit
+
+    # Isolating, pure legs.
+    tampered_section = section.replace("may also appear", "may appear")
+    problems_timeout = _strict_prediction_section_problems(measurement, tampered_section)
+    assert len(problems_timeout) == 1, problems_timeout
+    assert "di_26_06_timeout_may_appear" in problems_timeout[0], problems_timeout
+
+    problems_empty = _strict_prediction_section_problems({}, section)
+    assert problems_empty != [], problems_empty
+
+
+def test_the_measured_outcome_matches_the_pre_registered_prediction() -> None:
+    """GC2-WR-02 (27-REVIEW-GAPCLOSURE-2.md), design decision 5 (27-19-PLAN.md). The committed
+    record's own measured `full_suite` figures match the pre-registered prediction exactly, with
+    zero `DI-26-06-TIMEOUT` admissions needed."""
+    assert _prediction_outcome_problems(_measurement()) == []
+
+
+def test_the_outcome_check_fires_on_a_diverged_result_and_admits_only_the_d27_13_timeout_variant(
+    monkeypatch,
+) -> None:
+    """GC2-WR-02, design decision 5 (27-19-PLAN.md). Reproduces `gc3_repro.py` [C], plus the
+    unpredicted-failure, missing-failure, D27-13-admission and GC2-IN-01 legs. Every variant is a
+    deep, in-memory copy of the committed measurement -- nothing is written anywhere."""
+    measurement = _measurement()
+
+    # gc3 [C] exactly.
+    leg_c = json.loads(json.dumps(measurement))
+    leg_c["full_suite"]["summary_line"] = "3 failed, 3990 passed, 1 skipped in 4266.66s (1:11:06)"
+    leg_c["full_suite"]["passed"] = 3990
+    problems_c = _prediction_outcome_problems(leg_c)
+    assert any("summary_line" in p for p in problems_c), problems_c
+    assert any("full_suite.passed" in p for p in problems_c), problems_c
+
+    # An unpredicted planted failure appended.
+    leg_unpredicted = json.loads(json.dumps(measurement))
+    leg_unpredicted["full_suite"]["failed_node_ids"].append("tests/test_planted.py::test_planted")
+    problems_unpredicted = _prediction_outcome_problems(leg_unpredicted)
+    assert any("unpredicted" in p for p in problems_unpredicted), problems_unpredicted
+
+    # The window node id removed from `failed_node_ids`.
+    leg_missing = json.loads(json.dumps(measurement))
+    window_node_id = _MEASUREMENT_WINDOW_NODE_IDS[0]
+    leg_missing["full_suite"]["failed_node_ids"] = [
+        n for n in leg_missing["full_suite"]["failed_node_ids"] if n != window_node_id
+    ]
+    problems_missing = _prediction_outcome_problems(leg_missing)
+    assert any("did not occur" in p for p in problems_missing), problems_missing
+
+    # Positive control (D27-13): an admitted timeout extra.
+    timeout_node_id = "tests/test_demo0_terminal_determinism.py::test_planted_timeout"
+    leg_timeout = json.loads(json.dumps(measurement))
+    leg_timeout["full_suite"]["failed_node_ids"].append(timeout_node_id)
+    leg_timeout["failure_classification"][timeout_node_id] = "DI-26-06-TIMEOUT"
+    leg_timeout["full_suite"]["summary_line"] = (
+        "4 failed, 4040 passed, 1 skipped in 4266.66s (1:11:06)"
+    )
+    leg_timeout["full_suite"]["failed"] = 4
+    leg_timeout["full_suite"]["passed"] = 4040
+    assert _prediction_outcome_problems(leg_timeout) == []
+
+    # The same, with the flag false.
+    leg_timeout_no_flag = json.loads(json.dumps(leg_timeout))
+    leg_timeout_no_flag["preconditions"]["prediction"]["di_26_06_timeout_may_appear"] = False
+    problems_no_flag = _prediction_outcome_problems(leg_timeout_no_flag)
+    assert any("unpredicted" in p for p in problems_no_flag), problems_no_flag
+
+    # The same, with the node id outside the D27-13 prefix.
+    leg_timeout_outside = json.loads(json.dumps(leg_timeout))
+    outside_node_id = "tests/test_planted.py::test_planted_timeout"
+    leg_timeout_outside["full_suite"]["failed_node_ids"][-1] = outside_node_id
+    del leg_timeout_outside["failure_classification"][timeout_node_id]
+    leg_timeout_outside["failure_classification"][outside_node_id] = "DI-26-06-TIMEOUT"
+    problems_outside = _prediction_outcome_problems(leg_timeout_outside)
+    assert any("unpredicted" in p for p in problems_outside), problems_outside
+
+    # `predicted_summary_line = None` -- returned, not raised.
+    leg_none = json.loads(json.dumps(measurement))
+    leg_none["preconditions"]["prediction"]["predicted_summary_line"] = None
+    problems_none = _prediction_outcome_problems(leg_none)
+    assert any("predicted_summary_line" in p for p in problems_none), problems_none
+
+    # Purity: no unvalidated record value reaches git.
+    recorded: list[tuple] = []
+
+    def _raising_recorder(*args, **kwargs):
+        recorded.append((args, kwargs))
+        raise AssertionError("git was called")
+
+    monkeypatch.setattr(subprocess, "run", _raising_recorder)
+    monkeypatch.setitem(globals(), "_git_show_text", _raising_recorder)
+    honest_result = _prediction_outcome_problems(measurement)
+    diverged_result = _prediction_outcome_problems(leg_c)
+    monkeypatch.undo()
+    assert honest_result == [], honest_result
+    assert diverged_result != [], diverged_result
+    assert recorded == [], recorded

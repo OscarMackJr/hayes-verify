@@ -366,14 +366,14 @@ answer.
 
 ### Certification and the Closing Review Gate — start rulings Q1, Q2, Q5
 
-- [ ] **CERTIFY-01**: A DEMO-1A certification package records the verified build: the contracts, the approved
+- [x] **CERTIFY-01**: A DEMO-1A certification package records the verified build: the contracts, the approved
       profile, the fixture scenarios, the golden packages, the replay proof, the carried debt and the known
       limitations.
-- [ ] **CERTIFY-02**: A review-gate packet names every decision needed to open DEMO-1B: target repository, exact
+- [x] **CERTIFY-02**: A review-gate packet names every decision needed to open DEMO-1B: target repository, exact
       commit SHA, owner approval, exact supported-control profile, evidence-source classes, single-use
       authorization, and any CLAUDE.md amendment. Agents prepare the packet, and the gate is recorded as reached
       and not performed until the developer rules.
-- [ ] **CERTIFY-03**: A full-suite measurement shows the suite no smaller and no less green than the v3.0 close
+- [x] **CERTIFY-03**: A full-suite measurement shows the suite no smaller and no less green than the v3.0 close
       (19-13 run 2: 2481 passed, with only the two D2 accepted-residual failures). A written record confirms no
       existing test was relaxed or deleted, no DEMO-0 artifact changed, and `pyproject.toml` is byte-unchanged.
 
@@ -460,9 +460,9 @@ tempting to cross:
 | PACKAGE-03 | Phase 26 | Complete |
 | ENTRY-01 | Phase 26 | Complete |
 | ENTRY-02 | Phase 26 | Complete |
-| CERTIFY-01 | Phase 27 | Pending |
-| CERTIFY-02 | Phase 27 | Pending |
-| CERTIFY-03 | Phase 27 | Pending |
+| CERTIFY-01 | Phase 27 | Complete |
+| CERTIFY-02 | Phase 27 | Complete |
+| CERTIFY-03 | Phase 27 | Complete |
 
 **Coverage:**
 - v4.0 requirements: 38 total

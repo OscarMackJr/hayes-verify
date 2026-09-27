@@ -207,6 +207,19 @@ def test_the_phase_24_to_27_predicate_is_load_bearing(
 # ---------------------------------------------------------------------------------------------
 
 
+# Phase 28's own `demo1a_`-prefixed test files (DI-28-03-01). Declared here, test-only, by the
+# developer's 2026-09-27 ruling "Test-only Phase 28 set": no `src/` change (28-01 H9), and the
+# closed, historically scoped `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` is not widened
+# (28-RESEARCH.md Pitfall 3).
+PHASE_TWENTY_EIGHT_DEMO1A_TEST_PATHS: Final[frozenset[str]] = frozenset(
+    {
+        "tests/test_demo1a_w1_diagnosis.py",
+        "tests/test_demo1a_phase28_governance.py",
+        "tests/test_demo1a_w1_gate_record.py",
+    }
+)
+
+
 def test_the_declared_phase_twenty_two_and_twenty_three_paths_cover_the_new_demo1a_paths_at_head():
     """T-23-52: the four pinned Phase 22 paths are tracked at HEAD, the Phase 23 set is the
     fifteen declared paths, and every `demo1a_` path at HEAD outside Phases 20-22 is one of them
@@ -230,9 +243,14 @@ def test_the_declared_phase_twenty_two_and_twenty_three_paths_cover_the_new_demo
         | ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS
     )
     later = measured - through_twenty_two
+    assert len(PHASE_TWENTY_EIGHT_DEMO1A_TEST_PATHS) == 3
+    assert PHASE_TWENTY_EIGHT_DEMO1A_TEST_PATHS <= measured, (
+        PHASE_TWENTY_EIGHT_DEMO1A_TEST_PATHS - measured
+    )
     through_twenty_three_or_phase_twenty_four_declared = (
         ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS
         | ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+        | PHASE_TWENTY_EIGHT_DEMO1A_TEST_PATHS
     )
     assert later <= through_twenty_three_or_phase_twenty_four_declared, (
         later - through_twenty_three_or_phase_twenty_four_declared

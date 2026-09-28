@@ -45,10 +45,10 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 ### Live Contracts
 
-- [ ] **LCONTRACT-01**: The assessment-package schema admits a distinct live source marker alongside `fixture:`,
+- [x] **LCONTRACT-01**: The assessment-package schema admits a distinct live source marker alongside `fixture:`,
       with the fixture rules unchanged. Negative controls prove a fixture-marked record in a live package, and a
       live-marked record in a fixture package, are both refused.
-- [ ] **LCONTRACT-02**: The target contract admits exactly the ruled live GitHub target tuple shape (repository,
+- [x] **LCONTRACT-02**: The target contract admits exactly the ruled live GitHub target tuple shape (repository,
       full 40-hex commit SHA, owner-approval reference, authorization reference), keeping
       `additionalProperties: false`; the fixture constants still refuse a live tuple, proven by a negative control.
 
@@ -125,8 +125,8 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 | DIAG-02 | Phase 28 | Complete |
 | DIAG-03 | Phase 28 | Complete |
 | DIAG-04 | Phase 28 | Complete |
-| LCONTRACT-01 | Phase 29 | Pending |
-| LCONTRACT-02 | Phase 29 | Pending |
+| LCONTRACT-01 | Phase 29 | Complete |
+| LCONTRACT-02 | Phase 29 | Complete |
 | TRANSPORT-01 | Phase 30 | Pending |
 | TRANSPORT-02 | Phase 30 | Pending |
 | TRANSPORT-03 | Phase 30 | Pending |

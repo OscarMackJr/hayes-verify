@@ -160,7 +160,7 @@ blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rul
 - [x] **Phase 28: W1 Diagnosis & Blocking Ruling** - A fixture-only diagnosis names the exact
   applicability-refusal chain, classifies every candidate fix, pre-registers the predicted
   outcome, and stops at a blocking gate for the developer's ruling
-- [ ] **Phase 29: Live Contracts (Schema Widening)** - The assessment-package and
+- [x] **Phase 29: Live Contracts (Schema Widening)** - The assessment-package and
   target-contract schemas admit a closed live-source marker and the live target tuple shape,
   with fixture-only shapes unchanged
 - [ ] **Phase 30: Live Transport, Proven Offline** - A live, read-only GitHub REST transport
@@ -1548,10 +1548,10 @@ every fixture-only shape still validating and still refusing exactly what it ref
      newly admitted shape backed by its own named test function rather than asserted in prose.
 **Plans**: 4 plans
 
-- [ ] 29-01-PLAN.md -- demo1b loader + live target contract (LCONTRACT-02) (wave 1)
-- [ ] 29-02-PLAN.md -- live assessment-package schema, cross-marker refusal (LCONTRACT-01) (wave 2)
-- [ ] 29-03-PLAN.md -- gate constants, review packet, unruled skeleton (wave 3)
-- [ ] 29-04-PLAN.md -- the blocking contract-review gate (wave 4)
+- [x] 29-01-PLAN.md -- demo1b loader + live target contract (LCONTRACT-02) (wave 1)
+- [x] 29-02-PLAN.md -- live assessment-package schema, cross-marker refusal (LCONTRACT-01) (wave 2)
+- [x] 29-03-PLAN.md -- gate constants, review packet, unruled skeleton (wave 3)
+- [x] 29-04-PLAN.md -- the blocking contract-review gate (wave 4)
 
 ### Phase 30: Live Transport, Proven Offline
 **Goal**: A live, read-only GitHub REST transport -- repository and platform evidence providers, a
@@ -1671,7 +1671,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
 | 27. Certification & the Closing Review Gate | v4.0 | 21/21 | Complete | 2026-09-27 |
 | 28. W1 Diagnosis & Blocking Ruling | v4.1 | 6/6 | Complete | 2026-09-28 |
-| 29. Live Contracts (Schema Widening) | v4.1 | 0/4 | Planned | - |
+| 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
 | 30. Live Transport, Proven Offline | v4.1 | 0/TBD | Not started | - |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 0/TBD | Not started | - |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 0/TBD | Not started | - |

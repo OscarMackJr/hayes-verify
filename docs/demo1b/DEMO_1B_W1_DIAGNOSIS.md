@@ -146,7 +146,14 @@ No declared Phase 28 test file, and no declared function in an older file (scann
 every same-module helper it names), spells a write-capable call or import, uses a `hayes_verify`
 or test-helper name outside a pinned allowlist, or hands a sanctioned throwaway-git helper
 anything but the test's own `tmp_path` and a repository not derived from this repository's root or
-the EMS root. That static rule sees only what a call spells; it cannot see a `tmp_path` routed
+the EMS root. Every other module a fully scanned file imports is on a pinned allowlist, under its
+own name, and is used only through pinned attributes; and no scanned code reaches a module object,
+a namespace or a shell through a `subprocess`-, frame- or dunder-named attribute, a `globals`,
+`vars` or `importorskip` call, or `getoutput`
+(`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_escape_route`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_the_scanned_files_import_only_allowlisted_modules`).
+The one admitted read of a test module's `subprocess` is as the target of `monkeypatch.setattr`.
+The `tmp_path` rule sees only what a call spells; it cannot see a `tmp_path` routed
 through a function, so the scanned files may take `tmp_path` only in a top-level def, may name such
 a def only as the callee of a direct call, and may not override the fixture
 (`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_tmp_path_routing_shape`).

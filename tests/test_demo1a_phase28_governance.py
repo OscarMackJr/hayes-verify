@@ -383,6 +383,87 @@ FOREIGN_TMP_PATH_PROBE_FUNCTIONS: Final[frozenset[str]] = frozenset(
     {"test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path"}
 )
 
+# R2-CR-02 and R2-WR-01 (28-REVIEW-2.md): the denylists above cannot close a route they do not
+# name, so a scanned file's non-governed imports are an allowlist. Each module may be imported only
+# under its own name, and used only as `<module>.<attribute>` with the attribute pinned here
+# (measured from the three scanned files on 2026-09-28). A module object reached some other way
+# (`inspect.getmodule`, `pytest.importorskip`, `ast.sys`, `__globals__`) is therefore unreachable.
+ALLOWED_STDLIB_ATTRIBUTES: Final[dict[str, frozenset[str]]] = {
+    "ast": frozenset(
+        {
+            "AST",
+            "AnnAssign",
+            "Assert",
+            "Assign",
+            "AsyncFor",
+            "AsyncFunctionDef",
+            "Attribute",
+            "AugAssign",
+            "Call",
+            "ClassDef",
+            "Constant",
+            "Delete",
+            "Expr",
+            "For",
+            "FunctionDef",
+            "If",
+            "Import",
+            "ImportFrom",
+            "Lambda",
+            "Load",
+            "Module",
+            "Name",
+            "NamedExpr",
+            "Return",
+            "Starred",
+            "Subscript",
+            "With",
+            "arguments",
+            "comprehension",
+            "dump",
+            "iter_child_nodes",
+            "parse",
+            "unparse",
+            "walk",
+            "withitem",
+        }
+    ),
+    "copy": frozenset({"deepcopy"}),
+    "functools": frozenset({"lru_cache"}),
+    "hashlib": frozenset({"sha256"}),
+    "inspect": frozenset({"getsource", "getsourcefile"}),
+    "json": frozenset({"dumps", "loads"}),
+    "pytest": frozenset({"MonkeyPatch", "fail", "mark", "raises"}),
+    "re": frozenset({"MULTILINE", "Pattern", "compile", "findall", "match", "search", "split"}),
+    "textwrap": frozenset({"dedent"}),
+}
+ALLOWED_FROM_IMPORTS: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("__future__", "annotations"), ("pathlib", "Path"), ("typing", "Final")}
+)
+# The only dunder attribute and dunder names a scanned file may read.
+ALLOWED_DUNDER_ATTRIBUTES: Final[frozenset[str]] = frozenset({"__name__"})
+ALLOWED_DUNDER_NAMES: Final[frozenset[str]] = frozenset({"__file__", "__name__"})
+# Calls that hand back a namespace or a module, or run a shell, whatever their receiver.
+REFLECTIVE_CALL_NAMES: Final[frozenset[str]] = frozenset(
+    {"globals", "locals", "vars", "importorskip", "breakpoint"}
+)
+SHELL_EXECUTOR_NAMES: Final[frozenset[str]] = frozenset(
+    {"getoutput", "getstatusoutput", "startfile"}
+)
+# Frame and generator attributes that expose a namespace.
+FRAME_ATTRIBUTE_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "f_globals",
+        "f_locals",
+        "f_builtins",
+        "f_back",
+        "gi_frame",
+        "cr_frame",
+        "ag_frame",
+        "tb_frame",
+    }
+)
+
 _ALL_FORBIDDEN_IMPORT_ROOTS: Final[frozenset[str]] = (
     FORBIDDEN_IMPORT_ROOTS | EXTRA_FORBIDDEN_IMPORT_ROOTS
 )
@@ -946,6 +1027,95 @@ def tmp_path_routing_problems(module_tree: ast.Module, scope: list[ast.AST]) -> 
     return problems
 
 
+def _is_sanctioned_subprocess_target(
+    node: ast.Attribute, parent: ast.AST | None, module_aliases: dict[str, str]
+) -> bool:
+    """True only for `<readonly_proof alias>.subprocess` as the first argument of
+    `monkeypatch.setattr` -- the one use `TEST_MODULE_ATTRIBUTE_READS` exists for (R2-CR-02)."""
+    return (
+        node.attr == "subprocess"
+        and isinstance(node.value, ast.Name)
+        and module_aliases.get(node.value.id) in TEST_MODULE_ATTRIBUTE_READS
+        and isinstance(parent, ast.Call)
+        and ast.unparse(parent.func) == "monkeypatch.setattr"
+        and bool(parent.args)
+        and parent.args[0] is node
+    )
+
+
+def _is_dunder(name: str) -> bool:
+    return len(name) > 4 and name.startswith("__") and name.endswith("__")
+
+
+def escape_route_problems(
+    module_tree: ast.Module, scope: list[ast.AST], *, check_imports: bool
+) -> list[str]:
+    """R2-CR-02 and R2-WR-01 (28-REVIEW-2.md): every route to a module object, a namespace or a
+    shell that the denylists do not name, as `"<line>: <problem>"`.
+
+    - With `check_imports`, every import of a module that is neither `hayes_verify` nor a test
+      module must be an `ALLOWED_STDLIB_ATTRIBUTES` module under its own name, and every such
+      `from` import an unaliased `ALLOWED_FROM_IMPORTS` pair.
+    - Inside `scope`, an allowlisted module is used only as `<module>.<pinned attribute>`.
+    - No dunder attribute other than `ALLOWED_DUNDER_ATTRIBUTES`, and no dunder name other than
+      `ALLOWED_DUNDER_NAMES`, is read.
+    - No attribute is named after a forbidden import root (`subprocess`, `os`, `sys`, ...) or a
+      frame namespace, except `<readonly_proof>.subprocess` as `monkeypatch.setattr`'s target.
+    - No `REFLECTIVE_CALL_NAMES` or `SHELL_EXECUTOR_NAMES` call is made.
+    """
+    module_aliases, _, _ = _import_bindings(module_tree)
+    stdlib_modules: set[str] = set()
+    problems: list[str] = []
+    for node in ast.walk(module_tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _is_governed_module(alias.name):
+                    continue
+                if alias.name in ALLOWED_STDLIB_ATTRIBUTES and alias.asname is None:
+                    stdlib_modules.add(alias.name)
+                elif check_imports:
+                    problems.append(f"{node.lineno}: import {alias.name} is not allowlisted")
+        elif isinstance(node, ast.ImportFrom) and check_imports:
+            module = node.module or ""
+            if node.level or _is_governed_module(module):
+                continue
+            for alias in node.names:
+                if (module, alias.name) not in ALLOWED_FROM_IMPORTS or alias.asname is not None:
+                    problems.append(
+                        f"{node.lineno}: from {module} import {alias.name} is not allowlisted"
+                    )
+    parents: dict[ast.AST, ast.AST] = {}
+    for root in scope:
+        for parent in ast.walk(root):
+            for child in ast.iter_child_nodes(parent):
+                parents[child] = parent
+    escape_attributes = _ALL_FORBIDDEN_IMPORT_ROOTS | FRAME_ATTRIBUTE_NAMES
+    for root in scope:
+        for node in ast.walk(root):
+            line = getattr(node, "lineno", 0)
+            parent = parents.get(node)
+            if isinstance(node, ast.Name):
+                if node.id in stdlib_modules:
+                    if not (isinstance(parent, ast.Attribute) and parent.value is node):
+                        problems.append(f"{line}: module {node.id} used other than as an attribute")
+                    elif parent.attr not in ALLOWED_STDLIB_ATTRIBUTES[node.id]:
+                        problems.append(f"{line}: {node.id}.{parent.attr} is not allowlisted")
+                if _is_dunder(node.id) and node.id not in ALLOWED_DUNDER_NAMES:
+                    problems.append(f"{line}: dunder name {node.id}")
+            elif isinstance(node, ast.Attribute):
+                if _is_dunder(node.attr) and node.attr not in ALLOWED_DUNDER_ATTRIBUTES:
+                    problems.append(f"{line}: dunder attribute {node.attr}")
+                if node.attr in escape_attributes and not _is_sanctioned_subprocess_target(
+                    node, parent, module_aliases
+                ):
+                    problems.append(f"{line}: attribute {node.attr} reaches a module or namespace")
+            elif isinstance(node, ast.Call):
+                name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                if name in REFLECTIVE_CALL_NAMES or name in SHELL_EXECUTOR_NAMES:
+                    problems.append(f"{line}: {name} call")
+    return problems
+
+
 def _same_module_closure(module_tree: ast.Module, start: ast.FunctionDef) -> list[ast.AST]:
     """`start` and every top-level `def` of `module_tree` it names, transitively."""
     local_defs = {node.name: node for node in module_tree.body if isinstance(node, ast.FunctionDef)}
@@ -975,6 +1145,7 @@ def scan_module_scope(module_tree: ast.Module, scope: list[ast.AST], *, check_im
         sites.extend(indirect_write_sites(node))
     sites.extend(imported_surface_problems(module_tree, scope, check_imports=check_imports))
     sites.extend(tmp_path_routing_problems(module_tree, scope))
+    sites.extend(escape_route_problems(module_tree, scope, check_imports=check_imports))
     return sites
 
 
@@ -1644,6 +1815,88 @@ _FORBIDDEN_ROUTING_SOURCES: Final[tuple[tuple[str, str], ...]] = (
 def test_no_write_scan_fires_on_each_tmp_path_routing_shape(name: str, source: str) -> None:
     assert tmp_path_routing_problems(ast.parse(source), [ast.parse(source)]), name
     assert scan_source(source), name
+
+
+# R2-CR-02 (28-REVIEW-2.md) negative controls: the review's four probe-1 sources, which the round 1
+# sweep returned `[]` for, and further routes to a module object or a namespace.
+_FORBIDDEN_ESCAPE_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "readonly_proof_subprocess_getoutput",
+        _READONLY_IMPORTS + 'readonly_proof.subprocess.getoutput("git commit")',
+    ),
+    (
+        "readonly_proof_subprocess_alias",
+        _READONLY_IMPORTS + 'sp = readonly_proof.subprocess\nsp.run(["git", "commit"])',
+    ),
+    (
+        "pytest_importorskip",
+        'import pytest\npytest.importorskip("subprocess").run(["git", "commit"])',
+    ),
+    (
+        "function_globals",
+        "from hayes_verify import demo1a_git_reader as reader\n"
+        + 'reader.walk_blobs.__globals__["subprocess"].run(["git", "commit"])',
+    ),
+    ("inspect_getmodule", "import inspect\ninspect.getmodule(x).subprocess"),
+    ("stdlib_module_submodule", 'import ast\nast.sys.modules["subprocess"]'),
+    ("stdlib_module_passed_around", "import json\nhelper(json)"),
+    ("aliased_stdlib_import", "import json as j\nj.loads('1')"),
+    ("unlisted_stdlib_import", "import zipfile"),
+    ("unlisted_from_import", "from typing import cast"),
+    ("aliased_from_import", "from pathlib import Path as P"),
+    ("non_test_helper_module", "import aa4_suite_netblock"),
+    ("globals_call", 'globals()["readonly_proof"]'),
+    ("vars_call", "vars(x)"),
+    ("builtins_name", '__builtins__["open"]("x", "w")'),
+    ("frame_globals", "(i for i in ()).gi_frame.f_globals"),
+    ("getstatusoutput", 'x.getstatusoutput("git commit")'),
+    (
+        "readonly_proof_subprocess_second_argument",
+        _READONLY_IMPORTS + 'monkeypatch.setattr(x, readonly_proof.subprocess, "run")',
+    ),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_ESCAPE_SOURCES)
+def test_no_write_scan_fires_on_each_escape_route(name: str, source: str) -> None:
+    tree = ast.parse(source)
+    assert escape_route_problems(tree, [tree], check_imports=True), name
+    assert scan_source(source), name
+
+
+def test_no_write_the_scanned_files_import_only_allowlisted_modules() -> None:
+    """R2-CR-02/R2-WR-01: each fully scanned file's non-governed imports are exactly allowlisted
+    pairs and modules, and every pinned stdlib attribute is used by a scanned file or by an
+    admitted pure helper's closure, so the pin is a measurement, not a wish list."""
+    used: dict[str, set[str]] = {module: set() for module in ALLOWED_STDLIB_ATTRIBUTES}
+    surfaces: list[tuple[ast.Module, list[ast.AST]]] = []
+    for rel_path in sorted(PHASE_TWENTY_EIGHT_SCANNED_FILES):
+        tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        assert escape_route_problems(tree, [tree], check_imports=True) == [], rel_path
+        surfaces.append((tree, [tree]))
+    for table in (PURE_TEST_HELPER_IMPORTS, R2_PURE_TEST_HELPER_IMPORTS):
+        for module, names in table.items():
+            tree = _test_module_tree(module)
+            for name in sorted(names):
+                surfaces.append((tree, _same_module_closure(tree, _top_level_def(tree, name))))
+    for tree, scope in surfaces:
+        imported = {
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Import)
+            for alias in node.names
+            if alias.name in ALLOWED_STDLIB_ATTRIBUTES and alias.asname is None
+        }
+        for root in scope:
+            for node in ast.walk(root):
+                if (
+                    isinstance(node, ast.Attribute)
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id in imported
+                ):
+                    used[node.value.id].add(node.attr)
+    for module, attributes in ALLOWED_STDLIB_ATTRIBUTES.items():
+        assert attributes <= used[module], (module, sorted(attributes - used[module]))
 
 
 def test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path(

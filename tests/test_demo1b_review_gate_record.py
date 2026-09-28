@@ -60,6 +60,7 @@ from test_demo1a_certification_gate_record import (
 )
 from test_demo1b_live_assessment_package_schema import DECLARED_POINTERS
 
+from hayes_verify.demo1a_git_reader import read_blob_bytes
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
     blob_at_commit,
@@ -1070,3 +1071,117 @@ def test_the_approved_bytes_check_fires_on_a_mutated_copy(tmp_path: Path) -> Non
         assert _approved_blob_problems(missing) == [f"{path}: missing"]
 
     assert len(_approved_blob_problems({})) == len(APPROVED_BLOBS)
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-02 (29-REVIEW.md): a genuinely-performed ruling can never be un-recorded
+# ---------------------------------------------------------------------------------------------
+
+# The provenance line each ruled item carries at `APPROVAL_COMMIT`, verbatim.
+RULED_PROVENANCE_LINE: Final[str] = (
+    "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on "
+    "2026-09-28; not relayed through any subagent."
+)
+
+
+def _record_at_approval_commit() -> str:
+    """Read-only: the gate record's text at `APPROVAL_COMMIT`, through `blob_at_commit`'s tree
+    walk and `read_blob_bytes` (no path string is passed to git). Raises when it cannot be read,
+    never returns a partial text."""
+    path = RECORD_PATH.relative_to(REPO_ROOT).as_posix()
+    blob = blob_at_commit(APPROVAL_COMMIT, path, repository_root=REPO_ROOT)
+    assert blob is not None, f"{path} does not resolve to a blob at {APPROVAL_COMMIT}"
+    return read_blob_bytes(blob, repository_root=REPO_ROOT).decode("utf-8")
+
+
+def _unrecorded_ruling_problems(then_text: str, now_text: str) -> list[str]:
+    """Pure: mirrors Phase 27's `_unrecorded_ruling_problems` (CR-04 there;
+    `tests/test_demo1a_certification_gate_record.py`), scoped to this record and naming
+    `APPROVAL_COMMIT`. Every item `ruled_selection(then_text)` reads as ruled, and any difference
+    at `now_text` in its selection, its notes, its whole `### Developer Ruling` body (so the
+    provenance line is covered), its `Question as asked` line or its `Options offered` line --
+    each reported, naming the item. Monotonic: an item unruled at `then_text` may later be ruled
+    without being reported. CLAUDE.md § "Never re-open a genuinely-performed checkpoint"."""
+    problems: list[str] = []
+    then_selection = ruled_selection(then_text)
+    then_notes = ruled_notes(then_text)
+    then_sections = _item_sections(then_text)
+    now_selection = ruled_selection(now_text)
+    now_notes = ruled_notes(now_text)
+    now_sections = _item_sections(now_text)
+    for item_id, selected in then_selection.items():
+        if selected is None:
+            continue
+        if now_selection.get(item_id) != selected:
+            problems.append(
+                f"{item_id}: selection changed since {APPROVAL_COMMIT} "
+                f"({selected!r} -> {now_selection.get(item_id)!r})"
+            )
+        if now_notes.get(item_id) != then_notes.get(item_id):
+            problems.append(f"{item_id}: notes changed since {APPROVAL_COMMIT}")
+        if now_sections.get(item_id) != then_sections.get(item_id):
+            problems.append(f"{item_id}: Developer Ruling body changed since {APPROVAL_COMMIT}")
+        if _record_asked_question(now_text, item_id) != _record_asked_question(then_text, item_id):
+            problems.append(f"{item_id}: Question as asked changed since {APPROVAL_COMMIT}")
+        if _record_offered_options_line(now_text, item_id) != _record_offered_options_line(
+            then_text, item_id
+        ):
+            problems.append(f"{item_id}: Options offered changed since {APPROVAL_COMMIT}")
+    return problems
+
+
+def test_no_recorded_ruling_has_been_unrecorded_or_altered_since_the_approval_commit() -> None:
+    """WR-02: the record at `APPROVAL_COMMIT` carries both items ruled "Approve" with their
+    provenance line (non-vacuity), and the working-tree record has un-recorded or altered neither.
+    Compares two texts and authors nothing."""
+    at_approval = _record_at_approval_commit()
+    now = _read_record()
+    for text in (at_approval, now):
+        selections = ruled_selection(text)
+        sections = _item_sections(text)
+        for item_id in ITEM_IDS:
+            assert selections.get(item_id) == "Approve", item_id
+            assert RULED_PROVENANCE_LINE in sections.get(item_id, "").split("\n"), item_id
+    assert _unrecorded_ruling_problems(at_approval, now) == []
+
+
+def test_the_unrecorded_ruling_check_fires_on_a_reverted_or_altered_ruling() -> None:
+    """WR-02, RED control, in memory only: reverting either item's ruling body to
+    `NOT_YET_RULED_SENTINEL`, or altering its selection or provenance, is reported naming that
+    item. Reads the record at `APPROVAL_COMMIT` and in the working tree, never writes."""
+    at_approval = _record_at_approval_commit()
+    now = _read_record()
+    assert _unrecorded_ruling_problems(at_approval, now) == []
+
+    def _in_item(text: str, item_id: str, old: str, new: str) -> str:
+        """In-memory: `text` with the first `old` after `item_id`'s own heading replaced."""
+        heading = f"## {item_id} — {ITEM_TITLES[item_id]}\n"
+        assert text.count(heading) == 1, item_id
+        head, tail = text.split(heading, 1)
+        assert old in tail, (item_id, old)
+        return head + heading + tail.replace(old, new, 1)
+
+    for item_id in ITEM_IDS:
+        body = _item_sections(now)[item_id]
+        unrecorded = _in_item(now, item_id, body, f"\n{NOT_YET_RULED_SENTINEL}\n")
+        assert unrecorded != now
+        assert ruled_selection(unrecorded).get(item_id) is None
+        problems = _unrecorded_ruling_problems(at_approval, unrecorded)
+        assert any(p.startswith(f"{item_id}: selection changed") for p in problems), problems
+        assert all(p.startswith(item_id) for p in problems), problems
+
+        rejected = _in_item(now, item_id, '"Approve"', '"Reject"')
+        assert rejected != now
+        problems = _unrecorded_ruling_problems(at_approval, rejected)
+        assert any(p.startswith(f"{item_id}: selection changed") for p in problems), problems
+        assert all(p.startswith(item_id) for p in problems), problems
+
+        reprovenanced = _in_item(now, item_id, "not relayed through any subagent", "relayed")
+        assert reprovenanced != now
+        problems = _unrecorded_ruling_problems(at_approval, reprovenanced)
+        assert problems == [f"{item_id}: Developer Ruling body changed since {APPROVAL_COMMIT}"]
+
+    fully_unruled = _ruled_variant(now, unrule=frozenset(ITEM_IDS))
+    problems = _unrecorded_ruling_problems(at_approval, fully_unruled)
+    for item_id in ITEM_IDS:
+        assert any(p.startswith(f"{item_id}: selection changed") for p in problems), problems

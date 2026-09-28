@@ -4,9 +4,12 @@
 **This module never edits `demo1a_contracts.py`, and never will.** `demo1a_contracts.py` and
 every `schemas/demo1a_*` file must stay byte-identical after this phase --
 `tests/test_demo1a_certification.py::test_every_digest_matches_the_committed_blob_at_head` is the
-enforcing check. This module's one deliberate cross-module call is
-`demo1a_contracts.load_contract_schemas()`, read-only, so the demo1b schemas' `$ref`s into the
-shared `demo1a_contract_defs.schema.json` resolve through one explicit registry alongside every
+enforcing check. This module's deliberate cross-module calls are
+`demo1a_contracts.load_contract_schemas()` and, since WR-04 (29-REVIEW.md),
+`demo1a_contracts.package_semantic_problems()` -- both read-only, and both named in
+`tests/test_demo1b_contracts.py`'s measured `ALLOWED_DEMO1A_ATTRIBUTES`. The first is there so
+the demo1b schemas' `$ref`s into the shared `demo1a_contract_defs.schema.json` resolve
+through one explicit registry alongside every
 demo1a schema, exactly as `demo1a_contracts.py`'s own docstring warns is necessary (the `$ref`
 vacuity trap: `Draft202012Validator(schema)` with no `registry=` raises for a record that reaches
 a `$ref`'d key at all, while a record missing that key validates cleanly under the same broken
@@ -180,3 +183,31 @@ def live_assessment_package_errors(
     """Validation messages for `document` against the live assessment-package schema
     (LCONTRACT-01)."""
     return schema_errors(LIVE_ASSESSMENT_PACKAGE_SCHEMA_NAME, document, schemas=schemas)
+
+
+def live_package_semantic_problems(package: dict) -> list[str]:
+    """Semantic problems in a schema-valid live assessment package (WR-04, 29-REVIEW.md).
+
+    Delegates, read-only, to `demo1a_contracts.package_semantic_problems` (CONTRACT-03), never
+    restating it: the live package has the demo1a package's twelve sections under the same field
+    names (the live schema differs only at its declared paths), and that function reads the
+    package by field name alone. So the same checks apply unchanged -- among them the embedded
+    target-contract digest recomputed against `target_binding.target_contract_sha256`,
+    `target_binding.target_id` against the embedded contract's own `target_id`, and each declared
+    count against the tally of `control_results`. Called only on a document that has already
+    passed `live_assessment_package_errors` with `[]`.
+    """
+    return demo1a_contracts.package_semantic_problems(package)
+
+
+def live_assessment_package_problems(
+    document: dict, *, schemas: Mapping[str, dict] | None = None
+) -> list[str]:
+    """Schema errors if any, else semantic problems -- the live counterpart of
+    `demo1a_contracts.assessment_package_problems` (WR-04). Never both: a schema-invalid
+    document's semantic problems are not computed, because `live_package_semantic_problems`
+    assumes the schema-valid shape."""
+    schema_problems = live_assessment_package_errors(document, schemas=schemas)
+    if schema_problems:
+        return schema_problems
+    return live_package_semantic_problems(document)

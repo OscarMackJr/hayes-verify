@@ -46,7 +46,13 @@ ALLOWED_IMPORT_ROOTS: Final[frozenset[str]] = frozenset(
     }
 )
 ALLOWED_HAYES_IMPORTS: Final[frozenset[str]] = frozenset({"demo1a_contracts"})
-ALLOWED_DEMO1A_ATTRIBUTES: Final[frozenset[str]] = frozenset({"load_contract_schemas"})
+# WR-04 (29-REVIEW.md) adds `package_semantic_problems`, the module's second measured read-only
+# demo1a call (`live_package_semantic_problems` delegates to it); the equality assertion in
+# `test_the_module_imports_only_its_allowlist_and_reaches_demo1a_read_only` proves this set is
+# exactly what the module reads.
+ALLOWED_DEMO1A_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {"load_contract_schemas", "package_semantic_problems"}
+)
 # CR-02 (29-REVIEW.md): exact dotted module names, measured from the module's own AST at HEAD
 # 3bf5b66b11 -- `import json` is its only plain `import`; every other import is a `from` import
 # of exactly one of these. A root match is not enough: `import hayes_verify.<anything>` shares

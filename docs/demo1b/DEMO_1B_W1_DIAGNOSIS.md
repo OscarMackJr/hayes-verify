@@ -120,7 +120,11 @@ requested. Cited:
 and `tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_its_regeneration`
 (coverage and regeneration), and
 `tests/test_demo1a_phase28_governance.py::test_no_phase_twenty_eight_commit_touches_the_ems_request_register`
-(no Phase 28 commit touches the register at all, even transiently).
+(no Phase 28 commit touches the register at all, even transiently). A Phase 28 commit here is any
+commit after the phase base that is not a conventional commit scoped to a later phase; its subject
+is never what admits it
+(`tests/test_demo1a_phase28_governance.py::test_phase_twenty_eight_membership_is_by_range_and_fail_closed`,
+`tests/test_demo1a_phase28_governance.py::test_a_phase_twenty_eight_register_edit_under_any_subject_is_reported`).
 
 ## Run-level reading
 
@@ -171,8 +175,12 @@ That refusal covers only these helpers; a write reached another way is covered b
 check alone. The check is static: it does not trace into `hayes_verify` itself, whose
 reachable surface is the pinned allowlist, and it proves what the scanned files spell and hand
 on, not every path a run could take. The declared surface is checked against history: every
-`.py` change a Phase 28 commit made is either in a fully scanned file or a declared function
-(`tests/test_demo1a_phase28_governance.py::test_no_write_every_phase_twenty_eight_python_change_is_scanned`).
+`.py` change a Phase 28 commit (by commit range, as above) made is in a fully scanned file, is a
+declared function scanned with its same-module closure (module-level assignments included), is
+one of the two edited write helpers held to its pinned write shapes behind its pinned refusal, or
+is a module-level statement the sweeps and import allowlists find clean
+(`tests/test_demo1a_phase28_governance.py::test_no_write_every_phase_twenty_eight_python_change_is_scanned`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_a_changed_module_level_import_or_rebinding_is_reported`).
 Cited:
 `tests/test_demo1a_phase28_governance.py::test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call`,
 `tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape`,

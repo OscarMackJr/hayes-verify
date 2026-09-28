@@ -1220,23 +1220,41 @@ def reference_write_sites(tree: ast.AST) -> list[str]:
 
 
 def _same_module_closure(module_tree: ast.Module, start: ast.FunctionDef) -> list[ast.AST]:
-    """`start` and every top-level `def` of `module_tree` it names, transitively."""
+    """`start` and every top-level `def` of `module_tree` it names, transitively.
+
+    R2-WR-03 (28-REVIEW-2.md): also every module-level assignment binding a name the closure
+    loads, and whatever that assignment's value names in turn, so a module-level
+    `WRITER = open` (or a rebinding of a helper) that a declared function calls is scanned."""
     local_defs = {node.name: node for node in module_tree.body if isinstance(node, ast.FunctionDef)}
+    assignments: dict[str, list[ast.AST]] = {}
+    for node in module_tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                for name in ast.walk(target):
+                    if isinstance(name, ast.Name):
+                        assignments.setdefault(name.id, []).append(node)
     closure: list[ast.AST] = [start]
     seen = {start.name}
-    queue = [start]
+    seen_nodes = {id(start)}
+    queue: list[ast.AST] = [start]
     while queue:
-        function = queue.pop()
-        for node in ast.walk(function):
-            if (
+        item = queue.pop()
+        for node in ast.walk(item):
+            if not (
                 isinstance(node, ast.Name)
                 and isinstance(node.ctx, ast.Load)
-                and node.id in local_defs
                 and node.id not in seen
+                and (node.id in local_defs or node.id in assignments)
             ):
-                seen.add(node.id)
-                closure.append(local_defs[node.id])
-                queue.append(local_defs[node.id])
+                continue
+            seen.add(node.id)
+            reached = [local_defs[node.id]] if node.id in local_defs else []
+            for target in reached + assignments.get(node.id, []):
+                if id(target) not in seen_nodes:
+                    seen_nodes.add(id(target))
+                    closure.append(target)
+                    queue.append(target)
     return closure
 
 
@@ -1355,6 +1373,30 @@ PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE: Final[re.Pattern[str]] = re.compile(
     r"^[a-z]+\(28(?:-\d{2})?\): "
 )
 
+# R2-WR-03 (28-REVIEW-2.md): Phase 28 membership is decided by the commit range, never by a subject
+# matching `PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE`. Every commit after
+# `PHASE_TWENTY_EIGHT_BASE_COMMIT` is a Phase 28 commit -- `chore: tidy`, `Fix(28): ...`,
+# `fix(28-review): ...` and an unconventional first line included -- unless its SHA is in the
+# pinned exclusion list (empty) or its subject is a conventional subject scoped to a later phase
+# (`<type>(NN)` or `<type>(NN-MM)` with NN > 28). So an unrecognised subject is checked, never
+# skipped. Once Phase 28 closes, bound the window by its close commit instead.
+PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS: Final[frozenset[str]] = frozenset()
+_SCOPED_SUBJECT_RE: Final[re.Pattern[str]] = re.compile(r"^[a-z]+\((\d+)(?:-\d{2})?\): ")
+
+
+def is_phase_twenty_eight_commit(
+    commit: str,
+    subject: str,
+    *,
+    excluded: frozenset[str] = PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS,
+) -> bool:
+    """R2-WR-03, pure: a commit after the phase base is Phase 28's unless it is `excluded` or its
+    subject is conventionally scoped to a later phase. Fail-closed on anything else."""
+    if commit in excluded:
+        return False
+    match = _SCOPED_SUBJECT_RE.match(subject)
+    return not (match is not None and int(match.group(1)) > 28)
+
 
 def commits_after(
     *, repository_root: Path, since_commit: str, head_commit: str
@@ -1468,8 +1510,9 @@ def unscanned_python_changes(
         node.name: ast.dump(node) for node in old_body if isinstance(node, definitions)
     }
     old_statements = {ast.dump(node) for node in old_body if not isinstance(node, definitions)}
+    new_tree = ast.parse(new_text)
     problems: list[str] = []
-    for node in ast.parse(new_text).body:
+    for node in new_tree.body:
         if isinstance(node, definitions):
             if old_definitions.get(node.name) == ast.dump(node):
                 continue
@@ -1485,15 +1528,35 @@ def unscanned_python_changes(
             problems.append(f"{rel_path}::{node.name}: changed but never scanned")
         elif ast.dump(node) not in old_statements:
             sites = write_capable_sites(node) + indirect_write_sites(node)
+            sites += changed_statement_problems(new_tree, node)
             if sites:
                 problems.append(f"{rel_path}:{node.lineno}: changed statement {sites}")
     return problems
 
 
+def changed_statement_problems(module_tree: ast.Module, statement: ast.AST) -> list[str]:
+    """R2-WR-03 (28-REVIEW-2.md), pure: what a new or changed module-level `statement` of an older
+    file adds beyond a spelled write. It is run through `reference_write_sites`,
+    `imported_surface_problems` and `escape_route_problems` with the whole module's bindings, so
+    rebinding a sanctioned helper or reading an unlisted name is reported; and a changed import is
+    held to the allowlists a fully scanned file's imports are held to, so a new
+    `from test_x import writer` (or a new non-allowlisted module) is reported even when no
+    declared function names it yet."""
+    problems = reference_write_sites(statement)
+    problems += imported_surface_problems(module_tree, [statement], check_imports=False)
+    problems += escape_route_problems(module_tree, [statement], check_imports=False)
+    if isinstance(statement, (ast.Import, ast.ImportFrom)):
+        alone = ast.Module(body=[statement], type_ignores=[])
+        problems += imported_surface_problems(alone, [], check_imports=True)
+        problems += escape_route_problems(alone, [], check_imports=True)
+    return problems
+
+
 def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
-    """WR-01: every `.py` path under `tests/` or `src/` that a Phase 28 commit (by subject scope)
-    changed since `PHASE_TWENTY_EIGHT_BASE_COMMIT` is scanned in full, or each changed top-level
-    `def` in it is a declared function. Derived from history, not from file-name globs."""
+    """WR-01: every `.py` path under `tests/` or `src/` that a Phase 28 commit (by commit range,
+    `is_phase_twenty_eight_commit`, R2-WR-03) changed since `PHASE_TWENTY_EIGHT_BASE_COMMIT` is
+    scanned in full, or each changed top-level `def` in it is a declared function. Derived from
+    history, not from file-name globs."""
     head = reader.resolve_head_commit(repository_root=REPO_ROOT)
     declared = _declared_functions()
     problems: list[str] = []
@@ -1501,7 +1564,7 @@ def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
     for commit, record in commits_after(
         repository_root=REPO_ROOT, since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT, head_commit=head
     ):
-        if not PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(record["subject"]):
+        if not is_phase_twenty_eight_commit(commit, record["subject"]):
             continue
         for path, entry in first_parent_changes(commit, record, repository_root=REPO_ROOT).items():
             if not (path.endswith(".py") and path.startswith(("tests/", "src/"))):
@@ -1551,6 +1614,40 @@ def test_no_write_the_history_derived_surface_fires_on_an_undeclared_edit() -> N
         assert PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(subject), subject
     for subject in ("docs(29): a", "fix(280): b", "fix(2): c"):
         assert not PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(subject), subject
+
+
+def test_no_write_a_changed_module_level_import_or_rebinding_is_reported() -> None:
+    """R2-WR-03 negative control, in memory: in an older file, a new module-level import of an
+    unlisted test helper or module, and a rebinding of a sanctioned helper, are each reported even
+    though no declared function names them; a new plain constant is not."""
+    old = "from test_demo1a_readonly_proof import _throwaway_git\n"
+    for label, added in (
+        ("unlisted_helper", "from test_demo1a_readonly_proof import _build_throwaway_history\n"),
+        ("unlisted_module", "import zipfile\n"),
+        ("helper_rebinding", "alias = _throwaway_git\n"),
+        ("open_rebinding", "WRITER = open\n"),
+    ):
+        problems = unscanned_python_changes(
+            "tests/x.py", old, old + added, declared_functions=frozenset()
+        )
+        assert len(problems) == 1 and "changed statement" in problems[0], (label, problems)
+    assert (
+        unscanned_python_changes(
+            "tests/x.py", old, old + "LIMIT = 3\n", declared_functions=frozenset()
+        )
+        == []
+    )
+
+
+def test_no_write_the_closure_follows_module_level_assignments() -> None:
+    """R2-WR-03 negative control: a declared function that calls a module-level alias of a writer
+    is reported through the closure; the round 1 closure followed `def`s only."""
+    tree = ast.parse('WRITER = open\n\n\ndef declared():\n    return WRITER("x", "w")\n')
+    declared = _top_level_def(tree, "declared")
+    assert scan_module_scope(tree, [declared], check_imports=False) == []
+    closure = _same_module_closure(tree, declared)
+    assert len(closure) == 2
+    assert scan_module_scope(tree, closure, check_imports=False)
 
 
 def test_no_write_the_throwaway_helper_refuses_the_ems_root(
@@ -2759,6 +2856,111 @@ def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None
         )
         == ()
     )
+    # R2-WR-03: the same, with membership by commit range rather than by subject.
+    assert (
+        phase_twenty_eight_commits_touching(
+            repository_root=REPO_ROOT,
+            since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
+            head_commit=head,
+            paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
+        )
+        == ()
+    )
+
+
+def phase_twenty_eight_commits_touching(
+    *,
+    repository_root: Path,
+    since_commit: str,
+    head_commit: str,
+    paths: frozenset[str],
+    excluded: frozenset[str] = PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS,
+) -> tuple[dict, ...]:
+    """R2-WR-03: `commits_touching`, restricted to commits `is_phase_twenty_eight_commit` admits
+    -- by range, fail-closed on an unrecognised subject."""
+    findings: list[dict] = []
+    for commit, record in commits_after(
+        repository_root=repository_root, since_commit=since_commit, head_commit=head_commit
+    ):
+        if not is_phase_twenty_eight_commit(commit, record["subject"], excluded=excluded):
+            continue
+        changed = first_parent_changes(commit, record, repository_root=repository_root)
+        touched = tuple(sorted(set(changed) & paths))
+        if touched:
+            findings.append({"commit": commit, "paths": touched})
+    return tuple(findings)
+
+
+def test_phase_twenty_eight_membership_is_by_range_and_fail_closed() -> None:
+    """R2-WR-03 negative control, in memory: every subject the review showed the subject filter
+    skipping is a Phase 28 commit; only a later-phase scope or a pinned exclusion is not."""
+    skipped_by_subject = (
+        "chore: tidy",
+        "Fix(28): capitalised type",
+        "fix(28-review): unconventional scope",
+        "",
+        "not a conventional subject",
+        "fix(27): an earlier phase's scope after the base",
+    )
+    for subject in skipped_by_subject:
+        assert not PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE.match(subject), subject
+        assert is_phase_twenty_eight_commit("a" * 40, subject), subject
+    for subject in ("fix(28): R2-WR-03", "docs(28-06): x"):
+        assert is_phase_twenty_eight_commit("a" * 40, subject), subject
+    for subject in ("docs(29): a", "feat(30-01): b", "fix(280): c"):
+        assert not is_phase_twenty_eight_commit("a" * 40, subject), subject
+    assert not is_phase_twenty_eight_commit(
+        "b" * 40, "fix(28): x", excluded=frozenset({"b" * 40})
+    )
+    assert PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS == frozenset()
+
+
+def test_a_phase_twenty_eight_register_edit_under_any_subject_is_reported(tmp_path: Path) -> None:
+    """R2-WR-03 negative control: B -> `chore: tidy` edit -> `Fix(28): ...` restore ->
+    `fix(28-review): ...` edit -> `docs(29): ...` edit. The subject filter reports none of the
+    first three; the range filter reports all three and not the later phase's."""
+    repo = _init_throwaway(tmp_path, "throwaway")
+    files = _base_files() | {EMS_REQUEST_REGISTER_PATH: "register v1\n"}
+    base = _commit_files_in_throwaway(repo, files, tmp_path=tmp_path, message="base")
+    tidy = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v2\n"},
+        tmp_path=tmp_path,
+        parents=(base,),
+        message="chore: tidy",
+    )
+    restore = _commit_files_in_throwaway(
+        repo, files, tmp_path=tmp_path, parents=(tidy,), message="Fix(28): restore"
+    )
+    review = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v3\n"},
+        tmp_path=tmp_path,
+        parents=(restore,),
+        message="fix(28-review): edit",
+    )
+    later = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v4\n"},
+        tmp_path=tmp_path,
+        parents=(review,),
+        message="docs(29): a later phase's reviewed change",
+    )
+    by_subject = phase_commits_touching(
+        repository_root=repo,
+        since_commit=base,
+        head_commit=later,
+        paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
+        subject_re=PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE,
+    )
+    assert by_subject == ()
+    by_range = phase_twenty_eight_commits_touching(
+        repository_root=repo,
+        since_commit=base,
+        head_commit=later,
+        paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
+    )
+    assert {finding["commit"] for finding in by_range} == {tidy, restore, review}
 
 
 def test_a_phase_twenty_eight_register_edit_is_reported(tmp_path: Path) -> None:

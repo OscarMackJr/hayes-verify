@@ -449,3 +449,124 @@ own commits); `schemas/*.schema.json` now totals 31 (30 plus this plan's own
 discovery is unchanged (the full 31-file `tests/test_demo0_*.py` set: `1119 passed`, the same
 count 29-01 measured, with zero failures or errors).
 
+## 29-04 Task 1 -- the gate is reached and not performed
+
+Pre-gate confirmation only (D29-11); read-only except this one ledger section. No pytest process
+was running before any run below: `ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` (H5).
+Every run below (2026-09-28), one pytest process at a time, each backgrounded with its log in the
+session scratchpad and waited for (H6), final summary line read from the log, never a piped exit
+code. The full suite is not run here -- that is the orchestrator's own phase-gate step
+(backgrounded, 1-8 h, read from its log's final line; the known failures are exactly DI-26-01,
+DI-26-02 and the four DI-28-SUITE-01 tests).
+
+1. `tests/test_demo1b_review_gate_record.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_review_gate_record.py
+   ```
+   ```
+   19 passed in 0.29s
+   ```
+2. `tests/test_demo1b_contracts.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_contracts.py
+   ```
+   ```
+   8 passed in 0.18s
+   ```
+3. `tests/test_demo1b_live_target_contract_schema.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_target_contract_schema.py
+   ```
+   ```
+   59 passed in 2.00s
+   ```
+4. `tests/test_demo1b_live_assessment_package_schema.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_assessment_package_schema.py
+   ```
+   ```
+   33 passed in 0.76s
+   ```
+   (First attempt exited with a Git-Bash `add_item` fork error before any pytest process started --
+   an environment glitch, not a test failure; the immediate re-run above is the recorded result.)
+5. `tests/test_demo1a_certification.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py
+   ```
+   ```
+   17 passed in 6.82s
+   ```
+6. `tests/test_demo1a_phase_governance.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py
+   ```
+   ```
+   8 passed in 0.47s
+   ```
+7. `tests/test_lint_line_length_regression.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py
+   ```
+   ```
+   8 passed in 1.91s
+   ```
+
+**Unruled-state command (this task's own `<verify>`), verbatim output:**
+```
+./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import test_demo1b_review_gate_record as t; from hayes_verify.demo1a_profile_consumption_gate import ruling_record_problems as p; x = t.RECORD_PATH.read_text(encoding='utf-8'); row = (sorted(p(x)), sorted(t.ruled_selection(x).items()), [t._record_asked_question(x, i) for i in t.ITEM_IDS]); print(row); raise SystemExit(0 if row == (['RULING_SECTION_NOT_YET_RULED: 1', 'RULING_SECTION_NOT_YET_RULED: 2'], [('LIVE_PACKAGE', None), ('LIVE_TARGET', None)], [None, None]) else 1)"
+```
+```
+(['RULING_SECTION_NOT_YET_RULED: 1', 'RULING_SECTION_NOT_YET_RULED: 2'], [('LIVE_PACKAGE', None), ('LIVE_TARGET', None)], [None, None])
+```
+No `SystemExit(1)` was raised -- exit 0. Both items remain unasked and unruled over the committed
+skeleton record.
+
+**Tracking order, without any merge verb.** `K` is 29-03-SUMMARY.md's own packet commit,
+`f74296ec244ca1b9dddf280b26bb1d3a2a3fa336`.
+```
+T=$(git log -1 --format=%H -- .planning/STATE.md .planning/ROADMAP.md .planning/REQUIREMENTS.md)
+git rev-list --count "$K..$T"
+```
+`T` measured `f7e4bcfff7d090e8e99ff01002a66286db024e58`; the count printed `0`. No tracking write
+(`STATE.md`, `ROADMAP.md`, `REQUIREMENTS.md`) has landed between the packet commit and HEAD.
+
+**The reviewed contracts are unchanged since the packet.**
+```
+git diff --quiet "$K" HEAD -- 'schemas/demo1b_*' tests/fixtures/demo1b 'src/hayes_verify/demo1b_*' 'tests/test_demo1b_*' .planning/phases/29-live-contracts-schema-widening/29-REVIEW-PACKET.md; echo EXIT=$?
+```
+```
+EXIT=0
+```
+
+**Both H9 commands, re-run here over the same already-disclosed exception 29-01 Task 3 and 29-02
+Task 2 recorded:**
+```
+git diff --quiet 7971cd70aa7a641ac7b0e7441daac09de5371b7d -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a 'tests/test_demo1a_*'; echo EXIT=$?
+```
+```
+EXIT=1
+```
+This is exactly the DI-29-01-01 exception, re-confirmed by scope: re-run with `tests/test_demo1a_*`
+excluded from the pathspec
+(`git diff --quiet 7971cd70aa7a641ac7b0e7441daac09de5371b7d -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`)
+prints `EXIT=0`, and `git diff --stat` against the same pathspec with `tests/test_demo1a_*`
+included shows exactly one file, `tests/test_demo1a_profile_boundaries.py | 11 +++++++++--` (`1
+file changed, 9 insertions(+), 2 deletions(-)`) -- unchanged since 29-01 Task 3's own measurement;
+nothing new in the demo1a namespace from this plan.
+```
+git status --porcelain --untracked-files=all -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a 'tests/test_demo1a_*' | wc -l
+```
+```
+0
+```
+
+**Item list, in order:** LIVE_TARGET, LIVE_PACKAGE (`ITEM_IDS` in
+`tests/test_demo1b_review_gate_record.py`).
+
+**Result.** The gate is reached and not performed: both items read `NOT YET ASKED` / `NOT YET
+RULED` over the committed skeleton; the reviewed demo1b contracts and the packet are byte-identical
+to the packet commit K; the demo1a namespace carries no change beyond the already-disclosed
+DI-29-01-01 exception; and no tracking write has landed since K. Task 2 is `checkpoint:human-verify
+gate="blocking"`; an executor reaching it returns without asking, writing or inferring any ruling
+(CLAUDE.md Section Human checkpoints; D29-11).
+

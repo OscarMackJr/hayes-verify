@@ -138,3 +138,116 @@ restored), the same command reported:
 ```
 67 passed in 1.51s
 ```
+
+## 29-01 Task 3 -- wave 1 regression sampling
+
+**Context.** This section was appended in two sittings. The first sitting ran
+`tests/test_demo1a_phase_governance.py` (8 passed) and `tests/test_demo1a_target_contract_schema.py`
+(33 passed), then found `tests/test_demo1a_profile_boundaries.py` RED with `1 failed, 22 passed` --
+`test_the_module_scope_figures_are_the_measured_set` asserting `assert 36 == 35`, because
+`src/hayes_verify/demo1b_contracts.py` (Task 1, `9deeb26684`) is the first non-`demo1a_`-prefixed
+module under `src/hayes_verify` since that test's own pin was written, and its docstring names the
+pin "a tripwire for a later non-`demo1a_` module" by design. Sampling stopped there per this
+plan's own instruction not to change an existing assertion without a ruling; the finding was
+recorded in `.planning/phases/29-live-contracts-schema-widening/deferred-items.md` as
+**DI-29-01-01** and in `29-01-SUMMARY.md`'s "Issues Encountered" section, and reported to the
+orchestrator.
+
+**Developer ruling (verbatim selection, via the orchestrator's own AskUserQuestion, 2026-09-28):**
+"Bump to 36, pin the name (Recommended)". Applied by the orchestrator alone in `c3a816a0a3`
+(`tests/test_demo1a_profile_boundaries.py`, +9/-2 -- `len(outside) == 36`,
+`"demo1b_contracts.py" in outside`, `len(outside - {"demo1b_contracts.py"}) == 35`, and a
+docstring note citing the ruling), logged at `6ce0ef2509` in `deferred-items.md`. Full ruling
+text and rationale: DI-29-01-01.
+
+**The second sitting resumed sampling from that point.** Every run below (2026-09-28), one pytest
+process at a time, backgrounded where expected to exceed 60s (H6), final summary line read from
+the log, never a piped exit code:
+
+1. `tests/test_demo1a_profile_boundaries.py` (re-run, post-ruling):
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py
+   ```
+   ```
+   23 passed in 5.80s
+   ```
+2. `tests/test_demo1a_certification.py` (backgrounded):
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py
+   ```
+   ```
+   17 passed in 11.46s
+   ```
+3. `tests/test_demo1a_phase_governance.py` (re-run):
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py
+   ```
+   ```
+   8 passed in 2.01s
+   ```
+4. `tests/test_demo1a_target_contract_schema.py` (re-run):
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_target_contract_schema.py
+   ```
+   ```
+   33 passed in 0.59s
+   ```
+5. Every `tests/test_demo0_*.py` in one invocation (the shell glob expanded to 31 files),
+   backgrounded (H6):
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_*.py
+   ```
+   ```
+   1119 passed in 5096.94s (1:24:56)
+   ```
+
+**H9 commands, both run after the ruling landed at HEAD:**
+
+```
+git diff --quiet 7971cd70aa7a641ac7b0e7441daac09de5371b7d -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a 'tests/test_demo1a_*'; echo EXIT=$?
+```
+```
+EXIT=1
+```
+This is the DI-29-01-01 exception alone, re-confirmed by scope: re-run with `tests/test_demo1a_*`
+excluded from the pathspec prints `EXIT=0`
+(`git diff --quiet ... -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`),
+and `git diff --stat` against the same pathspec with `tests/test_demo1a_*` included shows exactly
+one file, `tests/test_demo1a_profile_boundaries.py | 11 +++++++++--` (`1 file changed, 9
+insertions(+), 2 deletions(-)`) -- matching `c3a816a0a3`'s own stated diff exactly, and nothing
+else in the demo1a namespace. `schemas/demo1a_*`, `src/hayes_verify/demo1a_contracts.py`,
+`tests/fixtures/demo1a/` and `docs/demo1a/` remain byte-identical (D29-01's own promise, distinct
+from and unaffected by the DI-29-01-01 test-file exception).
+
+```
+git status --porcelain --untracked-files=all -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a 'tests/test_demo1a_*' | wc -l
+```
+```
+0
+```
+
+**Task 3's own `<verify>` command, measured against a discrepancy from the plan's own
+pre-registration (reported verbatim, not adjusted; the plan is not edited and no assertion was
+changed):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py -k "reached_by_the_scanner"
+```
+```
+2 passed, 6 deselected in 0.09s
+```
+The plan's `<acceptance_criteria>` predicted `1 passed`; the `-k "reached_by_the_scanner"`
+substring in fact selects two tests,
+`test_every_phase_twenty_plan_is_reached_by_the_scanner` and
+`test_every_shipped_demo1a_module_is_reached_by_the_scanner` (confirmed by `--collect-only`).
+Both pass; the file's own full run (above, `8 passed`) already confirms the module-count-19 pin
+this `<verify>` line exists to check. `tests/test_demo1a_phase_governance.py` is untouched by any
+commit in this phase (confirmed by the H9 diff above), so this is a pre-existing pre-registration
+imprecision in `29-01-PLAN.md`'s own `<verify>` text, not a regression caused by this phase's
+work.
+
+**Result.** Zero failures, zero errors across every run in this section. DEMO-1A stays certified
+untouched except for the one disclosed, developer-ruled DI-29-01-01 exception; the module count
+pin (now 36, with `demo1b_contracts.py` named) holds; the full `tests/test_demo0_*.py` set (31
+files) reports `1119 passed` with zero failures or errors, measured fresh in this session (no
+prior-phase baseline figure is cited or compared against here).

@@ -1690,6 +1690,18 @@ def is_phase_twenty_eight_commit(
     return not (match is not None and int(match.group(1)) > 28)
 
 
+def is_phase_twenty_eight_commit_by_sha(
+    commit: str, *, excluded: frozenset[str] = PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS
+) -> bool:
+    """R3-WR-01 (28-REVIEW-3.md), pure: every commit after the phase base is Phase 28's unless its
+    SHA is in the pinned, currently empty `PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS`. No subject is
+    read, so no subject -- `docs(29)`, `chore(99)`, `fix(280)` -- can take a commit out of the
+    window. The WR-01 history check and the WR-11 register check use this membership;
+    `is_phase_twenty_eight_commit`'s later-phase subject clause is no longer what either relies
+    on."""
+    return commit not in excluded
+
+
 def commits_after(
     *, repository_root: Path, since_commit: str, head_commit: str
 ) -> tuple[tuple[str, dict], ...]:
@@ -1846,9 +1858,9 @@ def changed_statement_problems(module_tree: ast.Module, statement: ast.AST) -> l
 
 def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
     """WR-01: every `.py` path under `tests/` or `src/` that a Phase 28 commit (by commit range,
-    `is_phase_twenty_eight_commit`, R2-WR-03) changed since `PHASE_TWENTY_EIGHT_BASE_COMMIT` is
-    scanned in full, or each changed top-level `def` in it is a declared function. Derived from
-    history, not from file-name globs."""
+    R2-WR-03; by SHA exclusion only, `is_phase_twenty_eight_commit_by_sha`, R3-WR-01) changed
+    since `PHASE_TWENTY_EIGHT_BASE_COMMIT` is scanned in full, or each changed top-level `def` in
+    it is a declared function. Derived from history, not from file-name globs."""
     head = reader.resolve_head_commit(repository_root=REPO_ROOT)
     declared = _declared_functions()
     problems: list[str] = []
@@ -1856,7 +1868,7 @@ def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
     for commit, record in commits_after(
         repository_root=REPO_ROOT, since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT, head_commit=head
     ):
-        if not is_phase_twenty_eight_commit(commit, record["subject"]):
+        if not is_phase_twenty_eight_commit_by_sha(commit):
             continue
         for path, entry in first_parent_changes(commit, record, repository_root=REPO_ROOT).items():
             if not (path.endswith(".py") and path.startswith(("tests/", "src/"))):
@@ -3481,6 +3493,17 @@ def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None
         )
         == ()
     )
+    # R3-WR-01: the same, excluding only a pinned SHA, so no subject scoped to a later phase can
+    # take a commit in the window out of it.
+    assert (
+        phase_twenty_eight_commits_touching_by_sha(
+            repository_root=REPO_ROOT,
+            since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
+            head_commit=head,
+            paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
+        )
+        == ()
+    )
 
 
 def phase_twenty_eight_commits_touching(
@@ -3504,6 +3527,82 @@ def phase_twenty_eight_commits_touching(
         if touched:
             findings.append({"commit": commit, "paths": touched})
     return tuple(findings)
+
+
+def phase_twenty_eight_commits_touching_by_sha(
+    *,
+    repository_root: Path,
+    since_commit: str,
+    head_commit: str,
+    paths: frozenset[str],
+    excluded: frozenset[str] = PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS,
+) -> tuple[dict, ...]:
+    """R3-WR-01: `commits_touching`, restricted to commits `is_phase_twenty_eight_commit_by_sha`
+    admits -- every commit in the window whose SHA is not pinned in `excluded`."""
+    findings: list[dict] = []
+    for commit, record in commits_after(
+        repository_root=repository_root, since_commit=since_commit, head_commit=head_commit
+    ):
+        if not is_phase_twenty_eight_commit_by_sha(commit, excluded=excluded):
+            continue
+        changed = first_parent_changes(commit, record, repository_root=repository_root)
+        touched = tuple(sorted(set(changed) & paths))
+        if touched:
+            findings.append({"commit": commit, "paths": touched})
+    return tuple(findings)
+
+
+def test_phase_twenty_eight_membership_by_sha_reads_no_subject() -> None:
+    """R3-WR-01 negative control, in memory: a commit in the window is Phase 28's whatever its
+    subject -- the later-phase scopes the R2-WR-03 subject clause skips included -- and only a SHA
+    pinned in the exclusion list is not. The pinned list is empty."""
+    for subject in (
+        "docs(29): a",
+        "feat(30-01): b",
+        "fix(280): c",
+        "chore(99): d",
+        "fix(28): e",
+        "chore: tidy",
+        "",
+    ):
+        assert is_phase_twenty_eight_commit_by_sha("a" * 40), subject
+    assert not is_phase_twenty_eight_commit_by_sha("b" * 40, excluded=frozenset({"b" * 40}))
+    assert PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS == frozenset()
+
+
+def test_a_later_scoped_register_edit_inside_the_window_is_reported(tmp_path: Path) -> None:
+    """R3-WR-01 negative control: B -> `docs(29): ...` edit -> `fix(280): ...` restore ->
+    `chore(99): ...` edit. The R2-WR-03 range filter, which skips a later-phase scope, reports
+    none of them; the SHA-only filter reports all three."""
+    repo = _init_throwaway(tmp_path, "throwaway")
+    files = _base_files() | {EMS_REQUEST_REGISTER_PATH: "register v1\n"}
+    base = _commit_files_in_throwaway(repo, files, tmp_path=tmp_path, message="base")
+    docs = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v2\n"},
+        tmp_path=tmp_path,
+        parents=(base,),
+        message="docs(29): relabelled",
+    )
+    fix = _commit_files_in_throwaway(
+        repo, files, tmp_path=tmp_path, parents=(docs,), message="fix(280): relabelled"
+    )
+    chore = _commit_files_in_throwaway(
+        repo,
+        files | {EMS_REQUEST_REGISTER_PATH: "register v3\n"},
+        tmp_path=tmp_path,
+        parents=(fix,),
+        message="chore(99): relabelled",
+    )
+    paths = frozenset({EMS_REQUEST_REGISTER_PATH})
+    by_range = phase_twenty_eight_commits_touching(
+        repository_root=repo, since_commit=base, head_commit=chore, paths=paths
+    )
+    assert by_range == ()
+    by_sha = phase_twenty_eight_commits_touching_by_sha(
+        repository_root=repo, since_commit=base, head_commit=chore, paths=paths
+    )
+    assert {finding["commit"] for finding in by_sha} == {docs, fix, chore}
 
 
 def test_phase_twenty_eight_membership_is_by_range_and_fail_closed() -> None:

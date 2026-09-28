@@ -83,6 +83,28 @@ _SYNTHETIC_IDENTITY: Final[str] = "Synthetic Reflog <synthetic@example.invalid>"
 _PROTECTED_EMS_ROOT: Final[Path] = REPO_ROOT.parent / "ems"
 _PYTEST_BASETEMP: Final[Path] = REPO_ROOT / ".pytest-temp"
 
+# R3-CR-01 (28-REVIEW-3.md): the git argument and environment shapes `_git_argument_refusal`
+# refuses, because each can send a throwaway git command, or its output, somewhere other than the
+# throwaway target. Measured against every existing `_throwaway_git` call site on 2026-09-28: none
+# spells any of them.
+_REFUSED_GIT_OPTION_PREFIXES: Final[tuple[str, ...]] = (
+    "-C",
+    "--git-dir",
+    "--work-tree",
+    "--exec-path",
+    "--config-env",
+    "--separate-git-dir",
+    "--template",
+    "--output",
+    "-o",
+)
+_REFUSED_GIT_CONFIG_KEYS: Final[frozenset[str]] = frozenset({"core.worktree", "core.hookspath"})
+_REFUSED_GIT_CONFIG_KEY_PREFIXES: Final[tuple[str, ...]] = ("include.", "includeif.")
+_REDIRECTING_GIT_ENV_NAMES: Final[frozenset[str]] = frozenset(
+    {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"}
+)
+_PATH_TAKING_GIT_VERBS: Final[frozenset[str]] = frozenset({"init", "clone"})
+
 
 # ---------------------------------------------------------------------------------------------
 # Helpers
@@ -130,7 +152,9 @@ def _protected_root_refusal(repo: Path, git_args: tuple[str, ...] | None = None)
     other than under its own pytest basetemp; and any ancestor of either root. With `git_args`,
     a command other than `init` is also refused unless the target is itself a repository root
     (carries `.git`), because git discovery walks up from a plain directory under the basetemp
-    into this repository's own `.git`. Pure: reads the file system, never writes it."""
+    into this repository's own `.git`. R3-IN-03 (28-REVIEW-3.md): that `.git` must be a
+    directory; a `.git` file is a `gitdir:` redirect to wherever it names. Pure: reads the file
+    system, never writes it."""
     resolved = Path(repo).resolve()
     ems_root = _PROTECTED_EMS_ROOT.resolve()
     repo_root = REPO_ROOT.resolve()
@@ -150,10 +174,77 @@ def _protected_root_refusal(repo: Path, git_args: tuple[str, ...] | None = None)
     while len(remaining) >= 2 and remaining[0] == "-c":
         remaining = remaining[2:]
     is_init = bool(remaining) and remaining[0] == "init"
-    assert is_init or (resolved / ".git").exists(), (
+    assert is_init or (resolved / ".git").is_dir(), (
         f"refusing git {tuple(git_args[:2])!r} at a target that is not a repository root "
         f"(R2-CR-01): {resolved}"
     )
+
+
+def _git_argument_refusal(repo: Path, git_args: tuple[str, ...], env: dict[str, str]) -> None:
+    """R3-CR-01 (28-REVIEW-3.md): refuse, before any git process starts, every argument or
+    environment shape that sends a throwaway git command somewhere other than `repo`.
+
+    `_protected_root_refusal` inspects the target only, but git applies later arguments on top of
+    `_throwaway_git`'s own `-C`. Refused:
+    - a redirecting variable (`_REDIRECTING_GIT_ENV_NAMES`) in the child's environment;
+    - any argument starting with a `_REFUSED_GIT_OPTION_PREFIXES` entry (`-C`, `--git-dir`,
+      `--work-tree`, `--exec-path`, `--config-env`, `--separate-git-dir`, `--template`,
+      `--output`, `-o`), in either the separate or the `=` form;
+    - `-c` with no setting, or setting `core.worktree`, `core.hooksPath`, `include.*` or
+      `includeIf.*` (keys compared case-insensitively, as git does);
+    - `init` or `clone` with any positional argument, which names a directory;
+    - any argument (or `--option=` value) that is absolute, drive-qualified or has a `..`
+      segment, and resolves, against `repo` as git would resolve it, to a path inside or
+      containing the EMS root, or inside or containing this repository's root other than under
+      its pytest basetemp.
+    Pure: reads the file system, never writes it."""
+    resolved = Path(repo).resolve()
+    ems_root = _PROTECTED_EMS_ROOT.resolve()
+    repo_root = REPO_ROOT.resolve()
+    basetemp = _PYTEST_BASETEMP.resolve()
+    redirecting = sorted(_REDIRECTING_GIT_ENV_NAMES & set(env))
+    assert not redirecting, (
+        f"refusing git with a redirecting variable in its environment (R3-CR-01): {redirecting}"
+    )
+    arguments = [str(argument) for argument in git_args]
+    for index, argument in enumerate(arguments):
+        assert not argument.startswith(_REFUSED_GIT_OPTION_PREFIXES), (
+            f"refusing git option {argument!r}: it moves where git runs or writes (R3-CR-01)"
+        )
+        if argument == "-c":
+            setting = arguments[index + 1] if index + 1 < len(arguments) else ""
+            key = setting.split("=", 1)[0].lower()
+            assert (
+                key
+                and key not in _REFUSED_GIT_CONFIG_KEYS
+                and not key.startswith(_REFUSED_GIT_CONFIG_KEY_PREFIXES)
+            ), f"refusing git -c {setting!r}: it moves where git runs or reads (R3-CR-01)"
+        value = argument
+        if argument.startswith("-") and "=" in argument:
+            value = argument.split("=", 1)[1]
+        candidate = Path(value)
+        if candidate.drive or candidate.root or ".." in value.replace("\\", "/").split("/"):
+            target = (resolved / candidate).resolve()
+            assert not (
+                target.is_relative_to(ems_root)
+                or ems_root.is_relative_to(target)
+                or repo_root.is_relative_to(target)
+                or (target.is_relative_to(repo_root) and not target.is_relative_to(basetemp))
+            ), (
+                f"refusing git argument {argument!r}: it resolves to {target}, inside or "
+                "containing a protected root (R3-CR-01)"
+            )
+    index = 0
+    while index < len(arguments) and arguments[index].startswith("-"):
+        index += 2 if arguments[index] == "-c" else 1
+    verb = arguments[index] if index < len(arguments) else ""
+    if verb in _PATH_TAKING_GIT_VERBS:
+        positional = [
+            argument for argument in arguments[index + 1 :] if not argument.startswith("-")
+        ]
+        assert not positional, (
+            f"refusing git {verb} with a positional directory argument (R3-CR-01): {positional}"
+        )
 
 
 def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> str:
@@ -171,7 +262,9 @@ def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> s
     `resolved` says. Phase 24's deferred item 3 records that happening to this repository's refs.
 
     A fourth refusal, `_protected_root_refusal`, then refuses the target by where it is, whatever
-    `tmp_path` the caller handed in (28-REVIEW-2.md R2-CR-01).
+    `tmp_path` the caller handed in (28-REVIEW-2.md R2-CR-01). A fifth, `_git_argument_refusal`,
+    refuses the arguments and environment that would move where git runs or writes away from that
+    target (28-REVIEW-3.md R3-CR-01).
     """
     resolved = Path(repo).resolve()
     assert resolved != REPO_ROOT.resolve(), (
@@ -187,6 +280,7 @@ def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> s
         f"{sorted(redirecting)}"
     )
     _protected_root_refusal(resolved, args)
+    _git_argument_refusal(resolved, args, env)
     completed = subprocess.run(
         ["git", "-C", str(resolved), *args],
         capture_output=True,

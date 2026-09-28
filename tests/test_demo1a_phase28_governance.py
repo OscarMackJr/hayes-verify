@@ -43,7 +43,7 @@ from typing import Final
 import pytest
 import test_demo1a_readonly_proof as readonly_proof
 from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway, _init_throwaway
-from test_demo1a_readonly_proof import _throwaway_git
+from test_demo1a_readonly_proof import _git_argument_refusal, _throwaway_git
 from test_demo1a_w1_diagnosis import _return_names
 
 from hayes_verify import demo1a_applicability_resolution as r
@@ -100,6 +100,7 @@ def _declared_functions() -> dict[str, frozenset[str]]:
         PHASE_TWENTY_EIGHT_SCANNED_FUNCTIONS,
         PHASE_TWENTY_EIGHT_ADDITIONAL_SCANNED_FUNCTIONS,
         PHASE_TWENTY_EIGHT_R2_SCANNED_FUNCTIONS,
+        PHASE_TWENTY_EIGHT_R3_SCANNED_FUNCTIONS,
     )
     for table in tables:
         for rel_path, functions in table.items():
@@ -357,6 +358,18 @@ R2_PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "test_demo1a_readonly_proof": frozenset({"_protected_root_refusal"}),
 }
 
+# R3-CR-01 (28-REVIEW-3.md): the pure runtime refusal of redirecting git arguments and environment
+# Phase 28 added to `test_demo1a_readonly_proof`, called by `_throwaway_git` after
+# `_protected_root_refusal`. It is declared (scanned with its closure), and may be imported by name
+# so its environment leg, which `_throwaway_git`'s rebuilt environment never reaches, has a direct
+# control (`test_no_write_every_r3_pure_test_helper_is_write_free` proves it write-free).
+PHASE_TWENTY_EIGHT_R3_SCANNED_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
+    "tests/test_demo1a_readonly_proof.py": frozenset({"_git_argument_refusal"}),
+}
+R3_PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
+    "test_demo1a_readonly_proof": frozenset({"_git_argument_refusal"}),
+}
+
 # R2-CR-01: the sanctioned write helpers Phase 28 edited to call `_protected_root_refusal`. Each is
 # write-capable by design, so the history check cannot require it to scan clean. It requires
 # instead that the helper's findings equal exactly the pinned shapes (the ones
@@ -593,6 +606,7 @@ def _allowed_imported_names(module: str) -> frozenset[str]:
         ALLOWED_HAYES_ATTRIBUTES.get(module, frozenset())
         | PURE_TEST_HELPER_IMPORTS.get(module, frozenset())
         | R2_PURE_TEST_HELPER_IMPORTS.get(module, frozenset())
+        | R3_PURE_TEST_HELPER_IMPORTS.get(module, frozenset())
         | WRITE_CAPABLE_TEST_HELPERS.get(module, frozenset())
     )
 
@@ -2328,6 +2342,116 @@ def test_no_write_every_r2_pure_test_helper_is_write_free() -> None:
     clean under every sweep with their same-module closure."""
     checked = 0
     for module, names in R2_PURE_TEST_HELPER_IMPORTS.items():
+        tree = _test_module_tree(module)
+        for name in sorted(names):
+            closure = _same_module_closure(tree, _top_level_def(tree, name))
+            assert scan_module_scope(tree, closure, check_imports=False) == [], (module, name)
+            checked += 1
+    assert checked == 1
+
+
+def test_no_write_the_throwaway_helper_refuses_each_redirecting_git_argument(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R3-CR-01 (28-REVIEW-3.md): `_throwaway_git` at a genuine throwaway repository (so the round
+    1 and round 2 refusals all pass) refuses each argument shape that moves where git runs or
+    writes, before `subprocess.run` (monkeypatched to fail). The first five are the review's
+    probe-1 tuples; at HEAD 76e458324e every shape here reached `subprocess.run`."""
+    repo = _init_throwaway(tmp_path, "r")
+
+    def _fail_if_called(*args: object, **kwargs: object) -> None:
+        pytest.fail("subprocess.run must not be invoked for a redirecting git argument")
+
+    monkeypatch.setattr(readonly_proof.subprocess, "run", _fail_if_called)
+    ems = str(EMS_ROOT)
+    here = str(REPO_ROOT)
+    climb = "/".join(
+        [".."] * (len(repo.resolve().parts) - 1) + [*EMS_ROOT.resolve().parts[1:], "x"]
+    )
+    shapes = (
+        ("-C", ems, "update-ref", "refs/heads/zz", "HEAD"),
+        ("--git-dir=" + ems + "/.git", "update-ref", "refs/heads/zz", "HEAD"),
+        ("init", "-q", ems),
+        ("-C", here, "update-ref", "refs/heads/zz", "HEAD"),
+        ("-c", "core.worktree=" + ems, "checkout-index", "-a", "-f"),
+        ("--git-dir", ems + "/.git", "rev-parse", "HEAD"),
+        ("--work-tree=" + ems, "rev-parse", "HEAD"),
+        ("--work-tree", ems, "rev-parse", "HEAD"),
+        ("--exec-path=" + ems, "rev-parse", "HEAD"),
+        ("-c", "core.hooksPath=" + ems, "rev-parse", "HEAD"),
+        ("-c", "include.path=" + ems + "/x", "rev-parse", "HEAD"),
+        ("-c", "includeIf.gitdir:x.path=y", "rev-parse", "HEAD"),
+        ("-c",),
+        ("init", "-q", "elsewhere"),
+        ("clone", "source", "destination"),
+        ("archive", "-o", "out.zip", "HEAD"),
+        ("diff", "--output=out.txt"),
+        ("format-patch", "--output", "out", "HEAD"),
+        ("bundle", "create", ems + "/x.bundle", "HEAD"),
+        ("bundle", "create", here + "/src/x.bundle", "HEAD"),
+        ("worktree", "add", climb),
+    )
+    for arguments in shapes:
+        with pytest.raises(AssertionError, match="R3-CR-01"):
+            _throwaway_git(repo, *arguments, tmp_path=tmp_path)
+
+
+def test_no_write_the_throwaway_helper_refuses_a_git_file_target(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R3-IN-03 (28-REVIEW-3.md): a `.git` *file* is a `gitdir:` redirect, so a target carrying
+    one is refused as not a repository root. The file is made by git itself, inside the
+    throwaway (`worktree add` of a linked worktree), and names the throwaway's own git directory.
+    At HEAD 76e458324e, `.exists()` accepted it and the command reached `subprocess.run`."""
+    repo = _init_throwaway(tmp_path, "r")
+    commit = _commit_files_in_throwaway(repo, {"a.txt": "a\n"}, tmp_path=tmp_path, message="m")
+    _throwaway_git(repo, "worktree", "add", "--detach", "linked", commit, tmp_path=tmp_path)
+    linked = repo / "linked"
+    assert (linked / ".git").is_file()
+
+    def _fail_if_called(*args: object, **kwargs: object) -> None:
+        pytest.fail("subprocess.run must not be invoked at a gitfile target")
+
+    monkeypatch.setattr(readonly_proof.subprocess, "run", _fail_if_called)
+    with pytest.raises(AssertionError, match="not a repository root"):
+        _throwaway_git(linked, "rev-parse", "HEAD", tmp_path=tmp_path)
+
+
+def test_no_write_the_git_argument_refusal_refuses_each_redirecting_variable(
+    tmp_path: Path,
+) -> None:
+    """R3-CR-01: `_throwaway_git` rebuilds its child environment from an allowlist, so no ambient
+    variable reaches `_git_argument_refusal` through it; the environment leg is therefore driven
+    directly. Each named redirecting variable is refused; the shapes every existing caller uses
+    (an allowlisted environment, `-c init.defaultBranch=main init -q`, and `hash-object` of an
+    absolute scratch path under `tmp_path`) are not."""
+    repo = _init_throwaway(tmp_path, "r")
+    for name in (
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_COMMON_DIR",
+    ):
+        with pytest.raises(AssertionError, match="R3-CR-01"):
+            _git_argument_refusal(repo, ("rev-parse", "HEAD"), {name: str(tmp_path)})
+    assert _git_argument_refusal(repo, ("rev-parse", "HEAD"), {"LC_ALL": "C"}) is None
+    sanctioned = (
+        ("-c", "init.defaultBranch=main", "init", "-q"),
+        ("config", "user.name", "Throwaway Author"),
+        ("hash-object", "-w", "--", str(tmp_path / "blob.bin")),
+        ("commit-tree", "0" * 40, "-p", "1" * 40, "-m", "fetch origin main: fast-forward"),
+        ("update-ref", "-m", "commit: base", "refs/heads/main", "0" * 40),
+    )
+    for arguments in sanctioned:
+        assert _git_argument_refusal(repo, arguments, {}) is None, arguments
+
+
+def test_no_write_every_r3_pure_test_helper_is_write_free() -> None:
+    """R3-CR-01: `R3_PURE_TEST_HELPER_IMPORTS`, like `PURE_TEST_HELPER_IMPORTS`, admits only names
+    clean under every sweep with their same-module closure."""
+    checked = 0
+    for module, names in R3_PURE_TEST_HELPER_IMPORTS.items():
         tree = _test_module_tree(module)
         for name in sorted(names):
             closure = _same_module_closure(tree, _top_level_def(tree, name))

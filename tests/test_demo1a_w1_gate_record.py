@@ -236,6 +236,10 @@ def _asked_item_problems(text: str) -> list[str]:
             # `Other`, with the text in the notes -- so `Other` with notes `none` loses it.
             if selected == "Other" and notes.get(item_id) is None:
                 problems.append(f"{item_id}: selection 'Other' without free-text notes")
+            # R2-WR-04 (28-REVIEW-2.md): an empty or whitespace-only quoted note `""` loses the
+            # free-text answer just as `none` does.
+            elif selected == "Other" and not (notes.get(item_id) or "").strip():
+                problems.append(f"{item_id}: selection 'Other' with empty free-text notes")
     return problems
 
 
@@ -577,6 +581,23 @@ def test_checkpoint_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_o
     )
     assert other_with_notes != bare_other
     assert _asked_item_problems(other_with_notes) == []
+
+
+def test_checkpoint_asked_item_check_fires_on_other_with_empty_quoted_notes() -> None:
+    """R2-WR-04 negative controls, in memory only: an asked item ruled `Other` whose notes are
+    the empty quoted string `""`, or a whitespace-only quoted string, is reported for both items."""
+    asked = "\n".join(_synthetic_asked_section(item_id) for item_id in ITEM_IDS)
+    bare_other = _ruled_variant(asked).replace('"SYNTHETIC-OPTION"', '"Other"')
+    for empty in ('""', '" "', '"   "'):
+        empty_notes = bare_other.replace(
+            "**Free-text notes (verbatim):** none", f"**Free-text notes (verbatim):** {empty}"
+        )
+        assert empty_notes != bare_other, empty
+        problems = _asked_item_problems(empty_notes)
+        assert sum("'Other' with empty free-text notes" in problem for problem in problems) == 2, (
+            empty,
+            problems,
+        )
 
 
 def test_checkpoint_no_label_description_or_question_carries_a_recommendation() -> None:

@@ -1,0 +1,132 @@
+"""Loader and validators over this repository's own `schemas/demo1b_*` live contract schemas
+(Phase 29, D29-01).
+
+**This module never edits `demo1a_contracts.py`, and never will.** `demo1a_contracts.py` and
+every `schemas/demo1a_*` file must stay byte-identical after this phase --
+`tests/test_demo1a_certification.py::test_every_digest_matches_the_committed_blob_at_head` is the
+enforcing check. This module's one deliberate cross-module call is
+`demo1a_contracts.load_contract_schemas()`, read-only, so the demo1b schemas' `$ref`s into the
+shared `demo1a_contract_defs.schema.json` resolve through one explicit registry alongside every
+demo1a schema, exactly as `demo1a_contracts.py`'s own docstring warns is necessary (the `$ref`
+vacuity trap: `Draft202012Validator(schema)` with no `registry=` raises for a record that reaches
+a `$ref`'d key at all, while a record missing that key validates cleanly under the same broken
+construction -- every validator here passes `registry=` explicitly).
+
+Reproduction (never a bare `python`, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1b_live_target_contract_schema.py
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Final
+
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+from hayes_verify import demo1a_contracts
+
+SCHEMA_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "schemas"
+
+LIVE_TARGET_CONTRACT_SCHEMA_NAME: Final[str] = "demo1b_live_target_contract.schema.json"
+
+# One member per line, trailing comma -- 29-02 appends one further line to this tuple.
+CONTRACT_SCHEMA_NAMES: Final[tuple[str, ...]] = (
+    LIVE_TARGET_CONTRACT_SCHEMA_NAME,
+)
+
+
+class LiveContractSchemaPathError(RuntimeError):
+    """Raised -- never swallowed -- when a schema name resolves outside `SCHEMA_DIR`, or does not
+    start `demo1b_`.
+
+    The structural twin of `demo1a_contracts.ContractSchemaPathError`, applied at this module's
+    own boundary: a schema name escaping this module's own capability boundary is a programming
+    error at that boundary, not a governance condition.
+    """
+
+
+def _read_schema_bytes(name: str) -> bytes:
+    """Return the raw bytes of `SCHEMA_DIR / name`.
+
+    Refuses (raises `LiveContractSchemaPathError`) a name that does not start `demo1b_`, or a
+    path that resolves outside the resolved `SCHEMA_DIR`, before opening anything.
+    """
+    if not name.startswith("demo1b_"):
+        raise LiveContractSchemaPathError(f"schema name does not start 'demo1b_': {name!r}")
+    resolved_dir = SCHEMA_DIR.resolve()
+    candidate = (SCHEMA_DIR / name).resolve()
+    if candidate != resolved_dir and resolved_dir not in candidate.parents:
+        raise LiveContractSchemaPathError(
+            f"schema name resolved outside the schema directory: {name!r} -> {candidate}"
+        )
+    return candidate.read_bytes()
+
+
+def load_schema(name: str) -> dict:
+    """Decode and parse the named `demo1b_` schema, fresh from disk on every call."""
+    return json.loads(_read_schema_bytes(name).decode("utf-8-sig"))
+
+
+def load_contract_schemas() -> dict[str, dict]:
+    """Every demo1a contract schema (read-only, through `demo1a_contracts.load_contract_schemas`)
+    plus every `CONTRACT_SCHEMA_NAMES` entry, read fresh from disk on every call.
+
+    Raises `ValueError` if a `demo1b_` name collides with a demo1a name -- structurally
+    impossible today since every demo1a name starts `demo1a_`, but asserted rather than assumed.
+    """
+    schemas = dict(demo1a_contracts.load_contract_schemas())
+    for name in CONTRACT_SCHEMA_NAMES:
+        if name in schemas:
+            raise ValueError(f"schema name collides with the demo1a namespace: {name!r}")
+        schemas[name] = load_schema(name)
+    return schemas
+
+
+def build_registry(schemas: Mapping[str, dict] | None = None) -> Registry:
+    """A `referencing.Registry` binding every schema in `schemas` under its own `$id` string.
+
+    `schemas` defaults to `load_contract_schemas()`. Passing an explicit mapping is the seam
+    every load-bearing negative-control leg uses to validate against a deliberately weakened
+    in-memory copy of a schema, without touching the committed file on disk. Raises `ValueError`
+    for any schema carrying no `$id`.
+    """
+    if schemas is None:
+        schemas = load_contract_schemas()
+    resources = []
+    for schema in schemas.values():
+        schema_id = schema.get("$id")
+        if not schema_id:
+            raise ValueError(f"schema has no $id: {schema!r}")
+        resources.append((schema_id, Resource.from_contents(schema)))
+    return Registry().with_resources(resources)
+
+
+def schema_errors(
+    schema_name: str,
+    document: dict,
+    *,
+    schemas: Mapping[str, dict] | None = None,
+) -> list[str]:
+    """Validation messages for `document` against `schemas[schema_name]`.
+
+    `schemas` resolves to `load_contract_schemas()` when omitted. Each message is
+    `f"{error.json_path}: {error.message}"`, sorted.
+    """
+    resolved_schemas = load_contract_schemas() if schemas is None else schemas
+    registry = build_registry(resolved_schemas)
+    validator = Draft202012Validator(resolved_schemas[schema_name], registry=registry)
+    return sorted(
+        f"{error.json_path}: {error.message}" for error in validator.iter_errors(document)
+    )
+
+
+def live_target_contract_errors(
+    document: dict, *, schemas: Mapping[str, dict] | None = None
+) -> list[str]:
+    """Validation messages for `document` against the live target-contract schema
+    (LCONTRACT-02)."""
+    return schema_errors(LIVE_TARGET_CONTRACT_SCHEMA_NAME, document, schemas=schemas)

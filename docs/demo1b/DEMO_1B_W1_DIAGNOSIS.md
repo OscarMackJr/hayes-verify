@@ -125,8 +125,7 @@ commit after the phase base whose SHA is not in a pinned exclusion list, which i
 subject, including one scoped to a later phase such as `docs(29)` or `fix(280)`, admits or
 excludes a commit
 (`tests/test_demo1a_phase28_governance.py::test_phase_twenty_eight_membership_by_sha_reads_no_subject`,
-`tests/test_demo1a_phase28_governance.py::test_a_later_scoped_register_edit_inside_the_window_is_reported`,
-`tests/test_demo1a_phase28_governance.py::test_a_phase_twenty_eight_register_edit_under_any_subject_is_reported`).
+`tests/test_demo1a_phase28_governance.py::test_a_later_scoped_register_edit_inside_the_window_is_reported`).
 
 ## Run-level reading
 

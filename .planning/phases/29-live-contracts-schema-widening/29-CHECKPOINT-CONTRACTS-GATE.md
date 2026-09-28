@@ -50,22 +50,26 @@ question, options and ruling.
 
 **Presented in:** 29-REVIEW-PACKET.md § LIVE_TARGET
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the DEMO-1B live target contract as committed? § LIVE_TARGET lists every constraint it admits or refuses, each with its named test and observed RED evidence. No option carries a preference. To amend it, choose Other and type the amendment; it is recorded verbatim. Your answer does not change how the other item is asked or recorded. (29-REVIEW-PACKET.md § LIVE_TARGET)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-28; not relayed through any subagent.
 
 ## LIVE_PACKAGE — The DEMO-1B live assessment-package schema (LCONTRACT-01)
 
 **Presented in:** 29-REVIEW-PACKET.md § LIVE_PACKAGE
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the DEMO-1B live assessment-package schema as committed? § LIVE_PACKAGE lists every constraint it admits or refuses, each with its named test and observed RED evidence. No option carries a preference. To amend it, choose Other and type the amendment; it is recorded verbatim. This item is asked and recorded whatever you ruled on LIVE_TARGET. (29-REVIEW-PACKET.md § LIVE_PACKAGE)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-28; not relayed through any subagent.

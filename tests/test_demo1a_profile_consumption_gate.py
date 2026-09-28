@@ -23,7 +23,7 @@ from typing import Final
 
 import pytest
 from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
-from test_demo1a_readonly_proof import _throwaway_git
+from test_demo1a_readonly_proof import _protected_root_refusal, _throwaway_git
 
 from hayes_verify import demo1a_contracts as c
 from hayes_verify import demo1a_profile_consumption_gate as g
@@ -82,8 +82,12 @@ def _developer_ruling_profile(*, commit: str, path: str) -> dict:
 
 def _init_throwaway(tmp_path: Path, name: str) -> Path:
     """A bare throwaway repository under `tmp_path`, initialised with plumbing-friendly identity
-    config -- the shared setup every throwaway-history test in this module starts from."""
+    config -- the shared setup every throwaway-history test in this module starts from.
+
+    The target is refused before `mkdir` if it is, lies inside or contains this repository's root
+    or the EMS root, whatever `tmp_path` was handed in (28-REVIEW-2.md R2-CR-01)."""
     repo = Path(tmp_path) / name
+    _protected_root_refusal(repo)
     repo.mkdir()
     _throwaway_git(repo, "-c", "init.defaultBranch=main", "init", "-q", tmp_path=tmp_path)
     for setting, value in (

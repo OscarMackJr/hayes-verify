@@ -146,8 +146,18 @@ No declared Phase 28 test file, and no declared function in an older file (scann
 every same-module helper it names), spells a write-capable call or import, uses a `hayes_verify`
 or test-helper name outside a pinned allowlist, or hands a sanctioned throwaway-git helper
 anything but the test's own `tmp_path` and a repository not derived from this repository's root or
-the EMS root. The sanctioned helpers route every git call through `_throwaway_git`, which refuses
-both roots at run time. The check is static: it does not trace into `hayes_verify` itself, whose
+the EMS root. That static rule sees only what a call spells; it cannot see a `tmp_path` routed
+through a function, so the scanned files may take `tmp_path` only in a top-level def, may name such
+a def only as the callee of a direct call, and may not override the fixture
+(`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_tmp_path_routing_shape`).
+The runtime refusal does not depend on `tmp_path` at all: every git call the sanctioned helpers
+make goes through `_throwaway_git`, and `_throwaway_git` and `_init_throwaway` both refuse, before
+any git verb or `mkdir`, a target that is, lies inside or contains the EMS root, or lies inside this
+repository outside its pytest basetemp
+(`tests/test_demo1a_phase28_governance.py::test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path`,
+`tests/test_demo1a_phase28_governance.py::test_no_write_each_edited_write_helper_refuses_before_any_write`).
+That refusal covers only these helpers; a write reached another way is covered by the static
+check alone. The check is static: it does not trace into `hayes_verify` itself, whose
 reachable surface is the pinned allowlist, and it proves what the scanned files spell and hand
 on, not every path a run could take. The declared surface is checked against history: every
 `.py` change a Phase 28 commit made is either in a fully scanned file or a declared function

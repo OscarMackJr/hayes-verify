@@ -96,7 +96,11 @@ PHASE_TWENTY_EIGHT_ADDITIONAL_SCANNED_FUNCTIONS: Final[dict[str, frozenset[str]]
 def _declared_functions() -> dict[str, frozenset[str]]:
     """Every declared function, from both declaration tables, keyed by file."""
     merged: dict[str, frozenset[str]] = {}
-    tables = (PHASE_TWENTY_EIGHT_SCANNED_FUNCTIONS, PHASE_TWENTY_EIGHT_ADDITIONAL_SCANNED_FUNCTIONS)
+    tables = (
+        PHASE_TWENTY_EIGHT_SCANNED_FUNCTIONS,
+        PHASE_TWENTY_EIGHT_ADDITIONAL_SCANNED_FUNCTIONS,
+        PHASE_TWENTY_EIGHT_R2_SCANNED_FUNCTIONS,
+    )
     for table in tables:
         for rel_path, functions in table.items():
             merged[rel_path] = merged.get(rel_path, frozenset()) | functions
@@ -341,6 +345,44 @@ REFUSAL_PROBE_FUNCTIONS: Final[frozenset[str]] = frozenset(
     }
 )
 
+# R2-CR-01 (28-REVIEW-2.md): the pure runtime refusal Phase 28 added to
+# `test_demo1a_readonly_proof`. `_throwaway_git` and `_init_throwaway` call it before any git verb
+# or `mkdir`, so a throwaway target inside, equal to or containing either root is refused whatever
+# `tmp_path` reached the helper. It is declared (scanned with its closure) and may be imported by
+# name; the pinned tables above stay exactly as round 1 left them.
+PHASE_TWENTY_EIGHT_R2_SCANNED_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
+    "tests/test_demo1a_readonly_proof.py": frozenset({"_protected_root_refusal"}),
+}
+R2_PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
+    "test_demo1a_readonly_proof": frozenset({"_protected_root_refusal"}),
+}
+
+# R2-CR-01: the sanctioned write helpers Phase 28 edited to call `_protected_root_refusal`. Each is
+# write-capable by design, so the history check cannot require it to scan clean. It requires
+# instead that the helper's findings equal exactly the pinned shapes (the ones
+# `test_no_write_the_write_capable_helpers_route_every_git_call_through_throwaway_git` pins), and
+# that the pinned refusal call is a top-level statement of the body that precedes every write site
+# and every git call (`edited_write_helper_problems`).
+_HelperPins = dict[str, tuple[tuple[str, ...], str]]
+PHASE_TWENTY_EIGHT_EDITED_WRITE_HELPERS: Final[dict[str, _HelperPins]] = {
+    "tests/test_demo1a_readonly_proof.py": {
+        "_throwaway_git": (
+            ("subprocess.run", "call through subprocess"),
+            "_protected_root_refusal(resolved, args)",
+        ),
+    },
+    "tests/test_demo1a_profile_consumption_gate.py": {
+        "_init_throwaway": (("mkdir",), "_protected_root_refusal(repo)"),
+    },
+}
+
+# R2-CR-01: the one test that hands the sanctioned helpers a foreign `tmp_path` on purpose, to prove
+# the runtime refusal does not depend on it. Exempt from the `tmp_path` and root-argument rules only
+# under the same conditions as `REFUSAL_PROBE_FUNCTIONS`, made strict by `_probe_precondition`.
+FOREIGN_TMP_PATH_PROBE_FUNCTIONS: Final[frozenset[str]] = frozenset(
+    {"test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path"}
+)
+
 _ALL_FORBIDDEN_IMPORT_ROOTS: Final[frozenset[str]] = (
     FORBIDDEN_IMPORT_ROOTS | EXTRA_FORBIDDEN_IMPORT_ROOTS
 )
@@ -469,6 +511,7 @@ def _allowed_imported_names(module: str) -> frozenset[str]:
     return (
         ALLOWED_HAYES_ATTRIBUTES.get(module, frozenset())
         | PURE_TEST_HELPER_IMPORTS.get(module, frozenset())
+        | R2_PURE_TEST_HELPER_IMPORTS.get(module, frozenset())
         | WRITE_CAPABLE_TEST_HELPERS.get(module, frozenset())
     )
 
@@ -705,9 +748,13 @@ def imported_surface_problems(
                 if binding is not None and _is_write_capable_helper(binding):
                     helper = binding[1]
                     positional = helper_positional[helper]
-                    exempt = _is_monkeypatched_refusal_probe(
-                        function
-                    ) and _inside_raises_assertion_error(node, parents)
+                    inside_raises = _inside_raises_assertion_error(node, parents)
+                    foreign_probe = inside_raises and _probe_precondition(
+                        function, node, FOREIGN_TMP_PATH_PROBE_FUNCTIONS
+                    )
+                    exempt = foreign_probe or (
+                        _is_monkeypatched_refusal_probe(function) and inside_raises
+                    )
                     problems.extend(
                         _write_helper_call_problems(
                             node,
@@ -717,6 +764,8 @@ def imported_surface_problems(
                             exempt=exempt,
                         )
                     )
+                    if foreign_probe:
+                        continue
                 elif callee in local_defs and "tmp_path" in {
                     arg.arg
                     for arg in (
@@ -777,6 +826,126 @@ def _name_use_problems(
     return []
 
 
+def _probe_precondition(function: ast.AST | None, call: ast.AST, names: frozenset[str]) -> bool:
+    """R2-CR-01/R2-WR-02 (28-REVIEW-2.md): True only when `function` is a test named in `names`
+    whose body holds, as a direct top-level statement before the statement holding `call`, the one
+    and only `monkeypatch.setattr(readonly_proof.subprocess, "run", ...)`, and which never names
+    `monkeypatch` other than as `monkeypatch.setattr` (so no `undo`, `delattr`, `context` or
+    alias can restore `run` before `call`)."""
+    if not isinstance(function, ast.FunctionDef) or function.name not in names:
+        return False
+    setattrs = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func) == "monkeypatch.setattr"
+        and node.args
+        and ast.unparse(node.args[0]) == "readonly_proof.subprocess"
+    ]
+    if len(setattrs) != 1:
+        return False
+    patch = setattrs[0]
+    if not (
+        len(patch.args) >= 2
+        and isinstance(patch.args[1], ast.Constant)
+        and patch.args[1].value == "run"
+    ):
+        return False
+    patch_index = next(
+        (
+            index
+            for index, statement in enumerate(function.body)
+            if isinstance(statement, ast.Expr) and statement.value is patch
+        ),
+        None,
+    )
+    call_index = next(
+        (
+            index
+            for index, statement in enumerate(function.body)
+            if any(node is call for node in ast.walk(statement))
+        ),
+        None,
+    )
+    if patch_index is None or call_index is None or call_index <= patch_index:
+        return False
+    for parent in ast.walk(function):
+        for child in ast.iter_child_nodes(parent):
+            if (
+                isinstance(child, ast.Name)
+                and child.id == "monkeypatch"
+                and not (isinstance(parent, ast.Attribute) and parent.attr == "setattr")
+            ):
+                return False
+    return True
+
+
+def _has_tmp_path_parameter(function: ast.AST) -> bool:
+    arguments = getattr(function, "args", None)
+    if not isinstance(arguments, ast.arguments):
+        return False
+    names = [
+        arg.arg for arg in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
+    ]
+    names += [arg.arg for arg in (arguments.vararg, arguments.kwarg) if arg is not None]
+    return "tmp_path" in names
+
+
+def _names_tmp_path(text: str) -> bool:
+    return "tmp_path" in re.split(r"[^A-Za-z0-9_]+", text)
+
+
+def tmp_path_routing_problems(module_tree: ast.Module, scope: list[ast.AST]) -> list[str]:
+    """R2-CR-01 (28-REVIEW-2.md): every way `scope` could route a `tmp_path` other than pytest's
+    own fixture into a function, as `"<line>: <problem>"`.
+
+    - A `def`, `async def` or `lambda` with a parameter named `tmp_path` must be a top-level def
+      of `module_tree`: a nested def, a method or a lambda taking `tmp_path` is reported.
+    - A top-level def taking `tmp_path` may be named only as the callee of a direct call, so it
+      is never handed to `functools.partial`, `map`, a decorator or a variable.
+    - No def is named `tmp_path`, and no decorator names `tmp_path` in a string (a
+      `parametrize("tmp_path", ...)` or `fixture(name="tmp_path")` override of the fixture).
+    """
+    function_types = (ast.FunctionDef, ast.AsyncFunctionDef)
+    top_level = [node for node in module_tree.body if isinstance(node, function_types)]
+    top_level_ids = {id(node) for node in top_level}
+    takes_tmp_path = {node.name for node in top_level if _has_tmp_path_parameter(node)}
+    problems: list[str] = []
+    for root in scope:
+        for parent in ast.walk(root):
+            if (
+                isinstance(parent, (*function_types, ast.Lambda))
+                and _has_tmp_path_parameter(parent)
+                and id(parent) not in top_level_ids
+            ):
+                problems.append(
+                    f"{parent.lineno}: tmp_path parameter on a nested def, method or lambda"
+                )
+            if isinstance(parent, function_types):
+                if parent.name == "tmp_path":
+                    problems.append(f"{parent.lineno}: a def named tmp_path")
+                for decorator in parent.decorator_list:
+                    for node in ast.walk(decorator):
+                        if (
+                            isinstance(node, ast.Constant)
+                            and isinstance(node.value, str)
+                            and _names_tmp_path(node.value)
+                        ):
+                            problems.append(f"{node.lineno}: a decorator names tmp_path")
+            for child in ast.iter_child_nodes(parent):
+                if (
+                    isinstance(child, ast.Name)
+                    and isinstance(child.ctx, ast.Load)
+                    and child.id in takes_tmp_path
+                    and not (isinstance(parent, ast.Call) and parent.func is child)
+                ):
+                    problems.append(
+                        f"{child.lineno}: {child.id} takes tmp_path and is named other than as "
+                        "the callee of a direct call"
+                    )
+    return problems
+
+
 def _same_module_closure(module_tree: ast.Module, start: ast.FunctionDef) -> list[ast.AST]:
     """`start` and every top-level `def` of `module_tree` it names, transitively."""
     local_defs = {node.name: node for node in module_tree.body if isinstance(node, ast.FunctionDef)}
@@ -805,6 +974,7 @@ def scan_module_scope(module_tree: ast.Module, scope: list[ast.AST], *, check_im
         sites.extend(write_capable_sites(node))
         sites.extend(indirect_write_sites(node))
     sites.extend(imported_surface_problems(module_tree, scope, check_imports=check_imports))
+    sites.extend(tmp_path_routing_problems(module_tree, scope))
     return sites
 
 
@@ -959,14 +1129,59 @@ def _blob_text(blob: str | None) -> str | None:
     return reader.read_blob_bytes(blob, repository_root=REPO_ROOT).decode("utf-8")
 
 
+def edited_write_helper_problems(
+    function: ast.FunctionDef, shapes: tuple[str, ...], refusal: str
+) -> list[str]:
+    """R2-CR-01, pure: a Phase 28-edited sanctioned write helper is scanned, and its findings must
+    be exactly `shapes`; the call whose source is `refusal` must be a direct top-level statement of
+    the body, and must precede every write site and every `_throwaway_git` call."""
+    name = function.name
+    problems: list[str] = []
+    found = tuple(_shapes(function))
+    if found != shapes:
+        problems.append(f"{name}: write shapes {found} are not the pinned {shapes}")
+    refusal_lines = [
+        statement.lineno
+        for statement in function.body
+        if isinstance(statement, ast.Expr) and ast.unparse(statement.value) == refusal
+    ]
+    if len(refusal_lines) != 1:
+        problems.append(f"{name}: no single top-level {refusal} statement")
+        return problems
+    write_lines = [
+        int(site.split(":", 1)[0])
+        for site in write_capable_sites(function) + indirect_write_sites(function)
+    ]
+    git_lines = [
+        node.lineno
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_throwaway_git"
+    ]
+    if any(line <= refusal_lines[0] for line in write_lines + git_lines):
+        problems.append(f"{name}: a write or git call precedes {refusal}")
+    return problems
+
+
 def unscanned_python_changes(
-    rel_path: str, old_text: str | None, new_text: str, *, declared_functions: frozenset[str]
+    rel_path: str,
+    old_text: str | None,
+    new_text: str,
+    *,
+    declared_functions: frozenset[str],
+    edited_write_helpers: _HelperPins | None = None,
 ) -> list[str]:
     """WR-01, pure: what a change from `old_text` to `new_text` of a `.py` file outside
     `PHASE_TWENTY_EIGHT_SCANNED_FILES` adds that the sweep does not scan. Any `src/` change is
     reported. A new or changed top-level `def`/`class` is reported unless it is a `def` named in
     `declared_functions`; a new or changed top-level statement of any other kind is reported when
-    `write_capable_sites` or `indirect_write_sites` finds anything in it."""
+    `write_capable_sites` or `indirect_write_sites` finds anything in it.
+
+    R2-CR-01: a changed `def` named in `edited_write_helpers` is instead reported with each
+    `edited_write_helper_problems` finding, so it passes only with exactly its pinned write shapes
+    behind its pinned refusal."""
+    helpers = edited_write_helpers or {}
     if rel_path.startswith("src/"):
         return [f"{rel_path}: a src/ change is never scanned"]
     definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -981,6 +1196,13 @@ def unscanned_python_changes(
             if old_definitions.get(node.name) == ast.dump(node):
                 continue
             if isinstance(node, ast.FunctionDef) and node.name in declared_functions:
+                continue
+            if isinstance(node, ast.FunctionDef) and node.name in helpers:
+                shapes, refusal = helpers[node.name]
+                problems.extend(
+                    f"{rel_path}::{problem}"
+                    for problem in edited_write_helper_problems(node, shapes, refusal)
+                )
                 continue
             problems.append(f"{rel_path}::{node.name}: changed but never scanned")
         elif ast.dump(node) not in old_statements:
@@ -1015,6 +1237,7 @@ def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
                     _blob_text(entry["base_blob"]),
                     _blob_text(entry["target_blob"]) or "",
                     declared_functions=declared.get(path, frozenset()),
+                    edited_write_helpers=PHASE_TWENTY_EIGHT_EDITED_WRITE_HELPERS.get(path, {}),
                 )
             )
     assert problems == [], problems
@@ -1334,6 +1557,198 @@ def test_no_write_the_hayes_allowlist_admits_no_writer() -> None:
     for module, names in ALLOWED_HAYES_ATTRIBUTES.items():
         for name in names:
             assert not writer.search(name), (module, name)
+
+
+# R2-CR-01 (28-REVIEW-2.md) negative controls: each routes a `tmp_path` other than pytest's own
+# fixture into a sanctioned helper. The first five are the review's probe-2 sources, which the
+# round 1 sweep returned `[]` for; the rest are further overrides of the fixture itself.
+_FORBIDDEN_ROUTING_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "nested_def_commit_helper",
+        _COMMIT_HELPER_IMPORT
+        + "def test_x():\n"
+        + "    def inner(tmp_path):\n"
+        + "        _commit_files_in_throwaway(\n"
+        + '            tmp_path / "ems", {"a": "b"}, tmp_path=tmp_path, message="m"\n'
+        + "        )\n"
+        + "    inner(EMS_ROOT.parent)\n",
+    ),
+    (
+        "nested_def_throwaway_git",
+        _READONLY_IMPORTS
+        + "def test_x():\n"
+        + "    def inner(tmp_path):\n"
+        + '        _throwaway_git(tmp_path / "ems", "hash-object", "-w", tmp_path=tmp_path)\n'
+        + "    inner(EMS_ROOT.parent)\n",
+    ),
+    (
+        "partial_of_a_top_level_helper",
+        _COMMIT_HELPER_IMPORT
+        + "def helper(tmp_path):\n"
+        + '    _commit_files_in_throwaway(tmp_path / "ems", {}, tmp_path=tmp_path, message="m")\n'
+        + "\n\n"
+        + "def test_x():\n"
+        + "    bound = functools.partial(helper, EMS_ROOT.parent)\n"
+        + "    bound()\n",
+    ),
+    (
+        "map_over_a_top_level_helper",
+        _COMMIT_HELPER_IMPORT
+        + "def helper(tmp_path):\n"
+        + '    _commit_files_in_throwaway(tmp_path / "ems", {}, tmp_path=tmp_path, message="m")\n'
+        + "\n\n"
+        + "def test_x():\n"
+        + "    list(map(helper, [EMS_ROOT.parent]))\n",
+    ),
+    (
+        "class_method",
+        _COMMIT_HELPER_IMPORT
+        + "class H:\n"
+        + "    def go(self, tmp_path):\n"
+        + "        _commit_files_in_throwaway(\n"
+        + '            tmp_path / "ems", {}, tmp_path=tmp_path, message="m"\n'
+        + "        )\n"
+        + "\n\n"
+        + "def test_x():\n"
+        + "    H().go(EMS_ROOT.parent)\n",
+    ),
+    (
+        "lambda_taking_tmp_path",
+        _INIT_HELPER_IMPORT
+        + "def test_x():\n"
+        + '    make = lambda tmp_path: _init_throwaway(tmp_path, "ems")\n'
+        + "    make(EMS_ROOT.parent)\n",
+    ),
+    (
+        "parametrize_overrides_the_fixture",
+        _INIT_HELPER_IMPORT
+        + '@pytest.mark.parametrize("tmp_path", [EMS_ROOT.parent])\n'
+        + "def test_x(tmp_path):\n"
+        + '    _init_throwaway(tmp_path, "ems")\n',
+    ),
+    (
+        "fixture_named_tmp_path",
+        _INIT_HELPER_IMPORT
+        + "@pytest.fixture\n"
+        + "def tmp_path():\n"
+        + "    return EMS_ROOT.parent\n",
+    ),
+    (
+        "fixture_renamed_to_tmp_path",
+        '@pytest.fixture(name="tmp_path")\ndef other():\n    return EMS_ROOT.parent\n',
+    ),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_ROUTING_SOURCES)
+def test_no_write_scan_fires_on_each_tmp_path_routing_shape(name: str, source: str) -> None:
+    assert tmp_path_routing_problems(ast.parse(source), [ast.parse(source)]), name
+    assert scan_source(source), name
+
+
+def test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R2-CR-01 (28-REVIEW-2.md): the review's nested `inner(EMS_ROOT.parent)` reaches each helper
+    with `tmp_path = EMS_ROOT.parent` and a repository `tmp_path / "ems"`, which satisfies the
+    round 1 `tmp_path` assertions. Each call below hands a helper exactly those values, and each is
+    now refused before `subprocess.run` (monkeypatched to fail) and, for `_init_throwaway`, before
+    `mkdir`. A target inside this repository outside its basetemp, and one containing a protected
+    root, are refused the same way."""
+
+    def _fail_if_called(*args: object, **kwargs: object) -> None:
+        pytest.fail("subprocess.run must not be invoked for a protected root")
+
+    monkeypatch.setattr(readonly_proof.subprocess, "run", _fail_if_called)
+    with pytest.raises(AssertionError, match="inside the EMS root"):
+        _commit_files_in_throwaway(
+            EMS_ROOT.parent / "ems", {"a.txt": "a\n"}, tmp_path=EMS_ROOT.parent, message="m"
+        )
+    with pytest.raises(AssertionError, match="inside the EMS root"):
+        _throwaway_git(
+            EMS_ROOT.parent / "ems",
+            "hash-object",
+            "-w",
+            "--stdin",
+            tmp_path=EMS_ROOT.parent,
+            stdin="x",
+        )
+    with pytest.raises(AssertionError, match="inside the EMS root"):
+        _init_throwaway(EMS_ROOT.parent, "ems")
+    with pytest.raises(AssertionError, match="inside this repository"):
+        _throwaway_git(
+            REPO_ROOT / "src", "hash-object", "-w", "--stdin", tmp_path=REPO_ROOT, stdin="x"
+        )
+    with pytest.raises(AssertionError, match="contains a protected root"):
+        _throwaway_git(EMS_ROOT.parent, "init", tmp_path=EMS_ROOT.parent)
+
+
+def test_no_write_a_throwaway_target_that_is_not_a_repository_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R2-CR-01: pytest's basetemp lives inside this repository, so git discovery from a plain
+    directory under `tmp_path` walks up into this repository's own `.git`. A command other than
+    `init` at a target with no `.git` is refused before `subprocess.run`."""
+
+    def _fail_if_called(*args: object, **kwargs: object) -> None:
+        pytest.fail("subprocess.run must not be invoked outside a throwaway repository")
+
+    monkeypatch.setattr(readonly_proof.subprocess, "run", _fail_if_called)
+    with pytest.raises(AssertionError, match="not a repository root"):
+        _throwaway_git(
+            tmp_path / "plain", "hash-object", "-w", "--stdin", tmp_path=tmp_path, stdin="x"
+        )
+
+
+def test_no_write_each_edited_write_helper_refuses_before_any_write() -> None:
+    """R2-CR-01: at HEAD's working tree, each Phase 28-edited write helper carries exactly its
+    pinned write shapes, behind its pinned top-level refusal."""
+    checked = 0
+    for rel_path, helpers in PHASE_TWENTY_EIGHT_EDITED_WRITE_HELPERS.items():
+        tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        for name, (shapes, refusal) in helpers.items():
+            assert edited_write_helper_problems(_top_level_def(tree, name), shapes, refusal) == []
+            checked += 1
+    assert checked == 2
+
+
+def test_no_write_the_edited_write_helper_check_fires_on_a_late_missing_or_extra_write() -> None:
+    """R2-CR-01 negative control, in memory: a refusal after the write, a missing refusal, a
+    refusal nested under `if`, and an extra write shape are each reported."""
+    shapes, refusal = ("mkdir",), "_protected_root_refusal(repo)"
+    honest = "def h(tmp_path, name):\n    repo = tmp_path / name\n    {a}\n    {b}\n"
+    variants = {
+        "late": honest.format(a="repo.mkdir()", b=refusal),
+        "missing": honest.format(a="repo.mkdir()", b="pass"),
+        "nested": honest.format(a=f"if name:\n        {refusal}", b="repo.mkdir()"),
+        "extra": honest.format(a=refusal, b="repo.mkdir()\n    repo.touch()"),
+    }
+    good = ast.parse(honest.format(a=refusal, b="repo.mkdir()")).body[0]
+    assert edited_write_helper_problems(good, shapes, refusal) == []
+    for label, source in variants.items():
+        function = ast.parse(source).body[0]
+        assert edited_write_helper_problems(function, shapes, refusal), label
+    undeclared = unscanned_python_changes(
+        "tests/x.py",
+        None,
+        honest.format(a=refusal, b="repo.mkdir()").replace("def h", "def other"),
+        declared_functions=frozenset(),
+        edited_write_helpers={"h": (shapes, refusal)},
+    )
+    assert undeclared == ["tests/x.py::other: changed but never scanned"], undeclared
+
+
+def test_no_write_every_r2_pure_test_helper_is_write_free() -> None:
+    """R2-CR-01: `R2_PURE_TEST_HELPER_IMPORTS`, like `PURE_TEST_HELPER_IMPORTS`, admits only names
+    clean under every sweep with their same-module closure."""
+    checked = 0
+    for module, names in R2_PURE_TEST_HELPER_IMPORTS.items():
+        tree = _test_module_tree(module)
+        for name in sorted(names):
+            closure = _same_module_closure(tree, _top_level_def(tree, name))
+            assert scan_module_scope(tree, closure, check_imports=False) == [], (module, name)
+            checked += 1
+    assert checked == 1
 
 
 # ---------------------------------------------------------------------------------------------

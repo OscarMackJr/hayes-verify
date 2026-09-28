@@ -77,6 +77,12 @@ _BEYOND_THE_MERGE_BASE: Final[str] = "3" * 40
 
 _SYNTHETIC_IDENTITY: Final[str] = "Synthetic Reflog <synthetic@example.invalid>"
 
+# R2-CR-01 (28-REVIEW-2.md): the two roots `_protected_root_refusal` refuses whatever `tmp_path` a
+# caller hands a throwaway helper, and the one subtree of this repository a throwaway may live in
+# (pyproject's `--basetemp=.pytest-temp`, resolved against the repository root pytest runs from).
+_PROTECTED_EMS_ROOT: Final[Path] = REPO_ROOT.parent / "ems"
+_PYTEST_BASETEMP: Final[Path] = REPO_ROOT / ".pytest-temp"
+
 
 # ---------------------------------------------------------------------------------------------
 # Helpers
@@ -116,6 +122,40 @@ def _allowlisted_git_env() -> dict[str, str]:
     return env
 
 
+def _protected_root_refusal(repo: Path, git_args: tuple[str, ...] | None = None) -> None:
+    """R2-CR-01 (28-REVIEW-2.md): refuse a throwaway target by where it is, never by where the
+    caller's `tmp_path` is, so no routing of `tmp_path` can aim a throwaway helper at either root.
+
+    Refused: the EMS root or anything inside it; this repository's root or anything inside it
+    other than under its own pytest basetemp; and any ancestor of either root. With `git_args`,
+    a command other than `init` is also refused unless the target is itself a repository root
+    (carries `.git`), because git discovery walks up from a plain directory under the basetemp
+    into this repository's own `.git`. Pure: reads the file system, never writes it."""
+    resolved = Path(repo).resolve()
+    ems_root = _PROTECTED_EMS_ROOT.resolve()
+    repo_root = REPO_ROOT.resolve()
+    assert not resolved.is_relative_to(ems_root), (
+        f"refusing a throwaway git target inside the EMS root (R2-CR-01): {resolved}"
+    )
+    assert not (
+        resolved.is_relative_to(repo_root)
+        and not resolved.is_relative_to(_PYTEST_BASETEMP.resolve())
+    ), f"refusing a throwaway git target inside this repository (R2-CR-01): {resolved}"
+    assert not (ems_root.is_relative_to(resolved) or repo_root.is_relative_to(resolved)), (
+        f"refusing a throwaway git target that contains a protected root (R2-CR-01): {resolved}"
+    )
+    if git_args is None:
+        return
+    remaining = list(git_args)
+    while len(remaining) >= 2 and remaining[0] == "-c":
+        remaining = remaining[2:]
+    is_init = bool(remaining) and remaining[0] == "init"
+    assert is_init or (resolved / ".git").exists(), (
+        f"refusing git {tuple(git_args[:2])!r} at a target that is not a repository root "
+        f"(R2-CR-01): {resolved}"
+    )
+
+
 def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> str:
     """Run one git command against a throwaway repository under `tmp_path`.
 
@@ -129,6 +169,9 @@ def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> s
     The third assertion exists because the first two provably cannot cover it: `GIT_DIR` outranks
     `-C`, so an ambient `GIT_DIR` redirects the command at the repository it names no matter what
     `resolved` says. Phase 24's deferred item 3 records that happening to this repository's refs.
+
+    A fourth refusal, `_protected_root_refusal`, then refuses the target by where it is, whatever
+    `tmp_path` the caller handed in (28-REVIEW-2.md R2-CR-01).
     """
     resolved = Path(repo).resolve()
     assert resolved != REPO_ROOT.resolve(), (
@@ -143,6 +186,7 @@ def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> s
         f"refusing to run git {args[:2]!r} with a redirecting variable in its environment: "
         f"{sorted(redirecting)}"
     )
+    _protected_root_refusal(resolved, args)
     completed = subprocess.run(
         ["git", "-C", str(resolved), *args],
         capture_output=True,

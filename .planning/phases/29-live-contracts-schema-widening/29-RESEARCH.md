@@ -728,7 +728,7 @@ compliance, security, or retention judgment call requiring user confirmation. Ev
 (ruled values, existing pin patterns, library versions) above is `[VERIFIED]` or `[CITED]`, not
 `[ASSUMED]`.
 
-## Open Questions
+## Open Questions (RESOLVED: the plans take both recommendations -- the marker inline in the package schema, the new consts and reference objects inline in the target schema; 29-01/29-02)
 
 1. **Exact demo1b schema/module file names**
    - What we know: D29-01/CONTEXT.md's "Claude's Discretion" leaves this open; `schemas/demo1b_live_source.schema.json`

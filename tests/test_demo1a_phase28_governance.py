@@ -1116,6 +1116,68 @@ def escape_route_problems(
     return problems
 
 
+def reference_write_sites(tree: ast.AST) -> list[str]:
+    """R2-WR-01 (28-REVIEW-2.md): the write shapes the call-only sweeps miss, as
+    `"<line>: <shape>"`.
+
+    - An attribute named in the forbidden call sets (or `replace`), or a bare name in
+      `FORBIDDEN_CALL_NAMES`/`EXTRA_FORBIDDEN_CALL_NAMES`/`SHELL_EXECUTOR_NAMES`, referenced other
+      than as the callee of a call: a bound-method alias (`w = p.write_text`) or a callable handed
+      on (`map(Path.write_text, ...)`, `opener = open`).
+    - `replace` called with fewer than two positional arguments, a `*` splat or any keyword:
+      `str.replace` always takes two or three plain positional arguments.
+    - Any attribute of a `type(...)` call (`type(p).replace(p, x)`), and any attribute of a
+      `PATH_CLASS_NAMES` class (`Path.replace`, `Path.cwd`).
+    """
+    parents: dict[ast.AST, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            parents[child] = parent
+    attribute_names = (
+        FORBIDDEN_CALL_NAMES
+        | EXTRA_FORBIDDEN_CALL_NAMES
+        | SUBPROCESS_RUN_NAMES
+        | SHELL_EXECUTOR_NAMES
+        | {"replace"}
+    )
+    bare_names = FORBIDDEN_CALL_NAMES | EXTRA_FORBIDDEN_CALL_NAMES | SHELL_EXECUTOR_NAMES
+    sites: list[str] = []
+    for node in ast.walk(tree):
+        parent = parents.get(node)
+        is_callee = isinstance(parent, ast.Call) and parent.func is node
+        if isinstance(node, ast.Attribute):
+            if node.attr in attribute_names and not is_callee:
+                sites.append(f"{node.lineno}: reference to {node.attr}")
+            value = node.value
+            if (
+                isinstance(value, ast.Call)
+                and isinstance(value.func, ast.Name)
+                and value.func.id == "type"
+            ):
+                sites.append(f"{node.lineno}: attribute of type()")
+            if isinstance(value, ast.Name) and value.id in PATH_CLASS_NAMES:
+                sites.append(f"{node.lineno}: attribute of {value.id}")
+        elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in bare_names
+            and not is_callee
+        ):
+            sites.append(f"{node.lineno}: reference to {node.id}")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "replace"
+            and (
+                len(node.args) < 2
+                or node.keywords
+                or any(isinstance(arg, ast.Starred) for arg in node.args)
+            )
+        ):
+            sites.append(f"{node.lineno}: replace with other than plain positional arguments")
+    return sites
+
+
 def _same_module_closure(module_tree: ast.Module, start: ast.FunctionDef) -> list[ast.AST]:
     """`start` and every top-level `def` of `module_tree` it names, transitively."""
     local_defs = {node.name: node for node in module_tree.body if isinstance(node, ast.FunctionDef)}
@@ -1143,6 +1205,7 @@ def scan_module_scope(module_tree: ast.Module, scope: list[ast.AST], *, check_im
     for node in scope:
         sites.extend(write_capable_sites(node))
         sites.extend(indirect_write_sites(node))
+        sites.extend(reference_write_sites(node))
     sites.extend(imported_surface_problems(module_tree, scope, check_imports=check_imports))
     sites.extend(tmp_path_routing_problems(module_tree, scope))
     sites.extend(escape_route_problems(module_tree, scope, check_imports=check_imports))
@@ -1311,6 +1374,9 @@ def edited_write_helper_problems(
     found = tuple(_shapes(function))
     if found != shapes:
         problems.append(f"{name}: write shapes {found} are not the pinned {shapes}")
+    references = reference_write_sites(function)
+    if references:
+        problems.append(f"{name}: write references {references}")
     refusal_lines = [
         statement.lineno
         for statement in function.body
@@ -1862,6 +1928,44 @@ def test_no_write_scan_fires_on_each_escape_route(name: str, source: str) -> Non
     tree = ast.parse(source)
     assert escape_route_problems(tree, [tree], check_imports=True), name
     assert scan_source(source), name
+
+
+# R2-WR-01 (28-REVIEW-2.md) negative controls: the review's plain-Python writes, which the round 1
+# sweep returned `[]` for, plus a bare-name alias of `open`.
+_FORBIDDEN_REFERENCE_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    ("bound_method_alias", 'w = (EMS_ROOT / "x").write_text\nw("y")'),
+    (
+        "map_over_path_write_text",
+        'from pathlib import Path\nlist(map(Path.write_text, [EMS_ROOT / "x"], ["y"]))',
+    ),
+    ("replace_with_a_splat", 'p.replace(EMS_ROOT / "y", *())'),
+    ("replace_through_type", 'type(p).replace(p, EMS_ROOT / "y")'),
+    ("aliased_path_replace", 'from pathlib import Path as P\nP.replace(p, EMS_ROOT / "y")'),
+    ("zipfile_writer", 'import zipfile\nzipfile.ZipFile(EMS_ROOT / "x.zip", "w")'),
+    ("sqlite3_connect", 'import sqlite3\nsqlite3.connect(str(EMS_ROOT / "x.db"))'),
+    ("logging_file_handler", 'import logging\nlogging.FileHandler(EMS_ROOT / "x.log")'),
+    ("open_alias", 'opener = open\nopener(EMS_ROOT / "x", "w")'),
+    ("path_class_attribute", "from pathlib import Path\nPath.cwd()"),
+)
+
+# R2-WR-01 positive controls: `str.replace` in each form the scanned files use stays clean.
+_CLEAN_REFERENCE_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    ("str_replace_with_a_count", 'text.replace("a", "b", 1)'),
+    ("chained_str_replace", 'text.replace("a", "b").replace("c", "d")'),
+    ("str_call_replace", 'str(x).replace("a", "b")'),
+    ("type_identity", "type(x) is int"),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_REFERENCE_SOURCES)
+def test_no_write_scan_fires_on_each_plain_python_write_route(name: str, source: str) -> None:
+    assert scan_source(source), name
+
+
+@pytest.mark.parametrize(("name", "source"), _CLEAN_REFERENCE_SOURCES)
+def test_no_write_scan_passes_each_plain_string_replace(name: str, source: str) -> None:
+    assert reference_write_sites(ast.parse(source)) == [], name
+    assert scan_source(source) == [], name
 
 
 def test_no_write_the_scanned_files_import_only_allowlisted_modules() -> None:

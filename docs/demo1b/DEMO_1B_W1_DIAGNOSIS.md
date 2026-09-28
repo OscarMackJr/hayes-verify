@@ -143,7 +143,11 @@ and
 ## Nothing writes to the EMS repository
 
 No declared Phase 28 test file, and no declared function in an older file (scanned together with
-every same-module helper it names), spells a write-capable call or import, uses a `hayes_verify`
+every same-module helper it names), spells a call, import or bound reference that one of the
+sweeps' pinned write shapes names (a bound-method alias such as `w = p.write_text`, or
+`map(Path.write_text, ...)`, is a reference and is caught:
+`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_plain_python_write_route`;
+a write shape no sweep names is not), uses a `hayes_verify`
 or test-helper name outside a pinned allowlist, or hands a sanctioned throwaway-git helper
 anything but the test's own `tmp_path` and a repository not derived from this repository's root or
 the EMS root. Every other module a fully scanned file imports is on a pinned allowlist, under its

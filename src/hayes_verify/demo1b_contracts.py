@@ -32,9 +32,15 @@ from hayes_verify import demo1a_contracts
 SCHEMA_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "schemas"
 
 LIVE_TARGET_CONTRACT_SCHEMA_NAME: Final[str] = "demo1b_live_target_contract.schema.json"
+LIVE_ASSESSMENT_PACKAGE_SCHEMA_NAME: Final[str] = "demo1b_live_assessment_package.schema.json"
 
 # One member per line, trailing comma -- 29-02 appends one further line to this tuple.
+# 29-02: inserted before, not after, the existing member -- alphabetically,
+# "demo1b_live_assessment_package..." sorts before "demo1b_live_target_contract...", which is
+# what `test_the_demo1b_schema_names_are_exactly_the_demo1b_files_on_disk`'s (29-01) own
+# sorted-on-disk-name equality requires.
 CONTRACT_SCHEMA_NAMES: Final[tuple[str, ...]] = (
+    LIVE_ASSESSMENT_PACKAGE_SCHEMA_NAME,
     LIVE_TARGET_CONTRACT_SCHEMA_NAME,
 )
 
@@ -130,3 +136,11 @@ def live_target_contract_errors(
     """Validation messages for `document` against the live target-contract schema
     (LCONTRACT-02)."""
     return schema_errors(LIVE_TARGET_CONTRACT_SCHEMA_NAME, document, schemas=schemas)
+
+
+def live_assessment_package_errors(
+    document: dict, *, schemas: Mapping[str, dict] | None = None
+) -> list[str]:
+    """Validation messages for `document` against the live assessment-package schema
+    (LCONTRACT-01)."""
+    return schema_errors(LIVE_ASSESSMENT_PACKAGE_SCHEMA_NAME, document, schemas=schemas)

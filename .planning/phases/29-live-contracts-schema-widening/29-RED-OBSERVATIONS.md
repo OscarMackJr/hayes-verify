@@ -251,3 +251,95 @@ untouched except for the one disclosed, developer-ruled DI-29-01-01 exception; t
 pin (now 36, with `demo1b_contracts.py` named) holds; the full `tests/test_demo0_*.py` set (31
 files) reports `1119 passed` with zero failures or errors, measured fresh in this session (no
 prior-phase baseline figure is cited or compared against here).
+
+## 29-02 Task 1 -- the live package cross-marker and closure controls were RED against a weakened schema
+
+**Context.** `tests/fixtures/demo1b/contracts/live_assessment_package.valid.json` and
+`tests/test_demo1b_live_assessment_package_schema.py` (all 20 functions, 33 collected) were
+written in full. `schemas/demo1b_live_assessment_package.schema.json` was then written
+**weakened on disk** (never committed in this state): the `<interfaces>` schema with the
+`$defs.evidence_record.properties.source.pattern` key omitted, and `properties.package_kind`
+written as `{}` (its `const` dropped). Every other value -- root and every other object node --
+kept the full, intended shape.
+
+**RED command (2026-09-28), run against the weakened schema:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1b_live_assessment_package_schema.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+15 failed, 18 passed in 0.89s
+```
+
+**One failing assertion, verbatim.** A live package whose `package_kind` was mutated to
+`DEMO1B_ASSESSMENT_PACKAGE` (a near-miss of the real closed const) validated cleanly once the
+`const` key was dropped from the weakened schema's `package_kind` node:
+
+```
+    @pytest.mark.parametrize(
+        "value",
+        ["DEMO1A_ASSESSMENT_PACKAGE", "DEMO1B_ASSESSMENT_PACKAGE", "demo1b_live_assessment_package"],
+    )
+    def test_the_live_package_kind_is_closed(value: str) -> None:
+        document = _valid()
+        document["package_kind"] = value
+        errors = c.live_assessment_package_errors(document)
+>       assert errors, value
+E       AssertionError: DEMO1B_ASSESSMENT_PACKAGE
+E       assert []
+
+tests\test_demo1b_live_assessment_package_schema.py:521: AssertionError
+```
+
+The full failing set matched the plan's own pre-registration and then some: all three cases of
+`test_the_live_package_kind_is_closed` (T-29-18); both cases of
+`test_cross_marker_a_fixture_marked_record_in_a_live_package_is_refused` (T-29-14); at least the
+five pre-registered cases of `test_a_live_source_marker_keeps_the_fixture_marker_rules`
+(`live_github_api:`, ` spaced`, `LIVE_GITHUB_API:x`, `live_github_api`, the URL -- T-29-17);
+`test_the_live_and_fixture_package_schemas_differ_at_exactly_the_declared_paths` and
+`test_the_declared_path_values_are_the_pinned_live_values` (T-29-16, since the weakened
+`package_kind` and dropped `pattern` are themselves undeclared-relative-to-declared deviations);
+and `test_a_fixture_package_and_a_live_package_do_not_cross_validate` (T-29-18). Two further tests
+went RED as a direct, expected consequence of the same weakening, by erroring rather than failing
+an assertion, because each one's own load-bearing leg tries to delete a key the weakening had
+already removed: `test_cross_marker_refusal_is_load_bearing_in_both_directions[live]` (`KeyError:
+'pattern'`) and `test_the_live_package_kind_const_is_load_bearing` (`KeyError: 'const'`) -- both
+are the load-bearing legs for T-29-14/T-29-18, and their RED-by-error is the same proof by a
+different failure shape: the constraint they remove was already absent, so there is nothing left
+for the load-bearing leg itself to remove.
+
+**GREEN.** After the schema was rewritten to the full shape (`pattern` restored to
+`^live_github_api:[^ \t\r\n]+$`, `package_kind` restored to `{"const":
+"DEMO1B_LIVE_ASSESSMENT_PACKAGE"}`), the same command plus the two 29-01 demo1b files reported:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py \
+    tests/test_demo1b_contracts.py
+```
+
+```
+100 passed in 2.11s
+```
+
+`-k cross_marker` selected 6 (`6 passed, 27 deselected`); `-k cross_marker_against_demo1a`
+selected 2 (`2 passed, 31 deselected`); `-k declared_paths` selected 2 (`2 passed, 31
+deselected`) -- all three match the plan's own pre-registration exactly.
+
+**One further Rule-1 fix, disclosed here because it changed this GREEN run's own shape.** The
+first GREEN attempt, with `CONTRACT_SCHEMA_NAMES`'s new member appended *after* the existing
+`LIVE_TARGET_CONTRACT_SCHEMA_NAME` line (the plan's own literal wording), read `1 failed, 99
+passed`: 29-01's own
+`tests/test_demo1b_contracts.py::test_the_demo1b_schema_names_are_exactly_the_demo1b_files_on_disk`
+asserts `c.CONTRACT_SCHEMA_NAMES == tuple(sorted(...))` -- exact order, not just set equality --
+and alphabetically `demo1b_live_assessment_package...` sorts before
+`demo1b_live_target_contract...`. The new member was moved to *before* the existing line instead
+(still purely additive -- the pre-existing line's text is untouched, so nothing is deleted): `git
+diff --numstat -- src/hayes_verify/demo1b_contracts.py` reads `14	0` (14 insertions, 0 deletions).
+The re-run above (`100 passed`) is with this fix applied; see `29-02-SUMMARY.md` § Deviations for
+the full account.
+

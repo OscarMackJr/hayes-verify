@@ -53,10 +53,14 @@ key-decisions:
     tests/test_demo1a_profile_boundaries.py's own convention"
   - "Tasks 1 and 2 ended up as two separate commits instead of the plan's specified single
     combined commit -- see Deviations"
+  - "Task 3's SEC-23-01 outside-glob module-count blocker was resolved by developer ruling
+    (DI-29-01-01, 'Bump to 36, pin the name (Recommended)'), applied by the orchestrator in
+    c3a816a0a3 and logged in deferred-items.md at 6ce0ef2509 -- not an executor auto-fix"
 
 requirements-completed: []
 
-duration: 62min
+duration: 62min (Tasks 1-2) + Task 3 resumption (profile-boundaries re-run through the full
+  DEMO-0 regression, dominated by a ~85 min tests/test_demo0_*.py run)
 completed: 2026-09-28
 ---
 
@@ -64,18 +68,24 @@ completed: 2026-09-28
 
 **The demo1b loader module and the live target contract admitting exactly the ruled GitHub tuple
 (three repository consts, the 40-hex SHA, owner-approval/run-authorization references pinned to
-the Phase 27 gate record), 67 tests green; Task 3's regression sampling found a real,
+the Phase 27 gate record), 67 tests green. Task 3's wave 1 regression sampling found a real,
 by-design SEC-23-01 tripwire (`test_the_module_scope_figures_are_the_measured_set`) firing on the
-new non-`demo1a_`-prefixed module, and stopped there per this plan's own stop-on-forced-assertion-
-change rule (D29-12) rather than editing that assertion.**
+new non-`demo1a_`-prefixed module; stopped per D29-12, escalated, and completed after the
+developer's ruling (DI-29-01-01) bumped the pin from 35 to 36 with the new module named -- the
+full wave 1 regression set (including all 31 `tests/test_demo0_*.py` files, 1119 passed) is now
+green.**
 
 ## Performance
 
-- **Duration:** ~62 min (commit 9deeb26684 at 09:31:48 to the last measurement in this session)
-- **Started:** 2026-09-28T~08:44Z (session start, after f7e4bcfff7)
-- **Completed:** Tasks 1-2 complete; Task 3 stopped at a blocker (not complete)
-- **Tasks:** 2 of 3 complete
-- **Files modified:** 6 created, 0 modified (Task 3 touched nothing on disk)
+- **Duration:** ~62 min for Tasks 1-2 (commit `9deeb26684` at 09:31:48 to `47b11a369f`); Task 3
+  spanned a blocker/ruling round-trip with the orchestrator plus a resumption dominated by the
+  `tests/test_demo0_*.py` set's own `5096.94s` (1:24:56) run
+- **Started:** 2026-09-28T~08:44Z (session start, after `f7e4bcfff7`)
+- **Completed:** All 3 tasks complete
+- **Tasks:** 3 of 3 complete
+- **Files modified:** 6 created (Tasks 1-2); Task 3 modified only the ledger and this summary (the
+  DI-29-01-01 fix itself, `tests/test_demo1a_profile_boundaries.py`, was committed by the
+  orchestrator, not this executor)
 
 ## Accomplishments
 
@@ -97,10 +107,12 @@ change rule (D29-12) rather than editing that assertion.**
 1. **Task 1: The demo1b loader module and its loader tests** - `9deeb26684` (test)
 2. **Task 2: The live target contract, its fixture and its negative controls** - `47b11a369f`
    (feat)
-3. **Task 3: Wave 1 regression sampling** - NOT COMMITTED. Stopped at a blocker; see Issues
-   Encountered.
+3. **Task 3: Wave 1 regression sampling** - `4fa2c44caa` (docs), resumed after the orchestrator's
+   own DI-29-01-01 fix commit `c3a816a0a3` (test) and ruling-record commit `6ce0ef2509` (docs) --
+   neither authored by this executor
 
-**Plan metadata:** this commit (docs: create 29-01-SUMMARY.md)
+**Plan metadata:** `c587eb42df` (docs: create 29-01-SUMMARY.md, Tasks 1-2), this commit (docs:
+Task 3 result)
 
 ## Files Created/Modified
 
@@ -113,7 +125,12 @@ change rule (D29-12) rather than editing that assertion.**
   document
 - `tests/test_demo1b_live_target_contract_schema.py` - 24 test functions, 59 collected
 - `.planning/phases/29-live-contracts-schema-widening/29-RED-OBSERVATIONS.md` - RED-first ledger,
-  Task 1 and Task 2 sections (Task 3's finding is documented in this SUMMARY only -- see below)
+  Task 1, Task 2 and Task 3 sections
+- `.planning/phases/29-live-contracts-schema-widening/deferred-items.md` - DI-29-01-01 (written
+  and committed by the orchestrator, not this executor; cited here for completeness)
+- `tests/test_demo1a_profile_boundaries.py` - modified by the orchestrator (`c3a816a0a3`), not
+  this executor, to apply the developer's DI-29-01-01 ruling; listed here because Task 3's own
+  regression sampling depends on it
 
 ## Decisions Made
 
@@ -161,9 +178,9 @@ per the plan's own wording).
 
 ## Issues Encountered
 
-**Task 3 stopped at a blocker: a real, by-design governance tripwire fired on the new module.**
+**Task 3 hit a blocker, escalated, and was resolved by developer ruling (DI-29-01-01).**
 
-Task 3's Wave 1 regression sampling ran, in this order: `tests/test_demo1a_phase_governance.py`
+Task 3's Wave 1 regression sampling first ran, in this order: `tests/test_demo1a_phase_governance.py`
 (8 passed), `tests/test_demo1a_target_contract_schema.py` (33 passed),
 `tests/test_demo1a_certification.py` (17 passed, backgrounded per H6), then
 `tests/test_demo1a_profile_boundaries.py` (backgrounded per H6):
@@ -184,16 +201,16 @@ this pin was written -- and the tripwire fired exactly as its own docstring says
 This plan's own Task 3 `<action>` states: "If any run shows a failure, stop and report it (D29-12):
 do not edit any `demo1a` or `demo0` file, and do not change an existing assertion." Editing
 `tests/test_demo1a_profile_boundaries.py`'s `35` to `36` is precisely the forced change to an
-existing assertion that instruction forbids without a ruling, so I stopped there: I did not run
-the remaining `tests/test_demo0_*.py` set, did not append a Task 3 ledger section (since the
-sampling did not complete), and did not commit anything for Task 3.
+existing assertion that instruction forbids without a ruling, so this executor stopped there in an
+earlier session (not running the demo0 set, not appending a Task 3 ledger section, not committing
+anything for Task 3) and reported the finding to the orchestrator.
 
 **Reassuring context, independently confirmed in the same run:** the *widened* SEC-23-01 sweep
 this same test file also runs --
 `test_no_module_at_all_consumes_a_profile_except_through_the_phase_23_gate`, which walks every
 `src/hayes_verify/*.py` module including `demo1b_contracts.py` -- **passed** (it is in the
 `22 passed`, not the failure). `demo1b_contracts.py` does not bypass the Phase 23 profile-
-consumption gate; only the raw outside-glob *count* pin needs a decision.
+consumption gate; only the raw outside-glob *count* pin needed a decision.
 
 **This gap was not caught by 29-RESEARCH.md's own pin inventory.** § "Architecture Patterns --
 Objective 3: Every Existing Pin A New File Could Trip" enumerates every `demo1a_`-anchored
@@ -202,15 +219,46 @@ is correct for every pattern it names, but it did not include
 `test_the_module_scope_figures_are_the_measured_set`'s generic "all non-`demo1a_` modules" count,
 which is a different, broader kind of pin than the `demo1a_`-anchored ones the research audited.
 
-**Recommended next step (for the orchestrator/developer, not decided here):** either (a) obtain a
-ruling to bump the pinned `35` to `36` in `tests/test_demo1a_profile_boundaries.py` with a
-one-line note explaining the new outside-glob module and why it's exempt from the SEC-23-01
-consumer-gate concern (it already passes the widened sweep), or (b) some other resolution the
-developer prefers. This is exactly the class of decision CLAUDE.md's threat-model rule and this
-plan's own D29-12 reserve for a human ruling, not an executor auto-fix.
+**Resolution.** The orchestrator asked the developer through its own `AskUserQuestion`; the
+verbatim selection was "Bump to 36, pin the name (Recommended)". The orchestrator applied the fix
+itself (`c3a816a0a3`, `tests/test_demo1a_profile_boundaries.py` +9/-2: `len(outside) == 36`,
+`"demo1b_contracts.py" in outside`, `len(outside - {"demo1b_contracts.py"}) == 35`, plus a
+docstring note citing the ruling) and logged the ruling in
+`.planning/phases/29-live-contracts-schema-widening/deferred-items.md` as **DI-29-01-01**
+(committed at `6ce0ef2509`). This executor did not author or apply that fix -- only reported the
+original finding and, in this resumption, verified the result and completed the remaining
+sampling.
 
-**Total deviations:** 1 process deviation (commit split, cosmetic), 0 auto-fixed issues.
-**Blocker:** 1 (Task 3, a forced existing-assertion change requiring a ruling).
+**Resumed sampling (this session), all green:**
+- `tests/test_demo1a_profile_boundaries.py` re-run: `23 passed in 5.80s`
+- `tests/test_demo1a_certification.py`: `17 passed in 11.46s`
+- `tests/test_demo1a_phase_governance.py`: `8 passed in 2.01s`
+- `tests/test_demo1a_target_contract_schema.py`: `33 passed in 0.59s`
+- All 31 `tests/test_demo0_*.py` files, one invocation: `1119 passed in 5096.94s (1:24:56)`
+- H9 command 1 (`git diff --quiet 7971cd70aa... -- ... 'tests/test_demo1a_*'`): `EXIT=1` -- this
+  is the disclosed DI-29-01-01 exception alone (`git diff --stat` confirms exactly one file,
+  `tests/test_demo1a_profile_boundaries.py`, matching `c3a816a0a3`'s own diff exactly); re-run
+  with `tests/test_demo1a_*` excluded from the pathspec prints `EXIT=0`, confirming
+  `schemas/demo1a_*`, `src/hayes_verify/demo1a_contracts.py`, `tests/fixtures/demo1a/` and
+  `docs/demo1a/` remain byte-identical
+- H9 command 2 (untracked-files check): `0`
+
+**A second, unrelated, pre-existing discrepancy was also found and disclosed, not fixed.** Task
+3's own `<verify>` line
+(`./.venv/Scripts/python.exe -m pytest ... tests/test_demo1a_phase_governance.py -k "reached_by_the_scanner"`)
+predicted `1 passed`; the measured result is `2 passed, 6 deselected in 0.09s` -- the `-k`
+substring in fact matches two test names
+(`test_every_phase_twenty_plan_is_reached_by_the_scanner` and
+`test_every_shipped_demo1a_module_is_reached_by_the_scanner`), both passing.
+`tests/test_demo1a_phase_governance.py` is untouched by any commit in this phase (confirmed by
+the H9 diff above), so this is a pre-existing imprecision in `29-01-PLAN.md`'s own `<verify>`
+text, not a regression. Per the standing pre-registration hazard, this is reported verbatim
+rather than silently reconciled; neither the test nor the plan was edited.
+
+**Total deviations:** 1 process deviation (commit split, cosmetic, Tasks 1-2), 1 blocker
+(Task 3's SEC-23-01 tripwire, resolved by developer ruling DI-29-01-01, applied by the
+orchestrator), 1 disclosed pre-registration imprecision (Task 3's own `<verify>` line, not a
+regression, not fixed). 0 auto-fixed issues by this executor.
 
 ## User Setup Required
 
@@ -222,12 +270,17 @@ None - no external service configuration required.
   are ready for 29-02 (the live assessment package schema) to build on, per D29-02's discretion
   that the demo1b package schema's `target_binding.target_contract` `$ref` should name this
   file's filename.
-- **Blocker before Wave 1 can be declared clean:** Task 3's regression sampling is incomplete.
-  The `35`/`36` outside-glob module-count ruling above should be resolved (or the plan revised)
-  before 29-02 adds a further non-`demo1a_` module and compounds the same tripwire, and before
-  any orchestrator step that assumes Wave 1's regression sampling is green.
-- `tests/test_demo0_*.py` (31 files) was never run in this session; it should run as part of
-  resolving the Task 3 blocker, not skipped.
+- Wave 1's regression sampling is now complete and green: DEMO-1A certification, phase
+  governance, profile boundaries (post-ruling), the demo1a target-contract schema, and the full
+  31-file DEMO-0 set all pass with zero failures.
+- **Carried forward for 29-02 and later plans (orchestrator note, per DI-29-01-01's own text, not
+  a new ruling):** every further non-`demo1a_`-prefixed module added under `src/hayes_verify`
+  will trip `test_the_module_scope_figures_are_the_measured_set`'s outside-glob count again --
+  each addition needs its own ruling, one at a time, as the test is designed to require.
+  29-02/29-03/29-04's plans should pre-register this if they add another such module.
+- The disclosed `29-01-PLAN.md` Task 3 `<verify>` imprecision (`1 passed` predicted, `2 passed`
+  measured, both green) is cosmetic and does not block 29-02; it is not fixed here per the
+  standing "do not edit the plan" pre-registration hazard.
 
 ## Self-Check: PASSED
 
@@ -237,9 +290,13 @@ None - no external service configuration required.
 - FOUND: tests/fixtures/demo1b/contracts/live_target_contract.valid.json
 - FOUND: tests/test_demo1b_live_target_contract_schema.py
 - FOUND: .planning/phases/29-live-contracts-schema-widening/29-RED-OBSERVATIONS.md
+- FOUND: .planning/phases/29-live-contracts-schema-widening/deferred-items.md
 - FOUND: commit 9deeb26684
 - FOUND: commit 47b11a369f
+- FOUND: commit c3a816a0a3 (orchestrator)
+- FOUND: commit 6ce0ef2509 (orchestrator)
+- FOUND: commit 4fa2c44caa (this executor, Task 3 ledger)
 
 ---
 *Phase: 29-live-contracts-schema-widening*
-*Completed: 2026-09-28 (Tasks 1-2 of 3; Task 3 blocked)*
+*Completed: 2026-09-28 (all 3 tasks complete)*

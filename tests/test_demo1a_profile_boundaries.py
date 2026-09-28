@@ -1041,12 +1041,19 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     `demo1a_`-prefixed modules, so 35 stays a tripwire for a later non-`demo1a_` module rather than
     a figure this phase's own work invalidates); and the glob and outside-glob sets partition the
     whole source-module set. Measured at plan-writing time: 46 modules excluding `__init__.py`, 11
-    in the glob, 35 outside."""
+    in the glob, 35 outside.
+
+    Phase 29 (developer ruling 2026-09-28, "Bump to 36, pin the name (Recommended)"): the tripwire
+    fired on `demo1b_contracts.py`, the first non-`demo1a_` module since Phase 23. The count is
+    now 36, and that module is pinned as the only addition since Phase 23, so the next non-`demo1a_`
+    module trips it again."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
     assert globbed <= all_source
-    assert len(outside) == 35
+    assert len(outside) == 36
+    assert "demo1b_contracts.py" in outside
+    assert len(outside - {"demo1b_contracts.py"}) == 35
     assert globbed.isdisjoint(outside)
     assert globbed | outside == all_source
 

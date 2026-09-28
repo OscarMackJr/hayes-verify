@@ -31,6 +31,9 @@ from hayes_verify import demo1a_contracts
 
 SCHEMA_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "schemas"
 
+# WR-03 (29-REVIEW.md): every demo1b schema's `$id` is this prefix followed by its own file name.
+SCHEMA_ID_PREFIX: Final[str] = "https://hayes-verify.local/schemas/"
+
 LIVE_TARGET_CONTRACT_SCHEMA_NAME: Final[str] = "demo1b_live_target_contract.schema.json"
 LIVE_ASSESSMENT_PACKAGE_SCHEMA_NAME: Final[str] = "demo1b_live_assessment_package.schema.json"
 
@@ -98,13 +101,22 @@ def load_contract_schemas() -> dict[str, dict]:
     plus every `CONTRACT_SCHEMA_NAMES` entry, read fresh from disk on every call.
 
     Raises `ValueError` if a `demo1b_` name collides with a demo1a name -- structurally
-    impossible today since every demo1a name starts `demo1a_`, but asserted rather than assumed.
+    impossible today since every demo1a name starts `demo1a_`, but asserted rather than assumed
+    -- or if a `demo1b_` schema's `$id` is not `SCHEMA_ID_PREFIX` followed by its own file name
+    (WR-03, 29-REVIEW.md).
     """
     schemas = dict(demo1a_contracts.load_contract_schemas())
     for name in CONTRACT_SCHEMA_NAMES:
         if name in schemas:
             raise ValueError(f"schema name collides with the demo1a namespace: {name!r}")
-        schemas[name] = load_schema(name)
+        schema = load_schema(name)
+        expected_id = SCHEMA_ID_PREFIX + name
+        if schema.get("$id") != expected_id:
+            raise ValueError(
+                f"schema $id is not pinned to its file name: {name!r} carries "
+                f"{schema.get('$id')!r}, expected {expected_id!r}"
+            )
+        schemas[name] = schema
     return schemas
 
 
@@ -114,15 +126,23 @@ def build_registry(schemas: Mapping[str, dict] | None = None) -> Registry:
     `schemas` defaults to `load_contract_schemas()`. Passing an explicit mapping is the seam
     every load-bearing negative-control leg uses to validate against a deliberately weakened
     in-memory copy of a schema, without touching the committed file on disk. Raises `ValueError`
-    for any schema carrying no `$id`.
+    for any schema carrying no `$id`, and for any `$id` carried by more than one schema (WR-03,
+    29-REVIEW.md): a repeated `$id` would let one resource silently shadow another, so a `$ref`
+    could resolve to the wrong schema.
     """
     if schemas is None:
         schemas = load_contract_schemas()
     resources = []
-    for schema in schemas.values():
+    seen_ids: dict[str, str] = {}
+    for name, schema in schemas.items():
         schema_id = schema.get("$id")
         if not schema_id:
             raise ValueError(f"schema has no $id: {schema!r}")
+        if schema_id in seen_ids:
+            raise ValueError(
+                f"schema $id {schema_id!r} is carried by both {seen_ids[schema_id]!r} and {name!r}"
+            )
+        seen_ids[schema_id] = name
         resources.append((schema_id, Resource.from_contents(schema)))
     return Registry().with_resources(resources)
 

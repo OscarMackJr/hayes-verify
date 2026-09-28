@@ -146,3 +146,28 @@ during that commit and emptied the remote-tracking reflogs. The pinned fetch ent
 **Not fixed.** The test's docstring says the response to a red is a dated supersession record,
 never an edit to `PINNED_ORIGIN_MAIN_NEWEST_REFLOG`. A reflog entry cannot be recreated without
 fabricating it. What to do is the developer's decision.
+
+## D28-06 review loop closure (developer ruling, 2026-09-27)
+
+**Context.** Three review rounds on the D28-06 no-write checks produced 1, 2 and 3 Criticals. Each
+round's Criticals were bypasses available only to test code written on purpose to evade the checks
+(`28-REVIEW.md`, `28-REVIEW-2.md`, `28-REVIEW-3.md`).
+
+**Developer ruling (verbatim selection, via the orchestrator's own AskUserQuestion in the main
+session on 2026-09-27):** "Fix 3, then close". The option as offered read: one last bounded round
+fixing R3-CR-01/02/03, R3-WR-01 and R3-WR-02; narrow the diagnosis record's claim to "accidental
+writes"; record deliberately adversarial test code as an `accept` threat row with rationale; then
+one verification-only review, with no open-ended hunting.
+
+**Applied:** fix round 3, commits `64506cfac5`, `1a6fcfcb58`, `545b3c389d`, `aa6a24e937` and
+`8c41119298`, reported in `28-REVIEW-FIX-3.md`.
+
+**Accepted residual (for the Phase 28 threat register and `28-SECURITY.md`):**
+
+| Threat ID | Category | Component | Disposition | Rationale |
+|-----------|----------|-----------|-------------|-----------|
+| T-28-48 | Tampering | Phase 28 test code written deliberately to evade the D28-06 no-write checks and write into `../ems` or this repository | accept | The checks guard against accidental writes by Phase 28 tests: the runtime refusals in `_throwaway_git` / `_init_throwaway` (`_protected_root_refusal`, `_git_argument_refusal`, recomputed `_protected_roots()`), and the static sweeps in `tests/test_demo1a_phase28_governance.py` over named call shapes, imports, fixtures and patch targets. A static check of arbitrary Python cannot be made complete against adversarial source; three review rounds showed each closed class exposing the next. The developer ruled to accept this residual (ruling above). `docs/demo1b/DEMO_1B_W1_DIAGNOSIS.md` states the bounded claim. |
+
+**Held for the developer (not applied):** R3-WR-01's follow-on. The now-unused, subject-aware
+`is_phase_twenty_eight_commit` keeps its two pinned loose-rule tests. The proposed change is in
+`28-REVIEW-FIX-3.md` § Held.

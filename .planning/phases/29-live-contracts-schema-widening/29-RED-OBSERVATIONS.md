@@ -343,3 +343,109 @@ diff --numstat -- src/hayes_verify/demo1b_contracts.py` reads `14	0` (14 inserti
 The re-run above (`100 passed`) is with this fix applied; see `29-02-SUMMARY.md` § Deviations for
 the full account.
 
+## 29-02 Task 2 -- wave 2 regression sampling
+
+D29-01's proof after the second schema. One pytest process at a time (H5); the four small files
+ran in the foreground (each well under 60s, matching 29-01's own prior timings), and the full
+`tests/test_demo0_*.py` set was backgrounded (H6). Every command below (2026-09-28), final
+summary line read from the log or the terminal's own output, never a piped exit code:
+
+1. `tests/test_demo1a_certification.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py
+   ```
+   ```
+   17 passed in 4.90s
+   ```
+2. `tests/test_demo1a_phase_governance.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py
+   ```
+   ```
+   8 passed in 0.42s
+   ```
+3. `tests/test_demo1a_profile_boundaries.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py
+   ```
+   ```
+   23 passed in 2.98s
+   ```
+4. `tests/test_demo1a_assessment_package_schema.py`:
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_schema.py
+   ```
+   ```
+   67 passed in 0.90s
+   ```
+5. Every `tests/test_demo0_*.py` in one invocation (the shell glob expanded to 31 files),
+   backgrounded (H6). **This run was first started with a trailing shell `&` inside the
+   backgrounded Bash call -- exactly the mistake CLAUDE.md's own "never detach" note warns
+   against -- which detached the process from the harness's own tracking (PPID 1, invisible to
+   `ps -W | grep -ic "py[t]est"` because a `python -m pytest` process's own name is `python`, not
+   `pytest`, in this environment's process table).** The process itself was not lost: its stdout
+   redirection (`> ...w2_demo0_set.log 2>&1`) still held, so it was recovered by polling the log
+   file and the process table for the `.venv/Scripts/python` entry (`ps -W | grep -i "\.venv"`)
+   until the process exited, rather than starting a second, concurrent pytest process (which H5
+   forbids):
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_*.py
+   ```
+   ```
+   1119 passed in 2835.53s (0:47:15)
+   ```
+   `ps -W | grep -i "\.venv"` after this run: no match (exit 1), confirming the process had
+   exited and no stray `.venv/Scripts/python` process remained before Task 2 continued.
+
+**H9 commands, both run after all five files above completed:**
+
+```
+git diff --quiet 7971cd70aa7a641ac7b0e7441daac09de5371b7d -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a 'tests/test_demo1a_*'; echo EXIT=$?
+```
+```
+EXIT=1
+```
+This is the same DI-29-01-01 exception 29-01's own Task 3 section already disclosed, re-confirmed
+by scope: re-run with `tests/test_demo1a_*` excluded from the pathspec
+(`git diff --quiet 7971cd70aa7a641ac7b0e7441daac09de5371b7d -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`)
+prints `EXIT=0`, and `git diff --stat` against the same pathspec with `tests/test_demo1a_*`
+included shows exactly one file, `tests/test_demo1a_profile_boundaries.py | 11 +++++++++--` (`1
+file changed, 9 insertions(+), 2 deletions(-)`) -- unchanged since 29-01, nothing new in the
+demo1a namespace from this plan's own two Task 1 commits.
+
+```
+git status --porcelain --untracked-files=all -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a 'tests/test_demo1a_*' | wc -l
+```
+```
+0
+```
+
+**Schema counts:**
+```
+ls schemas/*.schema.json | wc -l
+```
+```
+31
+```
+```
+ls schemas/demo1a_*.schema.json | wc -l
+```
+```
+6
+```
+
+**Task 2's own `<verify>` command:**
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_schema.py -k "id_names_result_or_evidence or unmutated_package_fixture"
+```
+```
+2 passed, 65 deselected in 0.14s
+```
+
+**Result.** Zero failures, zero errors across every run in this section. DEMO-1A stays certified
+untouched except for the one already-disclosed DI-29-01-01 exception (unchanged by this plan's
+own commits); `schemas/*.schema.json` now totals 31 (30 plus this plan's own
+`demo1b_live_assessment_package.schema.json`) and `schemas/demo1a_*.schema.json` stays 6; DEMO-0
+discovery is unchanged (the full 31-file `tests/test_demo0_*.py` set: `1119 passed`, the same
+count 29-01 measured, with zero failures or errors).
+

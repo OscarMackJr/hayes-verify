@@ -121,9 +121,9 @@ and `tests/test_demo1a_profile_records.py::test_the_ems_request_register_equals_
 (coverage and regeneration), and
 `tests/test_demo1a_phase28_governance.py::test_no_phase_twenty_eight_commit_touches_the_ems_request_register`
 (no Phase 28 commit touches the register at all, even transiently). A Phase 28 commit here is any
-commit after the phase base whose SHA is not in a pinned exclusion list, which is empty; no
-subject, including one scoped to a later phase such as `docs(29)` or `fix(280)`, admits or
-excludes a commit
+commit after the phase base, through the pinned close commit, whose SHA is not in a pinned
+exclusion list, which is empty; no subject, including one scoped to a later phase such as
+`docs(29)` or `fix(280)`, admits or excludes a commit
 (`tests/test_demo1a_phase28_governance.py::test_phase_twenty_eight_membership_by_sha_reads_no_subject`,
 `tests/test_demo1a_phase28_governance.py::test_a_later_scoped_register_edit_inside_the_window_is_reported`).
 

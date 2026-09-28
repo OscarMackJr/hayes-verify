@@ -1667,11 +1667,13 @@ PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE: Final[re.Pattern[str]] = re.compile(
 
 # R2-WR-03 (28-REVIEW-2.md): Phase 28 membership is decided by the commit range, never by a subject
 # matching `PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE`. Every commit after
-# `PHASE_TWENTY_EIGHT_BASE_COMMIT` is a Phase 28 commit -- `chore: tidy`, `Fix(28): ...`,
-# `fix(28-review): ...` and an unconventional first line included -- unless its SHA is in the
-# pinned exclusion list (empty) or its subject is a conventional subject scoped to a later phase
-# (`<type>(NN)` or `<type>(NN-MM)` with NN > 28). So an unrecognised subject is checked, never
-# skipped. Once Phase 28 closes, bound the window by its close commit instead.
+# `PHASE_TWENTY_EIGHT_BASE_COMMIT` and through `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` is a Phase 28
+# commit -- `chore: tidy`, `Fix(28): ...`, `fix(28-review): ...` and an unconventional first line
+# included -- unless its SHA is in the pinned exclusion list (empty) or its subject is a
+# conventional subject scoped to a later phase (`<type>(NN)` or `<type>(NN-MM)` with NN > 28). So
+# an unrecognised subject is checked, never skipped. R4-IN-02 (28-REVIEW-4.md): the window's upper
+# bound is `PHASE_TWENTY_EIGHT_CLOSE_COMMIT`, not a dynamically-resolved HEAD, so the first commit
+# a later phase makes cannot turn a Phase 28 history check red.
 PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS: Final[frozenset[str]] = frozenset()
 _SCOPED_SUBJECT_RE: Final[re.Pattern[str]] = re.compile(r"^[a-z]+\((\d+)(?:-\d{2})?\): ")
 
@@ -1860,13 +1862,17 @@ def test_no_write_every_phase_twenty_eight_python_change_is_scanned() -> None:
     """WR-01: every `.py` path under `tests/` or `src/` that a Phase 28 commit (by commit range,
     R2-WR-03; by SHA exclusion only, `is_phase_twenty_eight_commit_by_sha`, R3-WR-01) changed
     since `PHASE_TWENTY_EIGHT_BASE_COMMIT` is scanned in full, or each changed top-level `def` in
-    it is a declared function. Derived from history, not from file-name globs."""
-    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    it is a declared function. Derived from history, not from file-name globs.
+
+    R4-IN-02: the walk's upper bound is the pinned `PHASE_TWENTY_EIGHT_CLOSE_COMMIT`, not a
+    dynamically-resolved HEAD, so a later phase's first `.py` change cannot enter this window."""
     declared = _declared_functions()
     problems: list[str] = []
     seen: set[str] = set()
     for commit, record in commits_after(
-        repository_root=REPO_ROOT, since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT, head_commit=head
+        repository_root=REPO_ROOT,
+        since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
+        head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
     ):
         if not is_phase_twenty_eight_commit_by_sha(commit):
             continue
@@ -3045,14 +3051,17 @@ def commits_touching(
 
 
 def test_prediction_files_are_never_touched_after_the_prediction_commit() -> None:
-    """WR-02, D28-10: no commit after the prediction commit, on any branch merged into HEAD, ever
-    touches either prediction file -- not only that the endpoints agree."""
-    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    """WR-02, D28-10: no commit after the prediction commit, through the phase close, on any
+    branch merged into `PHASE_TWENTY_EIGHT_CLOSE_COMMIT`, ever touches either prediction file --
+    not only that the endpoints agree.
+
+    R4-IN-02: bounded at `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` rather than a dynamically-resolved
+    HEAD, so a later phase's commit cannot enter this window."""
     assert (
         commits_touching(
             repository_root=REPO_ROOT,
             since_commit=PREDICTION_COMMIT,
-            head_commit=head,
+            head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
             paths=_PREDICTION_PATHS,
         )
         == ()
@@ -3286,6 +3295,17 @@ def is_transport_live_path(path: str) -> bool:
 # two tracked paths match the pattern set, both widenable schemas.
 PHASE_TWENTY_EIGHT_BASE_COMMIT: Final[str] = "3e39b43f9e739ae15da38bfd21418a96074e7fae"
 
+# R4-IN-02 (28-REVIEW-4.md): the phase's own last commit -- `docs(phase-28): add security threat
+# verification (48/48 closed, threats_open 0)`, the round-4 security audit -- pins the upper bound
+# of every Phase 28 history window. Resolved with `git rev-parse 672f31e9d7`. Every WR-01/WR-11/
+# D28-09 history check below walks `PHASE_TWENTY_EIGHT_BASE_COMMIT..PHASE_TWENTY_EIGHT_CLOSE_COMMIT`
+# (inclusive of the close commit), never a dynamically-resolved HEAD, so a later phase's first
+# `.py` or register commit cannot enter the window and turn these checks red. This task's own
+# commit (`fix(28): R4-IN-02 ...`) lands after `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` and is therefore
+# outside every one of these windows by construction -- it edits only this fully-scanned file, so
+# that exclusion changes no check's outcome.
+PHASE_TWENTY_EIGHT_CLOSE_COMMIT: Final[str] = "672f31e9d7a595ffde2be4e2b00ea8c874054796"
+
 
 def transport_path_commits_not_after(
     *,
@@ -3468,8 +3488,10 @@ def phase_commits_touching(
 def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None:
     """WR-11, D28-04: no Phase 28 commit (by subject scope) since the phase base touches the EMS
     authority request register, even transiently -- so Phase 28 files no new or changed request.
-    Scoped by subject so a later phase's reviewed register change is not attributed here."""
-    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    Scoped by subject so a later phase's reviewed register change is not attributed here.
+
+    R4-IN-02: every sub-check below is bounded at `PHASE_TWENTY_EIGHT_CLOSE_COMMIT`, not a
+    dynamically-resolved HEAD, so a later phase's register edit cannot enter this window."""
     assert EMS_REQUEST_REGISTER_PATH in reader.walk_blobs(
         PHASE_TWENTY_EIGHT_BASE_COMMIT, repository_root=REPO_ROOT
     )
@@ -3477,7 +3499,7 @@ def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None
         phase_commits_touching(
             repository_root=REPO_ROOT,
             since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
-            head_commit=head,
+            head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
             paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
             subject_re=PHASE_TWENTY_EIGHT_COMMIT_SUBJECT_RE,
         )
@@ -3488,7 +3510,7 @@ def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None
         phase_twenty_eight_commits_touching(
             repository_root=REPO_ROOT,
             since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
-            head_commit=head,
+            head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
             paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
         )
         == ()
@@ -3499,7 +3521,7 @@ def test_no_phase_twenty_eight_commit_touches_the_ems_request_register() -> None
         phase_twenty_eight_commits_touching_by_sha(
             repository_root=REPO_ROOT,
             since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
-            head_commit=head,
+            head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
             paths=frozenset({EMS_REQUEST_REGISTER_PATH}),
         )
         == ()
@@ -3568,6 +3590,84 @@ def test_phase_twenty_eight_membership_by_sha_reads_no_subject() -> None:
         assert is_phase_twenty_eight_commit_by_sha("a" * 40), subject
     assert not is_phase_twenty_eight_commit_by_sha("b" * 40, excluded=frozenset({"b" * 40}))
     assert PHASE_TWENTY_EIGHT_EXCLUDED_COMMITS == frozenset()
+
+
+def test_phase_twenty_eight_close_commit_is_an_ancestor_of_head() -> None:
+    """R4-IN-02: `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` is on this branch's real history, so bounding
+    every Phase 28 history walk there does not point the window at a stray or foreign SHA. Read
+    only, through the sanctioned `demo1a_git_reader`, whose allowed verbs include `merge-base`
+    (`is_ancestor` is `merge-base --is-ancestor`)."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    assert reader.is_ancestor(PHASE_TWENTY_EIGHT_CLOSE_COMMIT, head, repository_root=REPO_ROOT)
+    assert reader.is_ancestor(
+        PHASE_TWENTY_EIGHT_BASE_COMMIT, PHASE_TWENTY_EIGHT_CLOSE_COMMIT, repository_root=REPO_ROOT
+    )
+
+
+def test_phase_twenty_eight_window_bounded_at_close_drops_nothing_inside_the_phase() -> None:
+    """R4-IN-02: the bounded window's membership equals the old, unbounded window's membership as
+    measured at the moment `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` was itself HEAD -- i.e. nothing
+    inside Phase 28 is dropped by adding the bound. `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` is the phase
+    base commit `672f31e9d7`, which was HEAD when this bound was added (`git rev-parse HEAD`
+    agreed with `git rev-parse 672f31e9d7` at that moment), so `commits_after(base,
+    head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT)` computed then IS the old unbounded
+    `commits_after(base, head_commit=<dynamic HEAD>)` result, not merely close to it. That real,
+    measured set is 56 commits (`git log --oneline` over the same range agrees), pinned below so a
+    future accidental change to either endpoint constant is caught by this test rather than
+    silently re-widening or narrowing the window.
+
+    This task's own commit (`fix(28): R4-IN-02 ...`) lands after `PHASE_TWENTY_EIGHT_CLOSE_COMMIT`,
+    so it is outside this window by construction and is not one of the 56."""
+    bounded = commits_after(
+        repository_root=REPO_ROOT,
+        since_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
+        head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
+    )
+    bounded_shas = {commit for commit, _ in bounded}
+    assert len(bounded_shas) == 56
+    assert PHASE_TWENTY_EIGHT_CLOSE_COMMIT in bounded_shas
+    assert PHASE_TWENTY_EIGHT_BASE_COMMIT not in bounded_shas
+
+
+def test_a_commit_after_a_synthetic_close_is_excluded_one_at_or_before_it_is_not(
+    tmp_path: Path,
+) -> None:
+    """R4-IN-02 negative control, throwaway history: base -> close -> after_close. Bounding
+    `commits_after` at `close` (standing in for `PHASE_TWENTY_EIGHT_CLOSE_COMMIT`) windows `close`
+    itself (inclusive) but never walks as far as `after_close` -- the shape of the real defect
+    this fixes, where a later phase's first commit was wrongly windowed under the old
+    dynamically-resolved-HEAD upper bound. `after_close`'s subject is a later-phase scope
+    (`docs(29): ...`), but that is incidental: `is_phase_twenty_eight_commit_by_sha` is SHA-only
+    and would admit it if it were ever walked -- exclusion here comes only from bounding
+    `head_commit`, never from reading a subject."""
+    repo = _init_throwaway(tmp_path, "throwaway")
+    files = _base_files()
+    base = _commit_files_in_throwaway(repo, files, tmp_path=tmp_path, message="base")
+    close = _commit_files_in_throwaway(
+        repo,
+        files | {"x.py": "close\n"},
+        tmp_path=tmp_path,
+        parents=(base,),
+        message="fix(28): the phase's own last commit",
+    )
+    after_close = _commit_files_in_throwaway(
+        repo,
+        files | {"x.py": "after-close\n"},
+        tmp_path=tmp_path,
+        parents=(close,),
+        message="docs(29): a later phase's commit",
+    )
+    windowed = {
+        commit
+        for commit, _ in commits_after(repository_root=repo, since_commit=base, head_commit=close)
+    }
+    assert close in windowed
+    assert after_close not in windowed
+    assert base not in windowed
+    assert is_phase_twenty_eight_commit_by_sha(after_close), (
+        "SHA-only membership admits after_close on its own -- exclusion must come from the "
+        "head_commit bound, not from this predicate"
+    )
 
 
 def test_a_later_scoped_register_edit_inside_the_window_is_reported(tmp_path: Path) -> None:
@@ -3728,12 +3828,14 @@ def test_commit_order_at_the_phase_base_only_the_two_widenable_schemas_match() -
 
 
 def test_commit_order_no_transport_path_commit_precedes_the_prediction() -> None:
-    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    """D28-09. R4-IN-02: bounded at `PHASE_TWENTY_EIGHT_CLOSE_COMMIT` rather than a
+    dynamically-resolved HEAD, so a later phase's transport/live-path commit cannot enter this
+    window."""
     result = transport_path_commits_not_after(
         repository_root=REPO_ROOT,
         base_commit=PHASE_TWENTY_EIGHT_BASE_COMMIT,
         prediction_commit=PREDICTION_COMMIT,
-        head_commit=head,
+        head_commit=PHASE_TWENTY_EIGHT_CLOSE_COMMIT,
     )
     assert result == ()
 

@@ -144,6 +144,26 @@ def _allowlisted_git_env() -> dict[str, str]:
     return env
 
 
+def _protected_roots() -> tuple[Path, Path, Path]:
+    """R3-CR-02 (28-REVIEW-3.md): `(EMS root, this repository's root, its pytest basetemp)`,
+    recomputed from this file's own location at call time, so the refusals never rely on a module
+    constant alone. Refuses when `_PROTECTED_EMS_ROOT`, `REPO_ROOT` or `_PYTEST_BASETEMP` no
+    longer equals its recomputed value, so rebinding one of them cannot move what is protected.
+    Pure: reads the file system, never writes it."""
+    repo_root = Path(__file__).resolve().parents[1]
+    recomputed = (
+        (repo_root.parent / "ems").resolve(),
+        repo_root,
+        (repo_root / ".pytest-temp").resolve(),
+    )
+    pinned = (_PROTECTED_EMS_ROOT.resolve(), REPO_ROOT.resolve(), _PYTEST_BASETEMP.resolve())
+    assert pinned == recomputed, (
+        f"refusing a throwaway git target: a protected-root constant was rebound (R3-CR-02): "
+        f"{pinned} != {recomputed}"
+    )
+    return recomputed
+
+
 def _protected_root_refusal(repo: Path, git_args: tuple[str, ...] | None = None) -> None:
     """R2-CR-01 (28-REVIEW-2.md): refuse a throwaway target by where it is, never by where the
     caller's `tmp_path` is, so no routing of `tmp_path` can aim a throwaway helper at either root.
@@ -156,14 +176,12 @@ def _protected_root_refusal(repo: Path, git_args: tuple[str, ...] | None = None)
     directory; a `.git` file is a `gitdir:` redirect to wherever it names. Pure: reads the file
     system, never writes it."""
     resolved = Path(repo).resolve()
-    ems_root = _PROTECTED_EMS_ROOT.resolve()
-    repo_root = REPO_ROOT.resolve()
+    ems_root, repo_root, basetemp = _protected_roots()
     assert not resolved.is_relative_to(ems_root), (
         f"refusing a throwaway git target inside the EMS root (R2-CR-01): {resolved}"
     )
     assert not (
-        resolved.is_relative_to(repo_root)
-        and not resolved.is_relative_to(_PYTEST_BASETEMP.resolve())
+        resolved.is_relative_to(repo_root) and not resolved.is_relative_to(basetemp)
     ), f"refusing a throwaway git target inside this repository (R2-CR-01): {resolved}"
     assert not (ems_root.is_relative_to(resolved) or repo_root.is_relative_to(resolved)), (
         f"refusing a throwaway git target that contains a protected root (R2-CR-01): {resolved}"
@@ -199,9 +217,7 @@ def _git_argument_refusal(repo: Path, git_args: tuple[str, ...], env: dict[str, 
       its pytest basetemp.
     Pure: reads the file system, never writes it."""
     resolved = Path(repo).resolve()
-    ems_root = _PROTECTED_EMS_ROOT.resolve()
-    repo_root = REPO_ROOT.resolve()
-    basetemp = _PYTEST_BASETEMP.resolve()
+    ems_root, repo_root, basetemp = _protected_roots()
     redirecting = sorted(_REDIRECTING_GIT_ENV_NAMES & set(env))
     assert not redirecting, (
         f"refusing git with a redirecting variable in its environment (R3-CR-01): {redirecting}"

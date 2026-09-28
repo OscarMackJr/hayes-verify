@@ -364,7 +364,10 @@ R2_PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
 # so its environment leg, which `_throwaway_git`'s rebuilt environment never reaches, has a direct
 # control (`test_no_write_every_r3_pure_test_helper_is_write_free` proves it write-free).
 PHASE_TWENTY_EIGHT_R3_SCANNED_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
-    "tests/test_demo1a_readonly_proof.py": frozenset({"_git_argument_refusal"}),
+    # R3-CR-02: `_protected_roots` recomputes the protected roots from `__file__` at call time.
+    "tests/test_demo1a_readonly_proof.py": frozenset(
+        {"_git_argument_refusal", "_protected_roots"}
+    ),
 }
 R3_PURE_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "test_demo1a_readonly_proof": frozenset({"_git_argument_refusal"}),
@@ -901,6 +904,20 @@ def imported_surface_problems(
                         )
                     )
                     if foreign_probe:
+                        # R3-CR-02: in the foreign probe `_init_throwaway`'s `mkdir` is guarded by
+                        # the runtime refusal alone, so its arguments are pinned to the one pair
+                        # whose `mkdir` would also fail on the existing EMS root.
+                        if helper == "_init_throwaway" and not (
+                            len(node.args) == 2
+                            and not node.keywords
+                            and ast.unparse(node.args[0]) == "EMS_ROOT.parent"
+                            and isinstance(node.args[1], ast.Constant)
+                            and node.args[1].value == "ems"
+                        ):
+                            problems.append(
+                                f"{node.lineno}: _init_throwaway in the foreign probe is not "
+                                "handed exactly (EMS_ROOT.parent, 'ems')"
+                            )
                         continue
                 elif callee in local_defs and "tmp_path" in {
                     arg.arg
@@ -979,6 +996,18 @@ def _probe_precondition(function: ast.AST | None, call: ast.AST, names: frozense
         and ast.unparse(node.args[0]) == "readonly_proof.subprocess"
     ]
     if len(setattrs) != 1:
+        return False
+    # R3-CR-02 (28-REVIEW-3.md): the probe patch is the only `monkeypatch` call in the function, so
+    # no second `setattr` (string-target or otherwise) can rebind what the runtime refusal reads.
+    monkeypatch_calls = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "monkeypatch"
+    ]
+    if len(monkeypatch_calls) != 1:
         return False
     patch = setattrs[0]
     if not (
@@ -1171,6 +1200,142 @@ def escape_route_problems(
     return problems
 
 
+# R3-CR-02 (28-REVIEW-3.md): names the runtime refusal rests on. `monkeypatch_problems` reports
+# every patch call but the pinned probe, and names any of these a reported target carries, so
+# neither `monkeypatch.setattr("test_demo1a_readonly_proof._PROTECTED_EMS_ROOT", ...)` nor an
+# object-form patch of a refusal can switch the runtime layer off from a scanned file.
+PROTECTED_REFUSAL_NAMES: Final[tuple[str, ...]] = (
+    "_PROTECTED_",
+    "_PYTEST_BASETEMP",
+    "REPO_ROOT",
+    "_protected_root_refusal",
+    "_protected_roots",
+    "_git_argument_refusal",
+    "_allowlisted_git_env",
+    "_throwaway_git",
+    "_init_throwaway",
+    "_commit_files_in_throwaway",
+    "test_demo1a_readonly_proof",
+    "test_demo1a_profile_consumption_gate",
+)
+# The one patch a scanned file may make: `monkeypatch.setattr(<readonly_proof alias>.subprocess,
+# "run", <name>)`, measured on 2026-09-28 as the only `monkeypatch` call in the scanned surface
+# (4 uses, all in this file).
+MONKEYPATCH_PROBE_MODULE: Final[str] = "test_demo1a_readonly_proof"
+
+
+def _is_monkeypatch_probe(call: ast.Call, module_aliases: dict[str, str]) -> bool:
+    """True only for exactly `monkeypatch.setattr(<alias>.subprocess, "run", <name>)` where
+    `<alias>` is bound to `MONKEYPATCH_PROBE_MODULE` (R3-CR-02)."""
+    func = call.func
+    target = call.args[0] if call.args else None
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "setattr"
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "monkeypatch"
+        and len(call.args) == 3
+        and not call.keywords
+        and isinstance(target, ast.Attribute)
+        and target.attr == "subprocess"
+        and isinstance(target.value, ast.Name)
+        and module_aliases.get(target.value.id) == MONKEYPATCH_PROBE_MODULE
+        and isinstance(call.args[1], ast.Constant)
+        and call.args[1].value == "run"
+        and isinstance(call.args[2], ast.Name)
+    )
+
+
+def _patch_target_text(call: ast.Call, module_aliases: dict[str, str]) -> str:
+    """The dotted target a patch call names: its string first argument, or its object first
+    argument (a module alias expanded) joined to a string second argument."""
+    if not call.args:
+        return ""
+    first = call.args[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        return first.value
+    head, _, rest = ast.unparse(first).partition(".")
+    text = module_aliases.get(head, head) + (f".{rest}" if rest else "")
+    second = call.args[1] if len(call.args) >= 2 else None
+    if isinstance(second, ast.Constant) and isinstance(second.value, str):
+        text += f".{second.value}"
+    return text
+
+
+def monkeypatch_problems(module_tree: ast.Module, scope: list[ast.AST]) -> list[str]:
+    """R3-CR-02 (28-REVIEW-3.md): every patch a scanned file could make, other than the pinned
+    probe, as `"<line>: <problem>"`.
+
+    - `monkeypatch` is named only as the receiver of a direct method call, and that call is
+      exactly the pinned probe (`_is_monkeypatch_probe`). Any other `setattr`, `delattr`,
+      `setitem`, `delitem`, `setenv`, `delenv`, `chdir`, `syspath_prepend`, `context` or `undo`,
+      in object or dotted-string form, is reported, and the report names each
+      `PROTECTED_REFUSAL_NAMES` entry its target carries.
+    - No builtin `setattr` or `delattr` call is made.
+    - `pytest.MonkeyPatch` appears only inside an annotation, so no second patcher is built.
+    """
+    module_aliases, _, _ = _import_bindings(module_tree)
+    parents: dict[ast.AST, ast.AST] = {}
+    annotations: set[int] = set()
+    for root in scope:
+        for parent in ast.walk(root):
+            for child in ast.iter_child_nodes(parent):
+                parents[child] = parent
+            annotated: list[ast.AST | None] = []
+            if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                arguments = parent.args
+                annotated.append(parent.returns)
+                annotated.extend(
+                    arg.annotation
+                    for arg in (
+                        *arguments.posonlyargs,
+                        *arguments.args,
+                        *arguments.kwonlyargs,
+                        *(arg for arg in (arguments.vararg, arguments.kwarg) if arg is not None),
+                    )
+                )
+            elif isinstance(parent, ast.AnnAssign):
+                annotated.append(parent.annotation)
+            for annotation in annotated:
+                if annotation is not None:
+                    annotations.update(id(node) for node in ast.walk(annotation))
+    problems: list[str] = []
+    for root in scope:
+        for node in ast.walk(root):
+            line = getattr(node, "lineno", 0)
+            if isinstance(node, ast.Name) and node.id == "monkeypatch":
+                attribute = parents.get(node)
+                call = parents.get(attribute) if attribute is not None else None
+                if not (
+                    isinstance(node.ctx, ast.Load)
+                    and isinstance(attribute, ast.Attribute)
+                    and attribute.value is node
+                    and isinstance(call, ast.Call)
+                    and call.func is attribute
+                ):
+                    problems.append(f"{line}: monkeypatch named other than as a call receiver")
+                elif not _is_monkeypatch_probe(call, module_aliases):
+                    target = _patch_target_text(call, module_aliases)
+                    named = [name for name in PROTECTED_REFUSAL_NAMES if name in target]
+                    problems.append(
+                        f"{line}: monkeypatch.{attribute.attr} of {target!r} is not the pinned "
+                        f"probe; it names protected {named}"
+                    )
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in {"setattr", "delattr"}
+            ):
+                problems.append(f"{line}: builtin {node.func.id} call")
+            elif (
+                isinstance(node, ast.Attribute)
+                and node.attr == "MonkeyPatch"
+                and id(node) not in annotations
+            ):
+                problems.append(f"{line}: MonkeyPatch used other than as an annotation")
+    return problems
+
+
 def reference_write_sites(tree: ast.AST) -> list[str]:
     """R2-WR-01 (28-REVIEW-2.md): the write shapes the call-only sweeps miss, as
     `"<line>: <shape>"`.
@@ -1282,6 +1447,7 @@ def scan_module_scope(module_tree: ast.Module, scope: list[ast.AST], *, check_im
     sites.extend(imported_surface_problems(module_tree, scope, check_imports=check_imports))
     sites.extend(tmp_path_routing_problems(module_tree, scope))
     sites.extend(escape_route_problems(module_tree, scope, check_imports=check_imports))
+    sites.extend(monkeypatch_problems(module_tree, scope))
     return sites
 
 
@@ -2458,6 +2624,138 @@ def test_no_write_every_r3_pure_test_helper_is_write_free() -> None:
             assert scan_module_scope(tree, closure, check_imports=False) == [], (module, name)
             checked += 1
     assert checked == 1
+
+
+_FOREIGN_PROBE_NAME: Final[str] = (
+    "test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path"
+)
+_INIT_AND_READONLY_IMPORTS: Final[str] = _READONLY_IMPORTS + _INIT_HELPER_IMPORT
+
+# R3-CR-02 (28-REVIEW-3.md) negative controls: patches that switch the runtime refusal off, or
+# widen the foreign-`tmp_path` probe. The first is the review's probe-2 source; at HEAD 76e458324e
+# `scan_source` returned `[]` for every one.
+_FORBIDDEN_PATCH_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "foreign_probe_with_a_string_setattr",
+        _INIT_AND_READONLY_IMPORTS
+        + f"def {_FOREIGN_PROBE_NAME}(monkeypatch: pytest.MonkeyPatch) -> None:\n"
+        + _PROBE_PATCH
+        + '    monkeypatch.setattr("test_demo1a_readonly_proof._PROTECTED_EMS_ROOT", EMS_ROOT)\n'
+        + "    with pytest.raises(AssertionError):\n"
+        + '        _init_throwaway(EMS_ROOT, "planted")\n',
+    ),
+    (
+        "foreign_probe_init_with_other_arguments",
+        _INIT_AND_READONLY_IMPORTS
+        + f"def {_FOREIGN_PROBE_NAME}(monkeypatch: pytest.MonkeyPatch) -> None:\n"
+        + _PROBE_PATCH
+        + "    with pytest.raises(AssertionError):\n"
+        + '        _init_throwaway(EMS_ROOT, "planted")\n',
+    ),
+    (
+        "string_setattr_of_the_refusal",
+        "def test_x(monkeypatch):\n"
+        + '    monkeypatch.setattr("test_demo1a_readonly_proof._protected_root_refusal", f)\n',
+    ),
+    (
+        "string_setattr_through_the_gate_module",
+        "def test_x(monkeypatch):\n"
+        + "    monkeypatch.setattr(\n"
+        + '        "test_demo1a_profile_consumption_gate._protected_root_refusal", f\n'
+        + "    )\n",
+    ),
+    (
+        "object_setattr_of_a_constant",
+        _READONLY_IMPORTS
+        + "def test_x(monkeypatch):\n"
+        + '    monkeypatch.setattr(readonly_proof, "_PROTECTED_EMS_ROOT", EMS_ROOT)\n',
+    ),
+    (
+        "string_delattr",
+        "def test_x(monkeypatch):\n"
+        + '    monkeypatch.delattr("test_demo1a_readonly_proof.REPO_ROOT")\n',
+    ),
+    ("setitem", 'def test_x(monkeypatch):\n    monkeypatch.setitem(d, "k", 1)\n'),
+    ("setenv", 'def test_x(monkeypatch):\n    monkeypatch.setenv("GIT_DIR", "x")\n'),
+    ("chdir", "def test_x(monkeypatch):\n    monkeypatch.chdir(EMS_ROOT)\n"),
+    (
+        "probe_with_a_keyword",
+        _READONLY_IMPORTS
+        + "def test_x(monkeypatch):\n"
+        + '    monkeypatch.setattr(readonly_proof.subprocess, "run", stub, raising=False)\n',
+    ),
+    (
+        "monkeypatch_aliased",
+        "def test_x(monkeypatch):\n"
+        + "    patcher = monkeypatch\n"
+        + '    patcher.setattr("test_demo1a_readonly_proof._PROTECTED_EMS_ROOT", 1)\n',
+    ),
+    (
+        "monkeypatch_method_referenced",
+        'def test_x(monkeypatch):\n    patch = monkeypatch.setattr\n    patch("m.x", 1)\n',
+    ),
+    (
+        "second_patcher",
+        "import pytest\n"
+        + "def test_x():\n"
+        + "    patcher = pytest.MonkeyPatch()\n"
+        + '    patcher.setattr("test_demo1a_readonly_proof._PROTECTED_EMS_ROOT", 1)\n',
+    ),
+    (
+        "monkeypatch_context",
+        "import pytest\ndef test_x():\n    with pytest.MonkeyPatch.context() as patcher:\n"
+        + '        patcher.setattr("test_demo1a_readonly_proof.REPO_ROOT", 1)\n',
+    ),
+    ("builtin_setattr", 'from pathlib import Path\nsetattr(Path, "resolve", f)\n'),
+    ("builtin_delattr", 'from pathlib import Path\ndelattr(Path, "resolve")\n'),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_PATCH_SOURCES)
+def test_no_write_scan_fires_on_each_patch_of_the_runtime_refusal(name: str, source: str) -> None:
+    assert scan_source(source), name
+
+
+@pytest.mark.parametrize("source", PROTECTED_REFUSAL_NAMES)
+def test_no_write_a_patch_naming_a_protected_refusal_name_is_reported_by_name(source: str) -> None:
+    """R3-CR-02: a patch whose target names a protected refusal name, in dotted-string form and in
+    object form, is reported with that name in the finding."""
+    for patch in (
+        f'    monkeypatch.setattr("test_demo1a_readonly_proof.{source}", 1)\n',
+        f'    monkeypatch.setattr(readonly_proof, "{source}", 1)\n',
+        f'    monkeypatch.delattr("test_demo1a_profile_consumption_gate.{source}")\n',
+        f'    monkeypatch.setitem(readonly_proof.{source}, "k", 1)\n',
+    ):
+        found = scan_source(_READONLY_IMPORTS + "def test_x(monkeypatch):\n" + patch)
+        assert any(f"'{source}'" in problem for problem in found), (patch, found)
+
+
+def test_no_write_the_scanned_surface_makes_only_the_pinned_patch() -> None:
+    """R3-CR-02: every `monkeypatch` call in the fully scanned files is the pinned probe, and the
+    rule passes the sanctioned probe source (also a `_CLEAN_INDIRECT_SOURCES` entry)."""
+    for rel_path in sorted(PHASE_TWENTY_EIGHT_SCANNED_FILES):
+        tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        assert monkeypatch_problems(tree, [tree]) == [], rel_path
+    sanctioned = dict(_CLEAN_INDIRECT_SOURCES)["sanctioned_refusal_probe"]
+    assert monkeypatch_problems(ast.parse(sanctioned), [ast.parse(sanctioned)]) == []
+
+
+def test_no_write_the_runtime_refusals_recompute_their_roots_at_call_time() -> None:
+    """R3-CR-02: read from source by AST. `_protected_roots` recomputes the protected roots from
+    `__file__` and asserts the module constants still equal them; both runtime refusals take
+    their roots only from `_protected_roots()`, never from a module constant directly, so a
+    rebound constant is refused rather than obeyed."""
+    tree = _test_module_tree("test_demo1a_readonly_proof")
+    constants = {"_PROTECTED_EMS_ROOT", "REPO_ROOT", "_PYTEST_BASETEMP"}
+    roots = _top_level_def(tree, "_protected_roots")
+    loaded = {node.id for node in ast.walk(roots) if isinstance(node, ast.Name)}
+    assert "__file__" in loaded and constants <= loaded, sorted(loaded)
+    assert any(isinstance(node, ast.Assert) for node in roots.body)
+    for name in ("_protected_root_refusal", "_git_argument_refusal"):
+        function = _top_level_def(tree, name)
+        names = {node.id for node in ast.walk(function) if isinstance(node, ast.Name)}
+        assert "_protected_roots" in names, name
+        assert not names & constants, (name, sorted(names & constants))
 
 
 # ---------------------------------------------------------------------------------------------

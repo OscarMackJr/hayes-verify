@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo1b_live_target_contract.schema.json",
+  "title": "DEMO-1B live target contract (LCONTRACT-02)",
+  "description": "schemas/demo1a_target_contract.schema.json states that a live repository kind is 'a contract change for a later phase's own review' -- Phase 29 is that review. The repository_host, repository_owner and repository_name consts below are the TARGET ruling's URL, decomposed (D29-10; .planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md, TARGET item), never restated as a URL so Phase 30's path allowlist never parses one. The commit_sha const, and the owner_approval/run_authorization ruling_record path, commit and item id(s), are the Phase 27 gate record's own values at ruling commit e92a5c7ad69653a36d3b977fa19e79033edbba5c (D29-08, D29-09); no authorization id is minted anywhere in this shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "contract_kind", "authority_domain", "target_id", "repository", "owner_approval", "run_authorization"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "contract_kind": { "const": "DEMO1B_LIVE_TARGET_CONTRACT" },
+    "authority_domain": { "const": "DEMO_1B_LIVE_SINGLE_RUN" },
+    "target_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/target_id" },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository_kind", "repository_host", "repository_owner", "repository_name", "commit_sha"],
+      "properties": {
+        "repository_kind": { "const": "LIVE_GITHUB_REPOSITORY" },
+        "repository_host": { "const": "github.com" },
+        "repository_owner": { "const": "oscarmackjr-twg" },
+        "repository_name": { "const": "RiskMVP" },
+        "commit_sha": {
+          "allOf": [
+            { "$ref": "demo1a_contract_defs.schema.json#/$defs/commit_sha" },
+            { "const": "42aa362c76980a934fbaa470e603b48c7ef4b0b7" }
+          ]
+        }
+      }
+    },
+    "owner_approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruling_record", "item_id"],
+      "properties": {
+        "ruling_record": {
+          "allOf": [
+            { "$ref": "demo1a_contract_defs.schema.json#/$defs/ruling_record_citation" },
+            {
+              "properties": {
+                "path": { "const": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md" },
+                "commit": { "const": "e92a5c7ad69653a36d3b977fa19e79033edbba5c" }
+              }
+            }
+          ]
+        },
+        "item_id": { "const": "OWNER" }
+      }
+    },
+    "run_authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruling_record", "item_ids"],
+      "properties": {
+        "ruling_record": {
+          "allOf": [
+            { "$ref": "demo1a_contract_defs.schema.json#/$defs/ruling_record_citation" },
+            {
+              "properties": {
+                "path": { "const": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md" },
+                "commit": { "const": "e92a5c7ad69653a36d3b977fa19e79033edbba5c" }
+              }
+            }
+          ]
+        },
+        "item_ids": { "const": ["AUTHZ", "SCOPE"] }
+      }
+    }
+  }
+}

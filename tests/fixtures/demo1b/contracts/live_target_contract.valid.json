@@ -1,0 +1,30 @@
+{
+  "authority_domain": "DEMO_1B_LIVE_SINGLE_RUN",
+  "contract_kind": "DEMO1B_LIVE_TARGET_CONTRACT",
+  "owner_approval": {
+    "item_id": "OWNER",
+    "ruling_record": {
+      "commit": "e92a5c7ad69653a36d3b977fa19e79033edbba5c",
+      "path": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md"
+    }
+  },
+  "repository": {
+    "commit_sha": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+    "repository_host": "github.com",
+    "repository_kind": "LIVE_GITHUB_REPOSITORY",
+    "repository_name": "RiskMVP",
+    "repository_owner": "oscarmackjr-twg"
+  },
+  "run_authorization": {
+    "item_ids": [
+      "AUTHZ",
+      "SCOPE"
+    ],
+    "ruling_record": {
+      "commit": "e92a5c7ad69653a36d3b977fa19e79033edbba5c",
+      "path": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md"
+    }
+  },
+  "schema_version": "1.0.0",
+  "target_id": "TARGET-riskmvp-live"
+}

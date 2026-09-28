@@ -47,6 +47,23 @@ ALLOWED_IMPORT_ROOTS: Final[frozenset[str]] = frozenset(
 )
 ALLOWED_HAYES_IMPORTS: Final[frozenset[str]] = frozenset({"demo1a_contracts"})
 ALLOWED_DEMO1A_ATTRIBUTES: Final[frozenset[str]] = frozenset({"load_contract_schemas"})
+# CR-02 (29-REVIEW.md): exact dotted module names, measured from the module's own AST at HEAD
+# 3bf5b66b11 -- `import json` is its only plain `import`; every other import is a `from` import
+# of exactly one of these. A root match is not enough: `import hayes_verify.<anything>` shares
+# the `hayes_verify` root.
+ALLOWED_PLAIN_IMPORT_MODULES: Final[frozenset[str]] = frozenset({"json"})
+ALLOWED_FROM_IMPORT_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "typing",
+        "jsonschema",
+        "referencing",
+        "hayes_verify",
+    }
+)
+DEMO1A_MODULE_NAME: Final[str] = "demo1a_contracts"
 # Built from fragments, never written contiguously (H13; this repository's own PostToolUse sweep
 # hook bans the contiguous token in any .py file, mirroring the D24-01/Phase 15 collision guard).
 FORBIDDEN_TOKENS: Final[tuple[str, ...]] = ("live_" + "evaluat",)
@@ -66,6 +83,15 @@ def _module_import_problems(source: str) -> list[str]:
     Attribute attr, alias or string constant containing a `FORBIDDEN_TOKENS` member; and
     `"demo1a_contracts is never imported"` when no such import exists at all -- so empty source is
     always a problem, never a clean pass.
+
+    CR-02 (29-REVIEW.md), stricter on top of the above: every plain `import` must name exactly an
+    `ALLOWED_PLAIN_IMPORT_MODULES` member and every `from` import exactly an
+    `ALLOWED_FROM_IMPORT_MODULES` member (so `import hayes_verify.<sub>` is reported); a relative
+    import is reported; an `as` alias on a `demo1a_contracts` import is reported; and every
+    reference to `demo1a_contracts` -- by its own name, by any alias bound to it, or by a dotted
+    `<...>.demo1a_contracts` reach -- must be the base of an attribute read whose name is in
+    `ALLOWED_DEMO1A_ATTRIBUTES`. Any other use (another attribute, a bare reference such as
+    `d = demo1a_contracts` or `getattr(demo1a_contracts, ...)`) is reported.
     """
     problems: list[str] = []
     try:
@@ -74,25 +100,46 @@ def _module_import_problems(source: str) -> list[str]:
         return ["unparseable"]
 
     demo1a_contracts_imported = False
+    demo1a_bindings: set[str] = {DEMO1A_MODULE_NAME}
+    parents: dict[int, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            parents[id(child)] = parent
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 root = _import_root(alias.name)
-                if root not in ALLOWED_IMPORT_ROOTS:
+                exact = alias.name in ALLOWED_PLAIN_IMPORT_MODULES
+                if root not in ALLOWED_IMPORT_ROOTS or not exact:
                     problems.append(f"disallowed import: {alias.name!r}")
+                if alias.name.split(".")[-1] == DEMO1A_MODULE_NAME and alias.asname:
+                    demo1a_bindings.add(alias.asname)
+                    problems.append(
+                        f"disallowed alias on the demo1a_contracts import: {alias.asname!r}"
+                    )
         elif isinstance(node, ast.ImportFrom):
             module_name = node.module or ""
             root = _import_root(module_name)
-            if root not in ALLOWED_IMPORT_ROOTS:
+            if node.level:
+                problems.append("disallowed relative import")
+            exact = module_name in ALLOWED_FROM_IMPORT_MODULES
+            if root not in ALLOWED_IMPORT_ROOTS or not exact:
                 problems.append(f"disallowed import from: {module_name!r}")
+            for alias in node.names:
+                if alias.name == DEMO1A_MODULE_NAME and alias.asname:
+                    demo1a_bindings.add(alias.asname)
+                    problems.append(
+                        f"disallowed alias on the demo1a_contracts import: {alias.asname!r}"
+                    )
             if root == "hayes_verify":
                 names = [alias.name for alias in node.names]
+                has_alias = any(alias.asname for alias in node.names)
                 if module_name != "hayes_verify" or names != ["demo1a_contracts"]:
                     problems.append(
                         f"disallowed hayes_verify import: from {module_name} import {names}"
                     )
-                elif names == ["demo1a_contracts"]:
+                elif names == ["demo1a_contracts"] and not has_alias and not node.level:
                     demo1a_contracts_imported = True
                 for name in names:
                     if name not in ALLOWED_HAYES_IMPORTS and root == "hayes_verify":
@@ -121,6 +168,21 @@ def _module_import_problems(source: str) -> list[str]:
             for token in FORBIDDEN_TOKENS:
                 if token in candidate:
                     problems.append(f"forbidden token {token!r} in {candidate!r}")
+
+    # CR-02: a second pass, after every alias has been collected, so an alias bound anywhere in
+    # the source is seen wherever it is used.
+    for node in ast.walk(tree):
+        is_reference = (isinstance(node, ast.Name) and node.id in demo1a_bindings) or (
+            isinstance(node, ast.Attribute) and node.attr == DEMO1A_MODULE_NAME
+        )
+        if not is_reference:
+            continue
+        parent = parents.get(id(node))
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            if parent.attr not in ALLOWED_DEMO1A_ATTRIBUTES:
+                problems.append(f"disallowed demo1a_contracts use: {parent.attr!r}")
+        else:
+            problems.append("disallowed demo1a_contracts use: <bare reference>")
 
     if not demo1a_contracts_imported:
         problems.append("demo1a_contracts is never imported")
@@ -198,6 +260,19 @@ def test_the_module_imports_only_its_allowlist_and_reaches_demo1a_read_only() ->
     assert _module_import_problems(source) == []
     assert b"\r" not in MODULE_PATH.read_bytes()
 
+    # CR-02: the allowlist is the measured set, not a superset -- every allowed demo1a name is
+    # public and is actually read by the module, so no unused allowance can hide a later reach.
+    used = {
+        node.attr
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == DEMO1A_MODULE_NAME
+    }
+    assert used == set(ALLOWED_DEMO1A_ATTRIBUTES)
+    assert all(not name.startswith("_") for name in ALLOWED_DEMO1A_ATTRIBUTES)
+    assert all(hasattr(demo1a_contracts, name) for name in ALLOWED_DEMO1A_ATTRIBUTES)
+
 
 def test_the_module_allowlist_check_fires_on_a_planted_import() -> None:
     # The forbidden-token literal is assembled from fragments (H13, mirroring
@@ -223,3 +298,46 @@ def test_the_module_allowlist_check_fires_on_a_planted_import() -> None:
     )
     for source in planted_sources:
         assert _module_import_problems(source) != [], source
+
+    # CR-02 (29-REVIEW.md): the review's three probe sources, each of which the root-only check
+    # returned `[]` for, plus the other spellings of the same reach. Each must raise the named
+    # problem class, not merely some problem, so a source red only for "never imported" cannot
+    # stand in for the check it is meant to prove.
+    allowed_import = "from hayes_verify import demo1a_contracts\n"
+    dotted_reach = (
+        "import hayes_verify.demo1a_contracts\n"
+        "hayes_verify.demo1a_contracts._read_schema_bytes('x')\n"
+    )
+    named_plants: tuple[tuple[str, str], ...] = (
+        (
+            allowed_import + "import hayes_verify.demo1a_git_reader\n",
+            "disallowed import: 'hayes_verify.demo1a_git_reader'",
+        ),
+        (dotted_reach, "disallowed import: 'hayes_verify.demo1a_contracts'"),
+        (dotted_reach, "disallowed demo1a_contracts use: '_read_schema_bytes'"),
+        (
+            "from hayes_verify import demo1a_contracts as d\nd._read_schema_bytes('x')\n",
+            "disallowed alias on the demo1a_contracts import: 'd'",
+        ),
+        (
+            "from hayes_verify import demo1a_contracts as d\nd._read_schema_bytes('x')\n",
+            "disallowed demo1a_contracts use: '_read_schema_bytes'",
+        ),
+        (
+            allowed_import + "d = demo1a_contracts\nd._read_schema_bytes('x')\n",
+            "disallowed demo1a_contracts use: <bare reference>",
+        ),
+        (
+            allowed_import + "getattr(demo1a_contracts, '_read_schema_bytes')\n",
+            "disallowed demo1a_contracts use: <bare reference>",
+        ),
+        (allowed_import + "import hayes_verify\n", "disallowed import: 'hayes_verify'"),
+        (
+            allowed_import + "from collections import OrderedDict\n",
+            "disallowed import from: 'collections'",
+        ),
+        (allowed_import + "from . import demo1a_git_reader\n", "disallowed relative import"),
+    )
+    for source, expected_problem in named_plants:
+        problems = _module_import_problems(source)
+        assert expected_problem in problems, (source, problems)

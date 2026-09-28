@@ -7,7 +7,7 @@
     "path": ".git/logs/refs/remotes/origin/main",
     "size_bytes_now": 0,
     "mtime_now": "2026-09-27 13:40:06.8819117 -0400",
-    "scope": "Every one of the 46 files under .git/logs/refs/remotes/ (origin/main, origin/HEAD, 43 other origin/* branches, and discourse-governed/main) is 0 bytes, with an mtime between 13:40:06.8168797 and 13:40:06.8819117 -0400 on 2026-09-27.",
+    "scope": "Every one of the 47 files under .git/logs/refs/remotes/ (origin/main, origin/HEAD, 44 other origin/* branches, and discourse-governed/main) is 0 bytes, with an mtime between 13:40:06.8168797 and 13:40:06.8819117 -0400 on 2026-09-27.",
     "not_moved": ".git/logs/HEAD is intact (439422 bytes when measured)."
   },
   "pinned_entry_no_longer_readable": {
@@ -26,12 +26,15 @@
     "coinciding_commit_time": "2026-09-27 13:40:06 -0400",
     "coinciding_commit_subject": "docs(28): research phase and add validation strategy",
     "first_phase_28_execution_commit": "29f47a91e6 at 2026-09-27 15:00:35 -0400",
-    "reading": "The truncation shares its second with a commit made in the Phase 28 plan-phase session, and predates all Phase 28 execution. Phase 28 changed no src/ file and wrote nothing under .git."
+    "reading": "The truncation shares its second with a commit made in the Phase 28 plan-phase session, and predates all Phase 28 execution. Phase 28 execution changed no src/ file and ran no git verb that rewrites reflogs; its commits wrote under .git only as every commit does."
   },
   "cause": {
     "measured": "Unknown. git config sets no gc.* or maintenance.* key (only core.logallrefupdates=true); git 2.54.0.windows.1.",
-    "orchestrator_inference_not_ruled": "Git housekeeping run as a side effect of that commit (for example an automatic gc / reflog expiry) is the likeliest cause. No fetch is indicated: the ref value is unchanged."
+    "orchestrator_inference_not_ruled": "Git housekeeping run as a side effect of that commit (for example an automatic gc / reflog expiry) is the likeliest cause. The unchanged ref value is consistent with no fetch, but, as still_measured.reading says, it cannot rule out a fetch that returned the ref to the same commit."
   },
+  "corrections": [
+    "2026-09-27, after code review round 2 (R2-WR-05, R2-IN-04): the remote reflog count corrected from 46 to 47 (44, not 43, other origin/* branches); 'wrote nothing under .git' narrowed to what was measured; 'no fetch is indicated' narrowed to agree with still_measured.reading. First committed at 3ce37f562f."
+  ],
   "consequence": {
     "full_suite_run": "2026-09-27, 6 failed, 4123 passed, 1 skipped in 5038.59s; 2 of the 6 are the accepted residuals DI-26-01 and DI-26-02",
     "failing_because_of_this": [

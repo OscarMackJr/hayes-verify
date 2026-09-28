@@ -1,0 +1,45 @@
+{
+  "record_type": "DEMO1A_ORIGIN_MAIN_REFLOG_SUPERSESSION",
+  "measured_on": "2026-09-27",
+  "authority": "Developer instruction 2026-09-27, given directly in the orchestrator's main session: \"write a supersession record for the reflog\" (DI-28-SUITE-01, .planning/phases/28-w1-diagnosis-blocking-ruling/deferred-items.md).",
+  "what_this_record_is": "A dated supersession by record: what moved, when, what is still known, and what is no longer provable. It is not a re-pin. src/hayes_verify/demo1a_readonly_proof.py's PINNED_ORIGIN_MAIN_NEWEST_REFLOG, ORIGIN_MAIN_COMMIT and ORIGIN_ONLY_COMMIT_COUNT are unchanged, and no reflog line is recreated: a reconstructed entry would be fabricated evidence. The REF layer's refusal on an unavailable reflog (REFLOG_UNAVAILABLE) is left in force.",
+  "what_moved": {
+    "path": ".git/logs/refs/remotes/origin/main",
+    "size_bytes_now": 0,
+    "mtime_now": "2026-09-27 13:40:06.8819117 -0400",
+    "scope": "Every one of the 46 files under .git/logs/refs/remotes/ (origin/main, origin/HEAD, 43 other origin/* branches, and discourse-governed/main) is 0 bytes, with an mtime between 13:40:06.8168797 and 13:40:06.8819117 -0400 on 2026-09-27.",
+    "not_moved": ".git/logs/HEAD is intact (439422 bytes when measured)."
+  },
+  "pinned_entry_no_longer_readable": {
+    "old": "19e7188c12dd888fa7646d6032abdf4e2bd20620",
+    "new": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+    "timestamp": "1787850572 -0400",
+    "message": "fetch origin main: fast-forward"
+  },
+  "still_measured": {
+    "origin_main_ref_value": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+    "ref_value_equals_pinned_commit": true,
+    "reading": "The remote-tracking ref still resolves to the pinned fetch's new value, so the ref itself has not moved. A later fetch that returned the ref to the same commit would also leave this value unchanged; that is exactly what the lost reflog entry used to rule out, and it can no longer be ruled out from the reflog."
+  },
+  "timing": {
+    "coinciding_commit": "3e39b43f9e739ae15da38bfd21418a96074e7fae",
+    "coinciding_commit_time": "2026-09-27 13:40:06 -0400",
+    "coinciding_commit_subject": "docs(28): research phase and add validation strategy",
+    "first_phase_28_execution_commit": "29f47a91e6 at 2026-09-27 15:00:35 -0400",
+    "reading": "The truncation shares its second with a commit made in the Phase 28 plan-phase session, and predates all Phase 28 execution. Phase 28 changed no src/ file and wrote nothing under .git."
+  },
+  "cause": {
+    "measured": "Unknown. git config sets no gc.* or maintenance.* key (only core.logallrefupdates=true); git 2.54.0.windows.1.",
+    "orchestrator_inference_not_ruled": "Git housekeeping run as a side effect of that commit (for example an automatic gc / reflog expiry) is the likeliest cause. No fetch is indicated: the ref value is unchanged."
+  },
+  "consequence": {
+    "full_suite_run": "2026-09-27, 6 failed, 4123 passed, 1 skipped in 5038.59s; 2 of the 6 are the accepted residuals DI-26-01 and DI-26-02",
+    "failing_because_of_this": [
+      "tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+      "tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim",
+      "tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record",
+      "tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build"
+    ],
+    "status": "These four are still red after this record is committed. No test reads this record, and none has been edited to accept it. Making them honour it would change governed assertions or src/, and needs its own developer ruling."
+  }
+}

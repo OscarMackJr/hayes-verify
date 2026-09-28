@@ -157,7 +157,7 @@ checkpoint and the developer-started run then live-package replay and the DEMO-1
 blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 `.planning/v4.1-MILESTONE-START-RULINGS.md`.
 
-- [ ] **Phase 28: W1 Diagnosis & Blocking Ruling** - A fixture-only diagnosis names the exact
+- [x] **Phase 28: W1 Diagnosis & Blocking Ruling** - A fixture-only diagnosis names the exact
   applicability-refusal chain, classifies every candidate fix, pre-registers the predicted
   outcome, and stops at a blocking gate for the developer's ruling
 - [ ] **Phase 29: Live Contracts (Schema Widening)** - The assessment-package and
@@ -1519,12 +1519,12 @@ gate rulings this diagnosis measures against)
      and never auto-approved regardless of `workflow.auto_advance`.
 **Plans**: 6 plans
 
-- [ ] 28-01-PLAN.md -- diagnosis tests: 21-control reach, Leg 1/Leg 2, Path B; register coverage (wave 1)
-- [ ] 28-02-PLAN.md -- pre-registered prediction JSON + prose, committed alone (wave 2)
-- [ ] 28-03-PLAN.md -- governance tests: EMS no-write AST sweep, prediction pin, commit order (wave 3)
-- [ ] 28-04-PLAN.md -- the W1 diagnosis record and its claim checks (wave 4)
-- [ ] 28-05-PLAN.md -- gate constants, review packet, unruled skeleton record (wave 5)
-- [ ] 28-06-PLAN.md -- the blocking human checkpoint (wave 6)
+- [x] 28-01-PLAN.md -- diagnosis tests: 21-control reach, Leg 1/Leg 2, Path B; register coverage (wave 1)
+- [x] 28-02-PLAN.md -- pre-registered prediction JSON + prose, committed alone (wave 2)
+- [x] 28-03-PLAN.md -- governance tests: EMS no-write AST sweep, prediction pin, commit order (wave 3)
+- [x] 28-04-PLAN.md -- the W1 diagnosis record and its claim checks (wave 4)
+- [x] 28-05-PLAN.md -- gate constants, review packet, unruled skeleton record (wave 5)
+- [x] 28-06-PLAN.md -- the blocking human checkpoint (wave 6)
 
 **Open fork, not resolved here.** Whether declaring a per-control pass criterion is within Hayes's
 own authority is put to the developer at this phase's blocking checkpoint (DIAG-04); this roadmap
@@ -1665,7 +1665,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 14/14 | Complete | 2026-09-25 |
 | 27. Certification & the Closing Review Gate | v4.0 | 21/21 | Complete | 2026-09-27 |
-| 28. W1 Diagnosis & Blocking Ruling | v4.1 | 0/6 | Planned | - |
+| 28. W1 Diagnosis & Blocking Ruling | v4.1 | 6/6 | Complete | 2026-09-28 |
 | 29. Live Contracts (Schema Widening) | v4.1 | 0/TBD | Not started | - |
 | 30. Live Transport, Proven Offline | v4.1 | 0/TBD | Not started | - |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 0/TBD | Not started | - |

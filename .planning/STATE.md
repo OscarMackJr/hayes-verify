@@ -2,21 +2,23 @@
 gsd_state_version: "1.0"
 milestone: v4.1
 milestone_name: DEMO-1B — One-Run Acceptance
-status: ready_to_execute
-stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; Phase 28 context gathered 2026-09-27 (28-CONTEXT.md, D28-01..14, developer selections at the orchestrator's own AskUserQuestion, 3f9c7aa334; D28-14 runs 28 unattended to its blocking gate). Phase 28 planned 2026-09-27: research + validation 3e39b43f9e; 6 plans 28-01..28-06 in 6 sequential waves, plan-checker passed iteration 1 (0 blockers, 3 documentation warnings fixed; all 47 threat rows audited in full by the orchestrator and the checker); prediction pre-registered in 28-02 (sha256 33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704, 13199 bytes). NEXT: /gsd-execute-phase 28; 28-06 stops at the blocking gate, which the orchestrator asks and never an executor; no tracking write between 28-05's packet commit and the ruling-record commit. W1 is diagnosed fixture-only first and stops at a blocking gate; no run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
-last_updated: "2026-09-27T00:00:00.000Z"
-last_activity: 2026-09-27
-last_activity_desc: Phase 28 planned (6 plans, 6 waves); ready to execute
+status: phase_complete
+stopped_at: v4.1 DEMO-1B opened 2026-09-27 under the Phase 27 gate rulings (27-CHECKPOINT-DEMO1B-GATE.md) and the v4.1 start rulings Q1-Q5 (.planning/v4.1-MILESTONE-START-RULINGS.md, cf5e3de3f1); CLAUDE.md Scope amendment appended (de26f2aedd). Requirements (20, 6876c66576) and roadmap (phases 28-32, approved Q11 95764008a3) defined; Phase 28 context gathered 2026-09-27 (28-CONTEXT.md, D28-01..14, developer selections at the orchestrator's own AskUserQuestion, 3f9c7aa334; D28-14 runs 28 unattended to its blocking gate). Phase 28 planned 2026-09-27: research + validation 3e39b43f9e; 6 plans 28-01..28-06 in 6 sequential waves, plan-checker passed iteration 1 (0 blockers, 3 documentation warnings fixed; all 47 threat rows audited in full by the orchestrator and the checker); prediction pre-registered in 28-02 (sha256 33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704, 13199 bytes). Phase 28 executed 2026-09-27/28 (6/6 plans, 29f47a91e6..3a62bdb109). W1 GATE PERFORMED 2026-09-27 by the orchestrator's own AskUserQuestion, committed alone at 68e88ab4f3 (K..T 0): TRANSPORT "Proceed to transport", CRITERION "Only as a request to EMS". Other developer rulings: DI-28-03-01 "Test-only Phase 28 set" (a4fca61c79); D28-06 loop closure "Fix 3, then close" with accepted residual T-28-48 (b8ce165350); reflog supersession record written on instruction (3ce37f562f, corrected a0229edc72). Four review rounds (28-REVIEW.md..28-REVIEW-4.md: 1/2/3/0 Criticals), three fix rounds + R4-WR-01 (ead91cbef4). Final full suite at ead91cbef4: 6 failed, 4370 passed, 1 skipped -- DI-26-01/02 (v3.0 residual) and DI-28-SUITE-01's four (origin/main remote reflog emptied by git housekeeping 2026-09-27 13:40:06; disclosed, not fixed). Verification passed 4/4 (e44cc8dd2f). Held for the developer: R3-WR-01 follow-on, WR-09 _drive_fixture_run, ALLOWED_HAYES_ATTRIBUTES, DI-28-SUITE-01's tests. NEXT: /gsd-secure-phase 28, then pin a Phase 28 close commit (R4-IN-02) before any Phase 29 execution, then /gsd-discuss-phase 29. No run has started; the single-use authorization is unconsumed and expires at v4.1 close; the developer starts the run with a ! command. Keep this file hand-written; guard.py denies the tracking helpers. state.milestone-switch and phases.clear were not run.
+last_updated: "2026-09-28T00:00:00.000Z"
+last_activity: 2026-09-28
+last_activity_desc: Phase 28 complete (6/6, verification passed 4/4); W1 gate ruled
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 5
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 6
-  completed_plans: 0
-  percent: 0
+  completed_plans: 6
+  percent: 20
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
 # 2026-09-27: Phase 28 planned, 6 plans (28-01..06), 0 executed -> plans 0/6, percent 0.
+# 2026-09-28: Phase 28 Complete (6/6, ROADMAP Progress row) -> completed_phases 1 of 5, plans 6/6,
+# percent 1/5 = 20.
 # Progress block derived by hand from the ROADMAP Progress table, which is the authority.
 # v4.0 phases: 20 Complete (16/16), 21 Complete (11/11), 22 Complete (12/12), 23 Complete (13/13,
 # verified GOAL ACHIEVED 2026-09-20), 24 Complete (8/8, verification passed 11/11 must-haves and
@@ -53,11 +55,10 @@ which the developer starts. Rulings: `27-CHECKPOINT-DEMO1B-GATE.md` and
 
 ## Current Position
 
-Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — planned
-Plan: 0 of 6 executed (28-01..28-06; 28-06 is the blocking gate)
-Status: Ready to execute
-Last activity: 2026-09-27 — Phase 28 planned: 28-RESEARCH.md, 28-PATTERNS.md, 28-VALIDATION.md, 28-01..06-PLAN.md
-(context: 28-CONTEXT.md, D28-01..14)
+Phase: 28 of 28-32 (W1 Diagnosis & Blocking Ruling) — complete; next Phase 29 (Live Contracts)
+Plan: 6 of 6 executed (28-01..28-06); W1 gate ruled: TRANSPORT "Proceed to transport", CRITERION "Only as a request to EMS" (68e88ab4f3)
+Status: Phase complete; verification passed 4/4 (e44cc8dd2f); security audit pending
+Last activity: 2026-09-28 — Phase 28 closed by hand after verification; see stopped_at
 
 *Prior position (v4.0), retained as written:*
 

@@ -31,15 +31,15 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 ### W1 Diagnosis — start ruling Q1
 
-- [ ] **DIAG-01**: A fixture-only diagnosis record traces, for each of the 21 approved controls, the applicability
+- [x] **DIAG-01**: A fixture-only diagnosis record traces, for each of the 21 approved controls, the applicability
       refusal chain a run against the ruled target would take, naming the refusing check (file:function) and its
       code. It is measured by a test that runs the resolver on the ruled target tuple offline.
-- [ ] **DIAG-02**: Every candidate path to resolving applicability is classified as EMS-governance action or
+- [x] **DIAG-02**: Every candidate path to resolving applicability is classified as EMS-governance action or
       Hayes code, and the EMS authority request register records any new or changed request. Hayes sets no EMS
       value.
-- [ ] **DIAG-03**: The predicted per-control outcome of the live run is committed before any transport code exists
+- [x] **DIAG-03**: The predicted per-control outcome of the live run is committed before any transport code exists
       (pre-registered prediction, Q8).
-- [ ] **DIAG-04**: A blocking W1 checkpoint: the developer rules whether v4.1 proceeds to the transport, and
+- [x] **DIAG-04**: A blocking W1 checkpoint: the developer rules whether v4.1 proceeds to the transport, and
       whether declaring a per-control pass criterion is within Hayes's authority. Each ruling is recorded
       verbatim; the checkpoint is never auto-approved.
 
@@ -121,10 +121,10 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 | Requirement | Phase | Status |
 |---|---|---|
-| DIAG-01 | Phase 28 | Pending |
-| DIAG-02 | Phase 28 | Pending |
-| DIAG-03 | Phase 28 | Pending |
-| DIAG-04 | Phase 28 | Pending |
+| DIAG-01 | Phase 28 | Complete |
+| DIAG-02 | Phase 28 | Complete |
+| DIAG-03 | Phase 28 | Complete |
+| DIAG-04 | Phase 28 | Complete |
 | LCONTRACT-01 | Phase 29 | Pending |
 | LCONTRACT-02 | Phase 29 | Pending |
 | TRANSPORT-01 | Phase 30 | Pending |

@@ -146,43 +146,86 @@ all. A green pipeline is not acceptance. Cited:
 and
 `tests/test_demo1a_run_entrypoint.py::test_a_fixture_run_seals_a_schema_valid_package`.
 
-## Nothing writes to the EMS repository
+## No-write checks against the EMS repository: what is enforced
 
-No declared Phase 28 test file, and no declared function in an older file (scanned together with
-every same-module helper it names), spells a call, import or bound reference that one of the
-sweeps' pinned write shapes names (a bound-method alias such as `w = p.write_text`, or
-`map(Path.write_text, ...)`, is a reference and is caught:
-`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_plain_python_write_route`;
-a write shape no sweep names is not), uses a `hayes_verify`
-or test-helper name outside a pinned allowlist, or hands a sanctioned throwaway-git helper
-anything but the test's own `tmp_path` and a repository not derived from this repository's root or
-the EMS root. Every other module a fully scanned file imports is on a pinned allowlist, under its
-own name, and is used only through pinned attributes; and no scanned code reaches a module object,
-a namespace or a shell through a `subprocess`-, frame- or dunder-named attribute, a `globals`,
-`vars` or `importorskip` call, or `getoutput`
-(`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_escape_route`,
-`tests/test_demo1a_phase28_governance.py::test_no_write_the_scanned_files_import_only_allowlisted_modules`).
-The one admitted read of a test module's `subprocess` is as the target of `monkeypatch.setattr`.
-The `tmp_path` rule sees only what a call spells; it cannot see a `tmp_path` routed
-through a function, so the scanned files may take `tmp_path` only in a top-level def, may name such
-a def only as the callee of a direct call, and may not override the fixture
-(`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_tmp_path_routing_shape`).
-The runtime refusal does not depend on `tmp_path` at all: every git call the sanctioned helpers
-make goes through `_throwaway_git`, and `_throwaway_git` and `_init_throwaway` both refuse, before
-any git verb or `mkdir`, a target that is, lies inside or contains the EMS root, or lies inside this
-repository outside its pytest basetemp
-(`tests/test_demo1a_phase28_governance.py::test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path`,
-`tests/test_demo1a_phase28_governance.py::test_no_write_each_edited_write_helper_refuses_before_any_write`).
-That refusal covers only these helpers; a write reached another way is covered by the static
-check alone. The check is static: it does not trace into `hayes_verify` itself, whose
-reachable surface is the pinned allowlist, and it proves what the scanned files spell and hand
-on, not every path a run could take. The declared surface is checked against history: every
-`.py` change a Phase 28 commit (by commit range, as above) made is in a fully scanned file, is a
-declared function scanned with its same-module closure (module-level assignments included), is
-one of the two edited write helpers held to its pinned write shapes behind its pinned refusal, or
-is a module-level statement the sweeps and import allowlists find clean
-(`tests/test_demo1a_phase28_governance.py::test_no_write_every_phase_twenty_eight_python_change_is_scanned`,
-`tests/test_demo1a_phase28_governance.py::test_no_write_a_changed_module_level_import_or_rebinding_is_reported`).
+This section is a bounded claim, not a statement that nothing can write to the EMS repository. It
+says what two layers enforce, a static sweep of the scanned Phase 28 code and a runtime refusal in
+the sanctioned throwaway-git helpers, and names the test behind each part. The checks guard
+against **accidental** writes by Phase 28 tests: a mistaken path, a routed `tmp_path`, or a git
+option or argument that sends a command somewhere else. They are not a guarantee against
+deliberately adversarial test code written to get around them. That is an accepted residual, and
+its disposition is recorded with the Phase 28 code review, not decided in this record. A write
+shape that neither layer names is not caught.
+
+**Static sweep.** The sweep covers each declared Phase 28 test file, and each declared function in
+an older file together with every same-module helper it names. It reports:
+- a call, import or bound reference that one of the sweeps' pinned write shapes names. A
+  bound-method alias such as `w = p.write_text`, or `map(Path.write_text, ...)`, is a reference
+  and is reported
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_plain_python_write_route`);
+- a `hayes_verify` or test-helper name outside a pinned allowlist;
+- a sanctioned throwaway-git helper handed anything but the test's own `tmp_path`, or handed a
+  repository argument derived from this repository's root or the EMS root. The rule reads the
+  `repo` argument only; git arguments are left to the runtime refusal below;
+- an import outside a pinned allowlist, a module used other than through pinned attributes, and
+  the named escape routes: a `subprocess`-, frame- or dunder-named attribute, a `globals`, `vars`
+  or `importorskip` call, and `getoutput`
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_escape_route`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_the_scanned_files_import_only_allowlisted_modules`).
+  The one admitted read of a test module's `subprocess` is as the target of the pinned
+  `monkeypatch.setattr` probe;
+- any `monkeypatch` call other than that one pinned probe, in object or dotted-string form, with
+  the report naming each protected refusal name its target carries; a builtin `setattr` or
+  `delattr`; and a second `pytest.MonkeyPatch`
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_patch_of_the_runtime_refusal`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_a_patch_naming_a_protected_refusal_name_is_reported_by_name`);
+- a test or fixture parameter other than `tmp_path`, `monkeypatch` or a pinned parametrize name,
+  any use of a built-in fixture object such as `pytestconfig`, `request`, `cache` or `tmpdir`, and
+  a `cache`, `config`, `pluginmanager`, `getfixturevalue` or `rm_rf` attribute
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_fixture_object_route`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_the_scanned_surface_requests_only_the_pinned_fixtures`);
+- a `tmp_path` routed through a function. The `tmp_path` rule sees only what a call spells, so the
+  scanned files may take `tmp_path` only in a top-level def, may name such a def only as the callee
+  of a direct call, and may not override the fixture
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_tmp_path_routing_shape`).
+
+The sweep is static. It does not trace into `hayes_verify` itself, whose reachable surface is the
+pinned allowlist. It proves what the scanned files spell and hand on, not every path a run could
+take.
+
+**Runtime refusal.** It does not depend on `tmp_path`. Every git call the sanctioned helpers make
+goes through `_throwaway_git`. Before any git process starts or any `mkdir` runs:
+- `_throwaway_git` and `_init_throwaway` refuse a target directory that is, lies inside or
+  contains the EMS root, or lies inside this repository outside its pytest basetemp. For a
+  command other than `init`, the target must carry a `.git` directory, not a `.git` file
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_the_helpers_refuse_a_protected_root_under_a_foreign_tmp_path`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_each_edited_write_helper_refuses_before_any_write`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_the_throwaway_helper_refuses_a_git_file_target`).
+- `_throwaway_git` also refuses a git option that moves where git runs or writes (`-C`,
+  `--git-dir`, `--work-tree`, `--exec-path`, `--config-env`, `--separate-git-dir`, `--template`,
+  `--output`, `-o`). It refuses `-c` of `core.worktree`, `core.hooksPath`, `include.*` or
+  `includeIf.*`, and an `init` or `clone` directory argument. It refuses an absolute,
+  drive-qualified or `..` argument that resolves inside or around a protected root, and a
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` in the
+  child's environment
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_the_throwaway_helper_refuses_each_redirecting_git_argument`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_the_git_argument_refusal_refuses_each_redirecting_variable`).
+- Both refusals recompute the protected roots from their own file's location at call time, and
+  refuse if a module constant no longer matches
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_the_runtime_refusals_recompute_their_roots_at_call_time`).
+
+The refusal inspects only what these helpers are handed, and covers only these helpers. A write
+reached another way is covered by the static sweep alone.
+
+**History.** The declared surface is checked against history. Every `.py` change a Phase 28
+commit (by commit range, excluding only a pinned SHA, as above) made must be one of:
+- a change in a fully scanned file;
+- a declared function, scanned with its same-module closure (module-level assignments included);
+- one of the two edited write helpers, held to its pinned write shapes behind its pinned refusal;
+- a module-level statement that the sweeps and import allowlists find clean
+  (`tests/test_demo1a_phase28_governance.py::test_no_write_every_phase_twenty_eight_python_change_is_scanned`,
+  `tests/test_demo1a_phase28_governance.py::test_no_write_a_changed_module_level_import_or_rebinding_is_reported`).
+
 Cited:
 `tests/test_demo1a_phase28_governance.py::test_no_write_no_phase_twenty_eight_file_makes_a_write_capable_call`,
 `tests/test_demo1a_phase28_governance.py::test_no_write_scan_fires_on_each_forbidden_shape`,

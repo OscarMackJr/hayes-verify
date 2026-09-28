@@ -1336,6 +1336,117 @@ def monkeypatch_problems(module_tree: ast.Module, scope: list[ast.AST]) -> list[
     return problems
 
 
+# R3-CR-03 (28-REVIEW-3.md): pytest hands a test or fixture an object for every parameter it names,
+# so parameters are an import channel the import allowlist does not see (`pytestconfig.cache.set`
+# writes wherever its key points; the `tmpdir` plugin's `rm_rf` deletes). Measured over the scanned
+# surface on 2026-09-28: `tmp_path` (9 functions) and `monkeypatch` (4) are the only fixtures
+# requested, `name` (9) and `source` (10) the only parametrize names, and no module-local fixture
+# exists. Adding a name is a reviewed change to these tables.
+ALLOWED_FIXTURE_PARAMETERS: Final[frozenset[str]] = frozenset({"tmp_path", "monkeypatch"})
+ALLOWED_PARAMETRIZE_NAMES: Final[frozenset[str]] = frozenset({"name", "source"})
+# Built-in pytest fixture objects, never named anywhere in the scanned surface.
+FORBIDDEN_FIXTURE_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "pytestconfig",
+        "request",
+        "cache",
+        "tmpdir",
+        "tmpdir_factory",
+        "tmp_path_factory",
+        "capsys",
+        "capsysbinary",
+        "capfd",
+        "capfdbinary",
+        "caplog",
+        "recwarn",
+        "record_property",
+        "record_xml_attribute",
+        "record_testsuite_property",
+        "doctest_namespace",
+        "pytester",
+        "testdir",
+    }
+)
+# Attributes that reach pytest's config, cache, plugin manager or fixture machinery.
+FIXTURE_REACH_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {"cache", "config", "pluginmanager", "getfixturevalue", "rm_rf"}
+)
+
+
+def _parametrize_names(function: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str] | None:
+    """The argument names `function`'s own `pytest.mark.parametrize` decorators declare, or `None`
+    when one is spelled other than as a string or a tuple/list of strings."""
+    names: set[str] = set()
+    for decorator in function.decorator_list:
+        if not (
+            isinstance(decorator, ast.Call)
+            and ast.unparse(decorator.func) == "pytest.mark.parametrize"
+        ):
+            continue
+        first = decorator.args[0] if decorator.args else None
+        elements = getattr(first, "elts", None)
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            names.update(part.strip() for part in first.value.split(","))
+        elif isinstance(elements, list) and all(
+            isinstance(element, ast.Constant) and isinstance(element.value, str)
+            for element in elements
+        ):
+            names.update(element.value for element in elements)
+        else:
+            return None
+    return names
+
+
+def fixture_parameter_problems(module_tree: ast.Module, scope: list[ast.AST]) -> list[str]:
+    """R3-CR-03 (28-REVIEW-3.md): every fixture object `scope` could receive or reach, as
+    `"<line>: <problem>"`.
+
+    - A test (`def test*`) or fixture (a decorator naming `fixture`) takes no `*`/`**`
+      parameter, and each parameter is in `ALLOWED_FIXTURE_PARAMETERS` or is declared by the
+      function's own `pytest.mark.parametrize` and in `ALLOWED_PARAMETRIZE_NAMES`.
+    - No `FORBIDDEN_FIXTURE_NAMES` name is named anywhere, as a parameter or otherwise, so no
+      attribute of `pytestconfig` or `request` is ever read.
+    - No `FIXTURE_REACH_ATTRIBUTES` attribute is read.
+    """
+    problems: list[str] = []
+    for root in scope:
+        for node in ast.walk(root):
+            line = getattr(node, "lineno", 0)
+            if isinstance(node, ast.Name) and node.id in FORBIDDEN_FIXTURE_NAMES:
+                problems.append(f"{line}: fixture object {node.id} is named")
+            elif isinstance(node, ast.Attribute) and node.attr in FIXTURE_REACH_ATTRIBUTES:
+                problems.append(f"{line}: attribute {node.attr} reaches pytest's machinery")
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            arguments = node.args
+            splats = [arg for arg in (arguments.vararg, arguments.kwarg) if arg is not None]
+            parameters = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, *splats]
+            problems.extend(
+                f"{line}: {node.name} names fixture object {arg.arg}"
+                for arg in parameters
+                if arg.arg in FORBIDDEN_FIXTURE_NAMES
+            )
+            is_fixture = any("fixture" in ast.unparse(item) for item in node.decorator_list)
+            if not (node.name.startswith("test") or is_fixture):
+                continue
+            if splats:
+                problems.append(f"{line}: {node.name} takes a * or ** parameter")
+            declared = _parametrize_names(node)
+            if declared is None:
+                problems.append(f"{line}: {node.name} parametrize names cannot be read")
+                declared = set()
+            for arg in [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]:
+                if arg.arg in ALLOWED_FIXTURE_PARAMETERS or (
+                    arg.arg in declared and arg.arg in ALLOWED_PARAMETRIZE_NAMES
+                ):
+                    continue
+                problems.append(
+                    f"{line}: {node.name} requests {arg.arg!r}, not a pinned fixture or "
+                    "parametrize name"
+                )
+    return problems
+
+
 def reference_write_sites(tree: ast.AST) -> list[str]:
     """R2-WR-01 (28-REVIEW-2.md): the write shapes the call-only sweeps miss, as
     `"<line>: <shape>"`.
@@ -1448,6 +1559,7 @@ def scan_module_scope(module_tree: ast.Module, scope: list[ast.AST], *, check_im
     sites.extend(tmp_path_routing_problems(module_tree, scope))
     sites.extend(escape_route_problems(module_tree, scope, check_imports=check_imports))
     sites.extend(monkeypatch_problems(module_tree, scope))
+    sites.extend(fixture_parameter_problems(module_tree, scope))
     return sites
 
 
@@ -2738,6 +2850,87 @@ def test_no_write_the_scanned_surface_makes_only_the_pinned_patch() -> None:
         assert monkeypatch_problems(tree, [tree]) == [], rel_path
     sanctioned = dict(_CLEAN_INDIRECT_SOURCES)["sanctioned_refusal_probe"]
     assert monkeypatch_problems(ast.parse(sanctioned), [ast.parse(sanctioned)]) == []
+
+
+# R3-CR-03 (28-REVIEW-3.md) negative controls: fixture objects a test could request or reach. The
+# first three are the review's probe-3/4 sources; at HEAD 76e458324e `scan_source` returned `[]`
+# for every one.
+_FORBIDDEN_FIXTURE_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "pytestconfig_cache_set",
+        'def test_x(pytestconfig) -> None:\n    pytestconfig.cache.set(str(EMS_ROOT / "p"), 1)\n',
+    ),
+    (
+        "request_config_cache_set",
+        "def test_x(request) -> None:\n"
+        + '    request.config.cache.set("../../src/hayes_verify/planted", 1)\n',
+    ),
+    (
+        "pluginmanager_rm_rf",
+        "def test_x(pytestconfig) -> None:\n"
+        + '    pytestconfig.pluginmanager.get_plugin("tmpdir").rm_rf(EMS_ROOT / "docs")\n',
+    ),
+    (
+        "tmp_path_factory",
+        'def test_x(tmp_path_factory) -> None:\n    tmp_path_factory.mktemp("x")\n',
+    ),
+    ("cache_fixture", 'def test_x(cache) -> None:\n    cache.set("../x", 1)\n'),
+    ("tmpdir_fixture", "def test_x(tmpdir) -> None:\n    tmpdir.remove()\n"),
+    ("capsys_fixture", "def test_x(capsys) -> None:\n    capsys.readouterr()\n"),
+    ("unlisted_fixture", "def test_x(anything) -> None:\n    anything.go()\n"),
+    ("keyword_only_fixture", "def test_x(*, anything) -> None:\n    anything.go()\n"),
+    ("splat_parameters", "def test_x(*args, **kwargs) -> None:\n    pass\n"),
+    ("fixture_taking_request", "@pytest.fixture\ndef thing(request):\n    return request.node\n"),
+    (
+        "parametrize_names_a_fixture_object",
+        '@pytest.mark.parametrize("request", [1])\ndef test_x(request) -> None:\n    pass\n',
+    ),
+    (
+        "parametrize_name_not_pinned",
+        '@pytest.mark.parametrize("other", [1])\ndef test_x(other) -> None:\n    pass\n',
+    ),
+    (
+        "pinned_name_not_parametrized",
+        "def test_x(source) -> None:\n    pass\n",
+    ),
+    (
+        "computed_parametrize_names",
+        "@pytest.mark.parametrize(NAMES, [1])\ndef test_x(source) -> None:\n    pass\n",
+    ),
+    ("fixture_object_named_in_a_helper", "def helper():\n    return request\n"),
+    ("getfixturevalue_attribute", 'x.getfixturevalue("tmp_path_factory")\n'),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_FIXTURE_SOURCES)
+def test_no_write_scan_fires_on_each_fixture_object_route(name: str, source: str) -> None:
+    tree = ast.parse(source)
+    assert fixture_parameter_problems(tree, [tree]), name
+    assert scan_source(source), name
+
+
+def test_no_write_the_scanned_surface_requests_only_the_pinned_fixtures() -> None:
+    """R3-CR-03: the pins are a measurement, not a wish list. Over every fully scanned file and
+    declared function closure, the parameters tests request are exactly
+    `ALLOWED_FIXTURE_PARAMETERS | ALLOWED_PARAMETRIZE_NAMES`, and the rule finds nothing."""
+    requested: set[str] = set()
+    surfaces: list[tuple[ast.Module, list[ast.AST]]] = []
+    for rel_path in sorted(PHASE_TWENTY_EIGHT_SCANNED_FILES):
+        tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        surfaces.append((tree, [tree]))
+    for rel_path, functions in _declared_functions().items():
+        tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        for function_name in sorted(functions):
+            surfaces.append(
+                (tree, _same_module_closure(tree, _top_level_def(tree, function_name)))
+            )
+    for tree, scope in surfaces:
+        assert fixture_parameter_problems(tree, scope) == []
+        for root in scope:
+            for node in ast.walk(root):
+                if isinstance(node, ast.FunctionDef) and node.name.startswith("test"):
+                    requested.update(arg.arg for arg in node.args.args)
+    assert requested == ALLOWED_FIXTURE_PARAMETERS | ALLOWED_PARAMETRIZE_NAMES, sorted(requested)
 
 
 def test_no_write_the_runtime_refusals_recompute_their_roots_at_call_time() -> None:

@@ -42,6 +42,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import hashlib
 import re
 from pathlib import Path
 from typing import Final
@@ -61,6 +62,7 @@ from test_demo1b_live_assessment_package_schema import DECLARED_POINTERS
 
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
+    blob_at_commit,
     ruling_record_problems,
 )
 
@@ -982,3 +984,89 @@ def test_checkpoint_constraint_table_check_fires_on_a_fabricated_dropped_or_unpa
 
     problems = _constraint_table_problems(honest, "", expected)
     assert any("no '## ' heading" in problem for problem in problems), problems
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-01 (29-REVIEW.md): the recorded "Approve" rulings are bound to the bytes that were approved
+# ---------------------------------------------------------------------------------------------
+
+# The commit at which the developer's rulings on both items were recorded ("Do you approve ...
+# as committed?"): 9674daa5e1, "docs(29): record the developer's contract-review gate rulings".
+APPROVAL_COMMIT: Final[str] = "9674daa5e1dd840ca81d33225881b3cb5c2b2020"
+
+# Each approved file's git blob id at `APPROVAL_COMMIT`, measured with
+# `git rev-parse 9674daa5e1:<path>` on 2026-09-28. Re-derived through `blob_at_commit` by the
+# test below, so a mistyped pin cannot pass.
+APPROVED_BLOBS: Final[dict[str, str]] = {
+    "schemas/demo1b_live_target_contract.schema.json": (
+        "694b7aa108c6998041c080bcc83b6cdde7ebd59c"
+    ),
+    "schemas/demo1b_live_assessment_package.schema.json": (
+        "59b611804b0b76c0d42d12979ac94a0713ccb859"
+    ),
+    "tests/fixtures/demo1b/contracts/live_target_contract.valid.json": (
+        "2076437d8bdee8957ea80fbf071e4c106fe8c68d"
+    ),
+    "tests/fixtures/demo1b/contracts/live_assessment_package.valid.json": (
+        "03ede87b3651973fc520f3a4ba6bb4522b8389e9"
+    ),
+}
+
+
+def _git_blob_id(data: bytes) -> str:
+    """Pure: the git blob object id of `data`, computed over the raw bytes with no filter or
+    line-ending conversion (`sha1(b"blob <len>\\0" + data)`), so a CR byte changes the id."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _approved_blob_problems(current: dict[str, bytes | None]) -> list[str]:
+    """Pure: one problem per `APPROVED_BLOBS` path whose `current` bytes are missing (absent key
+    or `None`) or whose raw-byte blob id differs from its pin. Fail-closed: an empty `current`
+    reports every path."""
+    problems: list[str] = []
+    for path, pinned in APPROVED_BLOBS.items():
+        data = current.get(path)
+        if data is None:
+            problems.append(f"{path}: missing")
+            continue
+        actual = _git_blob_id(data)
+        if actual != pinned:
+            problems.append(f"{path}: blob {actual} != approved {pinned}")
+    return problems
+
+
+def test_the_approved_contract_bytes_are_unchanged_since_the_approval_commit() -> None:
+    """WR-01: both schemas and both fixtures the developer approved "as committed" at
+    `APPROVAL_COMMIT` are byte-identical to the approved blobs, so a post-approval edit cannot
+    leave the record reading "Approve" over bytes nobody approved. Each pin is re-derived from
+    git at `APPROVAL_COMMIT` (read-only tree walk), then compared with the working-tree bytes."""
+    assert len(APPROVED_BLOBS) == 4
+    for path, pinned in APPROVED_BLOBS.items():
+        assert blob_at_commit(APPROVAL_COMMIT, path, repository_root=REPO_ROOT) == pinned, path
+    current = {path: (REPO_ROOT / path).read_bytes() for path in APPROVED_BLOBS}
+    assert _approved_blob_problems(current) == []
+
+
+def test_the_approved_bytes_check_fires_on_a_mutated_copy(tmp_path: Path) -> None:
+    """WR-01, positive control: a temporary copy of each approved file, mutated by one appended
+    byte or by LF -> CRLF, is reported, naming its path; a missing file and an empty mapping are
+    reported too. The committed files are only read, never written."""
+    originals = {path: (REPO_ROOT / path).read_bytes() for path in APPROVED_BLOBS}
+    assert _approved_blob_problems(originals) == []
+
+    for path, data in originals.items():
+        for mutated in (data + b" ", data.replace(b"\n", b"\r\n", 1)):
+            assert mutated != data
+            copy_path = tmp_path / Path(path).name
+            copy_path.write_bytes(mutated)
+            current = dict(originals)
+            current[path] = copy_path.read_bytes()
+            problems = _approved_blob_problems(current)
+            assert len(problems) == 1, problems
+            assert problems[0].startswith(f"{path}: blob "), problems
+
+        missing = dict(originals)
+        missing[path] = None
+        assert _approved_blob_problems(missing) == [f"{path}: missing"]
+
+    assert len(_approved_blob_problems({})) == len(APPROVED_BLOBS)

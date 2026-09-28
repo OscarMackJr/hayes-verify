@@ -58,16 +58,32 @@ class LiveContractSchemaPathError(RuntimeError):
 def _read_schema_bytes(name: str) -> bytes:
     """Return the raw bytes of `SCHEMA_DIR / name`.
 
-    Refuses (raises `LiveContractSchemaPathError`) a name that does not start `demo1b_`, or a
-    path that resolves outside the resolved `SCHEMA_DIR`, before opening anything.
+    Refuses (raises `LiveContractSchemaPathError`), before opening anything: a name that is not
+    a bare file name (any `/`, `\\`, `..`, drive letter or absolute path); a name that does not
+    start `demo1b_`; and a name whose resolved file is not a direct child of the resolved
+    `SCHEMA_DIR` or whose resolved file name does not start `demo1b_` (CR-01, 29-REVIEW.md).
     """
+    if (
+        not name
+        or "/" in name
+        or "\\" in name
+        or ".." in name
+        or ":" in name
+        or Path(name).is_absolute()
+        or Path(name).name != name
+    ):
+        raise LiveContractSchemaPathError(f"schema name is not a bare file name: {name!r}")
     if not name.startswith("demo1b_"):
         raise LiveContractSchemaPathError(f"schema name does not start 'demo1b_': {name!r}")
     resolved_dir = SCHEMA_DIR.resolve()
     candidate = (SCHEMA_DIR / name).resolve()
-    if candidate != resolved_dir and resolved_dir not in candidate.parents:
+    if candidate.parent != resolved_dir:
         raise LiveContractSchemaPathError(
             f"schema name resolved outside the schema directory: {name!r} -> {candidate}"
+        )
+    if not candidate.name.startswith("demo1b_"):
+        raise LiveContractSchemaPathError(
+            f"resolved schema file does not start 'demo1b_': {name!r} -> {candidate}"
         )
     return candidate.read_bytes()
 

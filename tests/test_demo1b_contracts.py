@@ -135,7 +135,23 @@ def _module_import_problems(source: str) -> list[str]:
 
 @pytest.mark.parametrize(
     "schema_name",
-    ["demo1a_target_contract.schema.json", "live_target_contract.schema.json"],
+    [
+        "demo1a_target_contract.schema.json",
+        "live_target_contract.schema.json",
+        # CR-01 (29-REVIEW.md): a `demo1b_`-prefixed traversal name must not reach a demo1a
+        # schema, through either separator, and `..` is refused outright.
+        "demo1b_x/../demo1a_target_contract.schema.json",
+        "demo1b_x\\..\\demo1a_target_contract.schema.json",
+        "demo1b_x/../demo1a_contract_defs.schema.json",
+        "demo1b_x/../demo1b_live_target_contract.schema.json",
+        "demo1b_..",
+        # IN-03: the schema directory itself is refused by the loader's own error type.
+        "demo1b_/..",
+        # A drive letter and an absolute path are never a bare file name.
+        "C:demo1b_live_target_contract.schema.json",
+        str(c.SCHEMA_DIR / c.LIVE_TARGET_CONTRACT_SCHEMA_NAME),
+        "",
+    ],
 )
 def test_the_loader_refuses_a_name_outside_the_demo1b_prefix(schema_name: str) -> None:
     with pytest.raises(c.LiveContractSchemaPathError):

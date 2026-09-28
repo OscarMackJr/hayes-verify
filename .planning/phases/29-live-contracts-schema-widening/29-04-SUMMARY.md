@@ -169,3 +169,33 @@ appends one Markdown section to a file already in the plan's own `files_modified
 ---
 *Phase: 29-live-contracts-schema-widening*
 *Completed: 2026-09-28*
+
+## Task 2 -- Checkpoint Status
+
+*Appended by the orchestrator after the ruling-record commit. The executor's text above covers
+Task 1 only and describes no ruling.*
+
+**Performed.** On 2026-09-28 the orchestrator asked both items in the main session, each through
+its own AskUserQuestion call (LIVE_TARGET first, then LIVE_PACKAGE). The header, question, labels
+and descriptions were taken exactly from `tests/test_demo1b_review_gate_record.py`, with
+`multiSelect` false and no recommendation label. No subagent asked, relayed or recorded either item.
+
+**The developer's selections (verbatim):**
+
+| Item | Option selected | Free-text notes |
+|------|-----------------|-----------------|
+| LIVE_TARGET | "Approve" | none |
+| LIVE_PACKAGE | "Approve" | none |
+
+**Ruling-record commit:** `9674daa5e1dd840ca81d33225881b3cb5c2b2020`. It touches only
+`29-CHECKPOINT-CONTRACTS-GATE.md`. Immediately before it, `git rev-list --count "$K..$T"` printed
+`0` (K `f74296ec24`, T `f7e4bcfff7`). Over the ruled record, `tests/test_demo1b_review_gate_record.py`
+reads `19 passed`, and the record has 0 CR bytes. `ruling_record_problems` returns `[]`, and
+`ruled_selection` returns `LIVE_PACKAGE: Approve` and `LIVE_TARGET: Approve`.
+
+**Orchestrator inferences (not rulings):**
+- Under the packet's option descriptions, both approvals let Phase 30 build the transport and the
+  live providers against the committed contracts, offline only. No run is authorised: the run still
+  waits for Phase 31's blocking go/no-go checkpoint, and the developer starts it with `!`.
+- One developer ruling was given earlier in this phase, outside this gate: DI-29-01-01, "Bump to
+  36, pin the name (Recommended)" (`c3a816a0a3`, logged at `6ce0ef2509`).

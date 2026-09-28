@@ -655,10 +655,39 @@ def _references(expression: ast.AST, names: frozenset[str] | set[str]) -> bool:
     return any(isinstance(node, ast.Name) and node.id in names for node in ast.walk(expression))
 
 
-def _root_derived_names(scope_node: ast.AST) -> set[str]:
+# R2-WR-02 (28-REVIEW-2.md): attributes that climb or re-derive a root from any path.
+ROOT_LIKE_ATTRIBUTES: Final[frozenset[str]] = frozenset({"parent", "parents", "cwd", "home"})
+
+
+def _root_like(expression: ast.AST, names: frozenset[str] | set[str]) -> bool:
+    """R2-WR-02: True when `expression` names one of `names` or `__file__`, climbs with a
+    `ROOT_LIKE_ATTRIBUTES` attribute, or carries a string constant that is absolute or has an
+    `ems` or `..` path segment. Over-approximates by design."""
+    for node in ast.walk(expression):
+        if isinstance(node, ast.Name) and (node.id in names or node.id == "__file__"):
+            return True
+        if isinstance(node, ast.Attribute) and node.attr in ROOT_LIKE_ATTRIBUTES:
+            return True
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            parts = re.split(r"[\\/]+", node.value)
+            if (
+                ".." in parts
+                or any(part.lower() == "ems" for part in parts)
+                or node.value.startswith(("/", "\\"))
+                or re.match(r"^[A-Za-z]:", node.value)
+            ):
+                return True
+    return False
+
+
+def _root_derived_names(scope_node: ast.AST, seed: frozenset[str] = frozenset()) -> set[str]:
     """Every name `scope_node` binds, directly or transitively, from an expression naming
     `ROOT_NAMES` -- assignment, augmented or annotated assignment, walrus, `for`, comprehension
-    and `with ... as` targets. Over-approximates by design."""
+    and `with ... as` targets. Over-approximates by design.
+
+    R2-WR-02: `seed` (the module-level derivations) counts as root-derived, and any `_root_like`
+    expression derives, so `EMS = EMS_ROOT` at module level and `Path(__file__).parents[1]` are
+    both followed. The result includes `seed`."""
     pairs: list[tuple[list[ast.AST], ast.AST]] = []
     for node in ast.walk(scope_node):
         if isinstance(node, ast.Assign):
@@ -671,12 +700,12 @@ def _root_derived_names(scope_node: ast.AST) -> set[str]:
             pairs.append(([node.target], node.iter))
         elif isinstance(node, ast.withitem) and node.optional_vars is not None:
             pairs.append(([node.optional_vars], node.context_expr))
-    derived: set[str] = set()
+    derived: set[str] = set(seed)
     changed = True
     while changed:
         changed = False
         for targets, value in pairs:
-            if not _references(value, ROOT_NAMES | derived):
+            if not _root_like(value, ROOT_NAMES | derived):
                 continue
             for target in targets:
                 for name in ast.walk(target):
@@ -751,7 +780,7 @@ def _write_helper_call_problems(
         repo = _bound_argument(node, positional, "repo")
         if repo is _UNKNOWN or repo is _MISSING:
             problems.append(f"{line}: {helper} repository argument cannot be read")
-        elif _references(repo, ROOT_NAMES | derived) and not exempt:
+        elif _root_like(repo, ROOT_NAMES | derived) and not exempt:
             problems.append(f"{line}: {helper} handed a repository derived from a root")
     if helper == "_init_throwaway":
         name = _bound_argument(node, positional, "name")
@@ -811,6 +840,14 @@ def imported_surface_problems(
                 for inner in ast.walk(function):
                     enclosing[inner] = function
     derived_by_scope: dict[ast.AST | None, set[str]] = {}
+    # R2-WR-02: module-level derivations (`EMS = EMS_ROOT`) seed every function's derivations.
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    module_statements = [
+        node for node in getattr(module_tree, "body", []) if not isinstance(node, definitions)
+    ]
+    module_seed = frozenset(
+        _root_derived_names(ast.Module(body=module_statements, type_ignores=[]))
+    )
 
     for root in scope:
         for node in ast.walk(root):
@@ -824,7 +861,9 @@ def imported_surface_problems(
                 callee = node.func.id
                 function = enclosing.get(node)
                 if function not in derived_by_scope:
-                    derived_by_scope[function] = _root_derived_names(function or root)
+                    derived_by_scope[function] = _root_derived_names(
+                        function or root, seed=module_seed
+                    )
                 binding = name_aliases.get(callee)
                 if binding is not None and _is_write_capable_helper(binding):
                     helper = binding[1]
@@ -834,7 +873,9 @@ def imported_surface_problems(
                         function, node, FOREIGN_TMP_PATH_PROBE_FUNCTIONS
                     )
                     exempt = foreign_probe or (
-                        _is_monkeypatched_refusal_probe(function) and inside_raises
+                        _is_monkeypatched_refusal_probe(function)
+                        and inside_raises
+                        and _probe_precondition(function, node, REFUSAL_PROBE_FUNCTIONS)
                     )
                     problems.extend(
                         _write_helper_call_problems(
@@ -1966,6 +2007,96 @@ def test_no_write_scan_fires_on_each_plain_python_write_route(name: str, source:
 def test_no_write_scan_passes_each_plain_string_replace(name: str, source: str) -> None:
     assert reference_write_sites(ast.parse(source)) == [], name
     assert scan_source(source) == [], name
+
+
+_PROBE_NAME: Final[str] = "test_no_write_the_throwaway_helper_refuses_the_ems_root"
+_PROBE_PATCH: Final[str] = '    monkeypatch.setattr(readonly_proof.subprocess, "run", stub)\n'
+_PROBE_CALL: Final[str] = (
+    "    with pytest.raises(AssertionError):\n"
+    + '        _throwaway_git(EMS_ROOT, "init", tmp_path=tmp_path)\n'
+)
+
+# R2-WR-02 (28-REVIEW-2.md) negative controls: root derivations the round 1 rule did not follow,
+# and refusal probes whose `run` patch is not in force at the call.
+_FORBIDDEN_ROOT_DERIVATION_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "module_level_root_alias",
+        _COMMIT_HELPER_IMPORT
+        + "EMS = EMS_ROOT\n\n\n"
+        + "def f(tmp_path):\n"
+        + '    _commit_files_in_throwaway(EMS, {}, tmp_path=tmp_path, message="m")\n',
+    ),
+    (
+        "fresh_repo_root",
+        _COMMIT_HELPER_IMPORT
+        + "def f(tmp_path):\n"
+        + "    here = Path(__file__).resolve()\n"
+        + '    _commit_files_in_throwaway(here, {}, tmp_path=tmp_path, message="m")\n',
+    ),
+    (
+        "ems_segment",
+        _READONLY_IMPORTS
+        + 'def f(tmp_path):\n    _throwaway_git(tmp_path / "ems", "init", tmp_path=tmp_path)\n',
+    ),
+    (
+        "dot_dot_segment",
+        _READONLY_IMPORTS
+        + "def f(tmp_path):\n"
+        + '    _throwaway_git(tmp_path / ".." / "x", "init", tmp_path=tmp_path)\n',
+    ),
+    (
+        "parent_climb",
+        _READONLY_IMPORTS
+        + 'def f(tmp_path):\n    _throwaway_git(tmp_path.parent, "init", tmp_path=tmp_path)\n',
+    ),
+    (
+        "probe_undone_before_the_call",
+        _READONLY_IMPORTS
+        + f"def {_PROBE_NAME}(monkeypatch, tmp_path):\n"
+        + _PROBE_PATCH
+        + "    monkeypatch.undo()\n"
+        + _PROBE_CALL,
+    ),
+    (
+        "probe_patched_after_the_call",
+        _READONLY_IMPORTS
+        + f"def {_PROBE_NAME}(monkeypatch, tmp_path):\n"
+        + _PROBE_CALL
+        + _PROBE_PATCH,
+    ),
+    (
+        "probe_patch_under_if",
+        _READONLY_IMPORTS
+        + f"def {_PROBE_NAME}(monkeypatch, tmp_path):\n"
+        + "    if flag:\n"
+        + "    "
+        + _PROBE_PATCH
+        + _PROBE_CALL,
+    ),
+    (
+        "probe_patch_restored",
+        _READONLY_IMPORTS
+        + f"def {_PROBE_NAME}(monkeypatch, tmp_path):\n"
+        + _PROBE_PATCH
+        + _PROBE_PATCH.replace("stub", "original")
+        + _PROBE_CALL,
+    ),
+    (
+        "probe_monkeypatch_aliased",
+        _READONLY_IMPORTS
+        + f"def {_PROBE_NAME}(monkeypatch, tmp_path):\n"
+        + _PROBE_PATCH
+        + "    patcher = monkeypatch\n"
+        + _PROBE_CALL,
+    ),
+)
+
+
+@pytest.mark.parametrize(("name", "source"), _FORBIDDEN_ROOT_DERIVATION_SOURCES)
+def test_no_write_scan_fires_on_each_root_derivation_or_lapsed_probe(
+    name: str, source: str
+) -> None:
+    assert scan_source(source), name
 
 
 def test_no_write_the_scanned_files_import_only_allowlisted_modules() -> None:

@@ -12,6 +12,8 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import hashlib
+import json
 import sys
 from pathlib import Path
 from typing import Final
@@ -162,6 +164,88 @@ def test_an_exhausted_or_missing_retained_set_is_classified(tmp_path: Path) -> N
     replay(repository_url)
     past_end = replay(transport.commit_url(commit_sha=double.COMMIT_SHA))
     assert past_end.error == "ReplayExhausted: no retained artifact left"
+
+
+def _retain(root: Path, count: int) -> list[str]:
+    fetch = double.RecordedFetch()
+    retaining = writer.RetainingFetch(fetch, root=root)
+    urls = [
+        transport.repository_url(),
+        transport.commit_url(commit_sha=double.COMMIT_SHA),
+        transport.tree_url(tree_sha=double.TREE_SHA),
+    ][:count]
+    for url in urls:
+        retaining(url)
+    return urls
+
+
+def _rewrite_record(root: Path, stem: str, **changes: object) -> None:
+    path = root / writer.RETAINED_RESPONSES_DIRNAME / f"{stem}.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record.update(changes)
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+
+def test_a_retained_set_not_bound_to_its_files_or_not_contiguous_is_refused(
+    tmp_path: Path,
+) -> None:
+    """WR-03 (Phase 30 review; probe D2): `body_file` must be the bare name
+    `<artifact_id>.body`, each record's `artifact_id` must be its own file stem, and the set must
+    be exactly `RESP-0001..RESP-n`. Any violation refuses the whole set, classified, never
+    served -- including a `body_file` escaping the retained directory with a matching digest."""
+    malformed = "ReplayUnavailable: RetainedSetMalformed"
+    repository_url = transport.repository_url()
+
+    intact = tmp_path / "intact"
+    _retain(intact, 3)
+    assert replay_module.RetainedResponseReplay(root=intact)(repository_url).error is None
+
+    escaping = tmp_path / "escaping"
+    _retain(escaping, 1)
+    outside = tmp_path / "outside_secret.txt"
+    outside.write_bytes(b"bytes that live outside the retained set\n")
+    _rewrite_record(
+        escaping,
+        "RESP-0001",
+        body_file="../../outside_secret.txt",
+        body_sha256=hashlib.sha256(outside.read_bytes()).hexdigest(),
+        body_byte_count=outside.stat().st_size,
+    )
+
+    other_body = tmp_path / "other_body"
+    _retain(other_body, 2)
+    _rewrite_record(other_body, "RESP-0001", body_file="RESP-0002.body")
+
+    renamed = tmp_path / "renamed"
+    _retain(renamed, 1)
+    retained_dir = renamed / writer.RETAINED_RESPONSES_DIRNAME
+    (retained_dir / "RESP-0001.json").rename(retained_dir / "RESP-0005.json")
+    (retained_dir / "RESP-0001.body").rename(retained_dir / "RESP-0005.body")
+    _rewrite_record(renamed, "RESP-0005", body_file="RESP-0005.body")
+
+    gap = tmp_path / "gap"
+    _retain(gap, 3)
+    (gap / writer.RETAINED_RESPONSES_DIRNAME / "RESP-0002.json").unlink()
+
+    not_an_object = tmp_path / "not_an_object"
+    (not_an_object / writer.RETAINED_RESPONSES_DIRNAME).mkdir(parents=True)
+    (not_an_object / writer.RETAINED_RESPONSES_DIRNAME / "RESP-0001.json").write_text(
+        "[]", encoding="utf-8"
+    )
+
+    for label, root in (
+        ("body_file escapes the retained directory", escaping),
+        ("body_file names another artifact's body", other_body),
+        ("artifact_id is not its file stem", renamed),
+        ("a gap in the sequence", gap),
+        ("a record that is not an object", not_an_object),
+    ):
+        replay = replay_module.RetainedResponseReplay(root=root)
+        result = replay(repository_url)
+        assert result.error == malformed, label
+        assert result.status is None, label
+        assert result.body == b"", label
+        assert replay.unconsumed_artifact_ids() == (), label
 
 
 def test_every_retained_artifact_is_consumed_exactly_once(tmp_path: Path) -> None:

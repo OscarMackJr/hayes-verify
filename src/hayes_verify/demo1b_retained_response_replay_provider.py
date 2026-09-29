@@ -50,6 +50,22 @@ class ReplayedResponse(NamedTuple):
     retrieved_at_utc: str
 
 
+class RetainedSetMalformed(ValueError):
+    """Raised inside `_ensure_loaded` only, and classified there as
+    `ReplayUnavailable: RetainedSetMalformed` -- never propagated (WR-03)."""
+
+
+def _record_is_bound_to_its_file(record: object, stem: str) -> bool:
+    """WR-03 (Phase 30 review): a provenance record is served only when its own `artifact_id` is
+    its file's stem and its `body_file` is exactly the bare name `<artifact_id>.body` -- never a
+    path, so no body outside the retained directory (and no other artifact's body) can be read."""
+    return (
+        isinstance(record, dict)
+        and record.get("artifact_id") == stem
+        and record.get("body_file") == f"{stem}.body"
+    )
+
+
 def _empty_reply(*, url: str, error: str, retrieved_at_utc: str = "") -> ReplayedResponse:
     return ReplayedResponse(
         url=url, status=None, headers=(), body=b"", error=error, retrieved_at_utc=retrieved_at_utc
@@ -61,7 +77,9 @@ class RetainedResponseReplay:
     order, digest-checked, never raising and never touching the network.
 
     `__init__` does no I/O; the retained set under `root/retained_responses/RESP-*.json` is
-    loaded once, on the first call, sorted by `artifact_id`. Every call consumes the next
+    loaded once, on the first call, sorted by `artifact_id`; a record not bound to its own file
+    (`_record_is_bound_to_its_file`) or a set that is not exactly `RESP-0001..RESP-n` refuses the
+    whole set as `ReplayUnavailable: RetainedSetMalformed` (WR-03). Every call consumes the next
     artifact position exactly once, whatever the outcome -- `unconsumed_artifact_ids` names what
     has not yet been served.
     """
@@ -87,8 +105,16 @@ class RetainedResponseReplay:
                         and path.suffix == ".json"
                         and _ARTIFACT_ID_PATTERN.fullmatch(path.stem)
                     ):
-                        records.append(json.loads(path.read_text(encoding="utf-8")))
+                        record = json.loads(path.read_text(encoding="utf-8"))
+                        if not _record_is_bound_to_its_file(record, path.stem):
+                            raise RetainedSetMalformed(path.name)
+                        records.append(record)
             self._artifacts = sorted(records, key=lambda record: record["artifact_id"])
+            # WR-03: the set must be exactly RESP-0001..RESP-n, with no gap -- a missing middle
+            # artifact refuses the whole set rather than silently shifting what is served.
+            served_ids = [record["artifact_id"] for record in self._artifacts]
+            if served_ids != [f"RESP-{index:04d}" for index in range(1, len(served_ids) + 1)]:
+                raise RetainedSetMalformed("retained set is not contiguous from RESP-0001")
         except Exception as exc:  # noqa: BLE001 -- classify the whole set, never propagate
             self._load_error_type = type(exc).__name__
             self._artifacts = []

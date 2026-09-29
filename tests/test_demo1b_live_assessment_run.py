@@ -269,6 +269,37 @@ def test_the_live_package_replays_from_retained_responses_alone(tmp_path: Path) 
     assert replay.unconsumed_artifact_ids() == ()
 
 
+def test_a_replay_of_a_retained_set_missing_its_last_artifact_is_refused(tmp_path: Path) -> None:
+    """WR-03 (Phase 30 review; probe D6): a truncated retained set -- its last artifact dropped,
+    which leaves `RESP-0001..RESP-n-1` contiguous -- must not replay as a clean run. The replayed
+    run's last read is classified `ReplayExhausted`, so the run is a governed acquisition stop
+    with a non-zero exit code and a package unlike the original."""
+    first_root = tmp_path / "run1"
+    first = acquisition.run_live_assessment(**_base_kwargs(tmp_path, run_root=first_root))
+    assert first["exit_code"] == acquisition.EXIT_OK
+
+    retained_dir = first_root / writer.RETAINED_RESPONSES_DIRNAME
+    last_id = first["retained_artifact_ids"][-1]
+    (retained_dir / f"{last_id}.json").unlink()
+    (retained_dir / f"{last_id}.body").unlink()
+
+    replay = replay_provider.RetainedResponseReplay(root=first_root)
+    second_root = tmp_path / "run2"
+    second = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, run_root=second_root, fetch=replay)
+    )
+    assert second["exit_code"] == acquisition.EXIT_ACQUISITION_REFUSED
+    assert second["stage_refusal"] == "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE"
+    statements = {
+        entry["limitation_code"]: entry["statement"]
+        for entry in second["package"]["known_limitations"]
+    }
+    assert "platform read_error: TransportFailure: ReplayExhausted" in (
+        statements["EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE"]
+    )
+    assert (first_root / "package.json").read_bytes() != (second_root / "package.json").read_bytes()
+
+
 # ---------------------------------------------------------------------------------------------
 # 4. A target refusal writes a governed package
 # ---------------------------------------------------------------------------------------------

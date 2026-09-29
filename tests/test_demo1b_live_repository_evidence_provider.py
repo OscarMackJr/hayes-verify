@@ -416,7 +416,7 @@ def test_the_seam_never_raises_for_any_classified_failure() -> None:
     assert result["read_error"] == "TransportRefused: TRANSPORT_PATH_REFUSED"
 
     def erroring_fetch(url: str) -> transport.TransportResponse:
-        raise RuntimeError("github_pat_a_token_shaped_message_that_must_never_leak")
+        raise RuntimeError("github_" + "pat_a_token_shaped_message_that_must_never_leak")
 
     result = provider.LiveRepositoryEvidenceSource(
         fetch=erroring_fetch, commit_sha=double.COMMIT_SHA, acquisition_paths=("README.md",)

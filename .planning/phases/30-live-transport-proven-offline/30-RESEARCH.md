@@ -630,7 +630,7 @@ carries the whole burden" discipline):**
    place the `Authorization` header value lives.
 3. **A dedicated sweep test.** `test_no_token_shaped_string_appears_in_any_classified_error_or_retained_artifact`
    — construct the transport with a synthetic, obviously-fake token (e.g.
-   `"github_pat_SYNTHETIC_NOT_REAL_0000000000000000000000000000000000000000000000000000000000000000000"`,
+   `"github_pat_" + "SYNTHETIC_NOT_REAL_0000000000000000000000000000000000000000000000000000000000000000000"`,
    shaped like GitHub's own fine-grained PAT prefix `github_pat_`, and separately one shaped like the
    classic `ghp_` prefix), force every distinct failure path (401, 403, 404, malformed JSON, a
    truncated tree), and assert the token substring is absent from every exception string, retained

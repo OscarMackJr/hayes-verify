@@ -1056,9 +1056,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
-    new_since_phase_23 = frozenset({"demo1b_contracts.py", "demo1b_github_transport.py"})
+    new_since_phase_23 = frozenset(
+        {"demo1b_contracts.py", "demo1b_github_transport.py", "demo1b_live_target_resolution.py"}
+    )
     assert globbed <= all_source
-    assert len(outside) == 37
+    assert len(outside) == 38
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

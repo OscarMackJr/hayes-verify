@@ -53,8 +53,10 @@ _SANCTIONED_DEMO1B_NETWORK_CAPABLE_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "src/hayes_verify/demo1b_github_transport.py": frozenset({"urllib"}),
 }
 
-# The 30-02 row set: exactly one row, measured from 30-01's transport module's own AST at this
-# commit. `hayes` is empty -- the transport module imports no `hayes_verify` name at all.
+# The 30-02/30-03 row set: one row per landed module, measured from its own AST at this commit.
+# `demo1b_github_transport.py`'s `hayes` is empty -- it imports no `hayes_verify` name at all.
+# `demo1b_live_target_resolution.py` reads exactly the three transport reads it calls (D30-07:
+# no alias on the `hayes_verify` import, so the bound name is the submodule's own name).
 _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
     "demo1b_github_transport.py": {
         "plain": frozenset(
@@ -63,10 +65,20 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
         "from": frozenset({"__future__", "collections.abc", "typing"}),
         "hayes": {},
     },
+    "demo1b_live_target_resolution.py": {
+        "plain": frozenset({"re"}),
+        "from": frozenset({"__future__", "collections.abc", "typing", "hayes_verify"}),
+        "hayes": {
+            "demo1b_github_transport": frozenset({"read_repository", "read_commit", "read_tree"})
+        },
+    },
 }
 
 # The Phase 30 source modules on disk at this commit, in landing order (P30-H15).
-PHASE_30_MODULES_LANDED: Final[tuple[str, ...]] = ("demo1b_github_transport.py",)
+PHASE_30_MODULES_LANDED: Final[tuple[str, ...]] = (
+    "demo1b_github_transport.py",
+    "demo1b_live_target_resolution.py",
+)
 
 # For every demo1b test-surface file, the exact bare-name imports of sibling tests/ modules it
 # makes -- so a transitive reach through a test helper is visible and pinned. The five Phase 29
@@ -84,6 +96,7 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "tests/test_demo1b_github_transport.py": frozenset({"demo1b_recorded_github"}),
     "tests/test_demo1b_phase30_governance.py": frozenset(),
     "tests/demo1b_recorded_github.py": frozenset(),
+    "tests/test_demo1b_live_target_resolution.py": frozenset({"demo1b_recorded_github"}),
 }
 
 

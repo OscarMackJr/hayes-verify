@@ -172,3 +172,64 @@ All four match their pre-registered output exactly. DEMO-1A and Phase 29 bytes a
 at the close of Wave 2; the only demo1a edit across the whole phase remains the D30-06 pin in
 `tests/test_demo1a_profile_boundaries.py`, made in 30-01. This governance file (30-02) added no
 new `src/hayes_verify/demo1b_*` module, so the SEC-23-01 pin stays at 37, unchanged from 30-01.
+
+## 30-03 Task 1 -- RED
+
+The 13 tests of `tests/test_demo1b_live_target_resolution.py` were written against
+`src/hayes_verify/demo1b_live_target_resolution.py` in its final, real form (the plan's own
+§ Pre-registered design fully specifies the module's public shape, the same discipline 30-01 and
+30-02 used). Since a first real run against the completed module and test file together produced
+no failures (the implementation was correct on the first pass), genuine RED was produced instead
+by temporarily moving the module out of `src/hayes_verify/` (to the session scratchpad, never
+`git rm`/`git clean`) and running the real, unmodified 13 tests against its absence -- an honestly
+observed collection failure, not a synthesized transcript.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_target_resolution.py`
+(with `src/hayes_verify/demo1b_live_target_resolution.py` temporarily absent)
+
+Output (verbatim, tail):
+```
+ImportError while importing test module 'C:\temp\standars\hayes-verify\tests\test_demo1b_live_target_resolution.py'.
+...
+E   ImportError: cannot import name 'demo1b_live_target_resolution' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py). Did you mean: 'demo1a_target_resolution'?
+=========================== short test summary info ===========================
+ERROR tests/test_demo1b_live_target_resolution.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+```
+
+Summary line (verbatim): `1 error in 0.28s`
+
+The module was then restored (moved back from the scratchpad to `src/hayes_verify/`, byte-identical
+to what the RED run's absence was measured against) and the suite re-run for GREEN below.
+
+## 30-03 Task 1 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_target_resolution.py`
+
+Summary line (verbatim): `13 passed in 0.13s`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_target_resolution.py tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim): `21 passed in 0.36s` (matches this task's own `<verify>`, 13 + 8)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `23 passed in 2.65s` (the SEC-23-01 pin now reads 38)
+
+Command: `./.venv/Scripts/python.exe -c "import sys;sys.path.insert(0,'src');from hayes_verify import demo1b_live_target_resolution as r;print(r.LIVE_TARGET_RESOLUTION_REFUSAL_CODES)"`
+
+Output (verbatim): `('TARGET_SHA_TOO_SHORT', 'TARGET_REPOSITORY_NOT_REGISTERED', 'TARGET_REPOSITORY_SUBSTITUTED', 'TARGET_OBJECT_MISSING', 'TARGET_REF_MOVED')`
+(matches the pre-registered 5-tuple exactly)
+
+Command: `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1b_live_target_resolution.py tests/test_demo1b_live_target_resolution.py tests/test_demo1a_profile_boundaries.py tests/test_demo1b_phase30_governance.py`
+
+Output (verbatim): `All checks passed!`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 1.75s` (0 failed; no new file needed a single-token carve-out)
+
+SEC-23-01 figures: `demo1b_live_target_resolution.py` is the second of the seven pre-registered
+modules (P30-H15), landing in this same commit as its pin bump: `new_since_phase_23` now holds
+`{"demo1b_contracts.py", "demo1b_github_transport.py", "demo1b_live_target_resolution.py"}`, and
+`len(outside)` reads 38, matching D30-06/P30-H15's pre-registered figure for 30-03 exactly.

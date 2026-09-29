@@ -1,0 +1,687 @@
+"""TRANSPORT-03/04/07: 21 named tests for `src/hayes_verify/demo1b_github_transport.py` (30-01).
+
+Every test in this file runs only under the installed netblock -- no test opens a network
+connection, and `test_an_unstubbed_fetch_is_refused_by_the_netblock` is the positive control that
+proves the block is load-bearing for this module's own real, unstubbed call site. This file
+imports no `urllib`, `http`, `socket`, `subprocess`, `importlib` or `asyncio` name (D30-07): it
+reaches the netblock's installed-state flag and error class through
+`sys.modules["tests.aa4_suite_netblock"]`, the plugin identity `-p tests.aa4_suite_netblock`
+installs, never through a top-level import of that module.
+
+Reproduction (never a bare `python`, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1b_github_transport.py
+"""
+
+from __future__ import annotations
+
+import ast
+import base64
+import hashlib
+import inspect
+import sys
+from pathlib import Path
+from typing import Final
+
+import demo1b_recorded_github as double
+import pytest
+
+from hayes_verify import demo1b_contracts
+from hayes_verify import demo1b_github_transport as transport
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+MODULE_PATH: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1b_github_transport.py"
+THIS_TEST_FILE: Final[Path] = Path(__file__).resolve()
+
+
+def _netblock() -> object:
+    """The `-p`-loaded plugin identity, already installed by the time any test in this file
+    runs -- reached through `sys.modules`, never through a top-level `import` of this file
+    (which would put a `socket`-importing module on this test file's own D30-07 surface)."""
+    return sys.modules["tests.aa4_suite_netblock"]
+
+
+def _entry(corpus: dict, url: str) -> dict:
+    for entry in corpus["responses"]:
+        if entry["url"] == url:
+            return entry
+    raise AssertionError(f"no recorded entry for {url}")
+
+
+def test_the_http_verb_allowlist_is_pinned_to_exactly_get() -> None:
+    assert transport.ALLOWED_HTTP_METHODS == frozenset({"GET"})
+    url = transport.repository_url()
+    for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD"):
+        opener = double.RecordedOpener()
+        with pytest.raises(transport.TransportRefusedError) as excinfo:
+            transport.github_get(
+                url,
+                token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+                clock=double.fixed_clock,
+                opener=opener,
+                method=method,
+            )
+        assert excinfo.value.code == "TRANSPORT_METHOD_REFUSED"
+        assert opener.requests == []
+
+
+def test_a_non_https_scheme_is_refused_before_any_request_is_built() -> None:
+    for url in (
+        "http://api.github.com/repos/oscarmackjr-twg/RiskMVP",
+        "ftp://api.github.com/repos/oscarmackjr-twg/RiskMVP",
+    ):
+        opener = double.RecordedOpener()
+        calls: list[int] = []
+
+        def token_provider(calls: list[int] = calls) -> str:
+            calls.append(1)
+            return "token"
+
+        with pytest.raises(transport.TransportRefusedError) as excinfo:
+            transport.github_get(
+                url, token_provider=token_provider, clock=double.fixed_clock, opener=opener
+            )
+        assert excinfo.value.code == "TRANSPORT_SCHEME_REFUSED"
+        assert opener.requests == []
+        assert calls == []
+
+
+def test_any_host_other_than_the_api_host_is_refused() -> None:
+    for url in (
+        "https://github.com/repos/oscarmackjr-twg/RiskMVP",
+        "https://api.github.com.evil.example/repos/oscarmackjr-twg/RiskMVP",
+        "https://api.github.com:443/repos/oscarmackjr-twg/RiskMVP",
+        "https://x@api.github.com/repos/oscarmackjr-twg/RiskMVP",
+        "https://API.GITHUB.COM/repos/oscarmackjr-twg/RiskMVP",
+    ):
+        opener = double.RecordedOpener()
+        with pytest.raises(transport.TransportRefusedError) as excinfo:
+            transport.github_get(
+                url,
+                token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+                clock=double.fixed_clock,
+                opener=opener,
+            )
+        assert excinfo.value.code == "TRANSPORT_HOST_REFUSED"
+        assert opener.requests == []
+
+
+def test_only_the_four_ruled_repository_paths_are_admitted() -> None:
+    good_urls = (
+        transport.repository_url(),
+        transport.commit_url(commit_sha=double.COMMIT_SHA),
+        transport.tree_url(tree_sha=double.TREE_SHA),
+        transport.blob_url(blob_sha=double.README_BLOB_SHA),
+    )
+    for url in good_urls:
+        transport._require_admitted("GET", url)  # must not raise
+
+    base = transport.repository_url()
+    bad_urls = (
+        "https://api.github.com/repos/another-owner/RiskMVP",
+        "https://api.github.com/repos/oscarmackjr-twg/another-repo",
+        f"{base}/branches/main",
+        f"{base}/git/refs/heads/main",
+        f"{base}/commits/main",
+        f"{base}/git/trees/{'a' * 40}",
+        f"{base}/git/trees/{'a' * 40}?recursive=1&extra=1",
+        f"{base}/git/blobs/{'a' * 39}",
+        f"{base}/commits/{'A' * 40}",
+        f"{base}/../RiskMVP",
+        f"{base}/",
+        f"{base}#fragment",
+        f"{base}\n",
+    )
+    for url in bad_urls:
+        with pytest.raises(transport.TransportRefusedError) as excinfo:
+            transport._require_admitted("GET", url)
+        assert excinfo.value.code == "TRANSPORT_PATH_REFUSED", url
+
+    assert transport.TRANSPORT_REFUSAL_CODES == tuple(
+        code for code, _predicate in transport._REQUEST_CHECKS
+    )
+    assert transport.TRANSPORT_REFUSAL_CODES == (
+        "TRANSPORT_METHOD_REFUSED",
+        "TRANSPORT_SCHEME_REFUSED",
+        "TRANSPORT_HOST_REFUSED",
+        "TRANSPORT_PATH_REFUSED",
+    )
+
+
+def test_the_url_builders_require_a_full_sha_and_have_no_default() -> None:
+    for builder, param_name in (
+        (transport.commit_url, "commit_sha"),
+        (transport.tree_url, "tree_sha"),
+        (transport.blob_url, "blob_sha"),
+    ):
+        signature = inspect.signature(builder)
+        parameter = signature.parameters[param_name]
+        assert parameter.kind == inspect.Parameter.KEYWORD_ONLY
+        assert parameter.default is inspect.Parameter.empty
+
+        for bad_value in ("main", "HEAD", "a" * 39, "A" * 40):
+            with pytest.raises(transport.TransportRefusedError) as excinfo:
+                builder(**{param_name: bad_value})
+            assert excinfo.value.code == "TRANSPORT_PATH_REFUSED"
+
+    for name, obj in vars(transport).items():
+        if not inspect.isfunction(obj) or name.startswith("_"):
+            continue
+        for param_name in inspect.signature(obj).parameters:
+            assert param_name not in ("ref", "branch", "refname"), (name, param_name)
+
+
+def test_the_request_carries_the_pinned_headers_and_the_injected_token() -> None:
+    url = transport.repository_url()
+    opener = double.RecordedOpener()
+    captured_headers: list[tuple[str | None, str | None]] = []
+
+    def capturing_opener(request: object) -> transport.RawReply:
+        captured_headers.append(
+            (
+                request.get_header("Accept"),  # type: ignore[attr-defined]
+                # `Request.get_header` does no case-folding of its own; the key it looks up
+                # must match the exact `str.capitalize()`-normalised form `add_header` stored.
+                request.get_header("X-github-api-version"),  # type: ignore[attr-defined]
+            )
+        )
+        return opener(request)
+
+    calls = {"n": 0}
+
+    def token_provider() -> str:
+        calls["n"] += 1
+        return double.SYNTHETIC_CLASSIC_TOKEN
+
+    fetch = transport.make_fetch(
+        token_provider=token_provider, clock=double.fixed_clock, opener=capturing_opener
+    )
+    response = fetch(url)
+
+    assert opener.requests == [("GET", url, f"Bearer {double.SYNTHETIC_CLASSIC_TOKEN}")]
+    assert captured_headers == [(transport.ACCEPT_MEDIA_TYPE, transport.API_VERSION)]
+    assert calls["n"] == 1
+
+    entry = double.load_corpus()["responses"][0]
+    assert entry["url"] == url
+    assert response.status == 200
+    assert response.headers == tuple((name, value) for name, value in entry["headers"])
+    assert response.body == double.body_bytes(entry["body"])
+
+
+def test_every_classified_status_is_returned_once_and_never_retried() -> None:
+    url = transport.repository_url()
+    cases = (
+        transport.RawReply(status=301, headers=(), body=b"", error=None),
+        transport.RawReply(status=401, headers=(), body=b"", error=None),
+        transport.RawReply(
+            status=403, headers=(("X-RateLimit-Remaining", "0"),), body=b"", error=None
+        ),
+        transport.RawReply(status=403, headers=(), body=b"", error=None),
+        transport.RawReply(status=404, headers=(), body=b"", error=None),
+        transport.RawReply(status=422, headers=(), body=b"", error=None),
+        transport.RawReply(status=429, headers=(), body=b"", error=None),
+        transport.RawReply(status=500, headers=(), body=b"", error=None),
+    )
+    for reply in cases:
+        opener = double.RecordedOpener(overrides={url: reply})
+        response = transport.github_get(
+            url,
+            token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+            clock=double.fixed_clock,
+            opener=opener,
+        )
+        assert len(opener.requests) == 1
+        assert response.status == reply.status
+
+
+def test_classify_response_names_each_failure_cause_distinctly() -> None:
+    def response(status: int | None, headers: tuple[tuple[str, str], ...] = (), error=None):
+        return transport.TransportResponse(
+            url="https://api.github.com/x",
+            status=status,
+            headers=headers,
+            body=b"",
+            error=error,
+            retrieved_at_utc=double.FIXED_RETRIEVED_AT_UTC,
+        )
+
+    strings = [
+        transport.classify_response(response(None, error="URLError: ConnectionRefusedError")),
+        transport.classify_response(response(301)),
+        transport.classify_response(response(302)),
+        transport.classify_response(response(303)),
+        transport.classify_response(response(307)),
+        transport.classify_response(response(308)),
+        transport.classify_response(response(401)),
+        transport.classify_response(response(403, headers=(("X-RateLimit-Remaining", "0"),))),
+        transport.classify_response(response(403)),
+        transport.classify_response(response(404)),
+        transport.classify_response(response(422)),
+        transport.classify_response(response(429)),
+        transport.classify_response(response(418)),
+    ]
+    assert transport.classify_response(response(200)) is None
+    assert None not in strings
+    assert len(strings) == len(set(strings))
+
+
+def test_an_http_error_is_converted_from_status_and_headers_only() -> None:
+    token = double.SYNTHETIC_FINE_GRAINED_TOKEN
+
+    class _DuckHTTPError:
+        def __init__(self) -> None:
+            self.code = 403
+            self.headers = {
+                "Authorization": f"Bearer {token}",
+                "Set-Cookie": "session=evil",
+                "X-RateLimit-Remaining": "0",
+            }
+
+        def read(self) -> bytes:
+            return b'{"message": "forbidden"}'
+
+        def __str__(self) -> str:  # pragma: no cover -- never called by production code
+            return f"HTTPError 403: Bearer {token}"
+
+        def __repr__(self) -> str:  # pragma: no cover -- never called by production code
+            return f"<DuckHTTPError token={token}>"
+
+    reply = transport._reply_from_http_error(_DuckHTTPError())
+    assert reply.status == 403
+    assert reply.headers == (("X-RateLimit-Remaining", "0"),)
+    assert reply.body == b'{"message": "forbidden"}'
+    assert reply.error is None
+    assert token not in repr(reply)
+    assert "Bearer" not in repr(reply)
+
+
+def _function_def(tree: ast.AST, name: str) -> ast.FunctionDef:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return node
+    raise AssertionError(f"function {name!r} not found")
+
+
+def _opener_open_calls(node: ast.AST) -> list[ast.Call]:
+    calls: list[ast.Call] = []
+    for child in ast.walk(node):
+        if (
+            isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Attribute)
+            and child.func.attr == "open"
+            and isinstance(child.func.value, ast.Name)
+            and child.func.value.id == "_OPENER"
+        ):
+            calls.append(child)
+    return calls
+
+
+def _request_construction_calls(node: ast.AST) -> list[ast.Call]:
+    calls: list[ast.Call] = []
+    for child in ast.walk(node):
+        if not (isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute)):
+            continue
+        if child.func.attr != "Request":
+            continue
+        value = child.func.value
+        if (
+            isinstance(value, ast.Attribute)
+            and value.attr == "request"
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "urllib"
+        ):
+            calls.append(child)
+    return calls
+
+
+def _dotted_name(node: ast.AST) -> str:
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
+def _try_handler_order(node: ast.AST) -> list[str]:
+    for child in ast.walk(node):
+        if isinstance(child, ast.Try):
+            return [_dotted_name(handler.type) for handler in child.handlers if handler.type]
+    raise AssertionError("no try block found")
+
+
+def test_the_urllib_call_site_is_single_and_catches_http_error_before_url_error() -> None:
+    source = MODULE_PATH.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+
+    urllib_open_func = _function_def(tree, "_urllib_open")
+    assert len(_opener_open_calls(urllib_open_func)) == 1
+    assert len(_opener_open_calls(tree)) == 1  # single call site in the whole module
+
+    github_get_func = _function_def(tree, "github_get")
+    assert len(_request_construction_calls(github_get_func)) == 1
+    assert len(_request_construction_calls(tree)) == 1
+
+    expected_handler_order = ["urllib.error.HTTPError", "urllib.error.URLError"]
+    assert _try_handler_order(urllib_open_func) == expected_handler_order
+
+    for child in ast.walk(urllib_open_func):
+        is_str_or_repr_call = (
+            isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Name)
+            and child.func.id in ("str", "repr")
+            and child.args
+        )
+        if is_str_or_repr_call:
+            first = child.args[0]  # type: ignore[attr-defined]
+            assert not (isinstance(first, ast.Name) and first.id == "exc")
+        if isinstance(child, ast.JoinedStr):
+            for value in child.values:
+                if isinstance(value, ast.FormattedValue):
+                    assert not (isinstance(value.value, ast.Name) and value.value.id == "exc")
+
+    # Positive control: a planted source with the handlers reversed is reported.
+    planted_source = (
+        "def _urllib_open(request):\n"
+        "    try:\n"
+        "        with _OPENER.open(request) as response:\n"
+        "            pass\n"
+        "    except urllib.error.URLError as exc:\n"
+        "        return None\n"
+        "    except urllib.error.HTTPError as exc:\n"
+        "        return None\n"
+    )
+    planted_tree = ast.parse(planted_source)
+    planted_func = _function_def(planted_tree, "_urllib_open")
+    assert _try_handler_order(planted_func) != ["urllib.error.HTTPError", "urllib.error.URLError"]
+
+
+def test_redirects_are_never_followed() -> None:
+    handler = transport._NoRedirectHandler()
+    result = handler.redirect_request(None, None, 301, "", {}, "https://example.invalid/")
+    assert result is None
+    assert any(isinstance(h, transport._NoRedirectHandler) for h in transport._OPENER.handlers)
+
+
+_FORBIDDEN_TLS_NAMES: Final[frozenset[str]] = frozenset(
+    {"_create_unverified_context", "CERT_NONE", "check_hostname", "verify_mode", "context"}
+)
+
+
+def _names_and_attrs(tree: ast.AST) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            found.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            found.add(node.attr)
+    return found
+
+
+def test_tls_verification_is_never_disabled() -> None:
+    tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
+    assert _names_and_attrs(tree) & _FORBIDDEN_TLS_NAMES == set()
+
+    planted = ast.parse("context = ssl._create_unverified_context()\n")
+    assert _names_and_attrs(planted) & _FORBIDDEN_TLS_NAMES
+
+
+_FAILURE_OVERRIDES: Final[tuple[transport.RawReply, ...]] = (
+    transport.RawReply(status=401, headers=(), body=b"{}", error=None),
+    transport.RawReply(
+        status=403, headers=(("X-RateLimit-Remaining", "0"),), body=b"{}", error=None
+    ),
+    transport.RawReply(status=404, headers=(), body=b"{}", error=None),
+    transport.RawReply(status=422, headers=(), body=b"{}", error=None),
+    transport.RawReply(status=429, headers=(), body=b"{}", error=None),
+    transport.RawReply(status=500, headers=(), body=b"{}", error=None),
+    transport.RawReply(status=None, headers=(), body=b"", error="URLError: ConnectionRefusedError"),
+)
+
+
+def _assert_no_token_leak(response: transport.TransportResponse, token: str) -> None:
+    assert token not in repr(response)
+    assert "Bearer" not in repr(response)
+    if response.error is not None:
+        assert token not in response.error
+        assert "Bearer" not in response.error
+    classification = transport.classify_response(response)
+    if classification is not None:
+        assert token not in classification
+        assert "Bearer" not in classification
+
+
+def test_redaction_no_token_shaped_string_reaches_a_response_error_or_repr() -> None:
+    url = transport.repository_url()
+    for token in (double.SYNTHETIC_FINE_GRAINED_TOKEN, double.SYNTHETIC_CLASSIC_TOKEN):
+
+        def token_provider(token: str = token) -> str:
+            return token
+
+        opener = double.RecordedOpener()
+        fetch = transport.make_fetch(
+            token_provider=token_provider, clock=double.fixed_clock, opener=opener
+        )
+        _assert_no_token_leak(fetch(url), token)
+        assert token not in repr(fetch)
+        assert "Bearer" not in repr(fetch)
+
+        for reply in _FAILURE_OVERRIDES:
+            opener = double.RecordedOpener(overrides={url: reply})
+            fetch = transport.make_fetch(
+                token_provider=token_provider, clock=double.fixed_clock, opener=opener
+            )
+            _assert_no_token_leak(fetch(url), token)
+
+        def bad_token_provider(token: str = token) -> str:
+            return token + "\n"
+
+        opener = double.RecordedOpener()
+        bad_fetch = transport.make_fetch(
+            token_provider=bad_token_provider, clock=double.fixed_clock, opener=opener
+        )
+        with pytest.raises(transport.TransportPreconditionError) as excinfo:
+            bad_fetch(url)
+        assert token not in str(excinfo.value)
+        assert "Bearer" not in str(excinfo.value)
+
+        # Positive control: the token WAS injected, so the sweep above is not vacuous.
+        opener = double.RecordedOpener()
+        fetch = transport.make_fetch(
+            token_provider=token_provider, clock=double.fixed_clock, opener=opener
+        )
+        fetch(url)
+        assert opener.requests[-1][2] == f"Bearer {token}"
+
+
+def test_an_unstubbed_fetch_is_refused_by_the_netblock() -> None:
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    fetch = transport.make_fetch(
+        token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN, clock=double.fixed_clock
+    )
+    response = fetch(transport.repository_url())
+    assert response.status is None
+    assert response.error == "URLError: NetworkAccessBlockedError"
+    assert _netblock() is not None  # the flag above is the load-bearing assertion, not this
+
+
+def test_the_credential_environment_variable_name_is_pinned() -> None:
+    assert transport.CREDENTIAL_ENV_VAR_NAME == "HAYES_DEMO1B_GITHUB_TOKEN"
+    tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert all(alias.name.split(".")[0] != "os" for alias in node.names)
+        if isinstance(node, ast.ImportFrom):
+            assert node.module != "os"
+        if isinstance(node, ast.Name):
+            assert node.id not in ("environ", "getenv", "putenv")
+        if isinstance(node, ast.Attribute):
+            assert node.attr not in ("environ", "getenv", "putenv")
+
+
+def test_the_required_token_permissions_are_pinned_to_contents_and_metadata_read() -> None:
+    assert transport.REQUIRED_TOKEN_PERMISSIONS == ("Contents: read", "Metadata: read")
+
+
+def test_the_recorded_headers_are_an_allowlist_never_the_request() -> None:
+    assert transport.RECORDED_HEADER_NAMES == (
+        "Retry-After",
+        "X-GitHub-Request-Id",
+        "X-RateLimit-Remaining",
+        "X-RateLimit-Reset",
+    )
+    filtered = transport._filter_recorded_headers(
+        {"authorization": "Bearer x", "set-cookie": "a=b", "x-ratelimit-remaining": "42"}
+    )
+    assert filtered == (("X-RateLimit-Remaining", "42"),)
+    assert transport.TransportResponse._fields == (
+        "url",
+        "status",
+        "headers",
+        "body",
+        "error",
+        "retrieved_at_utc",
+    )
+
+
+def test_the_pinned_repository_equals_the_frozen_live_target_contract() -> None:
+    schema = demo1b_contracts.load_schema(demo1b_contracts.LIVE_TARGET_CONTRACT_SCHEMA_NAME)
+    repository = schema["properties"]["repository"]["properties"]
+    assert transport.REPOSITORY_HOST == repository["repository_host"]["const"]
+    assert transport.REPOSITORY_OWNER == repository["repository_owner"]["const"]
+    assert transport.REPOSITORY_NAME == repository["repository_name"]["const"]
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    tree = ast.parse(THIS_TEST_FILE.read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    gates = transport.CAPABILITY_CONTROL_GATES
+    assert len(gates) > 0
+    for capability, gate_name in gates:
+        assert hasattr(transport, capability), capability
+        assert gate_name in defined, gate_name
+
+
+def test_the_recorded_corpus_is_byte_pinned_and_self_consistent() -> None:
+    raw = double.CORPUS_PATH.read_bytes()
+    assert (
+        hashlib.sha256(raw).hexdigest()
+        == "378770e7e4a9cd7ccc002e9d52c97b57f183c2428f346554a17e33cb1a5dfdc9"
+    )
+    assert b"\r" not in raw
+
+    corpus = double.load_corpus()
+    by_url = {entry["url"]: entry for entry in corpus["responses"]}
+    commit_entry = by_url[transport.commit_url(commit_sha=double.COMMIT_SHA)]
+    tree_sha = commit_entry["body"]["commit"]["tree"]["sha"]
+    tree_entry = by_url[transport.tree_url(tree_sha=tree_sha)]
+    assert tree_entry["body"]["sha"] == tree_sha
+
+    for tree_item in tree_entry["body"]["tree"]:
+        if tree_item["type"] != "blob":
+            continue
+        blob_entry = by_url[transport.blob_url(blob_sha=tree_item["sha"])]
+        decoded = base64.b64decode(blob_entry["body"]["content"].replace("\n", ""))
+        digest = hashlib.sha1(
+            b"blob %d\x00" % len(decoded) + decoded, usedforsecurity=False
+        ).hexdigest()
+        assert digest == tree_item["sha"]
+        assert digest == blob_entry["body"]["sha"]
+
+
+def test_the_recorded_fetch_serves_only_recorded_urls() -> None:
+    fetch = double.RecordedFetch()
+    unrecorded_url = transport.commit_url(commit_sha="c" * 40)
+    response = fetch(unrecorded_url)
+    assert response.status is None
+    assert response.error == "RecordedFetch: no recorded response"
+
+    fetch = double.RecordedFetch()
+    assert transport.read_repository(fetch).read_error is None
+    assert transport.read_commit(fetch, commit_sha=double.COMMIT_SHA).read_error is None
+    assert transport.read_tree(fetch, tree_sha=double.TREE_SHA).read_error is None
+    assert transport.read_blob(fetch, blob_sha=double.README_BLOB_SHA).read_error is None
+
+    def _mutated_fetch(mutate) -> double.RecordedFetch:  # type: ignore[no-untyped-def]
+        corpus = double.deep_copy_corpus()
+        mutate(corpus)
+        return double.RecordedFetch(corpus)
+
+    commit_url = transport.commit_url(commit_sha=double.COMMIT_SHA)
+    tree_url = transport.tree_url(tree_sha=double.TREE_SHA)
+    blob_url = transport.blob_url(blob_sha=double.README_BLOB_SHA)
+
+    def _set_commit_sha(corpus: dict) -> None:
+        _entry(corpus, commit_url)["body"]["sha"] = "f" * 40
+
+    result = transport.read_commit(_mutated_fetch(_set_commit_sha), commit_sha=double.COMMIT_SHA)
+    assert result.read_error == "TARGET_REF_MOVED: commit sha drift"
+
+    def _set_commit_tree_sha(corpus: dict) -> None:
+        _entry(corpus, commit_url)["body"]["commit"]["tree"]["sha"] = "not-a-sha"
+
+    result = transport.read_commit(
+        _mutated_fetch(_set_commit_tree_sha), commit_sha=double.COMMIT_SHA
+    )
+    assert result.read_error == "MalformedBody: commit tree sha"
+
+    def _set_tree_sha(corpus: dict) -> None:
+        _entry(corpus, tree_url)["body"]["sha"] = "f" * 40
+
+    result = transport.read_tree(_mutated_fetch(_set_tree_sha), tree_sha=double.TREE_SHA)
+    assert result.read_error == "TARGET_REF_MOVED: tree sha drift"
+
+    def _set_tree_truncated(corpus: dict) -> None:
+        _entry(corpus, tree_url)["body"]["truncated"] = True
+
+    result = transport.read_tree(_mutated_fetch(_set_tree_truncated), tree_sha=double.TREE_SHA)
+    assert result.read_error == "PaginationTruncated: tree truncated"
+
+    def _set_tree_entries(corpus: dict) -> None:
+        _entry(corpus, tree_url)["body"]["tree"] = "not-a-list"
+
+    result = transport.read_tree(_mutated_fetch(_set_tree_entries), tree_sha=double.TREE_SHA)
+    assert result.read_error == "MalformedBody: tree entries"
+
+    def _set_blob_sha(corpus: dict) -> None:
+        _entry(corpus, blob_url)["body"]["sha"] = "f" * 40
+
+    result = transport.read_blob(_mutated_fetch(_set_blob_sha), blob_sha=double.README_BLOB_SHA)
+    assert result.read_error == "TARGET_REF_MOVED: blob sha drift"
+
+    def _set_blob_encoding(corpus: dict) -> None:
+        _entry(corpus, blob_url)["body"]["encoding"] = "raw"
+
+    result = transport.read_blob(
+        _mutated_fetch(_set_blob_encoding), blob_sha=double.README_BLOB_SHA
+    )
+    assert result.read_error == "MalformedBody: blob encoding"
+
+    def _set_blob_content_unparseable(corpus: dict) -> None:
+        _entry(corpus, blob_url)["body"]["content"] = "not-base64!!!"
+
+    result = transport.read_blob(
+        _mutated_fetch(_set_blob_content_unparseable), blob_sha=double.README_BLOB_SHA
+    )
+    assert result.read_error == "MalformedBody: blob content"
+
+    def _set_blob_size(corpus: dict) -> None:
+        _entry(corpus, blob_url)["body"]["size"] = 999999
+
+    result = transport.read_blob(_mutated_fetch(_set_blob_size), blob_sha=double.README_BLOB_SHA)
+    assert result.read_error == "MalformedBody: blob size"
+
+    def _set_blob_content_tampered(corpus: dict) -> None:
+        body = _entry(corpus, blob_url)["body"]
+        original = base64.b64decode(body["content"].replace("\n", ""))
+        tampered = original[:-2] + b"!\n"
+        assert len(tampered) == len(original)
+        body["content"] = base64.b64encode(tampered).decode("ascii")
+
+    result = transport.read_blob(
+        _mutated_fetch(_set_blob_content_tampered), blob_sha=double.README_BLOB_SHA
+    )
+    assert result.read_error == "TARGET_REF_MOVED: blob content does not hash to its sha"

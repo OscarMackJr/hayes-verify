@@ -1,0 +1,177 @@
+{
+  "$comment": "Synthetic recorded GitHub REST responses, authored for fixture use only (Phase 30). Never a live capture; no request was ever sent.",
+  "responses": [
+    {
+      "body": {
+        "full_name": "oscarmackjr-twg/RiskMVP",
+        "id": 999999999,
+        "name": "RiskMVP",
+        "node_id": "R_synthetic",
+        "owner": {
+          "login": "oscarmackjr-twg"
+        },
+        "private": true,
+        "security_and_analysis": {
+          "advanced_security": {
+            "status": "enabled"
+          },
+          "dependabot_security_updates": {
+            "status": "enabled"
+          },
+          "secret_scanning": {
+            "status": "enabled"
+          },
+          "secret_scanning_push_protection": {
+            "status": "disabled"
+          }
+        }
+      },
+      "headers": [
+        [
+          "X-GitHub-Request-Id",
+          "SYNTHETIC-REQUEST-0001"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "4999"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1790000000"
+        ]
+      ],
+      "status": 200,
+      "url": "https://api.github.com/repos/oscarmackjr-twg/RiskMVP"
+    },
+    {
+      "body": {
+        "commit": {
+          "message": "synthetic commit message",
+          "tree": {
+            "sha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        },
+        "parents": [
+          {
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "sha": "42aa362c76980a934fbaa470e603b48c7ef4b0b7"
+      },
+      "headers": [
+        [
+          "X-GitHub-Request-Id",
+          "SYNTHETIC-REQUEST-0001"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "4999"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1790000000"
+        ]
+      ],
+      "status": 200,
+      "url": "https://api.github.com/repos/oscarmackjr-twg/RiskMVP/commits/42aa362c76980a934fbaa470e603b48c7ef4b0b7"
+    },
+    {
+      "body": {
+        "sha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tree": [
+          {
+            "mode": "040000",
+            "path": ".github",
+            "sha": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+            "type": "tree"
+          },
+          {
+            "mode": "040000",
+            "path": ".github/workflows",
+            "sha": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+            "type": "tree"
+          },
+          {
+            "mode": "100644",
+            "path": ".github/workflows/ci.yml",
+            "sha": "c7dc17de37b9fdee9a4c9662acea8c1cc3a614b3",
+            "size": 107,
+            "type": "blob"
+          },
+          {
+            "mode": "100644",
+            "path": "README.md",
+            "sha": "f94eb130eca6e0ae477b1a0cf016b7ac5c201549",
+            "size": 73,
+            "type": "blob"
+          }
+        ],
+        "truncated": false
+      },
+      "headers": [
+        [
+          "X-GitHub-Request-Id",
+          "SYNTHETIC-REQUEST-0001"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "4999"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1790000000"
+        ]
+      ],
+      "status": 200,
+      "url": "https://api.github.com/repos/oscarmackjr-twg/RiskMVP/git/trees/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?recursive=1"
+    },
+    {
+      "body": {
+        "content": "IyBSaXNrTVZQCgpTeW50aGV0aWMgZml4dHVyZSBjb250ZW50IGZvciBQaGFz\nZSAzMDsgbmV2ZXIgYSBsaXZlIGNhcHR1cmUuCg==\n",
+        "encoding": "base64",
+        "sha": "f94eb130eca6e0ae477b1a0cf016b7ac5c201549",
+        "size": 73
+      },
+      "headers": [
+        [
+          "X-GitHub-Request-Id",
+          "SYNTHETIC-REQUEST-0001"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "4999"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1790000000"
+        ]
+      ],
+      "status": 200,
+      "url": "https://api.github.com/repos/oscarmackjr-twg/RiskMVP/git/blobs/f94eb130eca6e0ae477b1a0cf016b7ac5c201549"
+    },
+    {
+      "body": {
+        "content": "bmFtZTogY2kKb246IFtwdXNoXQpqb2JzOgogIGJ1aWxkOgogICAgcnVucy1v\nbjogdWJ1bnR1LWxhdGVzdAogICAgc3RlcHM6CiAgICAgIC0gdXNlczogYWN0\naW9ucy9jaGVja291dEB2NAo=\n",
+        "encoding": "base64",
+        "sha": "c7dc17de37b9fdee9a4c9662acea8c1cc3a614b3",
+        "size": 107
+      },
+      "headers": [
+        [
+          "X-GitHub-Request-Id",
+          "SYNTHETIC-REQUEST-0001"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "4999"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1790000000"
+        ]
+      ],
+      "status": 200,
+      "url": "https://api.github.com/repos/oscarmackjr-twg/RiskMVP/git/blobs/c7dc17de37b9fdee9a4c9662acea8c1cc3a614b3"
+    }
+  ]
+}

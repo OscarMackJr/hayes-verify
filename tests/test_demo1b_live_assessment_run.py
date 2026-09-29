@@ -782,6 +782,78 @@ def test_an_evaluation_result_without_its_conditions_is_a_governed_stop_after_ev
     )
 
 
+def test_a_non_str_input_problem_is_a_governed_stop_after_every_get(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
+) -> None:
+    """P30R3-WR-02 (Phase 30 review, round 3; probe `input_problems_not_str`): the evaluator
+    reports an input problem that is not a `str`. Joining it into the statement raised
+    `TypeError` after every GET, with no package. It is now the governed incomplete-evaluation
+    stop, naming the problem."""
+    real_evaluate = evaluators.evaluate_every_control
+
+    def _non_str_problem(**kwargs: object) -> dict:
+        outcome = dict(real_evaluate(**kwargs))
+        outcome["input_problems"] = ["a str problem", 7301]
+        return outcome
+
+    monkeypatch.setattr(evaluators, "evaluate_every_control", _non_str_problem)
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+
+    _assert_a_governed_stop(
+        result,
+        exit_code=acquisition.EXIT_EVALUATION_INCOMPLETE,
+        stage_refusal=acquisition.EVALUATION_INPUT_INCOMPLETE,
+        statement_part="input problems: a str problem; 7301",
+    )
+    assert (run_root / "package.json").is_file()
+    assert result["retained_artifact_ids"] == _clean_run["retained_artifact_ids"]
+
+
+def test_a_classification_failure_is_a_governed_stop_after_every_get(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P30R3-WR-02: any exception while the run classifies its evaluation result -- here a
+    refused acquisition result that lacks its `reasons` -- is recorded by R2-WR-01's late-failure
+    rule and the package is still written, never a crash after the GETs. The acquisition stage's
+    own exit code and code already govern, so they stand."""
+    real_acquire = acquisition.acquire_live_evidence
+
+    def _without_reasons(**kwargs: object) -> dict:
+        outcome = dict(real_acquire(**kwargs))
+        outcome.pop("reasons")
+        return outcome
+
+    monkeypatch.setattr(acquisition, "acquire_live_evidence", _without_reasons)
+    fetch = double.RecordedFetch(
+        overrides={
+            transport.blob_url(blob_sha=double.README_BLOB_SHA): transport.RawReply(
+                403, (("X-RateLimit-Remaining", "0"),), b"{}", None
+            )
+        }
+    )
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, fetch=fetch, run_root=run_root)
+    )
+
+    assert result["exit_code"] == acquisition.EXIT_ACQUISITION_REFUSED
+    assert result["stage_refusal"] == "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE"
+    assert result["written"] is True
+    assert (run_root / "package.json").is_file()
+    package = result["package"]
+    assert demo1b_contracts.live_assessment_package_problems(package) == []
+    assert package["control_results"] == []
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    statements = {
+        entry["limitation_code"]: entry["statement"] for entry in package["known_limitations"]
+    }
+    assert "KeyError raised while classifying the evaluation result" in (
+        statements[acquisition.RUN_UNCLASSIFIED_FAILURE]
+    )
+    assert result["retained_artifact_ids"] != ()
+
+
 def test_a_raising_run_status_tally_is_a_governed_stop_after_every_get(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
 ) -> None:

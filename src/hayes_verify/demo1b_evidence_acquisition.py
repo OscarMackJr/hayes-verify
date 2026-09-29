@@ -986,6 +986,7 @@ def run_live_assessment(
     stage_exit_code = EXIT_OK
     stage_refusal: str | None = None
     acquisition_primary_reason: str | None = None
+    classification_failure: str | None = None
 
     try:
         # WR-04 (Phase 30 review): the network-free profile gate runs first, so an unapproved or
@@ -1133,47 +1134,59 @@ def run_live_assessment(
         except Exception as exc:  # noqa: BLE001 -- WR-01: a governed stop, never a crash
             run_failure = type(exc).__name__
 
-        if run_failure is not None:
-            stage_exit_code = EXIT_RUN_FAILED
-            stage_refusal = RUN_UNCLASSIFIED_FAILURE
-            known_limitations.append(
-                _refusal_known_limitation(
-                    RUN_UNCLASSIFIED_FAILURE,
-                    f"{run_failure} raised during evidence acquisition or evaluation",
+        # P30R3-WR-02 (Phase 30 review, round 3): the classification below runs after every GET,
+        # so it is a governed stop too -- an exception here is recorded by `_record_late_failure`
+        # (R2-WR-01's rule) and the package is still written, never a crash.
+        try:
+            if run_failure is not None:
+                stage_exit_code = EXIT_RUN_FAILED
+                stage_refusal = RUN_UNCLASSIFIED_FAILURE
+                known_limitations.append(
+                    _refusal_known_limitation(
+                        RUN_UNCLASSIFIED_FAILURE,
+                        f"{run_failure} raised during evidence acquisition or evaluation",
+                    )
                 )
-            )
-        elif acquisition_refused:
-            # CR-01 / TRANSPORT-05: a governed stop, never absence. Collection and evaluation
-            # are skipped, exactly as for a target refusal, and the stop is recorded with every
-            # failing chain code and each provider's own classified read error.
-            stage_exit_code = EXIT_ACQUISITION_REFUSED
-            stage_refusal = acquisition_primary_reason
-            read_errors = [
-                f"{name} read_error: {envelope['read_error']}"
-                for name, envelope in sorted(provider_envelopes.items())
-                if isinstance(envelope, dict) and isinstance(envelope.get("read_error"), str)
-            ]
-            detail = "; ".join(
-                [f"failing checks: {', '.join(acquisition_result['reasons'])}", *read_errors]
-            )
-            known_limitations.append(
-                _refusal_known_limitation(str(acquisition_primary_reason), detail)
-            )
-        elif problems or len(evaluated_results) != expected:
-            stage_exit_code = EXIT_EVALUATION_INCOMPLETE
-            stage_refusal = EVALUATION_INPUT_INCOMPLETE
-            problem_text = "; ".join(problems) if problems else "none reported"
-            known_limitations.append(
-                _refusal_known_limitation(
-                    EVALUATION_INPUT_INCOMPLETE,
-                    f"evaluated {len(evaluated_results)} of {expected} collected control-evidence "
-                    f"bundles; input problems: {problem_text}",
+            elif acquisition_refused:
+                # CR-01 / TRANSPORT-05: a governed stop, never absence. Collection and evaluation
+                # are skipped, exactly as for a target refusal, and the stop is recorded with every
+                # failing chain code and each provider's own classified read error.
+                stage_exit_code = EXIT_ACQUISITION_REFUSED
+                stage_refusal = acquisition_primary_reason
+                read_errors = [
+                    f"{name} read_error: {envelope['read_error']}"
+                    for name, envelope in sorted(provider_envelopes.items())
+                    if isinstance(envelope, dict) and isinstance(envelope.get("read_error"), str)
+                ]
+                detail = "; ".join(
+                    [f"failing checks: {', '.join(acquisition_result['reasons'])}", *read_errors]
                 )
+                known_limitations.append(
+                    _refusal_known_limitation(str(acquisition_primary_reason), detail)
+                )
+            elif problems or len(evaluated_results) != expected:
+                stage_exit_code = EXIT_EVALUATION_INCOMPLETE
+                stage_refusal = EVALUATION_INPUT_INCOMPLETE
+                problem_text = (
+                    "; ".join(str(problem) for problem in problems)
+                    if problems
+                    else "none reported"
+                )
+                known_limitations.append(
+                    _refusal_known_limitation(
+                        EVALUATION_INPUT_INCOMPLETE,
+                        f"evaluated {len(evaluated_results)} of {expected} collected "
+                        f"control-evidence bundles; input problems: {problem_text}",
+                    )
+                )
+            else:
+                evidence_records = evaluated_evidence_records
+                control_results = evaluated_results
+                unresolved_conditions, human_review_conditions = evaluated_conditions
+        except Exception as exc:  # noqa: BLE001 -- P30R3-WR-02: a governed stop, never a crash
+            classification_failure = (
+                f"{type(exc).__name__} raised while classifying the evaluation result"
             )
-        else:
-            evidence_records = evaluated_evidence_records
-            control_results = evaluated_results
-            unresolved_conditions, human_review_conditions = evaluated_conditions
 
     # R2-WR-01 (Phase 30 review, round 2): every step after the GETs is a governed stop. An
     # exception while tallying or assembling the package records
@@ -1196,6 +1209,8 @@ def run_live_assessment(
 
     per_state_counts: dict[str, int] = {}
     run_status = _EMPTY_RUN_STATUS
+    if classification_failure is not None:
+        _record_late_failure(classification_failure)
     try:
         per_state_counts = _per_state_counts_of(control_results)
         run_status = demo1a_control_evaluators.run_status_of(control_results)

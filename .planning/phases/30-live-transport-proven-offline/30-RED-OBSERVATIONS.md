@@ -144,3 +144,31 @@ Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock te
 
 Summary line (verbatim): `23 passed in 3.12s` (no module added this plan; the SEC-23-01 count
 stays 37)
+
+## 30-02 Task 2 -- wave 2 sampling
+
+Command (P30-H5, one invocation): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py`
+
+Summary line (verbatim): `176 passed in 5.99s` (the six Phase 29/30-01 files' 168, collected at
+`4b01ca0e25`, plus the new governance file's 8)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_github_transport.py`
+
+Summary line (verbatim): `29 passed in 0.72s` (matches this task's own `<verify>`)
+
+P30-H9 frozen-bytes commands, all four run against phase base commit
+`40f3ae0819056bac4569b641d20b7454f3c965a2` (or the `9674daa5e1` WR-01 pin where named):
+
+1. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+2. `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+   Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+3. `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+4. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+
+All four match their pre-registered output exactly. DEMO-1A and Phase 29 bytes are unchanged
+at the close of Wave 2; the only demo1a edit across the whole phase remains the D30-06 pin in
+`tests/test_demo1a_profile_boundaries.py`, made in 30-01. This governance file (30-02) added no
+new `src/hayes_verify/demo1b_*` module, so the SEC-23-01 pin stays at 37, unchanged from 30-01.

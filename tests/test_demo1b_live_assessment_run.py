@@ -705,6 +705,146 @@ def test_an_unclassified_failure_is_a_governed_stop_never_a_crash(
 
 
 # ---------------------------------------------------------------------------------------------
+# 6g. R2-WR-01 (Phase 30 review, round 2; the reviewer's `r2v_probe2.py` cases): an exception
+# after every GET -- in the success tail, the tally or the finish clock -- is a governed stop with
+# exit 14 and a written, schema-valid package, never a crash that consumes the run
+# ---------------------------------------------------------------------------------------------
+
+
+def _assert_a_late_governed_stop(
+    result: dict, clean: dict, run_root: Path, *, statement_part: str
+) -> None:
+    _assert_a_governed_stop(
+        result,
+        exit_code=acquisition.EXIT_RUN_FAILED,
+        stage_refusal=acquisition.RUN_UNCLASSIFIED_FAILURE,
+        statement_part=statement_part,
+    )
+    package = result["package"]
+    assert package["evidence_records"] == []
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    assert (run_root / "package.json").is_file()
+    # Every GET had already been issued and retained: the stop came after acquisition.
+    assert result["retained_artifact_ids"] == clean["retained_artifact_ids"]
+    assert result["retained_artifact_ids"] != ()
+
+
+def test_an_evaluation_result_without_its_conditions_is_a_governed_stop_after_every_get(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
+) -> None:
+    """Probe `split_keyerror`: the evaluator's result lacks `unresolved_conditions`, so the
+    success tail's `_split_conditions` read raises `KeyError`."""
+    real_evaluate = evaluators.evaluate_every_control
+
+    def _no_conditions(**kwargs: object) -> dict:
+        outcome = dict(real_evaluate(**kwargs))
+        outcome.pop("unresolved_conditions", None)
+        return outcome
+
+    monkeypatch.setattr(evaluators, "evaluate_every_control", _no_conditions)
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+
+    _assert_a_late_governed_stop(
+        result,
+        _clean_run,
+        run_root,
+        statement_part="KeyError raised during evidence acquisition or evaluation",
+    )
+
+
+def test_a_raising_run_status_tally_is_a_governed_stop_after_every_get(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
+) -> None:
+    """Probe `run_status_raises`: `run_status_of` raises after a complete evaluation."""
+
+    def _raising_run_status(results: object) -> str:
+        raise ValueError("planted run-status failure")
+
+    monkeypatch.setattr(evaluators, "run_status_of", _raising_run_status)
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+
+    _assert_a_late_governed_stop(
+        result,
+        _clean_run,
+        run_root,
+        statement_part="ValueError raised while tallying the control results",
+    )
+    assert result["package"]["per_state_counts"] == {
+        outcome: 0 for outcome in contracts.CONTROL_OUTCOMES
+    }
+
+
+def test_a_raising_finish_clock_is_a_governed_stop_after_every_get(
+    tmp_path: Path, _clean_run: dict
+) -> None:
+    """Probe `finish_clock_raises`: the run's own clock returns the start instant, then raises
+    at finish. The package records the start instant as its finish instant and says so."""
+    readings: list[int] = []
+
+    def _late_raising_clock() -> str:
+        readings.append(1)
+        if len(readings) > 1:
+            raise RuntimeError("planted finish-clock failure")
+        return double.fixed_clock()
+
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, clock=_late_raising_clock)
+    )
+
+    _assert_a_late_governed_stop(
+        result,
+        _clean_run,
+        run_root,
+        statement_part="RuntimeError raised by the run clock at finish",
+    )
+    manifest = result["package"]["run_manifest"]
+    assert manifest["finished_at_utc"] == manifest["started_at_utc"] == double.fixed_clock()
+    assert len(readings) == 2
+
+
+def test_a_package_assembly_failure_is_a_governed_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
+) -> None:
+    """R2-WR-01: an exception while assembling the package is retried over an empty result set
+    and written when that succeeds; when even that fails, the run still returns exit 14 rather
+    than raising, and writes nothing."""
+    real_manifest = acquisition._run_manifest_of
+    calls: list[int] = []
+
+    def _fails_once(**kwargs: str) -> dict:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("planted assembly failure")
+        return real_manifest(**kwargs)
+
+    monkeypatch.setattr(acquisition, "_run_manifest_of", _fails_once)
+    run_root = tmp_path / "run_once"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, run_root=run_root))
+    _assert_a_late_governed_stop(
+        result,
+        _clean_run,
+        run_root,
+        statement_part="RuntimeError raised while assembling the package",
+    )
+
+    def _always_fails(**kwargs: str) -> dict:
+        raise RuntimeError("planted assembly failure")
+
+    monkeypatch.setattr(acquisition, "_run_manifest_of", _always_fails)
+    run_root = tmp_path / "run_always"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, run_root=run_root))
+    assert result["exit_code"] == acquisition.EXIT_RUN_FAILED
+    assert result["stage_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    assert result["written"] is False
+    assert result["package"] is None
+    assert not (run_root / "package.json").exists()
+    assert result["retained_artifact_ids"] == _clean_run["retained_artifact_ids"]
+
+
+# ---------------------------------------------------------------------------------------------
 # 7. An invalid live contract writes nothing
 # ---------------------------------------------------------------------------------------------
 

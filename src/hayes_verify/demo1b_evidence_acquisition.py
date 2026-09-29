@@ -654,6 +654,11 @@ TARGET_RESOLUTION_UNAVAILABLE: Final[str] = "TARGET_RESOLUTION_UNAVAILABLE"
 EVALUATION_INPUT_INCOMPLETE: Final[str] = "EVALUATION_INPUT_INCOMPLETE"
 RUN_UNCLASSIFIED_FAILURE: Final[str] = "RUN_UNCLASSIFIED_FAILURE"
 
+# R2-WR-01 (Phase 30 review, round 2): the run status of an empty result set, read once from the
+# evaluator's own `run_status_of` at import -- so a governed stop after the GETs can still write
+# a schema-valid package even when the tally itself is what raised.
+_EMPTY_RUN_STATUS: Final[str] = demo1a_control_evaluators.run_status_of(())
+
 # Always present in every live package's known_limitations (minItems: 1 is never populated only by
 # a stage refusal), exactly two entries in this order (pre-registered, verbatim).
 LIVE_BASE_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
@@ -927,6 +932,9 @@ def run_live_assessment(
     (`EXIT_EVALUATION_INCOMPLETE`/`EVALUATION_INPUT_INCOMPLETE`). `control_results` are exactly the
     evaluator's own, unchanged (`test_the_run_assigns_no_outcome_of_its_own`, the D30-11 earning
     test). A malformed finish instant refuses `EXIT_RUN_CLOCK_REFUSED`, nothing further written.
+    An exception after the GETs -- in the success tail, the tally, the finish clock or the package
+    assembly -- is `EXIT_RUN_FAILED`/`RUN_UNCLASSIFIED_FAILURE` over an empty result set, and the
+    governed package is still written wherever it can be assembled (R2-WR-01).
 
     The twelve-section package is then assembled and `write_live_package` is called; a write
     refusal is reported beside, never instead of, an earlier stage refusal -- the stage's own exit
@@ -1012,6 +1020,8 @@ def run_live_assessment(
         control_evidence: list[dict] = []
         evaluated: dict = {}
         evaluated_results: tuple[dict, ...] = ()
+        evaluated_evidence_records: tuple[dict, ...] = ()
+        evaluated_conditions: tuple[tuple[dict, ...], tuple[dict, ...]] = ((), ())
         problems: tuple = ()
         expected = 0
         acquisition_refused = False
@@ -1083,9 +1093,13 @@ def run_live_assessment(
                 problems = tuple(evaluated.get("input_problems") or ())
                 expected = len(control_evidence)
                 evaluated_results = tuple(evaluated["control_results"])
+                # R2-WR-01: the success tail's own reads run inside this catch-all too.
+                evaluated_evidence_records = _evidence_records_of(tuple(control_evidence))
+                evaluated_conditions = _split_conditions(
+                    evaluated_results, evaluated["unresolved_conditions"]
+                )
         except Exception as exc:  # noqa: BLE001 -- WR-01: a governed stop, never a crash
             run_failure = type(exc).__name__
-        control_evidence_tuple = tuple(control_evidence)
 
         if run_failure is not None:
             stage_exit_code = EXIT_RUN_FAILED
@@ -1125,16 +1139,46 @@ def run_live_assessment(
                 )
             )
         else:
-            evidence_records = _evidence_records_of(control_evidence_tuple)
+            evidence_records = evaluated_evidence_records
             control_results = evaluated_results
-            unresolved_conditions, human_review_conditions = _split_conditions(
-                control_results, evaluated["unresolved_conditions"]
-            )
+            unresolved_conditions, human_review_conditions = evaluated_conditions
 
-    per_state_counts = _per_state_counts_of(control_results)
-    run_status = demo1a_control_evaluators.run_status_of(control_results)
+    # R2-WR-01 (Phase 30 review, round 2): every step after the GETs is a governed stop. An
+    # exception while tallying, reading the finish instant or assembling the package records
+    # RUN_UNCLASSIFIED_FAILURE (exit EXIT_RUN_FAILED unless an earlier stage's own code already
+    # governs), falls back to an empty result set, and the package is still written wherever the
+    # writer can write it -- never a crash that consumes the run with no record.
+    def _record_late_failure(failure: str) -> None:
+        nonlocal stage_exit_code, stage_refusal, control_results, evidence_records
+        nonlocal unresolved_conditions, human_review_conditions, per_state_counts, run_status
+        if stage_exit_code == EXIT_OK:
+            stage_exit_code = EXIT_RUN_FAILED
+            stage_refusal = RUN_UNCLASSIFIED_FAILURE
+        control_results = ()
+        evidence_records = ()
+        unresolved_conditions = ()
+        human_review_conditions = ()
+        per_state_counts = _per_state_counts_of(())
+        run_status = _EMPTY_RUN_STATUS
+        known_limitations.append(_refusal_known_limitation(RUN_UNCLASSIFIED_FAILURE, failure))
 
-    finished_at_utc = _valid_instant(clock())
+    per_state_counts: dict[str, int] = {}
+    run_status = _EMPTY_RUN_STATUS
+    try:
+        per_state_counts = _per_state_counts_of(control_results)
+        run_status = demo1a_control_evaluators.run_status_of(control_results)
+    except Exception as exc:  # noqa: BLE001 -- R2-WR-01: a governed stop, never a crash
+        _record_late_failure(f"{type(exc).__name__} raised while tallying the control results")
+
+    try:
+        finish_reading = clock()
+    except Exception as exc:  # noqa: BLE001 -- R2-WR-01: a governed stop, never a crash
+        _record_late_failure(
+            f"{type(exc).__name__} raised by the run clock at finish; finished_at_utc repeats "
+            "the start instant, the last instant the run clock returned"
+        )
+        finish_reading = started_at_utc
+    finished_at_utc = _valid_instant(finish_reading)
     if finished_at_utc is None:
         return {
             "package": None,
@@ -1147,32 +1191,50 @@ def run_live_assessment(
             "retained_artifact_ids": tuple(retaining.artifact_ids),
         }
 
-    input_digest = demo1a_run_entrypoint.build_input_digest(
-        target_contract=target_contract, profile=profile, evidence_records=evidence_records
-    )
-    run_id = demo1a_run_entrypoint.build_run_id(
-        started_at_utc=started_at_utc, input_digest=input_digest
-    )
+    def _assemble_package() -> dict:
+        input_digest = demo1a_run_entrypoint.build_input_digest(
+            target_contract=target_contract, profile=profile, evidence_records=evidence_records
+        )
+        run_id = demo1a_run_entrypoint.build_run_id(
+            started_at_utc=started_at_utc, input_digest=input_digest
+        )
+        return {
+            "schema_version": "1.0.0",
+            "package_kind": LIVE_PACKAGE_KIND,
+            "run_manifest": _run_manifest_of(
+                run_id=run_id,
+                started_at_utc=started_at_utc,
+                finished_at_utc=finished_at_utc,
+                hayes_commit=hayes_commit,
+            ),
+            "target_binding": _target_binding_of(target_contract),
+            "authority_binding": _authority_binding_of(profile),
+            "evidence_records": list(evidence_records),
+            "control_results": list(control_results),
+            "per_state_counts": per_state_counts,
+            "run_status": run_status,
+            "unresolved_conditions": list(unresolved_conditions),
+            "human_review_conditions": list(human_review_conditions),
+            "known_limitations": known_limitations,
+        }
 
-    package = {
-        "schema_version": "1.0.0",
-        "package_kind": LIVE_PACKAGE_KIND,
-        "run_manifest": _run_manifest_of(
-            run_id=run_id,
-            started_at_utc=started_at_utc,
-            finished_at_utc=finished_at_utc,
-            hayes_commit=hayes_commit,
-        ),
-        "target_binding": _target_binding_of(target_contract),
-        "authority_binding": _authority_binding_of(profile),
-        "evidence_records": list(evidence_records),
-        "control_results": list(control_results),
-        "per_state_counts": per_state_counts,
-        "run_status": run_status,
-        "unresolved_conditions": list(unresolved_conditions),
-        "human_review_conditions": list(human_review_conditions),
-        "known_limitations": known_limitations,
-    }
+    try:
+        package = _assemble_package()
+    except Exception as exc:  # noqa: BLE001 -- R2-WR-01: a governed stop, never a crash
+        _record_late_failure(f"{type(exc).__name__} raised while assembling the package")
+        try:
+            package = _assemble_package()
+        except Exception:  # noqa: BLE001 -- R2-WR-01: nothing the writer could write
+            return {
+                "package": None,
+                "written": False,
+                "package_sha256": None,
+                "exit_code": stage_exit_code,
+                "stage_refusal": stage_refusal,
+                "run_refusal": None,
+                "acquisition_primary_reason": acquisition_primary_reason,
+                "retained_artifact_ids": tuple(retaining.artifact_ids),
+            }
 
     seal_exit_code = EXIT_OK
     written = False

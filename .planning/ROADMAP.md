@@ -1580,7 +1580,16 @@ TRANSPORT-07
      package directory, and that none of this phase's own tests open a network connection, running
      only under `-p tests.aa4_suite_netblock` with the chosen client shape shown to be covered by (or
      to explicitly compensate for) that netblock.
-**Plans**: TBD
+**Plans**: 8 plans
+
+- [ ] 30-01-PLAN.md -- transport module: GET-only, ruled paths, no redirect/retry; recorded corpus (wave 1)
+- [ ] 30-02-PLAN.md -- Phase 30 governance: demo1b network-import gate, import rows, env/log ban (wave 2)
+- [ ] 30-03-PLAN.md -- live target resolver, five refusal codes (SHA drift, substitution) (wave 3)
+- [ ] 30-04-PLAN.md -- live repository and platform evidence providers (CTRL-022/042) (wave 4)
+- [ ] 30-05-PLAN.md -- retained-response writer and replay provider (wave 5)
+- [ ] 30-06-PLAN.md -- demo1b evidence acquisition chain (live-marked records only) (wave 6)
+- [ ] 30-07-PLAN.md -- run_live_assessment end to end on recorded responses (D30-11) (wave 7)
+- [ ] 30-08-PLAN.md -- phase-end regression sampling (DEMO-0, certification, demo1b) (wave 8)
 
 **Open forks, not resolved here.** This phase's own plan must resolve, explicitly and by developer
 ruling where research leaves it unsettled: the transport client shape (`urllib.request` vs a
@@ -1672,7 +1681,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 27. Certification & the Closing Review Gate | v4.0 | 21/21 | Complete | 2026-09-27 |
 | 28. W1 Diagnosis & Blocking Ruling | v4.1 | 6/6 | Complete | 2026-09-28 |
 | 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
-| 30. Live Transport, Proven Offline | v4.1 | 0/TBD | Not started | - |
+| 30. Live Transport, Proven Offline | v4.1 | 0/8 | Planned | - |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 0/TBD | Not started | - |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 0/TBD | Not started | - |
 

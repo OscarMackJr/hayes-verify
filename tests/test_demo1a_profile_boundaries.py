@@ -1051,8 +1051,9 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     Phase 30 (D30-06, developer ruling 2026-09-28): the seven pre-registered demo1b modules land
     one plan at a time, and this tripwire is bumped in the same commit as each module. The
     outside-glob count after each plan is 37, 38, 40, 42, 43 (30-01, 30-03, 30-04, 30-05, 30-06;
-    30-02, 30-07 and 30-08 add no new outside-glob module). This edit lands the first: plan 30-01
-    adds `demo1b_github_transport.py`, taking the count from 36 to 37."""
+    30-02, 30-07 and 30-08 add no new outside-glob module). This edit lands the last: plan 30-06
+    adds `demo1b_evidence_acquisition.py`, taking the count from 42 to 43 and completing the
+    seven-module set (eight names, with `demo1b_contracts.py`)."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1065,10 +1066,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo1b_live_platform_evidence_provider.py",
             "demo1b_retained_response_writer.py",
             "demo1b_retained_response_replay_provider.py",
+            "demo1b_evidence_acquisition.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 42
+    assert len(outside) == 43
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

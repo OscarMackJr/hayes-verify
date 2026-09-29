@@ -590,3 +590,121 @@ pre-registered output exactly; DEMO-1A and Phase 29 bytes remain unchanged at th
 The only demo1a edit across the whole phase remains the D30-06 pin in
 `tests/test_demo1a_profile_boundaries.py` (38 -> 40 this wave, made in 30-04 Task 2). Nothing
 frozen (demo1a bytes, approved demo1b schemas/fixtures, or the 30-01/30-02/30-03 surface) changed.
+
+## 30-06 Task 1 -- RED
+
+The 20 collected tests of `tests/test_demo1b_evidence_acquisition.py` were written together with
+`src/hayes_verify/demo1b_evidence_acquisition.py`, copying `demo1a_evidence_acquisition.py`'s
+chain, seams, `_call_seam` and assembly helpers by pattern (never importing that module), and
+replacing only the marker check (`EVIDENCE_RECORD_NOT_LIVE_MARKED` at chain position 7),
+`MODULE_NAME` and `MODE`. The first real run against that first-draft implementation was fully
+green -- no organic bug was caught.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_evidence_acquisition.py tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim, first-draft, fully green): `28 passed in 18.58s`
+
+Per this plan's HARD ACCEPTANCE CONDITION, a module-absent `ImportError` is not acceptable RED
+evidence and a vacuously-green first run is not RED evidence either: each of the ten chain
+positions was therefore disarmed in turn (`if True: return True` at the top of its predicate,
+never an `if False:` that would skip a `return` the function still needs), its own named test (or
+tests) run to confirm a genuine failure, then restored by hand with the Edit tool before the next
+disarm. The read-error governed-stop test (TRANSPORT-05) shares chain position 3's predicate and
+was disarmed and restored together with it. Every restoration was re-verified by the full 28-test
+GREEN run recorded below.
+
+1. Position 1, `EVIDENCE_TARGET_NOT_RESOLVED` (`_target_resolved` disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[target_not_resolved]"`
+   Summary line (verbatim): `1 failed in 0.90s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+2. Position 2, `EVIDENCE_PROFILE_UNUSABLE` (`_profile_usable` disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[profile_unusable]"`
+   Summary line (verbatim): `1 failed in 0.58s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+3. Position 3, `EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE` (`_repository_provider_answered`
+   disarmed), run together with the TRANSPORT-05 read-error test since both exercise this same
+   predicate.
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[repository_provider_unavailable]" "tests/test_demo1b_evidence_acquisition.py::test_a_provider_read_error_is_a_governed_stop_never_absence"`
+   Summary line (verbatim): `2 failed in 1.55s` -- the parametrized case reported
+   `EVIDENCE_REPOSITORY_COMMIT_MISMATCH` instead of `EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE`
+   (falling through to the next real chain position once position 3 was forced to pass); the
+   read-error test reported `AssertionError: ACQUIRED == 'REFUSED'` -- the 403/`X-RateLimit-
+   Remaining: 0` blob read error was silently treated as an empty-but-successful answer instead of
+   the governed stop TRANSPORT-05 requires. Restored; re-verified GREEN.
+
+4. Position 4, `EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE` (`_platform_provider_answered` disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[platform_provider_unavailable]"`
+   Summary line (verbatim): `1 failed in 0.93s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+5. Position 5, `EVIDENCE_REPOSITORY_COMMIT_MISMATCH` (`_repository_commit_matches_the_contract`
+   disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[repository_commit_mismatch]"`
+   Summary line (verbatim): `1 failed in 1.01s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+6. Position 6, `EVIDENCE_NOTHING_ACQUIRED` (`_at_least_one_record_was_acquired` disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[nothing_acquired]"`
+   Summary line (verbatim): `1 failed in 0.90s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+7. Position 7, `EVIDENCE_RECORD_NOT_LIVE_MARKED` (`_every_record_is_live_marked` disarmed) -- the
+   plan's minimum-required position, run together with its own dedicated test.
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[record_not_live_marked]" "tests/test_demo1b_evidence_acquisition.py::test_a_fixture_marked_record_is_refused_as_not_live_marked"`
+   Summary line (verbatim): `2 failed in 1.44s` -- both `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+8. Position 8, `EVIDENCE_RECORD_MALFORMED` (`_every_record_is_well_formed` disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[record_malformed]"`
+   Summary line (verbatim): `1 failed in 0.88s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+9. Position 9, `EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE` (`_every_record_class_is_in_scope` disarmed).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[record_class_out_of_scope]"`
+   Summary line (verbatim): `1 failed in 1.05s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+   Restored; re-verified GREEN.
+
+10. Position 10, `EVIDENCE_RECORD_ID_NOT_UNIQUE` (`_every_record_id_is_unique` disarmed).
+    Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_evidence_acquisition.py::test_each_refusal_code_is_load_bearing[record_id_not_unique]"`
+    Summary line (verbatim): `1 failed in 0.85s` -- `AssertionError: ACQUIRED == 'REFUSED'`.
+    Restored; re-verified GREEN.
+
+Each disarm/restore cycle was a single targeted `if True: return True` inserted at the top of one
+predicate and removed again with the Edit tool before the next cycle began; no two predicates were
+ever disarmed at once, and `grep -n "RED-DISARM" src/hayes_verify/demo1b_evidence_acquisition.py`
+found nothing once the last restoration was made.
+
+## 30-06 Task 1 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_evidence_acquisition.py tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim): `28 passed in 19.73s` (20 + 8, matches this task's own `<verify>`)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `23 passed in 2.31s` (the SEC-23-01 pin now reads 43)
+
+Command: `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1b_evidence_acquisition.py tests/test_demo1b_evidence_acquisition.py tests/test_demo1a_profile_boundaries.py tests/test_demo1b_phase30_governance.py`
+
+Output (verbatim): `All checks passed!`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 2.34s` (0 failed; no new file needed a single-token
+carve-out)
+
+Command: `./.venv/Scripts/python.exe -c "import pathlib;print(sorted(p.name for p in pathlib.Path('src/hayes_verify').glob('demo1b_*.py')))"`
+
+Output (verbatim): `['demo1b_contracts.py', 'demo1b_evidence_acquisition.py',
+'demo1b_github_transport.py', 'demo1b_live_platform_evidence_provider.py',
+'demo1b_live_repository_evidence_provider.py', 'demo1b_live_target_resolution.py',
+'demo1b_retained_response_replay_provider.py', 'demo1b_retained_response_writer.py']` (exactly
+the eight names: `demo1b_contracts.py` plus the seven of P30-H15)
+
+SEC-23-01 figures: `demo1b_evidence_acquisition.py` is the seventh and last of the seven
+pre-registered modules (P30-H15), landing in this same commit as its pin bump:
+`new_since_phase_23` now holds all eight names, and `len(outside)` reads 43, matching D30-06's
+pre-registered figure for 30-06 exactly; `len(outside - new_since_phase_23)` stays the legacy
+floor, 35.

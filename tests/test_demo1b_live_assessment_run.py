@@ -757,7 +757,10 @@ def test_an_evaluation_result_without_its_conditions_is_a_governed_stop_after_ev
 def test_a_raising_run_status_tally_is_a_governed_stop_after_every_get(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
 ) -> None:
-    """Probe `run_status_raises`: `run_status_of` raises after a complete evaluation."""
+    """Probe `run_status_raises`: `run_status_of` always raises. `evaluate_every_control` calls
+    it too, so evaluation itself fails first and the tally over the empty result set then fails
+    again -- this is not a tally failure after a successful evaluation; that case is
+    `test_a_tally_failure_after_a_successful_evaluation_is_a_governed_stop` (DI-30-R2-01)."""
 
     def _raising_run_status(results: object) -> str:
         raise ValueError("planted run-status failure")
@@ -775,6 +778,55 @@ def test_a_raising_run_status_tally_is_a_governed_stop_after_every_get(
     assert result["package"]["per_state_counts"] == {
         outcome: 0 for outcome in contracts.CONTROL_OUTCOMES
     }
+
+
+def test_a_tally_failure_after_a_successful_evaluation_is_a_governed_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
+) -> None:
+    """DI-30-R2-01 follow-up: `evaluate_every_control` succeeds unpatched, and only then does
+    `run_status_of` raise, so the only failure is the run's own tally."""
+    real_evaluate = evaluators.evaluate_every_control
+    evaluations: list[dict] = []
+    tallied: list[object] = []
+
+    def _raising_run_status(results: object) -> str:
+        tallied.append(results)
+        raise ValueError("planted run-status failure")
+
+    def _evaluate_then_break_the_tally(**kwargs: object) -> dict:
+        outcome = real_evaluate(**kwargs)
+        evaluations.append(outcome)
+        monkeypatch.setattr(evaluators, "run_status_of", _raising_run_status)
+        return outcome
+
+    monkeypatch.setattr(evaluators, "evaluate_every_control", _evaluate_then_break_the_tally)
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+
+    # The evaluation itself was complete and sound.
+    assert len(evaluations) == 1
+    assert len(evaluations[0]["control_results"]) == len(_clean_run["package"]["control_results"])
+    assert not evaluations[0].get("input_problems")
+    # The tally was reached exactly once, over the evaluator's own results.
+    assert len(tallied) == 1
+    assert len(tuple(tallied[0])) == len(evaluations[0]["control_results"])
+
+    _assert_a_late_governed_stop(
+        result,
+        _clean_run,
+        run_root,
+        statement_part="ValueError raised while tallying the control results",
+    )
+    unclassified = [
+        entry
+        for entry in result["package"]["known_limitations"]
+        if entry["limitation_code"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    ]
+    assert len(unclassified) == 1
+    assert result["package"]["per_state_counts"] == {
+        outcome: 0 for outcome in contracts.CONTROL_OUTCOMES
+    }
+    assert result["package_sha256"] is not None
 
 
 def test_a_raising_finish_clock_is_a_governed_stop_after_every_get(

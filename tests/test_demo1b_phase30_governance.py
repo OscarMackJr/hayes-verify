@@ -72,12 +72,49 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
             "demo1b_github_transport": frozenset({"read_repository", "read_commit", "read_tree"})
         },
     },
+    "demo1b_live_repository_evidence_provider.py": {
+        "plain": frozenset({"hashlib", "re"}),
+        "from": frozenset({"__future__", "typing", "hayes_verify"}),
+        "hayes": {
+            "demo1b_github_transport": frozenset(
+                {
+                    "REPOSITORY_OWNER",
+                    "REPOSITORY_NAME",
+                    "read_commit",
+                    "read_tree",
+                    "read_blob",
+                    "TransportRefusedError",
+                    "Fetch",
+                }
+            )
+        },
+    },
+    "demo1b_live_platform_evidence_provider.py": {
+        "plain": frozenset({"hashlib", "json"}),
+        "from": frozenset({"__future__", "typing", "hayes_verify"}),
+        "hayes": {
+            "demo1b_github_transport": frozenset(
+                {
+                    "REPOSITORY_OWNER",
+                    "REPOSITORY_NAME",
+                    "read_repository",
+                    "read_commit",
+                    "read_tree",
+                    "read_blob",
+                    "TransportRefusedError",
+                    "Fetch",
+                }
+            )
+        },
+    },
 }
 
 # The Phase 30 source modules on disk at this commit, in landing order (P30-H15).
 PHASE_30_MODULES_LANDED: Final[tuple[str, ...]] = (
     "demo1b_github_transport.py",
     "demo1b_live_target_resolution.py",
+    "demo1b_live_repository_evidence_provider.py",
+    "demo1b_live_platform_evidence_provider.py",
 )
 
 # For every demo1b test-surface file, the exact bare-name imports of sibling tests/ modules it
@@ -97,6 +134,8 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "tests/test_demo1b_phase30_governance.py": frozenset(),
     "tests/demo1b_recorded_github.py": frozenset(),
     "tests/test_demo1b_live_target_resolution.py": frozenset({"demo1b_recorded_github"}),
+    "tests/test_demo1b_live_repository_evidence_provider.py": frozenset({"demo1b_recorded_github"}),
+    "tests/test_demo1b_live_platform_evidence_provider.py": frozenset({"demo1b_recorded_github"}),
 }
 
 

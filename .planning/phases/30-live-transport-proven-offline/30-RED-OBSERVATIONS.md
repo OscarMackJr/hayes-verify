@@ -273,3 +273,130 @@ pre-registered output exactly; DEMO-1A and Phase 29 bytes are unchanged at the c
 The only demo1a edit across the whole phase remains the D30-06 pin in
 `tests/test_demo1a_profile_boundaries.py` (37 -> 38 this wave, made in 30-03 Task 1). Nothing
 frozen (demo1a bytes, approved demo1b schemas/fixtures, or the 30-01/30-02 surface) changed.
+
+## 30-04 Task 1 -- RED
+
+The 15 tests of `tests/test_demo1b_live_repository_evidence_provider.py` were written against
+`src/hayes_verify/demo1b_live_repository_evidence_provider.py` in its final, real form (the
+plan's own § Pre-registered design fully specifies the module's public shape, the same
+discipline 30-01/30-02/30-03 used). The first real run against the completed pair passed
+outright (`15 passed in 0.31s`) -- after one self-caught defect in the test file itself (the
+schema-validation test's first draft handed a base-less `$defs/evidence_record` sub-schema
+straight to `Draft202012Validator`, which is `Unresolvable` for its own `$ref` into
+`demo1a_contract_defs.schema.json#/$defs/evidence_record_id` without a base URI; fixed by
+wrapping the def in an absolute `{"$ref": f"{package_schema_id}#/$defs/evidence_record"}"}`
+resolved through the registry -- a test-file fix, not a production bug, and observed before any
+commit). Since the module and tests were correct together on the first pass, genuine RED was
+produced the same way 30-03 recorded it: by temporarily moving the completed module out of
+`src/hayes_verify/` (to the session scratchpad, never `git rm`/`git clean`) and running the real,
+unmodified 15 tests against its absence.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_repository_evidence_provider.py`
+(with `src/hayes_verify/demo1b_live_repository_evidence_provider.py` temporarily absent)
+
+Output (verbatim, tail):
+```
+ImportError while importing test module 'C:\temp\standars\hayes-verify\tests\test_demo1b_live_repository_evidence_provider.py'.
+...
+E   ImportError: cannot import name 'demo1b_live_repository_evidence_provider' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+=========================== short test summary info ===========================
+ERROR tests/test_demo1b_live_repository_evidence_provider.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+```
+
+Summary line (verbatim): `1 error in 0.32s`
+
+The module was then restored (moved back from the scratchpad to `src/hayes_verify/`,
+byte-identical to what the RED run's absence was measured against).
+
+## 30-04 Task 1 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_repository_evidence_provider.py`
+
+Summary line (verbatim): `15 passed in 0.22s`
+
+No commit was made by Task 1, per the plan's own instruction: Task 2 commits both provider
+modules together with the SEC-23-01 pin, so the count is exact at the commit that lands it
+(P30-H15).
+
+## 30-04 Task 2 -- RED
+
+The 14 tests of `tests/test_demo1b_live_platform_evidence_provider.py` were written against
+`src/hayes_verify/demo1b_live_platform_evidence_provider.py` in its final, real form. The first
+real run against the completed pair passed outright (`14 passed in 0.26s`, no bug found). Genuine
+RED was produced the same way as Task 1: temporarily moving the completed module out of
+`src/hayes_verify/` (to the session scratchpad, never `git rm`/`git clean`) and running the real,
+unmodified 14 tests against its absence.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_platform_evidence_provider.py`
+(with `src/hayes_verify/demo1b_live_platform_evidence_provider.py` temporarily absent)
+
+Output (verbatim, tail):
+```
+ImportError while importing test module 'C:\temp\standars\hayes-verify\tests\test_demo1b_live_platform_evidence_provider.py'.
+...
+E   ImportError: cannot import name 'demo1b_live_platform_evidence_provider' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+=========================== short test summary info ===========================
+ERROR tests/test_demo1b_live_platform_evidence_provider.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+```
+
+Summary line (verbatim): `1 error in 0.24s`
+
+The module was then restored (moved back from the scratchpad to `src/hayes_verify/`,
+byte-identical to what the RED run's absence was measured against), and both the D30-06 pin edit
+and the two governance rows (§ below) were added in the same working tree before GREEN.
+
+## 30-04 Task 2 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim): `37 passed in 0.65s` (14 + 15 + 8, matches this task's own `<verify>`)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `23 passed in 2.30s` (the SEC-23-01 pin now reads 40)
+
+Command: `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1b_live_repository_evidence_provider.py src/hayes_verify/demo1b_live_platform_evidence_provider.py tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1a_profile_boundaries.py tests/test_demo1b_phase30_governance.py`
+
+Output (verbatim, after fixing five `E501` line-too-long spots in
+`tests/test_demo1b_live_platform_evidence_provider.py` by extracting a `_blob`/`_entry` helper and
+splitting a tuple of two-tuples across lines -- test-file-only, no production code touched):
+`All checks passed!`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 1.83s` (0 failed; no new file needed a single-token
+carve-out)
+
+SEC-23-01 figures, read directly from `tests/test_demo1a_profile_boundaries.py`'s own helpers
+(`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import
+test_demo1a_profile_boundaries as m; outside = set(m._outside_glob_module_names());
+new_since_phase_23 = frozenset({'demo1b_contracts.py', 'demo1b_github_transport.py',
+'demo1b_live_target_resolution.py', 'demo1b_live_repository_evidence_provider.py',
+'demo1b_live_platform_evidence_provider.py'}); print(len(outside)); print(sorted(new_since_phase_23))"`):
+
+```
+40
+['demo1b_contracts.py', 'demo1b_github_transport.py', 'demo1b_live_platform_evidence_provider.py', 'demo1b_live_repository_evidence_provider.py', 'demo1b_live_target_resolution.py']
+```
+
+Matches the pre-registered `40` and the five names exactly -- both provider modules added in this
+same commit as the pin bump (D30-06, P30-H15).
+
+P30-H9 frozen-bytes commands, all four run against phase base commit
+`40f3ae0819056bac4569b641d20b7454f3c965a2` (or the `9674daa5e1` WR-01 pin where named):
+
+1. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+2. `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+   Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+3. `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+4. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+
+All four match their pre-registered output exactly; DEMO-1A, Phase 29 and the 30-01/30-02/30-03
+surface are unchanged at the close of Wave 4's implementation task. The only demo1a edit across
+the whole phase remains the D30-06 pin in `tests/test_demo1a_profile_boundaries.py` (38 -> 40
+this wave, made in this Task 2 commit).

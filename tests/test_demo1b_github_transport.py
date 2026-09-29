@@ -398,6 +398,28 @@ def test_the_urllib_call_site_is_single_and_catches_http_error_before_url_error(
     assert _try_handler_order(planted_func) != ["urllib.error.HTTPError", "urllib.error.URLError"]
 
 
+def test_read_commit_is_total_over_a_malformed_commit_or_tree_block() -> None:
+    """WR-02 (Phase 30 review): a `commit` or `commit.tree` that is not an object is classified
+    `MalformedBody: commit tree sha`, never raised as an `AttributeError`."""
+    url = transport.commit_url(commit_sha=double.COMMIT_SHA)
+    for label, commit_block in (
+        ("tree is a string", {"tree": "x"}),
+        ("tree is a list", {"tree": ["x"]}),
+        ("tree is a number", {"tree": 7}),
+        ("commit is a string", "x"),
+        ("commit is a list", [{"tree": {"sha": double.TREE_SHA}}]),
+        ("commit is null", None),
+    ):
+        body = double.body_bytes({"sha": double.COMMIT_SHA, "commit": commit_block})
+        fetch = double.RecordedFetch(overrides={url: transport.RawReply(200, (), body, None)})
+        read = transport.read_commit(fetch, commit_sha=double.COMMIT_SHA)
+        assert read.read_error == "MalformedBody: commit tree sha", label
+        assert read.value is None, label
+    recorded = transport.read_commit(double.RecordedFetch(), commit_sha=double.COMMIT_SHA)
+    assert recorded.read_error is None
+    assert recorded.value["commit"]["tree"]["sha"] == double.TREE_SHA  # type: ignore[index]
+
+
 def test_redirects_are_never_followed() -> None:
     handler = transport._NoRedirectHandler()
     result = handler.redirect_request(None, None, 301, "", {}, "https://example.invalid/")

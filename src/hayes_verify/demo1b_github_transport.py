@@ -377,8 +377,11 @@ def read_commit(fetch: Fetch, *, commit_sha: str) -> Read:
             read_error = "TARGET_REF_MOVED: commit sha drift"
             value = None
         else:
-            tree = value.get("commit", {})
-            tree_sha = tree.get("tree", {}).get("sha") if isinstance(tree, dict) else None
+            # WR-02 (Phase 30 review): total over a malformed body -- a `commit` or `commit.tree`
+            # that is not an object is `MalformedBody`, never an `AttributeError`.
+            commit_block = value.get("commit")
+            tree_block = commit_block.get("tree") if isinstance(commit_block, dict) else None
+            tree_sha = tree_block.get("sha") if isinstance(tree_block, dict) else None
             if not isinstance(tree_sha, str) or not _FULL_SHA_RE.fullmatch(tree_sha):
                 read_error = "MalformedBody: commit tree sha"
                 value = None

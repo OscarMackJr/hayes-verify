@@ -377,6 +377,37 @@ def test_a_bad_offline_run_input_is_refused_before_any_fetch(tmp_path: Path) -> 
         assert not (run_root / "package.json").exists(), label
 
 
+def test_a_head_commit_failure_is_refused_before_any_fetch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P30R3-WR-04 (Phase 30 review, round 3; mutant W1c): WR-01's `resolve_head_commit` catch.
+    A failure to read this repository's own HEAD is an immediate classified refusal -- exit 14
+    with RUN_UNCLASSIFIED_FAILURE as `run_refusal` -- before any GET, never a crash."""
+    calls: list[dict] = []
+
+    def _boom(**kwargs: object) -> str:
+        calls.append(kwargs)
+        raise RuntimeError("planted head-commit failure")
+
+    fetch = double.RecordedFetch()
+    run_root = tmp_path / "run"
+    # The kwargs are built first: building the approved profile reads the real HEAD itself.
+    kwargs = _base_kwargs(tmp_path, fetch=fetch)
+    monkeypatch.setattr(acquisition.demo1a_git_reader, "resolve_head_commit", _boom)
+    result = acquisition.run_live_assessment(**kwargs)
+
+    assert len(calls) == 1
+    assert result["exit_code"] == acquisition.EXIT_RUN_FAILED
+    assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    assert result["stage_refusal"] is None
+    assert fetch.urls == []
+    assert result["package"] is None
+    assert result["written"] is False
+    assert result["retained_artifact_ids"] == ()
+    assert not (run_root / writer.RETAINED_RESPONSES_DIRNAME).exists()
+    assert not (run_root / "package.json").exists()
+
+
 # ---------------------------------------------------------------------------------------------
 # 5. An unavailable target read is a governed stop
 # ---------------------------------------------------------------------------------------------

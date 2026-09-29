@@ -942,13 +942,18 @@ def run_live_assessment(
     test). A malformed finish instant refuses `EXIT_RUN_CLOCK_REFUSED`, nothing further written.
     An exception after the GETs -- in the success tail, the tally or the package assembly -- is
     `EXIT_RUN_FAILED`/`RUN_UNCLASSIFIED_FAILURE` over an empty result set, and the governed
-    package is still written wherever it can be assembled (R2-WR-01). A raising finish clock is
-    `EXIT_RUN_FAILED` with `RUN_UNCLASSIFIED_FAILURE` as `run_refusal` and no package: no instant
-    is ever substituted (DI-30-R2-01).
+    package is still written wherever it can be assembled (R2-WR-01). A raising finish clock
+    writes no package and reports `RUN_UNCLASSIFIED_FAILURE` as `run_refusal`: no instant is ever
+    substituted (DI-30-R2-01). Its exit code is an earlier stage's own exit code, with that
+    stage's code kept as `stage_refusal`, when a stage already refused, and `EXIT_RUN_FAILED` only
+    when none did (P30R3-WR-03, DI-30-R4-01).
 
     The twelve-section package is then assembled and `write_live_package` is called; a write
     refusal is reported beside, never instead of, an earlier stage refusal -- the stage's own exit
-    code and code always govern when both occur.
+    code and code always govern when both occur, as they do over a raising finish clock. The one
+    exception is a finish instant that is returned but malformed: that is always
+    `EXIT_RUN_CLOCK_REFUSED` with `RUN_CLOCK_INVALID` as `run_refusal` and no package, an earlier
+    stage's code kept only as `stage_refusal`.
     """
     # P30R3-IN-01 (Phase 30 review, round 3): a raising start clock is refused before any GET, in
     # the shape DI-30-R2-01 ruled for a raising finish clock -- EXIT_RUN_FAILED with
@@ -1255,13 +1260,16 @@ def run_live_assessment(
     try:
         finish_reading = clock()
     except Exception:  # noqa: BLE001 -- DI-30-R2-01: a governed stop, never a crash
-        # DI-30-R2-01 (developer ruling): a raising finish clock is exit 14 with no package. The
-        # run never records an instant it did not measure; the retained responses stay on disk.
+        # DI-30-R2-01 (developer ruling): a raising finish clock writes no package, with
+        # RUN_UNCLASSIFIED_FAILURE as `run_refusal`. The run never records an instant it did not
+        # measure; the retained responses stay on disk. P30R3-WR-03 (DI-30-R4-01, "Earlier
+        # stage's code"): when an earlier stage already refused, that stage's own exit code and
+        # stage code govern; only when none did is the exit code EXIT_RUN_FAILED.
         return {
             "package": None,
             "written": False,
             "package_sha256": None,
-            "exit_code": EXIT_RUN_FAILED,
+            "exit_code": stage_exit_code if stage_exit_code != EXIT_OK else EXIT_RUN_FAILED,
             "stage_refusal": stage_refusal,
             "run_refusal": RUN_UNCLASSIFIED_FAILURE,
             "acquisition_primary_reason": acquisition_primary_reason,

@@ -25,6 +25,7 @@ import inspect
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -1169,6 +1170,103 @@ def test_a_raising_finish_clock_is_a_governed_stop_after_every_get(
     for artifact_id in result["retained_artifact_ids"]:
         assert (retained_dir / f"{artifact_id}.json").is_file()
     assert len(readings) == 2
+
+
+def _raising_at_finish_clock() -> object:
+    """A clock that returns the recorded start instant once, then raises at finish."""
+    readings: list[int] = []
+
+    def _clock() -> str:
+        readings.append(1)
+        if len(readings) > 1:
+            raise RuntimeError("planted finish-clock failure")
+        return double.fixed_clock()
+
+    return _clock
+
+
+def test_a_raising_finish_clock_keeps_an_earlier_stage_refusals_own_code(
+    tmp_path: Path,
+) -> None:
+    """P30R3-WR-03 (Phase 30 review, round 3; mutants RC3 and RC4) under DI-30-R4-01, "Earlier
+    stage's code": when the finish clock raises after an earlier stage has refused, the run returns
+    that stage's own exit code and `stage_refusal`, with RUN_UNCLASSIFIED_FAILURE as `run_refusal`
+    and no package written. When no earlier stage refused, DI-30-R2-01 stands: exit 14,
+    `stage_refusal` None, no package. Each refusing case is first run with a working clock, which
+    writes its governed package, so the two runs differ only in the finish clock."""
+    substituted_registry = {
+        ("github.com", "oscarmackjr-twg", "RiskMVP"): live_target_resolution.LiveTargetRegistration(
+            "github.com", "oscarmackjr-twg", "RiskMVP", 1
+        )
+    }
+    unapproved_profile = _approved_profile()
+    unapproved_profile["profile_id"] = f"{unapproved_profile['profile_id']}-not-the-approved-one"
+
+    def _rate_limited() -> double.RecordedFetch:
+        return double.RecordedFetch(
+            overrides={
+                transport.blob_url(blob_sha=double.README_BLOB_SHA): transport.RawReply(
+                    403, (("X-RateLimit-Remaining", "0"),), b"{}", None
+                )
+            }
+        )
+
+    cases: tuple[tuple[str, Callable[[], dict], int, str | None], ...] = (
+        (
+            "target refused",
+            lambda: {"registry": substituted_registry},
+            acquisition.EXIT_TARGET_REFUSED,
+            live_target_resolution.TARGET_REPOSITORY_SUBSTITUTED,
+        ),
+        (
+            "acquisition refused",
+            lambda: {"fetch": _rate_limited()},
+            acquisition.EXIT_ACQUISITION_REFUSED,
+            "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+        ),
+        (
+            "profile refused",
+            lambda: {"profile": copy.deepcopy(unapproved_profile)},
+            acquisition.EXIT_PROFILE_REFUSED,
+            None,
+        ),
+    )
+    for index, (label, overrides_of, exit_code, stage_code) in enumerate(cases):
+        governed = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, run_root=tmp_path / f"governed_{index}", **overrides_of())
+        )
+        assert governed["exit_code"] == exit_code, label
+        assert governed["written"] is True, label
+        if stage_code is not None:
+            assert governed["stage_refusal"] == stage_code, label
+        assert governed["stage_refusal"] is not None, label
+
+        run_root = tmp_path / f"clock_{index}"
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(
+                tmp_path, run_root=run_root, clock=_raising_at_finish_clock(), **overrides_of()
+            )
+        )
+        assert result["exit_code"] == exit_code, label
+        assert result["exit_code"] != acquisition.EXIT_RUN_FAILED, label
+        assert result["stage_refusal"] == governed["stage_refusal"], label
+        assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE, label
+        assert result["package"] is None, label
+        assert result["written"] is False, label
+        assert result["package_sha256"] is None, label
+        assert not (run_root / "package.json").exists(), label
+        assert result["retained_artifact_ids"] == governed["retained_artifact_ids"], label
+
+    run_root = tmp_path / "clock_clean"
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, run_root=run_root, clock=_raising_at_finish_clock())
+    )
+    assert result["exit_code"] == acquisition.EXIT_RUN_FAILED
+    assert result["stage_refusal"] is None
+    assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    assert result["package"] is None
+    assert result["written"] is False
+    assert not (run_root / "package.json").exists()
 
 
 def test_a_package_assembly_failure_is_a_governed_stop(

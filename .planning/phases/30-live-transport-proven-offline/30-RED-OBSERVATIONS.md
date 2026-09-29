@@ -175,6 +175,32 @@ Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock te
 
 Summary line (verbatim): `8 passed in 2.88s`
 
+## 30-05 Task 3 -- wave 5 sampling
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_live_target_resolution.py tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py`
+
+Summary line (verbatim): `93 passed in 2.03s` (21 + 8 + 13 + 15 + 14 + 13 + 9)
+
+P30-H9 frozen-bytes commands:
+
+Command: `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+
+Output (verbatim): `EXIT=0`
+
+Command: `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+
+Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+
+Command: `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+
+Output (verbatim): `EXIT=0`
+
+Command: `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+
+Output (verbatim): `EXIT=0`
+
+Porcelain: `git status --porcelain | wc -l` printed `265` before this section was appended.
+
 Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py tests/test_demo1a_profile_boundaries.py tests/test_lint_line_length_regression.py`
 
 Summary line (verbatim): `52 passed in 5.44s`

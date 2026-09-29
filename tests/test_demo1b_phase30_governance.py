@@ -107,6 +107,19 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
             )
         },
     },
+    "demo1b_retained_response_writer.py": {
+        "plain": frozenset({"hashlib", "json", "re"}),
+        "from": frozenset({"__future__", "pathlib", "typing", "hayes_verify"}),
+        "hayes": {
+            "demo1b_contracts": frozenset({"live_assessment_package_problems"}),
+            "demo1b_github_transport": frozenset({"Fetch", "TransportResponse"}),
+        },
+    },
+    "demo1b_retained_response_replay_provider.py": {
+        "plain": frozenset({"hashlib", "json", "re"}),
+        "from": frozenset({"__future__", "pathlib", "typing"}),
+        "hayes": {},
+    },
 }
 
 # The Phase 30 source modules on disk at this commit, in landing order (P30-H15).
@@ -115,6 +128,8 @@ PHASE_30_MODULES_LANDED: Final[tuple[str, ...]] = (
     "demo1b_live_target_resolution.py",
     "demo1b_live_repository_evidence_provider.py",
     "demo1b_live_platform_evidence_provider.py",
+    "demo1b_retained_response_writer.py",
+    "demo1b_retained_response_replay_provider.py",
 )
 
 # For every demo1b test-surface file, the exact bare-name imports of sibling tests/ modules it
@@ -136,6 +151,8 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "tests/test_demo1b_live_target_resolution.py": frozenset({"demo1b_recorded_github"}),
     "tests/test_demo1b_live_repository_evidence_provider.py": frozenset({"demo1b_recorded_github"}),
     "tests/test_demo1b_live_platform_evidence_provider.py": frozenset({"demo1b_recorded_github"}),
+    "tests/test_demo1b_retained_response_writer.py": frozenset({"demo1b_recorded_github"}),
+    "tests/test_demo1b_retained_response_replay_provider.py": frozenset({"demo1b_recorded_github"}),
 }
 
 

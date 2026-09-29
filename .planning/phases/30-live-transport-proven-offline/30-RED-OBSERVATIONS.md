@@ -39,6 +39,142 @@ Command: `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1b_githu
 
 Output (verbatim): `All checks passed!`
 
+## 30-05 Task 1 -- RED
+
+The 13 tests of `tests/test_demo1b_retained_response_writer.py` were written together with
+`src/hayes_verify/demo1b_retained_response_writer.py`, since the plan's own pre-registered design
+fully specifies the module's public shape (the same 30-01 pattern). The first real run against
+that first-draft implementation was fully green (`13 passed in 0.43s`) -- no organic bug was
+caught. Per this plan's HARD ACCEPTANCE CONDITION, a module-absent `ImportError` is not acceptable
+RED evidence, and a vacuously-green first run is not RED evidence either: each of the writer's
+five refusal codes was therefore disarmed one at a time, its own named test run to confirm a real
+failure, and then restored by hand with the Edit tool before the next disarm. Every restoration
+was re-verified by the full 13-test GREEN run recorded below.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py`
+
+Summary line (verbatim, first-draft, fully green): `13 passed in 0.43s`
+
+1. `PATH_SEGMENT_MALFORMED` disarmed (`_segment_is_malformed` forced to `return False`).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py -k test_a_malformed_segment_is_refused_before_any_filesystem_call`
+   Summary line (verbatim): `1 failed, 12 deselected in 0.21s` -- `Failed: DID NOT RAISE <class
+   'hayes_verify.demo1b_retained_response_writer.RetainedWriteRefusedError'>`. Restored; re-verified GREEN.
+
+2. `PATH_OUTSIDE_ROOT` disarmed (the parents-membership raise replaced with `if False:`).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py -k "test_a_path_outside_the_root_is_refused or test_the_confinement_uses_parents_membership_never_a_string_prefix"`
+   Summary line (verbatim): `2 failed, 11 deselected in 0.24s` -- both `Failed: DID NOT RAISE
+   <class 'hayes_verify.demo1b_retained_response_writer.RetainedWriteRefusedError'>`. Restored;
+   re-verified GREEN.
+
+3. `PATH_IS_LINK` disarmed (the root/component link checks removed, falling through to `return
+   resolved_target`).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py -k test_a_linked_component_is_refused`
+   Summary line (verbatim): `1 failed, 12 deselected in 0.32s` -- `Failed: DID NOT RAISE <class
+   'hayes_verify.demo1b_retained_response_writer.RetainedWriteRefusedError'>`. Restored;
+   re-verified GREEN.
+
+4. `ARTIFACT_ALREADY_EXISTS` disarmed (`_write_new_file`'s `path.open("xb")` changed to
+   `path.open("wb")`, so an existing artifact is silently overwritten instead of refused).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py -k "test_an_existing_artifact_is_never_overwritten or test_a_retention_failure_is_raised_never_silent"`
+   Summary line (verbatim): `2 failed, 11 deselected in 0.41s` -- both `Failed: DID NOT RAISE
+   <class 'hayes_verify.demo1b_retained_response_writer.RetainedWriteRefusedError'>`. Restored;
+   re-verified GREEN.
+
+5. `LIVE_PACKAGE_INVALID` disarmed (`write_live_package`'s `if problems:` raise replaced with `if
+   False:`).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py -k test_write_live_package_refuses_an_invalid_package`
+   Summary line (verbatim): `1 failed, 12 deselected in 0.26s` -- `Failed: DID NOT RAISE <class
+   'hayes_verify.demo1b_retained_response_writer.RetainedWriteRefusedError'>`. Restored;
+   re-verified GREEN.
+
+## 30-05 Task 1 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py`
+
+Summary line (verbatim): `13 passed in 0.46s`
+
+## 30-05 Task 2 -- RED
+
+The 9 tests of `tests/test_demo1b_retained_response_replay_provider.py` were written together
+with `src/hayes_verify/demo1b_retained_response_replay_provider.py`, since the plan's own
+pre-registered design fully specifies the module's public shape.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py`
+
+Summary line (verbatim, first-draft): `1 failed, 8 passed in 0.49s`
+
+Genuine organic bug caught by the suite itself (Rule 1, fixed inline, re-verified before
+continuing): `test_every_declared_capability_control_names_a_gate_that_exists` failed with
+`AssertionError: unconsumed_artifact_ids -- assert False -- where False = hasattr(replay_module,
+'unconsumed_artifact_ids')`. `CAPABILITY_CONTROL_GATES` named the bare method name
+`unconsumed_artifact_ids`, but it is a method of `RetainedResponseReplay`, not a module-level
+attribute -- `hasattr(module, capability.split(".")[0])` needs the class name first. Fixed by
+renaming the gate entry to `"RetainedResponseReplay.unconsumed_artifact_ids"`, matching the
+`"RetainedResponseReplay.__call__"` entry already in the same tuple.
+
+Command (re-run after the fix): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py`
+
+Summary line (verbatim): `9 passed in 0.30s`
+
+Per this plan's HARD ACCEPTANCE CONDITION, the organic bug above covers only the capability-gate
+plumbing, not either of the two named replay integrity checks -- so each was disarmed in turn,
+its own named test run to confirm a real failure, then restored by hand with the Edit tool:
+
+1. Sequence check (`RetainedArtifactTampered`'s sibling: the url-mismatch branch) disarmed (the
+   `if record.get("url") != url:` guard's body replaced with `if False:`, so an out-of-sequence
+   artifact would silently serve its recorded status/body instead of `ReplayMismatch`).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py -k test_a_url_out_of_sequence_is_a_replay_mismatch_error_never_a_raise`
+   Summary line (verbatim): `1 failed, 8 deselected in 0.24s` -- `assert None ==
+   'ReplayMismatch: next retained artifact is for another url'` (the call returned the tree
+   response's actual status/body instead of the mismatch classification). Restored; re-verified
+   GREEN.
+
+2. Digest check disarmed (the `if hashlib.sha256(body_bytes).hexdigest() != record.get
+   ("body_sha256"):` guard's body replaced with `if False:`).
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py -k test_a_tampered_body_is_refused_by_its_recorded_digest`
+   Summary line (verbatim): `1 failed, 8 deselected in 0.27s` -- `assert None ==
+   'RetainedArtifactTampered: body digest mismatch'` (the call returned the tampered bytes with
+   `error=None` instead of refusing them). Restored; re-verified GREEN.
+
+## 30-05 Task 2 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1b_retained_response_writer.py`
+
+Summary line (verbatim): `22 passed in 0.44s`
+
+D30-06 pin bump and governance rows added (SEC-23-01 40 -> 42), then the full Task 2 verification
+set:
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim): `30 passed in 1.27s` (9 + 13 + 8)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `23 passed in 2.50s`
+
+Command: `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1b_retained_response_writer.py src/hayes_verify/demo1b_retained_response_replay_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1a_profile_boundaries.py tests/test_demo1b_phase30_governance.py`
+
+First output (verbatim): two findings -- `I001 Import block is un-sorted or un-formatted` in the
+writer module (the two separate `from hayes_verify import ...` lines), and `SIM102 Use a single
+`if` statement instead of nested `if` statements` in the replay test file's import-root walk.
+Both fixed by hand with the Edit tool (never `--fix`, per P30-H4): the writer's two `from
+hayes_verify import` lines combined onto one (`from hayes_verify import demo1b_contracts,
+demo1b_github_transport`); the test file's nested `if` collapsed to `elif isinstance(node,
+ast.ImportFrom) and node.module:`.
+
+Command (re-run after the fixes): same six-file ruff check.
+
+Output (verbatim): `All checks passed!`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_phase30_governance.py tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `53 passed in 3.34s`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 2.88s`
+
 Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py tests/test_demo1a_profile_boundaries.py tests/test_lint_line_length_regression.py`
 
 Summary line (verbatim): `52 passed in 5.44s`

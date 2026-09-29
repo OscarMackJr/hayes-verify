@@ -1063,10 +1063,12 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo1b_live_target_resolution.py",
             "demo1b_live_repository_evidence_provider.py",
             "demo1b_live_platform_evidence_provider.py",
+            "demo1b_retained_response_writer.py",
+            "demo1b_retained_response_replay_provider.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 40
+    assert len(outside) == 42
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

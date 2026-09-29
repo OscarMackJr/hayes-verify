@@ -560,42 +560,121 @@ def test_the_opener_never_uses_an_ambient_proxy() -> None:
 _PLANTED_PROXY_URL: Final[str] = "http://proxy.invalid:3128"
 
 
-def _opener_rebinding_problems(source: str) -> list[str]:
-    """P30R3-WR-05: every way the module's source could re-open WR-07 after its one explicit
-    `_OPENER = build_opener(ProxyHandler({}), ...)` -- a second binding of `_OPENER`, a
-    `global _OPENER` rebinding from a function, or any `add_handler(...)` call."""
-    problems: list[str] = []
-    bindings = 0
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Assign | ast.AnnAssign | ast.AugAssign):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            bindings += sum(
-                1 for target in targets if isinstance(target, ast.Name) and target.id == "_OPENER"
+_DYNAMIC_NAMESPACE_CALLS: Final[frozenset[str]] = frozenset(
+    {"globals", "vars", "locals", "setattr", "delattr"}
+)
+
+
+def _is_plain_opener_assignment(statement: ast.stmt) -> bool:
+    """`_OPENER = ...` or `_OPENER: ... = ...` with one bare-name target and a value: the only
+    shape in which the module may bind `_OPENER`, and only as a module-level statement."""
+    if isinstance(statement, ast.Assign):
+        return (
+            len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Name)
+            and statement.targets[0].id == "_OPENER"
+        )
+    if isinstance(statement, ast.AnnAssign):
+        return (
+            isinstance(statement.target, ast.Name)
+            and statement.target.id == "_OPENER"
+            and statement.value is not None
+        )
+    return False
+
+
+def _opener_hazard(node: ast.AST) -> str | None:
+    """Why `node` could bind, rebind, delete or extend `_OPENER` (P30R3-WR-05, P30R4-WR-02), or
+    `None`. A bare-name `_OPENER` store is reported here too; the caller exempts the target of the
+    one plain module-level assignment. Every other shape is reported: tuple, list and starred
+    targets, walrus, augmented assignment, `for`/`with`/comprehension targets, `except ... as`,
+    `del`, `global`/`nonlocal`, an import or `def`/`class` named `_OPENER`, a `match` capture, an
+    attribute store named `_OPENER`, the literal `"_OPENER"` (as `globals()[...]`, `vars()[...]`,
+    `setattr(module, ...)` or `__dict__[...]` would need), `_OPENER=` as a keyword, any call to
+    `globals`/`vars`/`locals`/`setattr`/`delattr`, any `__dict__` access and any `add_handler`."""
+    line = getattr(node, "lineno", "?")
+    if isinstance(node, ast.Name) and node.id == "_OPENER":
+        if isinstance(node.ctx, ast.Store | ast.Del):
+            return f"_OPENER bound or deleted at line {line}"
+        return None
+    if isinstance(node, ast.Attribute):
+        if node.attr == "_OPENER" and isinstance(node.ctx, ast.Store | ast.Del):
+            return f"attribute _OPENER bound at line {line}"
+        if node.attr == "__dict__":
+            return f"__dict__ access at line {line}"
+        return None
+    if isinstance(node, ast.Global | ast.Nonlocal) and "_OPENER" in node.names:
+        return f"global/nonlocal _OPENER at line {line}"
+    if isinstance(node, ast.ExceptHandler) and node.name == "_OPENER":
+        return f"except ... as _OPENER at line {line}"
+    if isinstance(node, ast.alias) and "_OPENER" in (node.name, node.asname):
+        return f"import binding _OPENER at line {line}"
+    if (
+        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+        and node.name == "_OPENER"
+    ):
+        return f"def/class _OPENER at line {line}"
+    if isinstance(node, ast.MatchAs | ast.MatchStar) and node.name == "_OPENER":
+        return f"match capture _OPENER at line {line}"
+    if isinstance(node, ast.Constant) and node.value == "_OPENER":
+        return f'string "_OPENER" at line {line}'
+    if isinstance(node, ast.keyword) and node.arg == "_OPENER":
+        return f"keyword _OPENER= at line {line}"
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Name) and node.func.id in _DYNAMIC_NAMESPACE_CALLS:
+            return f"{node.func.id}() call at line {line}"
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "add_handler":
+            return f"add_handler call at line {line}"
+    return None
+
+
+def _plain_opener_target_ids(tree: ast.Module) -> set[int]:
+    targets: set[int] = set()
+    for statement in tree.body:
+        if _is_plain_opener_assignment(statement):
+            target = (
+                statement.targets[0] if isinstance(statement, ast.Assign) else statement.target
             )
-        elif isinstance(node, ast.Global) and "_OPENER" in node.names:
-            problems.append(f"global _OPENER at line {node.lineno}")
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "add_handler"
-        ):
-            problems.append(f"add_handler call at line {node.lineno}")
-    if bindings != 1:
-        problems.append(f"_OPENER is bound {bindings} times, not once")
+            targets.add(id(target))
+    return targets
+
+
+def _opener_rebinding_problems(source: str) -> list[str]:
+    """P30R3-WR-05 and P30R4-WR-02: every way the module's source could re-open WR-07 after its
+    one explicit `_OPENER = build_opener(ProxyHandler({}), ...)`. The module must bind `_OPENER`
+    exactly once, by one plain module-level assignment, and nothing `_opener_hazard` names may
+    appear anywhere in it."""
+    tree = ast.parse(source)
+    plain_targets = _plain_opener_target_ids(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if id(node) in plain_targets:
+            continue
+        hazard = _opener_hazard(node)
+        if hazard is not None:
+            problems.append(hazard)
+    if len(plain_targets) != 1:
+        problems.append(
+            f"_OPENER has {len(plain_targets)} plain module-level assignments, not one"
+        )
     return problems
 
 
 def _is_opener_statement(statement: ast.stmt) -> bool:
-    """A module-level statement that binds `_OPENER` or calls a method on it."""
-    if isinstance(statement, ast.Assign | ast.AnnAssign):
-        targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
-        return any(isinstance(target, ast.Name) and target.id == "_OPENER" for target in targets)
-    if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
-        receiver = statement.value.func
-        while isinstance(receiver, ast.Attribute):
-            receiver = receiver.value
-        return isinstance(receiver, ast.Name) and receiver.id == "_OPENER"
-    return False
+    """A module-level statement the runtime half re-runs, selected consistently with
+    `_opener_rebinding_problems`: the plain `_OPENER` assignment, any statement containing
+    something `_opener_hazard` names, and any other non-definition statement that mentions
+    `_OPENER` at all (for example `_OPENER.handlers.append(...)`). A `def` or `class` that only
+    reads `_OPENER` is not selected: defining it cannot change the opener."""
+    if _is_plain_opener_assignment(statement):
+        return True
+    plain_targets = _plain_opener_target_ids(ast.Module(body=[statement], type_ignores=[]))
+    nodes = list(ast.walk(statement))
+    if any(id(node) not in plain_targets and _opener_hazard(node) for node in nodes):
+        return True
+    if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        return False
+    return any(isinstance(node, ast.Name) and node.id == "_OPENER" for node in nodes)
 
 
 def _opener_built_under_a_proxy(source: str, monkeypatch: pytest.MonkeyPatch) -> object:
@@ -642,6 +721,36 @@ def test_the_opener_is_bound_once_and_never_extended() -> None:
     for planted in planted_suffixes:
         assert _opener_rebinding_problems(source + planted) != [], planted
 
+    # P30R4-WR-02 (Phase 30 review, round 4; mutants W7d, W7e, W7g and probe W7h): every other
+    # rebinding shape is reported too, and every planted statement is one the runtime half's
+    # selector re-runs, so the two halves agree on what an `_OPENER` statement is.
+    rebinding_suffixes = (
+        "_OPENER, _unused = urllib.request.build_opener(_NoRedirectHandler), None\n",
+        "[_OPENER, _unused] = [urllib.request.build_opener(_NoRedirectHandler), None]\n",
+        "_unused, *_OPENER = (None, urllib.request.build_opener(_NoRedirectHandler))\n",
+        "(_OPENER := urllib.request.build_opener(_NoRedirectHandler))\n",
+        "_OPENER += ()\n",
+        "_OPENER: Final = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "globals()['_OPENER'] = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "globals()['_OPEN' + 'ER'] = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "vars()['_OPENER'] = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "setattr(sys.modules[__name__], '_OPENER', urllib.request.build_opener())\n",
+        "setattr(sys.modules[__name__], '_OPEN' + 'ER', urllib.request.build_opener())\n",
+        "sys.modules[__name__]._OPENER = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "sys.modules[__name__].__dict__.update(_OPENER=urllib.request.build_opener())\n",
+        "for _OPENER in (urllib.request.build_opener(_NoRedirectHandler),):\n    pass\n",
+        "with contextlib.nullcontext(urllib.request.build_opener()) as _OPENER:\n    pass\n",
+        "try:\n    pass\nexcept Exception as _OPENER:\n    pass\n",
+        "_unused = [_OPENER for _OPENER in (urllib.request.build_opener(),)]\n",
+        "def _rebuild():\n    nonlocal _OPENER\n",
+        "from urllib.request import build_opener as _OPENER\n",
+        "del _OPENER\n",
+    )
+    for planted in rebinding_suffixes:
+        assert _opener_rebinding_problems(source + planted) != [], planted
+        for statement in ast.parse(planted).body:
+            assert _is_opener_statement(statement), planted
+
 
 def test_the_opener_carries_no_proxy_handler_even_with_a_proxy_configured(
     monkeypatch: pytest.MonkeyPatch,
@@ -658,6 +767,18 @@ def test_the_opener_carries_no_proxy_handler_even_with_a_proxy_configured(
     for planted in (
         "_OPENER = urllib.request.build_opener(_NoRedirectHandler)\n",
         "_OPENER.add_handler(urllib.request.ProxyHandler())\n",
+    ):
+        opener = _opener_built_under_a_proxy(source + planted, monkeypatch)
+        assert _carries_a_proxy_handler(opener), planted
+
+    # P30R4-WR-02: the rebinding shapes the old selector skipped (W7d, W7e, W7g, W7h) are
+    # re-run too, and each leaves a proxied opener.
+    for planted in (
+        "_OPENER, _unused = urllib.request.build_opener(_NoRedirectHandler), None\n",
+        "(_OPENER := urllib.request.build_opener(_NoRedirectHandler))\n",
+        "globals()['_OPENER'] = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "vars()['_OPENER'] = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "for _OPENER in (urllib.request.build_opener(_NoRedirectHandler),):\n    pass\n",
     ):
         opener = _opener_built_under_a_proxy(source + planted, monkeypatch)
         assert _carries_a_proxy_handler(opener), planted

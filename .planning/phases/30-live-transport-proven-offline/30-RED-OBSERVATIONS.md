@@ -46,3 +46,44 @@ Summary line (verbatim): `52 passed in 5.44s`
 Corpus byte-pin check, `./.venv/Scripts/python.exe -c "import hashlib,pathlib;print(hashlib.sha256(pathlib.Path('tests/fixtures/demo1b/transport/recorded_responses.json').read_bytes()).hexdigest())"`:
 `378770e7e4a9cd7ccc002e9d52c97b57f183c2428f346554a17e33cb1a5dfdc9` (matches the plan's
 pre-registered value; the corpus is also 4710 bytes, matching the pre-registered byte count).
+
+## 30-01 Task 2 -- wave 1 sampling
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py`
+(the five Phase 29 files plus the new transport file, one invocation)
+
+Summary line (verbatim): `168 passed in 4.66s`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py`
+
+Summary line (verbatim): `8 passed in 0.64s` (0 failed, 0 errors; the module count stays 19)
+
+Command (backgrounded per P30-H6): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py`
+
+Summary line (verbatim): `17 passed in 7.08s` (0 failed, 0 errors)
+
+P30-H9 frozen-bytes commands, all four run against phase base commit `40f3ae0819056bac4569b641d20b7454f3c965a2` (or the `9674daa5e1` WR-01 pin where named):
+
+1. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+2. `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+   Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+3. `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+4. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+
+SEC-23-01 figures, read directly from `tests/test_demo1a_profile_boundaries.py`'s own helpers
+(`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import
+test_demo1a_profile_boundaries as m; outside = set(m._outside_glob_module_names());
+new_since_phase_23 = frozenset({'demo1b_contracts.py', 'demo1b_github_transport.py'});
+print(len(outside)); print(sorted(new_since_phase_23))"`):
+
+```
+37
+['demo1b_contracts.py', 'demo1b_github_transport.py']
+```
+
+Matches the pre-registered `37` and the two names exactly. DEMO-1A and Phase 29 bytes are
+unchanged; the only demo1a edit in this wave is the D30-06 pin in
+`tests/test_demo1a_profile_boundaries.py`.

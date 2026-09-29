@@ -641,6 +641,10 @@ EXIT_CONTRACT_INVALID: Final[int] = 12
 # a retention failure inside a provider) -- is a governed stop with its own exit code, never
 # a clean exit over an empty evidence set (TRANSPORT-05).
 EXIT_ACQUISITION_REFUSED: Final[int] = 13
+# WR-01 (Phase 30 review): any exception no named handler classifies -- a transport or parser
+# error, a precondition error from a malformed registry or clock -- is still a governed stop
+# (the package is written when it can be), never a crash that consumes a run with no record.
+EXIT_RUN_FAILED: Final[int] = 14
 
 # Refusal/run-refusal codes this module names itself, each equal to its own name.
 RUN_CLOCK_INVALID: Final[str] = "RUN_CLOCK_INVALID"
@@ -648,6 +652,7 @@ LIVE_TARGET_CONTRACT_INVALID: Final[str] = "LIVE_TARGET_CONTRACT_INVALID"
 RUN_ROOT_NOT_EMPTY: Final[str] = "RUN_ROOT_NOT_EMPTY"
 TARGET_RESOLUTION_UNAVAILABLE: Final[str] = "TARGET_RESOLUTION_UNAVAILABLE"
 EVALUATION_INPUT_INCOMPLETE: Final[str] = "EVALUATION_INPUT_INCOMPLETE"
+RUN_UNCLASSIFIED_FAILURE: Final[str] = "RUN_UNCLASSIFIED_FAILURE"
 
 # Always present in every live package's known_limitations (minItems: 1 is never populated only by
 # a stage refusal), exactly two entries in this order (pre-registered, verbatim).
@@ -947,7 +952,12 @@ def run_live_assessment(
 
     retaining = demo1b_retained_response_writer.RetainingFetch(fetch, root=run_root)
 
-    hayes_commit = demo1a_git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT)
+    try:
+        hayes_commit = demo1a_git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT)
+    except Exception:  # noqa: BLE001 -- WR-01: a classified refusal, never a crash
+        return _immediate_refusal(
+            exit_code=EXIT_RUN_FAILED, run_refusal=RUN_UNCLASSIFIED_FAILURE, stage_refusal=None
+        )
 
     control_results: tuple[dict, ...] = ()
     evidence_records: tuple[dict, ...] = ()
@@ -983,83 +993,107 @@ def run_live_assessment(
         stage_exit_code = EXIT_SEAL_REFUSED
         stage_refusal = exc.code
         known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
+    except Exception as exc:  # noqa: BLE001 -- WR-01: a governed stop, never a crash
+        stage_exit_code = EXIT_RUN_FAILED
+        stage_refusal = RUN_UNCLASSIFIED_FAILURE
+        known_limitations.append(
+            _refusal_known_limitation(
+                RUN_UNCLASSIFIED_FAILURE,
+                f"{type(exc).__name__} raised during target resolution or profile approval",
+            )
+        )
     else:
-
-        def _profile_seam() -> dict:
-            return approved_profile
-
-        def _target_seam() -> dict:
-            return {
-                "refusal": resolved_target["refusal"],
-                "repository_name": resolved_target["repository_name"],
-                "commit_sha": resolved_target["commit_sha"],
-            }
-
-        repository_evidence_provider = (
-            demo1b_live_repository_evidence_provider.LiveRepositoryEvidenceSource(
-                fetch=retaining,
-                commit_sha=resolved_target["commit_sha"],
-                acquisition_paths=repository_acquisition_paths,
-            )
-        )
-        platform_evidence_provider = (
-            demo1b_live_platform_evidence_provider.LivePlatformEvidenceSource(
-                fetch=retaining, commit_sha=resolved_target["commit_sha"]
-            )
-        )
-        # CR-01: each provider's own envelope is kept, so an acquisition refusal can name the
-        # classified read error it stopped on (the chain's result carries only the code).
+        # WR-01: everything after resolution runs inside one catch-all, so an unexpected
+        # exception is a governed stop recorded in the written package, never a crash.
         provider_envelopes: dict[str, object] = {}
-
-        def _envelope_keeping_seam(
-            name: str, provider: Callable[[], object]
-        ) -> Callable[[], object]:
-            def _seam() -> object:
-                envelope = provider()
-                provider_envelopes[name] = envelope
-                return envelope
-
-            return _seam
-
-        acquisition_result = acquire_live_evidence(
-            profile_provider=_profile_seam,
-            target_provider=_target_seam,
-            repository_evidence_provider=_envelope_keeping_seam(
-                "repository", repository_evidence_provider
-            ),
-            platform_evidence_provider=_envelope_keeping_seam(
-                "platform", platform_evidence_provider
-            ),
-        )
-        acquisition_primary_reason = acquisition_result["primary_reason"]
-        acquisition_refused = acquisition_result["state"] == ACQUISITION_STATE_REFUSED
-
         control_evidence: list[dict] = []
         evaluated: dict = {}
         evaluated_results: tuple[dict, ...] = ()
         problems: tuple = ()
         expected = 0
-        if not acquisition_refused:
-            entries_by_control = _profile_entries_by_control(approved_profile)
-            for control_id, _collector_id, _evaluator_id in (
-                demo1a_control_collectors.CONTROL_BINDINGS
-            ):
-                profile_entry = entries_by_control.get(control_id)
-                control_evidence.append(
-                    _COLLECTORS_BY_CONTROL[control_id](acquisition_result, profile_entry)
+        acquisition_refused = False
+        run_failure: str | None = None
+        try:
+
+            def _profile_seam() -> dict:
+                return approved_profile
+
+            def _target_seam() -> dict:
+                return {
+                    "refusal": resolved_target["refusal"],
+                    "repository_name": resolved_target["repository_name"],
+                    "commit_sha": resolved_target["commit_sha"],
+                }
+
+            repository_evidence_provider = (
+                demo1b_live_repository_evidence_provider.LiveRepositoryEvidenceSource(
+                    fetch=retaining,
+                    commit_sha=resolved_target["commit_sha"],
+                    acquisition_paths=repository_acquisition_paths,
                 )
-            applicability_records = _applicability_records_for(
-                approved_profile, ems_repository_root=ems_repository_root
             )
-            evaluated = demo1a_control_evaluators.evaluate_every_control(
-                collected=tuple(control_evidence), applicability_records=applicability_records
+            platform_evidence_provider = (
+                demo1b_live_platform_evidence_provider.LivePlatformEvidenceSource(
+                    fetch=retaining, commit_sha=resolved_target["commit_sha"]
+                )
             )
-            problems = tuple(evaluated.get("input_problems") or ())
-            expected = len(control_evidence)
-            evaluated_results = tuple(evaluated["control_results"])
+            # CR-01: each provider's own envelope is kept, so an acquisition refusal can name the
+            # classified read error it stopped on (the chain's result carries only the code).
+            def _envelope_keeping_seam(
+                name: str, provider: Callable[[], object]
+            ) -> Callable[[], object]:
+                def _seam() -> object:
+                    envelope = provider()
+                    provider_envelopes[name] = envelope
+                    return envelope
+
+                return _seam
+
+            acquisition_result = acquire_live_evidence(
+                profile_provider=_profile_seam,
+                target_provider=_target_seam,
+                repository_evidence_provider=_envelope_keeping_seam(
+                    "repository", repository_evidence_provider
+                ),
+                platform_evidence_provider=_envelope_keeping_seam(
+                    "platform", platform_evidence_provider
+                ),
+            )
+            acquisition_primary_reason = acquisition_result["primary_reason"]
+            acquisition_refused = acquisition_result["state"] == ACQUISITION_STATE_REFUSED
+
+            if not acquisition_refused:
+                entries_by_control = _profile_entries_by_control(approved_profile)
+                for control_id, _collector_id, _evaluator_id in (
+                    demo1a_control_collectors.CONTROL_BINDINGS
+                ):
+                    profile_entry = entries_by_control.get(control_id)
+                    control_evidence.append(
+                        _COLLECTORS_BY_CONTROL[control_id](acquisition_result, profile_entry)
+                    )
+                applicability_records = _applicability_records_for(
+                    approved_profile, ems_repository_root=ems_repository_root
+                )
+                evaluated = demo1a_control_evaluators.evaluate_every_control(
+                    collected=tuple(control_evidence), applicability_records=applicability_records
+                )
+                problems = tuple(evaluated.get("input_problems") or ())
+                expected = len(control_evidence)
+                evaluated_results = tuple(evaluated["control_results"])
+        except Exception as exc:  # noqa: BLE001 -- WR-01: a governed stop, never a crash
+            run_failure = type(exc).__name__
         control_evidence_tuple = tuple(control_evidence)
 
-        if acquisition_refused:
+        if run_failure is not None:
+            stage_exit_code = EXIT_RUN_FAILED
+            stage_refusal = RUN_UNCLASSIFIED_FAILURE
+            known_limitations.append(
+                _refusal_known_limitation(
+                    RUN_UNCLASSIFIED_FAILURE,
+                    f"{run_failure} raised during evidence acquisition or evaluation",
+                )
+            )
+        elif acquisition_refused:
             # CR-01 / TRANSPORT-05: a governed stop, never absence. Collection and evaluation
             # are skipped, exactly as for a target refusal, and the stop is recorded with every
             # failing chain code and each provider's own classified read error.
@@ -1148,6 +1182,10 @@ def run_live_assessment(
         seal_exit_code = EXIT_SEAL_REFUSED
         if stage_exit_code == EXIT_OK:
             stage_refusal = exc.code
+    except Exception:  # noqa: BLE001 -- WR-01: a classified refusal, never a crash
+        seal_exit_code = EXIT_RUN_FAILED
+        if stage_exit_code == EXIT_OK:
+            stage_refusal = RUN_UNCLASSIFIED_FAILURE
 
     exit_code = stage_exit_code if stage_exit_code != EXIT_OK else seal_exit_code
 
@@ -1181,6 +1219,10 @@ RUN_CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     (
         "EXIT_ACQUISITION_REFUSED",
         "test_an_acquisition_rate_limit_is_a_governed_stop_with_its_own_exit_code",
+    ),
+    (
+        "RUN_UNCLASSIFIED_FAILURE",
+        "test_an_unclassified_failure_is_a_governed_stop_never_a_crash",
     ),
     (
         "_COLLECTORS_BY_CONTROL",

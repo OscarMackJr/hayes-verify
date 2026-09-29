@@ -258,7 +258,16 @@ def github_get(
             "X-GitHub-Api-Version": API_VERSION,
         },
     )
-    raw = (opener or _urllib_open)(request)
+    try:
+        raw = (opener or _urllib_open)(request)
+    except Exception as exc:  # noqa: BLE001 -- WR-01: response-side, classified, never raised
+        # `_urllib_open` catches `HTTPError`/`URLError` only; CPython lets errors from
+        # `getresponse()`/`read()` (`TimeoutError`, `RemoteDisconnected`, `IncompleteRead`, ...)
+        # escape raw. Each becomes a classified `TransportFailure`, by type name only, never
+        # the exception's message (TRANSPORT-04).
+        raw = RawReply(
+            status=None, headers=(), body=b"", error=f"ResponseFailure: {type(exc).__name__}"
+        )
     instant = _require_valid_instant(clock())
     return TransportResponse(
         url=url,

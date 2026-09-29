@@ -420,6 +420,81 @@ def test_read_commit_is_total_over_a_malformed_commit_or_tree_block() -> None:
     assert recorded.value["commit"]["tree"]["sha"] == double.TREE_SHA  # type: ignore[index]
 
 
+class _IncompleteRead(Exception):
+    """Stands in for `http.client.IncompleteRead` (an `HTTPException`, not an `OSError`) -- this
+    file imports no `http` name (D30-07)."""
+
+
+class _RaisingOpener:
+    """An `_OPENER` stand-in whose `open` raises, or returns a response whose `read` raises."""
+
+    def __init__(self, exc: BaseException, *, on_read: bool = False) -> None:
+        self._exc = exc
+        self._on_read = on_read
+
+    def open(self, request: object, timeout: object = None) -> object:
+        if not self._on_read:
+            raise self._exc
+        return _RaisingResponse(self._exc)
+
+
+class _RaisingResponse:
+    def __init__(self, exc: BaseException) -> None:
+        self._exc = exc
+
+    def __enter__(self) -> object:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        raise self._exc
+
+
+def test_a_response_side_exception_is_a_classified_transport_failure_never_a_raise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-01 (Phase 30 review): errors CPython lets escape `urllib` unwrapped -- from
+    `getresponse()` (`TimeoutError`, `RemoteDisconnected`, a `ConnectionResetError`) or from
+    `read()` (`IncompleteRead`, `TimeoutError`) -- are classified by type name, never raised, never
+    carrying the exception's message, and never retried."""
+    url = transport.repository_url()
+    token = double.SYNTHETIC_FINE_GRAINED_TOKEN
+    cases = (
+        (TimeoutError(f"timed out {token}"), False, "TimeoutError"),
+        (ConnectionResetError("remote end closed"), False, "ConnectionResetError"),
+        (_IncompleteRead("partial"), True, "_IncompleteRead"),
+        (TimeoutError("read timed out"), True, "TimeoutError"),
+    )
+    for exc, on_read, type_name in cases:
+        monkeypatch.setattr(transport, "_OPENER", _RaisingOpener(exc, on_read=on_read))
+        response = transport.github_get(
+            url, token_provider=lambda: token, clock=double.fixed_clock
+        )
+        assert response.status is None, type_name
+        assert response.body == b"", type_name
+        assert response.error == f"ResponseFailure: {type_name}", type_name
+        assert transport.classify_response(response) == (
+            f"TransportFailure: ResponseFailure: {type_name}"
+        )
+        assert token not in repr(response)
+
+    calls: list[object] = []
+
+    def _raising_opener(request: object) -> transport.RawReply:
+        calls.append(request)
+        raise TimeoutError("injected opener")
+
+    read = transport.read_repository(
+        transport.make_fetch(
+            token_provider=lambda: token, clock=double.fixed_clock, opener=_raising_opener
+        )
+    )
+    assert read.read_error == "TransportFailure: ResponseFailure: TimeoutError"
+    assert len(calls) == 1
+
+
 def test_redirects_are_never_followed() -> None:
     handler = transport._NoRedirectHandler()
     result = handler.redirect_request(None, None, 301, "", {}, "https://example.invalid/")

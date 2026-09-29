@@ -517,6 +517,138 @@ def test_an_acquisition_retention_failure_is_a_governed_stop_with_its_own_exit_c
 
 
 # ---------------------------------------------------------------------------------------------
+# 6f. WR-01: an exception no named handler classifies is a governed stop, never a crash
+# ---------------------------------------------------------------------------------------------
+
+
+def _assert_a_governed_stop(
+    result: dict, *, exit_code: int, stage_refusal: str, statement_part: str
+) -> None:
+    assert result["exit_code"] == exit_code
+    assert result["exit_code"] != acquisition.EXIT_OK
+    assert result["stage_refusal"] == stage_refusal
+    assert result["written"] is True
+    package = result["package"]
+    assert demo1b_contracts.live_assessment_package_problems(package) == []
+    assert package["control_results"] == []
+    statements = {
+        entry["limitation_code"]: entry["statement"] for entry in package["known_limitations"]
+    }
+    assert statement_part in statements[stage_refusal], statements[stage_refusal]
+
+
+def test_an_unclassified_failure_is_a_governed_stop_never_a_crash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-01/WR-02 (Phase 30 review; probes D3 and D5): a fetch that raises, a malformed
+    registry, a bad transport clock, a malformed commit body, a response-side exception from the
+    opener and a failure during evaluation each end in a written, schema-valid governed package
+    with a non-zero exit code -- never an exception out of `run_live_assessment`."""
+    token = double.SYNTHETIC_FINE_GRAINED_TOKEN
+
+    def _timeout_fetch(url: str) -> transport.TransportResponse:
+        raise TimeoutError("The read operation timed out")
+
+    def _timeout_opener(request: object) -> transport.RawReply:
+        raise TimeoutError("The read operation timed out")
+
+    malformed_commit = double.RecordedFetch(
+        overrides={
+            transport.commit_url(commit_sha=double.COMMIT_SHA): transport.RawReply(
+                200, (), double.body_bytes({"sha": double.COMMIT_SHA, "commit": {"tree": "x"}}),
+                None,
+            )
+        }
+    )
+    tuple_registry = {
+        ("github.com", "oscarmackjr-twg", "RiskMVP"): (
+            "github.com", "oscarmackjr-twg", "RiskMVP", double.REPOSITORY_ID
+        )
+    }
+    unclassified = acquisition.RUN_UNCLASSIFIED_FAILURE
+    unavailable = acquisition.TARGET_RESOLUTION_UNAVAILABLE
+    cases: tuple[tuple[str, dict, int, str, str], ...] = (
+        (
+            "raising fetch",
+            {"fetch": _timeout_fetch},
+            acquisition.EXIT_RUN_FAILED,
+            unclassified,
+            "TimeoutError raised during target resolution",
+        ),
+        (
+            "tuple registry entry",
+            {"registry": tuple_registry},
+            acquisition.EXIT_RUN_FAILED,
+            unclassified,
+            "LiveTargetResolutionPreconditionError",
+        ),
+        (
+            "non-mapping registry",
+            {"registry": [1]},
+            acquisition.EXIT_RUN_FAILED,
+            unclassified,
+            "LiveTargetResolutionPreconditionError",
+        ),
+        (
+            "bad transport clock",
+            {
+                "fetch": transport.make_fetch(
+                    token_provider=lambda: token,
+                    clock=lambda: "not-an-instant",
+                    opener=double.RecordedOpener(),
+                )
+            },
+            acquisition.EXIT_RUN_FAILED,
+            unclassified,
+            "TransportPreconditionError",
+        ),
+        (
+            "malformed commit body",
+            {"fetch": malformed_commit},
+            acquisition.EXIT_TARGET_UNAVAILABLE,
+            unavailable,
+            "MalformedBody: commit tree sha",
+        ),
+        (
+            "opener timeout",
+            {
+                "fetch": transport.make_fetch(
+                    token_provider=lambda: token,
+                    clock=double.fixed_clock,
+                    opener=_timeout_opener,
+                )
+            },
+            acquisition.EXIT_TARGET_UNAVAILABLE,
+            unavailable,
+            "TransportFailure: ResponseFailure: TimeoutError",
+        ),
+    )
+    for index, (label, overrides, exit_code, stage_refusal, statement_part) in enumerate(cases):
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, run_root=tmp_path / f"run_{index}", **overrides)
+        )
+        _assert_a_governed_stop(
+            result, exit_code=exit_code, stage_refusal=stage_refusal, statement_part=statement_part
+        )
+        assert token not in repr(result), label
+
+    def _failing_applicability(profile: dict, *, ems_repository_root: Path) -> tuple:
+        raise RuntimeError("planted evaluation-stage failure")
+
+    monkeypatch.setattr(acquisition, "_applicability_records_for", _failing_applicability)
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, run_root=tmp_path / "run_late_stage")
+    )
+    _assert_a_governed_stop(
+        result,
+        exit_code=acquisition.EXIT_RUN_FAILED,
+        stage_refusal=unclassified,
+        statement_part="RuntimeError raised during evidence acquisition or evaluation",
+    )
+    assert result["package"]["evidence_records"] == []
+
+
+# ---------------------------------------------------------------------------------------------
 # 7. An invalid live contract writes nothing
 # ---------------------------------------------------------------------------------------------
 

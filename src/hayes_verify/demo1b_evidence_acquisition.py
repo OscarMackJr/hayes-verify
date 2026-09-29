@@ -932,9 +932,11 @@ def run_live_assessment(
     (`EXIT_EVALUATION_INCOMPLETE`/`EVALUATION_INPUT_INCOMPLETE`). `control_results` are exactly the
     evaluator's own, unchanged (`test_the_run_assigns_no_outcome_of_its_own`, the D30-11 earning
     test). A malformed finish instant refuses `EXIT_RUN_CLOCK_REFUSED`, nothing further written.
-    An exception after the GETs -- in the success tail, the tally, the finish clock or the package
-    assembly -- is `EXIT_RUN_FAILED`/`RUN_UNCLASSIFIED_FAILURE` over an empty result set, and the
-    governed package is still written wherever it can be assembled (R2-WR-01).
+    An exception after the GETs -- in the success tail, the tally or the package assembly -- is
+    `EXIT_RUN_FAILED`/`RUN_UNCLASSIFIED_FAILURE` over an empty result set, and the governed
+    package is still written wherever it can be assembled (R2-WR-01). A raising finish clock is
+    `EXIT_RUN_FAILED` with `RUN_UNCLASSIFIED_FAILURE` as `run_refusal` and no package: no instant
+    is ever substituted (DI-30-R2-01).
 
     The twelve-section package is then assembled and `write_live_package` is called; a write
     refusal is reported beside, never instead of, an earlier stage refusal -- the stage's own exit
@@ -1144,7 +1146,7 @@ def run_live_assessment(
             unresolved_conditions, human_review_conditions = evaluated_conditions
 
     # R2-WR-01 (Phase 30 review, round 2): every step after the GETs is a governed stop. An
-    # exception while tallying, reading the finish instant or assembling the package records
+    # exception while tallying or assembling the package records
     # RUN_UNCLASSIFIED_FAILURE (exit EXIT_RUN_FAILED unless an earlier stage's own code already
     # governs), falls back to an empty result set, and the package is still written wherever the
     # writer can write it -- never a crash that consumes the run with no record.
@@ -1172,12 +1174,19 @@ def run_live_assessment(
 
     try:
         finish_reading = clock()
-    except Exception as exc:  # noqa: BLE001 -- R2-WR-01: a governed stop, never a crash
-        _record_late_failure(
-            f"{type(exc).__name__} raised by the run clock at finish; finished_at_utc repeats "
-            "the start instant, the last instant the run clock returned"
-        )
-        finish_reading = started_at_utc
+    except Exception:  # noqa: BLE001 -- DI-30-R2-01: a governed stop, never a crash
+        # DI-30-R2-01 (developer ruling): a raising finish clock is exit 14 with no package. The
+        # run never records an instant it did not measure; the retained responses stay on disk.
+        return {
+            "package": None,
+            "written": False,
+            "package_sha256": None,
+            "exit_code": EXIT_RUN_FAILED,
+            "stage_refusal": stage_refusal,
+            "run_refusal": RUN_UNCLASSIFIED_FAILURE,
+            "acquisition_primary_reason": acquisition_primary_reason,
+            "retained_artifact_ids": tuple(retaining.artifact_ids),
+        }
     finished_at_utc = _valid_instant(finish_reading)
     if finished_at_utc is None:
         return {

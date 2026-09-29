@@ -707,7 +707,8 @@ def test_an_unclassified_failure_is_a_governed_stop_never_a_crash(
 # ---------------------------------------------------------------------------------------------
 # 6g. R2-WR-01 (Phase 30 review, round 2; the reviewer's `r2v_probe2.py` cases): an exception
 # after every GET -- in the success tail, the tally or the finish clock -- is a governed stop with
-# exit 14 and a written, schema-valid package, never a crash that consumes the run
+# exit 14, never a crash that consumes the run; the package is written and schema-valid, except
+# for a raising finish clock, which writes none (DI-30-R2-01)
 # ---------------------------------------------------------------------------------------------
 
 
@@ -780,7 +781,8 @@ def test_a_raising_finish_clock_is_a_governed_stop_after_every_get(
     tmp_path: Path, _clean_run: dict
 ) -> None:
     """Probe `finish_clock_raises`: the run's own clock returns the start instant, then raises
-    at finish. The package records the start instant as its finish instant and says so."""
+    at finish. DI-30-R2-01 (developer ruling): exit 14 and no package -- the run never records
+    an instant it did not measure -- while the retained raw responses stay on disk."""
     readings: list[int] = []
 
     def _late_raising_clock() -> str:
@@ -794,14 +796,18 @@ def test_a_raising_finish_clock_is_a_governed_stop_after_every_get(
         **_base_kwargs(tmp_path, clock=_late_raising_clock)
     )
 
-    _assert_a_late_governed_stop(
-        result,
-        _clean_run,
-        run_root,
-        statement_part="RuntimeError raised by the run clock at finish",
-    )
-    manifest = result["package"]["run_manifest"]
-    assert manifest["finished_at_utc"] == manifest["started_at_utc"] == double.fixed_clock()
+    assert result["exit_code"] == acquisition.EXIT_RUN_FAILED
+    assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    assert result["package"] is None
+    assert result["written"] is False
+    assert result["package_sha256"] is None
+    assert not (run_root / "package.json").exists()
+    # Every GET had already been issued and retained: the stop came after acquisition.
+    assert result["retained_artifact_ids"] == _clean_run["retained_artifact_ids"]
+    assert result["retained_artifact_ids"] != ()
+    retained_dir = run_root.resolve() / "retained_responses"
+    for artifact_id in result["retained_artifact_ids"]:
+        assert (retained_dir / f"{artifact_id}.json").is_file()
     assert len(readings) == 2
 
 

@@ -281,6 +281,30 @@ def test_acquisition_incomplete_tree_without_a_boolean_false_truncated_is_a_read
         ], label
 
 
+def test_a_later_blob_failure_keeps_no_partial_records_and_no_missing_paths() -> None:
+    """WR-06 (Phase 30 review): "no partial records" for the second and later blob. The first
+    declared path (in sorted order) reads cleanly and a declared-but-absent path is noted
+    before the failing blob, so a failure envelope that kept either would be visible here."""
+    readme_url = transport.blob_url(blob_sha=double.README_BLOB_SHA)
+    for reply, expected in (
+        (_rate_limited_429(), "RateLimited: status=429"),
+        (
+            transport.RawReply(status=404, headers=(), body=b"{}", error=None),
+            "NotFound: status=404",
+        ),
+    ):
+        fetch = double.RecordedFetch(overrides={readme_url: reply})
+        result = provider.LiveRepositoryEvidenceSource(
+            fetch=fetch,
+            commit_sha=double.COMMIT_SHA,
+            acquisition_paths=(".github/workflows/ci.yml", "README.md", "MISSING.md"),
+        )()
+        assert result["read_error"] == expected
+        assert result["records"] == ()
+        assert result["missing_paths"] == ()
+        assert fetch.urls[-2:] == [transport.blob_url(blob_sha=double.CI_BLOB_SHA), readme_url]
+
+
 def test_acquisition_incomplete_sha_drift_is_a_target_ref_moved_read_error() -> None:
     corpus = double.deep_copy_corpus()
     for entry in corpus["responses"]:

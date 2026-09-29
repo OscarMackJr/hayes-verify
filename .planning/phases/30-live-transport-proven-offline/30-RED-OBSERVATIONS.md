@@ -87,3 +87,60 @@ print(len(outside)); print(sorted(new_since_phase_23))"`):
 Matches the pre-registered `37` and the two names exactly. DEMO-1A and Phase 29 bytes are
 unchanged; the only demo1a edit in this wave is the D30-06 pin in
 `tests/test_demo1a_profile_boundaries.py`.
+
+## 30-02 Task 1 -- RED
+
+`tests/test_demo1b_phase30_governance.py` was written with its four "checker" functions
+(`_offending_targets`, `_module_import_problems`, `_environment_or_log_problems`,
+`_docstring_names_the_netblock_flag`) stubbed to return a vacuous-pass value (an empty
+set/list, or `True`) before any real checking logic was implemented. The surrounding
+derivation functions (`_import_targets`, `_derive_demo1b_surface`,
+`_derive_demo1b_surface_by_listing`, `_sibling_test_helper_imports`) and the measured data
+tables (`_PHASE_30_MODULE_IMPORTS`, `PHASE_30_MODULES_LANDED`,
+`_SANCTIONED_TEST_HELPER_IMPORTS`, `_SANCTIONED_DEMO1B_NETWORK_CAPABLE_IMPORTS`) were written
+to their real, final values from the start.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim): `5 failed, 3 passed in 0.45s`
+
+Failing tests (verbatim from the run): `test_demo1b_network_capable_imports_are_confined`,
+`test_the_network_import_gate_fires_on_planted_sources`,
+`test_the_import_allowlist_check_fires_on_planted_reaches`,
+`test_no_demo1b_module_reads_the_environment_logs_or_prints`,
+`test_every_demo1b_test_file_names_the_netblock_flag`. This is a superset of the plan's named
+positive controls (tests 2, 5, 6 and 7): the vacuous `_offending_targets` stub also makes
+`test_demo1b_network_capable_imports_are_confined` (test 1) genuinely fail, since the real
+`src/hayes_verify/demo1b_github_transport.py` really does import `urllib` and the stubbed
+gate reports no offenders at all, disagreeing with the non-empty
+`_SANCTIONED_DEMO1B_NETWORK_CAPABLE_IMPORTS` map. `test_the_demo1b_surface_derivation_is_
+independent_and_non_vacuous` (test 3), `test_every_phase_30_module_imports_only_its_pinned_
+allowlist` (test 4) and `test_the_test_helper_imports_are_pinned` (test 8) passed even against
+the stubs, since none of the three depends on a stubbed function for its assertions.
+
+## 30-02 Task 1 -- GREEN
+
+The four checker functions were implemented to this plan's own § Pre-registered design.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py`
+
+Summary line (verbatim): `8 passed in 0.29s`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_aa4_suite_offline.py -k test_suite_wide_network_capable_imports_are_confined`
+
+Summary line (verbatim): `1 passed, 27 deselected in 0.57s` (the aa4 gate stays green and
+unedited -- D30-07 is additive)
+
+Command: `./.venv/Scripts/python.exe -m ruff check tests/test_demo1b_phase30_governance.py`
+
+Output (verbatim, after fixing one `E501` on the module docstring's line 11 by rewording it):
+`All checks passed!`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 2.55s`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `23 passed in 3.12s` (no module added this plan; the SEC-23-01 count
+stays 37)

@@ -302,7 +302,10 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER: Final = urllib.request.build_opener(_NoRedirectHandler)
+# WR-07 (Phase 30 review): an explicit empty `ProxyHandler` replaces the default one, which reads
+# HTTPS_PROXY/https_proxy/NO_PROXY (and, on Windows, the Internet Settings registry) and would
+# route the Bearer token through whatever proxy the ambient environment names.
+_OPENER: Final = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler)
 
 
 def _reply_from_http_error(exc: urllib.error.HTTPError) -> RawReply:

@@ -495,6 +495,68 @@ def test_a_response_side_exception_is_a_classified_transport_failure_never_a_rai
     assert len(calls) == 1
 
 
+def _opener_proxy_handler_args(tree: ast.AST) -> list[ast.AST] | None:
+    """The argument list of the `ProxyHandler(...)` call passed to the module-level
+    `_OPENER = urllib.request.build_opener(...)`, or `None` when there is no such call."""
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.AnnAssign | ast.Assign)):
+            continue
+        targets = [node.target] if isinstance(node, ast.AnnAssign) else node.targets
+        if not any(isinstance(target, ast.Name) and target.id == "_OPENER" for target in targets):
+            continue
+        call = node.value
+        if not (isinstance(call, ast.Call) and _dotted_name(call.func).endswith("build_opener")):
+            return None
+        for arg in call.args:
+            is_proxy_handler = (
+                isinstance(arg, ast.Call)
+                and _dotted_name(arg.func) == "urllib.request.ProxyHandler"
+            )
+            if is_proxy_handler:
+                return list(arg.args) + [keyword.value for keyword in arg.keywords]
+    return None
+
+
+def _proxy_handler_is_explicitly_empty(source: str) -> bool:
+    args = _opener_proxy_handler_args(ast.parse(source))
+    return (
+        args is not None
+        and len(args) == 1
+        and isinstance(args[0], ast.Dict)
+        and not args[0].keys
+    )
+
+
+def test_the_opener_never_uses_an_ambient_proxy() -> None:
+    """WR-07 (Phase 30 review): `_OPENER` is built with an explicit `ProxyHandler({})`, which
+    stops `build_opener` installing the default `ProxyHandler` (that one reads HTTPS_PROXY,
+    https_proxy, NO_PROXY and, on Windows, the Internet Settings registry). An empty handler
+    registers no `<scheme>_open` hook, so the built opener carries no proxy handler at all.
+    Handler classes are read by name, so this file imports no `urllib` (D30-07). Positive
+    controls: the default construction and a non-empty mapping are both reported."""
+    assert _proxy_handler_is_explicitly_empty(MODULE_PATH.read_text(encoding="utf-8"))
+    assert not any(
+        type(handler).__name__ == "ProxyHandler" for handler in transport._OPENER.handlers
+    )
+    assert not any(hasattr(handler, "https_proxy_open") for handler in transport._OPENER.handlers)
+
+    for planted in (
+        "_OPENER = urllib.request.build_opener(_NoRedirectHandler)\n",
+        (
+            "_OPENER = urllib.request.build_opener(\n"
+            "    urllib.request.ProxyHandler(), _NoRedirectHandler\n"
+            ")\n"
+        ),
+        (
+            "_OPENER = urllib.request.build_opener(\n"
+            "    urllib.request.ProxyHandler({'https': 'http://proxy.invalid'}),\n"
+            "    _NoRedirectHandler,\n"
+            ")\n"
+        ),
+    ):
+        assert not _proxy_handler_is_explicitly_empty(planted), planted
+
+
 def test_redirects_are_never_followed() -> None:
     handler = transport._NoRedirectHandler()
     result = handler.redirect_request(None, None, 301, "", {}, "https://example.invalid/")

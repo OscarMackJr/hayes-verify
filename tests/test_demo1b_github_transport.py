@@ -680,8 +680,14 @@ def _is_opener_statement(statement: ast.stmt) -> bool:
 def _opener_built_under_a_proxy(source: str, monkeypatch: pytest.MonkeyPatch) -> object:
     """The `_OPENER` that `source`'s own module-level `_OPENER` statements build, in order, when a
     proxy IS configured (P30R3-WR-05). The statements run in a copy of the loaded module's own
-    namespace, so this file imports no `urllib` name (D30-07) and `transport._OPENER` itself is
-    never touched."""
+    namespace, so this file imports no `urllib` name (D30-07). The copy is shallow: until a
+    selected statement rebinds `_OPENER` in it, `namespace["_OPENER"]` is the very object
+    `transport._OPENER` names. So `transport._OPENER` is left untouched only while the first
+    selected statement binds `_OPENER` before anything mutates it -- true of the module's own
+    source, whose first selected statement is its one plain assignment, and of every planted
+    suffix here, since each runs after it (P30R4-IN-04). A source whose first selected statement
+    mutates the opener in place, or a plant that reaches the real module through
+    `sys.modules`, would mutate the real opener for the rest of the session."""
     monkeypatch.setenv("https_proxy", _PLANTED_PROXY_URL)
     monkeypatch.setenv("HTTPS_PROXY", _PLANTED_PROXY_URL)
     statements = [

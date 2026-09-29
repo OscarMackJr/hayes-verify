@@ -950,7 +950,16 @@ def run_live_assessment(
     refusal is reported beside, never instead of, an earlier stage refusal -- the stage's own exit
     code and code always govern when both occur.
     """
-    started_at_utc = _valid_instant(clock())
+    # P30R3-IN-01 (Phase 30 review, round 3): a raising start clock is refused before any GET, in
+    # the shape DI-30-R2-01 ruled for a raising finish clock -- EXIT_RUN_FAILED with
+    # RUN_UNCLASSIFIED_FAILURE as `run_refusal`, no package -- never a crash.
+    try:
+        start_reading = clock()
+    except Exception:  # noqa: BLE001 -- P30R3-IN-01: a refusal before any GET, never a crash
+        return _immediate_refusal(
+            exit_code=EXIT_RUN_FAILED, run_refusal=RUN_UNCLASSIFIED_FAILURE, stage_refusal=None
+        )
+    started_at_utc = _valid_instant(start_reading)
     if started_at_utc is None:
         return _immediate_refusal(
             exit_code=EXIT_RUN_CLOCK_REFUSED, run_refusal=RUN_CLOCK_INVALID, stage_refusal=None

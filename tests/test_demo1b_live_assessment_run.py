@@ -1190,6 +1190,33 @@ def test_a_malformed_clock_instant_writes_nothing(tmp_path: Path) -> None:
     assert not run_root.exists()
 
 
+def test_a_raising_start_clock_is_refused_before_any_fetch(tmp_path: Path) -> None:
+    """P30R3-IN-01 (Phase 30 review, round 3): a start clock that raises is refused before any
+    GET -- EXIT_RUN_FAILED with RUN_UNCLASSIFIED_FAILURE as `run_refusal`, nothing written --
+    never an exception out of `run_live_assessment`."""
+    readings: list[int] = []
+
+    def _raising_clock() -> str:
+        readings.append(1)
+        raise RuntimeError("planted start-clock failure")
+
+    fetch = double.RecordedFetch()
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, fetch=fetch, clock=_raising_clock)
+    )
+
+    assert len(readings) == 1
+    assert result["exit_code"] == acquisition.EXIT_RUN_FAILED
+    assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    assert result["stage_refusal"] is None
+    assert fetch.urls == []
+    assert result["package"] is None
+    assert result["written"] is False
+    assert result["retained_artifact_ids"] == ()
+    assert not run_root.exists()
+
+
 # ---------------------------------------------------------------------------------------------
 # 9. A non-empty run root is refused before any fetch
 # ---------------------------------------------------------------------------------------------

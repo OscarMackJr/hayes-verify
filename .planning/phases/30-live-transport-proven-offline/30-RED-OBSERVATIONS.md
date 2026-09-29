@@ -904,3 +904,115 @@ routing-exemption set, a different pinned constant in the same file, widened 8 -
 1). Nothing frozen (demo1a bytes, approved demo1b schemas/fixtures, or the
 30-01/30-02/30-03/30-04/30-05/30-06 surface) changed. Wave 7 closes green with nothing frozen
 changed.
+
+## 30-08 Task 1 -- phase-end regression
+
+Phase-end regression sampling (P30-H13, the Phase 15 lesson): every `tests/test_demo0_*.py` file
+runs once all seven Phase 30 modules are on disk, then DEMO-1A certification and governance pins,
+then the aa4 network gate, then every demo1b file, then the lint line-length regression, then the
+P30-H9 frozen-bytes commands. One pytest process at a time (P30-H5); the long runs backgrounded
+(P30-H6).
+
+**1. DEMO-0 discovery set (31 files, backgrounded).**
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_*.py`
+
+Summary line (verbatim): `1119 passed in 3939.34s (1:05:39)`
+
+0 failed, 0 errors. No new Phase 30 module reclassifies a DEMO-0 component.
+
+**2. DEMO-1A certification (backgrounded).**
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py`
+
+Summary line (verbatim): `17 passed in 7.50s`
+
+0 failed, 0 errors.
+
+**3. DEMO-1A phase governance, adoption manifest and profile boundaries (one invocation).**
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py tests/test_demo1a_adoption_manifest.py tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `66 passed in 77.36s (0:01:17)`
+
+0 failed, 0 errors (module count stays 19; profile boundaries holds 23, nine routing exemptions).
+
+**4. The aa4 suite-wide network gate (unedited).**
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_aa4_suite_offline.py`
+
+Summary line (verbatim): `28 passed in 0.83s`
+
+0 failed, 0 errors. D30-07 is additive; the gate is byte-unchanged.
+
+**5. Every `tests/test_demo1b_*.py` (one invocation, backgrounded).**
+
+The first attempt hit the transient shell error P30-H notes (Git Bash `fatal error - add_item
+("\??\C:\Program Files\Git", "/", ...) failed, errno 1`, exit `5` -- no pytest output was produced,
+the shell itself failed to start the process). Re-run once, per the known-transient-error
+procedure, and it produced the summary line below.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py`
+
+Summary line (verbatim): `275 passed in 132.94s (0:02:12)`
+
+Matches the pre-registered prediction exactly: the 128 Phase 30 tests plus the five Phase 29
+files' 147 (17 + 15 + 33 + 59 + 23), collected at `40f3ae0819`.
+
+**6. Lint line-length regression.**
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 2.41s`
+
+0 failed; no new file needed a single-token carve-out.
+
+**7. The P30-H9 frozen-bytes commands, the profile-boundaries numstat, and the SEC-23-01/module-name one-liner.**
+
+1. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+2. `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+   Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+3. `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+4. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+
+All four match their pre-registered output exactly.
+
+Command: `git diff --numstat 40f3ae0819056bac4569b641d20b7454f3c965a2 -- tests/test_demo1a_profile_boundaries.py`
+
+Output (verbatim): `38	7	tests/test_demo1a_profile_boundaries.py`
+
+Command: `./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import test_demo1a_profile_boundaries as m; outside = set(m._outside_glob_module_names()); print(len(outside)); import pathlib; print(sorted(p.name for p in pathlib.Path('src/hayes_verify').glob('demo1b_*.py')))"`
+
+Output (verbatim):
+```
+43
+['demo1b_contracts.py', 'demo1b_evidence_acquisition.py', 'demo1b_github_transport.py', 'demo1b_live_platform_evidence_provider.py', 'demo1b_live_repository_evidence_provider.py', 'demo1b_live_target_resolution.py', 'demo1b_retained_response_replay_provider.py', 'demo1b_retained_response_writer.py']
+```
+
+Matches the pre-registered `43` and the eight names exactly (`demo1b_contracts.py` plus the seven
+of P30-H15, all landed).
+
+**This task's own `<verify>`.**
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `31 passed in 3.72s` (8 + 23)
+
+0 failed, 0 errors.
+
+**Porcelain.** `git status --porcelain | wc -l` printed `265` before this section was appended and
+after every run above; no stray scratch file anywhere, including the repo root. No source or test
+file was edited by this task.
+
+**Close.** Every certified and governed pin is green with all seven Phase 30 modules on disk:
+DEMO-0 (1119 passed), DEMO-1A certification (17 passed), phase governance/adoption
+manifest/profile boundaries (66 passed), the aa4 network gate (28 passed), every demo1b file (275
+passed, matching the pre-registered figure exactly), and the lint line-length regression (8
+passed). TRANSPORT-07 holds across every Phase 30 test under `-p tests.aa4_suite_netblock`; no
+test opened a network connection. The P30-H9 frozen-bytes commands print their pre-registered
+outputs; DEMO-1A and Phase 29 bytes are unchanged across the whole phase, and the only demo1a
+edits remain the D30-06 pin (37) and the D30-11 routing-exemption widening (8 -> 9), both made in
+earlier waves.

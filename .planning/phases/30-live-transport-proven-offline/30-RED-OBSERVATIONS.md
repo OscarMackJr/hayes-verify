@@ -708,3 +708,45 @@ pre-registered modules (P30-H15), landing in this same commit as its pin bump:
 `new_since_phase_23` now holds all eight names, and `len(outside)` reads 43, matching D30-06's
 pre-registered figure for 30-06 exactly; `len(outside - new_since_phase_23)` stays the legacy
 floor, 35.
+
+## 30-06 Task 2 -- wave 6 sampling
+
+Command (P30-H5, one invocation): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_live_target_resolution.py tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1b_evidence_acquisition.py`
+
+Summary line (verbatim): `113 passed in 20.33s` (93 + 20, matches the pre-registered figure and
+this task's own `<verify>`)
+
+P30-H9 frozen-bytes commands, all four run against phase base commit
+`40f3ae0819056bac4569b641d20b7454f3c965a2` (or the `9674daa5e1` WR-01 pin where named):
+
+1. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+2. `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+   Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+3. `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+4. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+
+Porcelain: `git status --porcelain | wc -l` printed `265` before this section was appended.
+
+SEC-23-01 figures, read directly from `tests/test_demo1a_profile_boundaries.py`'s own helpers
+(`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import
+test_demo1a_profile_boundaries as m; outside = set(m._outside_glob_module_names());
+new_since_phase_23 = frozenset({'demo1b_contracts.py', 'demo1b_github_transport.py',
+'demo1b_live_target_resolution.py', 'demo1b_live_repository_evidence_provider.py',
+'demo1b_live_platform_evidence_provider.py', 'demo1b_retained_response_writer.py',
+'demo1b_retained_response_replay_provider.py', 'demo1b_evidence_acquisition.py'});
+print(len(outside)); print(sorted(new_since_phase_23))"`):
+
+```
+43
+['demo1b_contracts.py', 'demo1b_evidence_acquisition.py', 'demo1b_github_transport.py', 'demo1b_live_platform_evidence_provider.py', 'demo1b_live_repository_evidence_provider.py', 'demo1b_live_target_resolution.py', 'demo1b_retained_response_replay_provider.py', 'demo1b_retained_response_writer.py']
+```
+
+Matches the pre-registered `43` and the eight names exactly -- the seven-module SEC-23-01 set is
+now complete (D30-06). All four P30-H9 commands match their pre-registered output exactly;
+DEMO-1A and Phase 29 bytes remain unchanged at the close of Wave 6. The only demo1a edit across
+the whole phase remains the D30-06 pin in `tests/test_demo1a_profile_boundaries.py` (42 -> 43
+this wave, made in 30-06 Task 1). Nothing frozen (demo1a bytes, approved demo1b schemas/fixtures,
+or the 30-01/30-02/30-03/30-04/30-05 surface) changed.

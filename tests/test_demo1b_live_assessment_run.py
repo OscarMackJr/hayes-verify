@@ -1,0 +1,554 @@
+"""D30-09 (second half), TRANSPORT-04's package/retained/log/repr sweep, TRANSPORT-06's "under the
+run's package directory", and Q8's live-package replay: 15 named tests for
+`src/hayes_verify/demo1b_evidence_acquisition.py::run_live_assessment` (30-07).
+
+Every test in this file runs only under the installed netblock, over the byte-pinned synthetic
+corpus and in-memory stub/recorded seams -- never a live response. The approved profile is reached
+only through `test_demo1a_evidence_acquisition._approved_profile`, the same Phase 23 gate route the
+fixture orchestrator's own test file uses; the run composition under test never reads a profile
+file. `EMS_ROOT` is read only through the existing imported constant
+`test_demo1a_applicability_resolution.EMS_ROOT`, exactly as `tests/test_demo1a_run_entrypoint.py`
+already does (30-01 Standing hazard P30-H2).
+
+Reproduction (never a bare `python`, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1b_live_assessment_run.py
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import inspect
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Final
+
+import demo1b_recorded_github as double
+from test_demo1a_applicability_resolution import EMS_ROOT
+from test_demo1a_evidence_acquisition import _approved_profile
+
+from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_control_collectors as collectors
+from hayes_verify import demo1a_control_evaluators as evaluators
+from hayes_verify import demo1b_contracts
+from hayes_verify import demo1b_evidence_acquisition as acquisition
+from hayes_verify import demo1b_github_transport as transport
+from hayes_verify import demo1b_live_target_resolution as live_target_resolution
+from hayes_verify import demo1b_retained_response_replay_provider as replay_provider
+from hayes_verify import demo1b_retained_response_writer as writer
+
+THIS_TEST_FILE: Final[Path] = Path(__file__).resolve()
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+_LIVE_TARGET_CONTRACT_FIXTURE_PATH: Final[Path] = (
+    REPO_ROOT / "tests" / "fixtures" / "demo1b" / "contracts" / "live_target_contract.valid.json"
+)
+
+_ACQUISITION_PATHS: Final[tuple[str, ...]] = ("README.md", "docs/SECURITY.md")
+
+_TOKEN_SHAPE_RE: Final[re.Pattern[str]] = re.compile(
+    r"github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}"
+)
+
+
+# -------------------------------------------------------------------------------------------
+# Small builders
+# -------------------------------------------------------------------------------------------
+
+
+def _contract() -> dict:
+    """A fresh `json.loads` of the frozen live target contract fixture on every call -- never a
+    shared mutable object."""
+    return json.loads(_LIVE_TARGET_CONTRACT_FIXTURE_PATH.read_bytes().decode("utf-8"))
+
+
+def _registry() -> dict[tuple[str, str, str], live_target_resolution.LiveTargetRegistration]:
+    return {
+        ("github.com", "oscarmackjr-twg", "RiskMVP"): live_target_resolution.LiveTargetRegistration(
+            "github.com", "oscarmackjr-twg", "RiskMVP", double.REPOSITORY_ID
+        )
+    }
+
+
+def _base_kwargs(tmp_path: Path, **overrides: object) -> dict:
+    """`run_live_assessment`'s eight keyword parameters, at the pre-registered recorded-run
+    values, with any named parameter replaced and nothing else changed. A keyword naming no
+    declared parameter is rejected rather than silently ignored."""
+    kwargs: dict[str, object] = {
+        "target_contract": _contract(),
+        "profile": _approved_profile(),
+        "registry": _registry(),
+        "fetch": double.RecordedFetch(),
+        "repository_acquisition_paths": _ACQUISITION_PATHS,
+        "run_root": tmp_path / "run",
+        "clock": double.fixed_clock,
+        "ems_repository_root": EMS_ROOT,
+    }
+    unknown = sorted(set(overrides) - set(kwargs))
+    assert unknown == [], f"no such run_live_assessment parameter: {unknown}"
+    kwargs.update(overrides)
+    return kwargs
+
+
+def _truncated_tree_override() -> transport.RawReply:
+    corpus = double.deep_copy_corpus()
+    entry = next(
+        entry
+        for entry in corpus["responses"]
+        if entry["url"] == transport.tree_url(tree_sha=double.TREE_SHA)
+    )
+    body = dict(entry["body"])
+    body["truncated"] = True
+    return transport.RawReply(status=200, headers=(), body=double.body_bytes(body), error=None)
+
+
+def _redaction_scenarios() -> tuple[tuple[str, dict[str, transport.RawReply]], ...]:
+    """The six scenarios `test_no_token_shaped_string_appears_in_any_classified_error_or_
+    retained_artifact` drives, each a `RecordedOpener` override map keyed by URL."""
+    return (
+        ("success", {}),
+        (
+            "unauthorized",
+            {transport.repository_url(): transport.RawReply(401, (), b"", None)},
+        ),
+        (
+            "not_found",
+            {
+                transport.commit_url(commit_sha=double.COMMIT_SHA): transport.RawReply(
+                    404, (), b"", None
+                )
+            },
+        ),
+        (
+            "rate_limited",
+            {
+                transport.blob_url(blob_sha=double.README_BLOB_SHA): transport.RawReply(
+                    403, (("X-RateLimit-Remaining", "0"),), b"{}", None
+                )
+            },
+        ),
+        (
+            "truncated_tree",
+            {transport.tree_url(tree_sha=double.TREE_SHA): _truncated_tree_override()},
+        ),
+        (
+            "malformed_blob",
+            {
+                transport.blob_url(blob_sha=double.CI_BLOB_SHA): transport.RawReply(
+                    200, (), b"not json", None
+                )
+            },
+        ),
+    )
+
+
+def _sweep_directory_for_token_leaks(root: Path, *, token: str | None = None) -> tuple[str, ...]:
+    """Every file under `root` (recursively), scanned for a token-shaped leak: the literal
+    `token` if given, the literal `"Bearer "`, or a match of `_TOKEN_SHAPE_RE`. Returns a tuple of
+    `f"{relative_path}:{cause}"` strings, or `()` when `root` holds no file at all -- "nothing
+    scanned", never a vacuous pass on its own:
+    `test_the_token_sweep_fires_on_a_planted_token` proves the non-empty case fires on a planted
+    leak.
+    """
+    if not root.exists():
+        return ()
+    paths = sorted(p for p in root.rglob("*") if p.is_file())
+    if not paths:
+        return ()
+    findings: list[str] = []
+    for path in paths:
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        relative = path.relative_to(root)
+        if token is not None and token in text:
+            findings.append(f"{relative}:token")
+        if "Bearer " in text:
+            findings.append(f"{relative}:bearer")
+        if _TOKEN_SHAPE_RE.search(text):
+            findings.append(f"{relative}:shape")
+    return tuple(findings)
+
+
+# ---------------------------------------------------------------------------------------------
+# 1. A recorded live run writes a valid live package
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_recorded_live_run_writes_a_valid_live_package(tmp_path: Path) -> None:
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+
+    assert result["exit_code"] == acquisition.EXIT_OK
+    assert result["written"] is True
+    package = result["package"]
+    assert package["package_kind"] == acquisition.LIVE_PACKAGE_KIND
+    assert demo1b_contracts.live_assessment_package_problems(package) == []
+    assert len(package["control_results"]) == 21
+
+    on_disk_bytes = (run_root / "package.json").read_bytes()
+    expected_bytes = (json.dumps(package, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    assert on_disk_bytes == expected_bytes
+    assert result["package_sha256"] == hashlib.sha256(expected_bytes).hexdigest()
+
+    live_marked = [
+        record
+        for record in package["evidence_records"]
+        if record["source"].startswith(acquisition.LIVE_SOURCE_PREFIX)
+    ]
+    assert len(live_marked) == 3
+    assert {record["evidence_record_id"] for record in live_marked} == {
+        "EV-0001",
+        "EV-1001",
+        "EV-1002",
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# 2. Every raw response of the run is retained under the run directory, in order
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_raw_response_of_the_run_is_retained_under_the_run_directory(tmp_path: Path) -> None:
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+    assert result["exit_code"] == acquisition.EXIT_OK
+
+    expected_urls = (
+        transport.repository_url(),
+        transport.commit_url(commit_sha=double.COMMIT_SHA),
+        transport.tree_url(tree_sha=double.TREE_SHA),
+        transport.commit_url(commit_sha=double.COMMIT_SHA),
+        transport.tree_url(tree_sha=double.TREE_SHA),
+        transport.blob_url(blob_sha=double.README_BLOB_SHA),
+        transport.repository_url(),
+        transport.commit_url(commit_sha=double.COMMIT_SHA),
+        transport.tree_url(tree_sha=double.TREE_SHA),
+        transport.blob_url(blob_sha=double.CI_BLOB_SHA),
+    )
+    assert result["retained_artifact_ids"] == tuple(
+        f"RESP-{index:04d}" for index in range(1, 11)
+    )
+
+    resolved_root = run_root.resolve()
+    retained_dir = resolved_root / "retained_responses"
+    for artifact_id, expected_url in zip(result["retained_artifact_ids"], expected_urls):
+        record = json.loads((retained_dir / f"{artifact_id}.json").read_bytes().decode("utf-8"))
+        assert set(record) == set(writer.PROVENANCE_FIELDS)
+        assert record["url"] == expected_url
+        body_path = (retained_dir / record["body_file"]).resolve()
+        assert resolved_root in body_path.parents
+
+
+# ---------------------------------------------------------------------------------------------
+# 3. The live package replays from retained responses alone, byte-identically
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_live_package_replays_from_retained_responses_alone(tmp_path: Path) -> None:
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+
+    first_root = tmp_path / "run1"
+    first = acquisition.run_live_assessment(**_base_kwargs(tmp_path, run_root=first_root))
+    assert first["exit_code"] == acquisition.EXIT_OK
+
+    replay = replay_provider.RetainedResponseReplay(root=first_root)
+    second_root = tmp_path / "run2"
+    second = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, run_root=second_root, fetch=replay)
+    )
+    assert second["exit_code"] == acquisition.EXIT_OK
+
+    first_bytes = (first_root / "package.json").read_bytes()
+    second_bytes = (second_root / "package.json").read_bytes()
+    assert first_bytes == second_bytes
+    assert replay.unconsumed_artifact_ids() == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# 4. A target refusal writes a governed package
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_target_refusal_writes_a_governed_package(tmp_path: Path) -> None:
+    registry = {
+        ("github.com", "oscarmackjr-twg", "RiskMVP"): live_target_resolution.LiveTargetRegistration(
+            "github.com", "oscarmackjr-twg", "RiskMVP", 1
+        )
+    }
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, registry=registry))
+
+    assert result["exit_code"] == acquisition.EXIT_TARGET_REFUSED
+    assert result["stage_refusal"] == live_target_resolution.TARGET_REPOSITORY_SUBSTITUTED
+    package = result["package"]
+    assert package["control_results"] == []
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    assert all(count == 0 for count in package["per_state_counts"].values())
+    assert demo1b_contracts.live_assessment_package_problems(package) == []
+    assert result["written"] is True
+    assert len(result["retained_artifact_ids"]) == 1
+
+
+# ---------------------------------------------------------------------------------------------
+# 5. An unavailable target read is a governed stop
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_unavailable_target_read_is_a_governed_stop(tmp_path: Path) -> None:
+    fetch = double.RecordedFetch(
+        overrides={transport.repository_url(): transport.RawReply(429, (), b"", None)}
+    )
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, fetch=fetch))
+
+    assert result["exit_code"] == acquisition.EXIT_TARGET_UNAVAILABLE
+    assert result["stage_refusal"] == acquisition.TARGET_RESOLUTION_UNAVAILABLE
+    assert result["written"] is True
+    assert demo1b_contracts.live_assessment_package_problems(result["package"]) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 6. An acquisition failure is a governed stop, never absence (TRANSPORT-05)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_acquisition_failure_is_a_governed_stop_never_absence(tmp_path: Path) -> None:
+    fetch = double.RecordedFetch(
+        overrides={
+            transport.blob_url(blob_sha=double.README_BLOB_SHA): transport.RawReply(
+                403, (("X-RateLimit-Remaining", "0"),), b"{}", None
+            )
+        }
+    )
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, fetch=fetch))
+
+    assert result["written"] is True
+    assert demo1b_contracts.live_assessment_package_problems(result["package"]) == []
+    assert result["acquisition_primary_reason"] == "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE"
+    outcomes = {
+        control_result["outcome"] for control_result in result["package"]["control_results"]
+    }
+    assert "PASS" not in outcomes
+    assert "FAIL" not in outcomes
+
+
+# ---------------------------------------------------------------------------------------------
+# 7. An invalid live contract writes nothing
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_invalid_live_contract_writes_nothing(tmp_path: Path) -> None:
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, target_contract={}))
+
+    assert result["exit_code"] == acquisition.EXIT_CONTRACT_INVALID
+    assert result["package"] is None
+    assert result["written"] is False
+    assert result["retained_artifact_ids"] == ()
+    assert not run_root.exists()
+
+
+# ---------------------------------------------------------------------------------------------
+# 8. A malformed clock instant writes nothing
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_malformed_clock_instant_writes_nothing(tmp_path: Path) -> None:
+    run_root = tmp_path / "run"
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, clock=lambda: "not-a-utc-instant")
+    )
+
+    assert result["exit_code"] == acquisition.EXIT_RUN_CLOCK_REFUSED
+    assert result["run_refusal"] == acquisition.RUN_CLOCK_INVALID
+    assert result["package"] is None
+    assert result["written"] is False
+    assert result["retained_artifact_ids"] == ()
+    assert not run_root.exists()
+
+
+# ---------------------------------------------------------------------------------------------
+# 9. A non-empty run root is refused before any fetch
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_non_empty_run_root_is_refused_before_any_fetch(tmp_path: Path) -> None:
+    run_root = tmp_path / "run"
+    run_root.mkdir()
+    (run_root / "stray.txt").write_text("not empty", encoding="utf-8")
+
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+
+    assert result["exit_code"] == acquisition.EXIT_SEAL_REFUSED
+    assert result["stage_refusal"] == acquisition.RUN_ROOT_NOT_EMPTY
+    assert result["package"] is None
+    assert result["written"] is False
+    assert result["retained_artifact_ids"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# 10. The run assigns no outcome of its own -- the D30-11 earning test
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_run_assigns_no_outcome_of_its_own(tmp_path: Path, monkeypatch) -> None:
+    captured: dict[str, dict] = {}
+    real_evaluate = evaluators.evaluate_every_control
+
+    def _spy(**kwargs: object) -> dict:
+        outcome = real_evaluate(**kwargs)
+        captured["result"] = outcome
+        return outcome
+
+    monkeypatch.setattr(evaluators, "evaluate_every_control", _spy)
+
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+    assert result["exit_code"] == acquisition.EXIT_OK
+    spy_result = captured["result"]
+
+    assert result["package"]["control_results"] == list(spy_result["control_results"])
+
+    independent_tally = {outcome: 0 for outcome in contracts.CONTROL_OUTCOMES}
+    for control_result in spy_result["control_results"]:
+        independent_tally[control_result["outcome"]] += 1
+    assert result["package"]["per_state_counts"] == independent_tally
+
+    all_conditions = (
+        result["package"]["unresolved_conditions"] + result["package"]["human_review_conditions"]
+    )
+    for condition in all_conditions:
+        assert condition in spy_result["unresolved_conditions"]
+
+
+# ---------------------------------------------------------------------------------------------
+# 11. No token-shaped string appears in any classified error or retained artifact (TRANSPORT-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_no_token_shaped_string_appears_in_any_classified_error_or_retained_artifact(
+    tmp_path: Path, capsys, caplog
+) -> None:
+    run_index = 0
+    for token in (double.SYNTHETIC_FINE_GRAINED_TOKEN, double.SYNTHETIC_CLASSIC_TOKEN):
+        for name, overrides in _redaction_scenarios():
+            caplog.clear()
+            opener = double.RecordedOpener(overrides=overrides)
+            fetch = transport.make_fetch(
+                token_provider=lambda current_token=token: current_token,
+                clock=double.fixed_clock,
+                opener=opener,
+            )
+            run_root = tmp_path / f"run_{run_index}"
+            run_index += 1
+
+            result = acquisition.run_live_assessment(
+                **_base_kwargs(tmp_path, fetch=fetch, run_root=run_root)
+            )
+
+            findings = _sweep_directory_for_token_leaks(run_root, token=token)
+            assert findings == (), (name, findings)
+
+            result_repr = repr(result)
+            assert token not in result_repr, (name, "token in repr")
+            assert "Bearer " not in result_repr, (name, "Bearer in repr")
+            assert not _TOKEN_SHAPE_RE.search(result_repr), (name, "shape in repr")
+
+            captured = capsys.readouterr()
+            for stream_name, text in (("stdout", captured.out), ("stderr", captured.err)):
+                assert token not in text, (name, stream_name)
+                assert "Bearer " not in text, (name, stream_name)
+                assert not _TOKEN_SHAPE_RE.search(text), (name, stream_name)
+
+            log_text = "\n".join(record.getMessage() for record in caplog.records)
+            assert token not in log_text, (name, "token in log")
+            assert "Bearer " not in log_text, (name, "Bearer in log")
+            assert not _TOKEN_SHAPE_RE.search(log_text), (name, "shape in log")
+
+            if opener.requests:
+                assert any(
+                    authorization == f"Bearer {token}"
+                    for _method, _url, authorization in opener.requests
+                ), (name, "positive control: no request carried the injected token")
+
+
+# ---------------------------------------------------------------------------------------------
+# 12. The token sweep fires on a planted token (positive control for the sweep helper itself)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_token_sweep_fires_on_a_planted_token(tmp_path: Path) -> None:
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    assert _sweep_directory_for_token_leaks(empty_dir) == ()
+
+    for index, token in enumerate(
+        (double.SYNTHETIC_FINE_GRAINED_TOKEN, double.SYNTHETIC_CLASSIC_TOKEN)
+    ):
+        planted_dir = tmp_path / f"planted_token_{index}"
+        planted_dir.mkdir()
+        (planted_dir / "leak.txt").write_text(f"leaked: {token}", encoding="utf-8")
+        assert _sweep_directory_for_token_leaks(planted_dir, token=token) != ()
+
+    bearer_dir = tmp_path / "planted_bearer"
+    bearer_dir.mkdir()
+    (bearer_dir / "leak.txt").write_text(
+        "Authorization: Bearer someothertoken", encoding="utf-8"
+    )
+    assert _sweep_directory_for_token_leaks(bearer_dir) != ()
+
+
+# ---------------------------------------------------------------------------------------------
+# 13. The collector table is derived from the binding table
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_collector_table_is_derived_from_the_binding_table() -> None:
+    expected_ids = {
+        control_id for control_id, _collector_id, _evaluator_id in collectors.CONTROL_BINDINGS
+    }
+    assert set(acquisition._COLLECTORS_BY_CONTROL) == expected_ids
+    assert len(expected_ids) == 21
+
+    for control_id, collector_id, _evaluator_id in collectors.CONTROL_BINDINGS:
+        function_name = collectors._collector_function_name(collector_id)
+        expected_function = getattr(collectors, function_name)
+        assert acquisition._COLLECTORS_BY_CONTROL[control_id] is expected_function
+
+
+# ---------------------------------------------------------------------------------------------
+# 14. The run entry accepts no token or environment argument
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_run_entry_accepts_no_token_or_environment_argument() -> None:
+    signature = inspect.signature(acquisition.run_live_assessment)
+    parameters = signature.parameters
+    assert tuple(parameters) == (
+        "target_contract",
+        "profile",
+        "registry",
+        "fetch",
+        "repository_acquisition_paths",
+        "run_root",
+        "clock",
+        "ems_repository_root",
+    )
+    for name, parameter in parameters.items():
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, name
+        lowered = name.lower()
+        for banned in ("token", "credential", "secret", "environ"):
+            assert banned not in lowered, name
+
+
+# ---------------------------------------------------------------------------------------------
+# 15. Every declared run capability control names a gate that exists
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_declared_run_capability_control_names_a_gate_that_exists() -> None:
+    assert acquisition.RUN_CAPABILITY_CONTROL_GATES, "empty tuple is a failure"
+    tree = ast.parse(THIS_TEST_FILE.read_text(encoding="utf-8"))
+    top_level_defs = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+    for capability, test_name in acquisition.RUN_CAPABILITY_CONTROL_GATES:
+        assert test_name in top_level_defs, test_name
+        assert hasattr(acquisition, capability.split(".")[0]), capability

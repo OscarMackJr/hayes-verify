@@ -1,18 +1,32 @@
 """D30-09's live evidence-acquisition orchestrator: the live counterpart of
 `demo1a_evidence_acquisition.acquire_repository_evidence`, running the four injected live seams
 through the same ten-position, first-match-wins chain and the same fourteen-key result shape.
+30-07 (D30-09's second half) adds `run_live_assessment`, the run composition proven end to end on
+recorded responses -- see the reach list and the two-part purity note below.
 
-**Purity, copied by pattern, never imported.** This module's import closure is `__future__` and
-`typing` alone -- the same claim `demo1a_evidence_acquisition` makes, and enforced the same way:
-`tests/test_demo1b_phase30_governance.py::test_every_phase_30_module_imports_only_its_pinned_
-allowlist` pins the row `{from: {__future__, typing}}`. It reaches the resolved target, the
-approved profile, the live repository-evidence seam and the live platform-evidence seam **only**
-through the four injected zero-argument seams declared below; it imports neither
+**`acquire_live_evidence` stays pure; `run_live_assessment` (added at 30-07) does not.**
+`acquire_live_evidence` is unchanged from 30-06: a pure function over four injected zero-argument
+seams, reaching the resolved target, the approved profile, the live repository-evidence seam and
+the live platform-evidence seam **only** through those seams; it imports neither
 `demo1a_evidence_acquisition` nor either live provider nor the Phase 23 approval gate. The chain,
 its predicates, `_call_seam` and the assembly helpers are reproduced here by pattern from
 `demo1a_evidence_acquisition.py` -- never by importing that module -- because the two orchestrators
 must be able to diverge (a live marker check instead of a fixture one) without one importing the
-other's capability-free claim into question.
+other's capability-free claim into question. `run_live_assessment` is this module's second,
+deliberately impure function (the same shape `demo1a_run_entrypoint._run_pipeline` has): it
+composes the live resolver, the Phase 23 profile gate, the two live seams over one
+`RetainingFetch`, `acquire_live_evidence` itself, the demo1a collectors and evaluators, and the
+retained-response writer -- reproducing `_run_pipeline`'s shape without importing its private
+helpers (`_target_binding_of`, `_authority_binding_of`, `_run_manifest_of`, `_evidence_records_of`,
+`_per_state_counts_of`, `_split_conditions`, `_refusal_known_limitation` are each reproduced here by
+pattern instead). This module's reach is now every name listed under "Import reach" below, checked
+exactly by `tests/test_demo1b_phase30_governance.py::
+test_every_phase_30_module_imports_only_its_pinned_allowlist`'s widened row for this module. Neither
+`acquire_live_evidence` nor `run_live_assessment` reads an environment variable, opens a socket, or
+takes a parameter shaped like a token, credential or environment value (P30-H13); the credential is
+read only by Phase 31's own entry command, outside this module entirely, and `run_live_assessment`'s
+own eight keyword-only parameters name none of it (`test_the_run_entry_accepts_no_token_or_
+environment_argument`).
 
 **The one thing that differs from the fixture orchestrator: the marker.** Every record a fixture
 acquisition returns carries a marker this module's fixture counterpart pins to its own prefix; every
@@ -21,13 +35,6 @@ position (7) the fixture orchestrator checks its own marker at. This module's pr
 it defines spell only that live marker and the acquisition vocabulary around it -- never the fixture
 module's own token, and never either of Phase 15's banned discovery tokens (the gathering verb
 applied to control evaluation, and the applicability-state name), consistent with P30-H13.
-
-**At this plan, the module composes no run.** `acquire_live_evidence` is a pure function over four
-injected seams, proven only against the recorded synthetic corpus
-(`tests/fixtures/demo1b/transport/recorded_responses.json`) through `RecordedFetch`-backed live
-provider instances -- never a live network call. 30-07 adds the run composition (the go/no-go gate,
-the credential-reading entry command, and the write of the live assessment package) to this same
-module; nothing here reads an environment variable, opens a socket, or writes a file.
 
 **A provider read error is a governed stop, never absence (TRANSPORT-05).** Positions 3 and 4 of
 the chain refuse whenever either live seam reports a `read_error`, exactly as the fixture chain's
@@ -40,9 +47,28 @@ no classification of its own, only the refusal.
 describe whether a live acquisition happened; neither is a per-control result, and
 `acquired_controls`/`unacquired_controls` carry through each profiled control's own declared
 `when_authority_absent` exactly as the fixture orchestrator's own partition does.
+`run_live_assessment` itself assigns no outcome either: `control_results` are exactly
+`evaluate_every_control`'s own, unchanged, proven by
+`tests/test_demo1b_live_assessment_run.py::test_the_run_assigns_no_outcome_of_its_own`, the test
+that earns this module's D30-11 entry in `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS`
+(`tests/test_demo1a_profile_boundaries.py`, the developer's recorded ruling).
 
-Import allowlist: `__future__` and `typing`. Nothing else -- no `json`, no `hashlib`, no `re`, no
-`pathlib`, and no first-party import of any kind.
+**Import reach (D30-11's exact, measured row).** Plain: `re`. From stdlib: `__future__`,
+`collections.abc`, `pathlib`, `typing`. First-party, each `from hayes_verify import <module>`
+unaliased, reading only the attributes named: `demo1a_applicability_resolution`
+(`resolve_every_control`); `demo1a_contracts` (`CONTROL_OUTCOMES`, `document_sha256`);
+`demo1a_control_collectors` (`CONTROL_BINDINGS` and the 21 `collector_ems_ctrl_NNN` functions named
+by it, referenced explicitly in `_COLLECTORS_BY_CONTROL`, never through `getattr`/`globals`);
+`demo1a_control_evaluators` (`evaluate_every_control`, `run_status_of`); `demo1a_git_reader`
+(`resolve_head_commit`); `demo1a_profile_approval_gate` (`ProfileApprovalRefusedError`,
+`require_approved_profile`); `demo1a_run_entrypoint` (`build_input_digest`, `build_run_id` --
+imported, not copied: `run_id`'s derivation is the developer's D26-05 ruling and must have one
+source); `demo1b_contracts` (`live_target_contract_errors`); `demo1b_live_target_resolution`
+(`LiveTargetResolutionRefusedError`, `LiveTargetResolutionUnavailableError`,
+`require_resolved_live_target`); `demo1b_live_repository_evidence_provider`
+(`LiveRepositoryEvidenceSource`); `demo1b_live_platform_evidence_provider`
+(`LivePlatformEvidenceSource`); `demo1b_retained_response_writer` (`RetainedWriteRefusedError`,
+`RetainingFetch`, `write_live_package`). No `os`, no consumer name (P30-H13).
 
 Reproduction (never an unbound interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -51,7 +77,25 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Final, Protocol
+
+from hayes_verify import (
+    demo1a_applicability_resolution,
+    demo1a_contracts,
+    demo1a_control_collectors,
+    demo1a_control_evaluators,
+    demo1a_git_reader,
+    demo1a_profile_approval_gate,
+    demo1a_run_entrypoint,
+    demo1b_contracts,
+    demo1b_live_platform_evidence_provider,
+    demo1b_live_repository_evidence_provider,
+    demo1b_live_target_resolution,
+    demo1b_retained_response_writer,
+)
 
 MODULE_NAME: Final[str] = "demo1b_evidence_acquisition"
 SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -570,5 +614,520 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     (
         "ACQUISITION_REFUSAL_CODES",
         "test_the_declared_acquisition_codes_are_derived_from_the_enforced_chain",
+    ),
+)
+
+
+# =================================================================================================
+# 30-07: D30-09's run composition. `acquire_live_evidence` above stays pure; everything below this
+# line is this module's second, deliberately impure function and its pattern-reproduced helpers.
+# =================================================================================================
+
+REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+
+LIVE_PACKAGE_KIND: Final[str] = "DEMO1B_LIVE_ASSESSMENT_PACKAGE"
+
+# The named exit codes (a planner decision, mirroring demo1a_run_entrypoint's own table).
+EXIT_OK: Final[int] = 0
+EXIT_TARGET_REFUSED: Final[int] = 6
+EXIT_PROFILE_REFUSED: Final[int] = 7
+EXIT_SEAL_REFUSED: Final[int] = 8
+EXIT_EVALUATION_INCOMPLETE: Final[int] = 9
+EXIT_RUN_CLOCK_REFUSED: Final[int] = 10
+EXIT_TARGET_UNAVAILABLE: Final[int] = 11
+EXIT_CONTRACT_INVALID: Final[int] = 12
+
+# Refusal/run-refusal codes this module names itself, each equal to its own name.
+RUN_CLOCK_INVALID: Final[str] = "RUN_CLOCK_INVALID"
+LIVE_TARGET_CONTRACT_INVALID: Final[str] = "LIVE_TARGET_CONTRACT_INVALID"
+RUN_ROOT_NOT_EMPTY: Final[str] = "RUN_ROOT_NOT_EMPTY"
+TARGET_RESOLUTION_UNAVAILABLE: Final[str] = "TARGET_RESOLUTION_UNAVAILABLE"
+EVALUATION_INPUT_INCOMPLETE: Final[str] = "EVALUATION_INPUT_INCOMPLETE"
+
+# Always present in every live package's known_limitations (minItems: 1 is never populated only by
+# a stage refusal), exactly two entries in this order (pre-registered, verbatim).
+LIVE_BASE_KNOWN_LIMITATIONS: Final[tuple[dict, ...]] = (
+    {
+        "limitation_code": "LIVE_PACKAGE_NOT_PROMOTED",
+        "statement": (
+            "This package is local and non-promoted: it records one read-only acquisition at "
+            "the pinned commit and makes no claim beyond it."
+        ),
+    },
+    {
+        "limitation_code": "PLATFORM_ALERT_FLAG_MAY_BE_ABSENT",
+        "statement": (
+            "The repository metadata response may not expose the vulnerability-alerts flag, so "
+            "EMS-CTRL-022 may resolve without it (D30-03)."
+        ),
+    },
+)
+
+# The frozen `utc_timestamp` shape (`schemas/demo1a_contract_defs.schema.json`): whole seconds, `Z`
+# suffix. `run_manifest.started_at_utc`/`finished_at_utc` both require it.
+_UTC_TIMESTAMP_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+)
+
+
+class ClockProvider(Protocol):
+    """Zero-argument callable returning one UTC instant as a plain `str` -- the same shape
+    `demo1b_github_transport`'s own `clock` parameter takes, deliberately unlike demo1a's
+    dict-wrapped `ClockProvider`, since this run's `clock` and a `fetch` built through
+    `demo1b_github_transport.make_fetch` may be the very same callable."""
+
+    def __call__(self) -> str: ...
+
+
+def _valid_instant(reading: object) -> str | None:
+    """`reading` itself when it is a `str` fully matching the frozen `utc_timestamp` shape, else
+    `None` -- never a substitute time (WR-04's precedent)."""
+    if isinstance(reading, str) and _UTC_TIMESTAMP_PATTERN.fullmatch(reading):
+        return reading
+    return None
+
+
+def _refusal_known_limitation(code: str, detail: str) -> dict:
+    """The `known_limitations` entry a stage refusal contributes -- reproduced by pattern from
+    `demo1a_run_entrypoint._refusal_known_limitation` (private, never imported)."""
+    return {
+        "limitation_code": code,
+        "statement": (
+            f"The run was refused at {code}, before every control could be resolved: {detail}"
+        )[:2000],
+    }
+
+
+def _target_binding_of(target_contract: dict) -> dict:
+    """Reproduced by pattern from `demo1a_run_entrypoint._target_binding_of`."""
+    return {
+        "target_id": target_contract.get("target_id"),
+        "target_contract": target_contract,
+        "target_contract_sha256": demo1a_contracts.document_sha256(target_contract),
+    }
+
+
+def _authority_binding_of(profile: dict) -> dict:
+    """Reproduced by pattern from `demo1a_run_entrypoint._authority_binding_of`."""
+    ems_pin = profile.get("ems_pin") if isinstance(profile.get("ems_pin"), dict) else {}
+    return {
+        "ems_commit": ems_pin.get("ems_commit"),
+        "supported_control_profile": profile,
+        "supported_control_profile_sha256": demo1a_contracts.document_sha256(profile),
+    }
+
+
+def _run_manifest_of(
+    *, run_id: str, started_at_utc: str, finished_at_utc: str, hayes_commit: str
+) -> dict:
+    """Reproduced by pattern from `demo1a_run_entrypoint._run_manifest_of`."""
+    return {
+        "run_id": run_id,
+        "started_at_utc": started_at_utc,
+        "finished_at_utc": finished_at_utc,
+        "hayes_commit": hayes_commit,
+        "canonical_json_form": "JSON_SORT_KEYS_INDENT_2_LF",
+    }
+
+
+def _evidence_records_of(control_evidence: object) -> tuple[dict, ...]:
+    """The package's flat, deduplicated `evidence_records` array, sorted by id -- reproduced by
+    pattern from `demo1a_run_entrypoint._evidence_records_of`."""
+    by_id: dict[str, dict] = {}
+    if isinstance(control_evidence, (tuple, list)):
+        for bundle in control_evidence:
+            records = bundle.get("records") if isinstance(bundle, dict) else None
+            if not isinstance(records, (tuple, list)):
+                continue
+            for record in records:
+                if isinstance(record, dict) and isinstance(
+                    record.get("evidence_record_id"), str
+                ):
+                    by_id[record["evidence_record_id"]] = record
+    return tuple(by_id[key] for key in sorted(by_id))
+
+
+def _per_state_counts_of(control_results: tuple[dict, ...]) -> dict[str, int]:
+    """Reproduced by pattern from `demo1a_run_entrypoint._per_state_counts_of`."""
+    counts = {outcome: 0 for outcome in demo1a_contracts.CONTROL_OUTCOMES}
+    for result in control_results:
+        outcome = result.get("outcome") if isinstance(result, dict) else None
+        if outcome in counts:
+            counts[outcome] += 1
+    return counts
+
+
+def _split_conditions(
+    control_results: tuple[dict, ...], raw_conditions: object
+) -> tuple[tuple[dict, ...], tuple[dict, ...]]:
+    """Reproduced by pattern from `demo1a_run_entrypoint._split_conditions`: the evaluator's own
+    `unresolved_conditions`, split into the package schema's two separate arrays, in
+    `control_results`' own (already sorted) order."""
+    conditions_by_control_id: dict[str, dict] = {}
+    if isinstance(raw_conditions, (tuple, list)):
+        for condition in raw_conditions:
+            if isinstance(condition, dict) and isinstance(condition.get("control_id"), str):
+                conditions_by_control_id[condition["control_id"]] = condition
+
+    unresolved: list[dict] = []
+    human_review: list[dict] = []
+    for result in control_results:
+        control_id = result.get("control_id") if isinstance(result, dict) else None
+        outcome = result.get("outcome") if isinstance(result, dict) else None
+        condition = (
+            conditions_by_control_id.get(control_id) if isinstance(control_id, str) else None
+        )
+        if condition is None:
+            continue
+        if outcome in ("UNSUPPORTED", "AUTHORITY_GAP"):
+            unresolved.append(condition)
+        elif outcome == "HUMAN_REVIEW_REQUIRED":
+            human_review.append(condition)
+    return tuple(unresolved), tuple(human_review)
+
+
+def _profile_entries_by_control(profile: object) -> dict[str, dict]:
+    """Every profiled control's own dict, keyed by its `control_id` -- reproduced by pattern from
+    `demo1a_control_collectors._profile_entries_by_control` (private, never imported)."""
+    entries: dict[str, dict] = {}
+    controls = profile.get("controls") if isinstance(profile, dict) else None
+    if not isinstance(controls, (tuple, list)):
+        return entries
+    for control in controls:
+        if isinstance(control, dict) and isinstance(control.get("control_id"), str):
+            entries[control["control_id"]] = control
+    return entries
+
+
+def _applicability_records_for(profile: dict, *, ems_repository_root: Path) -> tuple[dict, ...]:
+    """`resolve_every_control` at the profile's own pinned EMS commit, filtered to the profiled
+    control ids -- reproduced by pattern from `demo1a_run_entrypoint._applicability_records_for`."""
+    ems_pin = profile.get("ems_pin") if isinstance(profile.get("ems_pin"), dict) else {}
+    ems_commit = ems_pin.get("ems_commit")
+    if not isinstance(ems_commit, str):
+        return ()
+    profiled_ids = {
+        control.get("control_id")
+        for control in profile.get("controls", [])
+        if isinstance(control, dict)
+    }
+    all_records = demo1a_applicability_resolution.resolve_every_control(
+        ems_commit=ems_commit, ems_repository_root=ems_repository_root
+    )
+    return tuple(record for record in all_records if record.get("control_id") in profiled_ids)
+
+
+def _run_root_is_available(run_root: Path) -> bool:
+    """`run_root` does not exist, or exists as an empty directory."""
+    if not run_root.exists():
+        return True
+    return run_root.is_dir() and not any(run_root.iterdir())
+
+
+# `_COLLECTORS_BY_CONTROL`: the approved profile's 21 controls, each mapped explicitly to its own
+# `demo1a_control_collectors.collector_ems_ctrl_NNN` function -- referenced by name, never through
+# `getattr`/`globals` (D30-09's pre-registered design). `test_the_collector_table_is_derived_from_
+# the_binding_table` proves the keys equal `demo1a_control_collectors.CONTROL_BINDINGS`'s own ids
+# and each value `is` the collectors module's own function for that id.
+_COLLECTORS_BY_CONTROL: Final[dict[str, Callable[[dict, object], dict]]] = {
+    "EMS-CTRL-009": demo1a_control_collectors.collector_ems_ctrl_009,
+    "EMS-CTRL-010": demo1a_control_collectors.collector_ems_ctrl_010,
+    "EMS-CTRL-011": demo1a_control_collectors.collector_ems_ctrl_011,
+    "EMS-CTRL-012": demo1a_control_collectors.collector_ems_ctrl_012,
+    "EMS-CTRL-013": demo1a_control_collectors.collector_ems_ctrl_013,
+    "EMS-CTRL-014": demo1a_control_collectors.collector_ems_ctrl_014,
+    "EMS-CTRL-015": demo1a_control_collectors.collector_ems_ctrl_015,
+    "EMS-CTRL-017": demo1a_control_collectors.collector_ems_ctrl_017,
+    "EMS-CTRL-018": demo1a_control_collectors.collector_ems_ctrl_018,
+    "EMS-CTRL-019": demo1a_control_collectors.collector_ems_ctrl_019,
+    "EMS-CTRL-020": demo1a_control_collectors.collector_ems_ctrl_020,
+    "EMS-CTRL-021": demo1a_control_collectors.collector_ems_ctrl_021,
+    "EMS-CTRL-022": demo1a_control_collectors.collector_ems_ctrl_022,
+    "EMS-CTRL-030": demo1a_control_collectors.collector_ems_ctrl_030,
+    "EMS-CTRL-033": demo1a_control_collectors.collector_ems_ctrl_033,
+    "EMS-CTRL-039": demo1a_control_collectors.collector_ems_ctrl_039,
+    "EMS-CTRL-042": demo1a_control_collectors.collector_ems_ctrl_042,
+    "EMS-CTRL-052": demo1a_control_collectors.collector_ems_ctrl_052,
+    "EMS-CTRL-062": demo1a_control_collectors.collector_ems_ctrl_062,
+    "EMS-CTRL-075": demo1a_control_collectors.collector_ems_ctrl_075,
+    "EMS-CTRL-079": demo1a_control_collectors.collector_ems_ctrl_079,
+}
+
+
+def _immediate_refusal(
+    *, exit_code: int, run_refusal: str | None, stage_refusal: str | None
+) -> dict:
+    """The result of a refusal reached before `RetainingFetch` is ever built: nothing written, no
+    fetch of any kind."""
+    return {
+        "package": None,
+        "written": False,
+        "package_sha256": None,
+        "exit_code": exit_code,
+        "stage_refusal": stage_refusal,
+        "run_refusal": run_refusal,
+        "acquisition_primary_reason": None,
+        "retained_artifact_ids": (),
+    }
+
+
+def run_live_assessment(
+    *,
+    target_contract: dict,
+    profile: dict,
+    registry: Mapping[tuple[str, str, str], object],
+    fetch: Callable[[str], object],
+    repository_acquisition_paths: tuple[str, ...],
+    run_root: Path,
+    clock: ClockProvider,
+    ems_repository_root: Path,
+) -> dict:
+    """D30-09's run composition (second half): the live resolver, the Phase 23 profile gate, the
+    live seams over one `RetainingFetch`, `acquire_live_evidence`, the demo1a collectors and
+    evaluators, and the retained-response writer -- validated against the live package schema and
+    written only when it validates.
+
+    Keyword-only, exactly these eight parameters (no token, credential or environment parameter --
+    `test_the_run_entry_accepts_no_token_or_environment_argument`). Returns exactly `{"package",
+    "written", "package_sha256", "exit_code", "stage_refusal", "run_refusal",
+    "acquisition_primary_reason", "retained_artifact_ids"}`.
+
+    In order (the plan's own pre-registered design): a malformed start instant refuses
+    `EXIT_RUN_CLOCK_REFUSED`/`RUN_CLOCK_INVALID`, nothing written, no fetch; a schema-invalid
+    `target_contract` refuses `EXIT_CONTRACT_INVALID`/`LIVE_TARGET_CONTRACT_INVALID`, nothing
+    written, no fetch; a non-empty `run_root` refuses `EXIT_SEAL_REFUSED`/`RUN_ROOT_NOT_EMPTY`,
+    nothing written, no fetch. Every later read goes through one `RetainingFetch`. The live target
+    resolver then the Phase 23 profile gate run in one `try`: a target refusal is
+    `EXIT_TARGET_REFUSED` with its own code; an unavailable transport read is
+    `EXIT_TARGET_UNAVAILABLE`/`TARGET_RESOLUTION_UNAVAILABLE` with the read error as detail; a
+    profile refusal is `EXIT_PROFILE_REFUSED` with its own code; a retention failure during either
+    read is `EXIT_SEAL_REFUSED` with its own code. Each is recorded as a known limitation in
+    demo1a's refusal-limitation shape, and collection and evaluation are skipped -- a governed,
+    schema-valid package is still assembled and written, never a silent absence (TRANSPORT-05).
+
+    Otherwise the two live seams are built over the gated documents and `retaining`,
+    `acquire_live_evidence` runs, each of `_COLLECTORS_BY_CONTROL`'s 21 collectors runs in
+    `demo1a_control_collectors.CONTROL_BINDINGS` order, applicability is derived from the gated
+    profile's own EMS pin, `evaluate_every_control` runs, and WR-06's incompleteness rule applies
+    (`EXIT_EVALUATION_INCOMPLETE`/`EVALUATION_INPUT_INCOMPLETE`). `control_results` are exactly the
+    evaluator's own, unchanged (`test_the_run_assigns_no_outcome_of_its_own`, the D30-11 earning
+    test). A malformed finish instant refuses `EXIT_RUN_CLOCK_REFUSED`, nothing further written.
+
+    The twelve-section package is then assembled and `write_live_package` is called; a write
+    refusal is reported beside, never instead of, an earlier stage refusal -- the stage's own exit
+    code and code always govern when both occur.
+    """
+    started_at_utc = _valid_instant(clock())
+    if started_at_utc is None:
+        return _immediate_refusal(
+            exit_code=EXIT_RUN_CLOCK_REFUSED, run_refusal=RUN_CLOCK_INVALID, stage_refusal=None
+        )
+
+    if demo1b_contracts.live_target_contract_errors(target_contract):
+        return _immediate_refusal(
+            exit_code=EXIT_CONTRACT_INVALID,
+            run_refusal=None,
+            stage_refusal=LIVE_TARGET_CONTRACT_INVALID,
+        )
+
+    run_root = Path(run_root)
+    if not _run_root_is_available(run_root):
+        return _immediate_refusal(
+            exit_code=EXIT_SEAL_REFUSED, run_refusal=None, stage_refusal=RUN_ROOT_NOT_EMPTY
+        )
+
+    retaining = demo1b_retained_response_writer.RetainingFetch(fetch, root=run_root)
+
+    hayes_commit = demo1a_git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT)
+
+    control_results: tuple[dict, ...] = ()
+    evidence_records: tuple[dict, ...] = ()
+    unresolved_conditions: tuple[dict, ...] = ()
+    human_review_conditions: tuple[dict, ...] = ()
+    known_limitations: list[dict] = list(LIVE_BASE_KNOWN_LIMITATIONS)
+    stage_exit_code = EXIT_OK
+    stage_refusal: str | None = None
+    acquisition_primary_reason: str | None = None
+
+    try:
+        resolved_target = demo1b_live_target_resolution.require_resolved_live_target(
+            target_contract, registry=registry, fetch=retaining
+        )
+        approved_profile = demo1a_profile_approval_gate.require_approved_profile(
+            profile, repository_root=REPOSITORY_ROOT, reachable_from=hayes_commit
+        )
+    except demo1b_live_target_resolution.LiveTargetResolutionRefusedError as exc:
+        stage_exit_code = EXIT_TARGET_REFUSED
+        stage_refusal = exc.code
+        known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
+    except demo1b_live_target_resolution.LiveTargetResolutionUnavailableError as exc:
+        stage_exit_code = EXIT_TARGET_UNAVAILABLE
+        stage_refusal = TARGET_RESOLUTION_UNAVAILABLE
+        known_limitations.append(
+            _refusal_known_limitation(TARGET_RESOLUTION_UNAVAILABLE, exc.read_error)
+        )
+    except demo1a_profile_approval_gate.ProfileApprovalRefusedError as exc:
+        stage_exit_code = EXIT_PROFILE_REFUSED
+        stage_refusal = exc.code
+        known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
+    except demo1b_retained_response_writer.RetainedWriteRefusedError as exc:
+        stage_exit_code = EXIT_SEAL_REFUSED
+        stage_refusal = exc.code
+        known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
+    else:
+
+        def _profile_seam() -> dict:
+            return approved_profile
+
+        def _target_seam() -> dict:
+            return {
+                "refusal": resolved_target["refusal"],
+                "repository_name": resolved_target["repository_name"],
+                "commit_sha": resolved_target["commit_sha"],
+            }
+
+        repository_evidence_provider = (
+            demo1b_live_repository_evidence_provider.LiveRepositoryEvidenceSource(
+                fetch=retaining,
+                commit_sha=resolved_target["commit_sha"],
+                acquisition_paths=repository_acquisition_paths,
+            )
+        )
+        platform_evidence_provider = (
+            demo1b_live_platform_evidence_provider.LivePlatformEvidenceSource(
+                fetch=retaining, commit_sha=resolved_target["commit_sha"]
+            )
+        )
+        acquisition_result = acquire_live_evidence(
+            profile_provider=_profile_seam,
+            target_provider=_target_seam,
+            repository_evidence_provider=repository_evidence_provider,
+            platform_evidence_provider=platform_evidence_provider,
+        )
+        acquisition_primary_reason = acquisition_result["primary_reason"]
+
+        entries_by_control = _profile_entries_by_control(approved_profile)
+        control_evidence: list[dict] = []
+        for control_id, _collector_id, _evaluator_id in demo1a_control_collectors.CONTROL_BINDINGS:
+            profile_entry = entries_by_control.get(control_id)
+            control_evidence.append(
+                _COLLECTORS_BY_CONTROL[control_id](acquisition_result, profile_entry)
+            )
+        control_evidence_tuple = tuple(control_evidence)
+
+        applicability_records = _applicability_records_for(
+            approved_profile, ems_repository_root=ems_repository_root
+        )
+        evaluated = demo1a_control_evaluators.evaluate_every_control(
+            collected=control_evidence_tuple, applicability_records=applicability_records
+        )
+        problems = tuple(evaluated.get("input_problems") or ())
+        expected = len(control_evidence_tuple)
+        evaluated_results = tuple(evaluated["control_results"])
+        if problems or len(evaluated_results) != expected:
+            stage_exit_code = EXIT_EVALUATION_INCOMPLETE
+            stage_refusal = EVALUATION_INPUT_INCOMPLETE
+            problem_text = "; ".join(problems) if problems else "none reported"
+            known_limitations.append(
+                _refusal_known_limitation(
+                    EVALUATION_INPUT_INCOMPLETE,
+                    f"evaluated {len(evaluated_results)} of {expected} collected control-evidence "
+                    f"bundles; input problems: {problem_text}",
+                )
+            )
+        else:
+            evidence_records = _evidence_records_of(control_evidence_tuple)
+            control_results = evaluated_results
+            unresolved_conditions, human_review_conditions = _split_conditions(
+                control_results, evaluated["unresolved_conditions"]
+            )
+
+    per_state_counts = _per_state_counts_of(control_results)
+    run_status = demo1a_control_evaluators.run_status_of(control_results)
+
+    finished_at_utc = _valid_instant(clock())
+    if finished_at_utc is None:
+        return {
+            "package": None,
+            "written": False,
+            "package_sha256": None,
+            "exit_code": EXIT_RUN_CLOCK_REFUSED,
+            "stage_refusal": stage_refusal,
+            "run_refusal": RUN_CLOCK_INVALID,
+            "acquisition_primary_reason": acquisition_primary_reason,
+            "retained_artifact_ids": tuple(retaining.artifact_ids),
+        }
+
+    input_digest = demo1a_run_entrypoint.build_input_digest(
+        target_contract=target_contract, profile=profile, evidence_records=evidence_records
+    )
+    run_id = demo1a_run_entrypoint.build_run_id(
+        started_at_utc=started_at_utc, input_digest=input_digest
+    )
+
+    package = {
+        "schema_version": "1.0.0",
+        "package_kind": LIVE_PACKAGE_KIND,
+        "run_manifest": _run_manifest_of(
+            run_id=run_id,
+            started_at_utc=started_at_utc,
+            finished_at_utc=finished_at_utc,
+            hayes_commit=hayes_commit,
+        ),
+        "target_binding": _target_binding_of(target_contract),
+        "authority_binding": _authority_binding_of(profile),
+        "evidence_records": list(evidence_records),
+        "control_results": list(control_results),
+        "per_state_counts": per_state_counts,
+        "run_status": run_status,
+        "unresolved_conditions": list(unresolved_conditions),
+        "human_review_conditions": list(human_review_conditions),
+        "known_limitations": known_limitations,
+    }
+
+    seal_exit_code = EXIT_OK
+    written = False
+    package_sha256: str | None = None
+    try:
+        seal = demo1b_retained_response_writer.write_live_package(package, root=run_root)
+        written = True
+        package_sha256 = seal["package_sha256"]
+    except demo1b_retained_response_writer.RetainedWriteRefusedError as exc:
+        seal_exit_code = EXIT_SEAL_REFUSED
+        if stage_exit_code == EXIT_OK:
+            stage_refusal = exc.code
+
+    exit_code = stage_exit_code if stage_exit_code != EXIT_OK else seal_exit_code
+
+    return {
+        "package": package,
+        "written": written,
+        "package_sha256": package_sha256,
+        "exit_code": exit_code,
+        "stage_refusal": stage_refusal,
+        "run_refusal": None,
+        "acquisition_primary_reason": acquisition_primary_reason,
+        "retained_artifact_ids": tuple(retaining.artifact_ids),
+    }
+
+
+# Each declared run capability paired with the test that gates it, checked by `ast` against the
+# real top-level `def`s of `tests/test_demo1b_live_assessment_run.py`:
+# `test_every_declared_run_capability_control_names_a_gate_that_exists`.
+RUN_CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    ("run_live_assessment", "test_a_recorded_live_run_writes_a_valid_live_package"),
+    (
+        "LIVE_TARGET_CONTRACT_INVALID",
+        "test_an_invalid_live_contract_writes_nothing",
+    ),
+    ("RUN_ROOT_NOT_EMPTY", "test_a_non_empty_run_root_is_refused_before_any_fetch"),
+    ("RUN_CLOCK_INVALID", "test_a_malformed_clock_instant_writes_nothing"),
+    (
+        "TARGET_RESOLUTION_UNAVAILABLE",
+        "test_an_unavailable_target_read_is_a_governed_stop",
+    ),
+    (
+        "_COLLECTORS_BY_CONTROL",
+        "test_the_collector_table_is_derived_from_the_binding_table",
     ),
 )

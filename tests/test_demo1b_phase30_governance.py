@@ -121,9 +121,65 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
         "hayes": {},
     },
     "demo1b_evidence_acquisition.py": {
-        "plain": frozenset(),
-        "from": frozenset({"__future__", "typing"}),
-        "hayes": {},
+        "plain": frozenset({"re"}),
+        "from": frozenset(
+            {"__future__", "collections.abc", "pathlib", "typing", "hayes_verify"}
+        ),
+        "hayes": {
+            "demo1a_applicability_resolution": frozenset({"resolve_every_control"}),
+            "demo1a_contracts": frozenset({"CONTROL_OUTCOMES", "document_sha256"}),
+            "demo1a_control_collectors": frozenset(
+                {
+                    "CONTROL_BINDINGS",
+                    "collector_ems_ctrl_009",
+                    "collector_ems_ctrl_010",
+                    "collector_ems_ctrl_011",
+                    "collector_ems_ctrl_012",
+                    "collector_ems_ctrl_013",
+                    "collector_ems_ctrl_014",
+                    "collector_ems_ctrl_015",
+                    "collector_ems_ctrl_017",
+                    "collector_ems_ctrl_018",
+                    "collector_ems_ctrl_019",
+                    "collector_ems_ctrl_020",
+                    "collector_ems_ctrl_021",
+                    "collector_ems_ctrl_022",
+                    "collector_ems_ctrl_030",
+                    "collector_ems_ctrl_033",
+                    "collector_ems_ctrl_039",
+                    "collector_ems_ctrl_042",
+                    "collector_ems_ctrl_052",
+                    "collector_ems_ctrl_062",
+                    "collector_ems_ctrl_075",
+                    "collector_ems_ctrl_079",
+                }
+            ),
+            "demo1a_control_evaluators": frozenset(
+                {"evaluate_every_control", "run_status_of"}
+            ),
+            "demo1a_git_reader": frozenset({"resolve_head_commit"}),
+            "demo1a_profile_approval_gate": frozenset(
+                {"ProfileApprovalRefusedError", "require_approved_profile"}
+            ),
+            "demo1a_run_entrypoint": frozenset({"build_input_digest", "build_run_id"}),
+            "demo1b_contracts": frozenset({"live_target_contract_errors"}),
+            "demo1b_live_target_resolution": frozenset(
+                {
+                    "LiveTargetResolutionRefusedError",
+                    "LiveTargetResolutionUnavailableError",
+                    "require_resolved_live_target",
+                }
+            ),
+            "demo1b_live_repository_evidence_provider": frozenset(
+                {"LiveRepositoryEvidenceSource"}
+            ),
+            "demo1b_live_platform_evidence_provider": frozenset(
+                {"LivePlatformEvidenceSource"}
+            ),
+            "demo1b_retained_response_writer": frozenset(
+                {"RetainedWriteRefusedError", "RetainingFetch", "write_live_package"}
+            ),
+        },
     },
 }
 
@@ -161,6 +217,13 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "tests/test_demo1b_retained_response_replay_provider.py": frozenset({"demo1b_recorded_github"}),
     "tests/test_demo1b_evidence_acquisition.py": frozenset(
         {"demo1b_recorded_github", "test_demo1a_evidence_acquisition"}
+    ),
+    "tests/test_demo1b_live_assessment_run.py": frozenset(
+        {
+            "demo1b_recorded_github",
+            "test_demo1a_evidence_acquisition",
+            "test_demo1a_applicability_resolution",
+        }
     ),
 }
 

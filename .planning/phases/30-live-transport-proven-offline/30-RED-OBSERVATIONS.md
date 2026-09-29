@@ -750,3 +750,114 @@ DEMO-1A and Phase 29 bytes remain unchanged at the close of Wave 6. The only dem
 the whole phase remains the D30-06 pin in `tests/test_demo1a_profile_boundaries.py` (42 -> 43
 this wave, made in 30-06 Task 1). Nothing frozen (demo1a bytes, approved demo1b schemas/fixtures,
 or the 30-01/30-02/30-03/30-04/30-05 surface) changed.
+
+## 30-07 Task 1 -- RED
+
+Precondition (D30-11): `grep -c "^- \*\*D30-11" .planning/phases/30-live-transport-proven-offline/30-CONTEXT.md`
+printed `1` before any edit; the recorded selection is option A ("Exempt it, proven (Recommended)").
+
+The 15 tests of `tests/test_demo1b_live_assessment_run.py` were written together with
+`run_live_assessment` in `src/hayes_verify/demo1b_evidence_acquisition.py`, since the plan's own
+§ Pre-registered design fully specifies the function's shape. The first real run against that
+first-draft implementation was fully green -- no organic bug was caught.
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_assessment_run.py`
+
+Summary line (verbatim, first-draft, fully green): `15 passed in 104.29s (0:01:44)`
+
+Per this plan's HARD ACCEPTANCE CONDITION, a vacuously-green first run is not RED evidence: each of
+the four named checks was disarmed in turn, its own named test run to confirm a genuine failure,
+then restored by hand with the Edit tool before the next disarm.
+
+1. The no-outcome-of-its-own spy test: `control_results` forcibly rewritten (first result's
+   `outcome` forced to `"PASS"`) immediately after `control_results = evaluated_results`.
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_live_assessment_run.py::test_the_run_assigns_no_outcome_of_its_own"`
+   Summary line (verbatim): `1 failed in 6.93s` -- `assert 8 == 0` (`exit_code` fell to
+   `EXIT_SEAL_REFUSED` because the forced `PASS` broke the package's own evidence-citation rule,
+   itself proof the assembled package is checked, not merely asserted valid). Restored;
+   re-verified GREEN.
+
+2. The redaction sweep (the checker itself, `_sweep_directory_for_token_leaks` in the test file):
+   all three of its detection branches (`token in text`, `"Bearer " in text`,
+   `_TOKEN_SHAPE_RE.search(text)`) disarmed with `if False and ...:`.
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_live_assessment_run.py::test_the_token_sweep_fires_on_a_planted_token"`
+   Summary line (verbatim): `1 failed in 0.43s` -- `AssertionError: assert () != ()` on the planted
+   fine-grained-token file. Restored; re-verified GREEN.
+
+3. Byte-identical replay: one extra `known_limitations` entry appended in `run_live_assessment`,
+   naming `run_root` (which differs between the two runs `test_the_live_package_replays_from_
+   retained_responses_alone` drives) in its `statement` text.
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_live_assessment_run.py::test_the_live_package_replays_from_retained_responses_alone"`
+   Summary line (verbatim): `1 failed in 13.00s` -- `assert first_bytes == second_bytes` failed at
+   a byte offset inside the differing `run1`/`run2` path text. Restored; re-verified GREEN.
+
+4. The package-validity refusal: `LIVE_PACKAGE_KIND` temporarily suffixed `_RED_DISARM`, so the
+   assembled `package_kind` disagrees with the frozen schema `const` and `write_live_package`
+   refuses it.
+   Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo1b_live_assessment_run.py::test_a_recorded_live_run_writes_a_valid_live_package"`
+   Summary line (verbatim): `1 failed in 6.83s` -- `assert 8 == 0` (`exit_code` fell to
+   `EXIT_SEAL_REFUSED`, proving `write_live_package`'s schema-validity refusal is genuinely
+   load-bearing over this run's own assembled package, not merely assumed valid). Restored;
+   re-verified GREEN.
+
+`grep -n "RED-DISARM\|RED_DISARM" src/hayes_verify/demo1b_evidence_acquisition.py
+tests/test_demo1b_live_assessment_run.py` found nothing once the last restoration was made.
+
+Two further genuine defects were caught by the acceptance verification set (Rule 1/Rule 3 fixes,
+both before any commit):
+
+- `tests/test_demo1b_phase30_governance.py::test_every_phase_30_module_imports_only_its_pinned_allowlist`
+  failed: `run_live_assessment`'s `registry` parameter was type-annotated
+  `Mapping[tuple[str, str, str], demo1b_live_target_resolution.LiveTargetRegistration]`, reading
+  the attribute `LiveTargetRegistration` -- not in the plan's own pre-registered reach list for
+  `demo1b_live_target_resolution` (`LiveTargetResolutionRefusedError`,
+  `LiveTargetResolutionUnavailableError`, `require_resolved_live_target` only). Fixed by widening
+  the annotation to `Mapping[tuple[str, str, str], object]`, which needs no further reach.
+- `tests/test_demo1b_phase30_governance.py::test_the_test_helper_imports_are_pinned` failed:
+  `tests/test_demo1b_live_assessment_run.py` was missing from `_SANCTIONED_TEST_HELPER_IMPORTS`
+  (Task 1 action 4 named this addition explicitly). Fixed by adding the entry
+  (`{"demo1b_recorded_github", "test_demo1a_evidence_acquisition",
+  "test_demo1a_applicability_resolution"}`).
+
+## 30-07 Task 1 -- GREEN
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_assessment_run.py`
+
+Summary line (verbatim): `15 passed in 105.24s (0:01:45)`
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_evidence_acquisition.py`
+
+Summary line (verbatim): `28 passed in 20.80s` (matches this task's own `<verify>` and the plan's
+acceptance criteria)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `23 passed in 2.63s` (nine routing exemptions; the module-scope count
+stays 43, unchanged -- this plan adds no new `src/hayes_verify/demo1b_*` module)
+
+Command: `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1b_evidence_acquisition.py tests/test_demo1b_live_assessment_run.py tests/test_demo1a_profile_boundaries.py tests/test_demo1b_phase30_governance.py`
+
+Output (verbatim, after combining the twelve separate `from hayes_verify import <module>` lines
+into one parenthesised `from hayes_verify import (...)` block -- I001, an AST-neutral change: the
+governance checker reads one `ast.ImportFrom` node's `names` regardless of how many source lines
+carry it -- reformatting two lines past 100 columns -- E501 -- and binding the token-sweep test's
+loop variable with a default argument -- B023): `All checks passed!`
+
+Command (re-run after the lint fixes, all four files together): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_assessment_run.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_evidence_acquisition.py tests/test_demo1a_profile_boundaries.py`
+
+Summary line (verbatim): `66 passed in 124.27s (0:02:04)` (15 + 28 + 23)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+
+Summary line (verbatim): `8 passed in 2.80s` (0 failed; no new file needed a single-token
+carve-out)
+
+SEC-23-01 figures: `demo1b_evidence_acquisition.py` was already the seventh pre-registered module
+(landed at 30-06); this plan adds no new `src/hayes_verify/demo1b_*` module, so `len(outside)`
+stays `43`. D30-11 widens a *different* pinned set,
+`_OUTSIDE_GLOB_ROUTING_EXEMPTIONS` (`test_the_outside_glob_routing_exemptions_are_the_measured_
+set`), from eight to nine: `run_live_assessment`'s own `per_state_counts` tally over
+`demo1a_contracts.CONTROL_OUTCOMES` makes `demo1b_evidence_acquisition.py` an outside-glob outcome
+assigner for the first time (it was not one at 30-06, before the run composition existed), and the
+module is admitted to the exemption set on the developer's D30-11 ruling, earned by
+`test_the_run_assigns_no_outcome_of_its_own`.

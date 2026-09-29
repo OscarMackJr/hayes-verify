@@ -523,11 +523,20 @@ def _outside_glob_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]
 
 
 # SEC-23-01: the measured outside-glob modules that assign a per-control outcome without routing
-# through the fallback. All eight are `aa4_*` and `demo0_*` modules that predate
+# through the fallback. The first eight are `aa4_*` and `demo0_*` modules that predate
 # `outcome_when_authority_absent` entirely. This is a declared scope boundary, not an absolution:
 # widening the routing rule over them -- so each newly routes through the Phase 23 fallback -- is a
-# separate decision no plan in this phase is authorised to take. A ninth outside-glob outcome
+# separate decision no plan in this phase is authorised to take. A tenth outside-glob outcome
 # assigner is what `test_the_outside_glob_routing_exemptions_are_the_measured_set` catches.
+#
+# Phase 30 (D30-11, developer ruling 2026-09-28, "Exempt it, proven (Recommended)"):
+# `demo1b_evidence_acquisition.py`'s run composition (`run_live_assessment`, added at 30-07) tallies
+# `per_state_counts` over `demo1a_contracts.CONTROL_OUTCOMES` -- the same reason
+# `demo1a_run_entrypoint.py` was admitted to this set in plan 26-03 -- and is admitted here on the
+# same reasoning: the exemption is earned by
+# `tests/test_demo1b_live_assessment_run.py::test_the_run_assigns_no_outcome_of_its_own`, which
+# spies on `evaluate_every_control` and proves every outcome the run's package carries passes
+# through unchanged from the evaluator's own answer, never assigned by this module.
 _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
     {
         "aa4_github_app_launcher.py",
@@ -537,6 +546,7 @@ _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
         "cli.py",
         "demo0_control_support_matrix.py",
         "demo0_report.py",
+        "demo1b_evidence_acquisition.py",
         "evaluators.py",
     }
 )
@@ -1028,10 +1038,11 @@ def test_the_widened_module_scope_fires_on_a_planted_non_demo1a_consumer(tmp_pat
 
 def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
     """SEC-23-01, T-23-43: the routing sweep's outside-glob scope is declared at the measured
-    eight, pinned by set equality -- a ninth outside-glob outcome assigner is red."""
+    nine (D30-11 widens eight to nine), pinned by set equality -- a tenth outside-glob outcome
+    assigner is red."""
     outside = _outside_glob_module_names()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
-    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 8
+    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 9
 
 
 def test_the_module_scope_figures_are_the_measured_set() -> None:

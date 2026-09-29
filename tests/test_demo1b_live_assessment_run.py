@@ -971,6 +971,97 @@ def test_a_classification_failure_is_a_governed_stop_after_every_get(
     assert result["retained_artifact_ids"] != ()
 
 
+class _UnprintableProblem:
+    """An input problem whose own `__str__` raises, so the incomplete-evaluation branch fails
+    while building its detail, after it has set its exit code and stage code."""
+
+    def __str__(self) -> str:
+        raise ValueError("planted unprintable input problem")
+
+
+def test_a_classification_failure_package_names_both_the_stage_code_and_the_unclassified_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P30R4-WR-01 (Phase 30 review, round 4; DI-30-R4-01, "Keep 13, record both"): when the
+    classification fails after a branch has set its exit code and stage code, those stand, and the
+    written package names BOTH that stage's own code and RUN_UNCLASSIFIED_FAILURE, each as a
+    known limitation -- the stage code first, with a fixed detail naming the classification
+    failure. Cases: an acquisition refusal that lacks its `reasons` (exit 13) and an input problem
+    whose `__str__` raises (exit 9)."""
+    real_acquire = acquisition.acquire_live_evidence
+    real_evaluate = evaluators.evaluate_every_control
+
+    def _without_reasons(**kwargs: object) -> dict:
+        outcome = dict(real_acquire(**kwargs))
+        outcome.pop("reasons")
+        return outcome
+
+    def _unprintable_problem(**kwargs: object) -> dict:
+        outcome = dict(real_evaluate(**kwargs))
+        outcome["input_problems"] = [_UnprintableProblem()]
+        return outcome
+
+    rate_limited = double.RecordedFetch(
+        overrides={
+            transport.blob_url(blob_sha=double.README_BLOB_SHA): transport.RawReply(
+                403, (("X-RateLimit-Remaining", "0"),), b"{}", None
+            )
+        }
+    )
+    cases: tuple[tuple[str, object, str, object, dict, int, str, str], ...] = (
+        (
+            "acquisition refusal without its reasons",
+            acquisition,
+            "acquire_live_evidence",
+            _without_reasons,
+            {"fetch": rate_limited},
+            acquisition.EXIT_ACQUISITION_REFUSED,
+            "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+            "KeyError raised while classifying the evaluation result",
+        ),
+        (
+            "an input problem whose str() raises",
+            evaluators,
+            "evaluate_every_control",
+            _unprintable_problem,
+            {},
+            acquisition.EXIT_EVALUATION_INCOMPLETE,
+            acquisition.EVALUATION_INPUT_INCOMPLETE,
+            "ValueError raised while classifying the evaluation result",
+        ),
+    )
+    for index, (label, owner, name, planted, overrides, exit_code, stage_code, failure) in (
+        enumerate(cases)
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(owner, name, planted)
+            run_root = tmp_path / f"run_{index}"
+            result = acquisition.run_live_assessment(
+                **_base_kwargs(tmp_path, run_root=run_root, **overrides)
+            )
+
+        assert result["exit_code"] == exit_code, label
+        assert result["stage_refusal"] == stage_code, label
+        assert result["run_refusal"] is None, label
+        assert result["written"] is True, label
+        assert (run_root / "package.json").is_file(), label
+        package = result["package"]
+        assert demo1b_contracts.live_assessment_package_problems(package) == [], label
+        assert package["control_results"] == [], label
+        codes = [entry["limitation_code"] for entry in package["known_limitations"]]
+        assert codes.count(stage_code) == 1, (label, codes)
+        assert codes.count(acquisition.RUN_UNCLASSIFIED_FAILURE) == 1, (label, codes)
+        assert codes.index(stage_code) + 1 == codes.index(acquisition.RUN_UNCLASSIFIED_FAILURE), (
+            label,
+            codes,
+        )
+        statements = {
+            entry["limitation_code"]: entry["statement"] for entry in package["known_limitations"]
+        }
+        assert f"detail unavailable: {failure}" in statements[stage_code], label
+        assert failure in statements[acquisition.RUN_UNCLASSIFIED_FAILURE], label
+
+
 def test_a_raising_run_status_tally_is_a_governed_stop_after_every_get(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _clean_run: dict
 ) -> None:

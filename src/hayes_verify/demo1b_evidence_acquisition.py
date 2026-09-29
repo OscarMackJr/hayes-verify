@@ -1196,6 +1196,32 @@ def run_live_assessment(
             classification_failure = (
                 f"{type(exc).__name__} raised while classifying the evaluation result"
             )
+            # P30R4-WR-01 (DI-30-R4-01, "Keep 13, record both"): a branch sets its exit code and
+            # stage code before it appends its own limitation, so a raise in between leaves the
+            # code set with no limitation naming it. The exit code and stage code stand, and the
+            # package also records that stage's own code, next to the RUN_UNCLASSIFIED_FAILURE
+            # limitation `_record_late_failure` adds below. The detail is fixed text, never the
+            # branch's own detail -- building that may be exactly what raised.
+            try:
+                recorded_codes = {
+                    entry.get("limitation_code")
+                    for entry in known_limitations
+                    if isinstance(entry, dict)
+                }
+                if (
+                    stage_exit_code != EXIT_OK
+                    and _is_non_empty_str(stage_refusal)
+                    and stage_refusal != RUN_UNCLASSIFIED_FAILURE
+                    and stage_refusal not in recorded_codes
+                ):
+                    known_limitations.append(
+                        _refusal_known_limitation(
+                            str(stage_refusal),
+                            f"detail unavailable: {classification_failure}",
+                        )
+                    )
+            except Exception:  # noqa: BLE001, S110 -- RUN_UNCLASSIFIED_FAILURE is still recorded
+                pass
 
     # R2-WR-01 (Phase 30 review, round 2): every step after the GETs is a governed stop. An
     # exception while tallying or assembling the package records

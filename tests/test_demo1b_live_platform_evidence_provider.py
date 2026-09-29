@@ -1,4 +1,4 @@
-"""TRANSPORT-02: 14 named tests for
+"""TRANSPORT-02: named tests (14 at 30-04, plus the Phase 30 review-fix additions) for
 `src/hayes_verify/demo1b_live_platform_evidence_provider.py` (30-04).
 
 Every test in this file runs only under the installed netblock, over the byte-pinned synthetic
@@ -292,6 +292,31 @@ def test_the_seam_call_signature_is_zero_argument() -> None:
         if name == "self":
             continue
         assert param.kind == inspect.Parameter.KEYWORD_ONLY, name
+
+
+def test_a_ref_name_or_short_sha_is_refused_at_construction() -> None:
+    """CR-03 (Phase 30 review): the never-a-ref precondition, before any fetch -- a ref name, a
+    39-character sha, an upper-case sha and a non-hex 40-character string are each refused at
+    construction, and the refusal happens before the repository-metadata GET could be issued."""
+    for bad_sha in (
+        "main",
+        "HEAD",
+        double.COMMIT_SHA[:39],
+        double.COMMIT_SHA + "0",
+        double.COMMIT_SHA.upper(),
+        "g" * 40,
+        None,
+    ):
+        fetch = double.RecordedFetch()
+        try:
+            provider.LivePlatformEvidenceSource(
+                fetch=fetch, commit_sha=bad_sha  # type: ignore[arg-type]
+            )
+        except provider.LivePlatformEvidencePreconditionError:
+            pass
+        else:
+            raise AssertionError(f"constructed with a non-sha commit_sha: {bad_sha!r}")
+        assert fetch.urls == [], bad_sha
 
 
 def test_every_declared_capability_control_names_a_gate_that_exists() -> None:

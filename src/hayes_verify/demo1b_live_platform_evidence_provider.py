@@ -200,6 +200,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "test_the_seam_call_signature_is_zero_argument",
     ),
     (
+        "LivePlatformEvidencePreconditionError",
+        "test_a_ref_name_or_short_sha_is_refused_at_construction",
+    ),
+    (
         "PLATFORM_EVIDENCE_SOURCE_CLASS",
         "test_ctrl_042_evidence_source_class_is_platform_not_repository",
     ),

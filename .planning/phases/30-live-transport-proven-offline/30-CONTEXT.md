@@ -198,3 +198,20 @@ AskUserQuestion in the main session on 2026-09-28. The verbatim record is in
 
 *Phase: 30-live-transport-proven-offline*
 *Context gathered: 2026-09-28*
+
+## Addendum 2026-09-28 -- rulings after research
+
+Two open questions surfaced by 30-RESEARCH.md, asked through the orchestrator's own AskUserQuestion
+in the main session on 2026-09-28. The selections are verbatim.
+
+- **D30-09 The demo1b acquisition orchestrator is built in Phase 30** ("Phase 30, 5th module
+  (Recommended)"). `demo1a_evidence_acquisition.py` is pinned to `fixture:` records, so a new
+  `src/hayes_verify/demo1b_evidence_acquisition.py`, pre-registered for SEC-23-01 under D30-06,
+  runs the live providers through the same seams. It validates against the live package schema and
+  writes the package, and it is proven end to end on recorded responses. Phase 31 then adds only
+  the preflight, the consumption record, the go/no-go gate and the run command.
+- **D30-10 The live resolver keeps five refusal codes, with a live substitution check** ("Live
+  substitution check (Recommended)"). Live check 3 (`TARGET_REPOSITORY_SUBSTITUTED`) refuses if the
+  repository `GET /repos/oscarmackjr-twg/RiskMVP` returns (its `full_name` and `id`) is not exactly
+  the contracted repository, for example after a rename or transfer redirect. It needs Metadata:
+  read only. This overrides 30-RESEARCH.md's four-code recommendation (its Assumption A1).

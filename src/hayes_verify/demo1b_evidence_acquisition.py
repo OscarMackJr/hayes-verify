@@ -880,8 +880,9 @@ _COLLECTORS_BY_CONTROL: Final[dict[str, Callable[[dict, object], dict]]] = {
 def _immediate_refusal(
     *, exit_code: int, run_refusal: str | None, stage_refusal: str | None
 ) -> dict:
-    """The result of a refusal reached before `RetainingFetch` is ever built: nothing written, no
-    fetch of any kind."""
+    """The result of a refusal reached before any fetch is issued: nothing written, no fetch of
+    any kind. `RetainingFetch` may already be built (the head-commit and P30R3-WR-01 pre-GET
+    input refusals come after it), but it has issued nothing and created nothing on disk."""
     return {
         "package": None,
         "written": False,
@@ -915,14 +916,23 @@ def run_live_assessment(
     "written", "package_sha256", "exit_code", "stage_refusal", "run_refusal",
     "acquisition_primary_reason", "retained_artifact_ids"}`.
 
-    In order (the plan's own pre-registered design): a malformed start instant refuses
+    In order (the plan's own pre-registered design, with the review rounds' additions): a start
+    clock that raises refuses `EXIT_RUN_FAILED` with `RUN_UNCLASSIFIED_FAILURE` as `run_refusal`,
+    nothing written, no fetch (P30R3-IN-01); a malformed start instant refuses
     `EXIT_RUN_CLOCK_REFUSED`/`RUN_CLOCK_INVALID`, nothing written, no fetch; a schema-invalid
     `target_contract` refuses `EXIT_CONTRACT_INVALID`/`LIVE_TARGET_CONTRACT_INVALID`, nothing
     written, no fetch; a non-empty `run_root` refuses `EXIT_SEAL_REFUSED`/`RUN_ROOT_NOT_EMPTY`,
-    nothing written, no fetch. Every later read goes through one `RetainingFetch`. The Phase 23
-    profile gate then the live target resolver run in one `try` -- the network-free gate first, so
-    a profile refusal is reached before any GET (WR-04): a target refusal is
-    `EXIT_TARGET_REFUSED` with its own code; an unavailable transport read is
+    nothing written, no fetch. Every later read goes through one `RetainingFetch`. A failure to
+    read this repository's own HEAD refuses `EXIT_RUN_FAILED` with `RUN_UNCLASSIFIED_FAILURE` as
+    `run_refusal`, nothing written, no fetch (WR-01). The Phase 23 profile gate, then the pre-GET
+    input check, then the live target resolver run in one `try` -- the network-free steps first,
+    so a profile refusal is reached before any GET (WR-04). The pre-GET input check runs the
+    provider's own constructor over `repository_acquisition_paths` at the contract's sha, and the
+    applicability resolution over `ems_repository_root`; a bad value refuses `EXIT_RUN_FAILED`
+    with `RUN_UNCLASSIFIED_FAILURE` as `stage_refusal`, nothing written, no fetch (P30R3-WR-01).
+    Because it precedes the resolver, a run whose target would be refused and whose input is also
+    bad now gives that exit 14 with no package, not exit 6 with one (accepted, DI-30-R4-01). A
+    target refusal is `EXIT_TARGET_REFUSED` with its own code; an unavailable transport read is
     `EXIT_TARGET_UNAVAILABLE`/`TARGET_RESOLUTION_UNAVAILABLE` with the read error as detail; a
     profile refusal is `EXIT_PROFILE_REFUSED` with its own code; a retention failure during either
     read is `EXIT_SEAL_REFUSED` with its own code. Each is recorded as a known limitation in

@@ -817,6 +817,14 @@ def _profile_entries_by_control(profile: object) -> dict[str, dict]:
 def _applicability_records_for(profile: dict, *, ems_repository_root: Path) -> tuple[dict, ...]:
     """`resolve_every_control` at the profile's own pinned EMS commit, filtered to the profiled
     control ids -- reproduced by pattern from `demo1a_run_entrypoint._applicability_records_for`."""
+    return _resolve_profiled_applicability(profile, ems_repository_root=ems_repository_root)
+
+
+def _resolve_profiled_applicability(
+    profile: dict, *, ems_repository_root: Path
+) -> tuple[dict, ...]:
+    """`_applicability_records_for`'s own body, callable on its own so the pre-GET input check
+    (P30R3-WR-01) runs exactly the code the evaluation stage later runs."""
     ems_pin = profile.get("ems_pin") if isinstance(profile.get("ems_pin"), dict) else {}
     ems_commit = ems_pin.get("ems_commit")
     if not isinstance(ems_commit, str):
@@ -985,6 +993,28 @@ def run_live_assessment(
         approved_profile = demo1a_profile_approval_gate.require_approved_profile(
             profile, repository_root=REPOSITORY_ROOT, reachable_from=hayes_commit
         )
+        # P30R3-WR-01 (Phase 30 review, round 3): the two caller inputs no GET is needed to
+        # check -- `repository_acquisition_paths` and `ems_repository_root` -- are checked here,
+        # by exactly the code the later stages run on them (the provider's own constructor, which
+        # does no I/O, at the schema-pinned contract sha; and the applicability resolution's own
+        # body), so a bad value refuses before any GET is issued or retained, with the exit code
+        # and code it reached only after the GETs before: EXIT_RUN_FAILED and
+        # RUN_UNCLASSIFIED_FAILURE, nothing written.
+        try:
+            demo1b_live_repository_evidence_provider.LiveRepositoryEvidenceSource(
+                fetch=retaining,
+                commit_sha=target_contract["repository"]["commit_sha"],
+                acquisition_paths=repository_acquisition_paths,
+            )
+            _resolve_profiled_applicability(
+                approved_profile, ems_repository_root=ems_repository_root
+            )
+        except Exception:  # noqa: BLE001 -- P30R3-WR-01: a refusal before any GET, never a crash
+            return _immediate_refusal(
+                exit_code=EXIT_RUN_FAILED,
+                run_refusal=None,
+                stage_refusal=RUN_UNCLASSIFIED_FAILURE,
+            )
         resolved_target = demo1b_live_target_resolution.require_resolved_live_target(
             target_contract, registry=registry, fetch=retaining
         )

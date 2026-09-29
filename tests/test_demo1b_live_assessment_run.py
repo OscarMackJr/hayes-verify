@@ -349,6 +349,34 @@ def test_a_profile_refusal_is_reached_before_any_fetch(tmp_path: Path) -> None:
     assert not (tmp_path / "run" / writer.RETAINED_RESPONSES_DIRNAME).exists()
 
 
+def test_a_bad_offline_run_input_is_refused_before_any_fetch(tmp_path: Path) -> None:
+    """P30R3-WR-01 (Phase 30 review, round 3; probe `pre`): a malformed
+    `repository_acquisition_paths` or a missing `ems_repository_root` is knowable with no
+    network, so it refuses before any GET -- exit 14, RUN_UNCLASSIFIED_FAILURE, nothing written
+    and nothing retained -- rather than after three or ten GETs had spent the run."""
+    cases: tuple[tuple[str, dict], ...] = (
+        ("a '..' acquisition path", {"repository_acquisition_paths": ("docs/../README.md",)}),
+        ("acquisition paths as a list", {"repository_acquisition_paths": list(_ACQUISITION_PATHS)}),
+        ("a missing EMS repository root", {"ems_repository_root": tmp_path / "no_such_ems"}),
+    )
+    for index, (label, overrides) in enumerate(cases):
+        fetch = double.RecordedFetch()
+        run_root = tmp_path / f"run_{index}"
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, fetch=fetch, run_root=run_root, **overrides)
+        )
+
+        assert fetch.urls == [], label
+        assert result["exit_code"] == acquisition.EXIT_RUN_FAILED, label
+        assert result["stage_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE, label
+        assert result["package"] is None, label
+        assert result["written"] is False, label
+        assert result["package_sha256"] is None, label
+        assert result["retained_artifact_ids"] == (), label
+        assert not (run_root / writer.RETAINED_RESPONSES_DIRNAME).exists(), label
+        assert not (run_root / "package.json").exists(), label
+
+
 # ---------------------------------------------------------------------------------------------
 # 5. An unavailable target read is a governed stop
 # ---------------------------------------------------------------------------------------------

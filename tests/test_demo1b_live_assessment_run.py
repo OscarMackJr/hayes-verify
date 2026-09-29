@@ -1,5 +1,6 @@
 """D30-09 (second half), TRANSPORT-04's package/retained/log/repr sweep, TRANSPORT-06's "under the
-run's package directory", and Q8's live-package replay: 15 named tests for
+run's package directory", and Q8's live-package replay: named tests (15 at 30-07, plus the
+Phase 30 review-fix additions) for
 `src/hayes_verify/demo1b_evidence_acquisition.py::run_live_assessment` (30-07).
 
 Every test in this file runs only under the installed netblock, over the byte-pinned synthetic
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Final
 
 import demo1b_recorded_github as double
+import pytest
 from test_demo1a_applicability_resolution import EMS_ROOT
 from test_demo1a_evidence_acquisition import _approved_profile
 
@@ -330,6 +332,187 @@ def test_an_acquisition_failure_is_a_governed_stop_never_absence(tmp_path: Path)
     }
     assert "PASS" not in outcomes
     assert "FAIL" not in outcomes
+    # CR-01 (Phase 30 review): the assertions above hold for any input; these do not.
+    assert result["exit_code"] == acquisition.EXIT_ACQUISITION_REFUSED
+    assert result["stage_refusal"] == "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE"
+    assert "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE" in {
+        entry["limitation_code"] for entry in result["package"]["known_limitations"]
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# 6a-6e. CR-01: every acquisition read-error class is a governed stop with its own exit code,
+# its own stage refusal and a known limitation naming the read error -- and its package differs
+# from a clean run's (TRANSPORT-05/06)
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def _clean_run(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    """One clean recorded run, shared by the CR-01 tests as their point of comparison."""
+    root = tmp_path_factory.mktemp("clean")
+    result = acquisition.run_live_assessment(**_base_kwargs(root))
+    assert result["exit_code"] == acquisition.EXIT_OK
+    assert result["stage_refusal"] is None
+    assert len(result["package"]["control_results"]) == 21
+    return result
+
+
+def _assert_a_governed_acquisition_stop(
+    result: dict, clean: dict, *, reason: str, read_error: str
+) -> None:
+    assert result["exit_code"] == acquisition.EXIT_ACQUISITION_REFUSED
+    assert result["exit_code"] != clean["exit_code"]
+    assert result["stage_refusal"] == reason
+    assert result["acquisition_primary_reason"] == reason
+    assert result["written"] is True
+    package = result["package"]
+    assert demo1b_contracts.live_assessment_package_problems(package) == []
+    assert package["control_results"] == []
+    assert package["evidence_records"] == []
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    statements = {
+        entry["limitation_code"]: entry["statement"] for entry in package["known_limitations"]
+    }
+    assert reason in statements
+    assert read_error in statements[reason], statements[reason]
+    clean_package = clean["package"]
+    assert reason not in {entry["limitation_code"] for entry in clean_package["known_limitations"]}
+    assert package["known_limitations"] != clean_package["known_limitations"]
+    assert package["control_results"] != clean_package["control_results"]
+
+
+def _blob_override(blob_sha: str, **body_changes: object) -> transport.RawReply:
+    corpus = double.deep_copy_corpus()
+    entry = next(
+        entry
+        for entry in corpus["responses"]
+        if entry["url"] == transport.blob_url(blob_sha=blob_sha)
+    )
+    body = dict(entry["body"])
+    body.update(body_changes)
+    return transport.RawReply(status=200, headers=(), body=double.body_bytes(body), error=None)
+
+
+def test_an_acquisition_rate_limit_is_a_governed_stop_with_its_own_exit_code(
+    tmp_path: Path, _clean_run: dict
+) -> None:
+    cases = (
+        (
+            transport.blob_url(blob_sha=double.README_BLOB_SHA),
+            transport.RawReply(403, (("X-RateLimit-Remaining", "0"),), b"{}", None),
+            "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+            "repository read_error: RateLimited: status=403, X-RateLimit-Remaining=0",
+        ),
+        (
+            transport.blob_url(blob_sha=double.CI_BLOB_SHA),
+            transport.RawReply(429, (), b"", None),
+            "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE",
+            "platform read_error: RateLimited: status=429",
+        ),
+    )
+    for index, (url, reply, reason, read_error) in enumerate(cases):
+        fetch = double.RecordedFetch(overrides={url: reply})
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, fetch=fetch, run_root=tmp_path / f"run_{index}")
+        )
+        _assert_a_governed_acquisition_stop(
+            result, _clean_run, reason=reason, read_error=read_error
+        )
+
+
+def test_an_acquisition_forbidden_or_not_found_read_is_a_governed_stop_with_its_own_exit_code(
+    tmp_path: Path, _clean_run: dict
+) -> None:
+    cases = (
+        (
+            transport.blob_url(blob_sha=double.CI_BLOB_SHA),
+            transport.RawReply(403, (), b"", None),
+            "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE",
+            "platform read_error: Forbidden: status=403",
+        ),
+        (
+            transport.blob_url(blob_sha=double.README_BLOB_SHA),
+            transport.RawReply(404, (), b"", None),
+            "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+            "repository read_error: NotFound: status=404",
+        ),
+    )
+    for index, (url, reply, reason, read_error) in enumerate(cases):
+        fetch = double.RecordedFetch(overrides={url: reply})
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, fetch=fetch, run_root=tmp_path / f"run_{index}")
+        )
+        _assert_a_governed_acquisition_stop(
+            result, _clean_run, reason=reason, read_error=read_error
+        )
+
+
+def test_an_acquisition_truncated_tree_is_a_governed_stop_with_its_own_exit_code(
+    tmp_path: Path, _clean_run: dict
+) -> None:
+    fetch = double.RecordedFetch(
+        overrides={transport.tree_url(tree_sha=double.TREE_SHA): _truncated_tree_override()}
+    )
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, fetch=fetch))
+    _assert_a_governed_acquisition_stop(
+        result,
+        _clean_run,
+        reason="EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+        read_error="repository read_error: PaginationTruncated: tree truncated",
+    )
+    assert "platform read_error: PaginationTruncated: tree truncated" in (
+        result["package"]["known_limitations"][-1]["statement"]
+    )
+
+
+def test_an_acquisition_blob_sha_drift_is_a_governed_stop_with_its_own_exit_code(
+    tmp_path: Path, _clean_run: dict
+) -> None:
+    drift_cases = (
+        (
+            _blob_override(double.README_BLOB_SHA, sha="e" * 40),
+            "repository read_error: TARGET_REF_MOVED: blob sha drift",
+        ),
+        (
+            _blob_override(double.README_BLOB_SHA, content="ZHJpZnRlZAo=", size=8),
+            "repository read_error: TARGET_REF_MOVED: blob content does not hash to its sha",
+        ),
+    )
+    for index, (reply, read_error) in enumerate(drift_cases):
+        fetch = double.RecordedFetch(
+            overrides={transport.blob_url(blob_sha=double.README_BLOB_SHA): reply}
+        )
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, fetch=fetch, run_root=tmp_path / f"run_{index}")
+        )
+        _assert_a_governed_acquisition_stop(
+            result,
+            _clean_run,
+            reason="EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+            read_error=read_error,
+        )
+
+
+def test_an_acquisition_retention_failure_is_a_governed_stop_with_its_own_exit_code(
+    tmp_path: Path, _clean_run: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_retain = writer.retain_response
+
+    def _failing_at_the_readme_blob(response: object, *, artifact_id: str, root: Path) -> dict:
+        if artifact_id == "RESP-0006":
+            raise writer.RetainedWriteRefusedError("ARTIFACT_ALREADY_EXISTS", "planted")
+        return real_retain(response, artifact_id=artifact_id, root=root)
+
+    monkeypatch.setattr(writer, "retain_response", _failing_at_the_readme_blob)
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path))
+    _assert_a_governed_acquisition_stop(
+        result,
+        _clean_run,
+        reason="EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
+        read_error="repository read_error: ProviderFailure: RetainedWriteRefusedError",
+    )
+    assert "RESP-0006" not in result["retained_artifact_ids"]
 
 
 # ---------------------------------------------------------------------------------------------

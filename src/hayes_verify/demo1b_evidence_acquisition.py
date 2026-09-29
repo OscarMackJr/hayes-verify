@@ -636,6 +636,11 @@ EXIT_EVALUATION_INCOMPLETE: Final[int] = 9
 EXIT_RUN_CLOCK_REFUSED: Final[int] = 10
 EXIT_TARGET_UNAVAILABLE: Final[int] = 11
 EXIT_CONTRACT_INVALID: Final[int] = 12
+# CR-01 (Phase 30 review): an acquisition refusal after the target resolved -- any provider
+# `read_error` (401/403/404/422/429, rate limit, truncated tree, malformed body, blob sha drift,
+# a retention failure inside a provider) -- is a governed stop with its own exit code, never
+# a clean exit over an empty evidence set (TRANSPORT-05).
+EXIT_ACQUISITION_REFUSED: Final[int] = 13
 
 # Refusal/run-refusal codes this module names itself, each equal to its own name.
 RUN_CLOCK_INVALID: Final[str] = "RUN_CLOCK_INVALID"
@@ -906,7 +911,11 @@ def run_live_assessment(
     schema-valid package is still assembled and written, never a silent absence (TRANSPORT-05).
 
     Otherwise the two live seams are built over the gated documents and `retaining`,
-    `acquire_live_evidence` runs, each of `_COLLECTORS_BY_CONTROL`'s 21 collectors runs in
+    `acquire_live_evidence` runs. An acquisition refusal (any provider `read_error`) is
+    `EXIT_ACQUISITION_REFUSED` with the chain's primary code as `stage_refusal`, recorded as a known
+    limitation naming every failing code and each provider's classified read error; collection
+    and evaluation are skipped and the governed package is still written (CR-01, TRANSPORT-05).
+    Otherwise each of `_COLLECTORS_BY_CONTROL`'s 21 collectors runs in
     `demo1a_control_collectors.CONTROL_BINDINGS` order, applicability is derived from the gated
     profile's own EMS pin, `evaluate_every_control` runs, and WR-06's incompleteness rule applies
     (`EXIT_EVALUATION_INCOMPLETE`/`EVALUATION_INPUT_INCOMPLETE`). `control_results` are exactly the
@@ -998,33 +1007,76 @@ def run_live_assessment(
                 fetch=retaining, commit_sha=resolved_target["commit_sha"]
             )
         )
+        # CR-01: each provider's own envelope is kept, so an acquisition refusal can name the
+        # classified read error it stopped on (the chain's result carries only the code).
+        provider_envelopes: dict[str, object] = {}
+
+        def _envelope_keeping_seam(
+            name: str, provider: Callable[[], object]
+        ) -> Callable[[], object]:
+            def _seam() -> object:
+                envelope = provider()
+                provider_envelopes[name] = envelope
+                return envelope
+
+            return _seam
+
         acquisition_result = acquire_live_evidence(
             profile_provider=_profile_seam,
             target_provider=_target_seam,
-            repository_evidence_provider=repository_evidence_provider,
-            platform_evidence_provider=platform_evidence_provider,
+            repository_evidence_provider=_envelope_keeping_seam(
+                "repository", repository_evidence_provider
+            ),
+            platform_evidence_provider=_envelope_keeping_seam(
+                "platform", platform_evidence_provider
+            ),
         )
         acquisition_primary_reason = acquisition_result["primary_reason"]
+        acquisition_refused = acquisition_result["state"] == ACQUISITION_STATE_REFUSED
 
-        entries_by_control = _profile_entries_by_control(approved_profile)
         control_evidence: list[dict] = []
-        for control_id, _collector_id, _evaluator_id in demo1a_control_collectors.CONTROL_BINDINGS:
-            profile_entry = entries_by_control.get(control_id)
-            control_evidence.append(
-                _COLLECTORS_BY_CONTROL[control_id](acquisition_result, profile_entry)
+        evaluated: dict = {}
+        evaluated_results: tuple[dict, ...] = ()
+        problems: tuple = ()
+        expected = 0
+        if not acquisition_refused:
+            entries_by_control = _profile_entries_by_control(approved_profile)
+            for control_id, _collector_id, _evaluator_id in (
+                demo1a_control_collectors.CONTROL_BINDINGS
+            ):
+                profile_entry = entries_by_control.get(control_id)
+                control_evidence.append(
+                    _COLLECTORS_BY_CONTROL[control_id](acquisition_result, profile_entry)
+                )
+            applicability_records = _applicability_records_for(
+                approved_profile, ems_repository_root=ems_repository_root
             )
+            evaluated = demo1a_control_evaluators.evaluate_every_control(
+                collected=tuple(control_evidence), applicability_records=applicability_records
+            )
+            problems = tuple(evaluated.get("input_problems") or ())
+            expected = len(control_evidence)
+            evaluated_results = tuple(evaluated["control_results"])
         control_evidence_tuple = tuple(control_evidence)
 
-        applicability_records = _applicability_records_for(
-            approved_profile, ems_repository_root=ems_repository_root
-        )
-        evaluated = demo1a_control_evaluators.evaluate_every_control(
-            collected=control_evidence_tuple, applicability_records=applicability_records
-        )
-        problems = tuple(evaluated.get("input_problems") or ())
-        expected = len(control_evidence_tuple)
-        evaluated_results = tuple(evaluated["control_results"])
-        if problems or len(evaluated_results) != expected:
+        if acquisition_refused:
+            # CR-01 / TRANSPORT-05: a governed stop, never absence. Collection and evaluation
+            # are skipped, exactly as for a target refusal, and the stop is recorded with every
+            # failing chain code and each provider's own classified read error.
+            stage_exit_code = EXIT_ACQUISITION_REFUSED
+            stage_refusal = acquisition_primary_reason
+            read_errors = [
+                f"{name} read_error: {envelope['read_error']}"
+                for name, envelope in sorted(provider_envelopes.items())
+                if isinstance(envelope, dict) and isinstance(envelope.get("read_error"), str)
+            ]
+            detail = "; ".join(
+                [f"failing checks: {', '.join(acquisition_result['reasons'])}", *read_errors]
+            )
+            known_limitations.append(
+                _refusal_known_limitation(str(acquisition_primary_reason), detail)
+            )
+        elif problems or len(evaluated_results) != expected:
             stage_exit_code = EXIT_EVALUATION_INCOMPLETE
             stage_refusal = EVALUATION_INPUT_INCOMPLETE
             problem_text = "; ".join(problems) if problems else "none reported"
@@ -1125,6 +1177,10 @@ RUN_CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     (
         "TARGET_RESOLUTION_UNAVAILABLE",
         "test_an_unavailable_target_read_is_a_governed_stop",
+    ),
+    (
+        "EXIT_ACQUISITION_REFUSED",
+        "test_an_acquisition_rate_limit_is_a_governed_stop_with_its_own_exit_code",
     ),
     (
         "_COLLECTORS_BY_CONTROL",

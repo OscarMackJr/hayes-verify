@@ -327,6 +327,18 @@ exemption itself -- is exactly what this plan's `<threat_model>` (T-30-63 throug
 names and mitigates by a named test; no new endpoint, auth path, file-access pattern, or
 schema-adjacent trust boundary was introduced beyond what those rows cover.
 
+## Self-Check: PASSED
+
+- FOUND: `src/hayes_verify/demo1b_evidence_acquisition.py`
+- FOUND: `tests/test_demo1b_live_assessment_run.py`
+- FOUND: `tests/test_demo1a_profile_boundaries.py`
+- FOUND: `tests/test_demo1b_phase30_governance.py`
+- FOUND: `.planning/phases/30-live-transport-proven-offline/30-RED-OBSERVATIONS.md`
+- FOUND: `.planning/phases/30-live-transport-proven-offline/30-07-SUMMARY.md`
+- FOUND commit: `8fa6efee4f`
+- FOUND commit: `1d5b902305`
+- FOUND commit: `3542a66399`
+
 ---
 *Phase: 30-live-transport-proven-offline*
 *Completed: 2026-09-29*

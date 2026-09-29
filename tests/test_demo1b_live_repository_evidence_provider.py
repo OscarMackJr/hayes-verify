@@ -251,6 +251,36 @@ def test_acquisition_incomplete_truncated_tree_is_a_read_error_never_missing_pat
     assert result["records"] == ()
 
 
+def test_acquisition_incomplete_tree_without_a_boolean_false_truncated_is_a_read_error() -> None:
+    """CR-04 (Phase 30 review): only an explicit JSON `false` proves the listing complete. A tree
+    body that omits `truncated`, or carries it as a string or `null`, is a read error -- never a
+    trusted listing whose unlisted declared paths become `missing_paths`."""
+    for label, mutate in (
+        ("key absent", lambda body: body.pop("truncated")),
+        ("string false", lambda body: body.__setitem__("truncated", "false")),
+        ("null", lambda body: body.__setitem__("truncated", None)),
+        ("zero", lambda body: body.__setitem__("truncated", 0)),
+    ):
+        corpus = double.deep_copy_corpus()
+        for entry in corpus["responses"]:
+            if entry["url"] == transport.tree_url(tree_sha=double.TREE_SHA):
+                mutate(entry["body"])
+                entry["body"]["tree"] = [
+                    t for t in entry["body"]["tree"] if t["path"] != "README.md"
+                ]
+        fetch = double.RecordedFetch(corpus)
+        result = provider.LiveRepositoryEvidenceSource(
+            fetch=fetch, commit_sha=double.COMMIT_SHA, acquisition_paths=("README.md",)
+        )()
+        assert result["read_error"] == "PaginationTruncated: tree truncated", label
+        assert result["missing_paths"] == (), label
+        assert result["records"] == (), label
+        assert fetch.urls == [
+            transport.commit_url(commit_sha=double.COMMIT_SHA),
+            transport.tree_url(tree_sha=double.TREE_SHA),
+        ], label
+
+
 def test_acquisition_incomplete_sha_drift_is_a_target_ref_moved_read_error() -> None:
     corpus = double.deep_copy_corpus()
     for entry in corpus["responses"]:

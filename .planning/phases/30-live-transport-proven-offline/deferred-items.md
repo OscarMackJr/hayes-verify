@@ -45,3 +45,33 @@ AskUserQuestion in the main session on 2026-09-29.
 **Applied by:** the fix commit after this record. It is a one-line change in each of the three
 files, and every line number stays the same. `_PINNED_EXCLUDED_FILES` is unchanged. Result: the
 sweep, both provider files and both lint gates gave `81 passed`, EXIT=0.
+
+## DI-30-R4-01: rulings after confirmation review round 4
+
+These follow 30-REVIEW-3.md (P30R3-WR-03 held) and 30-REVIEW-4.md (P30R4-WR-01; agent choices
+noted in 30-REVIEW-FIX-4.md and 30-REVIEW-4.md). All four questions were asked through the
+orchestrator's own AskUserQuestion in the main session on 2026-09-29. The selections are quoted
+verbatim below; the text after each colon is the option's own description as it was asked.
+
+- **P30R4-WR-01** (the package disagrees with the exit code after a classification failure):
+  "Keep 13, record both (Recommended)": keep the exit code the stage chose, and also record that
+  stage's own code as a limitation in the package, next to RUN_UNCLASSIFIED_FAILURE. Additive; no
+  existing assertion changes.
+- **P30R3-WR-03** (a raising finish clock after an earlier stage's refusal): "Earlier stage's
+  code (Recommended)": return the earlier stage's own exit code and stage code (6/13/...). Write no
+  package, with RUN_UNCLASSIFIED_FAILURE as run_refusal. This matches the docstring's "the stage's
+  own code always governs". Pin it with tests. This narrows DI-30-R2-01 ruling 1, which said exit
+  14, to the case where no earlier stage refused. It also settles P30R3-IN-03: the docstring stays
+  true.
+- **Agent-made choices, multi-select.** All four ticked: "Start clock → exit 14", "EMS resolved
+  twice", "exec in proxy test", "Target-refused + bad input". A raising start clock gives exit
+  14 with no package and no GET. The pre-GET EMS resolution runs a second time in evaluation. The
+  WR-05 runtime proxy test uses exec/compile over the transport module's statements. A
+  target-refused run with a bad input now gives exit 14 with no package, where it used to give
+  exit 6 with a package.
+- **The nine fixes marked "requires human verification"** (round 1: CR-01, WR-01..05 and WR-07;
+  round 2: R2-WR-01; round 3: DI-30-R2-01 ruling 1): "Confirm all 9". Per the option asked,
+  R2-WR-01 is confirmed on the basis that P30R4-WR-01 is fixed as ruled above.
+
+**Not ruled, and left to the fix round without a ruling:** P30R4-WR-02 (the WR-05 AST gate
+misses tuple, walrus and `globals()` rebinding; test hardening only), P30R4-IN-01..04.

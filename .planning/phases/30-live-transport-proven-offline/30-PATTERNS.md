@@ -765,3 +765,10 @@ writer, `demo1b_contracts.py`); `tests/aa4_suite_netblock.py` (full); `tests/tes
 `tests/fixtures/demo1a/platform/*.json`, `tests/fixtures/demo1b/contracts/*.json` (existence/shape only).
 **Files scanned:** 13 read, 4 glob/grep-located.
 **Pattern extraction date:** 2026-09-28
+
+## Appendix (orchestrator, after plan-check 2026-09-28): files added by the final plan set
+
+| File | Role | Closest analog |
+|------|------|----------------|
+| `tests/demo1b_recorded_github.py` | Test double: `RecordedFetch`/`RecordedOpener` serving the byte-pinned synthetic corpus (30-01) | `tests/fixtures/demo1a/` recorded-response fixtures and the fixture providers' injected readers |
+| `tests/test_demo1b_live_assessment_run.py` | End-to-end run composition test, including `test_the_run_assigns_no_outcome_of_its_own` (D30-11) (30-07) | `tests/test_demo1a_run_entrypoint.py` for `src/hayes_verify/demo1a_run_entrypoint.py` |

@@ -215,3 +215,19 @@ in the main session on 2026-09-28. The selections are verbatim.
   repository `GET /repos/oscarmackjr-twg/RiskMVP` returns (its `full_name` and `id`) is not exactly
   the contracted repository, for example after a rename or transfer redirect. It needs Metadata:
   read only. This overrides 30-RESEARCH.md's four-code recommendation (its Assumption A1).
+
+## Addendum 2026-09-28 -- ruling after planning
+
+Asked through the orchestrator's own AskUserQuestion in the main session on 2026-09-28, after the
+planner found that the live orchestrator trips SEC-23-01's routing sweep. The selection is verbatim.
+
+- **D30-11 The live orchestrator is added to the routing exemptions, earned by a test** ("Exempt it,
+  proven (Recommended)").
+  - `src/hayes_verify/demo1b_evidence_acquisition.py` is added to `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS`
+    in `tests/test_demo1a_profile_boundaries.py`, taking the measured set from 8 to 9.
+  - The exemption is earned by the named demo1b test
+    `tests/test_demo1b_live_assessment_run.py::test_the_run_assigns_no_outcome_of_its_own`. It spies
+    on `evaluate_every_control` and proves the outcomes pass through unchanged, the same reasoning
+    that admitted `demo1a_run_entrypoint.py` in plan 26-03.
+  - The alternatives offered were deriving the outcome vocabulary from the schema to avoid the
+    syntactic sweep, and moving package assembly to Phase 31. Neither was selected.

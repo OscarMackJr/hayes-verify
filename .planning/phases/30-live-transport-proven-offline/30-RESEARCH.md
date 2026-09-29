@@ -831,7 +831,7 @@ def build_live_repository_evidence_record(
 particular are genuine open design forks not settled by any CONTEXT.md ruling and should be surfaced
 to the developer if the planner cannot resolve them from this research alone.
 
-## Open Questions
+## Open Questions (RESOLVED: Q1 by D30-09, orchestrator built in Phase 30; Q2 by 30-04, both providers call the transport's typed reads directly and neither imports the other; Q3 by 30-01's pinned classify_response vocabulary)
 
 1. **Does a demo1b-namespace acquisition orchestrator belong in Phase 30, Phase 31, or nowhere named
    yet?**

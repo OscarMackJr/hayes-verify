@@ -861,3 +861,46 @@ set`), from eight to nine: `run_live_assessment`'s own `per_state_counts` tally 
 assigner for the first time (it was not one at 30-06, before the run composition existed), and the
 module is admitted to the exemption set on the developer's D30-11 ruling, earned by
 `test_the_run_assigns_no_outcome_of_its_own`.
+
+## 30-07 Task 2 -- wave 7 sampling
+
+Command (P30-H5, one invocation): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py`
+
+Summary line (verbatim): `275 passed in 127.84s (0:02:07)` (the five Phase 29 files' 147, collected
+at `250414d560`, plus the Phase 30 demo1b set's 128)
+
+The first attempt at this same command failed with the transient shell error P30-H notes
+(`fatal error - add_item ("\??\C:\Program Files\Git", "/", ...) failed, errno 1`, exit `5`); it was
+re-run once and produced the summary line above.
+
+Command (this task's own `<verify>`): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_evidence_acquisition.py`
+
+Summary line (verbatim): `28 passed in 20.80s`
+
+Command (the Phase 30 demo1b set alone, for the pre-registered `128` figure): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_live_target_resolution.py tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1b_evidence_acquisition.py tests/test_demo1b_live_assessment_run.py`
+
+Summary line (verbatim): `128 passed in 125.92s (0:02:05)` (matches the pre-registered figure
+exactly: `113` at 30-06 plus this plan's own `15`). Together with the full-glob run's `275`, the
+five Phase 29 files' own `147` (`275 - 128`) are additionally green, matching the acceptance
+criteria's "with the five Phase 29 files additionally green".
+
+P30-H9 frozen-bytes commands, all four run against phase base commit
+`40f3ae0819056bac4569b641d20b7454f3c965a2` (or the `9674daa5e1` WR-01 pin where named):
+
+1. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+2. `git diff --name-only 40f3ae0819056bac4569b641d20b7454f3c965a2 -- 'tests/test_demo1a_*'`
+   Output (verbatim): `tests/test_demo1a_profile_boundaries.py`
+3. `git diff --quiet 9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json tests/fixtures/demo1b/contracts; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+4. `git diff --quiet 40f3ae0819056bac4569b641d20b7454f3c965a2 -- src/hayes_verify/demo1b_contracts.py tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_review_gate_record.py tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py; echo EXIT=$?`
+   Output (verbatim): `EXIT=0`
+
+Porcelain: `git status --porcelain | wc -l` printed `265` before this section was appended. All four
+P30-H9 commands match their pre-registered output exactly; DEMO-1A and Phase 29 bytes remain
+unchanged at the close of Wave 7. The only demo1a edit across the whole phase remains the D30-06
+pin in `tests/test_demo1a_profile_boundaries.py` (unchanged this wave at 43; only the D30-11
+routing-exemption set, a different pinned constant in the same file, widened 8 -> 9 in 30-07 Task
+1). Nothing frozen (demo1a bytes, approved demo1b schemas/fixtures, or the
+30-01/30-02/30-03/30-04/30-05/30-06 surface) changed. Wave 7 closes green with nothing frozen
+changed.

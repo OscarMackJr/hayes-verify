@@ -906,8 +906,9 @@ def run_live_assessment(
     `EXIT_RUN_CLOCK_REFUSED`/`RUN_CLOCK_INVALID`, nothing written, no fetch; a schema-invalid
     `target_contract` refuses `EXIT_CONTRACT_INVALID`/`LIVE_TARGET_CONTRACT_INVALID`, nothing
     written, no fetch; a non-empty `run_root` refuses `EXIT_SEAL_REFUSED`/`RUN_ROOT_NOT_EMPTY`,
-    nothing written, no fetch. Every later read goes through one `RetainingFetch`. The live target
-    resolver then the Phase 23 profile gate run in one `try`: a target refusal is
+    nothing written, no fetch. Every later read goes through one `RetainingFetch`. The Phase 23
+    profile gate then the live target resolver run in one `try` -- the network-free gate first, so
+    a profile refusal is reached before any GET (WR-04): a target refusal is
     `EXIT_TARGET_REFUSED` with its own code; an unavailable transport read is
     `EXIT_TARGET_UNAVAILABLE`/`TARGET_RESOLUTION_UNAVAILABLE` with the read error as detail; a
     profile refusal is `EXIT_PROFILE_REFUSED` with its own code; a retention failure during either
@@ -969,11 +970,13 @@ def run_live_assessment(
     acquisition_primary_reason: str | None = None
 
     try:
-        resolved_target = demo1b_live_target_resolution.require_resolved_live_target(
-            target_contract, registry=registry, fetch=retaining
-        )
+        # WR-04 (Phase 30 review): the network-free profile gate runs first, so an unapproved or
+        # mis-pinned profile refuses before any GET is issued or retained.
         approved_profile = demo1a_profile_approval_gate.require_approved_profile(
             profile, repository_root=REPOSITORY_ROOT, reachable_from=hayes_commit
+        )
+        resolved_target = demo1b_live_target_resolution.require_resolved_live_target(
+            target_contract, registry=registry, fetch=retaining
         )
     except demo1b_live_target_resolution.LiveTargetResolutionRefusedError as exc:
         stage_exit_code = EXIT_TARGET_REFUSED

@@ -324,6 +324,31 @@ def test_a_target_refusal_writes_a_governed_package(tmp_path: Path) -> None:
     assert len(result["retained_artifact_ids"]) == 1
 
 
+def test_a_profile_refusal_is_reached_before_any_fetch(tmp_path: Path) -> None:
+    """WR-04 (Phase 30 review): the network-free Phase 23 profile gate runs before the live
+    resolver, so an unapproved profile refuses with no GET issued and nothing retained -- in
+    Phase 31 that condition must never consume the one-run authorization."""
+    profile = _approved_profile()
+    profile["profile_id"] = f"{profile['profile_id']}-not-the-approved-one"
+    fetch = double.RecordedFetch()
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, profile=profile, fetch=fetch)
+    )
+
+    assert result["exit_code"] == acquisition.EXIT_PROFILE_REFUSED
+    assert result["stage_refusal"] is not None
+    assert fetch.urls == []
+    assert result["retained_artifact_ids"] == ()
+    assert result["written"] is True
+    package = result["package"]
+    assert demo1b_contracts.live_assessment_package_problems(package) == []
+    assert package["control_results"] == []
+    assert result["stage_refusal"] in {
+        entry["limitation_code"] for entry in package["known_limitations"]
+    }
+    assert not (tmp_path / "run" / writer.RETAINED_RESPONSES_DIRNAME).exists()
+
+
 # ---------------------------------------------------------------------------------------------
 # 5. An unavailable target read is a governed stop
 # ---------------------------------------------------------------------------------------------

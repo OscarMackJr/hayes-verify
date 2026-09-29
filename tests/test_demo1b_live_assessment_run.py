@@ -845,6 +845,42 @@ def test_a_package_assembly_failure_is_a_governed_stop(
 
 
 # ---------------------------------------------------------------------------------------------
+# 6h. R2-WR-02 (Phase 30 review, round 2; kills mutant F6): the write-stage catch-all exits
+# non-zero, and an earlier stage's own code still governs
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_write_stage_failure_exits_non_zero_and_an_earlier_stage_code_governs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _raising_write(package: dict, *, root: Path) -> dict:
+        raise RuntimeError("planted write failure")
+
+    monkeypatch.setattr(writer, "write_live_package", _raising_write)
+
+    run_root = tmp_path / "run_clean"
+    result = acquisition.run_live_assessment(**_base_kwargs(tmp_path, run_root=run_root))
+    assert result["exit_code"] == acquisition.EXIT_RUN_FAILED
+    assert result["exit_code"] != acquisition.EXIT_OK
+    assert result["stage_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE
+    assert result["written"] is False
+    assert result["package_sha256"] is None
+    assert not (run_root / "package.json").exists()
+
+    fetch = double.RecordedFetch(
+        overrides={transport.repository_url(): transport.RawReply(429, (), b"", None)}
+    )
+    run_root = tmp_path / "run_refused"
+    result = acquisition.run_live_assessment(
+        **_base_kwargs(tmp_path, fetch=fetch, run_root=run_root)
+    )
+    assert result["exit_code"] == acquisition.EXIT_TARGET_UNAVAILABLE
+    assert result["stage_refusal"] == acquisition.TARGET_RESOLUTION_UNAVAILABLE
+    assert result["written"] is False
+    assert not (run_root / "package.json").exists()
+
+
+# ---------------------------------------------------------------------------------------------
 # 7. An invalid live contract writes nothing
 # ---------------------------------------------------------------------------------------------
 

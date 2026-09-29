@@ -557,6 +557,112 @@ def test_the_opener_never_uses_an_ambient_proxy() -> None:
         assert not _proxy_handler_is_explicitly_empty(planted), planted
 
 
+_PLANTED_PROXY_URL: Final[str] = "http://proxy.invalid:3128"
+
+
+def _opener_rebinding_problems(source: str) -> list[str]:
+    """P30R3-WR-05: every way the module's source could re-open WR-07 after its one explicit
+    `_OPENER = build_opener(ProxyHandler({}), ...)` -- a second binding of `_OPENER`, a
+    `global _OPENER` rebinding from a function, or any `add_handler(...)` call."""
+    problems: list[str] = []
+    bindings = 0
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign | ast.AnnAssign | ast.AugAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            bindings += sum(
+                1 for target in targets if isinstance(target, ast.Name) and target.id == "_OPENER"
+            )
+        elif isinstance(node, ast.Global) and "_OPENER" in node.names:
+            problems.append(f"global _OPENER at line {node.lineno}")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "add_handler"
+        ):
+            problems.append(f"add_handler call at line {node.lineno}")
+    if bindings != 1:
+        problems.append(f"_OPENER is bound {bindings} times, not once")
+    return problems
+
+
+def _is_opener_statement(statement: ast.stmt) -> bool:
+    """A module-level statement that binds `_OPENER` or calls a method on it."""
+    if isinstance(statement, ast.Assign | ast.AnnAssign):
+        targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+        return any(isinstance(target, ast.Name) and target.id == "_OPENER" for target in targets)
+    if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+        receiver = statement.value.func
+        while isinstance(receiver, ast.Attribute):
+            receiver = receiver.value
+        return isinstance(receiver, ast.Name) and receiver.id == "_OPENER"
+    return False
+
+
+def _opener_built_under_a_proxy(source: str, monkeypatch: pytest.MonkeyPatch) -> object:
+    """The `_OPENER` that `source`'s own module-level `_OPENER` statements build, in order, when a
+    proxy IS configured (P30R3-WR-05). The statements run in a copy of the loaded module's own
+    namespace, so this file imports no `urllib` name (D30-07) and `transport._OPENER` itself is
+    never touched."""
+    monkeypatch.setenv("https_proxy", _PLANTED_PROXY_URL)
+    monkeypatch.setenv("HTTPS_PROXY", _PLANTED_PROXY_URL)
+    statements = [
+        statement for statement in ast.parse(source).body if _is_opener_statement(statement)
+    ]
+    assert statements, "no module-level _OPENER statement found"
+    namespace = dict(vars(transport))
+    namespace["__annotations__"] = {}
+    exec(  # noqa: S102 -- the module's own `_OPENER` statements, re-run under a planted proxy
+        compile(ast.Module(body=statements, type_ignores=[]), str(MODULE_PATH), "exec"),
+        namespace,
+    )
+    return namespace["_OPENER"]
+
+
+def _carries_a_proxy_handler(opener: object) -> bool:
+    handlers = getattr(opener, "handlers", ())
+    return any(
+        type(handler).__name__ == "ProxyHandler" or hasattr(handler, "https_proxy_open")
+        for handler in handlers
+    )
+
+
+def test_the_opener_is_bound_once_and_never_extended() -> None:
+    """P30R3-WR-05 (Phase 30 review, round 3; mutants W7b and W7c): WR-07's AST check stops at
+    the first `_OPENER` binding, so a second binding or an `add_handler(ProxyHandler())` passed
+    it. The module binds `_OPENER` exactly once and calls no `add_handler`. Planted controls:
+    both surviving mutant shapes, and a `global _OPENER` rebinding, are each reported."""
+    source = MODULE_PATH.read_text(encoding="utf-8")
+    assert _opener_rebinding_problems(source) == []
+
+    planted_suffixes = (
+        "_OPENER = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "_OPENER.add_handler(urllib.request.ProxyHandler())\n",
+        "def _rebuild():\n    global _OPENER\n    _OPENER = None\n",
+    )
+    for planted in planted_suffixes:
+        assert _opener_rebinding_problems(source + planted) != [], planted
+
+
+def test_the_opener_carries_no_proxy_handler_even_with_a_proxy_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P30R3-WR-05: WR-07's runtime half inspected the opener built at import, which on a host
+    with no proxy configured is identical whether or not a default `ProxyHandler` was installed.
+    Here a proxy is always configured (`https_proxy`/`HTTPS_PROXY` set by `monkeypatch`) and the
+    module's own `_OPENER` statements are re-run under it, so the check fires on every host.
+    Positive controls: the two surviving mutant shapes (W7b, W7c), re-run the same way, do carry
+    a proxy handler."""
+    source = MODULE_PATH.read_text(encoding="utf-8")
+    assert not _carries_a_proxy_handler(_opener_built_under_a_proxy(source, monkeypatch))
+
+    for planted in (
+        "_OPENER = urllib.request.build_opener(_NoRedirectHandler)\n",
+        "_OPENER.add_handler(urllib.request.ProxyHandler())\n",
+    ):
+        opener = _opener_built_under_a_proxy(source + planted, monkeypatch)
+        assert _carries_a_proxy_handler(opener), planted
+
+
 def test_redirects_are_never_followed() -> None:
     handler = transport._NoRedirectHandler()
     result = handler.redirect_request(None, None, 301, "", {}, "https://example.invalid/")

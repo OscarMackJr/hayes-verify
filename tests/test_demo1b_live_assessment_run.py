@@ -631,6 +631,92 @@ def test_an_acquisition_retention_failure_is_a_governed_stop_with_its_own_exit_c
     assert "RESP-0006" not in result["retained_artifact_ids"]
 
 
+def _first_record_rewritten(envelope: dict, **changes: str) -> dict:
+    records = [dict(record) for record in envelope["records"]]
+    records[0].update(changes)
+    return {**envelope, "records": tuple(records)}
+
+
+def test_every_provider_reachable_chain_refusal_is_a_governed_stop_with_its_own_exit_code(
+    tmp_path: Path, _clean_run: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P30R3-WR-06 (Phase 30 review, round 3; mutant C4): CR-01's exit-13 rule reads the
+    chain's `state`, not a list of provider codes. Every chain code a provider's own envelope can
+    reach -- beyond the two provider-unavailable codes the tests above pin -- is driven here by
+    rewriting a real provider's envelope after its real GETs, and each is the governed exit-13
+    stop naming that code, never exit 0 over an empty record set."""
+    repository_source = acquisition.demo1b_live_repository_evidence_provider
+    platform_source = acquisition.demo1b_live_platform_evidence_provider
+    seams = {
+        "repository": repository_source.LiveRepositoryEvidenceSource,
+        "platform": platform_source.LivePlatformEvidenceSource,
+    }
+    cases: tuple[tuple[str, dict], ...] = (
+        (
+            "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+            {"repository": lambda envelope: {**envelope, "commit_sha": "f" * 40}},
+        ),
+        (
+            "EVIDENCE_NOTHING_ACQUIRED",
+            {
+                "repository": lambda envelope: {**envelope, "records": ()},
+                "platform": lambda envelope: {**envelope, "records": ()},
+            },
+        ),
+        (
+            "EVIDENCE_RECORD_NOT_LIVE_MARKED",
+            {
+                "platform": lambda envelope: _first_record_rewritten(
+                    envelope, source="fixture:planted/not-live"
+                )
+            },
+        ),
+        (
+            "EVIDENCE_RECORD_MALFORMED",
+            {"platform": lambda envelope: _first_record_rewritten(envelope, content_sha256="ab")},
+        ),
+        (
+            "EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE",
+            {
+                "platform": lambda envelope: _first_record_rewritten(
+                    envelope, evidence_source_class="UNDECLARED_CLASS"
+                )
+            },
+        ),
+        (
+            "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+            {
+                "platform": lambda envelope: _first_record_rewritten(
+                    envelope, evidence_record_id="EV-0001"
+                )
+            },
+        ),
+    )
+    assert {code for code, _rewrites in cases} <= set(acquisition.ACQUISITION_REFUSAL_CODES)
+    for index, (code, rewrites) in enumerate(cases):
+        with monkeypatch.context() as patch:
+            for name, rewrite in rewrites.items():
+                real_call = seams[name].__call__
+
+                def _rewritten_call(
+                    self: object,
+                    _real: object = real_call,
+                    _rewrite: object = rewrite,
+                ) -> dict:
+                    envelope = _real(self)
+                    assert envelope.get("read_error") is None, envelope
+                    return _rewrite(envelope)
+
+                patch.setattr(seams[name], "__call__", _rewritten_call)
+            result = acquisition.run_live_assessment(
+                **_base_kwargs(tmp_path, run_root=tmp_path / f"run_{index}")
+            )
+        _assert_a_governed_acquisition_stop(
+            result, _clean_run, reason=code, read_error=f"failing checks: {code}"
+        )
+        assert result["retained_artifact_ids"] == _clean_run["retained_artifact_ids"], code
+
+
 # ---------------------------------------------------------------------------------------------
 # 6f. WR-01: an exception no named handler classifies is a governed stop, never a crash
 # ---------------------------------------------------------------------------------------------

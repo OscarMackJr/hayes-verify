@@ -174,6 +174,16 @@ def _repository_is_registered(state: _ResolutionState) -> bool:
         raise LiveTargetResolutionPreconditionError(
             f"registry entry for {key!r} is not a LiveTargetRegistration"
         )
+    # WR-05 (Phase 30 review): the entry must describe the repository it is stored under -- a
+    # key mapped to another repository's registration is a malformed registry, not a match.
+    if (
+        registration.repository_host,
+        registration.repository_owner,
+        registration.repository_name,
+    ) != key:
+        raise LiveTargetResolutionPreconditionError(
+            f"registry entry for {key!r} names another repository"
+        )
     repository_id = registration.repository_id
     if (
         not isinstance(repository_id, int)

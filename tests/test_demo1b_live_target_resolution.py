@@ -13,6 +13,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import collections
 import json
 from pathlib import Path
 from typing import Final
@@ -432,6 +433,28 @@ def test_a_malformed_contract_or_registry_is_a_precondition_error_not_a_refusal(
             m.live_target_resolution(
                 contract, registry=bad_registry, fetch=demo1b_recorded_github.RecordedFetch()
             )
+
+
+def test_a_registry_entry_that_is_not_its_own_keys_registration_is_a_precondition_error() -> None:
+    """WR-05 (Phase 30 review): the registration's type is pinned (a bare tuple or a look-alike
+    record is refused, not read for its `repository_id`), and its own host/owner/name must equal
+    the key it is stored under -- a RiskMVP key mapped to another repository's registration is a
+    malformed registry. Each is refused before any fetch."""
+    look_alike = collections.namedtuple(
+        "LookAlike", ["repository_host", "repository_owner", "repository_name", "repository_id"]
+    )
+    registry_id = demo1b_recorded_github.REPOSITORY_ID
+    for bad_entry in (
+        ("github.com", "oscarmackjr-twg", "RiskMVP", registry_id),
+        look_alike("github.com", "oscarmackjr-twg", "RiskMVP", registry_id),
+        m.LiveTargetRegistration("github.com", "someone-else", "RiskMVP", registry_id),
+        m.LiveTargetRegistration("github.com", "oscarmackjr-twg", "OtherRepo", registry_id),
+        m.LiveTargetRegistration("gitlab.com", "oscarmackjr-twg", "RiskMVP", registry_id),
+    ):
+        fetch = demo1b_recorded_github.RecordedFetch()
+        with pytest.raises(m.LiveTargetResolutionPreconditionError):
+            m.live_target_resolution(_contract(), registry={_REGISTRY_KEY: bad_entry}, fetch=fetch)
+        assert fetch.urls == [], bad_entry
 
 
 # -------------------------------------------------------------------------------------------

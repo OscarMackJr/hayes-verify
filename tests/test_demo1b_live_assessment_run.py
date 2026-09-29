@@ -19,6 +19,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import copy
 import hashlib
 import inspect
 import json
@@ -580,7 +581,10 @@ def test_the_run_assigns_no_outcome_of_its_own(tmp_path: Path, monkeypatch) -> N
 
     def _spy(**kwargs: object) -> dict:
         outcome = real_evaluate(**kwargs)
-        captured["result"] = outcome
+        # CR-02 (Phase 30 review): a snapshot, never the evaluator's own objects -- the package's
+        # `control_results` are those same dicts, so an alias would move with any in-place
+        # rewrite the run made and the comparison below could never go red.
+        captured["result"] = copy.deepcopy(outcome)
         return outcome
 
     monkeypatch.setattr(evaluators, "evaluate_every_control", _spy)
@@ -601,6 +605,72 @@ def test_the_run_assigns_no_outcome_of_its_own(tmp_path: Path, monkeypatch) -> N
     )
     for condition in all_conditions:
         assert condition in spy_result["unresolved_conditions"]
+    assert _outcome_divergences(result, spy_result) == []
+
+
+def _outcome_divergences(result: dict, snapshot: dict) -> list[str]:
+    """Every way `result`'s package departs from the evaluator's own `snapshot`: its
+    `control_results`, its `per_state_counts` against a tally re-derived from the snapshot, and
+    any condition the snapshot never produced. `[]` means the run passed the answer through."""
+    package = result["package"]
+    divergences: list[str] = []
+    if package["control_results"] != list(snapshot["control_results"]):
+        divergences.append("control_results")
+    tally = {outcome: 0 for outcome in contracts.CONTROL_OUTCOMES}
+    for control_result in snapshot["control_results"]:
+        tally[control_result["outcome"]] += 1
+    if package["per_state_counts"] != tally:
+        divergences.append("per_state_counts")
+    for condition in package["unresolved_conditions"] + package["human_review_conditions"]:
+        if condition not in snapshot["unresolved_conditions"]:
+            divergences.append("conditions")
+            break
+    return divergences
+
+
+def test_the_earning_test_goes_red_on_an_in_place_outcome_rewrite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-02's positive control: a run that rewrites results in place after evaluation (planted
+    through `_split_conditions`, which the run calls on the evaluator's own dicts) is caught by
+    the snapshot comparison `test_the_run_assigns_no_outcome_of_its_own` uses -- for an outcome
+    rewrite (review mutant E2) and for an appended condition code (review mutant E1) -- while an
+    aliasing spy, the pre-fix shape, sees nothing."""
+    real_evaluate = evaluators.evaluate_every_control
+    real_split = acquisition._split_conditions
+
+    def _rewrite_outcome(control_results: tuple[dict, ...]) -> None:
+        first = control_results[0]
+        first["outcome"] = "UNSUPPORTED" if first["outcome"] != "UNSUPPORTED" else "AUTHORITY_GAP"
+
+    def _append_condition_code(control_results: tuple[dict, ...]) -> None:
+        control_results[0]["rationale"]["condition_codes"].append("INJECTED_BY_RUN")
+
+    captured: dict[str, dict] = {}
+
+    def _spy(**kwargs: object) -> dict:
+        outcome = real_evaluate(**kwargs)
+        captured["snapshot"] = copy.deepcopy(outcome)
+        captured["alias"] = outcome
+        return outcome
+
+    for index, rewrite in enumerate((_rewrite_outcome, _append_condition_code)):
+        captured.clear()
+
+        def _rewriting_split(
+            control_results: tuple[dict, ...], raw_conditions: object, rewrite=rewrite
+        ) -> tuple[tuple[dict, ...], tuple[dict, ...]]:
+            rewrite(control_results)
+            return real_split(control_results, raw_conditions)
+
+        monkeypatch.setattr(evaluators, "evaluate_every_control", _spy)
+        monkeypatch.setattr(acquisition, "_split_conditions", _rewriting_split)
+        result = acquisition.run_live_assessment(
+            **_base_kwargs(tmp_path, run_root=tmp_path / f"run_{index}")
+        )
+
+        assert "control_results" in _outcome_divergences(result, captured["snapshot"])
+        assert _outcome_divergences(result, captured["alias"]) == []
 
 
 # ---------------------------------------------------------------------------------------------

@@ -258,6 +258,27 @@ def test_the_target_repository_substituted_refusal_is_load_bearing() -> None:
 # -------------------------------------------------------------------------------------------
 
 
+def test_a_bool_repository_id_is_substituted_even_when_the_registered_id_is_one() -> None:
+    """CR-05 (Phase 30 review): `True == 1` in Python, so against a legal registration id of `1`
+    only the explicit `bool` exclusion refuses an API body carrying `"id": true`."""
+    registry_one = {
+        _REGISTRY_KEY: m.LiveTargetRegistration("github.com", "oscarmackjr-twg", "RiskMVP", 1)
+    }
+    positive = demo1b_recorded_github.RecordedFetch(
+        overrides={transport.repository_url(): _repository_reply(repo_id=1)}
+    )
+    result = m.live_target_resolution(_contract(), registry=registry_one, fetch=positive)
+    assert result["refusal"] is None
+    assert result["observed_repository_id"] == 1
+
+    fetch = demo1b_recorded_github.RecordedFetch(
+        overrides={transport.repository_url(): _repository_reply(repo_id=True)}
+    )
+    result = m.live_target_resolution(_contract(), registry=registry_one, fetch=fetch)
+    assert result["refusal"] == m.TARGET_REPOSITORY_SUBSTITUTED
+    assert fetch.urls == [transport.repository_url()]
+
+
 def test_the_target_object_missing_refusal_is_load_bearing() -> None:
     _object_missing_scenarios()
 

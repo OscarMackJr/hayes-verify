@@ -1744,3 +1744,38 @@ def test_the_record_line_says_written_when_this_run_wrote_it(
     lines = capsys.readouterr().out.splitlines()
     assert lines[-1] == f"consumption_record: {_displayed(paths.record_path)} (written)", lines
     assert _record_of(paths)["started_point"] == point
+
+
+# Step 1 is checked before every other entry check. With P31-WR-01 and P31-CR-02 the consumption
+# functions' own re-checks also refuse a closed or consumed start before any request, so only a
+# start that would fail a later entry check too tells step 1 apart from those backstops.
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize(
+    ("planted", "code", "expected_exit"),
+    [
+        ("marker", "AUTHORIZATION_EXPIRED", 20),
+        ("record", "CONSUMPTION_RECORD_ALREADY_EXISTS", 21),
+    ],
+    ids=["expired", "consumed"],
+)
+def test_the_authorization_checks_come_before_every_other_entry_check(
+    planted: str,
+    code: str,
+    expected_exit: int,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    (paths.marker_path if planted == "marker" else paths.record_path).write_bytes(b"planted\n")
+    monkeypatch.delenv(transport.CREDENTIAL_ENV_VAR_NAME, raising=False)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == expected_exit
+    assert exit_code != demo1b_run.EXIT_CREDENTIAL_ABSENT
+    _assert_refused_before_anything(paths, capsys.readouterr().out, code)

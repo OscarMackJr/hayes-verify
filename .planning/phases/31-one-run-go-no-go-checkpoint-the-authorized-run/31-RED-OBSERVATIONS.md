@@ -839,3 +839,17 @@ to `test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record`, s
 rename: `12/90 tests collected (78 deselected)`). The body is unchanged; the RED entries above used
 `-k consumes_only_the_redirected_record`, which selects it under either name
 (`2 passed, 88 deselected in 20.28s` after the rename).
+
+### Step 1's order (mutant M16, re-exposed by P31-WR-01)
+
+The mutation re-run after the fixes (45 mutants: the reviewer's 40, 11 of them re-anchored to the
+moved text with the same mutation, plus M41-M45 over the new checks) found one survivor: M16
+(`main`'s step 1 removed), `132 passed`. Before this round M16 was killed; P31-WR-01 and P31-CR-02
+made the consumption functions' own re-checks classify a closed or consumed start as 20/21 before
+any request, so step 1 became distinguishable only by order. The new test plants the marker or the
+record and also removes the credential; step 1 must answer before step 4.
+
+1. **Step 1** (`main`). Disarm: M16's own swap (the whole step-1 `try` block removed). Tests
+   `-k authorization_checks_come_before` (expired/consumed x both started points):
+   `E       assert 23 == 20` (x2), `E       assert 23 == 21` (x2) / `4 failed, 90 deselected in
+   0.41s`. Restored; compare equal.

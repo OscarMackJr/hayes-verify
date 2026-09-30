@@ -1194,6 +1194,107 @@ def test_every_https_handler_on_the_built_opener_verifies_certificates(
         assert _tls_problems(planted) != []
 
 
+# T-30-09: every attribute chain rooted at the `urllib` name in the transport source, with its
+# count, measured from the module's AST at this commit. A new chain (`urllib.request.urlopen`), a
+# second `build_opener`, or a bare `urllib` alias changes this mapping.
+_PINNED_URLLIB_REFERENCES: Final[dict[str, int]] = {
+    "urllib.error.HTTPError": 2,
+    "urllib.error.URLError": 1,
+    "urllib.parse.urlsplit": 2,
+    "urllib.request.HTTPRedirectHandler": 1,
+    "urllib.request.ProxyHandler": 1,
+    "urllib.request.Request": 2,
+    "urllib.request.build_opener": 1,
+}
+
+# Callee names that open, send or fetch over a connection in `urllib`/`http.client`/`socket`.
+_NETWORK_CALL_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "open",
+        "urlopen",
+        "urlretrieve",
+        "request",
+        "getresponse",
+        "connect",
+        "create_connection",
+        "putrequest",
+        "endheaders",
+        "send",
+        "sendall",
+    }
+)
+
+_SECOND_CALL_SITE_PLANTS: Final[tuple[str, ...]] = (
+    "\n\ndef _second_site(url):\n    return urllib.request.urlopen(url).read()\n",
+    "\n\ndef _second_site(url):\n    return urllib.request.build_opener().open(url).read()\n",
+)
+
+
+def _urllib_references(tree: ast.AST) -> dict[str, int]:
+    """Each maximal attribute chain whose root is the bare name `urllib`, with its count. A bare
+    `urllib` that is not the root of a chain is counted as `"urllib"` itself."""
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found: dict[str, int] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "urllib":
+            top: ast.AST = node
+            while isinstance(parents.get(top), ast.Attribute) and parents[top].value is top:
+                top = parents[top]
+            chain = _dotted_name(top)
+            found[chain] = found.get(chain, 0) + 1
+    return found
+
+
+def _network_capable_calls(tree: ast.AST) -> list[str]:
+    """Every call whose callee's own name (attribute or bare) is in `_NETWORK_CALL_NAMES`, as its
+    source text, in walk order."""
+    calls: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        callee = node.func
+        name = None
+        if isinstance(callee, ast.Attribute):
+            name = callee.attr
+        elif isinstance(callee, ast.Name):
+            name = callee.id
+        if name in _NETWORK_CALL_NAMES:
+            calls.append(ast.unparse(callee))
+    return calls
+
+
+def _second_call_site_problems(source: str) -> list[str]:
+    tree = ast.parse(source)
+    problems: list[str] = []
+    references = _urllib_references(tree)
+    if references != _PINNED_URLLIB_REFERENCES:
+        problems.append(f"urllib references {references} differ from the pinned set")
+    if _network_capable_calls(tree) != ["_OPENER.open"]:
+        problems.append(f"network-capable calls {_network_capable_calls(tree)}")
+    if _network_capable_calls(_function_def(tree, "_urllib_open")) != ["_OPENER.open"]:
+        problems.append("_OPENER.open is not the one call in _urllib_open")
+    return problems
+
+
+def test_the_transport_has_no_second_network_call_site() -> None:
+    """T-30-09 (Phase 30 security audit): the single-call-site test counts `_OPENER.open` calls and
+    `Request` constructions only, so an appended `urllib.request.urlopen(url)` or
+    `urllib.request.build_opener().open(url)` passed it, skipping `_require_admitted`, the
+    no-proxy opener and the no-redirect handler. Here the `urllib` attribute chains the transport
+    references are pinned exactly, with their counts, and the only network-capable call in the
+    whole module is the one `_OPENER.open` inside `_urllib_open`. Both the tracked source and the
+    source at `_BEHAVIOURAL_SOURCE_PATH` are checked. Positive controls: the audit's two plants,
+    appended to the tracked source, are each reported."""
+    paths = {MODULE_PATH, _BEHAVIOURAL_SOURCE_PATH}
+    for path in sorted(paths):
+        assert _second_call_site_problems(path.read_text(encoding="utf-8")) == [], path.name
+
+    tracked_source = MODULE_PATH.read_text(encoding="utf-8")
+    for planted in _SECOND_CALL_SITE_PLANTS:
+        assert _second_call_site_problems(tracked_source + planted) != [], planted
+    assert _urllib_references(ast.parse("x = urllib\n")) == {"urllib": 1}
+
+
 _FAILURE_OVERRIDES: Final[tuple[transport.RawReply, ...]] = (
     transport.RawReply(status=401, headers=(), body=b"{}", error=None),
     transport.RawReply(

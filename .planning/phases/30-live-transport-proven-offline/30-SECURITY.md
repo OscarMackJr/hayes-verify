@@ -1,0 +1,311 @@
+---
+phase: 30
+slug: 30-live-transport-proven-offline
+status: draft
+threats_open: 3
+asvs_level: default
+created: 2026-09-29
+---
+
+# Phase 30 — Security
+
+> Per-phase security contract: threat register, accepted risks, and audit trail.
+>
+> Verified against the LAST `<threat_model>` block in each of 30-01-PLAN.md..30-08-PLAN.md at HEAD
+> `8b135bcf20`, the code-review cycle (30-REVIEW.md..30-REVIEW-5.md, 30-REVIEW-FIX.md..30-REVIEW-FIX-6.md),
+> deferred-items.md (DI-30-R2-01, DI-30-SUITE-01, DI-30-R4-01) and 30-VERIFICATION.md (status `passed`).
+> Implementation files were read only. Nothing under `src/`, `schemas/`, `tests/` or the phase's other
+> planning docs was modified by this audit; porcelain was `265` before and after every step. No network,
+> no live run, no real token: the DEMO-1B single-use authorization is unconsumed.
+
+---
+
+## Parse confirmation
+
+Each plan carries exactly one literal `<threat_model>` tag; the block was parsed from the last occurrence
+(`rfind`) to its closing tag, and rows were counted by the `| T-30-` row prefix.
+
+| Plan | Rows | IDs | mitigate | accept |
+|------|------|-----|----------|--------|
+| 30-01 | 16 | T-30-01..T-30-16 | 13 | 3 (T-30-14, -15, -16) |
+| 30-02 | 9 | T-30-17..T-30-25 | 8 | 1 (T-30-24) |
+| 30-03 | 9 | T-30-26..T-30-34 | 8 | 1 (T-30-33) |
+| 30-04 | 11 | T-30-35..T-30-45 | 10 | 1 (T-30-44) |
+| 30-05 | 9 | T-30-46..T-30-54 | 8 | 1 (T-30-53) |
+| 30-06 | 8 | T-30-55..T-30-62 | 8 | 0 |
+| 30-07 | 12 | T-30-63..T-30-74 | 11 | 1 (T-30-73) |
+| 30-08 | 6 | T-30-75..T-30-80 | 5 | 1 (T-30-80) |
+| **Total** | **80** | T-30-01..T-30-80, contiguous | **71** | **9** |
+
+No `transfer` rows. Every `test_file::function` a row names (110 references, 92 distinct pairs) was resolved by
+`ast` against the file at HEAD, outside the threat block: **all exist**. Evidence was never taken from the
+threat block itself.
+
+---
+
+## Method
+
+- **Existence.** Every named test located by `ast` (file and line below).
+- **Enforcement.** Every named test was read, not just grepped, and checked against the row's claim.
+- **Runs.** One pytest process at a time (venv-process count `0` before each), `-p tests.aa4_suite_netblock`,
+  no `--basetemp`, output redirected to the scratchpad:
+  `tests/test_demo1b_github_transport.py tests/test_demo1b_live_repository_evidence_provider.py
+  tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1b_live_target_resolution.py
+  tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py
+  tests/test_demo1b_evidence_acquisition.py tests/test_demo1b_live_assessment_run.py
+  tests/test_demo1b_phase30_governance.py tests/test_demo1a_profile_boundaries.py
+  tests/test_demo1a_certification.py tests/test_aa4_suite_offline.py tests/test_demo1a_phase_governance.py
+  tests/test_demo1a_adoption_manifest.py` → **`274 passed in 221.59s`, EXIT=0**, at HEAD.
+- **Full suite (orchestrator-measured, quoted, not re-run):** at `675f0fb21c`, the post-fix tree,
+  `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests` →
+  `6 failed, 4683 passed, 1 skipped in 5158.92s`. The six are exactly DI-26-01/02 and DI-28-SUITE-01's
+  four; none is a `tests/test_demo0_*.py`, `tests/test_demo1b_*.py`, certification or aa4 test.
+  Independently confirmed: `git diff --stat 675f0fb21c HEAD -- src tests schemas` is empty (the two later
+  commits touched only `.planning/`), so that run covers the code at HEAD.
+- **Frozen bytes (P30-H9), re-run at HEAD:** `git diff --quiet 40f3ae0819 -- 'schemas/demo1a_*'
+  'src/hayes_verify/demo1a_*' tests/fixtures/demo1a docs/demo1a` → `EXIT=0`; `git diff --name-only
+  40f3ae0819 -- 'tests/test_demo1a_*'` → exactly `tests/test_demo1a_profile_boundaries.py`; `git diff --quiet
+  9674daa5e1 -- schemas/demo1b_live_target_contract.schema.json schemas/demo1b_live_assessment_package.schema.json
+  tests/fixtures/demo1b/contracts` → `EXIT=0`; the fourth command (Phase 29 demo1b files plus
+  `tests/test_aa4_suite_offline.py tests/aa4_suite_netblock.py`) → `EXIT=0`. Untracked paths in those
+  pathspecs: `0`. All four match their pre-registered outputs.
+- **Commit hygiene (P30-H8), re-measured, not relied on:** commits are immutable, so the check was re-run
+  rather than quoted. Over all 75 commits in `40f3ae0819..HEAD`, the union of `git show --name-only`
+  contains no path outside `.planning/`, `src/hayes_verify/demo1b_*`, `tests/test_demo1b_*`,
+  `tests/demo1b_recorded_github.py`, `tests/fixtures/demo1b/` and `tests/test_demo1a_profile_boundaries.py`.
+  Each plan commit (`4b01ca0e25`, `9ef0ca96a2`, `d7281ce880`, `b13efb62a7`, `f24b6bcb9d`, `0b79c05b39`,
+  `8fa6efee4f`) and each of the 30 `fix(30)`/`test(30)` commits names only its task's paths. `git status --porcelain | wc -l`
+  → `265`.
+- **Mutation probes (scratch only).** For three rows the named check was suspected not to enforce the
+  claim. Planted copies of the transport source were run against the whole transport test file through a
+  scratch plugin that redirects `MODULE_PATH`/`_BEHAVIOURAL_SOURCE_PATH` and applies the same plant to the
+  in-memory module (the FIX-6 technique). Control (no plant): `27 passed`. Results are under T-30-03,
+  T-30-07 and T-30-09. Scripts and logs: `<scratchpad>/secure/` (`sec_plant.py`, `probe_t30_03.py`,
+  `probe_t30_07.py`, `probe_t30_09.py`, `plant_*.txt`). `hayes_verify` resolved to this repository's
+  `src/` (T-1-28 checked).
+
+File abbreviations used below: **GT** `tests/test_demo1b_github_transport.py`, **GV**
+`tests/test_demo1b_phase30_governance.py`, **TR** `tests/test_demo1b_live_target_resolution.py`, **RP**
+`tests/test_demo1b_live_repository_evidence_provider.py`, **PP**
+`tests/test_demo1b_live_platform_evidence_provider.py`, **WR** `tests/test_demo1b_retained_response_writer.py`,
+**RY** `tests/test_demo1b_retained_response_replay_provider.py`, **EA** `tests/test_demo1b_evidence_acquisition.py`,
+**LR** `tests/test_demo1b_live_assessment_run.py`, **PB** `tests/test_demo1a_profile_boundaries.py`.
+
+---
+
+## Trust Boundaries
+
+| Boundary | Description | Data Crossing |
+|----------|-------------|---------------|
+| Hayes process -> api.github.com | The only network-capable boundary in Phase 30; never crossed in a test | GET requests to four ruled URL patterns |
+| developer's shell credential -> transport | The token enters only through a zero-argument provider at one call site | Bearer token (secret) |
+| GitHub response -> Hayes | Untrusted status, headers and body; classified, never trusted | Repository metadata, commit, tree, blob bodies |
+| system interpreter -> this repository | A sibling worktree shadows `hayes_verify` on bare `python` (T-1-28) | Module resolution |
+| demo1b source and test files -> network-capable stdlib | Only the transport may cross it (D30-07) | Imports |
+| demo1b module -> demo1a / other demo1b modules | Reach is by exact module and attribute only | Function and constant reads |
+| run directory -> retained artifacts / package | Writes confined under the run root, exclusive-create | Raw response bodies, provenance, package |
+| retained artifacts -> replay | Replay trusts only a bound, contiguous, digest-verified set | Retained bodies and provenance |
+
+---
+
+## Threat Register
+
+| Threat ID | Category | Component | Disposition | Mitigation (verified evidence) | Status |
+|-----------|----------|-----------|-------------|------------|--------|
+| T-30-01 | Elevation of Privilege | A non-GET request reaches an endpoint (TRANSPORT-03) | mitigate | GT:51 `test_the_http_verb_allowlist_is_pinned_to_exactly_get`: pins `ALLOWED_HTTP_METHODS == {"GET"}`, drives POST/PUT/PATCH/DELETE/HEAD through `github_get`, asserts `TRANSPORT_METHOD_REFUSED` and `opener.requests == []`. Green. Holds for the sanctioned call site; a second call site bypassing `github_get` is T-30-09's (open) concern | closed |
+| T-30-02 | Elevation of Privilege | A request reaches another host, scheme, repository or a ref/branch path | mitigate | GT:68, :89, :109, :151, all green. Scheme (http/ftp, token provider never called), five host spoofs (subdomain suffix, port, userinfo, upper case), 13 path refusals (other owner/repo, `/branches`, `/git/refs`, ref commit, short/upper SHA, `..`, fragment, trailing newline), refusal-code tuple derived from `_REQUEST_CHECKS`; URL builders keyword-only, no default, no `ref`/`branch` parameter anywhere | closed |
+| T-30-03 | Elevation of Privilege | A redirect silently moves a request off the ruled paths | mitigate | GT:955 `test_redirects_are_never_followed` exists and is green, but it only calls `_NoRedirectHandler.redirect_request` directly and checks that handler is installed. It never asserts the stdlib `HTTPRedirectHandler` is absent (review IN-02, left Info). **Demonstrated gap:** with `_OPENER` built as `build_opener(ProxyHandler({}), _NoRedirectHandler, urllib.request.HTTPRedirectHandler)`, an offline probe shows a 301 to `https://evil.example.invalid/steal` is followed with the `Authorization: Bearer …` header forwarded and `_require_admitted` bypassed, and all 27 GT tests still pass (`plant_redirect.txt`: `27 passed`). The FIX-6 backstop builds its reference from that same assignment, so it cannot see this. The shipped opener is correct (probe: only `_NoRedirectHandler`, the 301 raises `HTTPError`) | **open** |
+| T-30-04 | Information Disclosure | The token reaches a response, error string, exception message or repr (TRANSPORT-04) | mitigate | GT:1010 (both token shapes, seven failure replies, bad-token precondition error, injected-header positive control) and GT:269 (duck `HTTPError` carrying the token in headers, `str`, `repr`; only allowlisted headers survive). Green. Strengthened by WR-01: GT:455 `test_a_response_side_exception_is_a_classified_transport_failure_never_a_raise` plants the token in a raised exception's message and asserts it is absent (`github_get` records `type(exc).__name__` only) | closed |
+| T-30-05 | Information Disclosure | The module reads the credential from the environment itself | mitigate | GT:1064 `test_the_credential_environment_variable_name_is_pinned`: pins `HAYES_DEMO1B_GITHUB_TOKEN`; AST bans any `os` import and any `environ`/`getenv`/`putenv` name or attribute in the transport. Green. GV:668 covers every demo1b source module. (WR-07 later also removed the default `ProxyHandler`, which read proxy variables, not the credential) | closed |
+| T-30-06 | Tampering | A test reaches the real network (TRANSPORT-07) | mitigate | GT:1053 `test_an_unstubbed_fetch_is_refused_by_the_netblock`: asserts `sys._hayes_verify_aa4_netblock_installed is True` before fetching, then observes `URLError: NetworkAccessBlockedError`. Green. Audit check: there is no conftest, so the netblock exists only under `-p`; the only unstubbed-opener fetch in every `tests/test_demo1b_*.py` is this test, which fails closed without the flag (all other fetch sites pass `opener=` or monkeypatch `_OPENER`) | closed |
+| T-30-07 | Tampering | TLS verification disabled | mitigate | GT:977 `test_tls_verification_is_never_disabled` exists and is green, but it bans only the names/attributes `_create_unverified_context`, `CERT_NONE`, `check_hostname`, `verify_mode`, `context`. A keyword argument `context=` is an `ast.keyword`, not a Name, so it is invisible. **Demonstrated gap:** planting `urllib.request.HTTPSHandler(context=urllib.request.ssl.SSLContext(urllib.request.ssl.PROTOCOL_TLS))` in the `_OPENER` assignment yields a live HTTPS handler with `verify_mode = CERT_NONE`, `check_hostname = False` (Python 3.12.10); the banned-name set finds nothing, the import allowlist, env/log ban, WR-07 proxy gate and single-call-site AST all pass, and all 27 GT tests pass (`plant_tls.txt`: `27 passed, 16 warnings`; the warnings are deprecation notices, not failures). No `ssl` import is needed (`urllib.request.ssl` is reachable). The shipped opener's HTTPS context is `CERT_REQUIRED` (control run) | **open** |
+| T-30-08 | Tampering | A failure is retried, or read as success (TRANSPORT-05, transport half) | mitigate | GT:212 (eight statuses 301..500, each `len(opener.requests) == 1`, status returned unchanged) and GT:238 (13 failure classes, all non-`None`, pairwise distinct; 200 → `None`). Green | closed |
+| T-30-09 | Tampering | A second urllib call site bypasses the checks | mitigate | GT:355 `test_the_urllib_call_site_is_single_and_catches_http_error_before_url_error` exists and is green, but it counts only `_OPENER.open(...)` calls and `urllib.request.Request(...)` constructions. **Demonstrated gap:** appending `def _second_site(url): return urllib.request.urlopen(url).read()` (or `urllib.request.build_opener().open(url)`) to the transport passes this test, the GV import allowlist (the transport row pins modules, not `urllib` attributes), the env/log ban, the D30-07 gate (`urllib` already sanctioned) and the TLS ban (`probe_t30_09.txt`), and all 27 GT tests pass (`plant_site.txt`). Such a site skips `_require_admitted` (verb/scheme/host/path), the no-proxy opener and the no-redirect handler. No test in `tests/` mentions `urlopen`. The shipped module has no such site | **open** |
+| T-30-10 | Tampering | The synthetic corpus drifts, or is read as live evidence | mitigate | GT:1122: sha256 pin `378770e7…dfdc9`, no CR byte, commit→tree→blob git-blob SHA-1 self-consistency. Green. `tests/fixtures/demo1b/transport/recorded_responses.json:2` carries `"$comment": "Synthetic recorded GitHub REST responses … Never a live capture"`; the corpus lives under `tests/fixtures/`, never `evidence/` | closed |
+| T-30-11 | Tampering | An unlisted module lands, or the SEC-23-01 pin is bumped without its module (D30-06) | mitigate | PB:1048 `test_the_module_scope_figures_are_the_measured_set`: at HEAD pins `len(outside) == 43`, the exact eight-name demo1b set as a subset, and `len(outside - set) == 35`. The intermediate 37/38/40/42 pins are superseded by this final pin in the same function; each bump landed in its module's own commit (H8 re-measurement above). Green | closed |
+| T-30-12 | Tampering | A demo1a or Phase 29 byte changes | mitigate | The four P30-H9 commands, re-run at HEAD, print exactly their pre-registered outputs (see Method). `tests/test_demo1a_certification.py::test_every_digest_matches_the_committed_blob_at_head` (:608) green in the 274-passed run | closed |
+| T-30-13 | Tampering | Unrelated Wave 2D paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured independently (see Method): `4b01ca0e25` names exactly the six 30-01 paths; porcelain `265` | closed |
+| T-30-14 | Spoofing | A command runs against the shadowing sibling worktree (T-1-28) | accept | See § Accepted Risks Log (AR-30-01) | closed |
+| T-30-15 | Denial of Service | An unbounded response body exhausts memory during the one live run | accept | See § Accepted Risks Log (AR-30-02) | closed |
+| T-30-16 | Information Disclosure | A configured HTTPS proxy sees the request | accept | See § Accepted Risks Log (AR-30-03). Note: WR-07 (`6e1656edb9`) changed the implementation after this row was written; `_OPENER` now carries an explicit `ProxyHandler({})`, so the rationale's "urllib honours proxy environment variables" no longer describes the code | closed |
+| T-30-17 | Elevation of Privilege | A second demo1b file gains network capability (D30-07) | mitigate | GV:538 derives the demo1b surface, asserts it non-empty, and requires the offender map to equal exactly `{demo1b_github_transport.py: {urllib}}`, both directions (unsanctioned and stale). GV:565 positive controls: 10 planted sources incl. aliased, dynamic `import_module`/`__import__`, relative, unparseable. Green | closed |
+| T-30-18 | Tampering | The gate's surface is derived vacuously or misses a file | mitigate | GV:588: `glob` and `iterdir` derivations equal, non-empty, five named members present, and a planted `demo1b_x.py` in `tmp_path` is seen by both. Green | closed |
+| T-30-19 | Elevation of Privilege | A demo1b module reaches into demo1a or a sibling privately (Phase 29 CR-02 class) | mitigate | GV:617 requires rows == landed tuple == on-disk `demo1b_*.py` (minus `demo1b_contracts.py`), and zero problems per module; GV:629 fires on all ten planted reaches (submodule import, alias, private attr, `getattr`, bare, dotted, disallowed module, unparseable, empty, stale). Green. Bound: attribute-level, not capability-level (review IN-03; see T-30-73) | closed |
+| T-30-20 | Information Disclosure | A demo1b module reads the credential from the environment, or logs/prints (TRANSPORT-04) | mitigate | GV:668: every demo1b source module free of `os`/`logging` imports, `environ`/`getenv`/`putenv`, `print`; four positive controls. Green. Runtime complement: LR:1613 captures stdout/stderr and log records across six scenarios | closed |
+| T-30-21 | Tampering | A demo1b test file runs without the netblock (Pitfall 5) | mitigate | GV:690: every `tests/test_demo1b_*.py` docstring carries the `-p tests.aa4_suite_netblock` reproduction line; two negative controls. Green. The runtime half is T-30-06's fail-closed flag assertion | closed |
+| T-30-22 | Tampering | A test file reaches capability transitively through a test helper | mitigate | GV:711: the test-surface set equals the 15-entry pin and each file's sibling `tests/` imports equal its pinned set exactly. Green | closed |
+| T-30-23 | Tampering | The aa4 gate is weakened while adding D30-07 | mitigate | P30-H9 fourth command re-run: `EXIT=0` (both aa4 files byte-identical to `40f3ae0819`). `tests/test_aa4_suite_offline.py::test_suite_wide_network_capable_imports_are_confined` (:559) green in the 274-passed run | closed |
+| T-30-24 | Tampering | The first-level gate misses a transitive reach through a `hayes_verify` import | accept | See § Accepted Risks Log (AR-30-04) | closed |
+| T-30-25 | Tampering | Unrelated Wave 2D paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured: `9ef0ca96a2` names exactly `30-RED-OBSERVATIONS.md` and GV; porcelain `265` | closed |
+| T-30-26 | Spoofing | A renamed, transferred or recreated repository is read as the contracted one (D30-10) | mitigate | TR:253 drives `full_name` rename, id `1`, `True`, `"999999999"` and a 301, each `TARGET_REPOSITORY_SUBSTITUTED` after exactly one GET. Green. Strengthened by CR-05: TR:262 `test_a_bool_repository_id_is_substituted_even_when_the_registered_id_is_one` (kills mutant R3d) | closed |
+| T-30-27 | Spoofing | Evidence read from a commit other than the pinned SHA (D30-05) | mitigate | TR:292 (commit-SHA drift and tree-SHA drift → `TARGET_REF_MOVED`, exact URL sequence) and TR:465 (every URL from every scenario is one of the three pinned URLs; no `/branches`, `/git/ref`). Green | closed |
+| T-30-28 | Tampering | A 403 or rate limit read as a missing object, or as a pass (TRANSPORT-05) | mitigate | TR:301: every unavailable reply at each of the three URLs raises `LiveTargetResolutionUnavailableError` with the exact classification, never a refusal. Green | closed |
+| T-30-29 | Tampering | The declared refusal codes drift from the enforced chain, or from demo1a's (IN-01 class) | mitigate | TR:310 (codes == chain comprehension, == demo1a's tuple, AST proves a generator over `_LIVE_TARGET_CHECKS`) and TR:351 (disabling each predicate yields exactly that code). Green | closed |
+| T-30-30 | Elevation of Privilege | The resolver reaches the transport beyond its three reads, or demo1a privately | mitigate | TR:375 (AST: attributes read ⊆ permitted, called set == `LIVE_TARGET_REACHED_TRANSPORT_READS`, non-vacuous) and GV:617 row `{read_repository, read_commit, read_tree}`. Green | closed |
+| T-30-31 | Tampering | A malformed contract or registry treated as a governed refusal | mitigate | TR:408 (missing repository, non-string SHA, `True`/`0` repository id → precondition error). Green. Strengthened by WR-05: TR:438 (tuple, look-alike namedtuple, and three mis-keyed registrations refused before any fetch) | closed |
+| T-30-32 | Tampering | The module lands without its SEC-23-01 pin (D30-06) | mitigate | PB:1048 at HEAD (43, name set incl. `demo1b_live_target_resolution.py`); `d7281ce880` carries module and pin together. Green | closed |
+| T-30-33 | Spoofing | The real repository id is unknown until Phase 31 | accept | See § Accepted Risks Log (AR-30-05) | closed |
+| T-30-34 | Tampering | Unrelated paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured: `d7281ce880` names exactly its five paths; porcelain `265` | closed |
+| T-30-35 | Spoofing | Evidence read at a branch, ref or other commit (TRANSPORT-01) | mitigate | RP:154 (exact commit→tree→blob→blob URL sequence, no ref URL), RP:173 (ref names, short/upper SHA and 12 malformed path shapes refused at construction), RP:308 (commit/tree/blob SHA drift and content-hash drift → `TARGET_REF_MOVED`). Green. Platform half added by CR-03: PP:297 (kills L6a/L6b; refused before any GET) | closed |
+| T-30-36 | Tampering | A rate limit, 403, 404 or truncated listing read as absence of evidence (TRANSPORT-05) | mitigate | RP:207, RP:220, RP:238; PP:204, PP:232: every position, records `()`, `missing_paths` `()`, exact read error. Green. Strengthened by CR-04 (RP:254: absent/`"false"`/`null`/`0` `truncated` → read error, kills T5a) and WR-06 (RP:284: a later blob failure keeps no partial records, kills P3b). Residual: IN-05 (listing not bound to tree SHA) disclosed below | closed |
+| T-30-37 | Tampering | A failed read is retried | mitigate | RP:398 and PP:254: each failing URL fetched once and is the last URL fetched. Green | closed |
+| T-30-38 | Tampering | A GitHub-declared digest trusted as the record digest | mitigate | RP:428: a planted blob's `content_sha256` equals sha256 of the bytes read and differs from the git SHA-1. Green | closed |
+| T-30-39 | Tampering | EMS-CTRL-042's record classified as repository evidence (Pitfall 4) | mitigate | PP:135: constant and every record `EMS_PLATFORM_EVIDENCE`. Green (review mutants L7/L7b killed by it) | closed |
+| T-30-40 | Elevation of Privilege | The platform provider reaches an endpoint beyond Metadata: read / Contents: read (D30-02/03/04) | mitigate | PP:115 (every URL fullmatches `RULED_URL_PATTERNS`, repository URL once), PP:154 (only direct `.github/workflows/*.yml` blobs), GT:109. Green | closed |
+| T-30-41 | Information Disclosure | An exception message (possibly carrying a token) copied into a read_error | mitigate | RP:409 and PP:265: a `github_pat_`-shaped exception message yields exactly `ProviderFailure: RuntimeError`; `TransportRefused` classified. Green (token string built at runtime per DI-30-SUITE-01) | closed |
+| T-30-42 | Tampering | A record's shape drifts from the frozen live schema | mitigate | RP:128 and PP:180: records validate against the live package's `$defs/evidence_record` through the registry; a `fixture:` copy is refused (positive control). Green | closed |
+| T-30-43 | Tampering | A provider module lands without its pin or its import row (D30-06, D30-07) | mitigate | PB:1048 (43 with both provider names) and GV:617 rows for both; `b13efb62a7` carries both modules, pin and rows. Green | closed |
+| T-30-44 | Repudiation | CTRL-022's vulnerability-alerts flag may be absent from the metadata response | accept | See § Accepted Risks Log (AR-30-06). PP:143 pins that the record is still produced; green | closed |
+| T-30-45 | Tampering | Unrelated paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured: `b13efb62a7` names exactly its seven paths; porcelain `265` | closed |
+| T-30-46 | Repudiation | A raw response is not retained, or retained without provenance (TRANSPORT-06) | mitigate | WR:44 (provenance fields exact, body bytes and digest), WR:68 (RESP-0001..0005 in call order), WR:202 (retention failure raises, no id recorded). Green. Run level: LR:614 (a provider-side retention failure is exit 13 naming `RetainedWriteRefusedError`). Residual R2-IN-02 (one fetched response unretained after such a failure; fail-loud) disclosed below | closed |
+| T-30-47 | Information Disclosure | The request, Authorization header or token is written to a retained artifact (TRANSPORT-04) | mitigate | WR:98: both token shapes, four responses incl. 401/403/404, every retained file free of the token, `Bearer`, `Authorization`; injected-header positive control. Green | closed |
+| T-30-48 | Tampering | A write escapes the run root, follows a link or overwrites an artifact | mitigate | WR:144, :159, :177, :192, :215: outside-root, eight malformed segments refused before any `mkdir`, linked component, exclusive-create, `.parents` not prefix. Green | closed |
+| T-30-49 | Tampering | An invalid live package is written | mitigate | WR:236 (bad kind and bad counts → `LIVE_PACKAGE_INVALID`, no file) and WR:254 (canonical bytes, no CR). Green | closed |
+| T-30-50 | Tampering | A tampered or reordered retained artifact replays as genuine | mitigate | RY:124 (body digest), RY:109 (out of sequence), RY:251 (consumed exactly once). Green. Strengthened by WR-03: RY:189 (escaping `body_file`, another artifact's body, stem mismatch, gap, non-object → `RetainedSetMalformed`) and LR:273 (dropped last artifact → exit 13, not a clean replay). Residual IN-01 (RESP-10000 overflow; fail-loud) disclosed below | closed |
+| T-30-51 | Elevation of Privilege | Replay reaches the network | mitigate | RY:77 (AST import roots ⊆ permitted, no `hayes_verify`), RY:92 (flag asserted, replay under the netblock), GV:538 (replay module not in the sanctioned map). Green | closed |
+| T-30-52 | Tampering | A module lands without its pin or row (D30-06, D30-07) | mitigate | PB:1048 and GV:617 rows for writer and replay; `f24b6bcb9d` carries both. Green | closed |
+| T-30-53 | Tampering | A race replaces a directory with a link between the check and the write | accept | See § Accepted Risks Log (AR-30-07) | closed |
+| T-30-54 | Tampering | Unrelated paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured: `f24b6bcb9d` names exactly its seven paths; porcelain `265` | closed |
+| T-30-55 | Spoofing | A fixture-marked or unmarked record enters a live package | mitigate | EA:347 (`fixture:` source and the bare live prefix both `EVIDENCE_RECORD_NOT_LIVE_MARKED`) and EA:337 case `record_not_live_marked`. Green | closed |
+| T-30-56 | Tampering | A provider read error handed downstream as "no evidence" (TRANSPORT-05) | mitigate | EA:411: a real repository provider with a rate-limited blob → chain `REFUSED` with `EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE`. Green. Run level is T-30-67 | closed |
+| T-30-57 | Tampering | The declared refusal codes drift from the enforced chain (IN-01) | mitigate | EA:178 (codes == chain comprehension, 10 distinct, each constant equals its name) and EA:337 (10 parametrized cases). Green | closed |
+| T-30-58 | Tampering | A seam called twice doubles a live request, or a seam exception escapes | mitigate | EA:364 (each seam called exactly once) and EA:382 (raising and non-dict answers on all four seams → the seam's refusal code, never a raise). Green | closed |
+| T-30-59 | Tampering | The live result diverges from what the demo1a collectors and evaluators read | mitigate | EA:432 (14 keys, state tokens, source classes and required fields equal demo1a's) and EA:454 (all 21 demo1a collectors consume the live result with no binding problem). Green | closed |
+| T-30-60 | Elevation of Privilege | The chain gains capability (imports) | mitigate | GV:617 checks the `demo1b_evidence_acquisition.py` row. The 30-06 row `{__future__, typing}` was widened by 30-07 (T-30-72) to the exact attribute set now pinned; the same test enforces it, with stale-attribute detection. Green | closed |
+| T-30-61 | Tampering | The last module lands without its pin (D30-06) | mitigate | PB:1048 at 43 with the eight-name set; `0b79c05b39` carries module and pin. Green | closed |
+| T-30-62 | Tampering | Unrelated paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured: `0b79c05b39` names exactly its five paths; porcelain `265` | closed |
+| T-30-63 | Information Disclosure | The token reaches a package, retained artifact, log line, stdout/stderr or repr (TRANSPORT-04) | mitigate | LR:1613: both token shapes × six scenarios; sweeps every file under the run root (literal, `Bearer `, token shape), the result repr, captured stdout/stderr and log records; injected-header positive control. LR:1664 proves the sweep fires on planted tokens. Green | closed |
+| T-30-64 | Information Disclosure | The run entry reads or accepts the credential itself | mitigate | LR:1708 (exact eight keyword-only parameters; none contains `token`/`credential`/`secret`/`environ`) and GV:668. Green | closed |
+| T-30-65 | Repudiation | A raw response of the run is not retained (TRANSPORT-06) | mitigate | LR:217: `RESP-0001..0010`, each record's URL equals the expected ten-URL sequence, bodies confined under the resolved run root. Green | closed |
+| T-30-66 | Repudiation | The package cannot be reproduced from what was retained (Q8) | mitigate | LR:253: netblock flag asserted; replay run exit 0, `package.json` byte-identical, `unconsumed_artifact_ids() == ()`. Green | closed |
+| T-30-67 | Tampering | A read failure or refusal becomes silent absence or a crash (TRANSPORT-05) | mitigate | **The named check changed after planning.** Review CR-01 found LR:434 `test_an_acquisition_failure_is_a_governed_stop_never_absence` vacuous (it asserted only no PASS/FAIL, which holds for any input) and the run exiting 0 on an acquisition failure. Fixed in `5e3c8c55cf`: LR:434 now also asserts `exit_code == EXIT_ACQUISITION_REFUSED`, the stage refusal, and a known limitation carrying the code (confirmed by reading it at HEAD). LR:309, LR:417 green. Further closed by WR-01/R2-WR-01/P30R3-WR-02/-WR-06 tests (LR:641, :742, :931, :983, :1349, :1394; exit 13 pinned for six more chain codes). Residuals P30R5-IN-02 and the malformed-finish-instant case assessed below: neither leaves this row unenforced | closed (via CR-01 and later fixes) |
+| T-30-68 | Tampering | An invalid contract, bad clock or dirty run directory still writes or fetches | mitigate | LR:1429 (empty contract → exit `EXIT_CONTRACT_INVALID`, nothing written, run root absent), LR:1445 (malformed start instant → exit 10, nothing written, run root absent), LR:1491 (non-empty run root → `RUN_ROOT_NOT_EMPTY`, nothing written, no retained id). Green. Strengthened: LR:1459 (raising start clock, 0 GETs), LR:353 (bad offline inputs, 0 GETs), LR:328 (profile refusal, 0 GETs). The finish-instant branch is untested (see Disclosures) but also writes nothing | closed |
+| T-30-69 | Elevation of Privilege | The run assigns or alters an outcome around the Phase 23 fallback (SEC-23-01 routing) | mitigate | **The named check changed after planning.** Review CR-02 showed LR:1510 `test_the_run_assigns_no_outcome_of_its_own` compared the package against an alias of the evaluator's own dicts, so in-place rewrites (mutants E1, E2) survived. Fixed in `b2ef6ac8e4`: the spy now `copy.deepcopy`s the answer (read at HEAD), and LR:1563 `test_the_earning_test_goes_red_on_an_in_place_outcome_rewrite` proves the snapshot comparison goes red on both mutants while the alias sees nothing. PB:1039 pins `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS` by set equality at 9. Green | closed (via CR-02) |
+| T-30-70 | Repudiation | The routing exemption is edited without a developer ruling | mitigate | `grep -c "^- \*\*D30-11" .planning/phases/30-live-transport-proven-offline/30-CONTEXT.md` re-run: `1`, option "Exempt it, proven (Recommended)" recorded under "Asked through the orchestrator's own AskUserQuestion in the main session on 2026-09-28 … The selection is verbatim." The record landed in `4307145c18` (2026-09-28 22:11) before the edit in `8fa6efee4f` (2026-09-29 01:23). 30-07-SUMMARY.md § D30-11 Citation records the step-0 check. The ruling is not re-adjudicated by this audit | closed |
+| T-30-71 | Spoofing | A profile consumed around the Phase 23 gate | mitigate | PB:1014 `test_no_module_at_all_consumes_a_profile_except_through_the_phase_23_gate`, green in the 274-passed run; positive control PB:1022 | closed |
+| T-30-72 | Elevation of Privilege | The run composition reaches demo1a privately or beyond its pinned attributes | mitigate | GV:617 row for `demo1b_evidence_acquisition.py` (12 submodules, exact attribute sets, stale detection) and LR:1690 (collector table keys == 21 binding ids, each value `is` the demo1a function). Green | closed |
+| T-30-73 | Tampering | The transitive import of `demo1a_git_reader`/`demo1a_run_entrypoint` brings a local git subprocess into the run | accept | See § Accepted Risks Log (AR-30-08) | closed |
+| T-30-74 | Tampering | Unrelated paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured: `8fa6efee4f` names exactly its five paths; porcelain `265` | closed |
+| T-30-75 | Tampering | A new module's source text reclassifies a DEMO-0 component (Phase 15 lesson) | mitigate | 30-08-SUMMARY.md records `tests/test_demo0_*.py` → `1119 passed in 3939.34s`, 0 failed, 0 errors. Because the fix rounds edited `src/` afterwards, the current evidence is the orchestrator's post-fix full suite at `675f0fb21c` (code-identical to HEAD): no `test_demo0_*` among its six known failures. Not re-run by this audit (multi-hour) | closed |
+| T-30-76 | Tampering | DEMO-1A certification drifts | mitigate | `tests/test_demo1a_certification.py` (incl. :608) green in the 274-passed run; the four P30-H9 commands re-run at HEAD with their pre-registered outputs | closed |
+| T-30-77 | Tampering | A new module trips a demo1a pin other than the ruled ones | mitigate | `tests/test_demo1a_phase_governance.py`, `tests/test_demo1a_adoption_manifest.py` and PB:1014, all green in the 274-passed run | closed |
+| T-30-78 | Tampering | The aa4 network gate is weakened | mitigate | `tests/test_aa4_suite_offline.py::test_suite_wide_network_capable_imports_are_confined` green; P30-H9 fourth command `EXIT=0` | closed |
+| T-30-79 | Tampering | A Phase 30 test opens a network connection (TRANSPORT-07) | mitigate | All nine Phase 30 files run under `-p tests.aa4_suite_netblock` in the 274-passed run, including GT:1053 and GV:538; the orchestrator's full suite used the same flag | closed |
+| T-30-80 | Denial of Service | The long DEMO-0 run is lost when the executor's turn ends | accept | See § Accepted Risks Log (AR-30-09) | closed |
+
+*Status: open · closed*
+*Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
+
+---
+
+## Open threats
+
+All three are **gaps in the regression gate, not defects in the shipped code**: at HEAD the opener has only
+`_NoRedirectHandler` for redirects and a `CERT_REQUIRED` HTTPS context, and the transport has a single
+`urllib` call site. Each named test exists and passes, but a plausible one-line regression of exactly the
+row's threat passes every test in the transport file and every governance gate. Per CLAUDE.md § Threat
+models, a `mitigate` row whose named check does not enforce the claim is not a mitigation. This audit does
+not narrow, accept or re-rule them; that is the developer's call.
+
+| Threat ID | Category | What is missing | Files searched / probed |
+|-----------|----------|-----------------|-------------------------|
+| T-30-03 | Elevation of Privilege | A test that fails when the built `_OPENER` would follow a redirect: e.g. assert no handler in `_OPENER.handlers` (or `handle_error["http"][301..308]`) is a stdlib `HTTPRedirectHandler` other than `_NoRedirectHandler`, or behaviourally drive a 301 through `_OPENER.error(...)` with `open` stubbed and assert it is not followed. Review IN-02 named this in round 1 and it was left Info; the probe shows the escape forwards the Bearer header to a foreign host | GT (whole file, 27 tests), FIX-6 backstop, `probe_t30_03.py`, `plant_redirect.txt` |
+| T-30-07 | Tampering | A check that the `_OPENER`'s HTTPS handler(s) carry a verifying context (`verify_mode == CERT_REQUIRED`, `check_hostname`), or an AST ban that also covers `ssl`/`SSLContext`/`HTTPSHandler` and a `context=` keyword, not only bare names | GT:977 and whole file, GV import/env gates, `probe_t30_07.py`, `plant_tls.txt` |
+| T-30-09 | Tampering | A check that the transport has no network call other than `_OPENER.open` in `_urllib_open`: e.g. ban `urlopen`, any `build_opener` outside the one `_OPENER` assignment, and any `.open(` whose receiver is not `_OPENER`; or pin the `urllib` attributes the transport may read, as GV already does for `hayes_verify` attributes | GT:355 and whole file, GV:617/:668/:538, `grep urlopen tests/` (0 hits), `probe_t30_09.py`, `plant_site.txt` |
+
+---
+
+## Accepted Risks Log
+
+Each rationale is quoted from its plan's threat register. The acceptances were written by the planner; this
+audit records them as planned and neither widens nor re-rules any of them.
+
+| Risk ID | Threat Ref | Rationale | Accepted By | Date |
+|---------|------------|-----------|-------------|------|
+| AR-30-01 | T-30-14 | A command runs against the shadowing sibling worktree (T-1-28). Every command spells `./.venv/Scripts/python.exe` and the guard hook denies bare `python`; no in-repository test scans commands, and adding one is outside the transport's scope | Planner (30-01-PLAN.md) | 2026-09-28 |
+| AR-30-02 | T-30-15 | An unbounded response body exhausts memory during the one live run. The run is one read-only acquisition of a single small repository, started by the developer; a body-size cap is not required by any TRANSPORT requirement and no test can exercise the real server | Planner (30-01-PLAN.md) | 2026-09-28 |
+| AR-30-03 | T-30-16 | A configured HTTPS proxy sees the request. "urllib honours proxy environment variables in the developer's own shell; the developer controls that environment (CLAUDE.md § Scope amendment, 'Who starts it'), and TLS protects the header end to end." **Audit note:** since WR-07 the opener is built with `ProxyHandler({})` and reads no proxy setting, so the accepted exposure is now narrower than the rationale describes. The FIX-6 backstop's stated limits (shared-state monkeypatching, name-based proxy predicate, no RED for the real-module half) bound that later hardening, not this acceptance. The rationale's "TLS protects the header" depends on T-30-07, which is open | Planner (30-01-PLAN.md) | 2026-09-28 |
+| AR-30-04 | T-30-24 | The first-level gate misses a transitive reach through a `hayes_verify` import. Every non-transport demo1b source module reaches network capability only through `demo1b_github_transport` (pinned by T-30-19's allowlist rows) or local git through `demo1a_git_reader` (30-07, disclosed); the netblock covers every in-process socket regardless of import path | Planner (30-02-PLAN.md) | 2026-09-28 |
+| AR-30-05 | T-30-33 | The real repository id is unknown until Phase 31. The registration requires an explicit positive `int`; the fixture's `999999999` is synthetic and marked so; Phase 31 obtains the real id from the developer, since no agent may call the API in this milestone before the go/no-go | Planner (30-03-PLAN.md) | 2026-09-28 |
+| AR-30-06 | T-30-44 | CTRL-022's vulnerability-alerts flag may be absent from the metadata response. D30-03 rules the endpoint and records the disclosure; PP:143 pins that the record is still produced, and the control may resolve UNSUPPORTED downstream by design | Planner (30-04-PLAN.md) | 2026-09-28 |
+| AR-30-07 | T-30-53 | A race replaces a directory with a link between the check and the write. The run is one process in the developer's own session writing under a directory it created; the exclusive-create open refuses a pre-existing file, and no test can exercise a concurrent attacker in this phase | Planner (30-05-PLAN.md) | 2026-09-28 |
+| AR-30-08 | T-30-73 | The transitive import of `demo1a_git_reader`/`demo1a_run_entrypoint` brings a local git subprocess into the run. Local `git` reads of this repository's own history are the Phase 23 gate's and `hayes_commit`'s existing, certified mechanism; they open no network connection; D30-07's gate is first-level by design and the netblock covers every in-process socket. (Review IN-03 is the same bound, Info) | Planner (30-07-PLAN.md) | 2026-09-28 |
+| AR-30-09 | T-30-80 | The long DEMO-0 run is lost when the executor's turn ends. P30-H6 procedure (run_in_background, log in the scratchpad, wait for the summary line); no in-repository test can observe the executor's process lifetime | Planner (30-08-PLAN.md) | 2026-09-28 |
+
+*Accepted risks do not resurface in future audit runs.*
+
+---
+
+## Review and fix history, as it bears on the register
+
+- **Checks renamed, moved or changed after planning.** No named check was renamed or moved: all 92 distinct
+  file::function pairs resolve at HEAD. Two named checks changed meaning. LR:434 (T-30-67) was vacuous until CR-01, and
+  LR:1510 (T-30-69) could not see in-place rewrites until CR-02. Both rows are enforced by the current
+  checks; the evidence above is from reading them at HEAD. Every other fix added tests beside the named
+  ones; per 30-VERIFICATION.md, `git diff -U0 b550280477 HEAD -- tests` shows 0 removed lines.
+- **Fixes that strengthened rows:** CR-03 → T-30-35; CR-04 and WR-06 → T-30-36; CR-05 → T-30-26; WR-01,
+  R2-WR-01/-02, P30R3-WR-02/-04/-06 and P30R4-WR-01 → T-30-67; WR-02 → T-30-08 (malformed commit classified);
+  WR-03 → T-30-50; WR-04, P30R3-WR-01 and P30R3-IN-01 → T-30-68; WR-05 → T-30-31; WR-07 → T-30-16
+  (exposure narrowed).
+- **Developer rulings consulted, not re-ruled.** DI-30-R2-01 (raising finish clock → no package; ruling 1
+  narrowed by DI-30-R4-01 P30R3-WR-03 to the no-earlier-refusal case), DI-30-SUITE-01 (token-shaped test
+  strings built at runtime; credential sweep green in the orchestrator's post-fix suite), DI-30-R4-01 (four
+  rulings incl. "Confirm all 9"), D30-11 (T-30-70). None of these is re-adjudicated here.
+
+## Residuals from 30-VERIFICATION.md, checked against the register
+
+| Residual | Rows touched | Leaves a row unenforced? |
+|---|---|---|
+| P30R5-IN-02: the `except Exception: pass` around the P30R4-WR-01 append (`demo1b_evidence_acquisition.py:1220-1239`, read at HEAD) | T-30-67 | **No.** The fallback only drops the extra stage-code limitation. `classification_failure` is already set, so `_record_late_failure` still empties the results and records `RUN_UNCLASSIFIED_FAILURE`, and the exit code stays non-zero. Failure is never read as absence and never crashes. It is silent about which stage code applied, an unruled developer decision |
+| Malformed (non-raising) finish instant → exit 10 overriding an earlier stage's exit code (`:1288-1299`) | T-30-67, T-30-68 | **No.** The branch writes no package and returns a non-zero code, keeping the earlier stage code as `stage_refusal`. The exit-code precedence is outside DI-30-R4-01's wording and is unruled; no row's invariant depends on it. Separately, **no test drives this branch** (the only `RUN_CLOCK_INVALID` test, LR:1445, uses a malformed *start* instant). If the branch were removed, the `None` instant would fail the live schema at write, so "writes nothing" would still hold by the writer (T-30-49). Recorded as a coverage note, not an open row |
+| FIX-6 behavioural proxy backstop: its stated limits (misses shared-state plants on `OpenerDirector`/`build_opener`/`ProxyHandler`; no RED for the real-module half; name-based proxy predicate) | T-30-16 (accept); T-30-03, T-30-07 | **Not for the proxy row:** T-30-16 is `accept`, and the backstop is hardening beyond it. **But** the backstop's design, a reference built from the one plain `_OPENER` assignment, is also why it cannot catch T-30-03's and T-30-07's plants: both sit *in* that assignment. It gives no cover to those rows |
+| IN-01 (RESP-10000 overflow) | T-30-50 | No. Replay exhausts, and the replayed run is refused (exit 13). Unreachable at 10 GETs per run |
+| IN-02 (redirect handler absence unpinned) | T-30-03 | **Yes.** Demonstrated above; T-30-03 is open |
+| IN-03 (import row exact at attribute level, not capability) | T-30-19, T-30-72 | No. Accepted as T-30-73 (AR-30-08) |
+| IN-04 / R2-IN-03 (mutant P4 survives, stricter not weaker) | T-30-36 | No |
+| IN-05 (`missing_paths` rests on a tree listing not bound to its SHA; undisclosed in the module) | T-30-36 | No for the row's named classes (rate limit, 403, 404, truncation). It is a trust-in-GitHub assumption with no mitigation and no accept entry; a developer may wish to register it |
+| R2-IN-02 (retention failure inside a provider coded as provider-unavailable; the platform provider keeps fetching) | T-30-46, T-30-65 | No. Fail-loud: exit 13 names `RetainedWriteRefusedError` (LR:614), and replay refuses the gapped set |
+| P30R4-IN-01, P30R4-IN-02, P30R4-IN-04, the non-dict-profile no-package shape, FIX-6 "exec in proxy test" ruling scope, no review round after FIX-6 | none directly | No threat row depends on them. They are operator-diagnosability or test-hygiene items, recorded in 30-VERIFICATION.md as unruled |
+
+## Unregistered Flags
+
+None. Every `## Threat Flags` section in 30-01..30-08-SUMMARY.md reports "None", with its surface mapped to
+its own register. The fix rounds added no endpoint, auth path or trust boundary. Each change maps to an
+existing row (WR-07 → T-30-16, WR-03 → T-30-50, WR-01 → T-30-04/-67, WR-04/P30R3-WR-01 → T-30-68). IN-05 is
+noted above as an unregistered trust assumption, not a new attack surface.
+
+---
+
+## Disclosures
+
+Carried forward as disclosures, not threats. None represents an unmitigated Phase 30 threat row.
+
+- **DI-26-01 / DI-26-02** (`V3_0_ACCEPTED_RESIDUAL`) and **DI-28-SUITE-01**'s four: the six failures in the
+  orchestrator's `675f0fb21c` full suite. Pre-existing, unrelated to any Phase 30 file or row.
+- **DI-30-SUITE-01**: the credential-sweep failures T-5-45/T-5-49 at `f74d60d44f` are gone at `675f0fb21c`
+  after the ruled runtime-built token strings (`67c5f42c30`).
+- **Scratch mutation probes.** The three open-row demonstrations ran only in scratch copies and in the
+  in-memory module of a single pytest process. `git status --porcelain | wc -l` was `265` before and after,
+  and `git diff --stat HEAD -- src tests` was empty. The planted-module runs used `-p tests.aa4_suite_netblock`;
+  the redirect probe replaced `opener.open` on the instance, so no request was ever constructed for the
+  socket layer.
+
+---
+
+## Security Audit Trail
+
+| Audit Date | Threats Total | Closed | Open | Run By |
+|------------|---------------|--------|------|--------|
+| 2026-09-29 | 80 | 77 (mitigate 68/71, accept 9/9) | 3 (T-30-03, T-30-07, T-30-09) | gsd-security-auditor |
+
+---
+
+## Sign-Off
+
+- [x] All threats have a disposition (mitigate / accept / transfer)
+- [x] Accepted risks documented in Accepted Risks Log
+- [ ] `threats_open: 0` confirmed (it is 3)
+- [ ] `status: verified` set in frontmatter (left `draft`)
+
+**Approval:** pending. Three `mitigate` rows are open. Close them by adding the missing checks, or by a
+developer ruling recorded in the phase, then re-run the audit.

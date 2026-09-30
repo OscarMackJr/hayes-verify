@@ -982,6 +982,158 @@ def test_tls_verification_is_never_disabled() -> None:
     assert _names_and_attrs(planted) & _FORBIDDEN_TLS_NAMES
 
 
+# Phase 30 security audit (T-30-03, T-30-07, T-30-09): the checks below hold the built opener and
+# the module's `urllib` surface to ABSOLUTE expectations. None of them builds a reference from the
+# module's own `_OPENER` assignment -- the audit's redirect and TLS plants sit inside that very
+# assignment, which is why the P30R5-WR-01 backstop above cannot see them. The stdlib classes are
+# reached through the transport module's own namespace, never an import (D30-07).
+_STDLIB_REQUEST: Final = transport.urllib.request
+_STDLIB_ERROR: Final = transport.urllib.error
+_REDIRECT_STATUSES: Final[tuple[int, ...]] = (301, 302, 303, 307, 308)
+_FOREIGN_REDIRECT_TARGET: Final[str] = "https://evil.example.invalid/steal"
+
+
+def _openers_under_test(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
+    """The real module's `_OPENER`, built at import, and the `_OPENER` left when the whole source
+    at `_BEHAVIOURAL_SOURCE_PATH` runs as a fresh isolated module (the tracked module, unless a
+    mutation run points that name at a scratch copy)."""
+    path = _BEHAVIOURAL_SOURCE_PATH
+    executed = _executed_module_opener(path.read_text(encoding="utf-8"), path, monkeypatch)
+    return [("transport._OPENER", transport._OPENER), (f"executed {path.name}", executed)]
+
+
+def _redirect_problems(opener: object) -> list[str]:
+    """Why `opener` could follow a redirect, or `[]`. Absolute: no redirect-following handler but
+    a `_NoRedirectHandler` in `handlers`, and every 3xx `http_error_*` table entry is served by
+    exactly one handler, a `_NoRedirectHandler` whose `redirect_request` returns `None`."""
+    problems: list[str] = []
+    for handler in getattr(opener, "handlers", ()):
+        name = type(handler).__qualname__
+        follows = isinstance(handler, _STDLIB_REQUEST.HTTPRedirectHandler)
+        if follows and name != "_NoRedirectHandler":
+            problems.append(f"redirect-following handler {name} in handlers")
+    table = getattr(opener, "handle_error", {})
+    if "http" not in table:
+        problems.append("no http error table")
+    for protocol, by_code in table.items():
+        for code in _REDIRECT_STATUSES:
+            served = list(by_code.get(code, ()))
+            names = [type(handler).__qualname__ for handler in served]
+            expected = ["_NoRedirectHandler"] if protocol == "http" else []
+            if names != expected:
+                problems.append(f"{protocol} {code} served by {names}, not {expected}")
+            for handler in served:
+                if type(handler).__qualname__ != "_NoRedirectHandler":
+                    continue  # already reported above; never called with a stand-in request
+                target = _FOREIGN_REDIRECT_TARGET
+                if handler.redirect_request(None, None, code, "", {}, target) is not None:
+                    problems.append(f"_NoRedirectHandler builds a {code} redirect")
+    return problems
+
+
+class _EmptyRedirectBody:
+    """The `fp` a redirect handler reads and closes before following; it carries no bytes."""
+
+    def read(self, *args: object) -> bytes:
+        return b""
+
+    def close(self) -> None:
+        return None
+
+
+def _drive_a_redirect(opener: object, request: object, code: int) -> tuple[object, list[object]]:
+    """Hand `opener` a `code` response pointing at a foreign host, through its own
+    `error("https", ...)` dispatch -- the path `HTTPErrorProcessor` takes for every non-2xx
+    reply. `open` is shadowed on the instance for the duration only, so a handler that follows
+    the redirect records the follow-up `(url, Authorization)` here and nothing is ever sent. The
+    shadow is removed before returning, so the opener's own attributes are left exactly as found.
+    Returns `(outcome, follow_ups)`; `outcome` is the raised `HTTPError` or the returned value."""
+    follow_ups: list[object] = []
+
+    def _record_instead_of_opening(
+        new_request: object, data: object = None, timeout: object = None
+    ) -> str:
+        url = new_request.full_url  # type: ignore[attr-defined]
+        authorization = new_request.get_header("Authorization")  # type: ignore[attr-defined]
+        follow_ups.append((url, authorization))
+        return "FOLLOWED"
+
+    own = vars(opener)
+    assert "open" not in own, "the opener already shadows open"
+    own["open"] = _record_instead_of_opening
+    try:
+        headers = {"location": _FOREIGN_REDIRECT_TARGET}
+        try:
+            outcome = opener.error(  # type: ignore[attr-defined]
+                "https", request, _EmptyRedirectBody(), code, "Moved", headers
+            )
+        except _STDLIB_ERROR.HTTPError as exc:
+            outcome = exc
+    finally:
+        del own["open"]
+    assert "open" not in vars(opener)
+    return outcome, follow_ups
+
+
+def _a_built_transport_request() -> object:
+    """The exact request `github_get` builds for the ruled repository URL, carrying the synthetic
+    Bearer token -- captured by a stub opener, never sent."""
+    captured: list[object] = []
+
+    def _capture(request: object) -> transport.RawReply:
+        captured.append(request)
+        return transport.RawReply(status=200, headers=(), body=b"{}", error=None)
+
+    transport.github_get(
+        transport.repository_url(),
+        token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+        clock=double.fixed_clock,
+        opener=_capture,
+    )
+    assert len(captured) == 1
+    request = captured[0]
+    request.timeout = transport.REQUEST_TIMEOUT_SECONDS  # type: ignore[attr-defined]
+    authorization = request.get_header("Authorization")  # type: ignore[attr-defined]
+    assert authorization == f"Bearer {double.SYNTHETIC_CLASSIC_TOKEN}"
+    return request
+
+
+def test_the_built_opener_cannot_follow_a_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
+    """T-30-03 (Phase 30 security audit): `test_redirects_are_never_followed` only checks that
+    `_NoRedirectHandler` is installed; a stdlib `HTTPRedirectHandler` added beside it followed a
+    301 to a foreign host with the Bearer token. Here the built opener -- the real module's, and
+    the one the executed source leaves -- is inspected as an object: no handler but a
+    `_NoRedirectHandler` may serve `http_error_301/302/303/307/308`, and a 301/302/303/307/308
+    driven through the opener's own error dispatch raises `HTTPError` with that status and makes
+    no follow-up request. Positive control: an opener that also carries the stdlib
+    `HTTPRedirectHandler` is reported by both checks, and its follow-up forwards the token."""
+    request = _a_built_transport_request()
+    for label, opener in _openers_under_test(monkeypatch):
+        assert _redirect_problems(opener) == [], label
+        for code in _REDIRECT_STATUSES:
+            outcome, follow_ups = _drive_a_redirect(opener, request, code)
+            assert follow_ups == [], (label, code)
+            assert isinstance(outcome, _STDLIB_ERROR.HTTPError), (label, code, outcome)
+            assert outcome.code == code, (label, code)
+    assert all(
+        type(handler) is transport._NoRedirectHandler
+        for handler in transport._OPENER.handlers
+        if isinstance(handler, _STDLIB_REQUEST.HTTPRedirectHandler)
+    )
+
+    following = _STDLIB_REQUEST.build_opener(
+        _STDLIB_REQUEST.ProxyHandler({}),
+        transport._NoRedirectHandler,
+        _STDLIB_REQUEST.HTTPRedirectHandler,
+    )
+    assert _redirect_problems(following) != []
+    outcome, follow_ups = _drive_a_redirect(following, request, 301)
+    assert outcome == "FOLLOWED"
+    assert follow_ups == [
+        (_FOREIGN_REDIRECT_TARGET, f"Bearer {double.SYNTHETIC_CLASSIC_TOKEN}")
+    ]
+
+
 _FAILURE_OVERRIDES: Final[tuple[transport.RawReply, ...]] = (
     transport.RawReply(status=401, headers=(), body=b"{}", error=None),
     transport.RawReply(

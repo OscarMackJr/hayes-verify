@@ -188,16 +188,23 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
             ),
         },
     },
-    # Phase 31 (D31-03): the run entry module, measured from its own AST at 31-01.
+    # Phase 31 (D31-03): the run entry module, measured from its own AST at 31-01 and re-measured
+    # at 31-02 Task 1 (the pinned run inputs: contract, profile route, registry, the run).
     "demo1b_run.py": {
-        "plain": frozenset({"json", "os", "re", "tempfile"}),
+        "plain": frozenset({"hashlib", "json", "os", "re", "tempfile"}),
         "from": frozenset(
-            {"__future__", "collections.abc", "pathlib", "typing", "hayes_verify"}
+            {"__future__", "collections.abc", "datetime", "pathlib", "typing", "hayes_verify"}
         ),
         "hayes": {
+            "demo1a_git_reader": frozenset({"resolve_head_commit"}),
+            "demo1a_profile_approval_gate": frozenset(
+                {"ProfileApprovalRefusedError", "load_approved_profile"}
+            ),
+            "demo1b_evidence_acquisition": frozenset({"run_live_assessment"}),
             "demo1b_github_transport": frozenset(
                 {"REPOSITORY_HOST", "REPOSITORY_OWNER", "REPOSITORY_NAME"}
-            )
+            ),
+            "demo1b_live_target_resolution": frozenset({"LiveTargetRegistration"}),
         },
     },
 }
@@ -248,6 +255,7 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     ),
     # Phase 31 (D31-03).
     "tests/test_demo1b_consumption_record.py": frozenset(),
+    "tests/test_demo1b_run.py": frozenset(),
 }
 
 

@@ -137,3 +137,64 @@ prints `0`.)
 - `tests/test_demo1b_consumption_record.py` alone: `15 passed in 2.10s` (`15 tests collected`).
 - Task 2 verify (`tests/test_demo1b_consumption_record.py tests/test_demo1b_phase30_governance.py
   tests/test_lint_line_length_regression.py`): `32 passed in 4.27s`.
+
+## 31-02 Task 1 -- the pinned run inputs
+
+**Opener (not RED for any check).** The seven tests were written first, against the 31-01 module.
+`tests/test_demo1b_run.py` alone: `5 failed, 2 passed in 0.36s`, each failure an `AttributeError`
+naming a missing 31-02 attribute (for example `module 'hayes_verify.demo1b_run' has no attribute
+'REPOSITORY_ACQUISITION_PATHS'`). An absent attribute is not RED for any single check (P31-H14);
+it only opens this section. The two that passed before implementation read only 31-01 pins
+(`REPOSITORY_ID`, and the contract's target and authorization fields); both have their own RED
+below or in 31-01.
+
+Method, per check: a scratch copy of the file is saved, exactly one anchored swap disarms the check
+(each anchor required to occur exactly once), the named test is run, the reverse swap restores the
+file by hand, and `cmp <scratch copy> <file>` prints nothing. No git undo command was used.
+
+1. **The contract sha check.** Disarm: `LIVE_TARGET_CONTRACT_SHA256`'s last hex digit `2` -> `3`.
+   `::test_the_live_target_contract_is_the_frozen_approved_bytes` fails at
+   `tests\test_demo1b_run.py:154`:
+   `E       AssertionError: assert '5a5aebce037d...a02543cd654d2' == '5a5aebce037d...a02543cd654d3'`
+   / `1 failed in 0.36s`. Restored; `cmp` silent.
+2. **The acquisition paths (start ruling Q6).** Disarm: `REPOSITORY_ACQUISITION_PATHS` back to the
+   old two-path tuple `("README.md", "docs/SECURITY.md")`.
+   `::test_the_acquisition_paths_mirror_the_fixture_evidence_shape` fails on the tuple comparison
+   at `tests\test_demo1b_run.py:265`:
+   `E       AssertionError: assert ('README.md',...flows/ci.yml') == ('README.md',.../SECURITY.md')`
+   / `E         At index 1 diff: 'SECURITY.md' != 'docs/SECURITY.md'` / `1 failed in 0.30s`.
+   Restored; `cmp` silent.
+3. **The repository id (D31-04, T-31-14).** Disarm: `REPOSITORY_ID: Final[int] = 1147623580` ->
+   `999999999`. `::test_the_repository_id_is_the_recorded_value` fails at
+   `tests\test_demo1b_run.py:146`: `E       AssertionError: assert 1147623580 == 999999999` /
+   `E        +  and   999999999 = demo1b_run.REPOSITORY_ID` / `1 failed in 0.27s`. Restored; `cmp`
+   silent.
+4. **The registry's id.** Disarm: `live_registry`'s registration built on `999999999` instead of
+   `REPOSITORY_ID`. `::test_build_run_inputs_supplies_exactly_the_eight_run_parameters` fails at
+   `tests\test_demo1b_run.py:207`:
+   `E       AssertionError: assert {('github.com...id=999999999)} == {('github.com...d=1147623580)}`
+   / `1 failed in 0.60s`. Restored; `cmp` silent.
+5. **The eight-key composition.** Disarm: `build_run_inputs`'s `"ems_repository_root":
+   EMS_REPOSITORY_ROOT,` line replaced by a comment. Same test fails at
+   `tests\test_demo1b_run.py:200`:
+   `E       AssertionError: assert {'clock', 'fe...un_root', ...} == {'clock', 'em...n_paths', ...}`
+   / `E         Extra items in the right set:` / `E         'ems_repository_root'` /
+   `1 failed in 0.59s`. Restored; `cmp` silent.
+6. **`assess`'s single reference.** Disarm: a second, module-level reference
+   `_PLANTED_SECOND_REFERENCE = demo1b_evidence_acquisition.run_live_assessment` planted after
+   `assess`. `::test_main_reaches_the_run_only_through_build_run_inputs_and_assess` fails at
+   `tests\test_demo1b_run.py:233`: `E       AssertionError: [393, 390]` / `E       assert 2 == 1`
+   / `1 failed in 0.27s`. Restored; `cmp` silent.
+
+### GREEN
+
+- `tests/test_demo1b_run.py` alone: `7 passed in 0.68s` (7 collected).
+- Task 1 verify (`tests/test_demo1b_run.py tests/test_demo1b_consumption_record.py
+  tests/test_demo1b_phase30_governance.py tests/test_demo1a_profile_boundaries.py
+  tests/test_lint_line_length_regression.py`): `62 passed in 6.75s`.
+- Whole-source sweeps (`tests/test_aa4_suite_lint.py tests/test_stream_phase_governance.py
+  tests/test_aa4_launcher_purity.py tests/test_aa4_run_record_sink.py
+  tests/test_aa4_suite_offline.py tests/test_stream_identity_authority.py`): `117 passed in 9.57s`.
+- `_environment_or_log_problems(demo1b_run.py)`: `["disallowed import: 'os'"]` (carve-out
+  unchanged in this task); SEC-23-01 one-liner: `44 9`.
+- `ruff check` on the three edited `.py` files: `All checks passed!`

@@ -2,8 +2,8 @@
 
 This module is the single entry the developer starts for the one DEMO-1B run the v4.1 Scope
 amendment permits. From 31-02 it is also the only demo1b module that reads the environment (for
-the one credential variable the transport names) and the only one that prints. At 31-01 it holds
-ONERUN-03's machinery only:
+the one credential variable the transport names) and the only one that prints. It holds
+ONERUN-03's machinery:
 
 - `CONSUMPTION_RECORD_PATH` (`.planning/v4.1-DEMO1B-CONSUMPTION.json`, D31-01): the dated record
   that the single-use authorization was consumed. It is published exclusively (`tempfile.mkstemp`
@@ -16,6 +16,18 @@ ONERUN-03's machinery only:
   `consuming_fetch` (the record is written immediately before the first request). `STARTED_POINT`
   stays `None` until the developer's go/no-go ruling selects one.
 
+and the run's pinned inputs (D31-03, D31-04): the live target contract, the registry on the real
+repository id, the Phase 23 profile route, the acquisition paths (start ruling Q6), the run
+directory and the EMS root. `build_run_inputs` composes exactly `run_live_assessment`'s eight
+keyword parameters from them, and `assess` is the one place that calls the run.
+
+This live entry point reads a file under `tests/` on purpose: `LIVE_TARGET_CONTRACT_PATH` is
+`tests/fixtures/demo1b/contracts/live_target_contract.valid.json` because the frozen, gate-approved
+contract and the test fixture are the same document by design (Phase 29 contract gate, LIVE_TARGET
+"Approve", ruling commit 9674daa5e1; the bytes frozen by WR-01). It is not a fixture standing in
+for a live contract, and no `fixture:` tag is applied (31-PATTERNS.md, Design Question). Any bytes
+whose sha256 is not `LIVE_TARGET_CONTRACT_SHA256` are refused before anything is consumed.
+
 Reproduction (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo1b_consumption_record.py tests/test_demo1b_run.py
@@ -23,15 +35,23 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import tempfile
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-from hayes_verify import demo1b_github_transport
+from hayes_verify import (
+    demo1a_git_reader,
+    demo1a_profile_approval_gate,
+    demo1b_evidence_acquisition,
+    demo1b_github_transport,
+    demo1b_live_target_resolution,
+)
 
 MODULE_NAME: Final[str] = "demo1b_run"
 SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -77,6 +97,33 @@ RUN_DIRECTORY: Final[Path] = (
 )
 RUN_COMMAND: Final[str] = "./.venv/Scripts/python.exe -m hayes_verify.demo1b_run"
 
+# WR-01: the Phase 29 gate-approved contract bytes, frozen at 9674daa5e1 (see the docstring).
+LIVE_TARGET_CONTRACT_PATH: Final[Path] = (
+    REPOSITORY_ROOT
+    / "tests"
+    / "fixtures"
+    / "demo1b"
+    / "contracts"
+    / "live_target_contract.valid.json"
+)
+LIVE_TARGET_CONTRACT_SHA256: Final[str] = (
+    "5a5aebce037d7072e54741e4ff6481387006fc413043013ae52a02543cd654d2"
+)
+
+# Start ruling Q6, verbatim selection "Live mirror of fixture shape (Recommended)": exactly, in
+# order, the `evidence_paths` of the `demo1a-fixture-repository` entry of
+# tests/fixtures/demo1a/target_repositories/fixture_target_repositories.json, pinned by
+# tests/test_demo1b_run.py::test_the_acquisition_paths_mirror_the_fixture_evidence_shape.
+REPOSITORY_ACQUISITION_PATHS: Final[tuple[str, ...]] = (
+    "README.md",
+    "SECURITY.md",
+    "CODEOWNERS",
+    ".github/workflows/ci.yml",
+)
+
+# The `demo1a_run_entrypoint` precedent: the EMS checkout beside this repository.
+EMS_REPOSITORY_ROOT: Final[Path] = REPOSITORY_ROOT.parent / "ems"
+
 STARTED_BEFORE_ANY_REQUEST: Final[str] = "BEFORE_ANY_REQUEST"
 STARTED_AT_FIRST_REQUEST: Final[str] = "AT_FIRST_REQUEST"
 STARTED_POINTS: Final[tuple[str, ...]] = (STARTED_BEFORE_ANY_REQUEST, STARTED_AT_FIRST_REQUEST)
@@ -89,6 +136,20 @@ AUTHORIZATION_EXPIRED: Final[str] = "AUTHORIZATION_EXPIRED"
 CONSUMPTION_RECORD_ALREADY_EXISTS: Final[str] = "CONSUMPTION_RECORD_ALREADY_EXISTS"
 CONSUMPTION_RECORD_WRITE_FAILED: Final[str] = "CONSUMPTION_RECORD_WRITE_FAILED"
 CONSUMPTION_INSTANT_INVALID: Final[str] = "CONSUMPTION_INSTANT_INVALID"
+STARTED_POINT_NOT_RULED: Final[str] = "STARTED_POINT_NOT_RULED"
+CREDENTIAL_ABSENT: Final[str] = "CREDENTIAL_ABSENT"
+RUN_DIRECTORY_PRESENT: Final[str] = "RUN_DIRECTORY_PRESENT"
+RUN_INPUT_REFUSED: Final[str] = "RUN_INPUT_REFUSED"
+
+# The entry's own exit codes, disjoint from every `demo1b_evidence_acquisition.EXIT_*` value
+# (tests/test_demo1b_run.py::test_the_entry_exit_codes_are_disjoint_from_the_run_exit_codes).
+EXIT_AUTHORIZATION_EXPIRED: Final[int] = 20
+EXIT_AUTHORIZATION_CONSUMED: Final[int] = 21
+EXIT_STARTED_POINT_NOT_RULED: Final[int] = 22
+EXIT_CREDENTIAL_ABSENT: Final[int] = 23
+EXIT_RUN_DIRECTORY_PRESENT: Final[int] = 24
+EXIT_RUN_INPUT_REFUSED: Final[int] = 25
+EXIT_CONSUMPTION_RECORD_FAILED: Final[int] = 26
 
 _INSTANT_PATTERN: Final[str] = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 
@@ -254,3 +315,76 @@ def consuming_fetch(
         return fetch(url)
 
     return _consuming
+
+
+# ---------------------------------------------------------------------------------------------
+# The run's pinned inputs (D31-03, D31-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def utc_clock() -> str:
+    """The wall clock as a UTC second instant, `YYYY-MM-DDTHH:MM:SSZ`."""
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class RunInputRefusedError(RuntimeError):
+    """A run input could not be loaded or was not the pinned input; `code` is always
+    `RUN_INPUT_REFUSED`. `detail` names an exception type and code only, never a message."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"{RUN_INPUT_REFUSED}: {detail}")
+        self.code = RUN_INPUT_REFUSED
+        self.detail = detail
+
+
+def load_live_target_contract(*, path: Path) -> dict:
+    """The contract at `path`, refused unless its bytes hash to `LIVE_TARGET_CONTRACT_SHA256`."""
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != LIVE_TARGET_CONTRACT_SHA256:
+        raise RunInputRefusedError("the live target contract is not the approved bytes")
+    return json.loads(data.decode("utf-8"))
+
+
+def live_registry() -> dict:
+    """The one live registration, on the real repository id (D31-04)."""
+    host = demo1b_github_transport.REPOSITORY_HOST
+    owner = demo1b_github_transport.REPOSITORY_OWNER
+    name = demo1b_github_transport.REPOSITORY_NAME
+    return {
+        (host, owner, name): demo1b_live_target_resolution.LiveTargetRegistration(
+            host, owner, name, REPOSITORY_ID
+        )
+    }
+
+
+def build_run_inputs(
+    *, fetch: Callable[[str], object], clock: Callable[[], str], run_root: Path
+) -> dict:
+    """Exactly `run_live_assessment`'s eight keyword parameters. The profile is reached only
+    through the Phase 23 gate at this repository's HEAD; this module reads no profile file. A
+    refused or unreadable contract or profile is `RunInputRefusedError`."""
+    try:
+        target_contract = load_live_target_contract(path=LIVE_TARGET_CONTRACT_PATH)
+        profile = demo1a_profile_approval_gate.load_approved_profile(
+            repository_root=REPOSITORY_ROOT,
+            reachable_from=demo1a_git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT),
+        )
+    except demo1a_profile_approval_gate.ProfileApprovalRefusedError as exc:
+        raise RunInputRefusedError(f"{type(exc).__name__}: {exc.code}") from exc
+    except (OSError, ValueError) as exc:
+        raise RunInputRefusedError(type(exc).__name__) from exc
+    return {
+        "target_contract": target_contract,
+        "profile": profile,
+        "registry": live_registry(),
+        "fetch": fetch,
+        "repository_acquisition_paths": REPOSITORY_ACQUISITION_PATHS,
+        "run_root": run_root,
+        "clock": clock,
+        "ems_repository_root": EMS_REPOSITORY_ROOT,
+    }
+
+
+def assess(run_inputs: dict) -> dict:
+    """The run: the only reference to `run_live_assessment` in this module."""
+    return demo1b_evidence_acquisition.run_live_assessment(**run_inputs)

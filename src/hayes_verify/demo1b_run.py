@@ -320,12 +320,14 @@ def consuming_fetch(
     close_marker_path: Path,
     clock: Callable[[], str],
     archived_close_marker_paths: tuple[Path, ...] = (),
+    on_recorded: Callable[[], None] | None = None,
 ) -> Callable[[str], object]:
     """Started point B: a fetch that writes the record immediately before its first request.
 
     On the first call only, the start is checked and the record written; then the call is
     delegated. Later calls only delegate. A refused check or write re-raises and never delegates,
-    and a later call tries again rather than delegating without a record.
+    and a later call tries again rather than delegating without a record. `on_recorded`, when
+    given, is called once, just after this wrapper's own write succeeds (P31-IN-03).
     """
     recorded: list[bool] = []
 
@@ -341,6 +343,8 @@ def consuming_fetch(
                 record_path=record_path,
             )
             recorded.append(True)
+            if on_recorded is not None:
+                on_recorded()
         return fetch(url)
 
     return _consuming
@@ -501,8 +505,15 @@ def _emit(lines: list[str]) -> None:
         print(line)
 
 
-def _record_line() -> str:
-    state = "written" if CONSUMPTION_RECORD_PATH.exists() else "not written"
+def _record_line(*, written_by_this_run: bool = False) -> str:
+    """`(written)` only when this run wrote the record (P31-IN-03); a record some other start
+    wrote is reported as present, not as written."""
+    if written_by_this_run:
+        state = "written"
+    elif CONSUMPTION_RECORD_PATH.exists() or CONSUMPTION_RECORD_PATH.is_symlink():
+        state = "present, not written by this run"
+    else:
+        state = "not written"
     return f"consumption_record: {_display_path(CONSUMPTION_RECORD_PATH)} ({state})"
 
 
@@ -562,6 +573,7 @@ def main() -> int:
     # 5. The transport; at the first-request point the record is written just before request 1.
     fetch = demo1b_github_transport.make_fetch(token_provider=token_provider, clock=utc_clock)
     first_request_refusals: list[ConsumptionRefusedError] = []
+    record_written: list[bool] = []
     if STARTED_POINT == STARTED_AT_FIRST_REQUEST:
         fetch = consuming_fetch(
             fetch,
@@ -569,6 +581,7 @@ def main() -> int:
             close_marker_path=V41_CLOSE_MARKER_PATH,
             clock=utc_clock,
             archived_close_marker_paths=(V41_ARCHIVED_CLOSE_MARKER_PATH,),
+            on_recorded=lambda: record_written.append(True),
         )
         fetch = _stopping_on_refusal(fetch, first_request_refusals)
     # 6. The pinned inputs: the frozen contract and the gated profile.
@@ -593,6 +606,7 @@ def main() -> int:
             )
         except ConsumptionRefusedError as exc:
             return _refused(exc.code, _consumption_exit_code(exc.code))
+        record_written.append(True)
     # 8. The run, unless a pre-request check already refused it. An unclassified exception
     # propagates.
     # At the first-request point a refused record (it exists, v4.1 closed, or the write failed)
@@ -611,7 +625,7 @@ def main() -> int:
             f"exit_code: {result['exit_code']}",
             f"package: {_display_path(package) if written else 'none'}",
             f"package_sha256: {(result['package_sha256'] or 'none') if written else 'none'}",
-            _record_line(),
+            _record_line(written_by_this_run=bool(record_written)),
         ]
     )
     # 10.

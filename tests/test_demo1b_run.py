@@ -1676,3 +1676,57 @@ def test_main_runs_the_preflight_pipeline_and_consumes_only_the_redirected_recor
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "exit_code: 0", lines
     assert lines[-1].endswith(" (written)"), lines
+
+
+# P31-IN-03: the record line reports whether this run wrote the record, not whether it exists.
+
+
+def test_the_record_line_reports_authorship_not_existence(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    paths = redirected_run_paths
+    record_line = f"consumption_record: {_displayed(paths.record_path)}"
+    planted = b'{"planted": true}\n'
+
+    # A record another start wrote, present at step 1: refused, and not reported as written.
+    paths.record_path.write_bytes(planted)
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_AT_FIRST_REQUEST)
+
+    assert demo1b_run.main() == 21
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-1] == f"{record_line} (present, not written by this run)", lines
+
+    # A record that appears during a run refused before its first request: the run reports, and
+    # the record it did not write is not reported as written.
+    paths.record_path.unlink()
+    monkeypatch.setattr(demo1b_run, "utc_clock", _malformed_clock)
+    real_assess = demo1b_run.assess
+
+    def _plant_then_assess(run_inputs: dict) -> dict:
+        paths.record_path.write_bytes(planted)
+        return real_assess(run_inputs)
+
+    monkeypatch.setattr(demo1b_run, "assess", _plant_then_assess)
+
+    assert demo1b_run.main() == acquisition.EXIT_RUN_CLOCK_REFUSED
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == f"exit_code: {acquisition.EXIT_RUN_CLOCK_REFUSED}", lines
+    assert lines[-1] == f"{record_line} (present, not written by this run)", lines
+    assert paths.record_path.read_bytes() == planted
+    assert paths.opener.requests == []
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+def test_the_record_line_says_written_when_this_run_wrote_it(
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+
+    assert demo1b_run.main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-1] == f"consumption_record: {_displayed(paths.record_path)} (written)", lines
+    assert _record_of(paths)["started_point"] == point

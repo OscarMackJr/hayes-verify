@@ -783,3 +783,22 @@ started point through the real `make_fetch`/`github_get` over the recorded opene
    STARTED_AT_FIRST_REQUEST:` (before `fetch = consuming_fetch(`) -> `    if False:`. Same
    selection: the `at-first-request` case, the same `FileNotFoundError` / `1 failed, 1 passed, 85
    deselected in 10.44s`. Restored; compare equal.
+
+### P31-IN-03 -- the record line reports authorship
+
+`_record_line` now prints `(written)` only when this run wrote the record, `(present, not written
+by this run)` when a record exists that this run did not write, and `(not written)` otherwise.
+
+1. **Authorship, not existence** (`_record_line`). Disarm: `if written_by_this_run:` ->
+   `if written_by_this_run or CONSUMPTION_RECORD_PATH.exists():`. Tests `-k record_line`:
+   `::test_the_record_line_reports_authorship_not_existence`,
+   `E       assert 'consumption_...son (written)' == 'consumption_... by this run)'` /
+   `1 failed, 2 passed, 87 deselected in 19.59s`. Restored; compare equal.
+2. **Point B's authorship signal** (`on_recorded=lambda: record_written.append(True)` removed).
+   Same selection: the `at-first-request` case of
+   `::test_the_record_line_says_written_when_this_run_wrote_it`,
+   `E       assert 'consumption_... by this run)' == 'consumption_...son (written)'` /
+   `1 failed, 2 passed, 87 deselected in 17.71s`. Restored; compare equal.
+3. **Point A's authorship signal** (`record_written.append(True)` after
+   `consume_before_any_request`, removed). Same selection: the `before-any-request` case, the same
+   assertion / `1 failed, 2 passed, 87 deselected in 20.87s`. Restored; compare equal.

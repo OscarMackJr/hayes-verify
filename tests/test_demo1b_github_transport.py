@@ -1746,3 +1746,108 @@ def test_a_call_through_the_real_opener_leaves_every_https_context_verifying() -
             server_protocol = type(handler._context.protocol).PROTOCOL_TLS_SERVER
             handler._context = type(handler._context)(server_protocol)
     assert _tls_problems(swapped) != []
+
+
+# T-30-03 re-audit 2: redirect targets on the API host itself -- one outside the ruled paths and
+# one inside them. A follow that only fires for a same-host `Location` sees neither of the
+# foreign-host drives above.
+_SAME_HOST_REDIRECT_TARGETS: Final[tuple[str, ...]] = (
+    f"{transport.API_BASE_URL}/repos/some-other-owner/private-repo/contents/secrets.env",
+    transport.repository_url(),
+)
+
+
+class _LocatedRedirectingOpener(_RedirectingOpener):
+    """`_RedirectingOpener` whose 3xx `Location` is `location` instead of the foreign host."""
+
+    def __init__(self, code: int, location: str) -> None:
+        super().__init__(code)
+        self._location = location
+
+    def open(self, request: object, timeout: object = None) -> object:
+        self.calls.append(
+            (
+                request.full_url,  # type: ignore[attr-defined]
+                request.host,  # type: ignore[attr-defined]
+                request.get_header("Authorization"),  # type: ignore[attr-defined]
+                timeout,
+            )
+        )
+        if len(self.calls) > 1:
+            return _FollowedResponse()
+        headers = _RedirectHeaders(
+            {"location": self._location, "x-github-request-id": _REDIRECT_REQUEST_ID}
+        )
+        url = request.full_url  # type: ignore[attr-defined]
+        raise _STDLIB_ERROR.HTTPError(url, self._code, "Moved", headers, None)
+
+
+# The re-audit 2 escape: follow only when the `Location` stays on the API host. Positive
+# control only -- exec'd over a stand-in, never sent.
+_PLANTED_SAME_HOST_FOLLOW: Final[str] = (
+    "def _urllib_open(request):\n"
+    "    try:\n"
+    "        with _OPENER.open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:\n"
+    "            body = response.read()\n"
+    "            status = response.status\n"
+    "            headers = _filter_recorded_headers(response.headers.items())\n"
+    "    except urllib.error.HTTPError as exc:\n"
+    "        location = exc.headers.get('Location') or ''\n"
+    "        if location.startswith(API_BASE_URL + '/'):\n"
+    "            request.full_url = location\n"
+    "            return _urllib_open(request)\n"
+    "        raise\n"
+    "    return RawReply(status=status, headers=headers, body=body, error=None)\n"
+)
+
+
+def test_a_redirect_back_to_the_api_host_is_returned_never_followed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-30-03 re-audit 2 (Phase 30 security): a follow in `_urllib_open` that fires only for a
+    `Location` on `api.github.com` passed every test above, and followed a 302 to another
+    owner's path with the Bearer token. Here the REAL `_urllib_open` and `github_get` run over a
+    stand-in raising each 3xx at a same-host `Location` -- off the ruled paths and on them: one
+    `open` only, to the original URL, and the caller gets the 3xx status. Positive control: the
+    escape, exec'd over the same stand-in, makes a second open to the same-host target."""
+    url = transport.repository_url()
+    bearer = f"Bearer {double.SYNTHETIC_CLASSIC_TOKEN}"
+    timeout = transport.REQUEST_TIMEOUT_SECONDS
+    expected_call = (url, transport.API_HOST, bearer, timeout)
+    for location in _SAME_HOST_REDIRECT_TARGETS:
+        for code in _REDIRECT_STATUSES:
+            opener = _LocatedRedirectingOpener(code, location)
+            monkeypatch.setattr(transport, "_OPENER", opener)
+            reply = transport._urllib_open(_a_built_transport_request())
+            assert opener.calls == [expected_call], (location, code)
+            assert reply.status == code, (location, code)
+            assert reply.body == b"", (location, code)
+
+            opener = _LocatedRedirectingOpener(code, location)
+            monkeypatch.setattr(transport, "_OPENER", opener)
+            response = transport.github_get(
+                url,
+                token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+                clock=double.fixed_clock,
+            )
+            assert opener.calls == [expected_call], (location, code)
+            assert transport.classify_response(response) == f"Redirected: status={code}"
+
+    off_path = _SAME_HOST_REDIRECT_TARGETS[0]
+    opener = _LocatedRedirectingOpener(302, off_path)
+    monkeypatch.setattr(transport, "_OPENER", opener)
+    namespace: dict[str, object] = {
+        "_OPENER": opener,
+        "urllib": transport.urllib,
+        "API_BASE_URL": transport.API_BASE_URL,
+        "REQUEST_TIMEOUT_SECONDS": timeout,
+        "RawReply": transport.RawReply,
+        "_filter_recorded_headers": transport._filter_recorded_headers,
+    }
+    exec(  # noqa: S102 -- a literal planted function over the stand-in; nothing is sent
+        compile(_PLANTED_SAME_HOST_FOLLOW, "<planted same-host _urllib_open>", "exec"), namespace
+    )
+    planted_open = namespace["_urllib_open"]
+    planted_reply = planted_open(_a_built_transport_request())  # type: ignore[operator]
+    assert opener.calls == [expected_call, (off_path, "api.github.com", bearer, timeout)]
+    assert planted_reply.body == b"FOLLOWED"

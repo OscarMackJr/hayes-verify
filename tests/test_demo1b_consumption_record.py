@@ -15,6 +15,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -326,3 +327,187 @@ def test_the_started_points_are_exactly_the_two_pre_built_points() -> None:
     assert demo1b_run.STARTED_POINT is None or demo1b_run.STARTED_POINT in (
         demo1b_run.STARTED_POINTS
     )
+
+
+# -------------------------------------------------------------------------------------------
+# No test reaches the real record, the real marker or the run command (T-31-05, T-31-06)
+# -------------------------------------------------------------------------------------------
+
+# Built from fragments, so this file never carries any of them contiguously.
+_REAL_REACH_NEEDLES: Final[tuple[str, ...]] = (
+    "DEMO1B-" + "CONSUMPTION",
+    "v4.1-MILESTONE-" + "AUDIT",
+    "hayes_verify." + "demo1b_run",
+)
+_REAL_PATH_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {"CONSUMPTION_RECORD_PATH", "V41_CLOSE_MARKER_PATH", "RUN_DIRECTORY"}
+)
+_RUN_MODULE: Final[str] = "demo1b_run"
+_RUN_PATHS_FIXTURE: Final[str] = "redirected_run_paths"
+
+
+def _docstring_constant_ids(tree: ast.AST) -> set[int]:
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = node.body
+            if (
+                body
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            ):
+                ids.add(id(body[0].value))
+    return ids
+
+
+def _run_module_bindings(tree: ast.AST) -> tuple[set[str], set[str]]:
+    """Names bound to the run module by a from-import, and root names bound by a dotted
+    `import hayes_verify.<run module>` (whose `main` is reached as `<root>.<run module>.main`).
+    """
+    direct: set[str] = set()
+    roots: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "hayes_verify":
+            for alias in node.names:
+                if alias.name == _RUN_MODULE:
+                    direct.add(alias.asname or alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "hayes_verify." + _RUN_MODULE:
+                    if alias.asname:
+                        direct.add(alias.asname)
+                    else:
+                        roots.add("hayes_verify")
+    return direct, roots
+
+
+def _is_run_main_call(node: ast.Call, direct: set[str], roots: set[str]) -> bool:
+    callee = node.func
+    if not (isinstance(callee, ast.Attribute) and callee.attr == "main"):
+        return False
+    base = callee.value
+    if isinstance(base, ast.Name):
+        return base.id in direct
+    return (
+        isinstance(base, ast.Attribute)
+        and base.attr == _RUN_MODULE
+        and isinstance(base.value, ast.Name)
+        and base.value.id in roots
+    )
+
+
+def _real_record_reach_problems(source: str) -> list[str]:
+    """Pure, fail closed. One problem per breach of:
+    (a) a non-docstring string constant carrying a real-record, real-marker or run-module needle;
+    (b) a call passing a real-path attribute as a positional or keyword argument;
+    (c) a call of the run module's `main` outside a function taking the run-paths fixture;
+    (d) unparseable source.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ["(d) unparseable"]
+    problems: list[str] = []
+    docstrings = _docstring_constant_ids(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in docstrings:
+                continue
+            for needle in _REAL_REACH_NEEDLES:
+                if needle in node.value:
+                    problems.append(f"(a) line {node.lineno}: a string constant carries {needle!r}")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            for argument in [*node.args, *(keyword.value for keyword in node.keywords)]:
+                if isinstance(argument, ast.Attribute) and argument.attr in _REAL_PATH_ATTRIBUTES:
+                    problems.append(
+                        f"(b) line {node.lineno}: {argument.attr} passed as a call argument"
+                    )
+    direct, roots = _run_module_bindings(tree)
+
+    def _visit(node: ast.AST, parameters: frozenset[str] | None) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            arguments = node.args
+            parameters = frozenset(
+                argument.arg
+                for argument in [
+                    *arguments.posonlyargs,
+                    *arguments.args,
+                    *arguments.kwonlyargs,
+                ]
+            )
+        outside_fixture = parameters is None or _RUN_PATHS_FIXTURE not in parameters
+        if (
+            isinstance(node, ast.Call)
+            and _is_run_main_call(node, direct, roots)
+            and outside_fixture
+        ):
+            problems.append(
+                f"(c) line {node.lineno}: the run's main is called outside a function "
+                f"taking {_RUN_PATHS_FIXTURE}"
+            )
+        for child in ast.iter_child_nodes(node):
+            _visit(child, parameters)
+
+    _visit(tree, None)
+    return problems
+
+
+def _test_sources_by_glob() -> set[str]:
+    return {path.name for path in (REPO_ROOT / "tests").glob("*.py") if path.is_file()}
+
+
+def _test_sources_by_listing() -> set[str]:
+    return {
+        entry.name
+        for entry in (REPO_ROOT / "tests").iterdir()
+        if entry.is_file() and entry.name.endswith(".py")
+    }
+
+
+def test_no_test_writes_the_real_consumption_record() -> None:
+    by_glob = _test_sources_by_glob()
+    by_listing = _test_sources_by_listing()
+    assert by_glob == by_listing
+    assert by_glob, "vacuous derivation"
+    assert Path(__file__).name in by_glob
+    offenders: dict[str, list[str]] = {}
+    for name in sorted(by_glob):
+        source = (REPO_ROOT / "tests" / name).read_text(encoding="utf-8")
+        problems = _real_record_reach_problems(source)
+        if problems:
+            offenders[name] = problems
+    assert offenders == {}, offenders
+
+
+def test_the_real_record_sweep_fires_on_planted_sources() -> None:
+    record_needle = "DEMO1B-" + "CONSUMPTION"
+    marker_needle = "v4.1-MILESTONE-" + "AUDIT"
+    module_needle = "hayes_verify." + "demo1b_run"
+    run_import = "from hayes_verify import demo1b_run\n"
+    planted: tuple[tuple[str, str], ...] = (
+        ("(a)", f'P = ".planning/v4.1-{record_needle}.json"\n'),
+        ("(a)", f'M = ".planning/{marker_needle}.md"\n'),
+        ("(a)", f'subprocess.run(["py", "-m", "{module_needle}"])\n'),
+        ("(a)", f'runpy.run_module("{module_needle}")\n'),
+        ("(b)", run_import + "Path.write_text(demo1b_run.CONSUMPTION_RECORD_PATH, 'x')\n"),
+        ("(b)", run_import + "touch(path=demo1b_run.V41_CLOSE_MARKER_PATH)\n"),
+        ("(b)", run_import + "shutil.rmtree(demo1b_run.RUN_DIRECTORY)\n"),
+        ("(c)", run_import + "def test_x(tmp_path):\n    demo1b_run.main()\n"),
+        ("(c)", run_import + "demo1b_run.main()\n"),
+        ("(c)", f"import {module_needle}\ndef test_x(tmp_path):\n    {module_needle}.main()\n"),
+        ("(d)", "def (\n"),
+    )
+    for rule, source in planted:
+        problems = _real_record_reach_problems(source)
+        assert any(problem.startswith(rule) for problem in problems), (rule, source, problems)
+
+    clean = (
+        f'"""A docstring may name {module_needle} and {record_needle}."""\n'
+        + run_import
+        + "def test_x(redirected_run_paths):\n"
+        + "    assert demo1b_run.CONSUMPTION_RECORD_PATH != redirected_run_paths.record\n"
+        + "    demo1b_run.main()\n"
+    )
+    assert _real_record_reach_problems(clean) == []

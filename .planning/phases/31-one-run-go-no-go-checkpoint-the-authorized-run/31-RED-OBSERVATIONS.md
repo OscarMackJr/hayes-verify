@@ -100,3 +100,40 @@ Tests written before the module existed:
   tests/test_aa4_suite_offline.py tests/test_stream_identity_authority.py`): `117 passed in 11.41s`.
 - `tests/test_demo0_*.py` (Phase 15 token-collision check for a new `src/hayes_verify` module,
   backgrounded): `1119 passed in 1951.33s (0:32:31)`.
+
+## 31-01 Task 2 -- the real record is unreachable from tests
+
+Same method as Task 1: an exact single-occurrence swap in
+`tests/test_demo1b_consumption_record.py` (scratch copy saved first), the named test run, the swap
+reversed, and `cmp <scratch copy> <file>` silent. Each disarm switches off exactly one rule of
+`_real_record_reach_problems`; the failing test is
+`::test_the_real_record_sweep_fires_on_planted_sources`, each time on that rule's first planted
+source.
+
+1. **Rule (a), needle string constants.** Disarm: `if needle in node.value:` -> `if False:`.
+   `E           AssertionError: ('(a)', 'P = ".planning/v4.1-DEMO1B-CONSUMPTION.json"` ... `', [])`
+   / `1 failed in 0.22s`. Restored; `cmp` silent.
+2. **Rule (b), a real-path attribute passed as a call argument.** Disarm: the
+   `isinstance(argument, ast.Attribute) and argument.attr in _REAL_PATH_ATTRIBUTES` test -> `False`.
+   `E           AssertionError: ('(b)', "from hayes_verify import demo1b_run` ...
+   `Path.write_text(demo1b_run.CONSUMPTION_RECORD_PATH, 'x')` ... `", [])`
+   / `1 failed in 0.24s`. Restored; `cmp` silent.
+3. **Rule (c), the run's `main` called outside a `redirected_run_paths` function.** Disarm:
+   `and outside_fixture` -> `and False`.
+   `E           AssertionError: ('(c)', 'from hayes_verify import demo1b_run` ...
+   `def test_x(tmp_path):` ... `demo1b_run.main()` ... `', [])` / `1 failed in 0.21s`.
+   Restored; `cmp` silent.
+4. **Rule (d), unparseable source.** Disarm: `return ["(d) unparseable"]` -> `return []`.
+   `E           AssertionError: ('(d)', 'def (` ... `', [])` / `1 failed in 0.19s`.
+   Restored; `cmp` silent.
+
+(The ledger quotes the failing needle-bearing planted source as pytest printed it at run time; the
+test file itself builds every needle from fragments, and
+`grep -c "DEMO1B-CONSUMPTION\|v4.1-MILESTONE-AUDIT\|hayes_verify.demo1b_run" tests/test_demo1b_consumption_record.py`
+prints `0`.)
+
+### GREEN
+
+- `tests/test_demo1b_consumption_record.py` alone: `15 passed in 2.10s` (`15 tests collected`).
+- Task 2 verify (`tests/test_demo1b_consumption_record.py tests/test_demo1b_phase30_governance.py
+  tests/test_lint_line_length_regression.py`): `32 passed in 4.27s`.

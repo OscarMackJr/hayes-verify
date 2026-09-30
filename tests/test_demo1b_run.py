@@ -38,6 +38,7 @@ from typing import Final
 import demo1b_recorded_github as double
 import pytest
 
+from hayes_verify import demo1b_contracts as contracts
 from hayes_verify import demo1b_evidence_acquisition as acquisition
 from hayes_verify import demo1b_github_transport as transport
 from hayes_verify import demo1b_live_target_resolution as live_target_resolution
@@ -849,3 +850,390 @@ def test_an_unexpected_exception_propagates_without_the_token(
     assert _token_findings(captured.out) == []
     assert _token_findings(captured.err) == []
     assert paths.opener.requests == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 31-03: the network-free preflight (D31-05, ONERUN-01) and the absent evidence paths
+# ---------------------------------------------------------------------------------------------
+
+_TEST_FILE_PATH: Final[Path] = Path(__file__).resolve()
+_PREDICTION_PATH: Final[Path] = REPO_ROOT / "docs" / "demo1b" / "DEMO_1B_W1_PREDICTION.json"
+_PREDICTION_SHA256: Final[str] = (
+    "33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704"
+)
+_FROZEN_CORPUS_SHA256: Final[str] = (
+    "378770e7e4a9cd7ccc002e9d52c97b57f183c2428f346554a17e33cb1a5dfdc9"
+)
+_PREFLIGHT_TEST_NAME: Final[str] = (
+    "test_the_preflight_runs_the_full_pipeline_without_consuming_the_authorization"
+)
+_ALL_STATES_ZERO: Final[dict[str, int]] = {
+    "AUTHORITY_GAP": 0,
+    "FAIL": 0,
+    "HUMAN_REVIEW_REQUIRED": 0,
+    "NOT_APPLICABLE": 0,
+    "PASS": 0,
+}
+_TWENTY_ONE_UNSUPPORTED: Final[dict[str, int]] = {**_ALL_STATES_ZERO, "UNSUPPORTED": 21}
+_FIXED_START_INSTANT: Final[str] = "2026-09-30T00:00:00Z"
+
+
+def _redirect_the_authorization(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """The preflight's isolation: record and marker under `tmp_path`, no credential variable."""
+    record_path = tmp_path / "planning" / "record.json"
+    monkeypatch.setattr(demo1b_run, "CONSUMPTION_RECORD_PATH", record_path)
+    monkeypatch.setattr(demo1b_run, "V41_CLOSE_MARKER_PATH", tmp_path / "planning" / "marker.md")
+    monkeypatch.delenv(transport.CREDENTIAL_ENV_VAR_NAME, raising=False)
+    return record_path
+
+
+def _run_the_preflight_route(
+    corpus: dict | None, tmp_path: Path
+) -> tuple[double.RecordedFetch, dict, dict]:
+    """The route `main` takes -- `build_run_inputs` then `assess` -- over a `RecordedFetch`."""
+    fetch = double.RecordedFetch(corpus)
+    run_inputs = demo1b_run.build_run_inputs(
+        fetch=fetch, clock=double.fixed_clock, run_root=tmp_path / "run"
+    )
+    return fetch, run_inputs, demo1b_run.assess(run_inputs)
+
+
+def _leaf_differences(left: object, right: object, path: tuple = ()) -> list[tuple]:
+    """Every leaf path at which two JSON values differ (a type or length mismatch is a leaf)."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        if set(left) != set(right):
+            return [path]
+        return [
+            difference
+            for key in sorted(left)
+            for difference in _leaf_differences(left[key], right[key], (*path, key))
+        ]
+    if isinstance(left, list) and isinstance(right, list):
+        if len(left) != len(right):
+            return [path]
+        return [
+            difference
+            for index, (a, b) in enumerate(zip(left, right, strict=True))
+            for difference in _leaf_differences(a, b, (*path, index))
+        ]
+    if type(left) is not type(right) or left != right:
+        return [path]
+    return []
+
+
+_BANNED_SKIP_NAMES: Final[frozenset[str]] = frozenset({"skip", "skipif", "xfail", "importorskip"})
+_MODULE_MARK_NAME: Final[str] = "pytestmark"
+
+
+def _conditional_forms(source: str, test_name: str) -> list[str]:
+    """Pure: every skip/xfail form anywhere in `source`, and every `if`, `try`, conditional
+    expression, comprehension filter or `return` inside the body of the function `test_name`."""
+    tree = ast.parse(source)
+    findings: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in _BANNED_SKIP_NAMES:
+            findings.append(f"skip form: .{node.attr} at line {node.lineno}")
+        elif isinstance(node, ast.Name) and node.id in _BANNED_SKIP_NAMES:
+            findings.append(f"skip form: {node.id} at line {node.lineno}")
+        elif isinstance(node, ast.alias) and node.name in _BANNED_SKIP_NAMES:
+            findings.append(f"skip form: import {node.name}")
+        elif isinstance(node, ast.Name) and node.id == _MODULE_MARK_NAME:
+            findings.append(f"module mark at line {node.lineno}")
+    functions = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == test_name
+    ]
+    if len(functions) != 1:
+        return [*findings, f"{test_name} defined {len(functions)} times"]
+    conditional_types = (ast.If, ast.Try, ast.TryStar, ast.IfExp, ast.Return, ast.Match)
+    for node in ast.walk(functions[0]):
+        if isinstance(node, conditional_types):
+            findings.append(f"{type(node).__name__} in {test_name} at line {node.lineno}")
+        elif isinstance(node, ast.comprehension) and node.ifs:
+            findings.append(f"comprehension filter in {test_name}")
+    return findings
+
+
+def test_the_preflight_runs_the_full_pipeline_without_consuming_the_authorization(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    record_path = _redirect_the_authorization(monkeypatch, tmp_path)
+    fetch = double.RecordedFetch(_preflight_corpus())
+
+    run_inputs = demo1b_run.build_run_inputs(
+        fetch=fetch, clock=double.fixed_clock, run_root=tmp_path / "run"
+    )
+    result = demo1b_run.assess(run_inputs)
+
+    assert result["exit_code"] == 0
+    assert result["written"] is True
+    package = result["package"]
+    assert contracts.live_assessment_package_problems(package) == []
+    assert len(package["control_results"]) == 21
+    assert package["per_state_counts"] == _TWENTY_ONE_UNSUPPORTED
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    assert fetch.urls[0] == transport.repository_url()
+    assert len(fetch.urls) == 13
+    records = package["evidence_records"]
+    assert sorted(record["evidence_record_id"] for record in records) == [
+        "EV-0001",
+        "EV-0002",
+        "EV-0003",
+        "EV-0004",
+        "EV-1001",
+        "EV-1002",
+    ]
+    for path in demo1b_run.REPOSITORY_ACQUISITION_PATHS:
+        repository_records_for_path = sum(
+            record["evidence_record_id"].startswith("EV-0")
+            and record["source"].endswith(":" + path)
+            for record in records
+        )
+        assert repository_records_for_path == 1, path
+    assert not record_path.exists()
+    assert not record_path.is_symlink()
+    assert [registration.repository_id for registration in run_inputs["registry"].values()] == [
+        demo1b_run.REPOSITORY_ID
+    ]
+    assert demo1b_run.REPOSITORY_ID == 1147623580
+    assert run_inputs["repository_acquisition_paths"] == demo1b_run.REPOSITORY_ACQUISITION_PATHS
+
+
+def test_the_preflight_matches_the_pre_registered_prediction(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    prediction_bytes = _PREDICTION_PATH.read_bytes()
+    assert hashlib.sha256(prediction_bytes).hexdigest() == _PREDICTION_SHA256
+    prediction = json.loads(prediction_bytes.decode("utf-8"))
+    predicted = {
+        control["control_id"]: control["predicted_outcome"] for control in prediction["controls"]
+    }
+    assert len(predicted) == len(prediction["controls"]) == 21
+
+    record_path = _redirect_the_authorization(monkeypatch, tmp_path)
+    _fetch, _run_inputs, result = _run_the_preflight_route(_preflight_corpus(), tmp_path)
+
+    package = result["package"]
+    actual = {
+        control["control_id"]: control["outcome"] for control in package["control_results"]
+    }
+    assert len(actual) == len(package["control_results"]) == 21
+    assert set(actual) == set(predicted)
+    for control_id, predicted_outcome in predicted.items():
+        assert actual[control_id] == predicted_outcome, control_id
+    assert {
+        "exit_code": result["exit_code"],
+        "per_state_counts": package["per_state_counts"],
+        "run_status": package["run_status"],
+    } == prediction["run"]
+    assert not record_path.exists()
+
+
+def test_the_preflight_corpus_differs_from_the_frozen_corpus_only_by_the_id_and_the_two_added_paths(
+) -> None:
+    frozen_bytes = double.CORPUS_PATH.read_bytes()
+    assert hashlib.sha256(frozen_bytes).hexdigest() == _FROZEN_CORPUS_SHA256
+    frozen = double.load_corpus()
+    preflight = _preflight_corpus()
+
+    count = len(frozen["responses"])
+    added_responses = preflight["responses"][count:]
+    tree_url = transport.tree_url(tree_sha=double.TREE_SHA)
+    tree_positions = [
+        index for index, entry in enumerate(preflight["responses"]) if entry["url"] == tree_url
+    ]
+    assert len(tree_positions) == 1
+    preflight_tree = preflight["responses"][tree_positions[0]]["body"]["tree"]
+    frozen_tree_length = len(frozen["responses"][tree_positions[0]]["body"]["tree"])
+    added_entries = preflight_tree[frozen_tree_length:]
+    assert [entry["path"] for entry in added_entries] == ["SECURITY.md", "CODEOWNERS"]
+    assert len(added_responses) == 2
+
+    remainder = copy.deepcopy(preflight)
+    del remainder["responses"][count:]
+    del remainder["responses"][tree_positions[0]]["body"]["tree"][frozen_tree_length:]
+    differences = _leaf_differences(frozen, remainder)
+    repository_positions = [
+        index
+        for index, entry in enumerate(frozen["responses"])
+        if entry["url"] == transport.repository_url()
+    ]
+    assert len(repository_positions) == 1
+    id_leaf = ("responses", repository_positions[0], "body", "id")
+    assert differences == [id_leaf]
+    assert frozen["responses"][repository_positions[0]]["body"]["id"] == 999999999
+    assert remainder["responses"][repository_positions[0]]["body"]["id"] == 1147623580
+
+    files = _fixture_repository_entry()["commits"][-1]["files"]
+    for entry, response in zip(added_entries, added_responses, strict=True):
+        assert entry["type"] == "blob"
+        assert response["url"] == transport.blob_url(blob_sha=entry["sha"])
+        assert response["status"] == 200
+        body = response["body"]
+        assert body["encoding"] == "base64"
+        decoded = base64.b64decode(body["content"])
+        assert decoded == files[entry["path"]].encode("utf-8")
+        assert _git_blob_id(decoded) == body["sha"] == entry["sha"]
+        assert body["size"] == len(decoded)
+
+
+def test_the_preflight_refuses_a_substituted_repository_id(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    record_path = _redirect_the_authorization(monkeypatch, tmp_path)
+    _fetch, _run_inputs, result = _run_the_preflight_route(None, tmp_path)
+
+    assert result["exit_code"] == 6
+    assert result["stage_refusal"] == live_target_resolution.TARGET_REPOSITORY_SUBSTITUTED
+    assert not record_path.exists()
+    assert not record_path.is_symlink()
+
+
+_PLANTED_CONDITIONAL_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    ("skip call", "import pytest\ndef test_x():\n    pytest.skip('x')\n"),
+    ("xfail call", "import pytest\ndef test_x():\n    pytest.xfail('x')\n"),
+    ("importorskip", "import pytest\nthing = pytest.importorskip('x')\ndef test_x():\n    pass\n"),
+    ("skip mark", "import pytest\n@pytest.mark.skip\ndef test_x():\n    pass\n"),
+    (
+        "skipif mark",
+        "import pytest\n@pytest.mark.skipif(False, reason='x')\ndef test_x():\n    pass\n",
+    ),
+    ("xfail mark", "import pytest\n@pytest.mark.xfail\ndef test_x():\n    pass\n"),
+    (
+        "module mark",
+        "import pytest\n" + _MODULE_MARK_NAME + " = []\ndef test_x():\n    pass\n",
+    ),
+    ("if", "def test_x():\n    if True:\n        pass\n"),
+    ("try", "def test_x():\n    try:\n        pass\n    finally:\n        pass\n"),
+    ("conditional expression", "def test_x():\n    y = 1 if True else 2\n"),
+    ("return", "def test_x():\n    return None\n"),
+    ("comprehension filter", "def test_x():\n    y = [a for a in () if a]\n"),
+)
+
+
+def test_the_preflight_is_unconditional() -> None:
+    source = _TEST_FILE_PATH.read_text(encoding="utf-8")
+    assert _conditional_forms(source, _PREFLIGHT_TEST_NAME) == []
+
+    assert _conditional_forms("def test_x():\n    assert True\n", "test_x") == []
+    for label, planted in _PLANTED_CONDITIONAL_SOURCES:
+        assert _conditional_forms(planted, "test_x") != [], label
+    assert _conditional_forms("def test_y():\n    pass\n", "test_x") != []
+
+
+def _preflight_blob_url(path: str) -> str:
+    tree_url = transport.tree_url(tree_sha=double.TREE_SHA)
+    corpus = _preflight_corpus()
+    (tree_entry,) = [entry for entry in corpus["responses"] if entry["url"] == tree_url]
+    (item,) = [item for item in tree_entry["body"]["tree"] if item["path"] == path]
+    return transport.blob_url(blob_sha=item["sha"])
+
+
+_ABSENT_PATH_CASES: Final[tuple[tuple[str, tuple[str, ...], int, tuple[str, ...]], ...]] = (
+    (
+        "readme",
+        ("README.md",),
+        12,
+        ("EV-0001", "EV-0002", "EV-0003", "EV-1001", "EV-1002"),
+    ),
+    (
+        "security",
+        ("SECURITY.md",),
+        12,
+        ("EV-0001", "EV-0002", "EV-0003", "EV-1001", "EV-1002"),
+    ),
+    (
+        "codeowners",
+        ("CODEOWNERS",),
+        12,
+        ("EV-0001", "EV-0002", "EV-0003", "EV-1001", "EV-1002"),
+    ),
+    (
+        "ci-workflow",
+        (".github/workflows/ci.yml",),
+        11,
+        ("EV-0001", "EV-0002", "EV-0003", "EV-1001"),
+    ),
+    (
+        "none-of-four",
+        ("README.md", "SECURITY.md", "CODEOWNERS", ".github/workflows/ci.yml"),
+        8,
+        ("EV-1001",),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("omitted", "get_count", "record_ids"),
+    [case[1:] for case in _ABSENT_PATH_CASES],
+    ids=[case[0] for case in _ABSENT_PATH_CASES],
+)
+def test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes(
+    omitted: tuple[str, ...],
+    get_count: int,
+    record_ids: tuple[str, ...],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    record_path = _redirect_the_authorization(monkeypatch, tmp_path)
+    corpus = _preflight_corpus()
+    omitted_blob_urls = {_preflight_blob_url(path) for path in omitted}
+    for path in omitted:
+        corpus = _corpus_without(corpus, path)
+
+    fetch, _run_inputs, result = _run_the_preflight_route(corpus, tmp_path)
+
+    assert result["exit_code"] == 0
+    assert result["written"] is True
+    assert result["stage_refusal"] is None
+    assert result["acquisition_primary_reason"] is None
+    package = result["package"]
+    assert contracts.live_assessment_package_problems(package) == []
+    assert package["per_state_counts"] == _TWENTY_ONE_UNSUPPORTED
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    assert len(fetch.urls) == get_count
+    records = package["evidence_records"]
+    assert tuple(sorted(record["evidence_record_id"] for record in records)) == record_ids
+    for record in records:
+        for path in omitted:
+            assert not record["source"].endswith(":" + path), (record["source"], path)
+    assert len(omitted_blob_urls) == len(omitted)
+    assert omitted_blob_urls.isdisjoint(fetch.urls)
+    assert not record_path.exists()
+    assert not record_path.is_symlink()
+
+
+_STARTED_POINT_IDS: Final[tuple[str, ...]] = ("before-any-request", "at-first-request")
+
+
+@pytest.mark.parametrize(
+    "point",
+    [demo1b_run.STARTED_BEFORE_ANY_REQUEST, demo1b_run.STARTED_AT_FIRST_REQUEST],
+    ids=_STARTED_POINT_IDS,
+)
+def test_the_preflight_absent_path_makes_no_consumption_difference(
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    paths.use_corpus(_corpus_without(_preflight_corpus(), "CODEOWNERS"))
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    monkeypatch.setattr(demo1b_run, "utc_clock", lambda: _FIXED_START_INSTANT)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == 0
+    assert sorted(item.name for item in paths.record_path.parent.iterdir()) == [
+        paths.record_path.name
+    ]
+    expected = demo1b_run.record_bytes(
+        demo1b_run.consumption_record(started_point=point, started_at_utc=_FIXED_START_INSTANT)
+    )
+    assert paths.record_path.read_bytes() == expected
+    assert paths.opener.requests, "the run made no request"
+    assert paths.opener.record_seen[0] == expected
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-1].endswith(" (written)"), lines

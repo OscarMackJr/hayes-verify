@@ -308,3 +308,163 @@ token; a disarmed refusal lets the run continue against that recorded corpus onl
   call: 'print'", "disallowed import: 'os'"]`, equal to the landed carve-out tuple (one `print`
   call, in `_emit`). SEC-23-01 one-liner: `44 9`.
 - `ruff check` on the three edited `.py` files: `All checks passed!`
+
+## 31-03 Task 1 -- the preflight
+
+Executor: gsd-executor for plan 31-03, 2026-09-30, base HEAD `8b96330572`. Every command used
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`. The tests exercise code that
+31-02 already landed, so this task has no module-absent opener: the first run of the 12 new tests
+was green (`12 passed, 31 deselected in 37.19s`). Each check below was disarmed by an exact,
+single-occurrence string swap in `tests/test_demo1b_run.py`. A scratch copy of the GREEN file was
+saved first, the named test was run, the swap was reversed by hand, and `cmp <scratch copy>
+tests/test_demo1b_run.py` printed nothing. No entry below is an `ImportError`, `NameError` or
+collection error.
+
+### Pre-registered absent-path table, reproduced before the tests were written
+
+A scratch script in the session scratchpad drove `demo1b_run.build_run_inputs` and
+`demo1b_run.assess` over `RecordedFetch` with `_preflight_corpus()` and `_corpus_without(...)`. It
+reproduced every row of the plan's § Absent evidence paths table:
+
+| Case | exit | written | GET count | evidence records |
+|---|---|---|---|---|
+| all four present | 0 | yes | 13 | EV-0001..EV-0004, EV-1001, EV-1002 |
+| README.md absent | 0 | yes | 12 | EV-0001..EV-0003, EV-1001, EV-1002 |
+| SECURITY.md absent | 0 | yes | 12 | EV-0001..EV-0003, EV-1001, EV-1002 |
+| CODEOWNERS absent | 0 | yes | 12 | EV-0001..EV-0003, EV-1001, EV-1002 |
+| .github/workflows/ci.yml absent | 0 | yes | 11 | EV-0001..EV-0003, EV-1001 |
+| none of the four present | 0 | yes | 8 | EV-1001 |
+
+In every case `stage_refusal` was None, `acquisition_primary_reason` was None, the counts were 21
+UNSUPPORTED and the run status was NO_CONTROL_RESOLVED. Over the unmodified 999999999 corpus, the
+same route returned exit 6 with `stage_refusal` `TARGET_REPOSITORY_SUBSTITUTED` after 1 GET.
+
+### Per-check RED
+
+1. **The no-record assertion.** Disarm: in
+   `::test_the_preflight_runs_the_full_pipeline_without_consuming_the_authorization`, the redirected
+   record is written first (`record_path.parent.mkdir(parents=True)`;
+   `record_path.write_bytes(b"{}\n")`, inserted after `_redirect_the_authorization`). Result:
+   `E       AssertionError: assert not True` /
+   `E        +  where True = exists()` at `tests\test_demo1b_run.py:996` / `1 failed in 5.42s`.
+   Restored; `cmp` silent.
+2. **The id rebuild.** Disarm: in `_preflight_corpus`,
+   `repository_entries[0]["body"]["id"] = demo1b_run.REPOSITORY_ID` ->
+   `= double.REPOSITORY_ID` (the id stays 999999999). The named preflight fails on the exit code
+   rather than raising an error: `E       assert 6 == 0` at `tests\test_demo1b_run.py:969` /
+   `1 failed in 3.25s`. Restored; `cmp` silent.
+3. **The two added paths.** Disarm: in `_preflight_corpus`, `if path in listed:` ->
+   `if path in listed or path == "CODEOWNERS":` (CODEOWNERS is not added). The named preflight fails
+   on the GET count: `E       AssertionError: assert 12 == 13` /
+   `E        +  where 12 = len([...]) ... RecordedFetch object ... .urls` at
+   `tests\test_demo1b_run.py:977` / `1 failed in 4.66s`. pytest stops at the first failed
+   assertion. The record-id assertion comes next in the same test, and it would also fail: the
+   scratch measurement's codeowners row gives EV-0001..EV-0003, EV-1001, EV-1002, not the six
+   expected ids. Restored; `cmp` silent.
+4. **The prediction comparison.** Disarm: in
+   `::test_the_preflight_matches_the_pre_registered_prediction`,
+   `predicted["EMS-CTRL-009"] = "PASS"` inserted after the 21-count assertion (one expected outcome
+   altered in memory). Result: `E           AssertionError: EMS-CTRL-009` /
+   `E           assert 'UNSUPPORTED' == 'PASS'` at `tests\test_demo1b_run.py:1025` /
+   `1 failed in 4.61s`. Restored; `cmp` silent.
+5. **The diff check.** Disarm: in
+   `::test_the_preflight_corpus_differs_from_the_frozen_corpus_only_by_the_id_and_the_two_added_paths`,
+   `preflight["responses"][0]["status"] = 299` inserted after `preflight = _preflight_corpus()` (a
+   third leaf changed). Result:
+   `E       AssertionError: assert [('responses'... 0, 'status')] == [('responses'...'body', 'id')]` /
+   `E         Left contains one more item: ('responses', 0, 'status')` at
+   `tests\test_demo1b_run.py:1065` / `1 failed in 0.36s`. Restored; `cmp` silent.
+6. **The unconditional check.** Disarm: `@pytest.mark.skipif(False, reason="disarm")` added above
+   `def test_the_preflight_runs_the_full_pipeline_without_consuming_the_authorization(`. Test
+   `::test_the_preflight_is_unconditional`:
+   `E       AssertionError: assert ['skip form: ... at line 958'] == []` /
+   `E         Left contains one more item: 'skip form: .skipif at line 958'` at
+   `tests\test_demo1b_run.py:1118` / `1 failed in 0.38s`. Restored; `cmp` silent.
+7. **The absent-path expectations.** Disarm: the `ci-workflow` case's expected GET count `11` ->
+   `12` in `_ABSENT_PATH_CASES`. Test
+   `::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[ci-workflow]`:
+   `E       AssertionError: assert 11 == 12` /
+   `E        +  where 11 = len([...]) ... RecordedFetch object ... .urls` at
+   `tests\test_demo1b_run.py:1195` / `1 failed in 4.42s`. Restored; `cmp` silent.
+8. **The record-bytes comparison.** Disarm: in
+   `::test_the_preflight_absent_path_makes_no_consumption_difference`, the expected record is built
+   with the other started point
+   (`started_point=demo1b_run.STARTED_POINTS[demo1b_run.STARTED_POINTS.index(point) - 1]`). Both
+   ids fail at `tests\test_demo1b_run.py:1240`:
+   `E       assert b'{\n  "autho...ve"\n  }\n}\n' == b'{\n  "autho...ve"\n  }\n}\n'` /
+   `E         At index 808 diff: b'B' != b'A'` (`before-any-request`), and `b'A' != b'B'`
+   (`at-first-request`) / `2 failed, 41 deselected in 8.11s`. Restored; `cmp` silent.
+
+### Measurement for the packet: the codeowners case
+
+A scratch script in the session scratchpad ran the preflight route over
+`_corpus_without(_preflight_corpus(), "CODEOWNERS")`. It reported `exit_code 0 written True`, and
+`package.json contains 'CODEOWNERS': False`: the written package names the absent path nowhere.
+The run retained three tree-listing responses. Each one, `retained_responses/RESP-0003.body`,
+`RESP-0005.body` and `RESP-0011.body`, lists
+`['.github', '.github/workflows', '.github/workflows/ci.yml', 'README.md', 'SECURITY.md']`, and
+each reported `equals the listing without CODEOWNERS: True` and `contains CODEOWNERS: False`.
+`retained files containing 'CODEOWNERS': 0`.
+
+So the absence can be read only by comparing the retained listing against
+`demo1b_run.REPOSITORY_ACQUISITION_PATHS`. Nothing in the run directory names the missing path.
+This is IN-05 / T-31-60, which is accepted.
+
+### GREEN
+
+The plan's exact command,
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_run.py -k preflight -v`,
+verbatim (`-q` and `-v` cancel, so it prints no per-test lines):
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 43 items / 31 deselected / 12 selected
+
+tests\test_demo1b_run.py ............                                    [100%]
+
+===================== 12 passed, 31 deselected in 36.51s ======================
+```
+
+The same command without `-q`
+(`./.venv/Scripts/python.exe -m pytest -p tests.aa4_suite_netblock tests/test_demo1b_run.py -k preflight -v`),
+verbatim, with every PASSED line:
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0 -- C:\temp\standars\hayes-verify\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collecting ... collected 43 items / 31 deselected / 12 selected
+
+tests/test_demo1b_run.py::test_the_preflight_runs_the_full_pipeline_without_consuming_the_authorization PASSED [  8%]
+tests/test_demo1b_run.py::test_the_preflight_matches_the_pre_registered_prediction PASSED [ 16%]
+tests/test_demo1b_run.py::test_the_preflight_corpus_differs_from_the_frozen_corpus_only_by_the_id_and_the_two_added_paths PASSED [ 25%]
+tests/test_demo1b_run.py::test_the_preflight_refuses_a_substituted_repository_id PASSED [ 33%]
+tests/test_demo1b_run.py::test_the_preflight_is_unconditional PASSED     [ 41%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[readme] PASSED [ 50%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[security] PASSED [ 58%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[codeowners] PASSED [ 66%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[ci-workflow] PASSED [ 75%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[none-of-four] PASSED [ 83%]
+tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_difference[before-any-request] PASSED [ 91%]
+tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_difference[at-first-request] PASSED [100%]
+
+===================== 12 passed, 31 deselected in 36.46s ======================
+```
+
+- Whole file, backgrounded (`tests/test_demo1b_run.py`): `43 passed in 66.95s (0:01:06)`.
+- Backgrounded with the governance, lint-regression and consumption-record gates
+  (`tests/test_demo1b_run.py tests/test_demo1b_phase30_governance.py
+  tests/test_lint_line_length_regression.py tests/test_demo1b_consumption_record.py`):
+  `75 passed in 75.32s (0:01:15)`.
+- `ruff check tests/test_demo1b_run.py`: `All checks passed!`
+- Frozen bytes: `sha256sum tests/fixtures/demo1b/transport/recorded_responses.json` ->
+  `378770e7e4a9cd7ccc002e9d52c97b57f183c2428f346554a17e33cb1a5dfdc9`; the P31-H9 commands print
+  `EXIT=0` x3 and only `tests/test_demo1a_profile_boundaries.py`,
+  `tests/test_demo1b_phase30_governance.py`; the acceptance `git diff --quiet 642820d67d... --
+  tests/demo1b_recorded_github.py tests/fixtures/demo1b/transport tests/fixtures/demo1a` prints
+  `EXIT=0`.

@@ -56,8 +56,14 @@ _SANCTIONED_DEMO1B_NETWORK_CAPABLE_IMPORTS: Final[dict[str, frozenset[str]]] = {
 # Phase 31 (D31-03, P30-H13): the one place os.environ may be read -- the run entry module, and
 # only it. Each entry maps to the exact sorted tuple of `_environment_or_log_problems` strings the
 # module produces now; 31-02 widens this tuple in the same commit that adds the read.
+# 31-02 Task 2 (D31-03), measured from the module: exactly one `environ` attribute (main's one
+# credential read), one `os` import, and one `print` call (`_emit`, the report and refusal lines).
 _SANCTIONED_DEMO1B_ENVIRONMENT_READERS: Final[dict[str, tuple[str, ...]]] = {
-    "src/hayes_verify/demo1b_run.py": ("disallowed import: 'os'",),
+    "src/hayes_verify/demo1b_run.py": (
+        "disallowed attribute: 'environ'",
+        "disallowed call: 'print'",
+        "disallowed import: 'os'",
+    ),
 }
 
 # The 30-02/30-03 row set: one row per landed module, measured from its own AST at this commit.
@@ -189,7 +195,8 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
         },
     },
     # Phase 31 (D31-03): the run entry module, measured from its own AST at 31-01 and re-measured
-    # at 31-02 Task 1 (the pinned run inputs: contract, profile route, registry, the run).
+    # at 31-02 Task 1 (the pinned run inputs: contract, profile route, registry, the run) and at
+    # 31-02 Task 2 (`main`: the credential variable's name and `make_fetch`).
     "demo1b_run.py": {
         "plain": frozenset({"hashlib", "json", "os", "re", "tempfile"}),
         "from": frozenset(
@@ -202,7 +209,13 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
             ),
             "demo1b_evidence_acquisition": frozenset({"run_live_assessment"}),
             "demo1b_github_transport": frozenset(
-                {"REPOSITORY_HOST", "REPOSITORY_OWNER", "REPOSITORY_NAME"}
+                {
+                    "CREDENTIAL_ENV_VAR_NAME",
+                    "REPOSITORY_HOST",
+                    "REPOSITORY_OWNER",
+                    "REPOSITORY_NAME",
+                    "make_fetch",
+                }
             ),
             "demo1b_live_target_resolution": frozenset({"LiveTargetRegistration"}),
         },
@@ -255,7 +268,7 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     ),
     # Phase 31 (D31-03).
     "tests/test_demo1b_consumption_record.py": frozenset(),
-    "tests/test_demo1b_run.py": frozenset(),
+    "tests/test_demo1b_run.py": frozenset({"demo1b_recorded_github"}),
 }
 
 

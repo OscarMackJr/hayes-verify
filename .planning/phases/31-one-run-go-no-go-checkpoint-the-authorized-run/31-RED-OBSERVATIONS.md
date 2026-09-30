@@ -198,3 +198,113 @@ file by hand, and `cmp <scratch copy> <file>` prints nothing. No git undo comman
 - `_environment_or_log_problems(demo1b_run.py)`: `["disallowed import: 'os'"]` (carve-out
   unchanged in this task); SEC-23-01 one-liner: `44 9`.
 - `ruff check` on the three edited `.py` files: `All checks passed!`
+
+## 31-02 Task 2 -- main
+
+Same method as Task 1: one anchored swap per check (each anchor occurring exactly once, a scratch
+copy saved first), the named test run, the reverse swap applied by hand, and
+`cmp <scratch copy> <file>` silent. No git undo command was used. Every refusal test drives the real
+`main` under `redirected_run_paths`, over the in-memory `_preflight_corpus()`, with the synthetic
+token; a disarmed refusal lets the run continue against that recorded corpus only (netblock on).
+
+1. **Step 1, the authorization check.** Disarm: `main`'s `require_authorization_unconsumed(...)`
+   call replaced by `pass`. `::test_an_expired_authorization_is_refused_before_any_record_or_request`
+   (started point `AT_FIRST_REQUEST`, planted marker) fails at `tests\test_demo1b_run.py:529`:
+   `E       assert 14 == 20` / `E        +  where 20 = demo1b_run.EXIT_AUTHORIZATION_EXPIRED` /
+   `1 failed in 2.85s` (the first-request wrapper refused inside the run, which reported
+   `EXIT_RUN_FAILED`). Restored; `cmp` silent.
+2. **Step 2, the unruled started point.** Disarm: `if STARTED_POINT not in STARTED_POINTS:` ->
+   `if False:`. `::test_an_unruled_started_point_is_refused_before_any_record_or_request` fails at
+   `tests\test_demo1b_run.py:572`: `E       assert 0 == 22` /
+   `E        +  where 22 = demo1b_run.EXIT_STARTED_POINT_NOT_RULED` / `1 failed in 6.23s` (the run
+   went ahead, unconsumed). Restored; `cmp` silent.
+3. **Step 3, the run directory.** Disarm: `if RUN_DIRECTORY.exists() or
+   RUN_DIRECTORY.is_symlink():` -> `if False:`.
+   `::test_a_present_run_directory_is_refused_before_any_record_or_request` fails at
+   `tests\test_demo1b_run.py:608`: `E       assert 0 == 24` /
+   `E        +  where 24 = demo1b_run.EXIT_RUN_DIRECTORY_PRESENT` / `1 failed in 6.26s`. Restored;
+   `cmp` silent.
+4. **Step 4, the credential.** Disarm: `if not token:` -> `if False:`.
+   `::test_an_absent_credential_is_refused_before_any_record_or_request` fails at
+   `tests\test_demo1b_run.py:586`: `E       assert 14 == 23` /
+   `E        +  where 23 = demo1b_run.EXIT_CREDENTIAL_ABSENT` / `1 failed in 3.22s` (the record was
+   consumed and the transport's own token validation then refused). Restored; `cmp` silent.
+5. **Step 6, the contract bytes check.** Disarm: `load_live_target_contract`'s
+   `if hashlib.sha256(data).hexdigest() != LIVE_TARGET_CONTRACT_SHA256:` -> `if False:`.
+   `::test_a_changed_target_contract_is_refused_before_any_record_or_request` fails at
+   `tests\test_demo1b_run.py:625`: `E       assert 0 == 25` /
+   `E        +  where 25 = demo1b_run.EXIT_RUN_INPUT_REFUSED` / `1 failed in 5.20s` (the changed
+   contract was consumed and run). Restored; `cmp` silent.
+6. **Step 6, `main`'s refusal branch.** Disarm: `except RunInputRefusedError as exc:` ->
+   `except ZeroDivisionError as exc:`. The same test fails with the refusal escaping `main`:
+   `E           hayes_verify.demo1b_run.RunInputRefusedError: RUN_INPUT_REFUSED: the live target
+   contract is not the approved bytes` / `1 failed in 0.35s`. Restored; `cmp` silent.
+   **Disclosure:** this failure is an uncaught domain exception, not an assertion failure. It is
+   the branch's own refusal reaching the test unconverted, not an `ImportError`, `NameError` or
+   collection error; entry 5 is the assertion-failure RED for the same refusal.
+7. **Step 7, the consumption refusal.** Disarm: step 7's `except ConsumptionRefusedError as exc:
+   return _refused(...)` -> `except ConsumptionRefusedError: pass`.
+   `::test_a_consumed_authorization_is_refused_before_any_record_or_request` fails in its second
+   half (step 1 stubbed, so the planted record is met by the `os.link` backstop at step 7) at
+   `tests\test_demo1b_run.py:557`: `E       assert 0 == 21` / `1 failed in 5.80s`. Restored;
+   `cmp` silent.
+8. **The started-point dispatch.** Disarm: the two branch conditions swapped
+   (`== STARTED_AT_FIRST_REQUEST` at step 5 and `== STARTED_BEFORE_ANY_REQUEST` at step 7
+   exchanged). Both dispatch tests fail: `::test_main_consumes_before_any_request_at_the_entry_point`
+   at `tests\test_demo1b_run.py:643`:
+   `E       AssertionError: assert 'AT_FIRST_REQUEST' == 'BEFORE_ANY_REQUEST'`; and
+   `::test_main_consumes_at_the_first_request` at `tests\test_demo1b_run.py:664`:
+   `E       assert [b'{\n  "auth...e"\n  }\n}\n'] == [None]` (the record existed at the hand-over
+   to `assess`) / `2 failed in 13.48s`. Restored; `cmp` silent.
+9. **The report's `(written)`.** Disarm: `state = "written" if CONSUMPTION_RECORD_PATH.exists()
+   else "not written"` -> `state = "not written"`.
+   `::test_main_prints_exactly_the_exit_code_package_path_sha256_and_record_path` fails at
+   `tests\test_demo1b_run.py:730`:
+   `E       AssertionError: assert ['exit_code: ...not written)'] == ['exit_code: ...on (written)']`
+   / `1 failed in 5.67s`. Restored; `cmp` silent.
+10. **The carve-out tuple.** Disarm: the `"disallowed attribute: 'environ'"` entry dropped from
+    `_SANCTIONED_DEMO1B_ENVIRONMENT_READERS["src/hayes_verify/demo1b_run.py"]`.
+    `tests/test_demo1b_phase30_governance.py::test_no_demo1b_module_reads_the_environment_logs_or_prints`
+    fails at `tests\test_demo1b_phase30_governance.py:737`:
+    `E       AssertionError: {'src/hayes_verify/demo1b_run.py': ("disallowed attribute: 'environ'",
+    "disallowed call: 'print'", "disallowed import: 'os'")}` / `1 failed in 0.26s`. Restored;
+    `cmp` silent.
+11. **The token sweep.** Disarm: `_token_findings` returns `[]`.
+    `::test_the_token_sweep_fires_on_a_planted_token` fails at `tests\test_demo1b_run.py:815`:
+    `E       AssertionError: assert [] != []` (on the planted-stdout case; pytest printed the synthetic
+    fine-grained token, which is built from fragments in `tests/demo1b_recorded_github.py`) /
+    `1 failed in 0.36s`. Restored; `cmp` silent.
+12. **The single `environ` read** (additional, beyond the named list). Disarm: a second read
+    `def _planted_second_read() -> object: return os.environ` planted before the `__main__` guard.
+    `::test_the_token_is_read_only_in_main_from_the_named_variable` fails at
+    `tests\test_demo1b_run.py:485`: `E       assert 2 == 1` / `1 failed in 0.34s`. Restored; `cmp`
+    silent.
+13. **No arguments** (additional, beyond the named list). Disarm: `def main() -> int:` ->
+    `def main(argv: list[str] | None = None) -> int:`.
+    `::test_the_command_takes_no_arguments_and_has_no_mode` fails at
+    `tests\test_demo1b_run.py:510`: `E       assert mappingproxy(...e' = None">})) == {}` /
+    `1 failed in 0.27s`. Restored; `cmp` silent.
+
+### GREEN
+
+- `tests/test_demo1b_run.py` collects `31 tests`; the nine parametrize ids are exactly
+  `ok-before-any-request`, `ok-first-request`, `expired`, `consumed`, `unruled`, `no-credential`,
+  `run-directory`, `contract`, `pre-request-refusal`.
+- First verify run: `1 failed, 85 passed in 42.89s`. The failure was the new print test's own
+  expectation: pytest's configured basetemp (`pyproject.toml` `--basetemp=.pytest-temp`) is inside
+  this repository, so the report printed the redirected paths repo-relative, as the plan's path
+  rule specifies, while the test expected absolute paths. The test now applies the same rule; the
+  module did not change.
+- Task 2 verify (`tests/test_demo1b_run.py tests/test_demo1b_consumption_record.py
+  tests/test_demo1b_phase30_governance.py tests/test_demo1a_profile_boundaries.py
+  tests/test_lint_line_length_regression.py`): `86 passed in 48.59s`.
+- Whole-source sweeps plus every `tests/test_demo1b_*.py` (`tests/test_aa4_suite_lint.py
+  tests/test_stream_phase_governance.py tests/test_aa4_launcher_purity.py
+  tests/test_aa4_run_record_sink.py tests/test_aa4_suite_offline.py
+  tests/test_stream_identity_authority.py tests/test_lint_line_length_regression.py
+  tests/test_demo1a_profile_boundaries.py tests/test_demo1b_*.py`, backgrounded): `512 passed in
+  294.74s (0:04:54)`.
+- `_environment_or_log_problems(demo1b_run.py)`: `["disallowed attribute: 'environ'", "disallowed
+  call: 'print'", "disallowed import: 'os'"]`, equal to the landed carve-out tuple (one `print`
+  call, in `_emit`). SEC-23-01 one-liner: `44 9`.
+- `ruff check` on the three edited `.py` files: `All checks passed!`

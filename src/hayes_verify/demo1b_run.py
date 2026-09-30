@@ -388,3 +388,109 @@ def build_run_inputs(
 def assess(run_inputs: dict) -> dict:
     """The run: the only reference to `run_live_assessment` in this module."""
     return demo1b_evidence_acquisition.run_live_assessment(**run_inputs)
+
+
+# ---------------------------------------------------------------------------------------------
+# The command (D31-03): no arguments, no mode
+# ---------------------------------------------------------------------------------------------
+
+
+def _display_path(path: Path) -> str:
+    """Repo-relative POSIX when `path` is inside this repository; absolute POSIX otherwise."""
+    try:
+        return path.relative_to(REPOSITORY_ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def _emit(lines: list[str]) -> None:
+    """The module's one `print`: the report and refusal lines, and nothing else."""
+    for line in lines:
+        print(line)
+
+
+def _record_line() -> str:
+    state = "written" if CONSUMPTION_RECORD_PATH.exists() else "not written"
+    return f"consumption_record: {_display_path(CONSUMPTION_RECORD_PATH)} ({state})"
+
+
+def _refused(code: str, exit_code: int) -> int:
+    _emit([f"refusal: {code}", f"exit_code: {exit_code}", _record_line()])
+    return exit_code
+
+
+def _consumption_exit_code(code: str) -> int:
+    if code == AUTHORIZATION_EXPIRED:
+        return EXIT_AUTHORIZATION_EXPIRED
+    if code == CONSUMPTION_RECORD_ALREADY_EXISTS:
+        return EXIT_AUTHORIZATION_CONSUMED
+    return EXIT_CONSUMPTION_RECORD_FAILED
+
+
+def main() -> int:
+    """The one DEMO-1B run. Every local refusal comes before any record or request; once the
+    record is written it stays, whatever exit code the run then returns (ONERUN-03)."""
+    # 1. The authorization is neither expired (v4.1 closed) nor already consumed.
+    try:
+        require_authorization_unconsumed(
+            record_path=CONSUMPTION_RECORD_PATH, close_marker_path=V41_CLOSE_MARKER_PATH
+        )
+    except ConsumptionRefusedError as exc:
+        return _refused(exc.code, _consumption_exit_code(exc.code))
+    # 2. The go/no-go ruling has selected a started point.
+    if STARTED_POINT not in STARTED_POINTS:
+        return _refused(STARTED_POINT_NOT_RULED, EXIT_STARTED_POINT_NOT_RULED)
+    # 3. The run directory does not exist yet.
+    if RUN_DIRECTORY.exists() or RUN_DIRECTORY.is_symlink():
+        return _refused(RUN_DIRECTORY_PRESENT, EXIT_RUN_DIRECTORY_PRESENT)
+    # 4. The one credential read (D31-03, P30-H13): never printed, logged or written.
+    token = os.environ.get(demo1b_github_transport.CREDENTIAL_ENV_VAR_NAME)
+    if not token:
+        return _refused(CREDENTIAL_ABSENT, EXIT_CREDENTIAL_ABSENT)
+
+    def token_provider() -> str:
+        return token
+
+    # 5. The transport; at the first-request point the record is written just before request 1.
+    fetch = demo1b_github_transport.make_fetch(token_provider=token_provider, clock=utc_clock)
+    if STARTED_POINT == STARTED_AT_FIRST_REQUEST:
+        fetch = consuming_fetch(
+            fetch,
+            record_path=CONSUMPTION_RECORD_PATH,
+            close_marker_path=V41_CLOSE_MARKER_PATH,
+            clock=utc_clock,
+        )
+    # 6. The pinned inputs: the frozen contract and the gated profile.
+    try:
+        run_inputs = build_run_inputs(fetch=fetch, clock=utc_clock, run_root=RUN_DIRECTORY)
+    except RunInputRefusedError as exc:
+        return _refused(exc.code, EXIT_RUN_INPUT_REFUSED)
+    # 7. At the before-any-request point the record is written now, after every local check.
+    if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST:
+        try:
+            consume_before_any_request(
+                record_path=CONSUMPTION_RECORD_PATH,
+                close_marker_path=V41_CLOSE_MARKER_PATH,
+                clock=utc_clock,
+            )
+        except ConsumptionRefusedError as exc:
+            return _refused(exc.code, _consumption_exit_code(exc.code))
+    # 8. The run. An unclassified exception propagates.
+    result = assess(run_inputs)
+    # 9. The report.
+    written = bool(result["written"])
+    package = RUN_DIRECTORY / "package.json"
+    _emit(
+        [
+            f"exit_code: {result['exit_code']}",
+            f"package: {_display_path(package) if written else 'none'}",
+            f"package_sha256: {(result['package_sha256'] or 'none') if written else 'none'}",
+            _record_line(),
+        ]
+    )
+    # 10.
+    return result["exit_code"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

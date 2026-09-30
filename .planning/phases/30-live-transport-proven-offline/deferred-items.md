@@ -75,3 +75,18 @@ verbatim below; the text after each colon is the option's own description as it 
 
 **Not ruled, and left to the fix round without a ruling:** P30R4-WR-02 (the WR-05 AST gate
 misses tuple, walrus and `globals()` rebinding; test hardening only), P30R4-IN-01..04.
+
+## DI-30-SEC-01: how T-30-03 is closed after security re-audit 3
+
+30-SECURITY.md § Re-audit 3 (a025e0ba45) kept T-30-03 OPEN. The redirect tests' fake 3xx is not shaped like
+a real one: a follow gated on `"Location" in exc.headers` passes all 33 tests, yet follows a real GitHub-shaped
+301 with the Bearer token. The shipped transport makes one request and returns the 3xx in every probe.
+
+**Developer ruling, verbatim selection**, asked through the orchestrator's own AskUserQuestion in the main
+session on 2026-09-30: "Realistic-3xx test, then re-audit (Recommended)". This means: add a test that drives the
+REAL _OPENER and the stdlib error chain, with only https_open replaced by canned GitHub-shaped 3xx responses (a
+real HTTPMessage, a canonical Location, a JSON body with `url`, each of 301/302/303/307/308), asserting exactly
+one open. Test-only. Then one more focused re-audit. If that re-audit still finds an escape, the orchestrator
+returns to the developer.
+
+No accept of T-30-03 was ruled.

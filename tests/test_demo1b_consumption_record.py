@@ -655,3 +655,38 @@ def test_the_close_marker_is_checked_before_the_record_when_both_exist(tmp_path:
 
     assert record_path.read_bytes() == planted
     assert spy.urls == []
+
+
+# P31-IN-01 (mutant M06): the temporary file's bytes are fsynced, on its own descriptor, before
+# `os.link` publishes it. The parent directory is not fsynced (disclosed in 31-REVIEW-FIX.md).
+
+
+def test_the_record_is_fsynced_before_it_is_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_path, _marker = _paths(tmp_path)
+    events: list[tuple[str, object]] = []
+    real_fsync = demo1b_run.os.fsync
+    real_link = demo1b_run.os.link
+
+    def _spy_fsync(fd: int) -> None:
+        events.append(("fsync", fd))
+        real_fsync(fd)
+
+    def _spy_link(source: str, target: object) -> None:
+        events.append(("link", Path(source).read_bytes()))
+        real_link(source, target)
+
+    monkeypatch.setattr(demo1b_run.os, "fsync", _spy_fsync)
+    monkeypatch.setattr(demo1b_run.os, "link", _spy_link)
+    record = demo1b_run.consumption_record(
+        started_point=demo1b_run.STARTED_BEFORE_ANY_REQUEST, started_at_utc=_INSTANT
+    )
+
+    demo1b_run.write_consumption_record(record, record_path=record_path)
+
+    assert [kind for kind, _value in events] == ["fsync", "link"]
+    assert isinstance(events[0][1], int)
+    assert events[1][1] == demo1b_run.record_bytes(record)
+    assert record_path.read_bytes() == demo1b_run.record_bytes(record)
+    assert _temporaries(tmp_path) == []

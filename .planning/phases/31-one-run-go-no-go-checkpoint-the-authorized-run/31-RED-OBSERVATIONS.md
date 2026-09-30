@@ -822,3 +822,11 @@ pytest basetemp, which the selected test writes under.
    `::test_consume_before_any_request_writes_the_record_at_its_point`: teardown `ERROR` at the same
    assertion (`At index 1 diff: ('test_consume_before_any_reques0/record.json', b'{...`) /
    `1 passed, 1 error in 1.07s`. Restored; compare equal.
+
+### P31-IN-01 -- fsync before publish (M06)
+
+1. **The fsync** (`write_consumption_record`). Disarm: `os.fsync(handle.fileno())` -> `pass`
+   (mutant M06). Test `::test_the_record_is_fsynced_before_it_is_published`:
+   `E       AssertionError: assert ['link'] == ['fsync', 'link']` / `1 failed in 0.92s`.
+   Restored; compare equal. The parent directory is still not fsynced after `os.link`; that part
+   of P31-IN-01 is disclosed in 31-REVIEW-FIX.md, not fixed.

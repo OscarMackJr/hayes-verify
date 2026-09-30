@@ -2,7 +2,7 @@
 phase: 31
 slug: one-run-go-no-go-checkpoint-the-authorized-run
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-09-30
 ---
@@ -80,11 +80,11 @@ To be filled per task by the planner (each plan's tasks and `<verify>` fields). 
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 600 s (foreground)
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 600 s (foreground)
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** plan-time compliant 2026-09-30 (plan-checker iteration 2, VERIFICATION PASSED; Dimension 8a-8d). wave_0_complete stays false until the Wave 0 test files exist.

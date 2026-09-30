@@ -451,9 +451,9 @@ current-session code (Phase 30, closed 2026-09-30).
 **If this table is empty:** N/A -- see rows above. Every other claim in this document was read
 directly from source files in this repository at HEAD `a464f97f5b`, not inferred.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **What counts as "started" for consumption-record purposes?**
+1. **What counts as "started" for consumption-record purposes?** (RESOLVED)
    - What we know: CONTEXT.md is explicit that this is "not decided here, by the roadmap's own open
      fork" and is "put to the developer at the go/no-go checkpoint, never inferred." Candidate points
      in `run_live_assessment`'s own call order: (a) entry-module process start / credential read
@@ -474,9 +474,9 @@ directly from source files in this repository at HEAD `a464f97f5b`, not inferred
      logic. Do not pre-build a third, "only if it returns" variant unless the packet explicitly
      offers it as a third option -- that would need its own success/failure branch inside
      `run_live_assessment`'s own try/except structure, which is Phase-30-owned code this phase should
-     not need to modify.
+     not need to modify. **Resolution:** two points pre-built as named functions (31-01 Task 1: `consume_before_any_request`, `consuming_fetch`; wired in 31-02 Task 2), `STARTED_POINT` pinned `None`; the developer selects at the go/no-go gate (31-05 Task 2, item STARTED); the one-line edit is 31-06 Task 1, pinned by `test_the_started_point_is_the_ruled_value` (31-04 Task 1); `Other` returns to the developer.
 
-2. **Does `demo1b_run.py`'s body, once actually written, touch anything `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS` cares about?**
+2. **Does `demo1b_run.py`'s body, once actually written, touch anything `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS` cares about?** (RESOLVED)
    - What we know: the exemption set (currently 9) exists for modules whose refusal/outcome
      vocabulary is assigned outside the normal Phase-23-gated route, earned by a test proving no
      outcome is assigned independently (the `demo1b_evidence_acquisition.py` precedent).
@@ -486,7 +486,7 @@ directly from source files in this repository at HEAD `a464f97f5b`, not inferred
    - Recommendation: the planner should run the existing `_gate_bypassing_consumers`/
      `_fallback_bypasses` sweep functions (`tests/test_demo1a_profile_boundaries.py`) against a draft
      of the real module body as an early planning-time smoke check, before committing to "no widening
-     needed" (Assumption A2).
+     needed" (Assumption A2). **Resolution:** no widening; the module carries no outcome string or consumer name (P31-H13), and 31-01 Task 1 and 31-02 Tasks 1-2 verify it against the real body with `test_the_outside_glob_routing_exemptions_are_the_measured_set` and the acceptance one-liner printing `44 9`.
 
 ## Environment Availability
 

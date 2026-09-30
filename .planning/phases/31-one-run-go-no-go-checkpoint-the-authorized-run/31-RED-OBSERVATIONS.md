@@ -714,3 +714,13 @@ is called from `demo1b_run`, and no import-row pin changes.
    failed (record `exists()`, `ConsumptionRefusedError: CONSUMPTION_INSTANT_INVALID`,
    `RuntimeError: planted clock failure`) / `8 failed, 9 passed, 57 deselected in 15.34s`.
    Restored; compare equal.
+
+### P31-WR-01 -- a first-request consumption refusal is classified, never swallowed
+
+1. **The stop wrapper** (`main`, step 5: `fetch = _stopping_on_refusal(fetch,
+   first_request_refusals)`). Disarm: that line removed, so a `ConsumptionRefusedError` raised in
+   the first fetch reaches `run_live_assessment`'s catch-all again. Tests
+   `-k "first_request_record_write_failure or first_request_refusal_after"`:
+   `E       assert 14 == 26` (write failure), `E       assert 14 == 21` (record appears),
+   `E       assert 14 == 20` (marker appears) / `3 failed, 74 deselected in 7.29s` -- the
+   reviewer's exit-14 defect, reproduced by each test. Restored; compare equal.

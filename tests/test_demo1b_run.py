@@ -1467,3 +1467,77 @@ def test_a_missing_ems_root_is_refused_before_any_record_or_request(
     assert not paths.record_path.exists()
     assert paths.opener.requests == []
     assert not paths.package_path.exists()
+
+
+# P31-WR-01: at the first-request point, a refused record stops the run before request 1 with its
+# own exit code; nothing is written to the run directory, so a later start is not refused with 24.
+
+
+def _raise_permission_error(*_args: object, **_kwargs: object) -> None:
+    raise PermissionError("planted")
+
+
+def test_a_first_request_record_write_failure_exits_26_and_leaves_the_authorization_unconsumed(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_AT_FIRST_REQUEST)
+    real_link = demo1b_run.os.link
+    monkeypatch.setattr(demo1b_run.os, "link", _raise_permission_error)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_CONSUMPTION_RECORD_FAILED == 26
+    _assert_refused_before_anything(
+        paths, capsys.readouterr().out, "CONSUMPTION_RECORD_WRITE_FAILED"
+    )
+    assert not paths.record_path.exists()
+    assert sorted(item.name for item in paths.record_path.parent.iterdir()) == []
+
+    # Nothing was consumed, so the next start is not refused (no exit 24): it runs and consumes.
+    monkeypatch.setattr(demo1b_run.os, "link", real_link)
+
+    second_exit_code = demo1b_run.main()
+
+    assert second_exit_code == 0
+    assert second_exit_code != demo1b_run.EXIT_RUN_DIRECTORY_PRESENT
+    assert _record_of(paths)["started_point"] == "AT_FIRST_REQUEST"
+    assert paths.opener.requests, "the second start made no request"
+    assert paths.opener.record_seen[0] == paths.record_path.read_bytes()
+    assert paths.package_path.is_file()
+
+
+@pytest.mark.parametrize(
+    ("planted", "code", "expected_exit"),
+    [
+        ("record", "CONSUMPTION_RECORD_ALREADY_EXISTS", 21),
+        ("marker", "AUTHORIZATION_EXPIRED", 20),
+    ],
+    ids=["record-appears", "marker-appears"],
+)
+def test_a_first_request_refusal_after_the_entry_checks_is_classified_not_swallowed(
+    planted: str,
+    code: str,
+    expected_exit: int,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_AT_FIRST_REQUEST)
+    planted_path = paths.record_path if planted == "record" else paths.marker_path
+    planted_bytes = b'{"planted": true}\n'
+    real_assess = demo1b_run.assess
+
+    def _plant_then_assess(run_inputs: dict) -> dict:
+        planted_path.write_bytes(planted_bytes)
+        return real_assess(run_inputs)
+
+    monkeypatch.setattr(demo1b_run, "assess", _plant_then_assess)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == expected_exit
+    _assert_refused_before_anything(paths, capsys.readouterr().out, code)
+    assert planted_path.read_bytes() == planted_bytes
+    assert not paths.package_path.exists()

@@ -321,6 +321,29 @@ def consuming_fetch(
     return _consuming
 
 
+class _FirstRequestRefused(BaseException):
+    """Raised by `_stopping_on_refusal` when the first-request point refuses its record. A
+    `BaseException`, so `run_live_assessment`'s `except Exception` handlers never turn the
+    refusal into a governed package (P31-WR-01): it returns straight to `main` with no request
+    made and nothing written."""
+
+
+def _stopping_on_refusal(
+    fetch: Callable[[str], object], refusals: list[ConsumptionRefusedError]
+) -> Callable[[str], object]:
+    """Wrap a `consuming_fetch`: a `ConsumptionRefusedError` it raises is recorded in
+    `refusals` for `main` and the run is stopped by `_FirstRequestRefused`."""
+
+    def _stopping(url: str) -> object:
+        try:
+            return fetch(url)
+        except ConsumptionRefusedError as exc:
+            refusals.append(exc)
+            raise _FirstRequestRefused from exc
+
+    return _stopping
+
+
 # ---------------------------------------------------------------------------------------------
 # The run's pinned inputs (D31-03, D31-04)
 # ---------------------------------------------------------------------------------------------
@@ -500,6 +523,7 @@ def main() -> int:
         return _refused(CREDENTIAL_MALFORMED, EXIT_CREDENTIAL_MALFORMED)
     # 5. The transport; at the first-request point the record is written just before request 1.
     fetch = demo1b_github_transport.make_fetch(token_provider=token_provider, clock=utc_clock)
+    first_request_refusals: list[ConsumptionRefusedError] = []
     if STARTED_POINT == STARTED_AT_FIRST_REQUEST:
         fetch = consuming_fetch(
             fetch,
@@ -507,6 +531,7 @@ def main() -> int:
             close_marker_path=V41_CLOSE_MARKER_PATH,
             clock=utc_clock,
         )
+        fetch = _stopping_on_refusal(fetch, first_request_refusals)
     # 6. The pinned inputs: the frozen contract and the gated profile.
     try:
         run_inputs = build_run_inputs(fetch=fetch, clock=utc_clock, run_root=RUN_DIRECTORY)
@@ -530,8 +555,14 @@ def main() -> int:
             return _refused(exc.code, _consumption_exit_code(exc.code))
     # 8. The run, unless a pre-request check already refused it. An unclassified exception
     # propagates.
+    # At the first-request point a refused record (it exists, v4.1 closed, or the write failed)
+    # stops the run before request 1 and is reported with its own exit code (P31-WR-01).
     if result is None:
-        result = assess(run_inputs)
+        try:
+            result = assess(run_inputs)
+        except _FirstRequestRefused:
+            refusal = first_request_refusals[-1]
+            return _refused(refusal.code, _consumption_exit_code(refusal.code))
     # 9. The report.
     written = bool(result["written"])
     package = RUN_DIRECTORY / "package.json"

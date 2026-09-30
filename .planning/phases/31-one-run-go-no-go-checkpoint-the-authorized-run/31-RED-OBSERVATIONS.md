@@ -596,3 +596,29 @@ contain (`src/hayes_verify/demo1b_run.py`); each of those literals is split acro
 implicit concatenation, so the runtime strings are byte-identical to the plan's. The record contains no
 CR byte. `ruff check` over both edited `.py` files: `All checks passed!`. P31-H9: `EXIT=0` x3, and the
 modified-file list is `tests/test_demo1a_profile_boundaries.py`, `tests/test_demo1b_phase30_governance.py`.
+
+## 31-04 Task 2 -- packet
+
+Written 2026-09-30 by the 31-04 executor. File: `31-GO-NO-GO-PACKET.md` (new, LF only). No new check
+is added in this task: the packet is what Task 1's five packet tests read, and their per-check REDs are
+in § 31-04 Task 1 (all five failed on the absent packet before this task).
+
+**GREEN.** `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_go_no_go_gate_record.py`:
+`19 passed in 0.32s`.
+
+**Acceptance.** `grep -c "NOT YET RUN BY THE ORCHESTRATOR"` over the packet prints `2` (the two slots
+`### Orchestrator's own run` and `### Orchestrator's full-suite run` in § Preflight, left for the
+orchestrator). The packet contains no CR byte. `grep -c "^## "` prints `11`. `(Recommended)` appears
+nowhere in it, so start ruling Q6's label is cited as "Live mirror of fixture shape". The ID_LOOKUP
+section's quotation of `.planning/v4.1-RISKMVP-REPOSITORY-ID.md` § What this record does not decide was
+checked verbatim by script (`IDQUOTE_VERBATIM True`).
+
+**The absent-file wording (IN-05 / T-31-60).** The pinned statement "The package does not list the missing
+files by name; the retained tree listing under the run directory shows which were absent." is carried
+verbatim, as `PACKET_REQUIRED_STATEMENTS` requires. 31-03 measured that a retained listing names only the
+files that were present, and that nothing names an absent file. Read by omission against a complete
+listing, the pinned sentence holds. Read as "the listing marks the absent files", it would not. So the
+packet follows the pinned sentence at once with "Put precisely: the retained tree listing shows only the
+files that were present, and nothing in the package or the run directory names an absent file, so which
+of the four were absent can be worked out only by comparing that listing with the four paths above". No
+pinned string was changed.

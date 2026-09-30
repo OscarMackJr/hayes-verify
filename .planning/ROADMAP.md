@@ -163,7 +163,7 @@ blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rul
 - [x] **Phase 29: Live Contracts (Schema Widening)** - The assessment-package and
   target-contract schemas admit a closed live-source marker and the live target tuple shape,
   with fixture-only shapes unchanged
-- [ ] **Phase 30: Live Transport, Proven Offline** - A live, read-only GitHub REST transport
+- [x] **Phase 30: Live Transport, Proven Offline** - A live, read-only GitHub REST transport
   satisfies the existing fixture-provider seams, GET-only and credential-safe by code, proven
   entirely against recorded responses
 - [ ] **Phase 31: One Run -- Go/No-Go Checkpoint & The Authorized Run** - A network-free
@@ -1681,7 +1681,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 27. Certification & the Closing Review Gate | v4.0 | 21/21 | Complete | 2026-09-27 |
 | 28. W1 Diagnosis & Blocking Ruling | v4.1 | 6/6 | Complete | 2026-09-28 |
 | 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
-| 30. Live Transport, Proven Offline | v4.1 | 8/8 | In Progress | - |
+| 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 0/TBD | Not started | - |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 0/TBD | Not started | - |
 

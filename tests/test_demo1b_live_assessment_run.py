@@ -1186,7 +1186,7 @@ def _raising_at_finish_clock() -> object:
 
 
 def test_a_raising_finish_clock_keeps_an_earlier_stage_refusals_own_code(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """P30R3-WR-03 (Phase 30 review, round 3; mutants RC3 and RC4) under DI-30-R4-01, "Earlier
     stage's code": when the finish clock raises after an earlier stage has refused, the run returns
@@ -1250,6 +1250,83 @@ def test_a_raising_finish_clock_keeps_an_earlier_stage_refusals_own_code(
         assert result["exit_code"] == exit_code, label
         assert result["exit_code"] != acquisition.EXIT_RUN_FAILED, label
         assert result["stage_refusal"] == governed["stage_refusal"], label
+        assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE, label
+        assert result["package"] is None, label
+        assert result["written"] is False, label
+        assert result["package_sha256"] is None, label
+        assert not (run_root / "package.json").exists(), label
+        assert result["retained_artifact_ids"] == governed["retained_artifact_ids"], label
+
+    # P30R5-IN-01 (Phase 30 review, round 5; mutant B2): the other reachable earlier-stage codes,
+    # 11, 8 and 9, pinned the same way, so keeping only 6, 7 and 13 is caught.
+    real_retain = writer.retain_response
+    real_evaluate = evaluators.evaluate_every_control
+
+    def _refuse_the_first_retention(response: object, *, artifact_id: str, root: Path) -> object:
+        if artifact_id == "RESP-0001":
+            raise writer.RetainedWriteRefusedError("ARTIFACT_ALREADY_EXISTS", "planted")
+        return real_retain(response, artifact_id=artifact_id, root=root)
+
+    def _with_planted_input_problems(**kwargs: object) -> dict:
+        outcome = dict(real_evaluate(**kwargs))
+        outcome["input_problems"] = ["planted input problem"]
+        return outcome
+
+    unavailable_overrides = {
+        transport.repository_url(): transport.RawReply(429, (), b"", None)
+    }
+    later_cases: tuple[tuple[str, Callable[[], dict], object, str, object, int, str], ...] = (
+        (
+            "target unavailable",
+            lambda: {"fetch": double.RecordedFetch(overrides=unavailable_overrides)},
+            None,
+            "",
+            None,
+            acquisition.EXIT_TARGET_UNAVAILABLE,
+            acquisition.TARGET_RESOLUTION_UNAVAILABLE,
+        ),
+        (
+            "retention refused in resolution",
+            dict,
+            writer,
+            "retain_response",
+            _refuse_the_first_retention,
+            acquisition.EXIT_SEAL_REFUSED,
+            "ARTIFACT_ALREADY_EXISTS",
+        ),
+        (
+            "evaluation incomplete",
+            dict,
+            evaluators,
+            "evaluate_every_control",
+            _with_planted_input_problems,
+            acquisition.EXIT_EVALUATION_INCOMPLETE,
+            acquisition.EVALUATION_INPUT_INCOMPLETE,
+        ),
+    )
+    for index, case in enumerate(later_cases):
+        label, overrides_of, target, attribute, replacement, exit_code, stage_code = case
+        with monkeypatch.context() as patch:
+            if target is not None:
+                patch.setattr(target, attribute, replacement)
+            governed = acquisition.run_live_assessment(
+                **_base_kwargs(
+                    tmp_path, run_root=tmp_path / f"governed_late_{index}", **overrides_of()
+                )
+            )
+            assert governed["exit_code"] == exit_code, label
+            assert governed["written"] is True, label
+            assert governed["stage_refusal"] == stage_code, label
+
+            run_root = tmp_path / f"clock_late_{index}"
+            result = acquisition.run_live_assessment(
+                **_base_kwargs(
+                    tmp_path, run_root=run_root, clock=_raising_at_finish_clock(), **overrides_of()
+                )
+            )
+        assert result["exit_code"] == exit_code, label
+        assert result["exit_code"] != acquisition.EXIT_RUN_FAILED, label
+        assert result["stage_refusal"] == stage_code, label
         assert result["run_refusal"] == acquisition.RUN_UNCLASSIFIED_FAILURE, label
         assert result["package"] is None, label
         assert result["written"] is False, label

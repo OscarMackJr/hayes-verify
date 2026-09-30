@@ -1935,12 +1935,10 @@ def _github_redirect_header_block(location: str, body: bytes) -> bytes:
 
 
 class _CannedGitHubHttps:
-    """Stands in for the socket only. Its `https_open` is installed on the real `_OPENER`'s one
-    HTTPS handler instance, so every other handler in the chain is the shipped one. The first
-    request is answered with a GitHub-shaped `code` reply -- a header message parsed by the
-    stdlib's own parser, the real reason phrase, GitHub's JSON body -- which the real opener turns
-    into its own `HTTPError`. Any later request is a follow: recorded, answered `200 FOLLOWED`,
-    never sent. Each call is recorded as `(full_url, host, Authorization, timeout)`."""
+    """Stands in for the socket only, on the real `_OPENER`'s one HTTPS handler. The first request
+    gets a genuine stdlib `HTTPResponse` parsed from GitHub-shaped wire bytes (DI-30-SEC-02), which
+    the shipped chain turns into its own `HTTPError`; any later one is a follow, answered `200
+    FOLLOWED`, never sent. Each call is recorded as `(full_url, host, Authorization, timeout)`."""
 
     def __init__(self, code: int, location: str) -> None:
         self.code = code
@@ -1964,11 +1962,13 @@ class _CannedGitHubHttps:
         else:
             code, reason = 200, "OK"
             block, body = b"Content-Type: text/plain\r\n\r\n", b"FOLLOWED"
-        headers = _stdlib_parse_headers()(_byte_reader(block))  # type: ignore[operator]
-        self.header_types.append(type(headers))
-        url = request.full_url  # type: ignore[attr-defined]
-        response = _STDLIB_REQUEST.addinfourl(_byte_reader(body), headers, url, code)
-        response.msg = reason
+        wire = f"HTTP/1.1 {code} {reason}\r\n".encode("ascii") + block + body
+        sock = type("_WireSocket", (), {"makefile": lambda _s, *_a, **_k: _byte_reader(wire)})()
+        response_type = _stdlib_parse_headers().__globals__["HTTPResponse"]
+        response = response_type(sock, method="GET")
+        response.begin()
+        self.header_types.append(type(response.headers))
+        response.url, response.msg = request.full_url, reason  # as the stdlib's do_open does
         return response
 
 

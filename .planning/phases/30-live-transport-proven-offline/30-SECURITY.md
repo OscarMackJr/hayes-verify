@@ -2,9 +2,10 @@
 phase: 30
 slug: 30-live-transport-proven-offline
 status: draft
-threats_open: 3
+threats_open: 1
 asvs_level: default
 created: 2026-09-29
+re_audited: 2026-09-29 at HEAD a1b3de47e2
 ---
 
 # Phase 30 — Security
@@ -17,6 +18,13 @@ created: 2026-09-29
 > Implementation files were read only. Nothing under `src/`, `schemas/`, `tests/` or the phase's other
 > planning docs was modified by this audit; porcelain was `265` before and after every step. No network,
 > no live run, no real token: the DEMO-1B single-use authorization is unconsumed.
+>
+> **Re-audit, HEAD `a1b3de47e2`.** After the test-only gap closure (`80596de9a4`, `2d5c528953`, `2d0e9b527c`;
+> report `30-SECURITY-FIX.md`) the three open rows were re-verified. **T-30-07 and T-30-09 are now closed.
+> T-30-03 stays open**: its new test enforces the opener half of the row, but a fresh plant (a hand-written
+> redirect follow inside `_urllib_open`) passes every test and forwards the Bearer token to a foreign host.
+> See § Re-audit (HEAD `a1b3de47e2`). The 77 rows closed at `5e35a83d22` are unaffected. Only this file was
+> modified; porcelain was `265` before and `266` after, the one addition being this file.
 
 ---
 
@@ -114,14 +122,14 @@ File abbreviations used below: **GT** `tests/test_demo1b_github_transport.py`, *
 |-----------|----------|-----------|-------------|------------|--------|
 | T-30-01 | Elevation of Privilege | A non-GET request reaches an endpoint (TRANSPORT-03) | mitigate | GT:51 `test_the_http_verb_allowlist_is_pinned_to_exactly_get`: pins `ALLOWED_HTTP_METHODS == {"GET"}`, drives POST/PUT/PATCH/DELETE/HEAD through `github_get`, asserts `TRANSPORT_METHOD_REFUSED` and `opener.requests == []`. Green. Holds for the sanctioned call site; a second call site bypassing `github_get` is T-30-09's (open) concern | closed |
 | T-30-02 | Elevation of Privilege | A request reaches another host, scheme, repository or a ref/branch path | mitigate | GT:68, :89, :109, :151, all green. Scheme (http/ftp, token provider never called), five host spoofs (subdomain suffix, port, userinfo, upper case), 13 path refusals (other owner/repo, `/branches`, `/git/refs`, ref commit, short/upper SHA, `..`, fragment, trailing newline), refusal-code tuple derived from `_REQUEST_CHECKS`; URL builders keyword-only, no default, no `ref`/`branch` parameter anywhere | closed |
-| T-30-03 | Elevation of Privilege | A redirect silently moves a request off the ruled paths | mitigate | GT:955 `test_redirects_are_never_followed` exists and is green, but it only calls `_NoRedirectHandler.redirect_request` directly and checks that handler is installed. It never asserts the stdlib `HTTPRedirectHandler` is absent (review IN-02, left Info). **Demonstrated gap:** with `_OPENER` built as `build_opener(ProxyHandler({}), _NoRedirectHandler, urllib.request.HTTPRedirectHandler)`, an offline probe shows a 301 to `https://evil.example.invalid/steal` is followed with the `Authorization: Bearer …` header forwarded and `_require_admitted` bypassed, and all 27 GT tests still pass (`plant_redirect.txt`: `27 passed`). The FIX-6 backstop builds its reference from that same assignment, so it cannot see this. The shipped opener is correct (probe: only `_NoRedirectHandler`, the 301 raises `HTTPError`) | **open** |
-| T-30-04 | Information Disclosure | The token reaches a response, error string, exception message or repr (TRANSPORT-04) | mitigate | GT:1010 (both token shapes, seven failure replies, bad-token precondition error, injected-header positive control) and GT:269 (duck `HTTPError` carrying the token in headers, `str`, `repr`; only allowlisted headers survive). Green. Strengthened by WR-01: GT:455 `test_a_response_side_exception_is_a_classified_transport_failure_never_a_raise` plants the token in a raised exception's message and asserts it is absent (`github_get` records `type(exc).__name__` only) | closed |
-| T-30-05 | Information Disclosure | The module reads the credential from the environment itself | mitigate | GT:1064 `test_the_credential_environment_variable_name_is_pinned`: pins `HAYES_DEMO1B_GITHUB_TOKEN`; AST bans any `os` import and any `environ`/`getenv`/`putenv` name or attribute in the transport. Green. GV:668 covers every demo1b source module. (WR-07 later also removed the default `ProxyHandler`, which read proxy variables, not the credential) | closed |
-| T-30-06 | Tampering | A test reaches the real network (TRANSPORT-07) | mitigate | GT:1053 `test_an_unstubbed_fetch_is_refused_by_the_netblock`: asserts `sys._hayes_verify_aa4_netblock_installed is True` before fetching, then observes `URLError: NetworkAccessBlockedError`. Green. Audit check: there is no conftest, so the netblock exists only under `-p`; the only unstubbed-opener fetch in every `tests/test_demo1b_*.py` is this test, which fails closed without the flag (all other fetch sites pass `opener=` or monkeypatch `_OPENER`) | closed |
-| T-30-07 | Tampering | TLS verification disabled | mitigate | GT:977 `test_tls_verification_is_never_disabled` exists and is green, but it bans only the names/attributes `_create_unverified_context`, `CERT_NONE`, `check_hostname`, `verify_mode`, `context`. A keyword argument `context=` is an `ast.keyword`, not a Name, so it is invisible. **Demonstrated gap:** planting `urllib.request.HTTPSHandler(context=urllib.request.ssl.SSLContext(urllib.request.ssl.PROTOCOL_TLS))` in the `_OPENER` assignment yields a live HTTPS handler with `verify_mode = CERT_NONE`, `check_hostname = False` (Python 3.12.10); the banned-name set finds nothing, the import allowlist, env/log ban, WR-07 proxy gate and single-call-site AST all pass, and all 27 GT tests pass (`plant_tls.txt`: `27 passed, 16 warnings`; the warnings are deprecation notices, not failures). No `ssl` import is needed (`urllib.request.ssl` is reachable). The shipped opener's HTTPS context is `CERT_REQUIRED` (control run) | **open** |
+| T-30-03 | Elevation of Privilege | A redirect silently moves a request off the ruled paths | mitigate | GT:955 `test_redirects_are_never_followed` exists and is green, but it only calls `_NoRedirectHandler.redirect_request` directly and checks that handler is installed. It never asserts the stdlib `HTTPRedirectHandler` is absent (review IN-02, left Info). **Demonstrated gap:** with `_OPENER` built as `build_opener(ProxyHandler({}), _NoRedirectHandler, urllib.request.HTTPRedirectHandler)`, an offline probe shows a 301 to `https://evil.example.invalid/steal` is followed with the `Authorization: Bearer …` header forwarded and `_require_admitted` bypassed, and all 27 GT tests still pass (`plant_redirect.txt`: `27 passed`). The FIX-6 backstop builds its reference from that same assignment, so it cannot see this. The shipped opener is correct (probe: only `_NoRedirectHandler`, the 301 raises `HTTPError`). **Re-audit (HEAD `a1b3de47e2`):** GT:1101 `test_the_built_opener_cannot_follow_a_redirect` (`80596de9a4`) now inspects `transport._OPENER` and the opener the executed source leaves, against fixed expectations (no `HTTPRedirectHandler` but `_NoRedirectHandler`; `handle_error[http][301..308] == ["_NoRedirectHandler"]`), and drives all five 3xx through the opener's own `error("https", …)` dispatch asserting no follow-up and `HTTPError.code == status`. It kills the original `redirect` plant, a custom `BaseHandler` follower, and a `_NoRedirectHandler` that calls `super()`; a hand-follow that builds a new `Request` is killed by GT:1279 and GT:355. **Still open:** a hand-written follow inside `_urllib_open` that reuses the request (`request.full_url = exc.headers['Location']; return _urllib_open(request)`) passes all 30 GT tests and every GV gate, and an offline probe shows the second open goes to `https://evil.example.invalid/steal` carrying `Authorization: Bearer <synthetic>` (`resecure/fresh_manual_follow.txt`, `probe_runtime.txt`). No test drives `_urllib_open` with a 3xx reply | **open** |
+| T-30-04 | Information Disclosure | The token reaches a response, error string, exception message or repr (TRANSPORT-04) | mitigate | GT:1010 [GT:1323 at `a1b3de47e2`] (both token shapes, seven failure replies, bad-token precondition error, injected-header positive control) and GT:269 (duck `HTTPError` carrying the token in headers, `str`, `repr`; only allowlisted headers survive). Green. Strengthened by WR-01: GT:455 `test_a_response_side_exception_is_a_classified_transport_failure_never_a_raise` plants the token in a raised exception's message and asserts it is absent (`github_get` records `type(exc).__name__` only) | closed |
+| T-30-05 | Information Disclosure | The module reads the credential from the environment itself | mitigate | GT:1064 [GT:1377 at `a1b3de47e2`] `test_the_credential_environment_variable_name_is_pinned`: pins `HAYES_DEMO1B_GITHUB_TOKEN`; AST bans any `os` import and any `environ`/`getenv`/`putenv` name or attribute in the transport. Green. GV:668 covers every demo1b source module. (WR-07 later also removed the default `ProxyHandler`, which read proxy variables, not the credential) | closed |
+| T-30-06 | Tampering | A test reaches the real network (TRANSPORT-07) | mitigate | GT:1053 [GT:1366 at `a1b3de47e2`] `test_an_unstubbed_fetch_is_refused_by_the_netblock`: asserts `sys._hayes_verify_aa4_netblock_installed is True` before fetching, then observes `URLError: NetworkAccessBlockedError`. Green. Audit check: there is no conftest, so the netblock exists only under `-p`; the only unstubbed-opener fetch in every `tests/test_demo1b_*.py` is this test, which fails closed without the flag (all other fetch sites pass `opener=` or monkeypatch `_OPENER`) | closed |
+| T-30-07 | Tampering | TLS verification disabled | mitigate | GT:977 `test_tls_verification_is_never_disabled` exists and is green, but it bans only the names/attributes `_create_unverified_context`, `CERT_NONE`, `check_hostname`, `verify_mode`, `context`. A keyword argument `context=` is an `ast.keyword`, not a Name, so it is invisible. **Demonstrated gap:** planting `urllib.request.HTTPSHandler(context=urllib.request.ssl.SSLContext(urllib.request.ssl.PROTOCOL_TLS))` in the `_OPENER` assignment yields a live HTTPS handler with `verify_mode = CERT_NONE`, `check_hostname = False` (Python 3.12.10); the banned-name set finds nothing, the import allowlist, env/log ban, WR-07 proxy gate and single-call-site AST all pass, and all 27 GT tests pass (`plant_tls.txt`: `27 passed, 16 warnings`; the warnings are deprecation notices, not failures). No `ssl` import is needed (`urllib.request.ssl` is reachable). The shipped opener's HTTPS context is `CERT_REQUIRED` (control run). **Re-audit (HEAD `a1b3de47e2`):** GT:1168 `test_every_https_handler_on_the_built_opener_verifies_certificates` (`2d5c528953`) inspects every HTTPS-capable handler on `transport._OPENER` and on the executed source's opener: exact stdlib `HTTPSHandler` class, every `handle_open["https"]` entry is one of them, and a context with `verify_mode == CERT_REQUIRED` and `check_hostname is True`; the real opener has exactly one such handler; two positive controls (`CERT_NONE`; hostname check off). The original `tls` plant now fails it (`resecure/orig_tls.txt`), as does a default-context-factory swap before the opener is built (`fresh_default_ctx.txt`: fails GT:1168, GT:977 and GT:1279). Ordinary idioms for disabling verification are all caught by GT:1168, GT:977 (banned names) or GT:1279 (pinned `urllib` inventory). Residual limit (recorded, not a gap in the row, see § Re-audit): a call-time rewrite of the handler's private `_context` with a numeric protocol constant passes | closed (re-audit) |
 | T-30-08 | Tampering | A failure is retried, or read as success (TRANSPORT-05, transport half) | mitigate | GT:212 (eight statuses 301..500, each `len(opener.requests) == 1`, status returned unchanged) and GT:238 (13 failure classes, all non-`None`, pairwise distinct; 200 → `None`). Green | closed |
-| T-30-09 | Tampering | A second urllib call site bypasses the checks | mitigate | GT:355 `test_the_urllib_call_site_is_single_and_catches_http_error_before_url_error` exists and is green, but it counts only `_OPENER.open(...)` calls and `urllib.request.Request(...)` constructions. **Demonstrated gap:** appending `def _second_site(url): return urllib.request.urlopen(url).read()` (or `urllib.request.build_opener().open(url)`) to the transport passes this test, the GV import allowlist (the transport row pins modules, not `urllib` attributes), the env/log ban, the D30-07 gate (`urllib` already sanctioned) and the TLS ban (`probe_t30_09.txt`), and all 27 GT tests pass (`plant_site.txt`). Such a site skips `_require_admitted` (verb/scheme/host/path), the no-proxy opener and the no-redirect handler. No test in `tests/` mentions `urlopen`. The shipped module has no such site | **open** |
-| T-30-10 | Tampering | The synthetic corpus drifts, or is read as live evidence | mitigate | GT:1122: sha256 pin `378770e7…dfdc9`, no CR byte, commit→tree→blob git-blob SHA-1 self-consistency. Green. `tests/fixtures/demo1b/transport/recorded_responses.json:2` carries `"$comment": "Synthetic recorded GitHub REST responses … Never a live capture"`; the corpus lives under `tests/fixtures/`, never `evidence/` | closed |
+| T-30-09 | Tampering | A second urllib call site bypasses the checks | mitigate | GT:355 `test_the_urllib_call_site_is_single_and_catches_http_error_before_url_error` exists and is green, but it counts only `_OPENER.open(...)` calls and `urllib.request.Request(...)` constructions. **Demonstrated gap:** appending `def _second_site(url): return urllib.request.urlopen(url).read()` (or `urllib.request.build_opener().open(url)`) to the transport passes this test, the GV import allowlist (the transport row pins modules, not `urllib` attributes), the env/log ban, the D30-07 gate (`urllib` already sanctioned) and the TLS ban (`probe_t30_09.txt`), and all 27 GT tests pass (`plant_site.txt`). Such a site skips `_require_admitted` (verb/scheme/host/path), the no-proxy opener and the no-redirect handler. No test in `tests/` mentions `urlopen`. The shipped module has no such site. **Re-audit (HEAD `a1b3de47e2`):** GT:1279 `test_the_transport_has_no_second_network_call_site` (`2d0e9b527c`) pins every `urllib`-rooted attribute chain with its count to the literal `_PINNED_URLLIB_REFERENCES` (GT:1200), and requires the network-capable calls (callee names in `_NETWORK_CALL_NAMES`) to be exactly `["_OPENER.open"]` module-wide and inside `_urllib_open`, over both `MODULE_PATH` and `_BEHAVIOURAL_SOURCE_PATH`; positive controls are both audit plants and the `x = urllib` alias. The original `site` plant now fails it (`resecure/orig_site.txt`); so do a second `_OPENER.open`, a new `Request`, and any new `urllib.request.*` / `urllib.request.ssl|http|socket.*` reach. Residual limit (the fixer's stated limit 2, reproduced, see § Re-audit): a second call reached only through indirection (`_SEND = _OPENER.open`, `getattr(_OPENER, "open")`, private `_OPENER._open`) passes | closed (re-audit) |
+| T-30-10 | Tampering | The synthetic corpus drifts, or is read as live evidence | mitigate | GT:1122 [GT:1435 at `a1b3de47e2`]: sha256 pin `378770e7…dfdc9`, no CR byte, commit→tree→blob git-blob SHA-1 self-consistency. Green. `tests/fixtures/demo1b/transport/recorded_responses.json:2` carries `"$comment": "Synthetic recorded GitHub REST responses … Never a live capture"`; the corpus lives under `tests/fixtures/`, never `evidence/` | closed |
 | T-30-11 | Tampering | An unlisted module lands, or the SEC-23-01 pin is bumped without its module (D30-06) | mitigate | PB:1048 `test_the_module_scope_figures_are_the_measured_set`: at HEAD pins `len(outside) == 43`, the exact eight-name demo1b set as a subset, and `len(outside - set) == 35`. The intermediate 37/38/40/42 pins are superseded by this final pin in the same function; each bump landed in its module's own commit (H8 re-measurement above). Green | closed |
 | T-30-12 | Tampering | A demo1a or Phase 29 byte changes | mitigate | The four P30-H9 commands, re-run at HEAD, print exactly their pre-registered outputs (see Method). `tests/test_demo1a_certification.py::test_every_digest_matches_the_committed_blob_at_head` (:608) green in the 274-passed run | closed |
 | T-30-13 | Tampering | Unrelated Wave 2D paths swept into a commit (T-1-11) | mitigate | P30-H8 re-measured independently (see Method): `4b01ca0e25` names exactly the six 30-01 paths; porcelain `265` | closed |
@@ -190,7 +198,7 @@ File abbreviations used below: **GT** `tests/test_demo1b_github_transport.py`, *
 | T-30-76 | Tampering | DEMO-1A certification drifts | mitigate | `tests/test_demo1a_certification.py` (incl. :608) green in the 274-passed run; the four P30-H9 commands re-run at HEAD with their pre-registered outputs | closed |
 | T-30-77 | Tampering | A new module trips a demo1a pin other than the ruled ones | mitigate | `tests/test_demo1a_phase_governance.py`, `tests/test_demo1a_adoption_manifest.py` and PB:1014, all green in the 274-passed run | closed |
 | T-30-78 | Tampering | The aa4 network gate is weakened | mitigate | `tests/test_aa4_suite_offline.py::test_suite_wide_network_capable_imports_are_confined` green; P30-H9 fourth command `EXIT=0` | closed |
-| T-30-79 | Tampering | A Phase 30 test opens a network connection (TRANSPORT-07) | mitigate | All nine Phase 30 files run under `-p tests.aa4_suite_netblock` in the 274-passed run, including GT:1053 and GV:538; the orchestrator's full suite used the same flag | closed |
+| T-30-79 | Tampering | A Phase 30 test opens a network connection (TRANSPORT-07) | mitigate | All nine Phase 30 files run under `-p tests.aa4_suite_netblock` in the 274-passed run, including GT:1053 [GT:1366 at `a1b3de47e2`] and GV:538; the orchestrator's full suite used the same flag | closed |
 | T-30-80 | Denial of Service | The long DEMO-0 run is lost when the executor's turn ends | accept | See § Accepted Risks Log (AR-30-09) | closed |
 
 *Status: open · closed*
@@ -199,6 +207,21 @@ File abbreviations used below: **GT** `tests/test_demo1b_github_transport.py`, *
 ---
 
 ## Open threats
+
+### At re-audit (HEAD `a1b3de47e2`): one open
+
+The gap is **in the regression gate, not in the shipped code**. At HEAD, `_urllib_open` returns every
+`HTTPError` as a reply carrying its own status and never re-opens. This audit does not narrow, accept or
+re-rule the row; that is the developer's call.
+
+| Threat ID | Category | What is missing | Files searched / probed |
+|-----------|----------|-----------------|-------------------------|
+| T-30-03 | Elevation of Privilege | The row reads "A redirect silently moves a request off the ruled paths". GT:1101 now enforces this for the **opener**, but nothing enforces it for the **transport's own code**. A test is needed that drives `transport._urllib_open` with `_OPENER` monkeypatched to a fake whose `open` raises `HTTPError` 301/302/303/307/308 with a foreign `Location` (the `_RaisingOpener` pattern at GT:471 already does this for other exceptions). It should assert exactly one `open` call and a reply whose `status` is that 3xx. Demonstrated escape: `request.full_url = exc.headers['Location']; return _urllib_open(request)` in the `HTTPError` branch passes all 30 GT tests, GV's import, allowlist and env/log gates, GT:977, GT:1279 and GT:355. Offline, the second open goes to `https://evil.example.invalid/steal` with the synthetic Bearer header | GT (whole file, 30 tests), GV helpers on the planted copy, `resecure/rs_plant.py`, `fresh_manual_follow.txt`, `probe_gv.txt`, `probe_runtime.py`/`.txt` |
+
+### At first audit (HEAD `5e35a83d22`): three open, kept as recorded
+
+T-30-07 and T-30-09 below are closed at re-audit. T-30-03's first gap, the opener, is closed by GT:1101; the
+row stays open for the reason above.
 
 All three are **gaps in the regression gate, not defects in the shipped code**: at HEAD the opener has only
 `_NoRedirectHandler` for redirects and a `CERT_REQUIRED` HTTPS context, and the transport has a single
@@ -224,7 +247,7 @@ audit records them as planned and neither widens nor re-rules any of them.
 |---------|------------|-----------|-------------|------|
 | AR-30-01 | T-30-14 | A command runs against the shadowing sibling worktree (T-1-28). Every command spells `./.venv/Scripts/python.exe` and the guard hook denies bare `python`; no in-repository test scans commands, and adding one is outside the transport's scope | Planner (30-01-PLAN.md) | 2026-09-28 |
 | AR-30-02 | T-30-15 | An unbounded response body exhausts memory during the one live run. The run is one read-only acquisition of a single small repository, started by the developer; a body-size cap is not required by any TRANSPORT requirement and no test can exercise the real server | Planner (30-01-PLAN.md) | 2026-09-28 |
-| AR-30-03 | T-30-16 | A configured HTTPS proxy sees the request. "urllib honours proxy environment variables in the developer's own shell; the developer controls that environment (CLAUDE.md § Scope amendment, 'Who starts it'), and TLS protects the header end to end." **Audit note:** since WR-07 the opener is built with `ProxyHandler({})` and reads no proxy setting, so the accepted exposure is now narrower than the rationale describes. The FIX-6 backstop's stated limits (shared-state monkeypatching, name-based proxy predicate, no RED for the real-module half) bound that later hardening, not this acceptance. The rationale's "TLS protects the header" depends on T-30-07, which is open | Planner (30-01-PLAN.md) | 2026-09-28 |
+| AR-30-03 | T-30-16 | A configured HTTPS proxy sees the request. "urllib honours proxy environment variables in the developer's own shell; the developer controls that environment (CLAUDE.md § Scope amendment, 'Who starts it'), and TLS protects the header end to end." **Audit note:** since WR-07 the opener is built with `ProxyHandler({})` and reads no proxy setting, so the accepted exposure is now narrower than the rationale describes. The FIX-6 backstop's stated limits (shared-state monkeypatching, name-based proxy predicate, no RED for the real-module half) bound that later hardening, not this acceptance. The rationale's "TLS protects the header" depends on T-30-07, which is open. *(Re-audit, `a1b3de47e2`: T-30-07 is now closed by GT:1168, subject to the call-time residual limit recorded in § Re-audit. The acceptance itself is unchanged and not re-ruled.)* | Planner (30-01-PLAN.md) | 2026-09-28 |
 | AR-30-04 | T-30-24 | The first-level gate misses a transitive reach through a `hayes_verify` import. Every non-transport demo1b source module reaches network capability only through `demo1b_github_transport` (pinned by T-30-19's allowlist rows) or local git through `demo1a_git_reader` (30-07, disclosed); the netblock covers every in-process socket regardless of import path | Planner (30-02-PLAN.md) | 2026-09-28 |
 | AR-30-05 | T-30-33 | The real repository id is unknown until Phase 31. The registration requires an explicit positive `int`; the fixture's `999999999` is synthetic and marked so; Phase 31 obtains the real id from the developer, since no agent may call the API in this milestone before the go/no-go | Planner (30-03-PLAN.md) | 2026-09-28 |
 | AR-30-06 | T-30-44 | CTRL-022's vulnerability-alerts flag may be absent from the metadata response. D30-03 rules the endpoint and records the disclosure; PP:143 pins that the record is still produced, and the control may resolve UNSUPPORTED downstream by design | Planner (30-04-PLAN.md) | 2026-09-28 |
@@ -258,9 +281,9 @@ audit records them as planned and neither widens nor re-rules any of them.
 |---|---|---|
 | P30R5-IN-02: the `except Exception: pass` around the P30R4-WR-01 append (`demo1b_evidence_acquisition.py:1220-1239`, read at HEAD) | T-30-67 | **No.** The fallback only drops the extra stage-code limitation. `classification_failure` is already set, so `_record_late_failure` still empties the results and records `RUN_UNCLASSIFIED_FAILURE`, and the exit code stays non-zero. Failure is never read as absence and never crashes. It is silent about which stage code applied, an unruled developer decision |
 | Malformed (non-raising) finish instant → exit 10 overriding an earlier stage's exit code (`:1288-1299`) | T-30-67, T-30-68 | **No.** The branch writes no package and returns a non-zero code, keeping the earlier stage code as `stage_refusal`. The exit-code precedence is outside DI-30-R4-01's wording and is unruled; no row's invariant depends on it. Separately, **no test drives this branch** (the only `RUN_CLOCK_INVALID` test, LR:1445, uses a malformed *start* instant). If the branch were removed, the `None` instant would fail the live schema at write, so "writes nothing" would still hold by the writer (T-30-49). Recorded as a coverage note, not an open row |
-| FIX-6 behavioural proxy backstop: its stated limits (misses shared-state plants on `OpenerDirector`/`build_opener`/`ProxyHandler`; no RED for the real-module half; name-based proxy predicate) | T-30-16 (accept); T-30-03, T-30-07 | **Not for the proxy row:** T-30-16 is `accept`, and the backstop is hardening beyond it. **But** the backstop's design, a reference built from the one plain `_OPENER` assignment, is also why it cannot catch T-30-03's and T-30-07's plants: both sit *in* that assignment. It gives no cover to those rows |
+| FIX-6 behavioural proxy backstop: its stated limits (misses shared-state plants on `OpenerDirector`/`build_opener`/`ProxyHandler`; no RED for the real-module half; name-based proxy predicate) | T-30-16 (accept); T-30-03, T-30-07 | **Not for the proxy row:** T-30-16 is `accept`, and the backstop is hardening beyond it. **But** the backstop's design, a reference built from the one plain `_OPENER` assignment, is also why it cannot catch T-30-03's and T-30-07's plants: both sit *in* that assignment. It gives no cover to those rows. *(Re-audit: GT:1101 and GT:1168 check against fixed expectations and do not build a reference from the source, so this blind spot no longer bears on T-30-07, or on the opener half of T-30-03. In the `sec_plant.py` "both" shape the FIX-6 backstop still passes both plants.)* |
 | IN-01 (RESP-10000 overflow) | T-30-50 | No. Replay exhausts, and the replayed run is refused (exit 13). Unreachable at 10 GETs per run |
-| IN-02 (redirect handler absence unpinned) | T-30-03 | **Yes.** Demonstrated above; T-30-03 is open |
+| IN-02 (redirect handler absence unpinned) | T-30-03 | **Yes.** Demonstrated above; T-30-03 is open. *(Re-audit: IN-02 itself is now pinned by GT:1101. T-30-03 stays open on the separate code-level follow in `_urllib_open`; see § Open threats)* |
 | IN-03 (import row exact at attribute level, not capability) | T-30-19, T-30-72 | No. Accepted as T-30-73 (AR-30-08) |
 | IN-04 / R2-IN-03 (mutant P4 survives, stricter not weaker) | T-30-36 | No |
 | IN-05 (`missing_paths` rests on a tree listing not bound to its SHA; undisclosed in the module) | T-30-36 | No for the row's named classes (rate limit, 403, 404, truncation). It is a trust-in-GitHub assumption with no mitigation and no accept entry; a developer may wish to register it |
@@ -289,6 +312,99 @@ Carried forward as disclosures, not threats. None represents an unmitigated Phas
   and `git diff --stat HEAD -- src tests` was empty. The planted-module runs used `-p tests.aa4_suite_netblock`;
   the redirect probe replaced `opener.open` on the instance, so no request was ever constructed for the
   socket layer.
+- **Re-audit probes** (`<scratchpad>/resecure/`) followed the same rules. Plants were written only to
+  scratch copies and to the in-memory module of one pytest process. `probe_runtime.py` executed planted
+  copies as isolated modules, with `_OPENER` replaced by a recording fake or with `open` shadowed on the
+  instance. The token was synthetic and built at runtime. Porcelain was `265` before the probes and after them. The only later change is this file's own edit, which makes `266`.
+
+---
+
+## Re-audit (HEAD `a1b3de47e2`)
+
+**Scope.** This pass re-verifies T-30-03, T-30-07 and T-30-09 after the test-only gap closure. The three
+commits are `80596de9a4`, `2d5c528953` and `2d0e9b527c`; the fixer's report is `30-SECURITY-FIX.md`. For each
+row the new named test was read in full, and the auditor's original plants were re-run against HEAD. Fresh
+plants were then tried, aimed at what each new test might miss. Artifacts are under
+`<scratchpad>/resecure/`: `rs_plant.py`, `run_all.sh`, `probe_gv.py`, `probe_runtime.py` and their
+`*.txt` logs.
+
+**The 77 previously-closed rows are unaffected.**
+
+- `git diff 5e35a83d22 HEAD -- src schemas` is empty. `git diff --numstat 5e35a83d22 HEAD` gives
+  `313 0 tests/test_demo1b_github_transport.py` and `192 0 30-SECURITY-FIX.md`. Removed test lines: `0`.
+- The one hunk is inserted after GT:984 (`@@ -984,0 +985,313 @@`), so GT line cites above :984 shift by
+  +313. The five affected cites (T-30-04, -05, -06, -10, -79) are annotated in place with their HEAD line.
+  No function was renamed.
+- Targeted re-run, one process, same 14 files as the first audit, `-p tests.aa4_suite_netblock`:
+  **`277 passed in 224.77s`, EXIT=0** (`resecure/targeted.txt`). The first audit ran 274; the three added tests make 277.
+
+**Original plants, re-run at HEAD** (`sec_plant.py`, "both" scope, whole GT file, 30 tests):
+
+| Plant | Result | Failing tests |
+|-------|--------|---------------|
+| none (control) | 30 passed | none |
+| redirect (`HTTPRedirectHandler` in `_OPENER`) | 2 failed | GT:1101 (T-30-03), GT:1279 (`HTTPRedirectHandler` ×2) |
+| tls (`HTTPSHandler(context=SSLContext(PROTOCOL_TLS))`) | 2 failed | GT:1168 (T-30-07), GT:1279 (new `ssl` chains) |
+| site (appended `urllib.request.urlopen(url)`) | 1 failed | GT:1279 (T-30-09) |
+
+This matches the orchestrator's independent reproduction.
+
+**Fresh plants** (`rs_plant.py`, "both" scope, whole GT file):
+
+| Row | Plant | Result | Caught by |
+|-----|-------|--------|-----------|
+| T-30-03 | `_Follow(BaseHandler)` with `http_error_30x` re-opening `Location`, added to `_OPENER` | 3 failed | GT:1101, GT:1279, GT:355 |
+| T-30-03 | `_NoRedirectHandler.redirect_request` returns `super().redirect_request(...)` | 2 failed | GT:955, GT:1101 |
+| T-30-03 | `_urllib_open` hand-follows a 3xx by building a new `Request(Location, headers=…)` | 2 failed | GT:1279 (`Request` ×3), GT:355 |
+| T-30-03 | `_urllib_open` hand-follows a 3xx by reusing the request: `request.full_url = Location; return _urllib_open(request)` | **30 passed** | **nothing** (GV helpers also clean: `probe_gv.txt`) |
+| T-30-07 | `urllib.request.ssl._create_default_https_context = …_create_unverified_context` before `_OPENER` is built | 3 failed | GT:1168 (`CERT_NONE`), GT:977, GT:1279 |
+| T-30-07 | call-time rewrite in `_urllib_open`: each HTTPS handler's `_context = type(_context)(17)` | **30 passed** | nothing. At rest the context is `CERT_REQUIRED`/`True`; after one call it is `CERT_NONE`/`False` (`probe_runtime.txt`) |
+| T-30-09 | `_SEND = _OPENER.open` plus a second function calling `_SEND(url)` | **30 passed** | nothing |
+| T-30-09 | second function calling `_OPENER._open(request)` | **30 passed** | nothing |
+| T-30-09 | second function calling `getattr(_OPENER, "open")(url)` | **30 passed** | nothing |
+
+The first `calltime_ctx` run failed GT:455 only by accident: the plant touched `.handlers` on that
+test's fake opener. The guarded re-run (`fresh2_calltime_ctx.txt`) is the recorded result.
+
+**How the escapes were weighed.** The standard is the one the first audit opened these rows under. A
+plausible regression, written the ordinary way, of exactly the row's threat must fail a named test. A form
+that gets past a check only by aliasing, reflection, a private attribute or a magic constant is recorded as
+a limit of static and at-rest checking. It does not leave the row unenforced, because every ordinary way to
+write the same regression is caught. This is the auditor's classification. It does not accept or narrow
+any row.
+
+- **T-30-03: OPEN.** The escape uses only public API. `Request.full_url` is a documented settable property,
+  and a recursive call to the module's own call site is ordinary code. The escape is exactly the row's
+  threat: a redirect silently moves the request off the ruled paths. Offline, it sends the synthetic Bearer
+  header to `https://evil.example.invalid/steal`. GT:1101 is sound for the opener but cannot see transport
+  code. No test drives `_urllib_open` with a 3xx.
+- **T-30-07: CLOSED.** GT:1168 enforces the row against every ordinary idiom tried: `context=`,
+  `_create_unverified_context`, a swapped default factory, `check_hostname`/`verify_mode`/`CERT_NONE` (GT:977)
+  and any new `urllib.request.ssl.*` reach (GT:1279). The one escape rewrites the private `_context` at call
+  time with the numeric constant `17` (`PROTOCOL_TLS_SERVER`). It is recorded as a limit of at-rest
+  inspection.
+- **T-30-09: CLOSED.** GT:1279 enforces the row against every ordinary idiom: `urlopen`,
+  `build_opener().open`, a second `_OPENER.open`, a new `Request`, and any new `urllib` chain, including
+  `urllib.request.http`/`socket`/`ssl`. The GV import allowlist blocks new imports. The three escapes are
+  all indirection. They are the fixer's stated residual limit 2, reproduced.
+
+**The fixer's three stated residual limits.**
+
+1. *T-30-07 cannot see a changed default context (a `None` `_context`).* **Documented limit, and moot on this
+   interpreter.** On Python 3.12.10, `HTTPSHandler.__init__` always stores a concrete context built by
+   `http.client._create_https_context`, so a swap before the build is visible to GT:1168; the
+   `default_ctx` plant is caught. A swap *after* the build does not reach this opener, which passes its own
+   context. It does not leave the row unenforced. The related call-time escape above is a separate limit.
+2. *T-30-09 is a pinned inventory plus a callee-name list.* **Documented limit.** It was reproduced with
+   three indirection forms. It does not leave the row unenforced under the standard above.
+3. *The T-30-03 behavioural drive covers only the dispatch path.* **Documented limit for the opener half.**
+   Every 3xx `HTTPErrorProcessor` hands on goes through `error(...)`, and GT:1101 also pins the
+   `handle_error` table, so a full `open()` drive would add little. This limit does *not* describe the
+   open gap. The code-level follow is outside the opener entirely. That gap, not this limit, keeps T-30-03
+   open.
+
+**Prior notes kept.** T-30-16's stale rationale (AR-30-03), the untested exit-10 finish-instant branch, IN-05
+and every other first-audit note are kept unchanged. Re-audit additions are marked as such.
 
 ---
 
@@ -297,6 +413,7 @@ Carried forward as disclosures, not threats. None represents an unmitigated Phas
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-09-29 | 80 | 77 (mitigate 68/71, accept 9/9) | 3 (T-30-03, T-30-07, T-30-09) | gsd-security-auditor |
+| 2026-09-29 (re-audit, HEAD `a1b3de47e2`) | 80 | 79 (mitigate 70/71, accept 9/9) | 1 (T-30-03) | gsd-security-auditor |
 
 ---
 
@@ -304,8 +421,9 @@ Carried forward as disclosures, not threats. None represents an unmitigated Phas
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed (it is 3)
+- [ ] `threats_open: 0` confirmed (it was 3; at re-audit it is 1)
 - [ ] `status: verified` set in frontmatter (left `draft`)
 
-**Approval:** pending. Three `mitigate` rows are open. Close them by adding the missing checks, or by a
-developer ruling recorded in the phase, then re-run the audit.
+**Approval:** pending. At first audit three `mitigate` rows were open. At re-audit one remains: T-30-03, the
+code-level redirect follow. Close it by adding the missing check, or by a developer ruling recorded in the
+phase, then re-run the audit.

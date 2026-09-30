@@ -1649,7 +1649,7 @@ def test_a_start_with_both_the_record_and_the_close_marker_is_refused_as_expired
 
 
 @pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
-def test_main_runs_the_preflight_pipeline_and_consumes_only_the_redirected_record(
+def test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record(
     point: str,
     redirected_run_paths: _RunPaths,
     monkeypatch: pytest.MonkeyPatch,

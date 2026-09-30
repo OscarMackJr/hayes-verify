@@ -830,3 +830,12 @@ pytest basetemp, which the selected test writes under.
    `E       AssertionError: assert ['link'] == ['fsync', 'link']` / `1 failed in 0.92s`.
    Restored; compare equal. The parent directory is still not fsynced after `os.link`; that part
    of P31-IN-01 is disclosed in 31-REVIEW-FIX.md, not fixed.
+
+### P31-WR-05 -- rename (no behaviour change)
+
+The WR-05 test was renamed from `test_main_runs_the_preflight_pipeline_and_consumes_only_the_redirected_record`
+to `test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record`, so that the packet's
+`-k preflight` command still selects exactly the twelve tests the packet names (measured after the
+rename: `12/90 tests collected (78 deselected)`). The body is unchanged; the RED entries above used
+`-k consumes_only_the_redirected_record`, which selects it under either name
+(`2 passed, 88 deselected in 20.28s` after the rename).

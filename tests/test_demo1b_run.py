@@ -54,6 +54,7 @@ MODULE_PATH: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1b_run.py"
 # Captured at import, before any test redirects them.
 _REAL_RECORD_PATH: Final[Path] = demo1b_run.CONSUMPTION_RECORD_PATH
 _REAL_MARKER_PATH: Final[Path] = demo1b_run.V41_CLOSE_MARKER_PATH
+_REAL_ARCHIVED_MARKER_PATH: Final[Path] = demo1b_run.V41_ARCHIVED_CLOSE_MARKER_PATH
 
 _REPOSITORY_ID_RECORD: Final[Path] = REPO_ROOT / ".planning" / "v4.1-RISKMVP-REPOSITORY-ID.md"
 
@@ -85,9 +86,11 @@ def _state_of(path: Path) -> bytes | None:
 def _real_paths_unchanged() -> Iterator[None]:
     record_before = _state_of(_REAL_RECORD_PATH)
     marker_before = _state_of(_REAL_MARKER_PATH)
+    archived_marker_before = _state_of(_REAL_ARCHIVED_MARKER_PATH)
     yield
     assert _state_of(_REAL_RECORD_PATH) == record_before
     assert _state_of(_REAL_MARKER_PATH) == marker_before
+    assert _state_of(_REAL_ARCHIVED_MARKER_PATH) == archived_marker_before
 
 
 def _module_tree() -> ast.Module:
@@ -377,6 +380,8 @@ class _RunPaths:
     def __init__(self, root: Path) -> None:
         self.record_path = root / "planning" / "record.json"
         self.marker_path = root / "planning" / "marker.md"
+        # P31-WR-03: not created; a test that plants it creates its parent.
+        self.archived_marker_path = root / "milestones" / "marker.md"
         self.run_directory = root / "evidence" / "run"
         self.package_path = self.run_directory / "package.json"
         self.record_path.parent.mkdir(parents=True)
@@ -395,6 +400,7 @@ def redirected_run_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Ite
     paths = _RunPaths(tmp_path / "redirected")
     monkeypatch.setattr(demo1b_run, "CONSUMPTION_RECORD_PATH", paths.record_path)
     monkeypatch.setattr(demo1b_run, "V41_CLOSE_MARKER_PATH", paths.marker_path)
+    monkeypatch.setattr(demo1b_run, "V41_ARCHIVED_CLOSE_MARKER_PATH", paths.archived_marker_path)
     monkeypatch.setattr(demo1b_run, "RUN_DIRECTORY", paths.run_directory)
     real_make_fetch = transport.make_fetch
 
@@ -885,6 +891,9 @@ def _redirect_the_authorization(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
     record_path = tmp_path / "planning" / "record.json"
     monkeypatch.setattr(demo1b_run, "CONSUMPTION_RECORD_PATH", record_path)
     monkeypatch.setattr(demo1b_run, "V41_CLOSE_MARKER_PATH", tmp_path / "planning" / "marker.md")
+    monkeypatch.setattr(
+        demo1b_run, "V41_ARCHIVED_CLOSE_MARKER_PATH", tmp_path / "milestones" / "marker.md"
+    )
     monkeypatch.delenv(transport.CREDENTIAL_ENV_VAR_NAME, raising=False)
     return record_path
 
@@ -1569,3 +1578,28 @@ def test_a_failed_head_read_is_refused_as_a_run_input_before_any_record_or_reque
     assert captured.out.splitlines()[-1].endswith(" (not written)")
     assert not paths.record_path.exists()
     assert paths.opener.requests == []
+
+
+# P31-WR-03: v4.1 is closed when its audit is at the root or archived under `milestones/`.
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize("marker", ["root", "archived"], ids=["root-marker", "archived-marker"])
+def test_a_start_after_v41_closes_is_refused_at_either_marker_path(
+    marker: str,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    marker_path = paths.marker_path if marker == "root" else paths.archived_marker_path
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    marker_path.write_text("closed\n", encoding="utf-8")
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_AUTHORIZATION_EXPIRED == 20
+    _assert_refused_before_anything(paths, capsys.readouterr().out, "AUTHORIZATION_EXPIRED")
+    assert not paths.record_path.exists()

@@ -732,3 +732,19 @@ is called from `demo1b_run`, and no import-row pin changes.
    `-k failed_head_read` (both started points):
    `E       hayes_verify.demo1a_git_reader.GitReadError: planted` / `2 failed, 77 deselected in
    0.36s` -- the reviewer's unclassified traceback. Restored; compare equal.
+
+### P31-WR-03 -- the archived v4.1 close marker
+
+1. **The archived location** (`require_authorization_unconsumed`). Disarm:
+   `for marker_path in (close_marker_path, *archived_close_marker_paths):` ->
+   `for marker_path in (close_marker_path,):`. Tests `-k either_marker_path` in both files:
+   the three `archived-marker` cases failed (`E       assert 0 == 20` -- the run went ahead,
+   under the redirected paths) / `3 failed, 3 passed, 95 deselected in 10.23s`; the three
+   `root-marker` cases passed, as this disarm leaves them. Restored; compare equal.
+2. **Either marker** (same function). Disarm: `if marker_path.exists() or
+   marker_path.is_symlink():` -> `if False:`. Same selection: `6 failed, 95 deselected in
+   20.10s` (`E       assert 0 == 20`). Restored; compare equal.
+3. **The pinned archived path** (`V41_ARCHIVED_CLOSE_MARKER_PATH`). Disarm: `"milestones"` ->
+   `"milestone"`. Test `::test_the_archived_close_marker_path_is_pinned`:
+   `E       AssertionError: assert WindowsPath('C:/temp/standars/hayes-verify/.planning/milestone/v4.1-MILESTONE-AUDIT.md') == ...`
+   / `1 failed in 0.30s`. Restored; compare equal.

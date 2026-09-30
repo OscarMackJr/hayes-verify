@@ -10,7 +10,9 @@ ONERUN-03's machinery:
   O_CREAT|O_EXCL, fsync, `os.link`) and never overwritten; a start is refused whenever it exists,
   committed or not.
 - `V41_CLOSE_MARKER_PATH` (`.planning/v4.1-MILESTONE-AUDIT.md`, D31-02): once the v4.1 close
-  writes it, every start is refused. No clock and no network are involved.
+  writes it, every start is refused. No clock and no network are involved. The same refusal holds
+  for `V41_ARCHIVED_CLOSE_MARKER_PATH` (`.planning/milestones/v4.1-MILESTONE-AUDIT.md`,
+  P31-WR-03), where `milestone.complete` archives a milestone audit.
 - The two candidate "started" points (D31-01, "Not decided here"), each its own function:
   `consume_before_any_request` (the record is written before any request is made) and
   `consuming_fetch` (the record is written immediately before the first request). `STARTED_POINT`
@@ -65,6 +67,11 @@ CONSUMPTION_RECORD_PATH: Final[Path] = (
     REPOSITORY_ROOT / ".planning" / "v4.1-DEMO1B-CONSUMPTION.json"
 )
 V41_CLOSE_MARKER_PATH: Final[Path] = REPOSITORY_ROOT / ".planning" / "v4.1-MILESTONE-AUDIT.md"
+# P31-WR-03: the same marker where `milestone.complete` archives a milestone audit (the v1.0,
+# v2.0 and v2.1 audits live there). A start is refused while either path exists.
+V41_ARCHIVED_CLOSE_MARKER_PATH: Final[Path] = (
+    REPOSITORY_ROOT / ".planning" / "milestones" / "v4.1-MILESTONE-AUDIT.md"
+)
 
 # D31-04: recorded verbatim in `.planning/v4.1-RISKMVP-REPOSITORY-ID.md`.
 REPOSITORY_ID: Final[int] = 1147623580
@@ -222,12 +229,19 @@ def record_bytes(record: dict) -> bytes:
     return (json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
-def require_authorization_unconsumed(*, record_path: Path, close_marker_path: Path) -> None:
-    """Refuse a start after v4.1 closes (checked first), then a start once a record exists."""
-    if close_marker_path.exists() or close_marker_path.is_symlink():
-        raise ConsumptionRefusedError(
-            AUTHORIZATION_EXPIRED, detail=f"the v4.1 close marker exists: {close_marker_path.name}"
-        )
+def require_authorization_unconsumed(
+    *,
+    record_path: Path,
+    close_marker_path: Path,
+    archived_close_marker_paths: tuple[Path, ...] = (),
+) -> None:
+    """Refuse a start after v4.1 closes (checked first: `close_marker_path`, then each of
+    `archived_close_marker_paths`), then a start once a record exists."""
+    for marker_path in (close_marker_path, *archived_close_marker_paths):
+        if marker_path.exists() or marker_path.is_symlink():
+            raise ConsumptionRefusedError(
+                AUTHORIZATION_EXPIRED, detail=f"the v4.1 close marker exists: {marker_path.name}"
+            )
     if record_path.exists() or record_path.is_symlink():
         raise ConsumptionRefusedError(
             CONSUMPTION_RECORD_ALREADY_EXISTS,
@@ -281,10 +295,18 @@ def write_consumption_record(record: dict, *, record_path: Path) -> None:
 
 
 def consume_before_any_request(
-    *, record_path: Path, close_marker_path: Path, clock: Callable[[], str]
+    *,
+    record_path: Path,
+    close_marker_path: Path,
+    clock: Callable[[], str],
+    archived_close_marker_paths: tuple[Path, ...] = (),
 ) -> None:
     """Started point A: the record is written before any request is made."""
-    require_authorization_unconsumed(record_path=record_path, close_marker_path=close_marker_path)
+    require_authorization_unconsumed(
+        record_path=record_path,
+        close_marker_path=close_marker_path,
+        archived_close_marker_paths=archived_close_marker_paths,
+    )
     write_consumption_record(
         consumption_record(started_point=STARTED_BEFORE_ANY_REQUEST, started_at_utc=clock()),
         record_path=record_path,
@@ -297,6 +319,7 @@ def consuming_fetch(
     record_path: Path,
     close_marker_path: Path,
     clock: Callable[[], str],
+    archived_close_marker_paths: tuple[Path, ...] = (),
 ) -> Callable[[str], object]:
     """Started point B: a fetch that writes the record immediately before its first request.
 
@@ -309,7 +332,9 @@ def consuming_fetch(
     def _consuming(url: str) -> object:
         if not recorded:
             require_authorization_unconsumed(
-                record_path=record_path, close_marker_path=close_marker_path
+                record_path=record_path,
+                close_marker_path=close_marker_path,
+                archived_close_marker_paths=archived_close_marker_paths,
             )
             write_consumption_record(
                 consumption_record(started_point=STARTED_AT_FIRST_REQUEST, started_at_utc=clock()),
@@ -509,7 +534,9 @@ def main() -> int:
     # 1. The authorization is neither expired (v4.1 closed) nor already consumed.
     try:
         require_authorization_unconsumed(
-            record_path=CONSUMPTION_RECORD_PATH, close_marker_path=V41_CLOSE_MARKER_PATH
+            record_path=CONSUMPTION_RECORD_PATH,
+            close_marker_path=V41_CLOSE_MARKER_PATH,
+            archived_close_marker_paths=(V41_ARCHIVED_CLOSE_MARKER_PATH,),
         )
     except ConsumptionRefusedError as exc:
         return _refused(exc.code, _consumption_exit_code(exc.code))
@@ -541,6 +568,7 @@ def main() -> int:
             record_path=CONSUMPTION_RECORD_PATH,
             close_marker_path=V41_CLOSE_MARKER_PATH,
             clock=utc_clock,
+            archived_close_marker_paths=(V41_ARCHIVED_CLOSE_MARKER_PATH,),
         )
         fetch = _stopping_on_refusal(fetch, first_request_refusals)
     # 6. The pinned inputs: the frozen contract and the gated profile.
@@ -561,6 +589,7 @@ def main() -> int:
                 record_path=CONSUMPTION_RECORD_PATH,
                 close_marker_path=V41_CLOSE_MARKER_PATH,
                 clock=utc_clock,
+                archived_close_marker_paths=(V41_ARCHIVED_CLOSE_MARKER_PATH,),
             )
         except ConsumptionRefusedError as exc:
             return _refused(exc.code, _consumption_exit_code(exc.code))

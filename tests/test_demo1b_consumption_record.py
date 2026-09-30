@@ -30,6 +30,7 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 # Captured at import, before the autouse fixture redirects them for each test.
 _REAL_RECORD_PATH: Final[Path] = demo1b_run.CONSUMPTION_RECORD_PATH
 _REAL_MARKER_PATH: Final[Path] = demo1b_run.V41_CLOSE_MARKER_PATH
+_REAL_ARCHIVED_MARKER_PATH: Final[Path] = demo1b_run.V41_ARCHIVED_CLOSE_MARKER_PATH
 
 _INSTANT: Final[str] = "2026-10-01T00:00:00Z"
 
@@ -69,13 +70,18 @@ def _state_of(path: Path) -> bytes | None:
 def _redirected_record_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     record_before = _state_of(_REAL_RECORD_PATH)
     marker_before = _state_of(_REAL_MARKER_PATH)
+    archived_marker_before = _state_of(_REAL_ARCHIVED_MARKER_PATH)
     redirected = tmp_path / "redirected"
     redirected.mkdir()
     monkeypatch.setattr(demo1b_run, "CONSUMPTION_RECORD_PATH", redirected / "record.json")
     monkeypatch.setattr(demo1b_run, "V41_CLOSE_MARKER_PATH", redirected / "marker.md")
+    monkeypatch.setattr(
+        demo1b_run, "V41_ARCHIVED_CLOSE_MARKER_PATH", redirected / "milestones" / "marker.md"
+    )
     yield
     assert _state_of(_REAL_RECORD_PATH) == record_before
     assert _state_of(_REAL_MARKER_PATH) == marker_before
+    assert _state_of(_REAL_ARCHIVED_MARKER_PATH) == archived_marker_before
 
 
 class _SpyFetch:
@@ -318,6 +324,50 @@ def test_consuming_fetch_writes_nothing_when_no_request_is_made(tmp_path: Path) 
 def test_the_record_and_marker_paths_are_pinned() -> None:
     assert _REAL_RECORD_PATH == REPO_ROOT / ".planning" / ("v4.1-DEMO1B-" + "CONSUMPTION.json")
     assert _REAL_MARKER_PATH == REPO_ROOT / ".planning" / ("v4.1-MILESTONE-" + "AUDIT.md")
+
+
+def test_the_archived_close_marker_path_is_pinned() -> None:
+    """P31-WR-03: the root marker (pinned above) and the archived marker are both refused."""
+    assert _REAL_ARCHIVED_MARKER_PATH == (
+        REPO_ROOT / ".planning" / "milestones" / ("v4.1-MILESTONE-" + "AUDIT.md")
+    )
+    assert _REAL_ARCHIVED_MARKER_PATH.name == _REAL_MARKER_PATH.name
+    assert _REAL_ARCHIVED_MARKER_PATH != _REAL_MARKER_PATH
+
+
+@pytest.mark.parametrize("which", ["root", "archived"], ids=["root-marker", "archived-marker"])
+def test_a_start_after_v41_closes_is_refused_at_either_marker_path(
+    which: str, tmp_path: Path
+) -> None:
+    record_path, marker_path = _paths(tmp_path)
+    archived_path = tmp_path / "milestones" / "marker.md"
+    archived_path.parent.mkdir()
+    (marker_path if which == "root" else archived_path).write_bytes(b"# v4.1 closed\n")
+
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught:
+        demo1b_run.consume_before_any_request(
+            record_path=record_path,
+            close_marker_path=marker_path,
+            clock=_clock,
+            archived_close_marker_paths=(archived_path,),
+        )
+    assert caught.value.code == "AUTHORIZATION_EXPIRED"
+
+    spy = _SpyFetch()
+    wrapped = demo1b_run.consuming_fetch(
+        spy,
+        record_path=record_path,
+        close_marker_path=marker_path,
+        clock=_clock,
+        archived_close_marker_paths=(archived_path,),
+    )
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught_fetch:
+        wrapped("https://api.github.com/repos/x")
+    assert caught_fetch.value.code == "AUTHORIZATION_EXPIRED"
+
+    assert not record_path.exists()
+    assert spy.urls == []
+    assert _temporaries(tmp_path) == []
 
 
 def test_the_started_points_are_exactly_the_two_pre_built_points() -> None:

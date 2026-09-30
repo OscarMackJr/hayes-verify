@@ -290,3 +290,108 @@ That is 390 before, plus the 2 new tests. `test_demo1b_github_transport.py` now 
   `_SEND = _OPENER.open`, `_OPENER._open(request)` and `getattr(_OPENER, 'open')(url)`, each in an
   appended function that nothing calls. They are outside this change's T-30-03 scope and are
   reported here, not fixed.
+
+## Gap closure 3
+
+Re-audit 3 (`30-SECURITY.md` § Re-audit 3, `a025e0ba45`) left T-30-03 **open**. Every redirect
+test raised a stand-in 3xx. Its headers were `_RedirectHeaders`, a `dict` subclass with lowercase
+keys. Its body was empty, and its reason was `"Moved"`. So a follow gated on `"Location" in
+exc.headers`, on an exact-case `items()` key, on the JSON body's `url`, or on the reason phrase
+passed all 33 tests. Yet each of them followed a real GitHub-shaped 301 with the Bearer token.
+
+This closure applies developer ruling DI-30-SEC-01 (`deferred-items.md`, last section), as worded:
+"Realistic-3xx test, then re-audit". It adds tests only. `git diff --numstat` before the commit
+showed `237 0 tests/test_demo1b_github_transport.py`. With 0 lines removed, no existing assertion
+was changed or deleted. Everything new is appended after the last line of the file, so no line cited
+in `30-SECURITY.md` moved. `src/` is untouched (`git diff --quiet -- src/` exits 0). This change
+does not edit `30-SECURITY.md`, `deferred-items.md`, STATE, ROADMAP or REQUIREMENTS.
+
+### New test
+
+| Row | Test | What it asserts |
+|-----|------|-----------------|
+| T-30-03 | GT:1994 `test_a_real_shaped_github_redirect_through_the_real_opener_is_never_followed` | The test drives the REAL `transport._OPENER`. That includes its `ProxyHandler({})`, the shipped `_NoRedirectHandler`, the stdlib `HTTPErrorProcessor` and the default error handler. Only the one `HTTPSHandler` instance's `https_open` is replaced, through `monkeypatch.setitem(vars(handler), "https_open", ...)`. It is removed again by `monkeypatch.undo()`, and the test asserts it is gone. The replacement, `_CannedGitHubHttps` (GT:1937), serves the first request a GitHub-shaped reply. The headers are parsed by the stdlib's own `parse_headers` into an `HTTPMessage`, and the test asserts that type on every reply. The reply has a canonical-case `Location`, GitHub's usual headers (`Server`, `Date`, `Content-Type`, `Content-Length`, `X-GitHub-Media-Type`, `X-RateLimit-*`, `Access-Control-Allow-Origin`, `X-GitHub-Request-Id`), the real reason phrase for the code, and GitHub's JSON body with `message`, `url` and `documentation_url`. The real opener then raises its own `HTTPError`. Any later request is a follow. It is recorded, answered with a 200 `b"FOLLOWED"`, and never sent. The drive covers each of 301/302/303/307/308 at three `Location`s: `https://api.github.com/repositories/99999999`, a same-host off-path target (`.../repos/some-other-owner/private-repo/contents/secrets.env`) and the foreign host `https://evil.example.invalid/steal`. For each, the REAL `transport._urllib_open` runs once, and so does the REAL `transport.github_get`, for 30 drives in total. The expectations are absolute. There is exactly one `https_open` call, `[(repository_url, "api.github.com", "Bearer <synthetic>", 30)]`, so the original URL is the only one opened and the Authorization header is on that request alone. The reply equals `RawReply(status=code, headers=<X-GitHub-Request-Id, X-RateLimit-Remaining, X-RateLimit-Reset>, body=<GitHub's JSON body>, error=None)`. The `TransportResponse` has the same fields plus the fixed clock. `classify_response` gives `Redirected: status={code}`, and the request's `full_url` is unchanged. Realism checks: on the parsed message, `"Location" in` is True and `keys()` is `["Location"]`, while `"Location" in _RedirectHeaders(...)` is False. Positive control: the re-audit 3 `in` escape is written as a literal `_urllib_open` (`_PLANTED_REAL_SHAPE_FOLLOW`, GT:1978) and exec'd over the same canned real chain, at the moved target for each of the five codes and at the foreign host for 302. Each time it makes a second open, to the `Location`, carrying the Bearer token, and returns the `FOLLOWED` 200. |
+
+D30-07 still holds: the file imports no `urllib`, `http` or `ssl` name. The parser is found in
+`vars(_STDLIB_REQUEST)` as the one module whose `client` offers `parse_headers`, and `addinfourl`
+is read as `_STDLIB_REQUEST.addinfourl`. `io` is imported inside `_byte_reader`, so no import is
+added at the top of the file and no line moves. The only token-shaped string is
+`double.SYNTHETIC_CLASSIC_TOKEN`, which is built at runtime.
+
+### RED / GREEN log
+
+Harness: `secfix3/run_red.sh` in the session scratchpad. It runs the whole file once per plant, one
+process at a time, always with `-p tests.aa4_suite_netblock`, and uses the unchanged `secfix`,
+`resecure`, `resecure2` and `resecure3` plant plugins. Each plant replaces `_urllib_open` in the
+imported module and points `MODULE_PATH`/`_BEHAVIOURAL_SOURCE_PATH` at a planted scratch copy.
+The tracked `src` file is never edited. No run hit an `ImportError`: the count of
+`ImportError|ModuleNotFoundError` lines is 0 in every log.
+
+GREEN, unplanted: `tests/test_demo1b_github_transport.py`: **34 passed**, exit 0. That is 33
+before, plus the new test.
+
+| Plant | Result (34 tests) | New test | Notes |
+|-------|-------------------|----------|-------|
+| sf `none` / rs `none` / rs2 `none` / rs3 `none` (controls) | 34 passed, exit 0 | passes | unplanted controls |
+| rs3 `in_follow` (`'Location' in exc.headers`) | 1 failed, exit 1 | **FAILS** | escaped re-audit 3; now caught |
+| rs3 `items_exact_follow` (exact-case `items()` key) | 1 failed, exit 1 | **FAILS** | escaped re-audit 3; now caught |
+| rs3 `body_url_follow` (JSON body `url`) | 1 failed, exit 1 | **FAILS** | escaped re-audit 3; now caught |
+| rs3 `reason_follow` (reason phrase) | 1 failed, exit 1 | **FAILS** | escaped re-audit 3; now caught |
+| rs3 `relative_follow` (Location starting `/`) | 34 passed, exit 0 | passes | recorded limit: **not caught** |
+| rs3 `http_only_follow` (`http://api.github.com/...`) | 34 passed, exit 0 | passes | recorded limit: **not caught** |
+| rs3 `code300_follow` (status 300) | 34 passed, exit 0 | passes | recorded limit: **not caught** |
+| rs3 `content_location_follow` | 34 passed, exit 0 | passes | recorded limit: **not caught** |
+| rs3 `anyscheme_host_follow` | 2 failed, exit 1 | FAILS | caught before too |
+| rs3 `code301_follow` | 3 failed, exit 1 | FAILS | caught before too |
+| sf `redirect` | 3 failed, exit 1 | FAILS | caught before too |
+| rs `manual_follow` | 3 failed, exit 1 | FAILS | caught before too |
+| rs `manual_follow_newreq` | 5 failed, exit 1 | FAILS | caught before too |
+| rs `follower` | 4 failed, exit 1 | FAILS | caught before too |
+| rs `noredir_super` | 3 failed, exit 1 | FAILS | caught before too |
+| rs2 `gg_error` | 3 failed, exit 1 | FAILS | caught before too |
+| rs2 `caller_retry` | 3 failed, exit 1 | FAILS | caught before too |
+| rs2 `getattr_follow` | 3 failed, exit 1 | FAILS | caught before too |
+| rs2 `loop_follow` | 3 failed, exit 1 | FAILS | caught before too |
+| rs2 `samehost_follow` | 2 failed, exit 1 | FAILS | caught before too |
+
+All four escapes that were targeted fail at the same assertion, on the first drive (moved target,
+301): `AssertionError: ('https://api.github.com/repositories/99999999', 301)`, because `canned.calls`
+holds one extra item. That item is `('https://api.github.com/repositories/99999999',
+'api.github.com', 'Bearer <synthetic>', 30)`, a second open that carries the token.
+
+The earlier plants keep their earlier results. For every earlier plant that failed, I compared its
+`FAILED` set, with the new test removed, against re-audit 3's own log (`resecure3/<plant>.txt`).
+All 12 sets are identical. The only change is that the new test is added where it fails.
+
+The four plants that are not caught still pass for the same reason: none of them fires on the
+`Location`s this test drives. The test drives only absolute `https://` `Location`s, only the five
+redirect codes, and no `Content-Location` header. The ruling scoped the test to those cases, and
+it did not rule on these four plants. They remain recorded limits.
+
+### Gates and final verification
+
+- `./.venv/Scripts/python.exe -m ruff check tests/test_demo1b_github_transport.py`: All checks
+  passed. No line in the file is longer than 100 characters.
+- `tests/test_lint_line_length_regression.py` and `tests/test_aa4_suite_lint.py`: 20 passed, exit 0.
+- **Final run.** One background process, on the working tree that was committed:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -p tests.aa4_suite_netblock \
+    tests/test_demo1b_*.py tests/test_aa4_suite_credential_sweep.py \
+    tests/test_aa4_suite_offline.py tests/test_demo1a_profile_boundaries.py \
+    tests/test_lint_line_length_regression.py tests/test_aa4_suite_lint.py  -> 417 passed in 235.83s, exit 0
+```
+
+This set also includes `tests/test_demo1a_profile_boundaries.py`, which gap closure 2's final run
+did not. `test_demo1b_github_transport.py` now has 34 tests.
+
+### Residual limits (for the re-audit to weigh)
+
+- **Relative, `http://`, 300 and `Content-Location` follows are not caught** (see the table above).
+  Each is a follow written inside `_urllib_open`, so it never passes back through `github_get`'s
+  admission check. If one were planted, it would be a live escape that no test sees.
+- **The drive runs the imported module**, as in gap closure 2. A follow planted only in the source
+  file, and never loaded, is not exercised.
+- **Only `https_open` is replaced.** A follow to an `http://` target reaches the real
+  `HTTPHandler`. The netblock refuses it at the socket, so no token leaves the process, but this
+  test does not record it as an open.

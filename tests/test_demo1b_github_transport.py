@@ -1851,3 +1851,240 @@ def test_a_redirect_back_to_the_api_host_is_returned_never_followed(
     planted_reply = planted_open(_a_built_transport_request())  # type: ignore[operator]
     assert opener.calls == [expected_call, (off_path, "api.github.com", bearer, timeout)]
     assert planted_reply.body == b"FOLLOWED"
+
+
+# T-30-03 gap closure 3 (DI-30-SEC-01, Phase 30 security re-audit 3). Every redirect drive above
+# raises a stand-in 3xx: a `_RedirectHeaders` dict with lowercase keys, an empty body, the reason
+# "Moved". A follow gated on `"Location" in exc.headers`, on an exact-case `items()` key, on the
+# JSON body's `url` or on the reason phrase passed all of them, yet followed a real GitHub-shaped
+# 301 carrying the Bearer token. The drive below serves GitHub-shaped bytes through the REAL
+# `transport._OPENER` -- its `ProxyHandler({})`, `_NoRedirectHandler`, `HTTPErrorProcessor` and
+# default error handler -- with only the HTTPS handler's `https_open` replaced, so the
+# `HTTPError` that `_urllib_open` catches is the one the stdlib itself raises for a real 3xx.
+_GITHUB_REASON_PHRASES: Final[dict[int, str]] = {
+    301: "Moved Permanently",
+    302: "Found",
+    303: "See Other",
+    307: "Temporary Redirect",
+    308: "Permanent Redirect",
+}
+_GITHUB_MOVED_TARGET: Final[str] = f"{transport.API_BASE_URL}/repositories/99999999"
+_REAL_SHAPE_REDIRECT_TARGETS: Final[tuple[str, ...]] = (
+    _GITHUB_MOVED_TARGET,
+    _SAME_HOST_REDIRECT_TARGETS[0],
+    _FOREIGN_REDIRECT_TARGET,
+)
+_GITHUB_REQUEST_ID: Final[str] = "R-REAL-3XX-REQUEST"
+_GITHUB_DOCUMENTATION_URL: Final[str] = (
+    "https://docs.github.com/rest/guides/best-practices-for-using-the-rest-api#follow-redirects"
+)
+_GITHUB_RECORDED_3XX_HEADERS: Final[tuple[tuple[str, str], ...]] = (
+    ("X-GitHub-Request-Id", _GITHUB_REQUEST_ID),
+    ("X-RateLimit-Remaining", "4999"),
+    ("X-RateLimit-Reset", "1790000000"),
+)
+
+
+def _byte_reader(data: bytes) -> object:
+    """An in-memory binary file over `data` -- the `fp` a parsed reply is read from."""
+    import io
+
+    return io.BytesIO(data)
+
+
+def _stdlib_parse_headers() -> object:
+    """The stdlib's own response-header parser -- the one its HTTP client applies to every reply
+    -- found in the transport's `urllib.request` namespace, never imported (D30-07): the single
+    module there whose `client` offers `parse_headers`."""
+    found = [
+        value.client.parse_headers
+        for value in vars(_STDLIB_REQUEST).values()
+        if hasattr(getattr(value, "client", None), "parse_headers")
+    ]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def _github_redirect_body(code: int, location: str) -> bytes:
+    """GitHub's JSON 3xx body: `message`, `url` (the new location) and `documentation_url`."""
+    message = _GITHUB_REASON_PHRASES[code]
+    return (
+        f'{{"message":"{message}","url":"{location}",'
+        f'"documentation_url":"{_GITHUB_DOCUMENTATION_URL}"}}'
+    ).encode("ascii")
+
+
+def _github_redirect_header_block(location: str, body: bytes) -> bytes:
+    """GitHub's usual REST reply headers, raw as on the wire, with a canonical-case `Location`."""
+    lines = (
+        "Server: github.com",
+        "Date: Wed, 30 Sep 2026 12:00:00 GMT",
+        "Content-Type: application/json; charset=utf-8",
+        f"Content-Length: {len(body)}",
+        f"Location: {location}",
+        "X-GitHub-Media-Type: github.v3; format=json",
+        "X-RateLimit-Limit: 5000",
+        "X-RateLimit-Remaining: 4999",
+        "X-RateLimit-Reset: 1790000000",
+        "X-RateLimit-Used: 1",
+        "X-RateLimit-Resource: core",
+        "Access-Control-Allow-Origin: *",
+        f"X-GitHub-Request-Id: {_GITHUB_REQUEST_ID}",
+    )
+    return ("\r\n".join(lines) + "\r\n\r\n").encode("ascii")
+
+
+class _CannedGitHubHttps:
+    """Stands in for the socket only. Its `https_open` is installed on the real `_OPENER`'s one
+    HTTPS handler instance, so every other handler in the chain is the shipped one. The first
+    request is answered with a GitHub-shaped `code` reply -- a header message parsed by the
+    stdlib's own parser, the real reason phrase, GitHub's JSON body -- which the real opener turns
+    into its own `HTTPError`. Any later request is a follow: recorded, answered `200 FOLLOWED`,
+    never sent. Each call is recorded as `(full_url, host, Authorization, timeout)`."""
+
+    def __init__(self, code: int, location: str) -> None:
+        self.code = code
+        self.body = _github_redirect_body(code, location)
+        self.header_block = _github_redirect_header_block(location, self.body)
+        self.calls: list[tuple[object, object, object, object]] = []
+        self.header_types: list[type] = []
+
+    def https_open(self, request: object) -> object:
+        self.calls.append(
+            (
+                request.full_url,  # type: ignore[attr-defined]
+                request.host,  # type: ignore[attr-defined]
+                request.get_header("Authorization"),  # type: ignore[attr-defined]
+                request.timeout,  # type: ignore[attr-defined]
+            )
+        )
+        if len(self.calls) == 1:
+            code, reason = self.code, _GITHUB_REASON_PHRASES[self.code]
+            block, body = self.header_block, self.body
+        else:
+            code, reason = 200, "OK"
+            block, body = b"Content-Type: text/plain\r\n\r\n", b"FOLLOWED"
+        headers = _stdlib_parse_headers()(_byte_reader(block))  # type: ignore[operator]
+        self.header_types.append(type(headers))
+        url = request.full_url  # type: ignore[attr-defined]
+        response = _STDLIB_REQUEST.addinfourl(_byte_reader(body), headers, url, code)
+        response.msg = reason
+        return response
+
+
+# The re-audit 3 escape, as a whole function: follow when `"Location" in exc.headers` -- false
+# on the `_RedirectHeaders` stand-in, true on the stdlib's real header message. Positive control
+# only -- exec'd over the canned chain below, never sent.
+_PLANTED_REAL_SHAPE_FOLLOW: Final[str] = (
+    "def _urllib_open(request):\n"
+    "    try:\n"
+    "        with _OPENER.open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:\n"
+    "            body = response.read()\n"
+    "            status = response.status\n"
+    "            headers = _filter_recorded_headers(response.headers.items())\n"
+    "    except urllib.error.HTTPError as exc:\n"
+    "        if 'Location' in exc.headers:\n"
+    "            request.full_url = exc.headers['Location']\n"
+    "            return _urllib_open(request)\n"
+    "        return _reply_from_http_error(exc)\n"
+    "    return RawReply(status=status, headers=headers, body=body, error=None)\n"
+)
+
+
+def test_a_real_shaped_github_redirect_through_the_real_opener_is_never_followed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-30-03 gap closure 3 (DI-30-SEC-01): the redirect drives above raise a stand-in 3xx, so
+    a follow gated on `"Location" in exc.headers`, an exact-case header key, the body's `url` or
+    the reason phrase escaped them all. Here the REAL `transport._OPENER` -- the shipped
+    `_NoRedirectHandler` and the stdlib error chain -- serves GitHub-shaped 301/302/303/307/308
+    replies (a stdlib-parsed header message with a canonical `Location`, GitHub's JSON body, the
+    real reason phrase, the usual headers) at a moved-repository target, a same-host off-path
+    target and a foreign host, with only the HTTPS handler's `https_open` replaced, so nothing
+    reaches a socket. Through the REAL `_urllib_open` and `github_get`: exactly one open, to the
+    original URL, carrying the Authorization header; the caller gets the 3xx status and GitHub's
+    body; `classify_response` says `Redirected: status=N`. Positive control: the escape, exec'd
+    over the same canned chain, makes a second, token-carrying open to the `Location`."""
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    url = transport.repository_url()
+    bearer = f"Bearer {double.SYNTHETIC_CLASSIC_TOKEN}"
+    timeout = transport.REQUEST_TIMEOUT_SECONDS
+    expected_call = (url, transport.API_HOST, bearer, timeout)
+
+    https = [h for h in transport._OPENER.handlers if hasattr(h, "https_open")]
+    assert len(https) == 1
+    handler = https[0]
+    assert type(handler) is _STDLIB_REQUEST.HTTPSHandler
+    assert "https_open" not in vars(handler)
+    assert any(type(h) is transport._NoRedirectHandler for h in transport._OPENER.handlers)
+
+    parsed = _stdlib_parse_headers()(_byte_reader(b"Location: x\r\n\r\n"))  # type: ignore[operator]
+    message_class = type(parsed)
+    assert message_class.__qualname__ == "HTTPMessage"
+    assert "Location" in parsed
+    assert list(parsed.keys()) == ["Location"]
+    assert "Location" not in _RedirectHeaders({"location": "x"})
+
+    drives = 0
+    for location in _REAL_SHAPE_REDIRECT_TARGETS:
+        for code in _REDIRECT_STATUSES:
+            case = (location, code)
+            canned = _CannedGitHubHttps(code, location)
+            monkeypatch.setitem(vars(handler), "https_open", canned.https_open)
+            request = _a_built_transport_request()
+            reply = transport._urllib_open(request)
+            assert canned.calls == [expected_call], case
+            assert canned.header_types == [message_class], case
+            assert reply == transport.RawReply(
+                status=code, headers=_GITHUB_RECORDED_3XX_HEADERS, body=canned.body, error=None
+            ), case
+            assert request.full_url == url, case  # type: ignore[attr-defined]
+
+            canned = _CannedGitHubHttps(code, location)
+            monkeypatch.setitem(vars(handler), "https_open", canned.https_open)
+            response = transport.github_get(
+                url,
+                token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+                clock=double.fixed_clock,
+            )
+            assert canned.calls == [expected_call], case
+            assert canned.header_types == [message_class], case
+            assert response == transport.TransportResponse(
+                url=url,
+                status=code,
+                headers=_GITHUB_RECORDED_3XX_HEADERS,
+                body=canned.body,
+                error=None,
+                retrieved_at_utc=double.fixed_clock(),
+            ), case
+            assert transport.classify_response(response) == f"Redirected: status={code}"
+            drives += 2
+    assert drives == 2 * len(_REAL_SHAPE_REDIRECT_TARGETS) * len(_REDIRECT_STATUSES) == 30
+
+    namespace: dict[str, object] = {
+        "_OPENER": transport._OPENER,
+        "urllib": transport.urllib,
+        "REQUEST_TIMEOUT_SECONDS": timeout,
+        "RawReply": transport.RawReply,
+        "_filter_recorded_headers": transport._filter_recorded_headers,
+        "_reply_from_http_error": transport._reply_from_http_error,
+    }
+    exec(  # noqa: S102 -- a literal planted function over the canned chain; nothing is sent
+        compile(_PLANTED_REAL_SHAPE_FOLLOW, "<planted real-shape _urllib_open>", "exec"), namespace
+    )
+    planted_open = namespace["_urllib_open"]
+    controls = [(_GITHUB_MOVED_TARGET, code) for code in _REDIRECT_STATUSES]
+    controls.append((_FOREIGN_REDIRECT_TARGET, 302))
+    for location, code in controls:
+        canned = _CannedGitHubHttps(code, location)
+        monkeypatch.setitem(vars(handler), "https_open", canned.https_open)
+        planted_reply = planted_open(_a_built_transport_request())  # type: ignore[operator]
+        host = location.split("/")[2]
+        assert canned.calls == [expected_call, (location, host, bearer, timeout)], location
+        assert canned.header_types == [message_class, message_class], location
+        assert planted_reply == transport.RawReply(
+            status=200, headers=(), body=b"FOLLOWED", error=None
+        ), location
+
+    monkeypatch.undo()
+    assert "https_open" not in vars(handler)

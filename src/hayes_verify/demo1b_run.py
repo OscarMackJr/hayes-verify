@@ -138,6 +138,7 @@ CONSUMPTION_RECORD_WRITE_FAILED: Final[str] = "CONSUMPTION_RECORD_WRITE_FAILED"
 CONSUMPTION_INSTANT_INVALID: Final[str] = "CONSUMPTION_INSTANT_INVALID"
 STARTED_POINT_NOT_RULED: Final[str] = "STARTED_POINT_NOT_RULED"
 CREDENTIAL_ABSENT: Final[str] = "CREDENTIAL_ABSENT"
+CREDENTIAL_MALFORMED: Final[str] = "CREDENTIAL_MALFORMED"
 RUN_DIRECTORY_PRESENT: Final[str] = "RUN_DIRECTORY_PRESENT"
 RUN_INPUT_REFUSED: Final[str] = "RUN_INPUT_REFUSED"
 
@@ -150,6 +151,9 @@ EXIT_CREDENTIAL_ABSENT: Final[int] = 23
 EXIT_RUN_DIRECTORY_PRESENT: Final[int] = 24
 EXIT_RUN_INPUT_REFUSED: Final[int] = 25
 EXIT_CONSUMPTION_RECORD_FAILED: Final[int] = 26
+# P31-CR-01: a present credential that the transport would refuse (whitespace, CR/LF, a
+# non-printable or non-ASCII character), refused before any record or request.
+EXIT_CREDENTIAL_MALFORMED: Final[int] = 27
 
 _INSTANT_PATTERN: Final[str] = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 
@@ -419,6 +423,15 @@ def _refused(code: str, exit_code: int) -> int:
     return exit_code
 
 
+def _token_is_well_formed(token: object) -> bool:
+    """The transport's own token rule (`demo1b_github_transport._require_valid_token`): a
+    non-empty `str` of printable ASCII `!`..`~`, no whitespace. Mirrored rather than imported, so
+    the pinned import row does not widen by a private name;
+    tests/test_demo1b_run.py::test_the_entry_token_rule_is_the_transport_token_rule runs both over
+    the same inputs. Returns a bool only: the token is never echoed (P31-CR-01)."""
+    return isinstance(token, str) and bool(token) and all("!" <= ch <= "~" for ch in token)
+
+
 def _consumption_exit_code(code: str) -> int:
     if code == AUTHORIZATION_EXPIRED:
         return EXIT_AUTHORIZATION_EXPIRED
@@ -451,6 +464,11 @@ def main() -> int:
     def token_provider() -> str:
         return token
 
+    # P31-CR-01: the token the transport will send passes the transport's own rule now, before
+    # anything is consumed; otherwise the first request's own check would refuse it only after the
+    # record is written, and the one-run authorization would be spent with no request sent.
+    if not _token_is_well_formed(token_provider()):
+        return _refused(CREDENTIAL_MALFORMED, EXIT_CREDENTIAL_MALFORMED)
     # 5. The transport; at the first-request point the record is written just before request 1.
     fetch = demo1b_github_transport.make_fetch(token_provider=token_provider, clock=utc_clock)
     if STARTED_POINT == STARTED_AT_FIRST_REQUEST:

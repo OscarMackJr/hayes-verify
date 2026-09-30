@@ -1237,3 +1237,112 @@ def test_the_preflight_absent_path_makes_no_consumption_difference(
     assert paths.opener.record_seen[0] == expected
     lines = capsys.readouterr().out.splitlines()
     assert lines[-1].endswith(" (written)"), lines
+
+
+# ---------------------------------------------------------------------------------------------
+# Code review fix round 1 (31-REVIEW.md, P31- findings)
+# ---------------------------------------------------------------------------------------------
+
+_BOTH_STARTED_POINTS: Final[tuple[str, ...]] = (
+    demo1b_run.STARTED_BEFORE_ANY_REQUEST,
+    demo1b_run.STARTED_AT_FIRST_REQUEST,
+)
+
+# P31-CR-01: each suffix makes a present credential that the transport's own rule refuses. The
+# non-ASCII character is built at runtime (this file stays ASCII).
+_MALFORMED_TOKEN_SUFFIXES: Final[tuple[tuple[str, str], ...]] = (
+    ("trailing-space", " "),
+    ("cr", "\r"),
+    ("lf", "\n"),
+    ("crlf", "\r\n"),
+    ("tab", "\t"),
+    ("non-ascii", chr(0xE9)),
+)
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize(
+    "suffix",
+    [suffix for _label, suffix in _MALFORMED_TOKEN_SUFFIXES],
+    ids=[label for label, _suffix in _MALFORMED_TOKEN_SUFFIXES],
+)
+def test_a_malformed_credential_is_refused_before_any_record_or_request(
+    suffix: str,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    malformed = double.SYNTHETIC_FINE_GRAINED_TOKEN + suffix
+    monkeypatch.setenv(transport.CREDENTIAL_ENV_VAR_NAME, malformed)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_CREDENTIAL_MALFORMED == 27
+    assert exit_code != demo1b_run.EXIT_CREDENTIAL_ABSENT
+    assert demo1b_run.CREDENTIAL_MALFORMED != demo1b_run.CREDENTIAL_ABSENT
+    captured = capsys.readouterr()
+    _assert_refused_before_anything(paths, captured.out, "CREDENTIAL_MALFORMED")
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    for text in (captured.out, captured.err):
+        assert _token_findings(text) == []
+        assert _token_findings(text, token=malformed) == []
+
+
+def _token_rule_inputs() -> list[object]:
+    token = double.SYNTHETIC_FINE_GRAINED_TOKEN
+    inputs: list[object] = [None, b"bytes", 7, "", token]
+    for code_point in range(0x0300):
+        character = chr(code_point)
+        inputs.extend([character, token + character, character + token])
+    inputs.extend([token + suffix for _label, suffix in _MALFORMED_TOKEN_SUFFIXES])
+    inputs.extend([token[:5] + chr(0x2028) + token[5:], token + chr(0x3000), token + chr(0xFEFF)])
+    return inputs
+
+
+def _transport_accepts(value: object) -> bool:
+    try:
+        transport._require_valid_token(value)
+    except transport.TransportPreconditionError:
+        return False
+    return True
+
+
+def test_the_entry_token_rule_is_the_transport_token_rule() -> None:
+    inputs = _token_rule_inputs()
+    verdicts = [
+        (_transport_accepts(value), demo1b_run._token_is_well_formed(value)) for value in inputs
+    ]
+    disagreements = [
+        repr(value)
+        for value, (theirs, ours) in zip(inputs, verdicts, strict=True)
+        if theirs != ours
+    ]
+    assert disagreements == []
+    # Both verdicts occur, so the comparison is not vacuous.
+    assert {ours for _theirs, ours in verdicts} == {True, False}
+    assert demo1b_run._token_is_well_formed(double.SYNTHETIC_FINE_GRAINED_TOKEN) is True
+
+
+def test_the_malformed_credential_exit_code_is_disjoint_from_every_other_exit_code() -> None:
+    other_entry_codes = {
+        demo1b_run.EXIT_AUTHORIZATION_EXPIRED,
+        demo1b_run.EXIT_AUTHORIZATION_CONSUMED,
+        demo1b_run.EXIT_STARTED_POINT_NOT_RULED,
+        demo1b_run.EXIT_CREDENTIAL_ABSENT,
+        demo1b_run.EXIT_RUN_DIRECTORY_PRESENT,
+        demo1b_run.EXIT_RUN_INPUT_REFUSED,
+        demo1b_run.EXIT_CONSUMPTION_RECORD_FAILED,
+    }
+    run_codes = {
+        value
+        for name, value in vars(acquisition).items()
+        if name.startswith("EXIT_") and isinstance(value, int)
+    }
+    assert demo1b_run.EXIT_CREDENTIAL_MALFORMED == 27
+    assert demo1b_run.EXIT_CREDENTIAL_MALFORMED not in other_entry_codes
+    assert demo1b_run.EXIT_CREDENTIAL_MALFORMED not in run_codes

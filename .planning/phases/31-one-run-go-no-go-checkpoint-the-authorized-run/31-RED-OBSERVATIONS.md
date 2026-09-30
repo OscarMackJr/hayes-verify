@@ -667,3 +667,27 @@ Task 3's own verify, `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite
 `.planning/v4.1-DEMO1B-` + `CONSUMPTION.json` nor `.planning/v4.1-MILESTONE-` + `AUDIT.md` exists
 (`ls`: No such file or directory, both). No run failed, and no git `TimeoutExpired` occurred, so nothing
 was re-run.
+
+## Code review fix round 1 (31-REVIEW.md, P31- findings)
+
+Fixer: gsd-code-fixer, 2026-09-30, base HEAD `885bf46451`. Every command used
+`./.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -p tests.aa4_suite_netblock`. Each
+check was disarmed by an exact, single-occurrence byte swap applied by a scratch helper (a copy
+of the file saved first), the named tests run, the original bytes written back, and the restore
+proven by a byte comparison against the saved copy (`restored_cmp_equal=True` in every entry).
+No entry below is an `ImportError`, `NameError` or collection error. Baseline before any edit:
+the three Phase 31 test files, `77 passed in 91.11s`.
+
+### P31-CR-01 -- the malformed-credential refusal
+
+1. **The step-4 shape check** (`src/hayes_verify/demo1b_run.py`, `main`). Disarm:
+   `    if not _token_is_well_formed(token_provider()):` -> `    if False:`. Tests
+   `-k test_a_malformed_credential` (6 suffixes x 2 started points):
+   `E       assert 14 == 27` / `12 failed, 45 deselected in 27.70s`. Every case fell through to
+   the reviewer's defect (exit 14 from the transport's own late check). Restored; compare equal.
+2. **The mirrored rule** (`_token_is_well_formed`). Disarm: `and bool(token)` removed, so the
+   empty string is accepted. Test `::test_the_entry_token_rule_is_the_transport_token_rule`:
+   `E       assert ["''"] == []` / `1 failed in 0.29s`. Restored; compare equal.
+3. **The new exit code** (`EXIT_CREDENTIAL_MALFORMED`). Disarm: `= 27` -> `= 24`. Test
+   `::test_the_malformed_credential_exit_code_is_disjoint_from_every_other_exit_code`:
+   `E       assert 24 == 27` / `1 failed in 0.28s`. Restored; compare equal.

@@ -1603,3 +1603,26 @@ def test_a_start_after_v41_closes_is_refused_at_either_marker_path(
     assert exit_code == demo1b_run.EXIT_AUTHORIZATION_EXPIRED == 20
     _assert_refused_before_anything(paths, capsys.readouterr().out, "AUTHORIZATION_EXPIRED")
     assert not paths.record_path.exists()
+
+
+# P31-WR-04: after the run, once v4.1 closes, both files exist; the refusal is the expiry (20).
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+def test_a_start_with_both_the_record_and_the_close_marker_is_refused_as_expired(
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    planted = b'{"planted": true}\n'
+    paths.record_path.write_bytes(planted)
+    paths.marker_path.write_text("closed\n", encoding="utf-8")
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_AUTHORIZATION_EXPIRED == 20
+    _assert_refused_before_anything(paths, capsys.readouterr().out, "AUTHORIZATION_EXPIRED")
+    assert paths.record_path.read_bytes() == planted

@@ -748,3 +748,22 @@ is called from `demo1b_run`, and no import-row pin changes.
    `"milestone"`. Test `::test_the_archived_close_marker_path_is_pinned`:
    `E       AssertionError: assert WindowsPath('C:/temp/standars/hayes-verify/.planning/milestone/v4.1-MILESTONE-AUDIT.md') == ...`
    / `1 failed in 0.30s`. Restored; compare equal.
+
+### P31-WR-04 -- the dangling-symlink branches (M03) and the marker-first order (M38)
+
+The symlink tests make a path read as a dangling symlink by patching `Path.is_symlink` for that
+one path (no real symlink, so no privilege and no skip).
+
+1. **Marker symlink branch** (M03's analogue on the WR-03 loop). Disarm:
+   `if marker_path.exists() or marker_path.is_symlink():` -> `if marker_path.exists():`. Tests
+   `-k dangling_symlink`: both `test_a_dangling_symlink_close_marker_is_refused` cases,
+   `E       Failed: DID NOT RAISE <class 'hayes_verify.demo1b_run.ConsumptionRefusedError'>` /
+   `2 failed, 1 passed, 104 deselected in 0.36s`. Restored; compare equal.
+2. **Record symlink branch.** Disarm: `if record_path.exists() or record_path.is_symlink():` ->
+   `if record_path.exists():`. Same selection: `::test_a_dangling_symlink_record_is_refused`,
+   `E       Failed: DID NOT RAISE ...` / `1 failed, 2 passed, 104 deselected in 0.37s`. Restored;
+   compare equal.
+3. **Marker before record** (M38). Disarm: the record block moved above the marker loop. Tests
+   `-k "checked_before_the_record or both_the_record_and_the_close_marker"`:
+   `E       assert 21 == 20` (both started points) and the unit test /
+   `3 failed, 104 deselected in 0.37s`. Restored; compare equal.

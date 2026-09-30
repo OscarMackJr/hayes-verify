@@ -561,3 +561,83 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         + "    demo1b_run.main()\n"
     )
     assert _real_record_reach_problems(clean) == []
+
+
+# -------------------------------------------------------------------------------------------
+# P31-WR-04: the dangling-symlink branches (mutant M03) and the marker-first order (mutant M38)
+# -------------------------------------------------------------------------------------------
+
+
+def _read_as_a_dangling_symlink(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    """`path` then reads as a dangling symlink: `exists()` is False and `is_symlink()` is True.
+    Skip-free: no real symlink is made, so no symlink privilege is needed."""
+    real_is_symlink = Path.is_symlink
+
+    def _is_symlink(self: Path) -> bool:
+        return self == path or real_is_symlink(self)
+
+    monkeypatch.setattr(Path, "is_symlink", _is_symlink)
+    assert not path.exists()
+    assert path.is_symlink()
+
+
+@pytest.mark.parametrize("which", ["root", "archived"], ids=["root-marker", "archived-marker"])
+def test_a_dangling_symlink_close_marker_is_refused(
+    which: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_path, marker_path = _paths(tmp_path)
+    archived_path = tmp_path / "milestones" / "marker.md"
+    _read_as_a_dangling_symlink(monkeypatch, marker_path if which == "root" else archived_path)
+
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught:
+        demo1b_run.require_authorization_unconsumed(
+            record_path=record_path,
+            close_marker_path=marker_path,
+            archived_close_marker_paths=(archived_path,),
+        )
+    assert caught.value.code == "AUTHORIZATION_EXPIRED"
+    assert not record_path.exists()
+
+
+def test_a_dangling_symlink_record_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_path, marker_path = _paths(tmp_path)
+    _read_as_a_dangling_symlink(monkeypatch, record_path)
+
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught:
+        demo1b_run.require_authorization_unconsumed(
+            record_path=record_path, close_marker_path=marker_path
+        )
+    assert caught.value.code == "CONSUMPTION_RECORD_ALREADY_EXISTS"
+    assert caught.value.__cause__ is None
+
+
+def test_the_close_marker_is_checked_before_the_record_when_both_exist(tmp_path: Path) -> None:
+    record_path, marker_path = _paths(tmp_path)
+    planted = b'{"planted": true}\n'
+    record_path.write_bytes(planted)
+    marker_path.write_bytes(b"# v4.1 closed\n")
+
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught:
+        demo1b_run.require_authorization_unconsumed(
+            record_path=record_path, close_marker_path=marker_path
+        )
+    assert caught.value.code == "AUTHORIZATION_EXPIRED"
+
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught_a:
+        demo1b_run.consume_before_any_request(
+            record_path=record_path, close_marker_path=marker_path, clock=_clock
+        )
+    assert caught_a.value.code == "AUTHORIZATION_EXPIRED"
+
+    spy = _SpyFetch()
+    wrapped = demo1b_run.consuming_fetch(
+        spy, record_path=record_path, close_marker_path=marker_path, clock=_clock
+    )
+    with pytest.raises(demo1b_run.ConsumptionRefusedError) as caught_b:
+        wrapped("https://api.github.com/repos/x")
+    assert caught_b.value.code == "AUTHORIZATION_EXPIRED"
+
+    assert record_path.read_bytes() == planted
+    assert spy.urls == []

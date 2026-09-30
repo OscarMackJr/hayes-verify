@@ -468,3 +468,131 @@ tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_di
   `tests/test_demo1b_phase30_governance.py`; the acceptance `git diff --quiet 642820d67d... --
   tests/demo1b_recorded_github.py tests/fixtures/demo1b/transport tests/fixtures/demo1a` prints
   `EXIT=0`.
+
+## 31-04 Task 1 -- gate record
+
+Written 2026-09-30 by the 31-04 executor. Files: `tests/test_demo1b_go_no_go_gate_record.py` (new, 19
+tests), `31-CHECKPOINT-GO-NO-GO-GATE.md` (new, unruled), and one `_SANCTIONED_TEST_HELPER_IMPORTS` row in
+`tests/test_demo1b_phase30_governance.py` (`"tests/test_demo1b_go_no_go_gate_record.py":
+frozenset({"test_demo1a_certification_gate_record"})`, 0 removed lines). The gate constants were checked
+against `31-04-PLAN.md` § Gate constants by a scratch script, string by string: 32 plain required
+statements, every question, title, description, header and item id, `bad 0`.
+
+**First run, record and packet both absent (not counted as per-check RED; a missing file is not RED).**
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_go_no_go_gate_record.py`,
+with the record moved out of the tree for this one run and moved back (`cmp` silent):
+
+```
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_record_names_every_item_exactly_once_in_order
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_every_item_has_exactly_one_developer_ruling_section
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_every_ruling_section_is_unruled_or_carries_verbatim_provenance
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_parser_reads_exactly_the_unruled_items_as_not_yet_ruled
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_every_asked_item_records_its_pinned_question_and_options
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_no_label_description_or_question_carries_a_recommendation
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_record_states_it_is_never_auto_approvable
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_opens_prepared_by_an_agent_ruling_on_nothing
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_presents_every_item_verbatim
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_fidelity_check_fires_on_a_dropped_or_altered_row
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_carries_every_required_statement
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_required_statement_check_fires_on_a_dropped_statement
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_the_started_point_is_the_ruled_value
+13 failed, 6 passed in 0.67s
+```
+
+**Record present, packet absent (expected until Task 2).** Same command:
+
+```
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_opens_prepared_by_an_agent_ruling_on_nothing
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_presents_every_item_verbatim
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_fidelity_check_fires_on_a_dropped_or_altered_row
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_carries_every_required_statement
+FAILED tests/test_demo1b_go_no_go_gate_record.py::test_checkpoint_packet_required_statement_check_fires_on_a_dropped_statement
+5 failed, 14 passed in 0.42s
+```
+
+All five fail on `FileNotFoundError: [Errno 2] No such file or directory:
+'...\\31-GO-NO-GO-PACKET.md'`. These are the five tests with `packet` in their names; they go green in Task 2.
+
+**Per-check RED (P31-H14).** Each check was disarmed by one hand edit, the named test was run with
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_go_no_go_gate_record.py -k <test>`,
+the edit was reversed by hand, and `cmp` against the scratch GREEN copy printed nothing. None is an
+ImportError, NameError or collection error.
+
+1. **Item-order check.** Disarm: the GO_NO_GO and STARTED sections of the uncommitted record swapped
+   on disk (headings now at `## STARTED`, `## GO_NO_GO`, `## ID_LOOKUP`), then swapped back by the same
+   scratch swap. Test `test_checkpoint_record_names_every_item_exactly_once_in_order`:
+   ```
+   >       assert found == list(ITEM_IDS), found
+   E       AssertionError: ['STARTED', 'GO_NO_GO', 'ID_LOOKUP']
+   E       assert ['STARTED', '..., 'ID_LOOKUP'] == ['GO_NO_GO', ..., 'ID_LOOKUP']
+   E         
+   E         At index 0 diff: 'STARTED' != 'GO_NO_GO'
+   E         Use -v to get more diff
+   1 failed, 18 deselected in 0.33s
+   ```
+2. **Provenance check.** Disarm: `_record_shape_problems` extends only the problems of
+   `_ruling_body_problems` that do not mention `Provenance`. Test
+   `test_checkpoint_record_shape_check_fires_on_a_malformed_ruled_record` (the in-memory ruled body
+   with `**Provenance:**` renamed):
+   ```
+   >       assert any(p.startswith("GO_NO_GO") and "Provenance" in p for p in problems), problems
+   E       AssertionError: []
+   E       assert False
+   E        +  where False = any(<generator object test_checkpoint_record_shape_check_fires_on_a_malformed_ruled_record.<locals>.<genexpr> at 0x000001BE9A6FC040>)
+   1 failed, 18 deselected in 0.31s
+   ```
+3. **Asked-item check.** Disarm: `if False and options_line != _expected_options_line(item_id):`. Test
+   `test_checkpoint_asked_item_check_fires_on_an_altered_question_or_label` (one label altered in memory,
+   `` `No-go` `` to `` `No-go, altered` ``):
+   ```
+   >           assert _asked_item_problems(altered_label) == [
+   E           AssertionError: GO_NO_GO
+   E           assert [] == ['GO_NO_GO: r...ERED_OPTIONS']
+   E             
+   E             Right contains one more item: 'GO_NO_GO: recorded options do not match OFFERED_OPTIONS'
+   E             Use -v to get more diff
+   1 failed, 18 deselected in 0.35s
+   ```
+4. **Recommendation check.** Plant: ` Recommended.` appended to the `ID_LOOKUP` / `Not ruling now`
+   description. Test `test_checkpoint_no_label_description_or_question_carries_a_recommendation`:
+   ```
+   >               assert not re.search(r"(?i)recommend", description), (item_id, label)
+   E               AssertionError: ('ID_LOOKUP', 'Not ruling now')
+   E               assert not <re.Match object; span=(62, 71), match='Recommend'>
+   E                +  where <re.Match object; span=(62, 71), match='Recommend'> = <function search at 0x000001C3ABAC3CE0>('(?i)recommend', 'The lookup stays recorded as not ruled. Nothing else changes. Recommended.')
+   E                +    where <function search at 0x000001C3ABAC3CE0> = re.search
+   1 failed, 18 deselected in 0.42s
+   ```
+5. **`_started_point_problems`.** Disarm: `if False and point != expected:`. Test
+   `test_the_started_point_check_fires_on_every_inconsistent_pairing`:
+   ```
+   >           assert _started_point_problems(go, started, point) != [], (go, started, point)
+   E           AssertionError: ('Go', 'Before any request', None)
+   E           assert [] != []
+   E            +  where [] = _started_point_problems('Go', 'Before any request', None)
+   1 failed, 18 deselected in 0.33s
+   ```
+6. **Label mapping.** Disarm: the `"At first request"` key dropped from `STARTED_LABEL_TO_POINT`. Test
+   `test_every_offered_started_label_maps_to_a_pre_built_point`:
+   ```
+   >       assert set(STARTED_LABEL_TO_POINT) == set(OFFERED_OPTIONS["STARTED"])
+   E       AssertionError: assert {'Before any request'} == {'At first re... any request'}
+   E         
+   E         Extra items in the right set:
+   E         'At first request'
+   E         Use -v to get more diff
+   1 failed, 18 deselected in 0.33s
+   ```
+
+**GREEN (the Task 1 verify, backgrounded).**
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_go_no_go_gate_record.py -k "not packet" tests/test_demo1b_phase30_governance.py tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`:
+`46 passed, 5 deselected in 6.76s`.
+
+**Acceptance one-liner** (`ruling_record_problems` and `ruled_selection` over the committed record):
+`['RULING_SECTION_NOT_YET_RULED: 1', 'RULING_SECTION_NOT_YET_RULED: 2', 'RULING_SECTION_NOT_YET_RULED: 3'] [('GO_NO_GO', None), ('ID_LOOKUP', None), ('STARTED', None)]`.
+`grep -c "DEMO1B-CONSUMPTION\|v4.1-MILESTONE-AUDIT\|hayes_verify.demo1b_run"` over the test file prints
+`0`. That grep's unescaped `.` also matches `hayes_verify/demo1b_run`, which two pinned constants
+contain (`src/hayes_verify/demo1b_run.py`); each of those literals is split across two source lines by
+implicit concatenation, so the runtime strings are byte-identical to the plan's. The record contains no
+CR byte. `ruff check` over both edited `.py` files: `All checks passed!`. P31-H9: `EXIT=0` x3, and the
+modified-file list is `tests/test_demo1a_profile_boundaries.py`, `tests/test_demo1b_phase30_governance.py`.

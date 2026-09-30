@@ -90,3 +90,20 @@ one open. Test-only. Then one more focused re-audit. If that re-audit still find
 returns to the developer.
 
 No accept of T-30-03 was ruled.
+## DI-30-SEC-02: closing T-30-03 after security re-audit 4
+
+30-SECURITY.md § Re-audit 4 (074283939b) marked T-30-03 CLOSED (80/80, status verified), recording four
+follow escapes as limits. Under DI-30-SEC-01 an escape found by that re-audit comes back to the developer. Two
+escapes (`exc.fp.getheader('Location')` and `type(exc.fp).__name__ == 'HTTPResponse'`) fire on every real GitHub
+redirect, because the test's canned response is an `addinfourl` while a live request yields an `HTTPResponse`.
+The other two need exact header values (Server, API version) that the test does not imitate.
+
+**Developer ruling, verbatim selection**, asked through the orchestrator's own AskUserQuestion in the main
+session on 2026-09-30: "Fix exc.fp type, accept rest (Recommended)". This means: make one small test-only change,
+so that the canned https_open returns a genuine HTTPResponse built from wire bytes, as the auditor's probe did. It
+must kill the fp_getheader and fp_type plants. Accept the remaining contrived-gate limits (Server and API-version
+values, and relative, http://, 300 and Content-Location Locations) as documented limits of T-30-03. The
+orchestrator verifies the RED itself and closes, with no further re-audit round.
+
+**Accepted by the developer, as limits of T-30-03:** server_exact_follow, api_version_selected_follow, and the
+relative-Location, http://-Location, status-300 and Content-Location follow shapes.

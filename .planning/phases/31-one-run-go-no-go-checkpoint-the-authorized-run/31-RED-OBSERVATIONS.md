@@ -691,3 +691,26 @@ the three Phase 31 test files, `77 passed in 91.11s`.
 3. **The new exit code** (`EXIT_CREDENTIAL_MALFORMED`). Disarm: `= 27` -> `= 24`. Test
    `::test_the_malformed_credential_exit_code_is_disjoint_from_every_other_exit_code`:
    `E       assert 24 == 27` / `1 failed in 0.28s`. Restored; compare equal.
+
+### P31-CR-02 -- the run's own pre-request checks, before the record
+
+Design note: `pre_request_refusal` runs `assess` over the real run inputs with a fetch that raises
+a `BaseException` subclass at its first call. `run_live_assessment`'s handlers are all
+`except Exception`, so the stop returns with nothing fetched, retained or written, and exactly the
+run's own pre-GET code has run, in its own order. No Phase 30 file is edited, no private helper
+is called from `demo1b_run`, and no import-row pin changes.
+
+1. **Point A, the pre-request check** (`main`, step 7). Disarm:
+   `        result = pre_request_refusal(run_inputs)` -> `        result = None`. Tests
+   `-k "pre_request_check or missing_ems_root"`: all 8 `before-any-request` cases and
+   `::test_a_missing_ems_root_is_refused_before_any_record_or_request` failed
+   (`E       AssertionError: assert not True` / `+  where True = exists()` on the record,
+   `E       assert 26 == 10` for the malformed clock, `E       RuntimeError: planted clock failure`
+   for the raising clock) / `9 failed, 8 passed, 57 deselected in 56.00s`. The 8 passing are the
+   `at-first-request` cases, which this disarm does not touch. Restored; compare equal.
+2. **Point B, the record written inside the first fetch** (`main`, step 5). Disarm: at the
+   first-request point the record is written eagerly at step 5 (`consume_before_any_request(...)`
+   inserted before `fetch = consuming_fetch(`). Same selection: all 8 `at-first-request` cases
+   failed (record `exists()`, `ConsumptionRefusedError: CONSUMPTION_INSTANT_INVALID`,
+   `RuntimeError: planted clock failure`) / `8 failed, 9 passed, 57 deselected in 15.34s`.
+   Restored; compare equal.

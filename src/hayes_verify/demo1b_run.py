@@ -394,6 +394,35 @@ def assess(run_inputs: dict) -> dict:
     return demo1b_evidence_acquisition.run_live_assessment(**run_inputs)
 
 
+class _StoppedAtFirstFetch(BaseException):
+    """Raised by `_stop_at_first_fetch`. A `BaseException`, so none of `run_live_assessment`'s
+    `except Exception` handlers catches it: it returns straight to `pre_request_refusal` with
+    nothing fetched, retained or written (`RetainingFetch` retains only after its fetch
+    returns)."""
+
+
+def _stop_at_first_fetch(url: str) -> object:
+    raise _StoppedAtFirstFetch
+
+
+def pre_request_refusal(run_inputs: dict) -> dict | None:
+    """P31-CR-02: the run's own network-free checks, run before anything is consumed.
+
+    `assess` runs over `run_inputs` with a fetch that stops the run at its first call, so exactly
+    the code `run_live_assessment` runs before its first GET runs here, in its own order: the
+    start clock, `live_target_contract_errors`, the run root's availability,
+    `resolve_head_commit`, `require_approved_profile`, the acquisition-path constructor and the EMS
+    applicability resolution. No function of the run is re-implemented or imported here.
+
+    Returns `None` when every check passed (the run reached its first fetch), and otherwise the
+    run's own result for the refusal it reached, no fetch having been made."""
+    try:
+        result = assess({**run_inputs, "fetch": _stop_at_first_fetch})
+    except _StoppedAtFirstFetch:
+        return None
+    return result
+
+
 # ---------------------------------------------------------------------------------------------
 # The command (D31-03): no arguments, no mode
 # ---------------------------------------------------------------------------------------------
@@ -483,8 +512,14 @@ def main() -> int:
         run_inputs = build_run_inputs(fetch=fetch, clock=utc_clock, run_root=RUN_DIRECTORY)
     except RunInputRefusedError as exc:
         return _refused(exc.code, EXIT_RUN_INPUT_REFUSED)
-    # 7. At the before-any-request point the record is written now, after every local check.
+    # 7. At the before-any-request point, the run's own pre-request checks run first (P31-CR-02),
+    # and the record is written now, only once they have passed. A refusal there is reported
+    # exactly as the run reports it, with nothing consumed. (At the first-request point those
+    # checks already precede the record, which is written inside the first fetch.)
+    result: dict | None = None
     if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST:
+        result = pre_request_refusal(run_inputs)
+    if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST and result is None:
         try:
             consume_before_any_request(
                 record_path=CONSUMPTION_RECORD_PATH,
@@ -493,8 +528,10 @@ def main() -> int:
             )
         except ConsumptionRefusedError as exc:
             return _refused(exc.code, _consumption_exit_code(exc.code))
-    # 8. The run. An unclassified exception propagates.
-    result = assess(run_inputs)
+    # 8. The run, unless a pre-request check already refused it. An unclassified exception
+    # propagates.
+    if result is None:
+        result = assess(run_inputs)
     # 9. The report.
     written = bool(result["written"])
     package = RUN_DIRECTORY / "package.json"

@@ -38,6 +38,8 @@ from typing import Final
 import demo1b_recorded_github as double
 import pytest
 
+from hayes_verify import demo1a_git_reader as git_reader
+from hayes_verify import demo1a_profile_approval_gate as profile_gate
 from hayes_verify import demo1b_contracts as contracts
 from hayes_verify import demo1b_evidence_acquisition as acquisition
 from hayes_verify import demo1b_github_transport as transport
@@ -1346,3 +1348,122 @@ def test_the_malformed_credential_exit_code_is_disjoint_from_every_other_exit_co
     assert demo1b_run.EXIT_CREDENTIAL_MALFORMED == 27
     assert demo1b_run.EXIT_CREDENTIAL_MALFORMED not in other_entry_codes
     assert demo1b_run.EXIT_CREDENTIAL_MALFORMED not in run_codes
+
+
+# P31-CR-02: every network-free check `run_live_assessment` makes before its first GET, made to
+# fail. At either started point: the run's own exit code, no record and no request.
+_PRE_REQUEST_FAILURES: Final[tuple[str, ...]] = (
+    "start-clock-raises",
+    "start-clock-malformed",
+    "contract-errors",
+    "run-root-not-empty",
+    "head-commit",
+    "profile",
+    "acquisition-paths",
+    "ems-root-missing",
+)
+
+
+def _raise_after_the_first_call(real: Callable, error: BaseException) -> Callable:
+    """`real` on the first call (the entry's own input load), `error` on every later call (the
+    run's own call of the same function)."""
+    calls: list[int] = []
+
+    def _wrapped(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        if len(calls) > 1:
+            raise error
+        return real(*args, **kwargs)
+
+    return _wrapped
+
+
+def _raising_clock() -> str:
+    raise RuntimeError("planted clock failure")
+
+
+def _arrange_pre_request_failure(
+    check: str, paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> int:
+    """Make one pre-request check fail; return the run's own exit code for it."""
+    if check == "start-clock-raises":
+        monkeypatch.setattr(demo1b_run, "utc_clock", _raising_clock)
+        return acquisition.EXIT_RUN_FAILED
+    if check == "start-clock-malformed":
+        monkeypatch.setattr(demo1b_run, "utc_clock", _malformed_clock)
+        return acquisition.EXIT_RUN_CLOCK_REFUSED
+    if check == "contract-errors":
+        monkeypatch.setattr(contracts, "live_target_contract_errors", lambda _contract: ["x"])
+        return acquisition.EXIT_CONTRACT_INVALID
+    if check == "run-root-not-empty":
+        real_build = demo1b_run.build_run_inputs
+
+        def _build_then_plant(**kwargs: object) -> dict:
+            inputs = real_build(**kwargs)
+            paths.run_directory.mkdir()
+            (paths.run_directory / "planted.txt").write_text("planted\n", encoding="utf-8")
+            return inputs
+
+        monkeypatch.setattr(demo1b_run, "build_run_inputs", _build_then_plant)
+        return acquisition.EXIT_SEAL_REFUSED
+    if check == "head-commit":
+        failing = _raise_after_the_first_call(
+            git_reader.resolve_head_commit, git_reader.GitReadError("planted")
+        )
+        monkeypatch.setattr(git_reader, "resolve_head_commit", failing)
+        return acquisition.EXIT_RUN_FAILED
+    if check == "profile":
+        failing = _raise_after_the_first_call(
+            profile_gate.require_approved_profile,
+            profile_gate.ProfileApprovalRefusedError("PLANTED_REFUSAL", detail="planted"),
+        )
+        monkeypatch.setattr(profile_gate, "require_approved_profile", failing)
+        return acquisition.EXIT_PROFILE_REFUSED
+    if check == "acquisition-paths":
+        monkeypatch.setattr(demo1b_run, "REPOSITORY_ACQUISITION_PATHS", ("README.md", "README.md"))
+        return acquisition.EXIT_RUN_FAILED
+    assert check == "ems-root-missing"
+    monkeypatch.setattr(demo1b_run, "EMS_REPOSITORY_ROOT", tmp_path / "no-ems")
+    return acquisition.EXIT_RUN_FAILED
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize("check", _PRE_REQUEST_FAILURES, ids=_PRE_REQUEST_FAILURES)
+def test_a_failing_pre_request_check_is_refused_before_any_record_or_request(
+    check: str,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    expected_exit = _arrange_pre_request_failure(check, paths, monkeypatch, tmp_path)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == expected_exit
+    assert exit_code != 0
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == f"exit_code: {expected_exit}", lines
+    assert lines[-1].endswith(" (not written)"), lines
+
+
+def test_a_missing_ems_root_is_refused_before_any_record_or_request(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The reviewer's probe (31-REVIEW.md, P31-CR-02), at the before-any-request point."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    monkeypatch.setattr(demo1b_run, "EMS_REPOSITORY_ROOT", tmp_path / "no-ems")
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == acquisition.EXIT_RUN_FAILED == 14
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []
+    assert not paths.package_path.exists()

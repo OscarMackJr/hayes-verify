@@ -7,6 +7,7 @@ asvs_level: default
 created: 2026-09-29
 re_audited: 2026-09-29 at HEAD a1b3de47e2
 re_audited_2: 2026-09-29 at HEAD 4eec0016c4
+re_audited_3: 2026-09-30 at HEAD 81bc41c22c
 ---
 
 # Phase 30 — Security
@@ -35,6 +36,18 @@ re_audited_2: 2026-09-29 at HEAD 4eec0016c4
 > that path's 200 as the answer. GT:1632 drives only a foreign-host `Location`. GT:1713 closes the T-30-07
 > call-time limit. T-30-09 stays closed; no reachable indirection plant survived. See § Re-audit 2. Only this
 > file was modified. Porcelain was `265` before and after the probes; the one change is this file's edit.
+>
+> **Re-audit 3, HEAD `81bc41c22c`.** After the third test-only closure (`81bc41c22c`), T-30-03 was
+> re-verified. **T-30-03 stays open.** The new GT:1804 kills the same-host follow and every earlier
+> T-30-03 plant still fails. A further fresh plant is not killed, and this time the escape is in the
+> test double, not in the choice of `Location`. The guard `"Location" in exc.headers` never fires on
+> the stand-in's headers. Those are a `dict` subclass (`_RedirectHeaders`, GT:1560) that lowercases only
+> `__getitem__` and `get`. On a real `http.client.HTTPMessage` the same guard does fire. So the
+> commonest guarded follow, `if exc.code in (301, …) and "Location" in exc.headers: …`, passes all 33 GT
+> tests and every GV gate helper. Driven through the real stdlib opener chain with the shipped
+> `_NoRedirectHandler` and a GitHub-shaped 301 (sockets blocked), it follows to a path that
+> `_require_admitted` refuses. The Bearer token goes with it, and the answer comes back as a silent 200.
+> See § Re-audit 3. Only this file was modified. Porcelain was `265` before and after the probes.
 
 ---
 
@@ -132,7 +145,7 @@ File abbreviations used below: **GT** `tests/test_demo1b_github_transport.py`, *
 |-----------|----------|-----------|-------------|------------|--------|
 | T-30-01 | Elevation of Privilege | A non-GET request reaches an endpoint (TRANSPORT-03) | mitigate | GT:51 `test_the_http_verb_allowlist_is_pinned_to_exactly_get`: pins `ALLOWED_HTTP_METHODS == {"GET"}`, drives POST/PUT/PATCH/DELETE/HEAD through `github_get`, asserts `TRANSPORT_METHOD_REFUSED` and `opener.requests == []`. Green. Holds for the sanctioned call site; a second call site bypassing `github_get` is T-30-09's (open) concern | closed |
 | T-30-02 | Elevation of Privilege | A request reaches another host, scheme, repository or a ref/branch path | mitigate | GT:68, :89, :109, :151, all green. Scheme (http/ftp, token provider never called), five host spoofs (subdomain suffix, port, userinfo, upper case), 13 path refusals (other owner/repo, `/branches`, `/git/refs`, ref commit, short/upper SHA, `..`, fragment, trailing newline), refusal-code tuple derived from `_REQUEST_CHECKS`; URL builders keyword-only, no default, no `ref`/`branch` parameter anywhere | closed |
-| T-30-03 | Elevation of Privilege | A redirect silently moves a request off the ruled paths | mitigate | GT:955 `test_redirects_are_never_followed` exists and is green, but it only calls `_NoRedirectHandler.redirect_request` directly and checks that handler is installed. It never asserts the stdlib `HTTPRedirectHandler` is absent (review IN-02, left Info). **Demonstrated gap:** with `_OPENER` built as `build_opener(ProxyHandler({}), _NoRedirectHandler, urllib.request.HTTPRedirectHandler)`, an offline probe shows a 301 to `https://evil.example.invalid/steal` is followed with the `Authorization: Bearer …` header forwarded and `_require_admitted` bypassed, and all 27 GT tests still pass (`plant_redirect.txt`: `27 passed`). The FIX-6 backstop builds its reference from that same assignment, so it cannot see this. The shipped opener is correct (probe: only `_NoRedirectHandler`, the 301 raises `HTTPError`). **Re-audit (HEAD `a1b3de47e2`):** GT:1101 `test_the_built_opener_cannot_follow_a_redirect` (`80596de9a4`) now inspects `transport._OPENER` and the opener the executed source leaves, against fixed expectations (no `HTTPRedirectHandler` but `_NoRedirectHandler`; `handle_error[http][301..308] == ["_NoRedirectHandler"]`), and drives all five 3xx through the opener's own `error("https", …)` dispatch asserting no follow-up and `HTTPError.code == status`. It kills the original `redirect` plant, a custom `BaseHandler` follower, and a `_NoRedirectHandler` that calls `super()`; a hand-follow that builds a new `Request` is killed by GT:1279 and GT:355. **Still open:** a hand-written follow inside `_urllib_open` that reuses the request (`request.full_url = exc.headers['Location']; return _urllib_open(request)`) passes all 30 GT tests and every GV gate, and an offline probe shows the second open goes to `https://evil.example.invalid/steal` carrying `Authorization: Bearer <synthetic>` (`resecure/fresh_manual_follow.txt`, `probe_runtime.txt`). No test drives `_urllib_open` with a 3xx reply. **Re-audit 2 (HEAD `4eec0016c4`):** GT:1632 `test_a_redirect_reaching_the_real_urllib_open_is_returned_never_followed` (`4eec0016c4`) monkeypatches `_OPENER` to `_RedirectingOpener` (GT:1587). For each of 301/302/303/307/308 it runs the real `_urllib_open` and the real `github_get`, asserting exactly one `open` to `repository_url()` and a reply carrying the 3xx. It has a positive control. It kills the re-audit's escape (`resecure2/rs_manual_follow.txt`: `1 failed, 31 passed`, exactly GT:1632) and four fresh forms: a re-issue through `github_get` from the error path, a caller-side retry in `github_get` that rewrites `full_url`, a follow via `getattr(_OPENER, "open")`, and an iterative `for`-loop follow. **Still open:** its only `Location` is foreign (`_FOREIGN_REDIRECT_TARGET`, GT:993). A follow restricted to the API host (`if code in 3xx and loc.startswith(API_BASE_URL + "/"): request.full_url = loc; return _urllib_open(request)`) passes all 32 GT tests and every GV gate helper (`rs2_samehost_follow.txt`, `probe_gv2.txt`). Offline, a 302 to `https://api.github.com/repos/some-other-owner/private-repo/contents/secrets.env` is followed with the Bearer header and returned as a 200. `_require_admitted` refuses that URL (`TRANSPORT_PATH_REFUSED`), so the request left the ruled paths silently (`probe_samehost.txt`) | **open** |
+| T-30-03 | Elevation of Privilege | A redirect silently moves a request off the ruled paths | mitigate | GT:955 `test_redirects_are_never_followed` exists and is green, but it only calls `_NoRedirectHandler.redirect_request` directly and checks that handler is installed. It never asserts the stdlib `HTTPRedirectHandler` is absent (review IN-02, left Info). **Demonstrated gap:** with `_OPENER` built as `build_opener(ProxyHandler({}), _NoRedirectHandler, urllib.request.HTTPRedirectHandler)`, an offline probe shows a 301 to `https://evil.example.invalid/steal` is followed with the `Authorization: Bearer …` header forwarded and `_require_admitted` bypassed, and all 27 GT tests still pass (`plant_redirect.txt`: `27 passed`). The FIX-6 backstop builds its reference from that same assignment, so it cannot see this. The shipped opener is correct (probe: only `_NoRedirectHandler`, the 301 raises `HTTPError`). **Re-audit (HEAD `a1b3de47e2`):** GT:1101 `test_the_built_opener_cannot_follow_a_redirect` (`80596de9a4`) now inspects `transport._OPENER` and the opener the executed source leaves, against fixed expectations (no `HTTPRedirectHandler` but `_NoRedirectHandler`; `handle_error[http][301..308] == ["_NoRedirectHandler"]`), and drives all five 3xx through the opener's own `error("https", …)` dispatch asserting no follow-up and `HTTPError.code == status`. It kills the original `redirect` plant, a custom `BaseHandler` follower, and a `_NoRedirectHandler` that calls `super()`; a hand-follow that builds a new `Request` is killed by GT:1279 and GT:355. **Still open:** a hand-written follow inside `_urllib_open` that reuses the request (`request.full_url = exc.headers['Location']; return _urllib_open(request)`) passes all 30 GT tests and every GV gate, and an offline probe shows the second open goes to `https://evil.example.invalid/steal` carrying `Authorization: Bearer <synthetic>` (`resecure/fresh_manual_follow.txt`, `probe_runtime.txt`). No test drives `_urllib_open` with a 3xx reply. **Re-audit 2 (HEAD `4eec0016c4`):** GT:1632 `test_a_redirect_reaching_the_real_urllib_open_is_returned_never_followed` (`4eec0016c4`) monkeypatches `_OPENER` to `_RedirectingOpener` (GT:1587). For each of 301/302/303/307/308 it runs the real `_urllib_open` and the real `github_get`, asserting exactly one `open` to `repository_url()` and a reply carrying the 3xx. It has a positive control. It kills the re-audit's escape (`resecure2/rs_manual_follow.txt`: `1 failed, 31 passed`, exactly GT:1632) and four fresh forms: a re-issue through `github_get` from the error path, a caller-side retry in `github_get` that rewrites `full_url`, a follow via `getattr(_OPENER, "open")`, and an iterative `for`-loop follow. **Still open:** its only `Location` is foreign (`_FOREIGN_REDIRECT_TARGET`, GT:993). A follow restricted to the API host (`if code in 3xx and loc.startswith(API_BASE_URL + "/"): request.full_url = loc; return _urllib_open(request)`) passes all 32 GT tests and every GV gate helper (`rs2_samehost_follow.txt`, `probe_gv2.txt`). Offline, a 302 to `https://api.github.com/repos/some-other-owner/private-repo/contents/secrets.env` is followed with the Bearer header and returned as a 200. `_require_admitted` refuses that URL (`TRANSPORT_PATH_REFUSED`), so the request left the ruled paths silently (`probe_samehost.txt`). **Re-audit 3 (HEAD `81bc41c22c`):** GT:1804 `test_a_redirect_back_to_the_api_host_is_returned_never_followed` (`81bc41c22c`) drives the real `_urllib_open` and `github_get` over each of the five 3xx. It uses `_LocatedRedirectingOpener` (GT:1760) at two same-host `Location`s (GT:1754): another owner's path, and `repository_url()` itself. It asserts one `open` and the 3xx status, and has a positive control. It kills the same-host follow (`resecure3/rs2_samehost_follow.txt`: `1 failed, 32 passed`, exactly GT:1804). All 10 earlier T-30-03 plants still fail, as does a host-match-any-scheme follow and a 301-only follow. **Still open:** the stand-in's 3xx headers are `_RedirectHeaders` (GT:1560), a `dict` subclass that lowercases only `__getitem__`/`get`. `"Location" in exc.headers` is therefore `False` on the double, but `True` on a real `http.client.HTTPMessage`. The follow `if exc.code in (301, 302, 303, 307, 308) and "Location" in exc.headers: request.full_url = exc.headers["Location"]; return _urllib_open(request)` passes all 33 GT tests and every GV gate helper (`rs3_in_follow.txt`, `probe_gv3.txt`). Through the real stdlib opener (`ProxyHandler({})`, the shipped `_NoRedirectHandler`, the stdlib error chain; only `https_open` canned, sockets blocked), a GitHub-shaped 301 to `https://api.github.com/repositories/99999999` is followed with the Bearer header and returned as a 200. `_require_admitted` refuses that URL, `TRANSPORT_PATH_REFUSED` (`probe_realmsg.txt`). A follow of the 301 body's `url` field escapes the same way, because the stand-in's body is empty | **open** |
 | T-30-04 | Information Disclosure | The token reaches a response, error string, exception message or repr (TRANSPORT-04) | mitigate | GT:1010 [GT:1323 at `a1b3de47e2`] (both token shapes, seven failure replies, bad-token precondition error, injected-header positive control) and GT:269 (duck `HTTPError` carrying the token in headers, `str`, `repr`; only allowlisted headers survive). Green. Strengthened by WR-01: GT:455 `test_a_response_side_exception_is_a_classified_transport_failure_never_a_raise` plants the token in a raised exception's message and asserts it is absent (`github_get` records `type(exc).__name__` only) | closed |
 | T-30-05 | Information Disclosure | The module reads the credential from the environment itself | mitigate | GT:1064 [GT:1377 at `a1b3de47e2`] `test_the_credential_environment_variable_name_is_pinned`: pins `HAYES_DEMO1B_GITHUB_TOKEN`; AST bans any `os` import and any `environ`/`getenv`/`putenv` name or attribute in the transport. Green. GV:668 covers every demo1b source module. (WR-07 later also removed the default `ProxyHandler`, which read proxy variables, not the credential) | closed |
 | T-30-06 | Tampering | A test reaches the real network (TRANSPORT-07) | mitigate | GT:1053 [GT:1366 at `a1b3de47e2`] `test_an_unstubbed_fetch_is_refused_by_the_netblock`: asserts `sys._hayes_verify_aa4_netblock_installed is True` before fetching, then observes `URLError: NetworkAccessBlockedError`. Green. Audit check: there is no conftest, so the netblock exists only under `-p`; the only unstubbed-opener fetch in every `tests/test_demo1b_*.py` is this test, which fails closed without the flag (all other fetch sites pass `opener=` or monkeypatch `_OPENER`) | closed |
@@ -218,7 +231,21 @@ File abbreviations used below: **GT** `tests/test_demo1b_github_transport.py`, *
 
 ## Open threats
 
+### At re-audit 3 (HEAD `81bc41c22c`): one open
+
+The gap is still **in the regression gate, not in the shipped code**. At HEAD, `_urllib_open` returns every
+`HTTPError` as a reply carrying its own status and never re-opens. `probe_realmsg.txt` (`none` line)
+confirms that the shipped path makes exactly one call against a real `HTTPMessage` 301. This audit does not
+narrow, accept or re-rule the row; that is the developer's call.
+
+| Threat ID | Category | What is missing | Files searched / probed |
+|-----------|----------|-----------------|-------------------------|
+| T-30-03 | Elevation of Privilege | GT:1632 and GT:1804 build the 3xx headers with `_RedirectHeaders` (GT:1560). It is a `dict` subclass holding lowercase keys, and it overrides only `__getitem__` and `get`. `__contains__`, `keys()` and `items()` stay case-sensitive, and the body is always empty (`HTTPError(..., None)`). A real `HTTPError` from the stdlib chain carries an `http.client.HTTPMessage`, where `"Location" in headers` is case-insensitive, plus GitHub's JSON body. So a follow guarded by `"Location" in exc.headers` passes all 33 GT tests, GT:1279's pinned inventory and every GV gate helper. That guard is the commonest way to write "follow only if there is a Location". Against a real-shaped GitHub 301 it follows to `https://api.github.com/repositories/99999999` with the Bearer header and returns a silent 200. `_require_admitted` refuses that URL. A follow of the 301 body's `url` field escapes the same way. What would close it: the redirect drives' 3xx must be what the stdlib itself raises. That means a real `http.client.HTTPMessage` (for example from `http.client.parse_headers`) with a canonical-case `Location`, and GitHub's moved-repository JSON body with `url`. The strongest form produces the `HTTPError` by driving the real stdlib error chain with only `https_open` canned. Each drive must still assert exactly one `open` | GT (whole file, 33 tests), GV helpers on the planted copies, `resecure3/rs_plant3.py`, `run3.sh`, `rs3_in_follow.txt`, `rs3_body_url_follow.txt`, `probe_realmsg.py`/`.txt`, `probe_gv3.txt` |
+
 ### At re-audit 2 (HEAD `4eec0016c4`): one open
+
+*(Re-audit 3: the missing drive described below was added as GT:1804 and kills this escape. The row stays
+open for the test-double fidelity gap above.)*
 
 The gap is still **in the regression gate, not in the shipped code**. At HEAD, `_urllib_open` returns every
 `HTTPError` as a reply carrying its own status and never re-opens. `probe_samehost.txt` confirms the
@@ -505,6 +532,111 @@ written the ordinary way, must fail a named test.
 
 ---
 
+## Re-audit 3 (HEAD `81bc41c22c`)
+
+**Scope.** This pass covers one row, T-30-03. It follows the test-only commit `81bc41c22c`. GT:1804 was read
+in full, along with its helpers: `_SAME_HOST_REDIRECT_TARGETS` (GT:1754), `_LocatedRedirectingOpener`
+(GT:1760) and `_PLANTED_SAME_HOST_FOLLOW` (GT:1787). So were the helpers it inherits, `_RedirectHeaders`
+(GT:1560) and `_RedirectingOpener` (GT:1587). Every earlier T-30-03 plant was re-run, and fresh follow forms
+were tried. Artifacts are under `<scratchpad>/resecure3/`: `rs_plant3.py`, `run3.sh`, `probe_realmsg.py`,
+`probe_gv3.py`, `summary.txt` and the `*.txt` logs. The earlier harnesses (`secfix/secfix_plant.py`,
+`resecure/rs_plant.py`, `resecure2/rs_plant2.py`) were re-run unchanged.
+
+**Nothing else moved.**
+
+- `git diff --quiet 858528e23b HEAD -- src schemas` exits 0.
+- `git diff --numstat 858528e23b HEAD` gives `105 0 tests/test_demo1b_github_transport.py`, with zero
+  removed lines.
+- The one hunk is `@@ -1746,3 +1746,108 @@`. It is appended after the last existing test, so no GT cite in
+  this document shifts.
+- The transport file was run once, plain, with `-p tests.aa4_suite_netblock`: **`33 passed`, EXIT=0**
+  (`resecure3/plain.txt`).
+
+**Earlier plants, re-run at HEAD.** Each ran over the whole GT file, in "both" scope. The three
+controls (`sf_none`, `rs_none`, `rs2_none`) each gave 33 passed.
+
+| Plant | Result | Caught by |
+|-------|--------|-----------|
+| first audit: `HTTPRedirectHandler` on `_OPENER` (`secfix` `redirect`) | 2 failed | GT:1101, GT:1279 |
+| re-audit: custom `BaseHandler` follower | 3 failed | GT:355, GT:1101, GT:1279 |
+| re-audit: `_NoRedirectHandler` calling `super()` | 2 failed | GT:955, GT:1101 |
+| re-audit: `manual_follow` (reuse request, re-enter `_urllib_open`) | 2 failed | GT:1632, GT:1804 |
+| re-audit: `manual_follow_newreq` (new `Request`) | 4 failed | GT:355, GT:1279, GT:1632, GT:1804 |
+| re-audit 2: `gg_error` (re-issue through `github_get`) | 2 failed | GT:1632, GT:1804 |
+| re-audit 2: `caller_retry` (retry in `github_get`) | 2 failed | GT:1632, GT:1804 |
+| re-audit 2: `getattr_follow` | 2 failed | GT:1632, GT:1804 |
+| re-audit 2: `loop_follow` (iterative) | 2 failed | GT:1632, GT:1804 |
+| re-audit 2: `samehost_follow` (`Location` under `API_BASE_URL`) | **1 failed** | **GT:1804 only**: the re-audit 2 escape is closed |
+
+**Fresh plants** (`rs_plant3.py`). Each replaces the `HTTPError` branch of `_urllib_open` with a guarded
+follow. Every log shows its `RS3_PLANT=… applied` line, and `rs3_none` gave 33 passed.
+
+| Plant: follow when … | GT result | Real GitHub response triggers it? (`probe_realmsg.txt`) |
+|----------------------|-----------|---------------------------------------------------------|
+| `exc.code in 3xx and "Location" in exc.headers` (`in_follow`) | **33 passed** | **Yes.** `HTTPMessage.__contains__` is case-insensitive, so this follows whatever the wire case. The stand-in's `dict.__contains__` looks for `"Location"` among lowercase keys and says `False` |
+| JSON body `url` of a 3xx (`body_url_follow`) | **33 passed** | **Yes.** GitHub's moved-repository 301 body carries `url`; the stand-in's body is `b""` |
+| an exact-case `Location` key in `exc.headers.items()` (`items_exact_follow`) | 33 passed | Only if the wire spells it `Location`. It follows on that probe case, and not on the lowercase-wire case |
+| reason phrase is `Moved Permanently`/`Found`/… (`reason_follow`) | 33 passed | Yes over HTTP/1.1. The stand-in's reason is `"Moved"` |
+| relative `Location` (`/…`), joined onto `API_BASE_URL` (`relative_follow`) | 33 passed | Only if GitHub sent a relative `Location` |
+| `Location` is `http://api.github.com/…` (`http_only_follow`) | 33 passed | Only if GitHub redirected an API call to plain http |
+| `exc.code == 300` (`code300_follow`) | 33 passed | Only if GitHub answered 300 |
+| a `Content-Location` header (`content_location_follow`) | 33 passed | Only if GitHub sent `Content-Location` on a 3xx |
+| `Location`'s host is `api.github.com`, any scheme (`anyscheme_host_follow`) | 1 failed | caught by GT:1804 |
+| `exc.code == 301` only (`code301_follow`) | 2 failed | caught by GT:1632 and GT:1804 |
+
+`probe_gv3.txt`: every fresh copy is clean under GV `_offending_targets` (only `urllib`, as shipped),
+`_module_import_problems`, the env/log ban, GT:977's banned TLS names and GT:1279's `_second_call_site_problems`.
+
+**Real-shape probe** (`probe_realmsg.py`; no pytest, sockets blocked, nothing sent). The HTTPError is
+raised by the stdlib itself. The opener is `build_opener(ProxyHandler({}), transport._NoRedirectHandler,
+Canned)`, and `Canned.https_open` returns a canned `addinfourl` carrying a real `http.client.HTTPMessage`.
+The 3xx then passes through the stdlib `HTTPErrorProcessor`, the shipped `_NoRedirectHandler` (which
+declines) and `HTTPDefaultErrorHandler`. The case is a GitHub-shaped 301 with `Location:
+https://api.github.com/repositories/99999999` and GitHub's JSON body carrying `url`:
+
+- The shipped `_urllib_open` makes 1 open and returns 301 (`Redirected: status=301`).
+- `in_follow`, `body_url_follow`, `items_exact_follow` and `reason_follow` each make 2 opens. Both carry
+  `Authorization`, and the second goes to `/repositories/99999999`. `github_get` returns status 200 and
+  body `FOLLOWED`, and `classify_response` is `None`. The redirect is invisible to every caller.
+- `_require_admitted("GET", "https://api.github.com/repositories/99999999")` raises
+  `TRANSPORT_PATH_REFUSED`.
+
+**Retry above the transport** (same probe). It is bounded, and is not this row's escape. `Location` is not in
+`RECORDED_HEADER_NAMES`, which GT:1395 pins, so a provider never sees it. A provider that parsed the
+retained 3xx body's `url`, or used any other URL, and re-issued it through `fetch` goes through
+`github_get` → `_require_admitted` first. Both the moved URL and the off-path URL were refused
+`TRANSPORT_PATH_REFUSED`, with **0 new opens**. That refusal is the scheme/host/path admission enforced by
+GT:68/89/109, and T-30-02 is closed. A provider cannot reach a second network path; T-30-09 and the GV
+import allowlist cover that. A provider-level follow can therefore only land on a ruled path, which is not
+"off the ruled paths".
+
+**Verdicts.** The standard is unchanged from § Re-audit. A plausible regression of exactly the row's threat,
+written the ordinary way, must fail a named test.
+
+- **T-30-03: OPEN.** GT:1804 is sound for what it drives. It closes the re-audit 2 escape, and the choice of
+  `Location` no longer matters. The open gap is the stand-in's fidelity. GT:1632 and GT:1804 decide "was it
+  followed?" over a 3xx that no real server response resembles. The headers are case-sensitive on
+  membership and iteration, the body is empty and the reason is `Moved`. A follow gated on the headers'
+  ordinary membership test, `"Location" in exc.headers`, never fires under test, but it fires on every
+  real 3xx that has a `Location`. That guard is arguably the most common way to write a guarded follow. It
+  sits inside `_urllib_open`, the module the row is about. It needs no condition a real GitHub response
+  lacks. It moves the Bearer request to a path the transport's own admission refuses, and returns a
+  silent 200. No test fails. Under CLAUDE.md § Threat models, the named check does not enforce the claim
+  for this case. The `body_url_follow` escape has the same root cause, since GitHub's 301 body does
+  carry `url`.
+- **Recorded as limits, not as the reason the row is open.** Four fresh plants follow only on conditions
+  that, to this auditor's knowledge, the GitHub REST API does not produce for these endpoints: a relative
+  `Location`, an `http://` `Location`, a 300, or a `Content-Location`. `items_exact_follow` depends on
+  the wire case, and `reason_follow` is gated on reason text; both are contrived idioms. None of this could
+  be confirmed against the live API here (no network), so it is stated as knowledge, not evidence. If the
+  fidelity gap above is fixed with a real `HTTPMessage`, a canonical `Location` and a real reason phrase,
+  `items_exact_follow` and `reason_follow` are caught as well. The other four would still pass. They are
+  not the reason this row is open. They would become the row's threat only if GitHub could emit such a
+  3xx, which is a developer judgement, not an audit ruling.
+- No row is accepted, narrowed or re-ruled here.
+
+---
+
 ## Security Audit Trail
 
 | Audit Date | Threats Total | Closed | Open | Run By |
@@ -512,6 +644,7 @@ written the ordinary way, must fail a named test.
 | 2026-09-29 | 80 | 77 (mitigate 68/71, accept 9/9) | 3 (T-30-03, T-30-07, T-30-09) | gsd-security-auditor |
 | 2026-09-29 (re-audit, HEAD `a1b3de47e2`) | 80 | 79 (mitigate 70/71, accept 9/9) | 1 (T-30-03) | gsd-security-auditor |
 | 2026-09-29 (re-audit 2, HEAD `4eec0016c4`) | 80 | 79 (mitigate 70/71, accept 9/9) | 1 (T-30-03, same-host follow) | gsd-security-auditor |
+| 2026-09-30 (re-audit 3, HEAD `81bc41c22c`) | 80 | 79 (mitigate 70/71, accept 9/9) | 1 (T-30-03, stand-in fidelity: `"Location" in exc.headers` follow) | gsd-security-auditor |
 
 ---
 
@@ -519,7 +652,7 @@ written the ordinary way, must fail a named test.
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed (it was 3; at re-audit it is 1; at re-audit 2 it is still 1)
+- [ ] `threats_open: 0` confirmed (it was 3; at re-audit it is 1; at re-audit 2 it is still 1; at re-audit 3 it is still 1)
 - [ ] `status: verified` set in frontmatter (left `draft`)
 
 **Approval:** pending. At first audit three `mitigate` rows were open. At re-audit one remains: T-30-03, the
@@ -530,3 +663,9 @@ phase, then re-run the audit.
 a follow restricted to `API_BASE_URL`, which leaves the ruled paths and passes every test (§ Re-audit 2).
 `status` stays `draft` and `threats_open` stays `1`. Close the row by adding the missing check, or by a
 developer ruling recorded in the phase, then re-run the audit.
+
+*(Re-audit 3, HEAD `81bc41c22c`:)* still pending. GT:1804 closes the same-host follow. T-30-03 stays open on
+a follow guarded by `"Location" in exc.headers`, which the redirect drives' `dict`-based header stand-in
+cannot trigger but every real 3xx does (§ Re-audit 3). `status` stays `draft` and `threats_open` stays `1`.
+Close the row by making the drives' 3xx real-shaped, or by a developer ruling recorded in the phase, then
+re-run the audit.

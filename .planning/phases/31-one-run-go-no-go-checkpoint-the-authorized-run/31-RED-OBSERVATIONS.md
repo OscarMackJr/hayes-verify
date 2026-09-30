@@ -622,3 +622,48 @@ packet follows the pinned sentence at once with "Put precisely: the retained tre
 files that were present, and nothing in the package or the run directory names an absent file, so which
 of the four were absent can be worked out only by comparing that listing with the four paths above". No
 pinned string was changed.
+
+## 31-04 Task 3 -- phase-end regression
+
+Run 2026-09-30 by the 31-04 executor at HEAD `95b3710690`, with `src/hayes_verify/demo1b_run.py` on disk.
+One pytest process at a time: `ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` before each
+run. Every run was backgrounded with its output in a session-scratchpad log, and each verdict below is
+that log's own final summary line, not a piped exit code. Porcelain before this section was appended:
+`265`.
+
+1. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_*.py`
+   `1119 passed in 2059.52s (0:34:19)`
+2. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_certification.py`
+   `17 passed in 3.99s`
+3. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py tests/test_demo1a_adoption_manifest.py tests/test_demo1a_profile_boundaries.py`
+   `66 passed in 34.13s`
+4. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_aa4_suite_offline.py tests/test_aa4_suite_lint.py tests/test_aa4_suite_credential_sweep.py`
+   `69 passed in 25.91s`
+5. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py`
+   `395 passed in 301.41s (0:05:01)`. Pre-registered `395` (317 collected at 642820d67d, plus 15 + 1 +
+   43 + 19 added by 31-01..31-04): matches.
+6. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py`
+   `8 passed in 2.11s`
+7. P31-H9 commands:
+   ```
+   EXIT=0
+   EXIT=0
+   EXIT=0
+   tests/test_demo1a_profile_boundaries.py
+   tests/test_demo1b_phase30_governance.py
+   ```
+   SEC-23-01 one-liner, `./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import test_demo1a_profile_boundaries as m; outside = set(m._outside_glob_module_names()); print(len(outside)); print(len(set(m._fallback_bypasses(m._MODULE_DIR, outside)))); import pathlib; print(sorted(p.name for p in pathlib.Path('src/hayes_verify').glob('demo1b_*.py')))"`:
+   ```
+   44
+   9
+   ['demo1b_contracts.py', 'demo1b_evidence_acquisition.py', 'demo1b_github_transport.py', 'demo1b_live_platform_evidence_provider.py', 'demo1b_live_repository_evidence_provider.py', 'demo1b_live_target_resolution.py', 'demo1b_retained_response_replay_provider.py', 'demo1b_retained_response_writer.py', 'demo1b_run.py']
+   ```
+   Pre-registered `44`, `9`, and the eight Phase 29/30 names plus `demo1b_run.py`: all match.
+
+Task 3's own verify, `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py tests/test_demo1a_profile_boundaries.py tests/test_demo1b_phase30_governance.py`:
+`40 passed in 3.52s`.
+
+`git status --porcelain --untracked-files=all -- evidence | wc -l` prints `0`. Neither
+`.planning/v4.1-DEMO1B-` + `CONSUMPTION.json` nor `.planning/v4.1-MILESTONE-` + `AUDIT.md` exists
+(`ls`: No such file or directory, both). No run failed, and no git `TimeoutExpired` occurred, so nothing
+was re-run.

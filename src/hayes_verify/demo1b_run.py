@@ -384,6 +384,17 @@ def live_registry() -> dict:
     }
 
 
+def _head_commit() -> str:
+    """This repository's HEAD, for the profile gate. `demo1a_git_reader.GitReadError` subclasses
+    `RuntimeError`; a failed read is `RunInputRefusedError` naming its type only (P31-WR-02),
+    never a traceback. Caught as `RuntimeError`, scoped to this one call, so the pinned import row
+    does not widen."""
+    try:
+        return demo1a_git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT)
+    except RuntimeError as exc:
+        raise RunInputRefusedError(type(exc).__name__) from exc
+
+
 def build_run_inputs(
     *, fetch: Callable[[str], object], clock: Callable[[], str], run_root: Path
 ) -> dict:
@@ -394,7 +405,7 @@ def build_run_inputs(
         target_contract = load_live_target_contract(path=LIVE_TARGET_CONTRACT_PATH)
         profile = demo1a_profile_approval_gate.load_approved_profile(
             repository_root=REPOSITORY_ROOT,
-            reachable_from=demo1a_git_reader.resolve_head_commit(repository_root=REPOSITORY_ROOT),
+            reachable_from=_head_commit(),
         )
     except demo1a_profile_approval_gate.ProfileApprovalRefusedError as exc:
         raise RunInputRefusedError(f"{type(exc).__name__}: {exc.code}") from exc

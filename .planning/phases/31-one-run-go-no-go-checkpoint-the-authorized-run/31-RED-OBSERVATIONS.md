@@ -724,3 +724,11 @@ is called from `demo1b_run`, and no import-row pin changes.
    `E       assert 14 == 26` (write failure), `E       assert 14 == 21` (record appears),
    `E       assert 14 == 20` (marker appears) / `3 failed, 74 deselected in 7.29s` -- the
    reviewer's exit-14 defect, reproduced by each test. Restored; compare equal.
+
+### P31-WR-02 -- a failed HEAD read is the input refusal, exit 25
+
+1. **The classification** (`_head_commit`). Disarm: `    except RuntimeError as exc:` ->
+   `    except KeyError as exc:` (the handler stays, so the module still parses). Tests
+   `-k failed_head_read` (both started points):
+   `E       hayes_verify.demo1a_git_reader.GitReadError: planted` / `2 failed, 77 deselected in
+   0.36s` -- the reviewer's unclassified traceback. Restored; compare equal.

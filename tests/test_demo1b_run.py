@@ -1541,3 +1541,31 @@ def test_a_first_request_refusal_after_the_entry_checks_is_classified_not_swallo
     _assert_refused_before_anything(paths, capsys.readouterr().out, code)
     assert planted_path.read_bytes() == planted_bytes
     assert not paths.package_path.exists()
+
+
+# P31-WR-02: a failed HEAD read at the entry's own input load is the input refusal (exit 25).
+
+
+def _raise_git_read_error(**_kwargs: object) -> str:
+    raise git_reader.GitReadError("planted")
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+def test_a_failed_head_read_is_refused_as_a_run_input_before_any_record_or_request(
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    monkeypatch.setattr(git_reader, "resolve_head_commit", _raise_git_read_error)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_RUN_INPUT_REFUSED == 25
+    captured = capsys.readouterr()
+    _assert_refused_before_anything(paths, captured.out, "RUN_INPUT_REFUSED")
+    assert captured.out.splitlines()[-1].endswith(" (not written)")
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []

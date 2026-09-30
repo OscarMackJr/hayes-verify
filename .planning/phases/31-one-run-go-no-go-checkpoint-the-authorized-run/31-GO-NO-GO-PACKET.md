@@ -113,17 +113,17 @@ It takes no argument and has no dry-run or preflight mode (D31-03, D31-05): the 
 - **Acquisition paths** (start ruling Q6, "Live mirror of fixture shape": the demo1a fixture repository's `evidence_paths`, in order): `README.md`, `SECURITY.md`, `CODEOWNERS`, `.github/workflows/ci.yml`.
 - **Run directory:** `evidence/demo1a_runs/demo1b-riskmvp-42aa362c7698` (gitignored; the one local, non-promoted package).
 - **Consumption record:** `.planning/v4.1-DEMO1B-CONSUMPTION.json` (D31-01). It is published exclusively and never overwritten; any start is refused while it exists, committed or not.
-- **Close marker:** `.planning/v4.1-MILESTONE-AUDIT.md` (D31-02). Once the v4.1 close writes it, every start is refused.
+- **Close marker:** `.planning/v4.1-MILESTONE-AUDIT.md` (D31-02), or the same file archived at `.planning/milestones/v4.1-MILESTONE-AUDIT.md`, where `milestone.complete` moves a milestone audit (P31-WR-03). Once the v4.1 close writes either, every start is refused.
 
 **`main`'s refusal order.** Every local refusal comes before any record or request:
 
-1. The authorization is neither expired (close marker present) nor already consumed (record present).
+1. The authorization is neither expired (either close-marker path present, checked first) nor already consumed (record present).
 2. A started point has been set (the one pinned line; today it is `None`, so the command refuses here).
 3. The run directory does not exist yet.
-4. The credential variable is present and non-empty (read once, never printed, logged or written).
-5. The transport is built; at the "At first request" point it is wrapped so the record is written immediately before request 1.
-6. The pinned inputs load: the frozen contract bytes and the gated profile.
-7. At the "Before any request" point, the record is written now, after every local check.
+4. The credential variable is present and non-empty (read once, never printed, logged or written), and well-formed by the transport's own rule: printable ASCII with no whitespace, so no trailing space, tab, CR, LF or non-ASCII character (P31-CR-01).
+5. The transport is built; at the "At first request" point it is wrapped so the record is written immediately before request 1. If that record is refused (it already exists, v4.1 has closed, or the write fails), the run stops before request 1 and exits with the refusal's own code, 20, 21 or 26 (P31-WR-01).
+6. The pinned inputs load: the frozen contract bytes, this repository's HEAD and the gated profile.
+7. At the "Before any request" point, the run's own pre-request checks run first, by the run's own code stopped at its first fetch: the start clock, the contract's validity, the run root, the HEAD read, the profile gate, the acquisition paths and the EMS applicability resolution (P31-CR-02). The record is written now, only once they pass. A refusal there exits with the run's own code (7, 8, 10, 12 or 14) and consumes nothing. At the "At first request" point the same checks already come before the record.
 8. The run.
 9. The report, four printed lines.
 
@@ -131,13 +131,14 @@ It takes no argument and has no dry-run or preflight mode (D31-03, D31-05): the 
 
 | Exit | Where | Meaning |
 |---|---|---|
-| 20 | entry | `AUTHORIZATION_EXPIRED`: the v4.1 close marker exists |
+| 20 | entry | `AUTHORIZATION_EXPIRED`: a v4.1 close marker exists (either path) |
 | 21 | entry | `CONSUMPTION_RECORD_ALREADY_EXISTS`: the authorization is already consumed |
 | 22 | entry | `STARTED_POINT_NOT_RULED`: no started point is set |
 | 23 | entry | `CREDENTIAL_ABSENT`: the token variable is missing or empty |
 | 24 | entry | `RUN_DIRECTORY_PRESENT`: the run directory already exists |
-| 25 | entry | `RUN_INPUT_REFUSED`: the contract bytes or the gated profile were refused or unreadable |
+| 25 | entry | `RUN_INPUT_REFUSED`: the contract bytes, the HEAD read or the gated profile were refused or unreadable |
 | 26 | entry | the consumption record could not be written (any other consumption refusal) |
+| 27 | entry | `CREDENTIAL_MALFORMED`: the token variable is present but not printable ASCII without whitespace (for example a trailing space, or a CR from a CRLF file) |
 | 0 | run | the run completed and the package is written (predicted, with NO_CONTROL_RESOLVED) |
 | 6 | run | target refused (for example `TARGET_REPOSITORY_SUBSTITUTED`, or the API's commit is not the pinned one) |
 | 7 | run | profile refused |
@@ -149,9 +150,11 @@ It takes no argument and has no dry-run or preflight mode (D31-03, D31-05): the 
 | 13 | run | acquisition refused: a provider read failed after the target resolved (401/403/404/422/429, rate limit, truncated tree, malformed body, a blob that does not hash to its sha, a retention failure) |
 | 14 | run | run failed: an exception no named handler classifies; still a governed stop, with the package written when it can be |
 
+Exits 7, 8, 10, 12 and 14 can also come from the run's own pre-request checks; at either started point those come before any record or request.
+
 Once the record is written it stays, whatever exit code the run then returns (ONERUN-03).
 
-**The four printed lines** after a run: `exit_code: <n>`, `package: <path or none>`, `package_sha256: <sha256 or none>`, and `consumption_record: .planning/v4.1-DEMO1B-CONSUMPTION.json (written)` or `(not written)`. A refusal prints `refusal: <code>`, `exit_code: <n>` and the same `consumption_record:` line.
+**The four printed lines** after a run: `exit_code: <n>`, `package: <path or none>`, `package_sha256: <sha256 or none>`, and `consumption_record: .planning/v4.1-DEMO1B-CONSUMPTION.json (written)` when this run wrote the record, `(present, not written by this run)` when a record exists that this run did not write, or `(not written)` (P31-IN-03). A refusal prints `refusal: <code>`, `exit_code: <n>` and the same `consumption_record:` line.
 
 ### If RiskMVP lacks any of the four files
 
@@ -180,6 +183,7 @@ For the CODEOWNERS case, 31-03 also measured that the written `package.json` con
 - **Kind:** a fine-grained personal access token. Resource owner `oscarmackjr-twg`. Repository access: only `oscarmackjr-twg/RiskMVP`.
 - **Repository permissions:** `Contents: read` and `Metadata: read`, and nothing else. `Metadata: read` covers the repository read (EMS-CTRL-022, D30-03); `Contents: read` covers the commit, tree and blob reads, including the workflow file (EMS-CTRL-042, D30-04). Every request is a GET; redirects are never followed.
 - **Expiry:** the shortest you accept.
+- **Shape:** the variable must hold the token alone: printable ASCII, no whitespace. A trailing space, a tab, a CR or LF (for example from reading a file saved with CRLF line endings) or a non-ASCII character is refused with `CREDENTIAL_MALFORMED` (exit 27) before any record or request, so it does not use up the authorization (P31-CR-01). The refusal never prints the value.
 - **Never type the token into the ! line**, because that line is recorded in the conversation. The variable must be present in the environment the `!` command runs in; how you supply it is yours (start ruling Q4).
 - **Plain disclosure:** any process running as you can read an environment variable, including an agent's tool call. No test can prevent that (T-31-28, accepted in 31-05). The code never prints, logs or writes the token, and redacts it from every exception, log line, package and evidence record (TRANSPORT-04).
 - No agent starts the run or holds the token.
@@ -243,7 +247,7 @@ A go does not by itself make the command runnable. The command refuses with `STA
 
 "Started" is the instant the one-run authorization is consumed: the dated consumption record `.planning/v4.1-DEMO1B-CONSUMPTION.json` is written, and from then on every further start is refused. The roadmap left this open (D31-01, "Not decided here"). Both answers are already built, as separate functions in `src/hayes_verify/demo1b_run.py`, so your answer selects one without new code after this gate:
 
-- **Before any request** is `consume_before_any_request`. The record is written after every local check has passed (the close marker, the started point, the run directory, the credential, the contract bytes and the profile) and before the first GitHub request. Tests: `tests/test_demo1b_consumption_record.py::test_consume_before_any_request_writes_the_record_at_its_point` and `tests/test_demo1b_run.py::test_main_consumes_before_any_request_at_the_entry_point`. For a run that stops early: any stop after the record is written, including a network failure on the very first request, has consumed the authorization.
+- **Before any request** is `consume_before_any_request`. The record is written after every local check has passed (both close-marker paths, the started point, the run directory, the credential's presence and shape, the contract bytes, the HEAD read, the profile, and the run's own pre-request checks) and before the first GitHub request. Tests: `tests/test_demo1b_consumption_record.py::test_consume_before_any_request_writes_the_record_at_its_point` and `tests/test_demo1b_run.py::test_main_consumes_before_any_request_at_the_entry_point`. For a run that stops early: any stop after the record is written, including a network failure on the very first request, has consumed the authorization.
 - **At first request** is `consuming_fetch`, which wraps the transport. The record is written on the first call only, immediately before the first GitHub request (the authenticated metadata read of the repository), and if the record cannot be written no request is made. Tests: `tests/test_demo1b_consumption_record.py::test_consuming_fetch_writes_the_record_immediately_before_the_first_request`, `::test_consuming_fetch_never_requests_when_the_record_cannot_be_written`, `::test_consuming_fetch_writes_nothing_when_no_request_is_made`, and `tests/test_demo1b_run.py::test_main_consumes_at_the_first_request` and `::test_a_first_request_start_is_not_consumed_by_a_pre_request_refusal`. For a run that stops early: a stop before any request has not consumed the authorization; once the first request is attempted, it has.
 
 At the first-request point, a record written before a run refused after its first request stays, unchanged (`tests/test_demo1b_run.py::test_the_record_survives_a_run_refused_after_its_first_request`, a 404 on the metadata read); at that point a run-clock refusal (exit 10) before any request writes no record (`::test_a_first_request_start_is_not_consumed_by_a_pre_request_refusal`). At either point, an absent evidence file makes no difference to the record (`tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_difference`). `tests/test_demo1b_consumption_record.py::test_the_started_points_are_exactly_the_two_pre_built_points` pins that there are exactly these two. An Other answer names a point no code exists for; the run does not proceed until that point is planned and gated.

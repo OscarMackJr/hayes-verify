@@ -1552,3 +1552,197 @@ def test_the_recorded_fetch_serves_only_recorded_urls() -> None:
         _mutated_fetch(_set_blob_content_tampered), blob_sha=double.README_BLOB_SHA
     )
     assert result.read_error == "TARGET_REF_MOVED: blob content does not hash to its sha"
+
+
+_REDIRECT_REQUEST_ID: Final[str] = "R-3XX-REQUEST"
+
+
+class _RedirectHeaders(dict):
+    """The 3xx reply's headers, looked up case-insensitively like the stdlib's own header
+    message, so `headers["Location"]` and `headers.get("location")` both find the target."""
+
+    def __getitem__(self, name: str) -> str:
+        return dict.__getitem__(self, name.lower())
+
+    def get(self, name: str, default: object = None) -> object:  # type: ignore[override]
+        return dict.get(self, name.lower(), default)
+
+
+class _FollowedResponse:
+    """What a followed request would receive: a 200 whose body names the follow."""
+
+    status = 200
+    headers: Final[dict[str, str]] = {}
+
+    def __enter__(self) -> object:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return b"FOLLOWED"
+
+
+class _RedirectingOpener:
+    """An `_OPENER` stand-in (the `_RaisingOpener` pattern). Every `open` is recorded as
+    `(full_url, host, Authorization, timeout)`. The first raises a `code` `HTTPError` whose
+    `Location` is a foreign host -- what the real opener raises for a 3xx it does not follow.
+    Any later `open` is a follow: it is recorded and answered with `_FollowedResponse`, never
+    sent anywhere."""
+
+    def __init__(self, code: int) -> None:
+        self._code = code
+        self.calls: list[tuple[object, object, object, object]] = []
+
+    def open(self, request: object, timeout: object = None) -> object:
+        self.calls.append(
+            (
+                request.full_url,  # type: ignore[attr-defined]
+                request.host,  # type: ignore[attr-defined]
+                request.get_header("Authorization"),  # type: ignore[attr-defined]
+                timeout,
+            )
+        )
+        if len(self.calls) > 1:
+            return _FollowedResponse()
+        headers = _RedirectHeaders(
+            {"location": _FOREIGN_REDIRECT_TARGET, "x-github-request-id": _REDIRECT_REQUEST_ID}
+        )
+        url = request.full_url  # type: ignore[attr-defined]
+        raise _STDLIB_ERROR.HTTPError(url, self._code, "Moved", headers, None)
+
+
+# The re-audit's escape, as a whole function: the HTTPError branch retargets the request at the
+# `Location` and re-enters itself. Positive control only -- exec'd over a stand-in, never sent.
+_PLANTED_FOLLOWING_URLLIB_OPEN: Final[str] = (
+    "def _urllib_open(request):\n"
+    "    try:\n"
+    "        with _OPENER.open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:\n"
+    "            body = response.read()\n"
+    "            status = response.status\n"
+    "            headers = _filter_recorded_headers(response.headers.items())\n"
+    "    except urllib.error.HTTPError as exc:\n"
+    "        request.full_url = exc.headers['Location']\n"
+    "        return _urllib_open(request)\n"
+    "    return RawReply(status=status, headers=headers, body=body, error=None)\n"
+)
+
+
+def test_a_redirect_reaching_the_real_urllib_open_is_returned_never_followed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-30-03 gap closure 2 (Phase 30 security re-audit): the opener-object checks above cannot
+    see a follow written inside `_urllib_open` itself. Retargeting `request.full_url` at
+    `exc.headers['Location']` and re-entering `_urllib_open(request)` in the `HTTPError` branch
+    passed every test, and its second open went to a foreign host carrying the Bearer token.
+    Here the REAL
+    `transport._urllib_open`, and `github_get` above it, run over a recording `_OPENER` that
+    raises a 301/302/303/307/308 pointing at a foreign host: exactly one `open`, to the original
+    URL and host only, the Authorization header on that one request only, and the caller gets
+    the 3xx status -- never a followed response. Positive control: the escape, exec'd over the
+    same stand-in, is seen making a second, token-carrying open to the foreign host."""
+    url = transport.repository_url()
+    bearer = f"Bearer {double.SYNTHETIC_CLASSIC_TOKEN}"
+    timeout = transport.REQUEST_TIMEOUT_SECONDS
+    expected_call = (url, transport.API_HOST, bearer, timeout)
+    expected_headers = (("X-GitHub-Request-Id", _REDIRECT_REQUEST_ID),)
+    all_calls: list[tuple[object, object, object, object]] = []
+    for code in _REDIRECT_STATUSES:
+        opener = _RedirectingOpener(code)
+        monkeypatch.setattr(transport, "_OPENER", opener)
+        request = _a_built_transport_request()
+        reply = transport._urllib_open(request)
+        assert opener.calls == [expected_call], code
+        assert reply == transport.RawReply(
+            status=code, headers=expected_headers, body=b"", error=None
+        ), code
+        assert request.full_url == url, code  # type: ignore[attr-defined]
+        all_calls.extend(opener.calls)
+
+        opener = _RedirectingOpener(code)
+        monkeypatch.setattr(transport, "_OPENER", opener)
+        response = transport.github_get(
+            url,
+            token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+            clock=double.fixed_clock,
+        )
+        assert opener.calls == [expected_call], code
+        assert response == transport.TransportResponse(
+            url=url,
+            status=code,
+            headers=expected_headers,
+            body=b"",
+            error=None,
+            retrieved_at_utc=double.fixed_clock(),
+        ), code
+        assert transport.classify_response(response) == f"Redirected: status={code}"
+        all_calls.extend(opener.calls)
+    assert len(all_calls) == 2 * len(_REDIRECT_STATUSES) == 10
+    assert {call[0] for call in all_calls} == {url}
+    assert {call[1] for call in all_calls} == {"api.github.com"}
+    assert {call[2] for call in all_calls} == {bearer}
+
+    opener = _RedirectingOpener(301)
+    monkeypatch.setattr(transport, "_OPENER", opener)
+    namespace: dict[str, object] = {
+        "_OPENER": opener,
+        "urllib": transport.urllib,
+        "REQUEST_TIMEOUT_SECONDS": timeout,
+        "RawReply": transport.RawReply,
+        "_filter_recorded_headers": transport._filter_recorded_headers,
+    }
+    exec(  # noqa: S102 -- a literal planted function over the stand-in; nothing is sent
+        compile(_PLANTED_FOLLOWING_URLLIB_OPEN, "<planted _urllib_open>", "exec"), namespace
+    )
+    planted_open = namespace["_urllib_open"]
+    planted_reply = planted_open(_a_built_transport_request())  # type: ignore[operator]
+    assert opener.calls == [
+        expected_call,
+        (_FOREIGN_REDIRECT_TARGET, "evil.example.invalid", bearer, timeout),
+    ]
+    assert planted_reply == transport.RawReply(
+        status=200, headers=(), body=b"FOLLOWED", error=None
+    )
+
+
+def _https_contexts(opener: object) -> list[object]:
+    return [h._context for h in getattr(opener, "handlers", ()) if hasattr(h, "https_open")]
+
+
+def test_a_call_through_the_real_opener_leaves_every_https_context_verifying() -> None:
+    """T-30-07 call-time limit (Phase 30 security re-audit): the built-opener TLS check reads the
+    opener as imported, so a `_urllib_open` that swaps each HTTPS handler's `_context` for an
+    unverified one at call time passed it. Here one call goes through the REAL `_urllib_open` and
+    the REAL `_OPENER` (refused at the socket by the installed netblock, so nothing is sent), and
+    afterwards every HTTPS handler still holds the same context object, with `CERT_REQUIRED` and
+    `check_hostname` True. Positive control: that swap, applied to a freshly built opener, is
+    reported by `_tls_problems`."""
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    before = _https_contexts(transport._OPENER)
+    assert len(before) == 1
+    assert _tls_problems(transport._OPENER) == []
+
+    response = transport.github_get(
+        transport.repository_url(),
+        token_provider=lambda: double.SYNTHETIC_CLASSIC_TOKEN,
+        clock=double.fixed_clock,
+    )
+    assert response.status is None
+    assert response.error == "URLError: NetworkAccessBlockedError"
+
+    after = _https_contexts(transport._OPENER)
+    assert len(after) == 1
+    assert after[0] is before[0]
+    assert after[0].verify_mode == type(after[0].verify_mode).CERT_REQUIRED
+    assert after[0].check_hostname is True
+    assert _tls_problems(transport._OPENER) == []
+
+    swapped = _STDLIB_REQUEST.build_opener(
+        _STDLIB_REQUEST.ProxyHandler({}), transport._NoRedirectHandler
+    )
+    for handler in swapped.handlers:
+        if hasattr(handler, "https_open"):
+            server_protocol = type(handler._context.protocol).PROTOCOL_TLS_SERVER
+            handler._context = type(handler._context)(server_protocol)
+    assert _tls_problems(swapped) != []

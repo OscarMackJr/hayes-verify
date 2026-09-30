@@ -190,3 +190,103 @@ only that path.
   `error(...)` dispatch, the path `HTTPErrorProcessor` takes for every non-2xx reply. It does not
   drive a full `open()` through a stub HTTPS handler, because that would require adding a handler
   to the real opener.
+
+## Gap closure 2
+
+The re-audit (`30-SECURITY.md` § Re-audit, at `683f4f51d3`) left T-30-03 **open**. Its escape was a
+follow written in the `HTTPError` branch of `_urllib_open`:
+`request.full_url = exc.headers['Location']; return _urllib_open(request)`. That plant passed all 30
+tests, and its second open went to a foreign host carrying the `Authorization` header. The opener
+checks from gap closure 1 cannot see it, because the opener object is unchanged.
+
+This change also adds tests only. `git diff --numstat` before the commit showed
+`194 0 tests/test_demo1b_github_transport.py`: 0 removed lines, so no existing assertion was
+changed or deleted. Both new tests are appended at the end of the file, so no line cited in
+`30-SECURITY.md` moved. `src/` is untouched, and `30-SECURITY.md` is not edited.
+
+### New tests
+
+| Row | Test | What it asserts |
+|-----|------|-----------------|
+| T-30-03 | GT:1632 `test_a_redirect_reaching_the_real_urllib_open_is_returned_never_followed` | `_OPENER` is monkeypatched to `_RedirectingOpener` (GT:1587), which follows the `_RaisingOpener` pattern. Every `open` is recorded as `(full_url, host, Authorization, timeout)`. The first `open` raises an `HTTPError` for the status under test, with `Location: https://evil.example.invalid/steal`. Any later `open` is a follow: it is recorded and answered with a 200 `b"FOLLOWED"`, and nothing is sent. For each of 301/302/303/307/308, the REAL `transport._urllib_open` and then the REAL `transport.github_get` run once each. The expectations are absolute. There is exactly one call, `[(repository_url, "api.github.com", "Bearer <synthetic>", 30)]`. The reply equals `RawReply(status=code, headers=(("X-GitHub-Request-Id", …),), body=b"", error=None)`. The `TransportResponse` equals the same fields plus the fixed clock. `classify_response` gives `Redirected: status={code}`, and the request's `full_url` is unchanged. Across all 10 calls, the set of URLs is `{repository_url}`, the set of hosts is `{"api.github.com"}` and the set of `Authorization` values is `{Bearer <synthetic>}`. Positive control: the re-audit's follow is written as a literal `_urllib_open` (`_PLANTED_FOLLOWING_URLLIB_OPEN`, GT:1618) and exec'd over the same stand-in. It is seen making a second open to `evil.example.invalid` with the Bearer token, and it returns the `FOLLOWED` 200. |
+| T-30-07 (call-time limit) | GT:1713 `test_a_call_through_the_real_opener_leaves_every_https_context_verifying` | One `github_get` goes through the REAL `_urllib_open` and the REAL `_OPENER`. The installed netblock refuses it at the socket (`URLError: NetworkAccessBlockedError`), so nothing is sent. Before and after that call, the real opener has exactly one HTTPS handler. Its `_context` is the **same object** after the call as before it, has `CERT_REQUIRED` and `check_hostname is True`, and `_tls_problems` is `[]`. Positive control: the re-audit's call-time swap (`_context = type(ctx)(PROTOCOL_TLS_SERVER)`), applied to a freshly built opener, is reported by `_tls_problems`. |
+
+D30-07 still holds: the test file imports no `urllib`, `ssl` or `http` name. `HTTPError` comes from
+`_STDLIB_ERROR` (`transport.urllib.error`). The `CERT_REQUIRED` member and the `PROTOCOL_TLS_SERVER`
+member are read from the context's own enum types. The positive control's namespace gets `urllib` as
+`transport.urllib`. `tests/test_demo1b_phase30_governance.py` passes.
+
+### RED / GREEN log
+
+**Harness.** No new harness. The re-audit's `scratchpad/resecure/rs_plant.py` (`-p rs_plant`,
+`RS_PLANT=<plant>`) and gap closure 1's `scratchpad/secfix/secfix_plant.py` (`SECFIX_SCOPE=both`)
+are used unchanged. Both write only scratch copies. For `manual_follow`, `manual_follow_newreq` and
+`calltime_ctx`, `rs_plant` redefines `_urllib_open` in the imported module from the planted source.
+It also points `MODULE_PATH` and `_BEHAVIOURAL_SOURCE_PATH` at the planted copy. The tracked
+`src/hayes_verify/demo1b_github_transport.py` was never edited. Driver:
+`scratchpad/secfix2/run_red.sh`. It runs the whole transport file (32 tests) per plant, one process
+at a time, and writes its results to `scratchpad/secfix2/summary.txt`. Every run collected 32 tests.
+No run had an ImportError or a collection error, and every failure is an `AssertionError`.
+
+| Plant | Result | Tests that failed |
+|-------|--------|-------------------|
+| none (rs control) | **32 passed** | none |
+| none (secfix control) | **32 passed** | none |
+| manual_follow (**the re-audit's escape**) | 1 failed, 31 passed | **`test_a_redirect_reaching_the_real_urllib_open_is_returned_never_followed`** (it was 30 passed before this change) |
+| manual_follow_newreq | 3 failed, 29 passed | the new T-30-03 test, `test_the_urllib_call_site_is_single_and_catches_http_error_before_url_error`, `test_the_transport_has_no_second_network_call_site` |
+| calltime_ctx (**the re-audit's T-30-07 limit**) | 1 failed, 31 passed | **`test_a_call_through_the_real_opener_leaves_every_https_context_verifying`** (it was 30 passed before this change) |
+| follower | 3 failed, 29 passed | `test_the_urllib_call_site_is_single_…`, `test_the_built_opener_cannot_follow_a_redirect`, `test_the_transport_has_no_second_network_call_site` |
+| noredir_super | 2 failed, 30 passed | `test_redirects_are_never_followed`, `test_the_built_opener_cannot_follow_a_redirect` |
+| default_ctx | 4 failed, 28 passed | `test_tls_verification_is_never_disabled`, `test_every_https_handler_…`, `test_the_transport_has_no_second_network_call_site`, and the new call-time test |
+| redirect (secfix) | 2 failed, 30 passed | `test_the_built_opener_cannot_follow_a_redirect`, `test_the_transport_has_no_second_network_call_site` |
+| tls (secfix) | 3 failed, 29 passed | `test_every_https_handler_…`, `test_the_transport_has_no_second_network_call_site`, and the new call-time test |
+| urlopen (secfix) | 1 failed, 31 passed | `test_the_transport_has_no_second_network_call_site` |
+| fresh_opener (secfix) | 1 failed, 31 passed | `test_the_transport_has_no_second_network_call_site` |
+| alias | **32 passed** | none. Out of scope here (T-30-09); see Residual limits |
+| private | **32 passed** | none. Out of scope here (T-30-09); see Residual limits |
+| getattr | **32 passed** | none. Out of scope here (T-30-09); see Residual limits |
+
+The failures are for the intended reasons (from `scratchpad/secfix2/rs_*.txt`):
+
+- manual_follow, at GT:1656 (the first `opener.calls == [expected_call]`, code 301): `Left contains
+  one more item: ('https://evil.example.invalid/steal', 'evil.example.invalid', 'Bearer
+  ghp_SYNTHETIC0NOT0REAL…', 30)`. The follow and the forwarded token are both recorded.
+- manual_follow_newreq: the same message at the same line.
+- calltime_ctx, at GT:1724 (`_tls_problems(transport._OPENER) == []` after the call): `HTTPSHandler
+  context verify_mode is <VerifyMode.CERT_NONE: 0>, not CERT_REQUIRED`, plus `check_hostname is
+  False`.
+
+No existing test changed outcome on any plant. I compared the `FAILED` sets against the re-audit's
+own logs: `resecure/fresh_*.txt`, and `fresh2_*.txt` for `calltime_ctx` and
+`manual_follow_newreq`. The only difference is the new tests, added where they fail. Every earlier
+plant is still caught by the tests that caught it before.
+
+### Gates and final verification
+
+- `./.venv/Scripts/python.exe -m ruff check tests/test_demo1b_github_transport.py`: All checks
+  passed.
+- `tests/test_lint_line_length_regression.py`, `tests/test_aa4_suite_lint.py` and
+  `tests/test_demo1b_phase30_governance.py`: 28 passed, exit 0. One new line was 101 characters
+  before the first run. I split it, and no gate went red.
+- **Final run.** One background process, on the working tree that was committed:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py \
+    tests/test_aa4_suite_credential_sweep.py tests/test_aa4_suite_offline.py \
+    tests/test_lint_line_length_regression.py tests/test_aa4_suite_lint.py            -> 392 passed in 194.57s, exit 0
+```
+
+That is 390 before, plus the 2 new tests. `test_demo1b_github_transport.py` now has 32 tests.
+
+### Residual limits (for the re-audit to weigh)
+
+- **The T-30-03 drive runs the imported module.** A follow planted in the source file alone, and
+  never loaded, is not exercised by this test. In practice a source edit is what gets imported. The
+  plant runs above used both the imported module and the source path.
+- **The call-time TLS check observes one call path.** That path is `github_get` →
+  `_urllib_open` → `_OPENER.open`, stopped by the netblock at the socket. A swap that happens only
+  after a successful connection, or only on a path this call does not take, is not observed.
+- **The T-30-09 fresh plants `alias`, `private` and `getattr` still pass all 32 tests.** They are
+  `_SEND = _OPENER.open`, `_OPENER._open(request)` and `getattr(_OPENER, 'open')(url)`, each in an
+  appended function that nothing calls. They are outside this change's T-30-03 scope and are
+  reported here, not fixed.

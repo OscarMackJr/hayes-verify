@@ -53,6 +53,13 @@ _SANCTIONED_DEMO1B_NETWORK_CAPABLE_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "src/hayes_verify/demo1b_github_transport.py": frozenset({"urllib"}),
 }
 
+# Phase 31 (D31-03, P30-H13): the one place os.environ may be read -- the run entry module, and
+# only it. Each entry maps to the exact sorted tuple of `_environment_or_log_problems` strings the
+# module produces now; 31-02 widens this tuple in the same commit that adds the read.
+_SANCTIONED_DEMO1B_ENVIRONMENT_READERS: Final[dict[str, tuple[str, ...]]] = {
+    "src/hayes_verify/demo1b_run.py": ("disallowed import: 'os'",),
+}
+
 # The 30-02/30-03 row set: one row per landed module, measured from its own AST at this commit.
 # `demo1b_github_transport.py`'s `hayes` is empty -- it imports no `hayes_verify` name at all.
 # `demo1b_live_target_resolution.py` reads exactly the three transport reads it calls (D30-07:
@@ -181,6 +188,18 @@ _PHASE_30_MODULE_IMPORTS: Final[dict[str, dict[str, object]]] = {
             ),
         },
     },
+    # Phase 31 (D31-03): the run entry module, measured from its own AST at 31-01.
+    "demo1b_run.py": {
+        "plain": frozenset({"json", "os", "re", "tempfile"}),
+        "from": frozenset(
+            {"__future__", "collections.abc", "pathlib", "typing", "hayes_verify"}
+        ),
+        "hayes": {
+            "demo1b_github_transport": frozenset(
+                {"REPOSITORY_HOST", "REPOSITORY_OWNER", "REPOSITORY_NAME"}
+            )
+        },
+    },
 }
 
 # The Phase 30 source modules on disk at this commit, in landing order (P30-H15).
@@ -192,6 +211,8 @@ PHASE_30_MODULES_LANDED: Final[tuple[str, ...]] = (
     "demo1b_retained_response_writer.py",
     "demo1b_retained_response_replay_provider.py",
     "demo1b_evidence_acquisition.py",
+    # Phase 31 (D31-03).
+    "demo1b_run.py",
 )
 
 # For every demo1b test-surface file, the exact bare-name imports of sibling tests/ modules it
@@ -225,6 +246,8 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
             "test_demo1a_applicability_resolution",
         }
     ),
+    # Phase 31 (D31-03).
+    "tests/test_demo1b_consumption_record.py": frozenset(),
 }
 
 
@@ -488,6 +511,25 @@ def _environment_or_log_problems(source: str) -> list[str]:
     return problems
 
 
+def _environment_offenders(surface_sources: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    """Pure: `{entry: tuple(sorted(problems))}` for every entry of `surface_sources` (repo-relative
+    path -> source) whose `_environment_or_log_problems` is non-empty -- the value compared, by
+    exact equality, against `_SANCTIONED_DEMO1B_ENVIRONMENT_READERS`.
+    """
+    offenders: dict[str, tuple[str, ...]] = {}
+    for entry in sorted(surface_sources):
+        problems = _environment_or_log_problems(surface_sources[entry])
+        if problems:
+            offenders[entry] = tuple(sorted(problems))
+    return offenders
+
+
+def _real_demo1b_source_surface_sources() -> dict[str, str]:
+    """Every real demo1b source module's text, keyed by its repo-relative POSIX path."""
+    surface = {e for e in _derive_demo1b_surface() if _is_demo1b_source_entry(e)}
+    return {entry: (REPO_ROOT / entry).read_text(encoding="utf-8") for entry in sorted(surface)}
+
+
 def _docstring_names_the_netblock_flag(source: str) -> bool:
     """True when `source`'s module docstring has a line whose stripped text starts with the
     pinned netblock reproduction prefix. Fails closed: unparseable source or no docstring at
@@ -668,18 +710,31 @@ def test_the_import_allowlist_check_fires_on_planted_reaches() -> None:
 def test_no_demo1b_module_reads_the_environment_logs_or_prints() -> None:
     surface = {e for e in _derive_demo1b_surface() if _is_demo1b_source_entry(e)}
     assert surface, "vacuous derivation"
-    offenders: dict[str, list[str]] = {}
-    for entry in sorted(surface):
-        source = (REPO_ROOT / entry).read_text(encoding="utf-8")
-        problems = _environment_or_log_problems(source)
-        if problems:
-            offenders[entry] = problems
-    assert offenders == {}, offenders
+    offenders = _environment_offenders(
+        {entry: (REPO_ROOT / entry).read_text(encoding="utf-8") for entry in sorted(surface)}
+    )
+    assert offenders == _SANCTIONED_DEMO1B_ENVIRONMENT_READERS, offenders
+    for entry in _SANCTIONED_DEMO1B_ENVIRONMENT_READERS:
+        assert (REPO_ROOT / entry).is_file(), f"sanctioned entry no longer exists: {entry}"
 
     assert _environment_or_log_problems("import os\n") != []
     assert _environment_or_log_problems("import logging\n") != []
     assert _environment_or_log_problems("import os\nos.environ.get('X')\n") != []
     assert _environment_or_log_problems("print('hi')\n") != []
+
+
+def test_the_environment_carve_out_admits_only_its_exact_problems() -> None:
+    real = _real_demo1b_source_surface_sources()
+    assert _environment_offenders(real) == _SANCTIONED_DEMO1B_ENVIRONMENT_READERS
+
+    sanctioned = "src/hayes_verify/demo1b_run.py"
+    assert sanctioned in real
+    with_logging = {**real, sanctioned: real[sanctioned] + "import logging\n"}
+    assert _environment_offenders(with_logging) != _SANCTIONED_DEMO1B_ENVIRONMENT_READERS
+    with_print = {**real, sanctioned: real[sanctioned] + 'print("x")\n'}
+    assert _environment_offenders(with_print) != _SANCTIONED_DEMO1B_ENVIRONMENT_READERS
+    other_reader = {**real, "src/hayes_verify/demo1b_planted_reader.py": "import os\n"}
+    assert _environment_offenders(other_reader) != _SANCTIONED_DEMO1B_ENVIRONMENT_READERS
 
 
 # -------------------------------------------------------------------------------------------

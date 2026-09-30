@@ -1,0 +1,102 @@
+# Phase 31 RED/GREEN observations ledger (P31-H14, P31-H17)
+
+## 31-01 Task 1 -- consumption record and governance
+
+Executor: gsd-executor for plan 31-01, 2026-09-30, base HEAD `2e75b9b0ac`. Every command used
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`. Each check below was disarmed
+by an exact, single-occurrence string swap in the named file (a scratch copy of the file saved
+first), the named test run, the swap reversed by hand, and the restore proven with
+`cmp <scratch copy> <file>` printing nothing. No entry below is an `ImportError`, `NameError` or
+collection error.
+
+### Ledger opener (not a per-check RED)
+
+Tests written before the module existed:
+`tests/test_demo1b_consumption_record.py` ->
+`E   ImportError: cannot import name 'demo1b_run' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)`
+/ `1 error in 0.43s`. Module absence opens the ledger only; it proves no single check.
+
+### Per-check RED
+
+1. **Marker branch** (`src/hayes_verify/demo1b_run.py`, `require_authorization_unconsumed`).
+   Disarm: `if close_marker_path.exists() or close_marker_path.is_symlink():` -> `if False:`.
+   Test `::test_a_start_after_v41_closes_is_refused`:
+   `E       Failed: DID NOT RAISE <class 'hayes_verify.demo1b_run.ConsumptionRefusedError'>`
+   / `1 failed in 0.20s`. Restored; `cmp` silent.
+
+2. **Record-exists branch** (same function). Disarm: `if record_path.exists() or
+   record_path.is_symlink():` -> `if False:`. Test
+   `::test_a_second_start_is_refused_when_the_record_exists`:
+   `E       AssertionError: assert FileExistsError(17, 'Cannot create a file when that file already exists') is None`
+   / `1 failed in 0.17s`. Restored; `cmp` silent. (The test asserts the refusal's `__cause__ is
+   None`, so a refusal that only the publish-time `os.link` backstop produced is distinguished
+   from the start check's own refusal; see SUMMARY § Deviations.)
+
+3. **`FileExistsError` branch** (`write_consumption_record`). Disarm: the `except
+   FileExistsError` clause removed, so the error falls to the `OSError` clause. Test
+   `::test_a_record_appearing_before_publish_is_refused_never_overwritten`:
+   `E       AssertionError: assert 'CONSUMPTION_..._WRITE_FAILED' == 'CONSUMPTION_...LREADY_EXISTS'`
+   / `1 failed in 0.18s`. Restored; `cmp` silent. (A first attempt's automated restore anchor was
+   not unique and refused to apply; the file was hand-restored with the Edit tool and `cmp`
+   against the scratch copy was silent before the check was re-run with a unique anchor.)
+
+4. **`OSError` branch** (`write_consumption_record`, publish). Disarm: the `except OSError` clause
+   after `os.link` removed. Test `::test_a_record_write_failure_leaves_no_record_and_no_temporary_file`:
+   `E       PermissionError: planted` / `1 failed in 0.17s` -- the planted `os.link` error escapes
+   unmapped instead of becoming `CONSUMPTION_RECORD_WRITE_FAILED`. Restored; `cmp` silent.
+
+5. **Temporary-file unlink** (`finally: _remove_temporary(tmp_name)` -> `finally: pass`). Test
+   `::test_the_record_is_published_exclusively_as_canonical_lf_json`:
+   `E       AssertionError: assert [WindowsPath(...pitwx9i.tmp')] == []`
+   / `E         Left contains one more item: WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_record_is_published_e0/.consumption-zpitwx9i.tmp')`
+   / `1 failed in 0.18s`. Restored; `cmp` silent.
+
+6. **`consuming_fetch` write-before-delegate order.** Disarm: `result = fetch(url)` inserted
+   before the first-call record write and `return fetch(url)` -> `return result`. Test
+   `::test_consuming_fetch_writes_the_record_immediately_before_the_first_request`:
+   `E       assert None is not None` / `1 failed in 0.18s`. Restored; `cmp` silent.
+
+7. **`consuming_fetch` no-delegate-on-failure.** Disarm: the first-call record write wrapped in
+   `try: ... except ConsumptionRefusedError: pass`. Test
+   `::test_consuming_fetch_never_requests_when_the_record_cannot_be_written`:
+   `E           Failed: DID NOT RAISE <class 'hayes_verify.demo1b_run.ConsumptionRefusedError'>`
+   / `1 failed in 0.16s`. Restored; `cmp` silent.
+
+8. **SEC-23-01 44 bump** (`tests/test_demo1a_profile_boundaries.py`). Disarm:
+   `assert len(outside) == 44` -> `== 43`. Test `::test_the_module_scope_figures_are_the_measured_set`:
+   `E       AssertionError: assert 44 == 43` / `1 failed in 0.28s`. Restored; `cmp` silent.
+
+9. **Environment carve-out equality** (`tests/test_demo1b_phase30_governance.py`). Disarm: the
+   sanctioned tuple for `src/hayes_verify/demo1b_run.py` emptied to `()`. Tests
+   `::test_no_demo1b_module_reads_the_environment_logs_or_prints` and
+   `::test_the_environment_carve_out_admits_only_its_exact_problems`:
+   `E         {'src/hayes_verify/demo1b_run.py': ("disallowed import: 'os'",)} != {'src/hayes_verify/demo1b_run.py': ()}`
+   (both tests) / `2 failed in 0.22s`. Restored; `cmp` silent.
+
+10. **Carve-out plant (i), `import logging`.** Disarm: the planted `"import logging\n"` suffix
+    replaced by `""`. Test `::test_the_environment_carve_out_admits_only_its_exact_problems`
+    fails at `tests\test_demo1b_phase30_governance.py:733` (the `with_logging` assertion):
+    `E       assert {'src/hayes_verify/demo1b_run.py': ("disallowed import: 'os'",)} != {'src/hayes_verify/demo1b_run.py': ("disallowed import: 'os'",)}`
+    / `1 failed in 0.20s`. Restored; `cmp` silent.
+
+11. **Carve-out plant (ii), `print("x")`.** Disarm: the planted `'print("x")\n'` suffix replaced
+    by `''`. Same test fails at `tests\test_demo1b_phase30_governance.py:735` (the `with_print`
+    assertion), same message / `1 failed in 0.20s`. Restored; `cmp` silent.
+
+12. **Carve-out plant (iii), another demo1b module with `import os`.** Disarm: the planted
+    `src/hayes_verify/demo1b_planted_reader.py` source `"import os\n"` replaced by `""`. Same test
+    fails at `tests\test_demo1b_phase30_governance.py:737` (the `other_reader` assertion), same
+    message / `1 failed in 0.21s`. Restored; `cmp` silent.
+
+### GREEN
+
+- `tests/test_demo1b_consumption_record.py` alone: `13 passed in 0.18s` (13 collected).
+- `tests/test_demo1b_phase30_governance.py` collects `9 tests`.
+- Task 1 verify (`tests/test_demo1b_consumption_record.py tests/test_demo1b_phase30_governance.py
+  tests/test_demo1a_profile_boundaries.py tests/test_lint_line_length_regression.py`):
+  `53 passed in 4.38s` (baseline of the last three files before any edit: `39 passed in 4.53s`).
+- Whole-source sweeps (`tests/test_aa4_suite_lint.py tests/test_stream_phase_governance.py
+  tests/test_aa4_launcher_purity.py tests/test_aa4_run_record_sink.py
+  tests/test_aa4_suite_offline.py tests/test_stream_identity_authority.py`): `117 passed in 11.41s`.
+- `tests/test_demo0_*.py` (Phase 15 token-collision check for a new `src/hayes_verify` module,
+  backgrounded): `1119 passed in 1951.33s (0:32:31)`.

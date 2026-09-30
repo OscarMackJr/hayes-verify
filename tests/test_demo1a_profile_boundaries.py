@@ -1064,7 +1064,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     outside-glob count after each plan is 37, 38, 40, 42, 43 (30-01, 30-03, 30-04, 30-05, 30-06;
     30-02, 30-07 and 30-08 add no new outside-glob module). This edit lands the last: plan 30-06
     adds `demo1b_evidence_acquisition.py`, taking the count from 42 to 43 and completing the
-    seven-module set (eight names, with `demo1b_contracts.py`)."""
+    seven-module set (eight names, with `demo1b_contracts.py`).
+
+    Phase 31 (D31-03, developer selection 2026-09-30, 'New demo1b entry module (Recommended)'):
+    the entry module demo1b_run.py is pre-registered and lands in the same commit as this bump,
+    taking the count from 43 to 44."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1078,10 +1082,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo1b_retained_response_writer.py",
             "demo1b_retained_response_replay_provider.py",
             "demo1b_evidence_acquisition.py",
+            "demo1b_run.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 43
+    assert len(outside) == 44
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

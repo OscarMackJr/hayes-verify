@@ -54,20 +54,20 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 ### Live Transport — proven offline; start rulings Q6, Q7
 
-- [ ] **TRANSPORT-01**: A live repository evidence provider acquires the fixture-shaped repository evidence at the
+- [x] **TRANSPORT-01**: A live repository evidence provider acquires the fixture-shaped repository evidence at the
       pinned SHA (commit, then its tree, then blobs) and never resolves a branch or ref name.
-- [ ] **TRANSPORT-02**: A live platform evidence provider serves EMS-CTRL-022 and EMS-CTRL-042. The endpoint for
+- [x] **TRANSPORT-02**: A live platform evidence provider serves EMS-CTRL-022 and EMS-CTRL-042. The endpoint for
       each is put to the developer at this phase, with the narrowest token permissions unless the developer grants
       more.
-- [ ] **TRANSPORT-03**: The transport issues GET requests only, and only to the ruled repository's API paths; any
+- [x] **TRANSPORT-03**: The transport issues GET requests only, and only to the ruled repository's API paths; any
       other verb or host is refused, proven by a named test.
-- [ ] **TRANSPORT-04**: The credential is read only in the command the developer runs. No token-shaped string
+- [x] **TRANSPORT-04**: The credential is read only in the command the developer runs. No token-shaped string
       reaches any package, evidence record, log or error message, proven by a named test.
-- [ ] **TRANSPORT-05**: Any acquisition failure (403, 404, rate limit, truncated or paginated-away listing) becomes
+- [x] **TRANSPORT-05**: Any acquisition failure (403, 404, rate limit, truncated or paginated-away listing) becomes
       a classified read error and a governed stop. It is never read as absence of evidence, and nothing is retried.
-- [ ] **TRANSPORT-06**: Every raw response is retained with its provenance (URL, status, digest, retrieval time)
+- [x] **TRANSPORT-06**: Every raw response is retained with its provenance (URL, status, digest, retrieval time)
       under the run's package directory.
-- [ ] **TRANSPORT-07**: The transport is proven entirely against recorded responses; no test opens a network
+- [x] **TRANSPORT-07**: The transport is proven entirely against recorded responses; no test opens a network
       connection, including through a subprocess client. The client shape (stdlib `urllib` or a `gh api`
       subprocess) is put to the developer at this phase.
 
@@ -127,13 +127,13 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 | DIAG-04 | Phase 28 | Complete |
 | LCONTRACT-01 | Phase 29 | Complete |
 | LCONTRACT-02 | Phase 29 | Complete |
-| TRANSPORT-01 | Phase 30 | Pending |
-| TRANSPORT-02 | Phase 30 | Pending |
-| TRANSPORT-03 | Phase 30 | Pending |
-| TRANSPORT-04 | Phase 30 | Pending |
-| TRANSPORT-05 | Phase 30 | Pending |
-| TRANSPORT-06 | Phase 30 | Pending |
-| TRANSPORT-07 | Phase 30 | Pending |
+| TRANSPORT-01 | Phase 30 | Complete |
+| TRANSPORT-02 | Phase 30 | Complete |
+| TRANSPORT-03 | Phase 30 | Complete |
+| TRANSPORT-04 | Phase 30 | Complete |
+| TRANSPORT-05 | Phase 30 | Complete |
+| TRANSPORT-06 | Phase 30 | Complete |
+| TRANSPORT-07 | Phase 30 | Complete |
 | ONERUN-01 | Phase 31 | Pending |
 | ONERUN-02 | Phase 31 | Pending |
 | ONERUN-03 | Phase 31 | Pending |

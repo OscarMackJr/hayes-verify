@@ -586,12 +586,17 @@ def _is_plain_opener_assignment(statement: ast.stmt) -> bool:
 def _opener_hazard(node: ast.AST) -> str | None:
     """Why `node` could bind, rebind, delete or extend `_OPENER` (P30R3-WR-05, P30R4-WR-02), or
     `None`. A bare-name `_OPENER` store is reported here too; the caller exempts the target of the
-    one plain module-level assignment. Every other shape is reported: tuple, list and starred
-    targets, walrus, augmented assignment, `for`/`with`/comprehension targets, `except ... as`,
-    `del`, `global`/`nonlocal`, an import or `def`/`class` named `_OPENER`, a `match` capture, an
-    attribute store named `_OPENER`, the literal `"_OPENER"` (as `globals()[...]`, `vars()[...]`,
-    `setattr(module, ...)` or `__dict__[...]` would need), `_OPENER=` as a keyword, any call to
-    `globals`/`vars`/`locals`/`setattr`/`delattr`, any `__dict__` access and any `add_handler`."""
+    one plain module-level assignment. The shapes reported are exactly those listed here: tuple,
+    list and starred targets, walrus, augmented assignment, `for`/`with`/comprehension targets,
+    `except ... as`, `del`, `global`/`nonlocal`, an import or `def`/`class` named `_OPENER`, a
+    `match` capture, an attribute store named `_OPENER`, the literal `"_OPENER"` (as
+    `globals()[...]`, `vars()[...]`, `setattr(module, ...)` or `__dict__[...]` would need),
+    `_OPENER=` as a keyword, any call to `globals`/`vars`/`locals`/`setattr`/`delattr`, any
+    `__dict__` access and any `add_handler`. Other shapes are not reported: P30R5-WR-01 found five
+    (`exec` of a string, an attribute store on `_OPENER` such as `.open`, an in-place update of a
+    dispatch table, a mutation in a class body or `def` default, and `globals` reached through
+    `__builtins__`). The shape-independent backstop is
+    `test_the_executed_module_source_yields_an_unproxied_opener_whatever_its_shape`."""
     line = getattr(node, "lineno", "?")
     if isinstance(node, ast.Name) and node.id == "_OPENER":
         if isinstance(node.ctx, ast.Store | ast.Del):
@@ -640,10 +645,12 @@ def _plain_opener_target_ids(tree: ast.Module) -> set[int]:
 
 
 def _opener_rebinding_problems(source: str) -> list[str]:
-    """P30R3-WR-05 and P30R4-WR-02: every way the module's source could re-open WR-07 after its
-    one explicit `_OPENER = build_opener(ProxyHandler({}), ...)`. The module must bind `_OPENER`
-    exactly once, by one plain module-level assignment, and nothing `_opener_hazard` names may
-    appear anywhere in it."""
+    """P30R3-WR-05 and P30R4-WR-02: the listed ways the module's source could re-open WR-07 after
+    its one explicit `_OPENER = build_opener(ProxyHandler({}), ...)`. The module must bind
+    `_OPENER` exactly once, by one plain module-level assignment, and nothing `_opener_hazard`
+    names may appear anywhere in it. This covers only the shapes `_opener_hazard` lists, not every
+    way; P30R5-WR-01's five shapes pass it. The behavioural backstop is
+    `test_the_executed_module_source_yields_an_unproxied_opener_whatever_its_shape`."""
     tree = ast.parse(source)
     plain_targets = _plain_opener_target_ids(tree)
     problems: list[str] = []
@@ -664,8 +671,13 @@ def _is_opener_statement(statement: ast.stmt) -> bool:
     """A module-level statement the runtime half re-runs, selected consistently with
     `_opener_rebinding_problems`: the plain `_OPENER` assignment, any statement containing
     something `_opener_hazard` names, and any other non-definition statement that mentions
-    `_OPENER` at all (for example `_OPENER.handlers.append(...)`). A `def` or `class` that only
-    reads `_OPENER` is not selected: defining it cannot change the opener."""
+    `_OPENER` at all (for example `_OPENER.handlers.append(...)`). A `def` or `class` that
+    contains no listed hazard is not selected, even though defining it can change the opener: a
+    class body and a `def`'s defaults and decorators run at definition (P30R5-WR-01, X4). Nor is a
+    statement whose effect is hidden in a string (`exec("...")`) or reached through
+    `__builtins__`. Those shapes are left to the behavioural backstop,
+    `test_the_executed_module_source_yields_an_unproxied_opener_whatever_its_shape`, which runs
+    every statement of the source."""
     if _is_plain_opener_assignment(statement):
         return True
     plain_targets = _plain_opener_target_ids(ast.Module(body=[statement], type_ignores=[]))
@@ -727,8 +739,8 @@ def test_the_opener_is_bound_once_and_never_extended() -> None:
     for planted in planted_suffixes:
         assert _opener_rebinding_problems(source + planted) != [], planted
 
-    # P30R4-WR-02 (Phase 30 review, round 4; mutants W7d, W7e, W7g and probe W7h): every other
-    # rebinding shape is reported too, and every planted statement is one the runtime half's
+    # P30R4-WR-02 (Phase 30 review, round 4; mutants W7d, W7e, W7g and probe W7h): each rebinding
+    # shape listed below is reported too, and every planted statement is one the runtime half's
     # selector re-runs, so the two halves agree on what an `_OPENER` statement is.
     rebinding_suffixes = (
         "_OPENER, _unused = urllib.request.build_opener(_NoRedirectHandler), None\n",
@@ -788,6 +800,156 @@ def test_the_opener_carries_no_proxy_handler_even_with_a_proxy_configured(
     ):
         opener = _opener_built_under_a_proxy(source + planted, monkeypatch)
         assert _carries_a_proxy_handler(opener), planted
+
+
+# P30R5-WR-01: the source the behavioural backstop below executes. A plain module-level name, not
+# `Final`, so a mutation run can point it at a scratch copy of the transport source. The tracked
+# test never reassigns it, so it always executes the tracked module.
+_BEHAVIOURAL_SOURCE_PATH: Path = MODULE_PATH
+
+_ISOLATED_MODULE_NAME: Final[str] = "hayes_verify._demo1b_github_transport_isolated_copy"
+_ISOLATED_REFERENCE_NAME: Final[str] = "hayes_verify._demo1b_github_transport_isolated_reference"
+_PROXY_ENV_NAMES: Final[tuple[str, ...]] = (
+    "https_proxy",
+    "HTTPS_PROXY",
+    "http_proxy",
+    "HTTP_PROXY",
+)
+_SCALAR_LEAF_TYPES: Final[tuple[type, ...]] = (str, bytes, int, float, bool, type(None))
+
+# P30R5-WR-01's five shapes (X1-X5), each of which passed every AST and selector check above.
+_BEHAVIOURAL_CONTROL_SUFFIXES: Final[tuple[str, ...]] = (
+    'exec("_OPENER = urllib.request.build_opener(_NoRedirectHandler)")\n',
+    "_OPENER.open = urllib.request.build_opener(_NoRedirectHandler).open\n",
+    "_OPENER.handle_open.update(urllib.request.build_opener(_NoRedirectHandler).handle_open)\n",
+    (
+        "class _Installer:\n"
+        "    _OPENER.handle_open.update(\n"
+        "        urllib.request.build_opener(_NoRedirectHandler).handle_open\n"
+        "    )\n"
+    ),
+    (
+        "__builtins__['globals']()['_OP' + 'ENER'] = (\n"
+        "    urllib.request.build_opener(_NoRedirectHandler)\n"
+        ")\n"
+    ),
+)
+
+
+def _isolated_namespace(name: str, monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    """A fresh module's own namespace, never the real module's globals. The module type is read
+    from the loaded transport module itself, so this file names no `importlib` or `types`
+    (D30-07). The fresh module is registered in `sys.modules` under `name` for this test only, so
+    a `sys.modules[__name__]` in the executed source reaches the copy, not the real module."""
+    module = type(transport)(name)
+    monkeypatch.setitem(sys.modules, name, module)
+    return vars(module)
+
+
+def _executed_module_opener(source: str, path: Path, monkeypatch: pytest.MonkeyPatch) -> object:
+    """The `_OPENER` left behind when the whole of `source` runs as a fresh module. Every
+    statement runs, whatever its shape, so the result does not depend on any AST selector."""
+    namespace = _isolated_namespace(_ISOLATED_MODULE_NAME, monkeypatch)
+    exec(compile(source, str(path), "exec"), namespace)  # noqa: S102 -- DI-30-R4-01
+    return namespace["_OPENER"]
+
+
+def _reference_opener(source: str, path: Path, monkeypatch: pytest.MonkeyPatch) -> object:
+    """The opener the module's one plain `_OPENER` assignment builds: the statements before it run
+    as a fresh module, then its value expression is evaluated there. Nothing after the assignment
+    runs, so no later statement can shape the reference."""
+    tree = ast.parse(source)
+    indices = [
+        index for index, statement in enumerate(tree.body) if _is_plain_opener_assignment(statement)
+    ]
+    assert len(indices) == 1, f"{len(indices)} plain module-level _OPENER assignments, not one"
+    assignment = tree.body[indices[0]]
+    assert isinstance(assignment, ast.Assign | ast.AnnAssign) and assignment.value is not None
+    namespace = _isolated_namespace(_ISOLATED_REFERENCE_NAME, monkeypatch)
+    prefix = ast.Module(body=tree.body[: indices[0]], type_ignores=[])
+    exec(compile(prefix, str(path), "exec"), namespace)  # noqa: S102 -- DI-30-R4-01
+    expression = ast.Expression(body=assignment.value)
+    return eval(compile(expression, str(path), "eval"), namespace)
+
+
+def _leaves(value: object) -> list[object]:
+    if isinstance(value, dict):
+        return [leaf for item in value.values() for leaf in _leaves(item)]
+    if isinstance(value, list | tuple):
+        return [leaf for item in value for leaf in _leaves(item)]
+    return [value]
+
+
+def _shape(value: object) -> object:
+    """A comparable picture of an opener table: containers kept, keys by `repr`, each handler by
+    its class's qualified name (two fresh modules define two distinct `_NoRedirectHandler`s)."""
+    if isinstance(value, dict):
+        return tuple(sorted((repr(key), _shape(item)) for key, item in value.items()))
+    if isinstance(value, list | tuple):
+        return (type(value).__name__, tuple(_shape(item) for item in value))
+    if isinstance(value, _SCALAR_LEAF_TYPES):
+        return value
+    return ("object", type(value).__qualname__)
+
+
+def _is_proxy_related(handler: object) -> bool:
+    if any("proxy" in cls.__name__.lower() for cls in type(handler).__mro__):
+        return True
+    if getattr(handler, "proxies", None):
+        return True
+    return any("proxy" in name.lower() for name in dir(handler))
+
+
+def _opener_problems(opener: object, reference: object) -> list[str]:
+    """Why `opener` is not exactly the unproxied opener `reference` is, or `[]`. Inspects the
+    object, not the source that built it: its class, its instance attributes, every handler in
+    every table it dispatches through, and the shape of those tables."""
+    problems: list[str] = []
+    if type(opener) is not type(reference):
+        problems.append(f"opener class {type(opener).__qualname__} is not the reference's")
+    if set(vars(opener)) != set(vars(reference)):
+        problems.append(f"instance attributes {sorted(vars(opener))} differ from the reference's")
+    handlers = list(vars(opener).get("handlers", ()))
+    for name, value in vars(opener).items():
+        for leaf in _leaves(value):
+            if isinstance(leaf, _SCALAR_LEAF_TYPES):
+                continue
+            if _is_proxy_related(leaf):
+                problems.append(f"proxy-related {type(leaf).__qualname__} in {name}")
+            if not any(leaf is handler for handler in handlers):
+                problems.append(f"{type(leaf).__qualname__} in {name} is not an own handler")
+    if _shape(vars(opener)) != _shape(vars(reference)):
+        problems.append("handler tables differ from the intended construction's")
+    return problems
+
+
+def test_the_executed_module_source_yields_an_unproxied_opener_whatever_its_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P30R5-WR-01 (Phase 30 review, round 5; mutants X1-X5): the AST gate and the runtime
+    selector above each recognise listed shapes only, and five more re-proxied the opener past
+    both. This is the shape-independent backstop. With a proxy configured, the transport's entire
+    source runs as a fresh, isolated module, and the `_OPENER` it leaves is inspected as an
+    object. It must carry no proxy-related handler in any table, no handler foreign to its own
+    `handlers`, no instance attribute a freshly built opener lacks (so no `open` override), and
+    exactly the handler tables the module's one plain assignment builds. The real module's
+    `_OPENER`, built at import, must pass the same checks. Positive controls: X1-X5, appended to
+    the source and executed the same way, are each reported."""
+    for name in _PROXY_ENV_NAMES:
+        monkeypatch.setenv(name, _PLANTED_PROXY_URL)
+    path = _BEHAVIOURAL_SOURCE_PATH
+    source = path.read_text(encoding="utf-8")
+    reference = _reference_opener(source, path, monkeypatch)
+    assert _opener_problems(reference, reference) == []
+    assert _opener_problems(_executed_module_opener(source, path, monkeypatch), reference) == []
+
+    tracked_source = MODULE_PATH.read_text(encoding="utf-8")
+    tracked_reference = _reference_opener(tracked_source, MODULE_PATH, monkeypatch)
+    assert _opener_problems(transport._OPENER, tracked_reference) == []
+
+    for planted in _BEHAVIOURAL_CONTROL_SUFFIXES:
+        opener = _executed_module_opener(tracked_source + planted, MODULE_PATH, monkeypatch)
+        assert _opener_problems(opener, tracked_reference) != [], planted
 
 
 def test_redirects_are_never_followed() -> None:

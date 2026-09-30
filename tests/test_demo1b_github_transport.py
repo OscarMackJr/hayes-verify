@@ -1134,6 +1134,66 @@ def test_the_built_opener_cannot_follow_a_redirect(monkeypatch: pytest.MonkeyPat
     ]
 
 
+def _tls_problems(opener: object) -> list[str]:
+    """Why `opener` could open an HTTPS connection without full certificate and hostname
+    verification, or `[]`. Absolute: every HTTPS-capable handler (anything with `https_open`) is
+    exactly the stdlib HTTPS handler class, every `https` open-table entry is one of them, and each
+    such handler either has no explicit context (the default verifying context is built per
+    connection) or has one with `verify_mode == CERT_REQUIRED` and `check_hostname is True`. The
+    `CERT_REQUIRED` member is read from the context's own `verify_mode` enum, so this file names
+    no TLS module (D30-07)."""
+    problems: list[str] = []
+    handlers = list(getattr(opener, "handlers", ()))
+    https_capable = [handler for handler in handlers if hasattr(handler, "https_open")]
+    if not https_capable:
+        problems.append("no HTTPS-capable handler")
+    for handler in getattr(opener, "handle_open", {}).get("https", ()):
+        if not any(handler is own for own in https_capable):
+            problems.append(f"https served by foreign {type(handler).__qualname__}")
+    for handler in https_capable:
+        name = type(handler).__qualname__
+        if type(handler) is not _STDLIB_REQUEST.HTTPSHandler:
+            problems.append(f"{name} is not the stdlib HTTPS handler")
+        context = getattr(handler, "_context", None)
+        if context is None:
+            continue
+        mode = context.verify_mode
+        if mode != type(mode).CERT_REQUIRED:
+            problems.append(f"{name} context verify_mode is {mode!r}, not CERT_REQUIRED")
+        if context.check_hostname is not True:
+            problems.append(f"{name} context check_hostname is {context.check_hostname!r}")
+    return problems
+
+
+def test_every_https_handler_on_the_built_opener_verifies_certificates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-30-07 (Phase 30 security audit): `test_tls_verification_is_never_disabled` bans names
+    only, and a `context=` keyword is not a name -- `HTTPSHandler(context=SSLContext(PROTOCOL_TLS))`
+    in the `_OPENER` assignment gave a live handler with `CERT_NONE` and no hostname check. Here the
+    built opener -- the real module's, and the one the executed source leaves -- is inspected as
+    an object: every HTTPS-capable handler must be the stdlib class with a verifying context.
+    Positive controls: a context whose `verify_mode` is `CERT_NONE`, and one with only the
+    hostname check off, are each reported."""
+    for label, opener in _openers_under_test(monkeypatch):
+        assert _tls_problems(opener) == [], label
+    https = [h for h in transport._OPENER.handlers if hasattr(h, "https_open")]
+    assert len(https) == 1
+
+    default_context = _STDLIB_REQUEST.HTTPSHandler()._context
+    unverified = type(default_context)(type(default_context.protocol).PROTOCOL_TLS_SERVER)
+    assert unverified.verify_mode != type(unverified.verify_mode).CERT_REQUIRED
+    no_hostname_check = type(default_context)(type(default_context.protocol).PROTOCOL_TLS_CLIENT)
+    no_hostname_check.check_hostname = False
+    for context in (unverified, no_hostname_check):
+        planted = _STDLIB_REQUEST.build_opener(
+            _STDLIB_REQUEST.ProxyHandler({}),
+            transport._NoRedirectHandler,
+            _STDLIB_REQUEST.HTTPSHandler(context=context),
+        )
+        assert _tls_problems(planted) != []
+
+
 _FAILURE_OVERRIDES: Final[tuple[transport.RawReply, ...]] = (
     transport.RawReply(status=401, headers=(), body=b"{}", error=None),
     transport.RawReply(

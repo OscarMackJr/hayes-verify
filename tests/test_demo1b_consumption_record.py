@@ -31,6 +31,7 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 _REAL_RECORD_PATH: Final[Path] = demo1b_run.CONSUMPTION_RECORD_PATH
 _REAL_MARKER_PATH: Final[Path] = demo1b_run.V41_CLOSE_MARKER_PATH
 _REAL_ARCHIVED_MARKER_PATH: Final[Path] = demo1b_run.V41_ARCHIVED_CLOSE_MARKER_PATH
+_REAL_RUN_DIRECTORY: Final[Path] = demo1b_run.RUN_DIRECTORY
 
 _INSTANT: Final[str] = "2026-10-01T00:00:00Z"
 
@@ -66,11 +67,23 @@ def _state_of(path: Path) -> bytes | None:
     return path.read_bytes() if path.exists() else None
 
 
+def _tree_state(root: Path) -> tuple | None:
+    """`None` when `root` is absent; otherwise every entry under it, sorted, with each file's
+    bytes (P31-IN-04: the real run directory's guard)."""
+    if not root.exists() and not root.is_symlink():
+        return None
+    return tuple(
+        (path.relative_to(root).as_posix(), path.read_bytes() if path.is_file() else None)
+        for path in sorted(root.rglob("*"))
+    )
+
+
 @pytest.fixture(autouse=True)
 def _redirected_record_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     record_before = _state_of(_REAL_RECORD_PATH)
     marker_before = _state_of(_REAL_MARKER_PATH)
     archived_marker_before = _state_of(_REAL_ARCHIVED_MARKER_PATH)
+    run_directory_before = _tree_state(_REAL_RUN_DIRECTORY)
     redirected = tmp_path / "redirected"
     redirected.mkdir()
     monkeypatch.setattr(demo1b_run, "CONSUMPTION_RECORD_PATH", redirected / "record.json")
@@ -82,6 +95,7 @@ def _redirected_record_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
     assert _state_of(_REAL_RECORD_PATH) == record_before
     assert _state_of(_REAL_MARKER_PATH) == marker_before
     assert _state_of(_REAL_ARCHIVED_MARKER_PATH) == archived_marker_before
+    assert _tree_state(_REAL_RUN_DIRECTORY) == run_directory_before
 
 
 class _SpyFetch:

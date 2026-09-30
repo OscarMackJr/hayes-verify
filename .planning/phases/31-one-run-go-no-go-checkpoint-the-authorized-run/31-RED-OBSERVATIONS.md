@@ -802,3 +802,23 @@ by this run)` when a record exists that this run did not write, and `(not writte
 3. **Point A's authorship signal** (`record_written.append(True)` after
    `consume_before_any_request`, removed). Same selection: the `before-any-request` case, the same
    assertion / `1 failed, 2 passed, 87 deselected in 20.87s`. Restored; compare equal.
+
+### P31-IN-04 -- the autouse real-path guards cover the run directory
+
+Both autouse guards (`_real_paths_unchanged` in `tests/test_demo1b_run.py`,
+`_redirected_record_paths` in `tests/test_demo1b_consumption_record.py`) now also snapshot the real
+`RUN_DIRECTORY` tree (every entry and each file's bytes, or `None` when absent) and compare it at
+teardown. No new test; the guard itself was shown to fire. The guard cannot be disarmed by
+creating the real run directory (forbidden), so the RED points the guard's captured path at the
+pytest basetemp, which the selected test writes under.
+
+1. **`tests/test_demo1b_run.py` guard.** Swap: `_REAL_RUN_DIRECTORY: Final[Path] =
+   demo1b_run.RUN_DIRECTORY` -> `... = Path(__file__).resolve().parents[1] / ".pytest-temp"`.
+   Test `::test_a_present_run_directory_is_refused_before_any_record_or_request`: teardown
+   `ERROR` at `assert _tree_state(_REAL_RUN_DIRECTORY) == run_directory_before`
+   (`At index 0 diff: ('test_a_present_run_directory_i0', None) != ...`) / `1 passed, 1 error in
+   6.17s`. Restored; compare equal.
+2. **`tests/test_demo1b_consumption_record.py` guard.** The same swap. Test
+   `::test_consume_before_any_request_writes_the_record_at_its_point`: teardown `ERROR` at the same
+   assertion (`At index 1 diff: ('test_consume_before_any_reques0/record.json', b'{...`) /
+   `1 passed, 1 error in 1.07s`. Restored; compare equal.

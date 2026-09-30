@@ -1,0 +1,192 @@
+---
+phase: 30
+slug: 30-live-transport-proven-offline
+kind: security-gap-closure
+source_audit: .planning/phases/30-live-transport-proven-offline/30-SECURITY.md
+base_head: 5e35a83d22
+rows_in_scope: [T-30-03, T-30-07, T-30-09]
+commits: [80596de9a4, 2d5c528953, 2d0e9b527c]
+created: 2026-09-29
+---
+
+# Phase 30: Security gap closure (T-30-03, T-30-07, T-30-09)
+
+The three rows `30-SECURITY.md` left **open** each came with an auditor's demonstration: a one-line
+regression in `src/hayes_verify/demo1b_github_transport.py` passed all 27 tests in
+`tests/test_demo1b_github_transport.py` and every governance gate. This change adds tests only.
+The shipped code was correct and is untouched; `git diff 5e35a83d22 HEAD --numstat` shows
+`313 0 tests/test_demo1b_github_transport.py` and nothing else. No existing assertion was changed
+or deleted (0 removed lines). `30-SECURITY.md` is not edited here; the orchestrator re-runs the
+audit. The evidence below is written for that re-audit.
+
+## Design: absolute expectations, no shared blind spot with FIX-6
+
+The FIX-6 behavioural backstop
+(`test_the_executed_module_source_yields_an_unproxied_opener_whatever_its_shape`) compares the
+executed opener against a reference built from the module's one plain `_OPENER` assignment. The
+T-30-03 and T-30-07 plants sit **inside** that assignment, so the reference absorbs them. None of the
+new checks builds a reference from the source:
+
+- **T-30-03 and T-30-07** inspect built opener objects against fixed expectations: a fixed handler
+  class name, fixed redirect status codes, the stdlib `HTTPSHandler` class, and `CERT_REQUIRED` and
+  `check_hostname is True`. Each check covers two openers:
+  (a) the real module's `transport._OPENER`, built at import;
+  (b) the `_OPENER` left when the source at `_BEHAVIOURAL_SOURCE_PATH` runs as a fresh isolated
+  module. This reuses FIX-6's `_executed_module_opener`, so it executes the source and does not
+  build a reference from it.
+- **T-30-09** checks the source text against a literal, hand-pinned inventory
+  (`_PINNED_URLLIB_REFERENCES`) and a literal expected call list (`["_OPENER.open"]`). It checks
+  both `MODULE_PATH` and `_BEHAVIOURAL_SOURCE_PATH`.
+
+D30-07: the test file still imports no `urllib`, `ssl` or `http` name. The stdlib `request` and
+`error` modules are reached as `transport.urllib.request` and `transport.urllib.error`. The
+`CERT_REQUIRED` member comes from the context's own `verify_mode` enum
+(`type(mode).CERT_REQUIRED`), and the positive-control contexts are built from
+`type(default_context)`. The token `ssl` never appears in the test file.
+`tests/test_demo1b_phase30_governance.py` (the D30-07 gate) passes.
+
+## Updated evidence for the three rows
+
+| Threat ID | Category | Disposition | Evidence (proposed for re-audit) |
+|-----------|----------|-------------|----------------------------------|
+| T-30-03 | Elevation of Privilege | mitigate | GT:1101 `test_the_built_opener_cannot_follow_a_redirect` (commit `80596de9a4`). Covers `transport._OPENER` and the opener the executed `_BEHAVIOURAL_SOURCE_PATH` source leaves. (1) `_redirect_problems` (GT:1005): no handler in `handlers` may be a `HTTPRedirectHandler` unless its class is `_NoRedirectHandler`. Every `handle_error[protocol][301/302/303/307/308]` entry must be exactly `["_NoRedirectHandler"]` under `http` and empty under any other protocol, and that handler's `redirect_request` must return `None`. (2) `_drive_a_redirect` (GT:1044) sends each of the five 3xx codes, pointing at `https://evil.example.invalid/steal`, through the opener's own `error("https", ...)` dispatch. The request is the exact one `github_get` builds, with the synthetic Bearer token. `open` is shadowed on the instance and then removed, so nothing is sent. The test asserts no follow-up request and an `HTTPError` whose `.code` equals the status. Positive control: an opener that also carries the stdlib `HTTPRedirectHandler` is reported by (1), and under (2) it follows the redirect with `Authorization: Bearer …` forwarded. **RED:** the auditor's `HTTPRedirectHandler`-in-assignment plant fails this test with plant scope both, path-only and memory-only. **GREEN:** HEAD passes (see RED/GREEN log) |
+| T-30-07 | Tampering | mitigate | GT:1168 `test_every_https_handler_on_the_built_opener_verifies_certificates` (commit `2d5c528953`). Covers the same two openers. `_tls_problems` (GT:1137) requires at least one HTTPS-capable handler (`https_open`), and every `handle_open["https"]` entry must be one of them. Each such handler must be exactly the stdlib `HTTPSHandler` class, and its `_context` must be `None` (the default verifying context) or satisfy `verify_mode == CERT_REQUIRED` and `check_hostname is True`. The test also asserts that the real opener has exactly one HTTPS-capable handler. Positive controls: a `PROTOCOL_TLS_SERVER` context (`CERT_NONE`) and a `PROTOCOL_TLS_CLIENT` context with `check_hostname = False` are each reported. **RED:** the auditor's `HTTPSHandler(context=urllib.request.ssl.SSLContext(urllib.request.ssl.PROTOCOL_TLS))` plant fails this test with plant scope both, path-only and memory-only (message: `HTTPSHandler context verify_mode is <VerifyMode.CERT_NONE: 0>, not CERT_REQUIRED`). **GREEN:** HEAD passes |
+| T-30-09 | Tampering | mitigate | GT:1279 `test_the_transport_has_no_second_network_call_site` (commit `2d0e9b527c`). It runs `_second_call_site_problems` (GT:1266) on `MODULE_PATH` and `_BEHAVIOURAL_SOURCE_PATH`. (1) An AST walk collects every maximal attribute chain rooted at the bare name `urllib`, with counts, and requires it to equal `_PINNED_URLLIB_REFERENCES` (GT:1200) exactly: `urllib.error.HTTPError`×2, `urllib.error.URLError`×1, `urllib.parse.urlsplit`×2, `urllib.request.HTTPRedirectHandler`×1, `urllib.request.ProxyHandler`×1, `urllib.request.Request`×2, `urllib.request.build_opener`×1. A bare `urllib` alias counts as the chain `urllib`. (2) Every call whose callee name is in `_NETWORK_CALL_NAMES` (`open`, `urlopen`, `urlretrieve`, `request`, `getresponse`, `connect`, `create_connection`, `putrequest`, `endheaders`, `send`, `sendall`) must be exactly `["_OPENER.open"]` across the whole module, and also inside `_urllib_open`. Positive controls: both audit plants appended to the tracked source are reported, and the alias case `x = urllib` is counted. **RED:** the appended `urllib.request.urlopen(url)` function fails (1) (new chain `urllib.request.urlopen`) and (2). The appended `urllib.request.build_opener().open(url)` function fails (1) (`build_opener` ×2) and (2) (`urllib.request.build_opener().open`). Both fail with plant scope both and path-only. **GREEN:** HEAD passes |
+
+## RED / GREEN log
+
+**Harness.** This is a scratch pytest plugin, `scratchpad/secfix/secfix_plant.py`, loaded with
+`-p secfix_plant` from `PYTHONPATH=scratchpad/secfix`. It extends the auditor's `sec_plant.py` and
+FIX-6's `r6_redirect.py`. It never writes a repository file.
+`SECFIX_PLANT` selects `none`, `redirect`, `tls`, `urlopen` or `fresh_opener`. The plants are the
+auditor's own strings. `SECFIX_SCOPE` selects one of:
+
+- `path`: writes a planted scratch copy and points the test module's `MODULE_PATH` and
+  `_BEHAVIOURAL_SOURCE_PATH` at it. The imported module is untouched.
+- `memory`: plants only the imported module, rebinding `transport._OPENER`. The paths stay on the
+  tracked file.
+- `both`: the two together. This is the auditor's `sec_plant.py` shape.
+
+Driver: `scratchpad/secfix/run_matrix.sh`. Every run used
+`./.venv/Scripts/python.exe -m pytest -q -s -rf -p tests.aa4_suite_netblock -p secfix_plant tests/test_demo1b_github_transport.py`,
+one process at a time. No plant made the import fail: every run collected 30 tests, and every
+failure is an `AssertionError` from a named check. There were no ImportErrors and no collection
+errors.
+
+Final matrix, run at HEAD `2d0e9b527c` with the whole file (30 tests):
+
+| Plant | Scope | Result | Tests that failed |
+|-------|-------|--------|-------------------|
+| none (control) | both | **30 passed** | none |
+| none (control) | path | **30 passed** | none |
+| redirect | both | 2 failed, 28 passed | `test_the_built_opener_cannot_follow_a_redirect`, `test_the_transport_has_no_second_network_call_site` |
+| redirect | path | 3 failed, 27 passed | the two above + FIX-6 backstop* |
+| redirect | memory | 2 failed, 28 passed | `test_the_built_opener_cannot_follow_a_redirect` + FIX-6 backstop* |
+| tls | both | 2 failed, 28 passed | `test_every_https_handler_on_the_built_opener_verifies_certificates`, `test_the_transport_has_no_second_network_call_site` |
+| tls | path | 3 failed, 27 passed | the two above + FIX-6 backstop* |
+| tls | memory | 2 failed, 28 passed | `test_every_https_handler_on_the_built_opener_verifies_certificates` + FIX-6 backstop* |
+| urlopen | both | 1 failed, 29 passed | `test_the_transport_has_no_second_network_call_site` |
+| urlopen | path | 1 failed, 29 passed | `test_the_transport_has_no_second_network_call_site` |
+| fresh_opener | both | 1 failed, 29 passed | `test_the_transport_has_no_second_network_call_site` |
+| fresh_opener | path | 1 failed, 29 passed | `test_the_transport_has_no_second_network_call_site` |
+
+\* **Reading the FIX-6 column.** In the auditor's own shape (`both`), the FIX-6 backstop **passes**
+on the redirect and TLS plants. That confirms the blind spot the audit describes: FIX-6's reference
+is built from the planted assignment. The backstop fails only in the one-sided scopes, and those
+failures come from the harness, not from FIX-6 seeing the plant:
+
+- `memory`: FIX-6's tracked-module half compares the planted in-memory `_OPENER` against a reference
+  built from the unplanted tracked file.
+- `path`: the harness also redirects `MODULE_PATH`, so FIX-6's "tracked" reference is built from the
+  planted copy and compared against the unplanted in-memory opener.
+
+The new T-30-03 and T-30-07 tests fail in **every** scope. Each one therefore catches the plant
+through the real `transport._OPENER` alone, and through the executed source alone.
+
+**Additional coverage from T-30-09.** With plant scope `both` or `path`, the T-30-09 test also fails
+on the redirect and TLS plants. Those plants change the pinned `urllib` inventory:
+`HTTPRedirectHandler` ×2 for the redirect plant, and new `HTTPSHandler` and `ssl` chains for the TLS
+plant. So a source-level T-30-03 or T-30-07 regression trips two independent tests.
+
+**Why there is no memory scope for T-30-09.** That check reads source text by design, and the audit's
+T-30-09 plants are source edits. The in-test positive controls cover the same two strings.
+
+**Sample RED messages** (from `scratchpad/secfix/run_final_*.txt`):
+
+- redirect: `AssertionError: transport._OPENER … 'redirect-following handler HTTPRedirectHandler in handlers'` (plus 5 `http 30x served by ['_NoRedirectHandler', 'HTTPRedirectHandler']` items)
+- tls: `AssertionError: transport._OPENER … 'HTTPSHandler context verify_mode is <VerifyMode.CERT_NONE: 0>, not CERT_REQUIRED'` (plus `check_hostname is False`)
+- urlopen: `urllib references {… 'urllib.request.urlopen': 1} differ from the pinned set`, `network-capable calls ['_OPENER.open', 'urllib.request.urlopen']`
+- fresh_opener: `urllib references {… 'urllib.request.build_opener': 2 …} differ from the pinned set`, `network-capable calls ['_OPENER.open', 'urllib.request.build_opener().open']`
+
+**Per-commit RED.** Each test was also run RED/GREEN on its own before its commit:
+
+- T-30-03 matrix: `none` 28 passed; `redirect` failed the new test in both, path and memory scope.
+- T-30-07 matrix: `none` 29 passed; `tls` failed the new test in all three scopes.
+- T-30-09 matrix: `none` 30 passed; `urlopen` and `fresh_opener` failed the new test in both and
+  path scope.
+
+## Gates and final verification
+
+**Per commit.** Each commit ran these, all green:
+
+- `ruff check tests/test_demo1b_github_transport.py`
+- `tests/test_demo1b_github_transport.py`
+- `tests/test_demo1b_phase30_governance.py` (D30-07, import allowlist, env/log ban)
+- `tests/test_lint_line_length_regression.py`
+- `tests/test_aa4_suite_lint.py`
+
+The line-length gate went red once before the first commit: a `# type: ignore` line was 101
+characters, which ruff exempts and the gate does not. I split the line and the gate passed; no gate
+was edited.
+
+**Final run.** One background process at HEAD `2d0e9b527c`:
+
+```
+./.venv/Scripts/python.exe -m ruff check tests/test_demo1b_github_transport.py        -> All checks passed!
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_*.py \
+    tests/test_aa4_suite_credential_sweep.py tests/test_aa4_suite_offline.py \
+    tests/test_lint_line_length_regression.py tests/test_aa4_suite_lint.py            -> 390 passed in 195.65s, exit 0
+```
+
+Collected per file:
+
+| File | Tests |
+|------|-------|
+| `test_demo1b_github_transport.py` | 30 (was 27) |
+| `test_demo1b_phase30_governance.py` | 8 |
+| the other 12 `test_demo1b_*.py` files | 17 + 15 + 20 + 33 + 38 + 15 + 17 + 59 + 15 + 10 + 13 + 23 |
+| `test_aa4_suite_credential_sweep.py` | 29 |
+| `test_aa4_suite_offline.py` | 28 |
+| `test_lint_line_length_regression.py` | 8 |
+| `test_aa4_suite_lint.py` | 12 |
+
+No governance gate tripped: D30-07 and the credential sweep stayed green in the run above. SEC-23-01
+lives in `tests/test_demo1a_profile_boundaries.py`, which is outside that glob, so I ran it
+separately afterwards: 23 passed in 2.41s, exit 0.
+
+## Commits
+
+| Row | Commit | Message |
+|-----|--------|---------|
+| T-30-03 | `80596de9a4` | `test(30): T-30-03 assert the built opener cannot follow a redirect` |
+| T-30-07 | `2d5c528953` | `test(30): T-30-07 assert every HTTPS handler on the built opener verifies` |
+| T-30-09 | `2d0e9b527c` | `test(30): T-30-09 pin the transport's urllib surface and its one network call` |
+
+Each commit was made with `git commit -F <msg> -- tests/test_demo1b_github_transport.py` and touches
+only that path.
+
+## Residual limits (for the re-audit to weigh)
+
+- **T-30-07 cannot see a changed default context.** A handler whose `_context` is `None` is accepted
+  as "the default verifying context". A plant that changes the process-wide default context factory
+  would not be visible on the opener object. On Python 3.12, `HTTPSHandler.__init__` always sets a
+  concrete `_context`, so the shipped opener's context is inspected directly (`CERT_REQUIRED`,
+  `check_hostname True`).
+- **T-30-09 is a pinned inventory plus a callee-name list.** A network call reached by a name not
+  in `_NETWORK_CALL_NAMES`, with no new `urllib` chain, would need a new entry. Two existing checks
+  constrain what else a second call site could reach for: the GV import allowlist, which pins the
+  module's imports, and D30-07.
+- **The behavioural drive for T-30-03 covers only the dispatch path.** It uses the opener's
+  `error(...)` dispatch, the path `HTTPErrorProcessor` takes for every non-2xx reply. It does not
+  drive a full `open()` through a stub HTTPS handler, because that would require adding a handler
+  to the real opener.

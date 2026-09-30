@@ -767,3 +767,19 @@ one path (no real symlink, so no privilege and no skip).
    `-k "checked_before_the_record or both_the_record_and_the_close_marker"`:
    `E       assert 21 == 20` (both started points) and the unit test /
    `3 failed, 104 deselected in 0.37s`. Restored; compare equal.
+
+### P31-WR-05 -- `main` runs the preflight pipeline and consumes only the redirected record
+
+The existing preflight test and its assertions are unchanged. The new test drives `main` at each
+started point through the real `make_fetch`/`github_get` over the recorded opener.
+
+1. **Point A consumption** (`main`, step 7). Disarm:
+   `    if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST and result is None:` -> `    if False:`.
+   Test `-k consumes_only_the_redirected_record`: the `before-any-request` case,
+   `E       FileNotFoundError: [Errno 2] No such file or directory: '...\redirected\planning\record.json'`
+   (no record was written) / `1 failed, 1 passed, 85 deselected in 10.39s`. Restored; compare
+   equal.
+2. **Point B consumption** (`main`, step 5). Disarm: `    if STARTED_POINT ==
+   STARTED_AT_FIRST_REQUEST:` (before `fetch = consuming_fetch(`) -> `    if False:`. Same
+   selection: the `at-first-request` case, the same `FileNotFoundError` / `1 failed, 1 passed, 85
+   deselected in 10.44s`. Restored; compare equal.

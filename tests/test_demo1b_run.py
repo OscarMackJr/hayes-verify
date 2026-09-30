@@ -1626,3 +1626,53 @@ def test_a_start_with_both_the_record_and_the_close_marker_is_refused_as_expired
     assert exit_code == demo1b_run.EXIT_AUTHORIZATION_EXPIRED == 20
     _assert_refused_before_anything(paths, capsys.readouterr().out, "AUTHORIZATION_EXPIRED")
     assert paths.record_path.read_bytes() == planted
+
+
+# P31-WR-05: the preflight's "without consuming the authorization" claim, made non-vacuous. `main`
+# itself runs the full pipeline at each started point, through the real `make_fetch` and
+# `github_get` over the recorded opener (no network: every run takes `-p
+# tests.aa4_suite_netblock`), and consumes the redirected record only.
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+def test_main_runs_the_preflight_pipeline_and_consumes_only_the_redirected_record(
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    real_record_before = _state_of(_REAL_RECORD_PATH)
+    assert real_record_before is None
+    assert not _REAL_RECORD_PATH.is_symlink()
+    assert demo1b_run.CONSUMPTION_RECORD_PATH == paths.record_path
+    assert paths.record_path != _REAL_RECORD_PATH
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == 0
+    package = json.loads(paths.package_path.read_bytes().decode("utf-8"))
+    assert contracts.live_assessment_package_problems(package) == []
+    assert len(package["control_results"]) == 21
+    assert package["per_state_counts"] == _TWENTY_ONE_UNSUPPORTED
+    assert package["run_status"] == "NO_CONTROL_RESOLVED"
+    # The real transport built every request: 13 GETs, each carrying the synthetic token.
+    assert len(paths.opener.requests) == 13
+    assert all(
+        authorization == f"Bearer {double.SYNTHETIC_FINE_GRAINED_TOKEN}"
+        for _method, _url, authorization in paths.opener.requests
+    )
+    # Consumed: the redirected record, present at the first request, at this point.
+    assert _record_of(paths)["started_point"] == point
+    assert paths.opener.record_seen[0] == paths.record_path.read_bytes()
+    assert sorted(item.name for item in paths.record_path.parent.iterdir()) == [
+        paths.record_path.name
+    ]
+    # Not consumed: the real record.
+    assert _state_of(_REAL_RECORD_PATH) == real_record_before
+    assert not _REAL_RECORD_PATH.exists()
+    assert not _REAL_RECORD_PATH.is_symlink()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "exit_code: 0", lines
+    assert lines[-1].endswith(" (written)"), lines

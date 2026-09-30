@@ -846,3 +846,22 @@ chain with GitHub-shaped 3xx replies, and it closes T-30-03 (§ Re-audit 4). `th
 `HTTPResponse`, which the canned `addinfourl` is not; two gate on `Server`/`X-GitHub-Api-Version-Selected`
 values. They are recorded as limits. Under DI-30-SEC-01 they go to the developer as escapes, and this audit
 rules nothing about them.
+
+*(Closure under DI-30-SEC-02, HEAD `85826b746d`, recorded by the orchestrator. It is not a re-audit; the
+ruling directs that no further re-audit round is run.)* The developer ruled verbatim "Fix exc.fp type, accept
+rest (Recommended)" (deferred-items.md § DI-30-SEC-02, `d516d26caa`).
+- **Fix.** Commit `85826b746d` makes GT:1994's canned reply a genuine stdlib `HTTPResponse` parsed from
+  GitHub-shaped wire bytes, instead of an `addinfourl`. It replaces 11 lines in place, so GT:1994 does not move.
+- **RED, run by the orchestrator** with this audit's `resecure4\rs_plant4.py` harness: control `34 passed`;
+  `fp_getheader_follow` `1 failed, 33 passed`, and `fp_type_follow` `1 failed, 33 passed`. Each fails exactly
+  `test_a_real_shaped_github_redirect_through_the_real_opener_is_never_followed`.
+- **Earlier catches still hold.** The re-audit 3 plants `in_follow`, `items_exact_follow`, `body_url_follow`
+  and `reason_follow` each still give `1 failed, 33 passed`.
+- **Gates.** demo1b, credential sweep, offline, both lint gates and profile boundaries gave `417 passed`,
+  EXIT=0.
+- **Accepted by the developer as documented limits of T-30-03**, not by this audit: `server_exact_follow`,
+  `api_version_selected_follow`, and the relative-Location, `http://`-Location, status-300 and
+  Content-Location follow shapes.
+
+T-30-03 stays CLOSED, and the fp-type escapes are now killed. `threats_open: 0`, `status: verified`.
+**Approval:** closed under DI-30-SEC-02.

@@ -1982,3 +1982,32 @@ def _assert_refused_before_anything_but_the_package(paths: _RunPaths, stdout: st
     assert lines[-1].endswith(" (not written)"), lines
     assert not paths.record_path.exists()
     assert paths.opener.requests == []
+
+
+# P31R2-WR-02: a failed git read on the profile route itself (the gate's blob read, not the HEAD
+# read) is the input refusal too: exit 25, before any record or request, never a traceback.
+
+
+def _raise_git_read_error_positionally(*_args: object, **_kwargs: object) -> bytes:
+    raise git_reader.GitReadError("planted")
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+def test_a_failed_profile_blob_read_is_refused_as_a_run_input_before_any_record_or_request(
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    monkeypatch.setattr(profile_gate.reader, "read_blob_bytes", _raise_git_read_error_positionally)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_RUN_INPUT_REFUSED == 25
+    captured = capsys.readouterr()
+    _assert_refused_before_anything(paths, captured.out, "RUN_INPUT_REFUSED")
+    assert captured.out.splitlines()[-1].endswith(" (not written)")
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []

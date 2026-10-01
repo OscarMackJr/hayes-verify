@@ -429,7 +429,8 @@ def build_run_inputs(
 ) -> dict:
     """Exactly `run_live_assessment`'s eight keyword parameters. The profile is reached only
     through the Phase 23 gate at this repository's HEAD; this module reads no profile file. A
-    refused or unreadable contract or profile is `RunInputRefusedError`."""
+    refused or unreadable contract or profile, including a failed git read anywhere on the
+    profile route (P31R2-WR-02), is `RunInputRefusedError`."""
     try:
         target_contract = load_live_target_contract(path=LIVE_TARGET_CONTRACT_PATH)
         profile = demo1a_profile_approval_gate.load_approved_profile(
@@ -438,7 +439,15 @@ def build_run_inputs(
         )
     except demo1a_profile_approval_gate.ProfileApprovalRefusedError as exc:
         raise RunInputRefusedError(f"{type(exc).__name__}: {exc.code}") from exc
+    except RunInputRefusedError:
+        raise
     except (OSError, ValueError) as exc:
+        raise RunInputRefusedError(type(exc).__name__) from exc
+    except RuntimeError as exc:
+        # P31R2-WR-02: `demo1a_git_reader.GitReadError` subclasses `RuntimeError`; the profile
+        # gate's own blob read raises it, not only the HEAD read. Caught by its base class, so
+        # the pinned import row does not widen. `RunInputRefusedError` is a `RuntimeError` too,
+        # and is re-raised unchanged above.
         raise RunInputRefusedError(type(exc).__name__) from exc
     return {
         "target_contract": target_contract,

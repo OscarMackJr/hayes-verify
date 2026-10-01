@@ -908,3 +908,21 @@ appeared since step 3, the scratch root is made non-empty so the run's own run-r
 GREEN: `-k "pre_check or pre_request or present_run_directory or missing_ems or
 check_failing_only or execute_twice"`: `24 passed, 75 deselected in 44.31s`;
 `-k packaged_pre_request_refusal`: `1 passed, 99 deselected in 1.69s`.
+
+### P31R2-WR-02 -- a failed git read on the profile route is exit 25
+
+`build_run_inputs` re-raises `RunInputRefusedError` unchanged and then classifies any other
+`RuntimeError` (`demo1a_git_reader.GitReadError` among them) as `RunInputRefusedError`. No import
+row widens.
+
+1. **The `RuntimeError` clause.** Disarm: `except RuntimeError as exc:` -> `except
+   NotImplementedError as exc:` (the profile gate's `GitReadError` escapes again). Tests
+   `-k failed_profile_blob_read` (both started points): `E       hayes_verify.demo1a_git_reader.GitReadError: planted`
+   (x2, raised out of `main`, the defect the finding reports) / `2 failed, 100 deselected in
+   1.00s`. Restored; compare equal.
+
+The `except RunInputRefusedError: raise` clause changes only the refusal's detail, not its exit
+code, so it is killed by the P31R2-IN-01 test below, which asserts the detail.
+
+GREEN: `-k "run_input or changed_target_contract or eight_run_parameters"`: `7 passed, 95
+deselected in 2.42s`.

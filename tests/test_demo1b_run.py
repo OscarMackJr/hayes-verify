@@ -2394,3 +2394,83 @@ def test_a_scratch_root_refusal_detail_carrying_the_token_is_not_printed(
     assert _token_findings(captured.err) == []
     assert not paths.record_path.exists()
     assert paths.opener.requests == []
+
+
+# P31R3-IN-04 (mutants N03, N04): the pre-check's two untested branches. N03: a run-directory path
+# that reads as a dangling symlink after step 3 is refused by the pre-check (exit 8) before the
+# record, as an empty directory is. N04: a scratch root that cannot be removed (a file held open in
+# it) leaves the pre-check's result standing; the cleanup failure is ignored.
+
+
+def test_a_run_directory_symlink_appearing_after_step_3_is_refused_by_the_pre_check(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    real_build = demo1b_run.build_run_inputs
+
+    def _build_then_read_as_a_symlink(**kwargs: object) -> dict:
+        inputs = real_build(**kwargs)
+        _reads_as_a_dangling_symlink(monkeypatch, paths.run_directory)
+        return inputs
+
+    monkeypatch.setattr(demo1b_run, "build_run_inputs", _build_then_read_as_a_symlink)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == acquisition.EXIT_SEAL_REFUSED == 8
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []
+    assert not paths.run_directory.exists()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "exit_code: 8", lines
+    assert lines[1] == "package: none", lines
+    assert lines[-1].endswith(" (not written)"), lines
+
+
+def test_a_scratch_root_that_cannot_be_removed_leaves_the_pre_check_result_standing(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The scratch root is made under `tmp_path` here (`tempfile.tempdir` redirected), so nothing
+    is left in the system temporary directory. A file held open in it blocks its removal on
+    Windows; the pre-check still returns its result, and the directory is then removed here."""
+    paths = redirected_run_paths
+    scratch_parent = tmp_path / "scratch-parent"
+    scratch_parent.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch_parent))
+    real_assess = demo1b_run.assess
+    held: list = []
+    roots: list[Path] = []
+
+    def _assess_then_hold_open(run_inputs: dict) -> dict:
+        try:
+            return real_assess(run_inputs)
+        finally:
+            root = Path(run_inputs["run_root"])
+            roots.append(root)
+            held.append((root / "held-open").open("wb"))
+
+    monkeypatch.setattr(demo1b_run, "assess", _assess_then_hold_open)
+    run_inputs = demo1b_run.build_run_inputs(
+        fetch=_never_fetch, clock=demo1b_run.utc_clock, run_root=paths.run_directory
+    )
+    try:
+        result = demo1b_run.pre_request_refusal(run_inputs)
+        left_behind = [root.exists() for root in roots]
+    finally:
+        for handle in held:
+            handle.close()
+        for root in roots:
+            for child in sorted(root.rglob("*"), reverse=True):
+                child.rmdir() if child.is_dir() else child.unlink()
+            if root.exists():
+                root.rmdir()
+
+    assert result is None
+    assert len(roots) == 1
+    assert roots[0].parent == scratch_parent
+    # Non-vacuity: the removal did fail, so the ignored cleanup error was exercised.
+    assert left_behind == [True]
+    assert not paths.run_directory.exists()
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []

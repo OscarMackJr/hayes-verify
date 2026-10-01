@@ -1048,3 +1048,25 @@ record, dropping the detail if it holds the token (as step 6 does). The tests ma
 
 GREEN: `-k "scratch_root or every_input_refusal_detail or pre_check or detail or run_input or
 appearing or no_exit_path"`: `36 passed, 86 deselected in 55.27s`.
+
+### P31R3-IN-04 -- the pre-check's symlink branch (N03) and ignored cleanup errors (N04)
+
+The symlink case reuses `_reads_as_a_dangling_symlink` (no real symlink is made), applied after
+step 3. The cleanup case redirects `tempfile.tempdir` under `tmp_path`, holds a file open in the
+scratch root after `assess` returns (probe Q7's method), and removes the directory itself
+afterwards, so nothing is left in the system temporary directory.
+
+1. **The `is_symlink()` half (N03).** Disarm: N03's own swap,
+   `if real_run_root.exists() or real_run_root.is_symlink():` -> `if real_run_root.exists():`.
+   Test `-k symlink_appearing`: `E       AssertionError: assert not True` /
+   `E        +  where True = exists()` on `paths.record_path` (the pre-check passed, the record was
+   written, and the run's own check then refused with 8 after it) / `1 failed, 123 deselected in
+   8.01s`. Restored; compare equal.
+2. **`ignore_cleanup_errors` (N04).** Disarm: N04's own swap, `ignore_cleanup_errors=True` ->
+   `ignore_cleanup_errors=False`. Test `-k cannot_be_removed`: `E                   PermissionError:
+   [WinError 32] The process cannot access the file because it is being used by another process:
+   '...\demo1b-pre-check-gklg1r38\held-open'` (the cleanup failure masked the result) / `1
+   failed, 123 deselected in 3.51s`. Restored; compare equal.
+
+GREEN: `-k "symlink_appearing or cannot_be_removed or appearing_after_step_3 or pre_check"`: `5
+passed, 119 deselected in 19.08s`. `demo1b-pre-check-*` entries in `%TEMP%` after every run: 0.

@@ -56,34 +56,46 @@ each item's question, options and ruling.
 
 **Presented in:** 31-GO-NO-GO-PACKET.md § GO_NO_GO
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you give a go for the one authorized DEMO-1B run, which you start yourself with the exact command in § Command? § Prediction, § Preflight, § Token and § Conclusions present the pre-registered prediction, the preflight result, every token permission and what the run can and cannot conclude. No option carries a preference. To attach a condition, choose Other and type it; it is recorded verbatim, and nothing runs until it is resolved. (31-GO-NO-GO-PACKET.md § GO_NO_GO)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Go`; `No-go`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Go"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-01; not relayed through any subagent.
 
 ## STARTED — What counts as "started" for authorization consumption (ONERUN-02, ONERUN-03)
 
 **Presented in:** 31-GO-NO-GO-PACKET.md § STARTED
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** What counts as "started": the instant the one-run authorization is consumed and the dated consumption record is written? Both options are already built and tested in src/hayes_verify/demo1b_run.py; your answer selects one by setting one pinned line after this gate. No option carries a preference. To name another point, choose Other and type it; no code exists for it, so the run does not proceed until that point is planned and gated. This item is asked and recorded whatever you ruled on GO_NO_GO. (31-GO-NO-GO-PACKET.md § STARTED)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Before any request`; `At first request`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Before any request"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-01; not relayed through any subagent.
 
 ## ID_LOOKUP — The developer's own repository-id lookup and the Scope amendment
 
 **Presented in:** 31-GO-NO-GO-PACKET.md § ID_LOOKUP
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Before this phase you ran gh api repos/oscarmackjr-twg/RiskMVP --jq .id yourself, in your own environment, and supplied the repository id 1147623580 (.planning/v4.1-RISKMVP-REPOSITORY-ID.md). That lookup is recorded as not ruled against CLAUDE.md § Scope amendment. Was it within the Scope amendment? No option carries a preference. Your answer does not change how GO_NO_GO or STARTED is asked or recorded. (31-GO-NO-GO-PACKET.md § ID_LOOKUP)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Within amendment`; `Outside amendment`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Within amendment"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-01; not relayed through any subagent.

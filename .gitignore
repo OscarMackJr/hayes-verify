@@ -10,5 +10,3 @@ build/
 
 generated/
 evidence/
-# P31-IN-02: a consumption-record temporary left by a killed demo1b_run (never committed).
-.planning/.consumption-*.tmp

@@ -313,3 +313,29 @@ ORCHESTRATOR` slots are untouched, and the grep count is 2. No pinned statement 
 _Fixed: 2026-09-30T23:40:00Z_
 _Fixer: Claude (gsd-code-fixer)_
 _Iteration: 1_
+
+## Post-script, 2026-10-01: P31-IN-02 reverted, and reopened as disclosed debt
+
+The orchestrator's K-step full suite at `0eaa3d950a` (`7 failed, 4864 passed, 1 skipped in
+5554.15s (1:32:34)`) had one failure beyond the six known ones (DI-26-01, DI-26-02 and
+DI-28-SUITE-01's four):
+`tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_measurement_commit`,
+`AssertionError: .gitignore`. The cause is this report's P31-IN-02 commit `3440472770`. It moved
+`.gitignore`, a DEMO-1A reconciliation population path, from the measured blob `131669fb` to
+`08e0cc87`. Under D31-06 the orchestrator stopped before K and put the repair to the developer.
+
+The question, verbatim: "The K-step full suite at 0eaa3d950a gave 7 failed, 4864 passed, 1
+skipped. Six of the failures are the known ones. The seventh is new:
+test_no_tracked_population_path_has_moved_since_the_measurement_commit fails on .gitignore.
+Round-1 fix P31-IN-02 (3440472770) added two lines ignoring `.planning/.consumption-*.tmp`, and
+that moved a DEMO-1A reconciliation population path. Under D31-06 I have stopped before K. No test
+depends on the new ignore rule. How should I repair it?" The options offered, in order:
+"Revert the 2 lines (Recommended)"; "Dated supersession record"; "Stop here". The developer's
+selection, verbatim, at the orchestrator's own AskUserQuestion:
+
+> Revert the 2 lines (Recommended)
+
+Applied in `37ff956ca3`, which removes exactly the two added lines; `HEAD:.gitignore` is
+`131669fb90330a0a79080b8f201b6f47a0888d10` again. This is the same remedy as `8df89da751`. **P31-IN-02
+is reopened as disclosed debt:** a `.planning/.consumption-*.tmp` left by a killed run would show
+as untracked, though it would never be committed. The ruling covers only this revert.

@@ -997,3 +997,28 @@ not an import, so the pinned test-helper import row does not widen.
    115 deselected in 0.28s`. Restored; compare equal.
 
 GREEN: `1 passed, 115 deselected in 0.78s`.
+
+## Code review fix round 3 (31-REVIEW-3.md, P31R3- findings)
+
+Each disarm below is an exact single-occurrence swap in the tracked file, made by the scratch
+helper `fix31c/disarm.py`, which saves a byte copy first; one pytest then runs
+(`-p tests.aa4_suite_netblock`), and the helper restores the original bytes and compares them
+with the copy ("compare equal" every time). No disarm was an import removal; every failure quoted
+is the new test's own assertion or the defect the finding reports.
+
+### P31R3-WR-01 -- a git read that times out on the profile route is exit 25
+
+`build_run_inputs` gains a final `except Exception` after its `RuntimeError` clause: any other
+failure on the step-6 route is `RunInputRefusedError` naming its type only. The test reaches
+`TimeoutExpired` through `git_reader.subprocess`, so no import row widens. The AST inventory in
+`test_every_input_refusal_detail_is_a_sentence_a_type_name_or_a_code` counts the new call
+(5 -> 6); the new call is `type(exc).__name__`, which the same test checks.
+
+1. **The `Exception` clause.** Disarm: the whole new clause removed (its four lines). Tests
+   `-k timing_out` (HEAD read and profile blob read, both started points):
+   `E       subprocess.TimeoutExpired: Command '['git']' timed out after 30 seconds` (x4, raised
+   out of `main`, the defect the finding reports) / `4 failed, 116 deselected in 1.09s`.
+   Restored; compare equal.
+
+GREEN: `-k "timing_out or detail or run_input or head_read or profile_blob"`: `16 passed, 104
+deselected in 2.66s`.

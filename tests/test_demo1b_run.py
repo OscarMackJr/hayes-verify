@@ -2215,7 +2215,7 @@ def test_every_input_refusal_detail_is_a_sentence_a_type_name_or_a_code() -> Non
         and isinstance(node.func, ast.Name)
         and node.func.id == "RunInputRefusedError"
     ]
-    assert len(calls) == 5, [call.lineno for call in calls]
+    assert len(calls) == 6, [call.lineno for call in calls]
     for call in calls:
         assert call.keywords == [] and len(call.args) == 1, call.lineno
         (argument,) = call.args
@@ -2267,3 +2267,53 @@ def test_a_dangling_symlink_record_is_reported_as_present_not_written_by_this_ru
     ), lines
     assert paths.opener.requests == []
     assert not paths.record_path.exists()
+
+
+# P31R3-WR-01: a git read that times out on the step-6 profile route (the HEAD read or the profile
+# gate's blob read) raises `subprocess.TimeoutExpired`, which is neither a `RuntimeError`, an
+# `OSError` nor a `ValueError`. It is the input refusal all the same: exit 25 with its type name,
+# before any record or request, never a traceback. The class is reached through the git reader's
+# own `subprocess` binding, so this file imports no network-capable module.
+
+_TIMEOUT_ROUTES: Final[tuple[str, ...]] = ("head-read", "profile-blob-read")
+
+
+def _raise_git_timeout(*_args: object, **_kwargs: object) -> object:
+    raise git_reader.subprocess.TimeoutExpired(["git"], git_reader.GIT_SUBPROCESS_TIMEOUT_SECONDS)
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize("route", _TIMEOUT_ROUTES, ids=_TIMEOUT_ROUTES)
+def test_a_git_read_timing_out_on_the_profile_route_is_refused_as_a_run_input(
+    route: str,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    if route == "head-read":
+        monkeypatch.setattr(git_reader, "resolve_head_commit", _raise_git_timeout)
+    else:
+        assert route == "profile-blob-read"
+        monkeypatch.setattr(profile_gate.reader, "read_blob_bytes", _raise_git_timeout)
+    assert git_reader.subprocess.TimeoutExpired.__name__ == "TimeoutExpired"
+    assert not issubclass(
+        git_reader.subprocess.TimeoutExpired, (RuntimeError, OSError, ValueError)
+    )
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_RUN_INPUT_REFUSED == 25
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "refusal: RUN_INPUT_REFUSED",
+        "detail: TimeoutExpired",
+        "exit_code: 25",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    assert not paths.run_directory.exists()

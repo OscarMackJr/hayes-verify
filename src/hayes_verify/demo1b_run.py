@@ -428,9 +428,14 @@ def build_run_inputs(
     *, fetch: Callable[[str], object], clock: Callable[[], str], run_root: Path
 ) -> dict:
     """Exactly `run_live_assessment`'s eight keyword parameters. The profile is reached only
-    through the Phase 23 gate at this repository's HEAD; this module reads no profile file. A
-    refused or unreadable contract or profile, including a failed git read anywhere on the
-    profile route (P31R2-WR-02), is `RunInputRefusedError`."""
+    through the Phase 23 gate at this repository's HEAD; this module reads no profile file.
+    Every `Exception` raised while the contract or the profile loads is `RunInputRefusedError`,
+    naming the exception's type and never its message: the gate's refusal (with its refusal
+    code), an `OSError` or `ValueError`, a `RuntimeError` such as
+    `demo1a_git_reader.GitReadError` (P31R2-WR-02), and any other `Exception`, such as the
+    `subprocess.TimeoutExpired` of a git read that times out (P31R3-WR-01). A
+    `RunInputRefusedError` passes through unchanged. A `BaseException` that is not an
+    `Exception` (for example `KeyboardInterrupt`) propagates."""
     try:
         target_contract = load_live_target_contract(path=LIVE_TARGET_CONTRACT_PATH)
         profile = demo1a_profile_approval_gate.load_approved_profile(
@@ -448,6 +453,11 @@ def build_run_inputs(
         # gate's own blob read raises it, not only the HEAD read. Caught by its base class, so
         # the pinned import row does not widen. `RunInputRefusedError` is a `RuntimeError` too,
         # and is re-raised unchanged above.
+        raise RunInputRefusedError(type(exc).__name__) from exc
+    except Exception as exc:
+        # P31R3-WR-01: step 6 precedes any record. Any other failure on this route, for example
+        # the `subprocess.TimeoutExpired` of a git read that times out, is the same input
+        # refusal, named by its type, never its message.
         raise RunInputRefusedError(type(exc).__name__) from exc
     return {
         "target_contract": target_contract,

@@ -1,0 +1,31 @@
+{
+  "authorization": {
+    "item_ids": [
+      "AUTHZ",
+      "SCOPE"
+    ],
+    "ruling_record": {
+      "commit": "e92a5c7ad69653a36d3b977fa19e79033edbba5c",
+      "path": ".planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md"
+    },
+    "scope_amendment": "CLAUDE.md Section 'Scope amendment -- v4.1 DEMO-1B one-run acceptance'"
+  },
+  "command": "./.venv/Scripts/python.exe -m hayes_verify.demo1b_run",
+  "go_no_go_record": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-CHECKPOINT-GO-NO-GO-GATE.md",
+  "record_kind": "DEMO1B_ONE_RUN_AUTHORIZATION_CONSUMPTION",
+  "run_directory": "evidence/demo1a_runs/demo1b-riskmvp-42aa362c7698",
+  "schema_version": "1.0.0",
+  "started_at_utc": "2026-10-01T22:22:30Z",
+  "started_point": "BEFORE_ANY_REQUEST",
+  "target": {
+    "commit_sha": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+    "evidence_source_classes": "All six classes",
+    "profile": "Full profile: 21 controls",
+    "repository_host": "github.com",
+    "repository_id": 1147623580,
+    "repository_name": "RiskMVP",
+    "repository_owner": "oscarmackjr-twg",
+    "repository_url": "https://github.com/oscarmackjr-twg/RiskMVP",
+    "target_id": "TARGET-riskmvp-live"
+  }
+}

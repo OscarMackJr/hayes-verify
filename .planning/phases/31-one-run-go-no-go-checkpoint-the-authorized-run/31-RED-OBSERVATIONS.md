@@ -1096,3 +1096,19 @@ is added, so the test cannot pass without the planted route firing.
 GREEN: `-k scratch_root_that_cannot_be_removed`: `1 passed, 123 deselected in 4.66s`; `-k
 "symlink_appearing or cannot_be_removed or pre_check"`: `5 passed, 119 deselected in 14.54s`.
 `demo1b-pre-check-*` entries in `%TEMP%` after every run: 0.
+
+### P31R4-IN-02 -- a stop during step 6 propagates (D02)
+
+New test `test_an_interrupt_during_step_6_propagates_with_no_record`, over `KeyboardInterrupt` and
+`SystemExit` raised from the step-6 HEAD read (call 1 of `resolve_head_commit`) at both started
+points. It expects the stop to propagate out of `main`, one HEAD read, empty stdout, no record, no
+request and no run directory. The existing pre-check interrupt test is unchanged.
+
+1. **The final clause's `Exception` (D02).** Disarm: D02's own swap, `except Exception as exc:` ->
+   `except BaseException as exc:` (step 6's final clause, the only such line). Test `-k
+   interrupt`: `E       Failed: DID NOT RAISE <class 'KeyboardInterrupt'>` (x2) and `E
+   Failed: DID NOT RAISE <class 'SystemExit'>` (x2) (the stop was reported as exit 25) / `4
+   failed, 1 passed, 123 deselected in 0.67s`; the one pass is the unchanged pre-check test.
+   Restored: same SHA-256.
+
+GREEN: `-k interrupt`: `5 passed, 123 deselected in 3.23s`.

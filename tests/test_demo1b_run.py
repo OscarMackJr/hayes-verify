@@ -2103,6 +2103,44 @@ def test_an_interrupt_during_the_pre_check_propagates_with_no_record(
     assert not paths.run_directory.exists()
 
 
+# P31R4-IN-02 (mutant D02): step 6's final clause catches `Exception`, never `BaseException`. A
+# `KeyboardInterrupt` or `SystemExit` during step 6's own HEAD read (call 1, at either started
+# point) propagates out of `main` with nothing printed; it is never reported as exit 25. The test
+# above interrupts only the pre-check's read (call 2), so it never reaches step 6.
+
+_STEP_6_STOPS: Final[tuple[str, ...]] = ("keyboard-interrupt", "system-exit")
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize("stop", _STEP_6_STOPS, ids=_STEP_6_STOPS)
+def test_an_interrupt_during_step_6_propagates_with_no_record(
+    stop: str,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    stop_type: type[BaseException] = (
+        KeyboardInterrupt if stop == "keyboard-interrupt" else SystemExit
+    )
+    assert not issubclass(stop_type, Exception)
+    # Call 1 is step 6's HEAD read, at both started points.
+    interrupting, calls = _fail_on_call(git_reader.resolve_head_commit, 1, stop_type())
+    monkeypatch.setattr(git_reader, "resolve_head_commit", interrupting)
+
+    with pytest.raises(stop_type):
+        demo1b_run.main()
+
+    assert len(calls) == 1
+    assert capsys.readouterr().out == ""
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    assert not paths.run_directory.exists()
+
+
 # P31R2-IN-01: exit 25 prints its detail. The detail is built only from a fixed sentence, an
 # exception type name, or a type name and the profile gate's refusal code (the AST test below),
 # and `main` prints it only when it does not contain the token (the planted-token test below).

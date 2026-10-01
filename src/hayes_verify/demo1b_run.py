@@ -137,7 +137,7 @@ STARTED_POINTS: Final[tuple[str, ...]] = (STARTED_BEFORE_ANY_REQUEST, STARTED_AT
 
 # The one line the go/no-go ruling sets (31-06 Task 1), pinned by
 # tests/test_demo1b_go_no_go_gate_record.py::test_the_started_point_is_the_ruled_value.
-STARTED_POINT: Final[str | None] = None
+STARTED_POINT: Final[str | None] = STARTED_BEFORE_ANY_REQUEST
 
 AUTHORIZATION_EXPIRED: Final[str] = "AUTHORIZATION_EXPIRED"
 CONSUMPTION_RECORD_ALREADY_EXISTS: Final[str] = "CONSUMPTION_RECORD_ALREADY_EXISTS"

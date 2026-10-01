@@ -1166,3 +1166,29 @@ Measured by the orchestrator in the main session on 2026-10-01, at HEAD = K =
    `git status --porcelain --untracked-files=all -- evidence | wc -l` printed `0`, and porcelain
    is `265`.
 6. The items, in order: GO_NO_GO, STARTED, ID_LOOKUP. None has been asked and none has been ruled.
+
+## 31-06 Task 1 -- the ruled line
+
+Performed by the orchestrator in the main session on 2026-10-01, at the developer's instruction
+"go ahead with 31-06".
+
+- `ruled_selection` over the record at R = `7e0c5e413e7c4ef4ac3e904ef98ee98348c2ec0f` returned
+  `[('GO_NO_GO', 'Go'), ('ID_LOOKUP', 'Within amendment'), ('STARTED', 'Before any request')]`.
+  That is a Go with a pre-built point, so the plan proceeds.
+- RED, before the edit (`tests/test_demo1b_go_no_go_gate_record.py`):
+  `FAILED tests/test_demo1b_go_no_go_gate_record.py::test_the_started_point_is_the_ruled_value` and
+  `1 failed, 18 passed in 0.50s`.
+- The diff (`1	1	src/hayes_verify/demo1b_run.py`, 0 CR bytes):
+  ```
+  -STARTED_POINT: Final[str | None] = None
+  +STARTED_POINT: Final[str | None] = STARTED_BEFORE_ANY_REQUEST
+  ```
+- GREEN: the gate file printed `19 passed in 0.54s`. Then, one process at a time in the background:
+  - `tests/test_demo1b_run.py`: `132 passed in 231.04s (0:03:51)`
+  - `tests/test_demo1b_consumption_record.py`: `23 passed in 7.47s`
+  - `tests/test_lint_line_length_regression.py`: `8 passed in 6.46s`
+
+  `ruff check src/hayes_verify/demo1b_run.py`: `All checks passed!`. The plan's figures of 43 and
+  15 predate review rounds 1-4; the same count deviation is disclosed in § 31-05 Task 1.
+- `test -e .planning/v4.1-DEMO1B-CONSUMPTION.json` printed `EXIT=1`. Nothing is consumed, and no
+  run has started.

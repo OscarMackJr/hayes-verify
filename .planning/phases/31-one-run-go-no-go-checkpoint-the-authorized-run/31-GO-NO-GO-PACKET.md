@@ -91,11 +91,50 @@ tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_di
 
 ### Orchestrator's own run
 
-NOT YET RUN BY THE ORCHESTRATOR
+Run by the orchestrator at commit `2dd38c6edde1ae9535913b45e190d4c9b7a7f112` on 2026-10-01, after the full suite below. The exact command `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_run.py -k preflight -v`, exit 0, final line verbatim:
+
+```
+================ 12 passed, 120 deselected in 75.09s (0:01:15) ================
+```
+
+A supplementary run of the same selection without `-q` (`./.venv/Scripts/python.exe -m pytest -p tests.aa4_suite_netblock tests/test_demo1b_run.py -k preflight -v`), at the same commit, exit 0, to show the PASSED lines:
+
+```
+tests/test_demo1b_run.py::test_the_preflight_runs_the_full_pipeline_without_consuming_the_authorization PASSED [  8%]
+tests/test_demo1b_run.py::test_the_preflight_matches_the_pre_registered_prediction PASSED [ 16%]
+tests/test_demo1b_run.py::test_the_preflight_corpus_differs_from_the_frozen_corpus_only_by_the_id_and_the_two_added_paths PASSED [ 25%]
+tests/test_demo1b_run.py::test_the_preflight_refuses_a_substituted_repository_id PASSED [ 33%]
+tests/test_demo1b_run.py::test_the_preflight_is_unconditional PASSED     [ 41%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[readme] PASSED [ 50%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[security] PASSED [ 58%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[codeowners] PASSED [ 66%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[ci-workflow] PASSED [ 75%]
+tests/test_demo1b_run.py::test_the_preflight_records_an_absent_evidence_path_as_missing_and_completes[none-of-four] PASSED [ 83%]
+tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_difference[before-any-request] PASSED [ 91%]
+tests/test_demo1b_run.py::test_the_preflight_absent_path_makes_no_consumption_difference[at-first-request] PASSED [100%]
+================ 12 passed, 120 deselected in 60.11s (0:01:00) ================
+```
 
 ### Orchestrator's full-suite run
 
-NOT YET RUN BY THE ORCHESTRATOR
+Run by the orchestrator at commit `2dd38c6edde1ae9535913b45e190d4c9b7a7f112`, 2026-10-01T14:14:05Z to 15:48:09Z, one background process: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`, exit 1. Final line verbatim:
+
+```
+6 failed, 4865 passed, 1 skipped in 5643.35s (1:34:03)
+```
+
+The six failures are exactly DI-26-01, DI-26-02 and DI-28-SUITE-01's four:
+
+```
+FAILED tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch
+FAILED tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim
+FAILED tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record
+FAILED tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+An earlier full-suite run, at `0eaa3d950a`, gave `7 failed, 4864 passed, 1 skipped in 5554.15s (1:32:34)`. The seventh failure, `tests/test_demo1a_reconciliation.py::test_no_tracked_population_path_has_moved_since_the_measurement_commit` on `.gitignore`, came from round-1 fix P31-IN-02 (`3440472770`). Under D31-06 the orchestrator stopped. The developer ruled to revert the two added lines; the verbatim ruling is in `31-REVIEW-FIX.md` § Post-script (`2dd38c6edd`), and the revert is `37ff956ca3`. This run is the rerun after that revert.
 
 ## Command
 

@@ -2230,3 +2230,40 @@ def test_every_input_refusal_detail_is_a_sentence_a_type_name_or_a_code() -> Non
             assert handler.name == "exc", call.lineno
         else:
             assert _is_type_name(argument), call.lineno
+
+
+# P31R2-IN-02 (mutant R17): `_record_line`'s symlink branch. A record that reads as a dangling
+# symlink is refused at step 1 and reported as present, not as absent.
+
+
+def _reads_as_a_dangling_symlink(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    """A copy of `tests/test_demo1b_consumption_record.py::_read_as_a_dangling_symlink` (not
+    imported, so the pinned test-helper import row does not widen): `path` then reads as a
+    dangling symlink, `exists()` False and `is_symlink()` True. No real symlink is made."""
+    real_is_symlink = Path.is_symlink
+
+    def _is_symlink(self: Path) -> bool:
+        return self == path or real_is_symlink(self)
+
+    monkeypatch.setattr(Path, "is_symlink", _is_symlink)
+    assert not path.exists()
+    assert path.is_symlink()
+
+
+def test_a_dangling_symlink_record_is_reported_as_present_not_written_by_this_run(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_AT_FIRST_REQUEST)
+    _reads_as_a_dangling_symlink(monkeypatch, paths.record_path)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == demo1b_run.EXIT_AUTHORIZATION_CONSUMED == 21
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "refusal: CONSUMPTION_RECORD_ALREADY_EXISTS", lines
+    assert lines[-1] == (
+        f"consumption_record: {_displayed(paths.record_path)} (present, not written by this run)"
+    ), lines
+    assert paths.opener.requests == []
+    assert not paths.record_path.exists()

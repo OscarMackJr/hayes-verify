@@ -984,3 +984,16 @@ test proves the backstop.
 
 GREEN: `-k "detail or run_input or changed_target_contract or no_exit_path"`: `22 passed, 93
 deselected in 21.11s`.
+
+### P31R2-IN-02 -- `_record_line`'s dangling-symlink branch (R17)
+
+The helper is a local copy of `test_demo1b_consumption_record.py::_read_as_a_dangling_symlink`,
+not an import, so the pinned test-helper import row does not widen.
+
+1. **The symlink branch.** Disarm: R17's own swap,
+   `elif CONSUMPTION_RECORD_PATH.exists() or CONSUMPTION_RECORD_PATH.is_symlink():` ->
+   `elif CONSUMPTION_RECORD_PATH.exists():`. Test `-k dangling_symlink_record`:
+   `E       assert 'consumption_...(not written)' == 'consumption_... by this run)'` / `1 failed,
+   115 deselected in 0.28s`. Restored; compare equal.
+
+GREEN: `1 passed, 115 deselected in 0.78s`.

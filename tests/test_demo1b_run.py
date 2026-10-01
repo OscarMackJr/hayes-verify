@@ -1779,3 +1779,77 @@ def test_the_authorization_checks_come_before_every_other_entry_check(
     assert exit_code == expected_exit
     assert exit_code != demo1b_run.EXIT_CREDENTIAL_ABSENT
     _assert_refused_before_anything(paths, capsys.readouterr().out, code)
+
+
+# P31R2-CR-01, a DISCLOSED RESIDUAL. These tests document current behaviour; they do not endorse
+# it. At the before-any-request point the run's own pre-request checks run twice: once in
+# `pre_request_refusal`, before the record, and once more inside the run, after it. At the
+# first-request point they run once, before the record. The packet states this in § Command and
+# § STARTED; if the behaviour changes, these tests fail and the packet must be re-read.
+
+
+def _fail_on_call(
+    real: Callable, number: int, error: BaseException
+) -> tuple[Callable, list[int]]:
+    """`real` on every call except call `number`, which raises `error`; and the call log."""
+    calls: list[int] = []
+
+    def _wrapped(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        if len(calls) == number:
+            raise error
+        return real(*args, **kwargs)
+
+    return _wrapped, calls
+
+
+def test_a_check_failing_only_in_the_run_consumes_with_no_request(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The disclosed residual (P31R2-CR-01), documented as current behaviour, not endorsed.
+
+    At "Before any request" this repository's HEAD is read three times: by the entry's input
+    load, by the pre-check and by the run itself. The first two reads pass and the third fails,
+    as a change or a transient git failure between the pre-check and the run would. The result
+    is exit 14 with the record written and no request made: the authorization is consumed."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    failing, calls = _fail_on_call(
+        git_reader.resolve_head_commit, 3, git_reader.GitReadError("planted")
+    )
+    monkeypatch.setattr(git_reader, "resolve_head_commit", failing)
+
+    exit_code = demo1b_run.main()
+
+    assert len(calls) == 3
+    assert exit_code == acquisition.EXIT_RUN_FAILED == 14
+    assert _record_of(paths)["started_point"] == "BEFORE_ANY_REQUEST"
+    assert paths.opener.requests == []
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "exit_code: 14", lines
+    assert lines[-1].endswith(" (written)"), lines
+
+
+@pytest.mark.parametrize(
+    ("point", "head_reads"),
+    [(demo1b_run.STARTED_BEFORE_ANY_REQUEST, 3), (demo1b_run.STARTED_AT_FIRST_REQUEST, 2)],
+    ids=_STARTED_POINT_IDS,
+)
+def test_the_run_checks_execute_twice_before_any_request_and_once_at_first_request(
+    point: str,
+    head_reads: int,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The asymmetry the packet states (P31R2-CR-01), documented as current behaviour: the HEAD
+    reads of a completed run are the entry's one plus one per execution of the run's checks."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    counting, calls = _fail_on_call(git_reader.resolve_head_commit, 0, AssertionError("never"))
+    monkeypatch.setattr(git_reader, "resolve_head_commit", counting)
+
+    assert demo1b_run.main() == 0
+
+    assert len(calls) == head_reads
+    assert _record_of(paths)["started_point"] == point
+    assert len(paths.opener.requests) == 13

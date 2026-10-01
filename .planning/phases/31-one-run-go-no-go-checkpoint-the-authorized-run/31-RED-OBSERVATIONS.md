@@ -853,3 +853,27 @@ record and also removes the credential; step 1 must answer before step 4.
    `-k authorization_checks_come_before` (expired/consumed x both started points):
    `E       assert 23 == 20` (x2), `E       assert 23 == 21` (x2) / `4 failed, 90 deselected in
    0.41s`. Restored; compare equal.
+
+## Code review fix round 2 (31-REVIEW-2.md, P31R2- findings)
+
+Each disarm below is an exact single-occurrence swap in the tracked file, made by the scratch
+helper `fix31b/red.py`, which runs one pytest (`-p tests.aa4_suite_netblock`), restores the
+original bytes and compares them with a backup copy (`restored_cmp_equal=True` every time). No
+disarm was an import removal; every failure quoted is the new test's own assertion.
+
+### P31R2-CR-01 -- the twice-run residual at "Before any request" (documented, not endorsed)
+
+The two new tests document current behaviour. They pin the asymmetry the packet now discloses in
+§ Command and § STARTED, so a change to it fails here first.
+
+1. **The second execution at A** (`main` step 7). Disarm: `result = pre_request_refusal(run_inputs)`
+   -> `result = None` (no pre-check, so the run's checks execute once at A). Tests
+   `-k "check_failing_only_in_the_run or execute_twice"`: `E       assert 2 == 3` /
+   `E        +  where 2 = len([1, 1])` (x2: the residual test and the before-any-request case) /
+   `2 failed, 1 passed, 94 deselected in 20.38s`. Restored; compare equal.
+2. **The single execution at B.** Disarm: the step-7 guard
+   `if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST:` -> `if True:` (a pre-check at B too). Test
+   `-k execute_twice`: `E       assert 3 == 2` / `E        +  where 3 = len([1, 1, 1])` /
+   `1 failed, 1 passed, 95 deselected in 20.95s`. Restored; compare equal.
+
+GREEN: `3 passed, 94 deselected in 20.93s`.

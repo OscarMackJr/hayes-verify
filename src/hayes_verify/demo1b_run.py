@@ -540,8 +540,17 @@ def _consumption_exit_code(code: str) -> int:
 
 
 def main() -> int:
-    """The one DEMO-1B run. Every local refusal comes before any record or request; once the
-    record is written it stays, whatever exit code the run then returns (ONERUN-03)."""
+    """The one DEMO-1B run. Every entry check (steps 1-6) comes before any record or request;
+    once the record is written it stays, whatever exit code the run then returns (ONERUN-03).
+
+    The run's own pre-request checks (the start clock through the EMS applicability resolution)
+    run once at the first-request point, before its record. At the before-any-request point they
+    run twice: once in `pre_request_refusal`, before the record (step 7), and once more inside
+    the run, after it (step 8). A change, or a transient git or filesystem failure, between those
+    two executions refuses after the record with no request made, and the authorization is
+    consumed (P31R2-CR-01, disclosed;
+    tests/test_demo1b_run.py::test_a_check_failing_only_in_the_run_consumes_with_no_request
+    documents it)."""
     # 1. The authorization is neither expired (v4.1 closed) nor already consumed.
     try:
         require_authorization_unconsumed(
@@ -592,7 +601,9 @@ def main() -> int:
     # 7. At the before-any-request point, the run's own pre-request checks run first (P31-CR-02),
     # and the record is written now, only once they have passed. A refusal there is reported
     # exactly as the run reports it, with nothing consumed. (At the first-request point those
-    # checks already precede the record, which is written inside the first fetch.)
+    # checks already precede the record, which is written inside the first fetch.) At this point
+    # the run runs the same checks again after the record; a check that fails only then refuses
+    # with the record written and no request made (P31R2-CR-01, disclosed in the docstring).
     result: dict | None = None
     if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST:
         result = pre_request_refusal(run_inputs)

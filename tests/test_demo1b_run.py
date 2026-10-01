@@ -2011,3 +2011,69 @@ def test_a_failed_profile_blob_read_is_refused_as_a_run_input_before_any_record_
     assert captured.out.splitlines()[-1].endswith(" (not written)")
     assert not paths.record_path.exists()
     assert paths.opener.requests == []
+
+
+# P31R2-WR-03: the consumption point's own re-check of both close-marker paths and the record
+# (mutants R09, R10). Step 1 has passed; the file appears afterwards -- at "Before any request"
+# just after the pre-check returns, at "At first request" just before the run -- and the
+# consumption point refuses with its own code, with no record written and no request made.
+
+_APPEARING_FILES: Final[tuple[str, ...]] = ("root-marker", "archived-marker", "record")
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize("appearing", _APPEARING_FILES, ids=_APPEARING_FILES)
+def test_a_close_marker_or_record_appearing_after_step_1_is_refused_at_the_consumption_point(
+    appearing: str,
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    planted_path = {
+        "root-marker": paths.marker_path,
+        "archived-marker": paths.archived_marker_path,
+        "record": paths.record_path,
+    }[appearing]
+    code, expected_exit = {
+        "root-marker": ("AUTHORIZATION_EXPIRED", 20),
+        "archived-marker": ("AUTHORIZATION_EXPIRED", 20),
+        "record": ("CONSUMPTION_RECORD_ALREADY_EXISTS", 21),
+    }[appearing]
+    planted_bytes = b'{"planted": true}\n'
+    planted: list[bool] = []
+
+    def _plant() -> None:
+        planted_path.parent.mkdir(parents=True, exist_ok=True)
+        planted_path.write_bytes(planted_bytes)
+        planted.append(True)
+
+    if point == demo1b_run.STARTED_BEFORE_ANY_REQUEST:
+        real_pre_check = demo1b_run.pre_request_refusal
+
+        def _pre_check_then_plant(run_inputs: dict) -> dict | None:
+            result = real_pre_check(run_inputs)
+            _plant()
+            return result
+
+        monkeypatch.setattr(demo1b_run, "pre_request_refusal", _pre_check_then_plant)
+    else:
+        real_assess = demo1b_run.assess
+
+        def _plant_then_assess(run_inputs: dict) -> dict:
+            _plant()
+            return real_assess(run_inputs)
+
+        monkeypatch.setattr(demo1b_run, "assess", _plant_then_assess)
+
+    exit_code = demo1b_run.main()
+
+    assert planted == [True]
+    assert exit_code == expected_exit
+    _assert_refused_before_anything(paths, capsys.readouterr().out, code)
+    assert planted_path.read_bytes() == planted_bytes
+    if appearing != "record":
+        assert not paths.record_path.exists()
+    assert not paths.package_path.exists()

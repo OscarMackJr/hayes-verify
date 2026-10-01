@@ -926,3 +926,21 @@ code, so it is killed by the P31R2-IN-01 test below, which asserts the detail.
 
 GREEN: `-k "run_input or changed_target_contract or eight_run_parameters"`: `7 passed, 95
 deselected in 2.42s`.
+
+### P31R2-WR-03 -- the archived-marker re-check at both consumption points (R09, R10)
+
+One new test, both started points x {root marker, archived marker, record}: the file appears after
+step 1 (at A just after the pre-check returns, at B just before the run), and the consumption
+point refuses 20/20/21 with no record written and no request made.
+
+1. **Point A** (`consume_before_any_request`'s call in `main`). Disarm: R09's own swap (the
+   `archived_close_marker_paths=(V41_ARCHIVED_CLOSE_MARKER_PATH,),` argument removed from that
+   call). Test `-k appearing_after_step_1`: `E       assert 0 == 20`, failing
+   `[archived-marker-before-any-request]` / `1 failed, 5 passed, 102 deselected in 27.71s`.
+   Restored; compare equal.
+2. **Point B** (`consuming_fetch`'s call in `main`). Disarm: R10's own swap (the same argument
+   removed from that call). Test `-k appearing_after_step_1`: `E       assert 0 == 20`, failing
+   `[archived-marker-at-first-request]` / `1 failed, 5 passed, 102 deselected in 25.65s`.
+   Restored; compare equal.
+
+GREEN: `6 passed, 102 deselected in 22.14s`.

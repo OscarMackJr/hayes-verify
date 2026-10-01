@@ -30,6 +30,7 @@ import hashlib
 import inspect
 import json
 import re
+import tempfile
 import traceback
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -1853,3 +1854,131 @@ def test_the_run_checks_execute_twice_before_any_request_and_once_at_first_reque
     assert len(calls) == head_reads
     assert _record_of(paths)["started_point"] == point
     assert len(paths.opener.requests) == 13
+
+
+# P31R2-WR-01: the pre-check runs against a scratch run root, never the real run directory, so a
+# pre-check refusal that the run reports with a governed package (exit 7 here) leaves nothing in
+# the run directory, and the next start is not refused with 24.
+
+
+def test_a_pre_check_refusal_leaves_the_run_directory_absent_and_the_next_start_runs(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    real_gate = profile_gate.require_approved_profile
+    # Call 1 is the entry's input load; call 2 is the pre-check's run.
+    failing, gate_calls = _fail_on_call(
+        real_gate, 2, profile_gate.ProfileApprovalRefusedError("PLANTED_REFUSAL", detail="x")
+    )
+    monkeypatch.setattr(profile_gate, "require_approved_profile", failing)
+    real_assess = demo1b_run.assess
+    run_roots: list[Path] = []
+    results: list[dict] = []
+
+    def _observing_assess(run_inputs: dict) -> dict:
+        run_roots.append(Path(run_inputs["run_root"]))
+        results.append(real_assess(run_inputs))
+        return results[-1]
+
+    monkeypatch.setattr(demo1b_run, "assess", _observing_assess)
+
+    exit_code = demo1b_run.main()
+
+    assert len(gate_calls) == 2
+    assert exit_code == acquisition.EXIT_PROFILE_REFUSED == 7
+    # The run reported its governed package, written to the scratch root, which is now removed.
+    assert len(results) == 1 and results[0]["written"] is True
+    assert len(run_roots) == 1
+    assert run_roots[0] != paths.run_directory
+    assert not run_roots[0].exists()
+    assert run_roots[0].parent == Path(tempfile.gettempdir())
+    assert not paths.run_directory.exists()
+    assert not paths.run_directory.is_symlink()
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []
+    assert capsys.readouterr().out.splitlines() == [
+        "exit_code: 7",
+        "package: none",
+        "package_sha256: none",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+
+    # Nothing was consumed and the run directory is still absent, so the next start runs.
+    monkeypatch.setattr(profile_gate, "require_approved_profile", real_gate)
+
+    second_exit_code = demo1b_run.main()
+
+    assert second_exit_code == 0
+    assert second_exit_code != demo1b_run.EXIT_RUN_DIRECTORY_PRESENT
+    assert _record_of(paths)["started_point"] == "BEFORE_ANY_REQUEST"
+    assert len(paths.opener.requests) == 13
+    assert paths.package_path.is_file()
+
+
+def test_a_run_directory_appearing_after_step_3_is_refused_by_the_pre_check_unwritten(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """An empty run directory made after step 3 is still refused before the record: the
+    pre-check's scratch root is made non-empty, and the real directory is left as it was."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    real_build = demo1b_run.build_run_inputs
+
+    def _build_then_make_empty(**kwargs: object) -> dict:
+        inputs = real_build(**kwargs)
+        paths.run_directory.mkdir()
+        return inputs
+
+    monkeypatch.setattr(demo1b_run, "build_run_inputs", _build_then_make_empty)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == acquisition.EXIT_SEAL_REFUSED == 8
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []
+    assert list(paths.run_directory.iterdir()) == []
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "exit_code: 8", lines
+    assert lines[1] == "package: none", lines
+    assert lines[-1].endswith(" (not written)"), lines
+
+
+def test_at_first_request_a_packaged_pre_request_refusal_leaves_its_package_and_no_record(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """Documents current behaviour at "At first request", disclosed in the packet (§ Command step
+    7, exit 24 row), not endorsed: there is no pre-check there, so a pre-request refusal the run
+    reports with a governed package (exit 7 here) writes it into the run directory with no
+    record, and the next start is refused with 24."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_AT_FIRST_REQUEST)
+    real_gate = profile_gate.require_approved_profile
+    # Call 1 is the entry's input load; call 2 is the run's own.
+    failing, gate_calls = _fail_on_call(
+        real_gate, 2, profile_gate.ProfileApprovalRefusedError("PLANTED_REFUSAL", detail="x")
+    )
+    monkeypatch.setattr(profile_gate, "require_approved_profile", failing)
+
+    exit_code = demo1b_run.main()
+
+    assert len(gate_calls) == 2
+    assert exit_code == acquisition.EXIT_PROFILE_REFUSED == 7
+    assert paths.package_path.is_file()
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []
+    capsys.readouterr()
+    monkeypatch.setattr(profile_gate, "require_approved_profile", real_gate)
+
+    second_exit_code = demo1b_run.main()
+
+    assert second_exit_code == demo1b_run.EXIT_RUN_DIRECTORY_PRESENT == 24
+    _assert_refused_before_anything_but_the_package(paths, capsys.readouterr().out)
+
+
+def _assert_refused_before_anything_but_the_package(paths: _RunPaths, stdout: str) -> None:
+    lines = stdout.splitlines()
+    assert lines[0] == "refusal: RUN_DIRECTORY_PRESENT", lines
+    assert lines[-1].endswith(" (not written)"), lines
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []

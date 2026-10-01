@@ -478,11 +478,28 @@ def pre_request_refusal(run_inputs: dict) -> dict | None:
     applicability resolution. No function of the run is re-implemented or imported here.
 
     Returns `None` when every check passed (the run reached its first fetch), and otherwise the
-    run's own result for the refusal it reached, no fetch having been made."""
-    try:
-        result = assess({**run_inputs, "fetch": _stop_at_first_fetch})
-    except _StoppedAtFirstFetch:
-        return None
+    run's own result for the refusal it reached, no fetch having been made.
+
+    P31R2-WR-01: the inputs are `run_inputs` with only `fetch` and `run_root` replaced. The run
+    root is a scratch directory, freshly made under the system temporary directory and removed
+    afterwards (a cleanup failure is ignored, never masking the result), so a refusal the run
+    reports with a governed package leaves that package there and never in the real run
+    directory. `main`'s step 3 has already refused an existing run directory; if
+    `run_inputs["run_root"]` exists again by now, the scratch root is made non-empty, so the
+    run's own run-root check refuses here (`RUN_ROOT_NOT_EMPTY`, nothing written)."""
+    real_run_root = Path(run_inputs["run_root"])
+    with tempfile.TemporaryDirectory(
+        prefix="demo1b-pre-check-", ignore_cleanup_errors=True
+    ) as scratch:
+        scratch_run_root = Path(scratch)
+        if real_run_root.exists() or real_run_root.is_symlink():
+            (scratch_run_root / "run-directory-present").write_bytes(b"")
+        try:
+            result = assess(
+                {**run_inputs, "run_root": scratch_run_root, "fetch": _stop_at_first_fetch}
+            )
+        except _StoppedAtFirstFetch:
+            return None
     return result
 
 
@@ -607,6 +624,9 @@ def main() -> int:
     result: dict | None = None
     if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST:
         result = pre_request_refusal(run_inputs)
+    # P31R2-WR-01: a package from a pre-check refusal was left in the scratch run root, which is
+    # removed, so the report names no package for it.
+    refused_in_pre_check = result is not None
     if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST and result is None:
         try:
             consume_before_any_request(
@@ -629,7 +649,7 @@ def main() -> int:
             refusal = first_request_refusals[-1]
             return _refused(refusal.code, _consumption_exit_code(refusal.code))
     # 9. The report.
-    written = bool(result["written"])
+    written = bool(result["written"]) and not refused_in_pre_check
     package = RUN_DIRECTORY / "package.json"
     _emit(
         [

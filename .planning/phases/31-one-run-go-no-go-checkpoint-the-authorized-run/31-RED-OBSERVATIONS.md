@@ -877,3 +877,34 @@ The two new tests document current behaviour. They pin the asymmetry the packet 
    `1 failed, 1 passed, 95 deselected in 20.95s`. Restored; compare equal.
 
 GREEN: `3 passed, 94 deselected in 20.93s`.
+
+### P31R2-WR-01 -- the pre-check's scratch run root
+
+`pre_request_refusal` now runs over `run_inputs` with only `fetch` and `run_root` replaced; the run
+root is a fresh `tempfile.TemporaryDirectory`, removed afterwards. If the real run directory has
+appeared since step 3, the scratch root is made non-empty so the run's own run-root check refuses
+(exit 8, nothing written). A pre-check refusal reports `package: none`.
+
+1. **The scratch root.** Disarm: `{**run_inputs, "run_root": scratch_run_root, "fetch": ...}` ->
+   `{**run_inputs, "fetch": ...}` (the pre-check runs on the real run directory again). Test
+   `-k leaves_the_run_directory_absent`: `E       AssertionError: assert WindowsPath('.../redirected/evidence/run') != WindowsPath('.../redirected/evidence/run')`
+   / `1 failed, 98 deselected in 0.72s`. Restored; compare equal.
+2. **The report.** Disarm: `written = bool(result["written"]) and not refused_in_pre_check` ->
+   `written = bool(result["written"])`. Tests
+   `-k "leaves_the_run_directory_absent or appearing_after_step_3"`:
+   `E         At index 1 diff: 'package: .pytest-temp/test_a_pre_check_refusal_leave0/redirected/evidence/run/package.json' != 'package: none'`
+   / `1 failed, 1 passed, 97 deselected in 0.98s`. Restored; compare equal.
+3. **A run directory appearing after step 3.** Disarm: the scratch root's
+   `(scratch_run_root / "run-directory-present").write_bytes(b"")` -> `pass`. Tests
+   `-k "appearing_after_step_3 or run-root-not-empty"`: `E       assert 0 == 8` (the new test) and
+   `E       AssertionError: assert not True` on `record_path.exists()` (the existing
+   `[run-root-not-empty-before-any-request]` case) / `2 failed, 1 passed, 96 deselected in
+   13.98s`. Restored; compare equal.
+4. **The "At first request" counterpart (documented, not endorsed).** Disarm: `main`'s step 3
+   (`if RUN_DIRECTORY.exists() or ...: return _refused(RUN_DIRECTORY_PRESENT, ...)` -> `pass`).
+   Test `-k packaged_pre_request_refusal`: `E       assert 8 == 24` / `1 failed, 99 deselected in
+   0.97s`. Restored; compare equal. This also shows that step 3 is what refuses the next start.
+
+GREEN: `-k "pre_check or pre_request or present_run_directory or missing_ems or
+check_failing_only or execute_twice"`: `24 passed, 75 deselected in 44.31s`;
+`-k packaged_pre_request_refusal`: `1 passed, 99 deselected in 1.69s`.

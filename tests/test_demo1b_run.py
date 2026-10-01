@@ -2101,3 +2101,132 @@ def test_an_interrupt_during_the_pre_check_propagates_with_no_record(
     assert not paths.record_path.is_symlink()
     assert paths.opener.requests == []
     assert not paths.run_directory.exists()
+
+
+# P31R2-IN-01: exit 25 prints its detail. The detail is built only from a fixed sentence, an
+# exception type name, or a type name and the profile gate's refusal code (the AST test below),
+# and `main` prints it only when it does not contain the token (the planted-token test below).
+
+_INPUT_REFUSAL_ROUTES: Final[tuple[str, ...]] = (
+    "contract-bytes",
+    "head-read",
+    "profile-blob-read",
+    "profile-refused",
+)
+
+
+def _raise_profile_refusal(*_args: object, **_kwargs: object) -> dict:
+    raise profile_gate.ProfileApprovalRefusedError(
+        profile_gate.PROFILE_ID_NOT_AS_RULED, detail="planted"
+    )
+
+
+@pytest.mark.parametrize("route", _INPUT_REFUSAL_ROUTES, ids=_INPUT_REFUSAL_ROUTES)
+def test_the_input_refusal_prints_its_detail_and_never_the_token(
+    route: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    if route == "contract-bytes":
+        monkeypatch.setattr(demo1b_run, "LIVE_TARGET_CONTRACT_PATH", _changed_contract(tmp_path))
+        expected_detail = "the live target contract is not the approved bytes"
+    elif route == "head-read":
+        monkeypatch.setattr(git_reader, "resolve_head_commit", _raise_git_read_error)
+        expected_detail = "GitReadError"
+    elif route == "profile-blob-read":
+        monkeypatch.setattr(
+            profile_gate.reader, "read_blob_bytes", _raise_git_read_error_positionally
+        )
+        expected_detail = "GitReadError"
+    else:
+        assert route == "profile-refused"
+        monkeypatch.setattr(profile_gate, "require_approved_profile", _raise_profile_refusal)
+        expected_detail = "ProfileApprovalRefusedError: PROFILE_ID_NOT_AS_RULED"
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == 25
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "refusal: RUN_INPUT_REFUSED",
+        f"detail: {expected_detail}",
+        "exit_code: 25",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+    assert _token_findings(captured.out) == []
+    assert _token_findings(captured.err) == []
+    assert paths.opener.requests == []
+
+
+def test_an_input_refusal_detail_carrying_the_token_is_not_printed(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The backstop: a detail that did carry the token (no route builds one) is dropped."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    planted_detail = "planted " + double.SYNTHETIC_FINE_GRAINED_TOKEN
+
+    def _refusing_build(**_kwargs: object) -> dict:
+        raise demo1b_run.RunInputRefusedError(planted_detail)
+
+    monkeypatch.setattr(demo1b_run, "build_run_inputs", _refusing_build)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == 25
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "refusal: RUN_INPUT_REFUSED",
+        "exit_code: 25",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+    assert _token_findings(captured.out) == []
+    assert _token_findings(captured.err) == []
+
+
+def _is_type_name(node: ast.AST) -> bool:
+    """`type(<name>).__name__`."""
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "__name__"
+        and isinstance(node.value, ast.Call)
+        and isinstance(node.value.func, ast.Name)
+        and node.value.func.id == "type"
+        and len(node.value.args) == 1
+        and isinstance(node.value.args[0], ast.Name)
+    )
+
+
+def test_every_input_refusal_detail_is_a_sentence_a_type_name_or_a_code() -> None:
+    tree = _module_tree()
+    handlers: dict[int, ast.ExceptHandler] = {}
+    for handler in ast.walk(tree):
+        if isinstance(handler, ast.ExceptHandler):
+            for node in ast.walk(handler):
+                handlers[id(node)] = handler
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "RunInputRefusedError"
+    ]
+    assert len(calls) == 5, [call.lineno for call in calls]
+    for call in calls:
+        assert call.keywords == [] and len(call.args) == 1, call.lineno
+        (argument,) = call.args
+        if isinstance(argument, ast.Constant):
+            assert isinstance(argument.value, str), call.lineno
+        elif isinstance(argument, ast.JoinedStr):
+            # Only the profile gate's refusal: its type name and its own refusal code.
+            assert ast.unparse(argument) == "f'{type(exc).__name__}: {exc.code}'", call.lineno
+            handler = handlers[id(call)]
+            assert isinstance(handler.type, ast.Attribute), call.lineno
+            assert handler.type.attr == "ProfileApprovalRefusedError", call.lineno
+            assert handler.name == "exc", call.lineno
+        else:
+            assert _is_type_name(argument), call.lineno

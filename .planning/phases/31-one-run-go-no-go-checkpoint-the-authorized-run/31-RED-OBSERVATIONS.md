@@ -955,3 +955,32 @@ GREEN: `6 passed, 102 deselected in 22.14s`.
    108 deselected in 7.31s`. Restored; compare equal.
 
 GREEN: `1 passed, 108 deselected in 2.30s`.
+
+### P31R2-IN-01 -- exit 25 prints its detail, never the token
+
+`main` prints `detail: <detail>` after `refusal: RUN_INPUT_REFUSED`, and drops it if it contains
+the token. Why it cannot carry the token: `build_run_inputs` is never given the token, and every
+`RunInputRefusedError` detail in the module is a string constant, `type(exc).__name__`, or the
+profile handler's `f"{type(exc).__name__}: {exc.code}"` (pinned by the AST test); the planted-token
+test proves the backstop.
+
+1. **The print.** Disarm: `detail = exc.detail if token not in exc.detail else None` ->
+   `detail = None`. Tests `-k detail`: `E         At index 1 diff: 'exit_code: 25' != 'detail: the
+   live target contract is not the approved bytes'` (and the three other routes) / `4 failed, 2
+   passed, 109 deselected in 1.16s`. Restored; compare equal.
+2. **The token backstop.** Disarm: the same line -> `detail = exc.detail`. Test
+   `::test_an_input_refusal_detail_carrying_the_token_is_not_printed`: `E         At index 1 diff:
+   'detail: planted github_pat_SYNTHETIC0NOT0A0REAL0TOKEN000...' != 'exit_code: 25'` (the
+   synthetic token) / `1 failed, 5 passed, 109 deselected in 0.73s`. Restored; compare equal.
+3. **P31R2-WR-02's re-raise clause.** Disarm: `except RunInputRefusedError:\n        raise\n`
+   removed. Tests `-k detail`: `E         At index 1 diff: 'detail: RunInputRefusedError' !=
+   'detail: the live target contract is not the approved bytes'` (`[contract-bytes]`, and
+   `[head-read]`) / `2 failed, 4 passed, 109 deselected in 1.46s`. Restored; compare equal.
+4. **The detail's construction.** Disarm: `_head_commit`'s
+   `RunInputRefusedError(type(exc).__name__)` -> `RunInputRefusedError(str(exc))` (a message).
+   Tests `-k detail`: `E         At index 1 diff: 'detail: planted' != 'detail: GitReadError'` and
+   `FAILED ...::test_every_input_refusal_detail_is_a_sentence_a_type_name_or_a_code` / `2 failed,
+   4 passed, 109 deselected in 0.79s`. Restored; compare equal.
+
+GREEN: `-k "detail or run_input or changed_target_contract or no_exit_path"`: `22 passed, 93
+deselected in 21.11s`.

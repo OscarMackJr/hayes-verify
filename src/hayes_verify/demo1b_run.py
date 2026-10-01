@@ -543,8 +543,10 @@ def _record_line(*, written_by_this_run: bool = False) -> str:
     return f"consumption_record: {_display_path(CONSUMPTION_RECORD_PATH)} ({state})"
 
 
-def _refused(code: str, exit_code: int) -> int:
-    _emit([f"refusal: {code}", f"exit_code: {exit_code}", _record_line()])
+def _refused(code: str, exit_code: int, *, detail: str | None = None) -> int:
+    """The refusal lines; a `detail:` line only when `detail` is given (exit 25, P31R2-IN-01)."""
+    detail_lines = [] if detail is None else [f"detail: {detail}"]
+    _emit([f"refusal: {code}", *detail_lines, f"exit_code: {exit_code}", _record_line()])
     return exit_code
 
 
@@ -623,7 +625,11 @@ def main() -> int:
     try:
         run_inputs = build_run_inputs(fetch=fetch, clock=utc_clock, run_root=RUN_DIRECTORY)
     except RunInputRefusedError as exc:
-        return _refused(exc.code, EXIT_RUN_INPUT_REFUSED)
+        # P31R2-IN-01: the detail is a fixed sentence, an exception type name, or a type name
+        # and a gate's refusal code -- never a message. It is printed only when it does not
+        # contain the token, which `build_run_inputs` is never given.
+        detail = exc.detail if token not in exc.detail else None
+        return _refused(exc.code, EXIT_RUN_INPUT_REFUSED, detail=detail)
     # 7. At the before-any-request point, the run's own pre-request checks run first (P31-CR-02),
     # and the record is written now, only once they have passed. A refusal there is reported
     # exactly as the run reports it, with nothing consumed. (At the first-request point those

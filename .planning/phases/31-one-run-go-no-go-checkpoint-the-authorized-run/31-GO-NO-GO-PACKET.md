@@ -154,7 +154,7 @@ Exits 7, 8, 10, 12 and 14 can also come from the run's own pre-request checks. A
 
 Once the record is written it stays, whatever exit code the run then returns (ONERUN-03).
 
-**The four printed lines** after a run: `exit_code: <n>`, `package: <path or none>`, `package_sha256: <sha256 or none>`, and `consumption_record: .planning/v4.1-DEMO1B-CONSUMPTION.json (written)` when this run wrote the record, `(present, not written by this run)` when a record exists that this run did not write, or `(not written)` (P31-IN-03). A refusal prints `refusal: <code>`, `exit_code: <n>` and the same `consumption_record:` line.
+**The four printed lines** after a run: `exit_code: <n>`, `package: <path or none>`, `package_sha256: <sha256 or none>`, and `consumption_record: .planning/v4.1-DEMO1B-CONSUMPTION.json (written)` when this run wrote the record, `(present, not written by this run)` when a record exists that this run did not write, or `(not written)` (P31-IN-03). A refusal prints `refusal: <code>`, `exit_code: <n>` and the same `consumption_record:` line. An exit 25 refusal also prints `detail: <detail>` after its `refusal:` line: a fixed sentence, an exception type name, or the profile gate's exception type name and refusal code, never an exception message, and it is left out if it contains the token (P31R2-IN-01).
 
 ### If RiskMVP lacks any of the four files
 

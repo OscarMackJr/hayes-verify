@@ -1192,3 +1192,82 @@ Performed by the orchestrator in the main session on 2026-10-01, at the develope
   15 predate review rounds 1-4; the same count deviation is disclosed in § 31-05 Task 1.
 - `test -e .planning/v4.1-DEMO1B-CONSUMPTION.json` printed `EXIT=1`. Nothing is consumed, and no
   run has started.
+
+## 31-06 Task 2 -- the developer's run
+
+The developer started the run on 2026-10-01 with the `!` prefix in the main session. No agent ran
+the command, read or set the credential, or opened a connection. The developer's output, verbatim
+(stderr was empty):
+
+```
+exit_code: 0
+package: evidence/demo1a_runs/demo1b-riskmvp-42aa362c7698/package.json
+package_sha256: 7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e
+consumption_record: .planning/v4.1-DEMO1B-CONSUMPTION.json (written)
+```
+
+- Before the commit: `test -f .planning/v4.1-DEMO1B-CONSUMPTION.json` printed `EXIT=0`, the file
+  parsed as JSON, and the plan's token one-liner over it printed `0`. HEAD was still
+  `016d0e73d8e6e69054dd2dc7c1e4c0b89b0d2e54`, the index was empty, and porcelain read `266`
+  (the baseline 265 plus the untracked record).
+- The record was committed alone, by hand, at `a0117dfbeb998b9ab98c88c49b53ba5a0414d120`.
+  `git show --name-status --format= HEAD` listed exactly
+  `A	.planning/v4.1-DEMO1B-CONSUMPTION.json`. Porcelain returned to `265`. Nothing under
+  `evidence/` was staged.
+- The record reads `started_at_utc` `2026-10-01T22:22:30Z` and `started_point`
+  `BEFORE_ANY_REQUEST`. The one-run authorization is consumed.
+
+## 31-06 Task 3 -- post-run inspection
+
+Performed by the orchestrator in the main session on 2026-10-01, by file inspection only: no
+network, no run, no replay, and no write under `evidence/`. Every line below is the command's own
+output.
+
+1. The record (the plan's verify one-liner) printed
+   `('DEMO1B_ONE_RUN_AUTHORIZATION_CONSUMPTION', 1147623580, '42aa362c76980a934fbaa470e603b48c7ef4b0b7', True, True, 'evidence/demo1a_runs/demo1b-riskmvp-42aa362c7698', 'e92a5c7ad69653a36d3b977fa19e79033edbba5c')`
+   and `EXIT=0`.
+2. Exactly one package: `ls -A evidence/demo1a_runs | wc -l` printed `1`; `ls -A evidence/demo1a_runs`
+   printed `demo1b-riskmvp-42aa362c7698`; `test -f .../package.json` printed `EXIT=0`;
+   `sha256sum` printed `7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`, equal to
+   the developer's printed `package_sha256:`.
+3. Sealed and schema-valid, offline. The one-liner printed
+   `DEMO1B_LIVE_ASSESSMENT_PACKAGE [] {'AUTHORITY_GAP': 0, 'FAIL': 0, 'HUMAN_REVIEW_REQUIRED': 0, 'NOT_APPLICABLE': 0, 'PASS': 0, 'UNSUPPORTED': 21} NO_CONTROL_RESOLVED`.
+   Recorded, not judged: acceptance is Phase 32's.
+4. Gitignored, untracked, unpromoted: `git check-ignore -q .../package.json` printed `EXIT=0`;
+   `git ls-files evidence | wc -l` printed `0`;
+   `git status --porcelain --untracked-files=all -- evidence | wc -l` printed `0`.
+5. No token: a one-liner over the record and every file under the run directory (26 files: the
+   record, `package.json`, and `retained_responses/RESP-0001..RESP-0012` as a `.json` and a `.body`
+   each) for `github_pat_[A-Za-z0-9_]{20,}` and `ghp_[A-Za-z0-9]{20,}` printed `0`.
+6. The ruled paths, by whether a package evidence record's `source` ends with `:` plus the path:
+   ```
+   README.md True
+   SECURITY.md False
+   CODEOWNERS False
+   .github/workflows/ci.yml True
+   ```
+   The package's five evidence records, as written:
+   ```
+   EV-0001 EMS_REPOSITORY_EVIDENCE LIVE_GITHUB_COMMIT_TREE_BLOB_READ    ...@42aa362c76980a934fbaa470e603b48c7ef4b0b7:.github/workflows/ci.yml
+   EV-0002 EMS_REPOSITORY_EVIDENCE LIVE_GITHUB_COMMIT_TREE_BLOB_READ    ...@42aa362c76980a934fbaa470e603b48c7ef4b0b7:README.md
+   EV-1001 EMS_PLATFORM_EVIDENCE   LIVE_GITHUB_REPOSITORY_METADATA_READ live_github_api:oscarmackjr-twg/RiskMVP:repository_metadata
+   EV-1002 EMS_PLATFORM_EVIDENCE   LIVE_GITHUB_WORKFLOW_BLOB_READ       ...@42aa362c76980a934fbaa470e603b48c7ef4b0b7:.github/workflows/ci.yml
+   EV-1003 EMS_PLATFORM_EVIDENCE   LIVE_GITHUB_WORKFLOW_BLOB_READ       ...@42aa362c76980a934fbaa470e603b48c7ef4b0b7:.github/workflows/deploy.yml
+   ```
+   (`...` stands for the prefix `live_github_api:oscarmackjr-twg/RiskMVP`.) Recorded, not judged.
+   Two observations, neither a finding of this task:
+   - `SECURITY.md` and `CODEOWNERS` have no evidence record. Under 31-03 § Absent evidence paths
+     that is the expected shape of a file the tree does not list. This inspection did not open the
+     retained tree listing to confirm absence.
+   - `EV-1003` is a workflow file, `.github/workflows/deploy.yml`, that is not one of the four
+     ruled acquisition paths. It was read by the platform provider (`LIVE_GITHUB_WORKFLOW_BLOB_READ`,
+     D30-04, EMS-CTRL-042), not the repository provider. The packet's preflight table has no row
+     with an `EV-1003`, because the synthetic corpus has one workflow file. Whether this needs
+     anything is put to the developer; it is not decided here.
+7. With the real record present: `tests/test_demo1b_consumption_record.py` printed
+   `23 passed in 2.56s` (EXIT=0) and `tests/test_demo1b_go_no_go_gate_record.py` printed
+   `19 passed in 0.63s` (EXIT=0), one process at a time. The plan's figure of 15 predates review
+   rounds 1-4; the same count deviation is disclosed in § 31-05 Task 1 and § 31-06 Task 1.
+
+After the inspection, porcelain read `265` and
+`git status --porcelain --untracked-files=all -- evidence | wc -l` read `0`.

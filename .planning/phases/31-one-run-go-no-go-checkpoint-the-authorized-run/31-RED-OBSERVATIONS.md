@@ -944,3 +944,14 @@ point refuses 20/20/21 with no record written and no request made.
    Restored; compare equal.
 
 GREEN: `6 passed, 102 deselected in 22.14s`.
+
+### P31R2-WR-04 -- the pre-check catches only its own stop (R06)
+
+1. **The catch.** Disarm: R06's own swap, re-anchored to the scratch-root body:
+   `except _StoppedAtFirstFetch:` -> `except BaseException:` in `pre_request_refusal`. Test
+   `-k interrupt_during_the_pre_check` (the second HEAD read, the pre-check's, raises
+   `KeyboardInterrupt`): `E       Failed: DID NOT RAISE <class 'KeyboardInterrupt'>` (the
+   interrupt was read as "checks passed", the record written and the run completed) / `1 failed,
+   108 deselected in 7.31s`. Restored; compare equal.
+
+GREEN: `1 passed, 108 deselected in 2.30s`.

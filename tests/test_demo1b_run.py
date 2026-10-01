@@ -2077,3 +2077,27 @@ def test_a_close_marker_or_record_appearing_after_step_1_is_refused_at_the_consu
     if appearing != "record":
         assert not paths.record_path.exists()
     assert not paths.package_path.exists()
+
+
+# P31R2-WR-04 (mutant R06): the pre-check catches only its own stop. A `KeyboardInterrupt` during
+# the pre-check (Ctrl-C while its checks run) propagates out of `main`; it is never read as "every
+# check passed", so no record is written and no request is made.
+
+
+def test_an_interrupt_during_the_pre_check_propagates_with_no_record(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    # Call 1 is the entry's input load; call 2 is the pre-check's run.
+    interrupting, calls = _fail_on_call(git_reader.resolve_head_commit, 2, KeyboardInterrupt())
+    monkeypatch.setattr(git_reader, "resolve_head_commit", interrupting)
+
+    with pytest.raises(KeyboardInterrupt):
+        demo1b_run.main()
+
+    assert len(calls) == 2
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    assert not paths.run_directory.exists()

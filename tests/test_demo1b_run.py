@@ -2399,7 +2399,9 @@ def test_a_scratch_root_refusal_detail_carrying_the_token_is_not_printed(
 # P31R3-IN-04 (mutants N03, N04): the pre-check's two untested branches. N03: a run-directory path
 # that reads as a dangling symlink after step 3 is refused by the pre-check (exit 8) before the
 # record, as an empty directory is. N04: a scratch root that cannot be removed (a file held open in
-# it) leaves the pre-check's result standing; the cleanup failure is ignored.
+# it) leaves the pre-check's result standing; the cleanup failure is ignored. P31R4-WR-01: the
+# removal failure is now planted through `rmtree`, not a held-open file, so it fails on every
+# platform, not only on Windows.
 
 
 def test_a_run_directory_symlink_appearing_after_step_3_is_refused_by_the_pre_check(
@@ -2432,25 +2434,43 @@ def test_a_scratch_root_that_cannot_be_removed_leaves_the_pre_check_result_stand
     redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The scratch root is made under `tmp_path` here (`tempfile.tempdir` redirected), so nothing
-    is left in the system temporary directory. A file held open in it blocks its removal on
-    Windows; the pre-check still returns its result, and the directory is then removed here."""
+    is left in the system temporary directory. Its removal is made to fail on every platform
+    (P31R4-WR-01): the `rmtree` that `TemporaryDirectory`'s cleanup calls reports a plain
+    `OSError` (errno 16, EBUSY) for the scratch root through the cleanup's own `onexc`, which
+    re-raises it unless cleanup errors are ignored. The pre-check still returns its result, and
+    the directory is then removed here, by hand."""
     paths = redirected_run_paths
     scratch_parent = tmp_path / "scratch-parent"
     scratch_parent.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch_parent))
     real_assess = demo1b_run.assess
-    held: list = []
     roots: list[Path] = []
+    failed: list[str] = []
 
-    def _assess_then_hold_open(run_inputs: dict) -> dict:
+    def _assess_then_note_root(run_inputs: dict) -> dict:
         try:
             return real_assess(run_inputs)
         finally:
-            root = Path(run_inputs["run_root"])
-            roots.append(root)
-            held.append((root / "held-open").open("wb"))
+            roots.append(Path(run_inputs["run_root"]))
 
-    monkeypatch.setattr(demo1b_run, "assess", _assess_then_hold_open)
+    # `tempfile._shutil` is the module `shutil`, reached through `tempfile` so this file's pinned
+    # import row does not widen.
+    real_rmtree = tempfile._shutil.rmtree
+
+    def _rmtree_reporting_busy(path, *args, onexc=None, **kwargs):
+        if onexc is not None and Path(path) in roots:
+            failed.append(str(path))
+            try:
+                # Not a `PermissionError` or `FileNotFoundError`, so the cleanup's `onexc`
+                # re-raises it unless `ignore_errors` is set.
+                raise OSError(16, "planted")
+            except OSError as exc:
+                onexc(tempfile._os.rmdir, path, exc)
+            return None
+        return real_rmtree(path, *args, onexc=onexc, **kwargs)
+
+    monkeypatch.setattr(demo1b_run, "assess", _assess_then_note_root)
+    monkeypatch.setattr(tempfile._shutil, "rmtree", _rmtree_reporting_busy)
     run_inputs = demo1b_run.build_run_inputs(
         fetch=_never_fetch, clock=demo1b_run.utc_clock, run_root=paths.run_directory
     )
@@ -2458,8 +2478,7 @@ def test_a_scratch_root_that_cannot_be_removed_leaves_the_pre_check_result_stand
         result = demo1b_run.pre_request_refusal(run_inputs)
         left_behind = [root.exists() for root in roots]
     finally:
-        for handle in held:
-            handle.close()
+        monkeypatch.setattr(tempfile._shutil, "rmtree", real_rmtree)
         for root in roots:
             for child in sorted(root.rglob("*"), reverse=True):
                 child.rmdir() if child.is_dir() else child.unlink()
@@ -2471,6 +2490,8 @@ def test_a_scratch_root_that_cannot_be_removed_leaves_the_pre_check_result_stand
     assert roots[0].parent == scratch_parent
     # Non-vacuity: the removal did fail, so the ignored cleanup error was exercised.
     assert left_behind == [True]
+    # P31R4-WR-01: and it failed through the planted, platform-independent route.
+    assert failed == [str(roots[0])]
     assert not paths.run_directory.exists()
     assert not paths.record_path.exists()
     assert paths.opener.requests == []

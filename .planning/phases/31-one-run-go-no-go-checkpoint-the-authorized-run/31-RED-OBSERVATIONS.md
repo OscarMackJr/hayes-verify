@@ -1070,3 +1070,29 @@ afterwards, so nothing is left in the system temporary directory.
 
 GREEN: `-k "symlink_appearing or cannot_be_removed or appearing_after_step_3 or pre_check"`: `5
 passed, 119 deselected in 19.08s`. `demo1b-pre-check-*` entries in `%TEMP%` after every run: 0.
+
+## Code review fix round 4 (31-REVIEW-4.md, P31R4- findings)
+
+Each disarm below is an exact single-occurrence swap in the tracked source, made by hand edit,
+with the file's SHA-256 recorded before (`e9ece7b2...1292`); one pytest then runs
+(`-p tests.aa4_suite_netblock`), the swap is reversed by hand edit, and the SHA-256 is re-read
+("restored: same SHA-256" every time) and `git diff --quiet -- src` exits 0. No disarm was an import
+removal.
+
+### P31R4-WR-01 -- the N04 test, made platform-independent
+
+The held-open file is gone. The `rmtree` that `TemporaryDirectory`'s cleanup calls (reached as
+`tempfile._shutil.rmtree`, so the test file's import row does not widen) is patched to report a
+plain `OSError(16, "planted")` for the scratch root through the cleanup's own `onexc`, from inside
+an `except` block so the cleanup's bare `raise` re-raises it. The patch is restored before the
+test removes the directory by hand. Every existing assertion is kept; `failed == [str(roots[0])]`
+is added, so the test cannot pass without the planted route firing.
+
+1. **`ignore_cleanup_errors` (N04).** Disarm: `ignore_cleanup_errors=True` ->
+   `ignore_cleanup_errors=False`. Test `-k scratch_root_that_cannot_be_removed`:
+   `E               OSError: [Errno 16] planted` (raised out of `pre_request_refusal`, the cleanup
+   failure masking the result) / `1 failed, 123 deselected in 2.73s`. Restored: same SHA-256.
+
+GREEN: `-k scratch_root_that_cannot_be_removed`: `1 passed, 123 deselected in 4.66s`; `-k
+"symlink_appearing or cannot_be_removed or pre_check"`: `5 passed, 119 deselected in 14.54s`.
+`demo1b-pre-check-*` entries in `%TEMP%` after every run: 0.

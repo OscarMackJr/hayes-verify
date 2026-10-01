@@ -1131,3 +1131,38 @@ request and no run directory. The existing timeout test is unchanged.
    same SHA-256.
 
 GREEN: same selection: `8 passed, 124 deselected in 1.94s`.
+
+## 31-05 Task 1 -- the gate is reached and not performed
+
+Measured by the orchestrator in the main session on 2026-10-01, at HEAD = K =
+`bed4e5075d7cc294c816dd9fd52c844e3cabd0b7` (no executor subagent was used for this task).
+
+1. No pytest process was running beforehand (`ps -W | grep -i venv | grep -ic "pytho[n]"` printed
+   `0`). The four files were run one at a time with `-q -p tests.aa4_suite_netblock`, each with a
+   scratchpad log. Final lines, verbatim:
+   - `tests/test_demo1b_go_no_go_gate_record.py`: `19 passed in 0.31s`
+   - `tests/test_demo1b_consumption_record.py`: `23 passed in 2.73s`
+   - `tests/test_demo1b_run.py`: `132 passed in 224.86s (0:03:44)`
+   - `tests/test_lint_line_length_regression.py`: `8 passed in 2.78s`
+
+   **Disclosed count deviation.** The plan pre-registered `15 passed` and `43 passed` for the
+   second and third files. Those figures date from 31-04. The review-fix rounds 1-4
+   (`31-REVIEW-FIX.md` .. `31-REVIEW-FIX-4.md`) added tests to both files, so the counts are now 23
+   and 132. All of them pass, and no test failed.
+2. The unruled-state command printed, verbatim, and exited 0:
+   `(['RULING_SECTION_NOT_YET_RULED: 1', 'RULING_SECTION_NOT_YET_RULED: 2', 'RULING_SECTION_NOT_YET_RULED: 3'], [('GO_NO_GO', None), ('ID_LOOKUP', None), ('STARTED', None)], [None, None, None], None)`
+3. K = `bed4e5075d7cc294c816dd9fd52c844e3cabd0b7`. `git show --name-status --format=` on K lists
+   exactly `M	.planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-GO-NO-GO-PACKET.md`.
+   The packet's `NOT YET RUN BY THE ORCHESTRATOR` count is `0`. T =
+   `3c1e38f7bab3bf9f078b62021f8e5e8b3f0b0552`, and `git rev-list --count "$K..$T"` printed `0`.
+   (The first attempt used a mistyped abbreviation of K and failed with `fatal: ambiguous
+   argument`. Steps 3 and 4 were re-run with the full SHA, and those figures are the ones recorded
+   here.)
+4. `git diff --quiet "$K" HEAD -- src tests schemas docs <packet> <record>` printed `EXIT=0`.
+   P31-H9 printed `EXIT=0`, `EXIT=0` and `EXIT=0`, and the modified-test list contains only
+   `tests/test_demo1a_profile_boundaries.py` and `tests/test_demo1b_phase30_governance.py`.
+5. `test -e .planning/v4.1-DEMO1B-CONSUMPTION.json`, `test -e .planning/v4.1-MILESTONE-AUDIT.md`
+   and `test -e evidence/demo1a_runs/demo1b-riskmvp-42aa362c7698` each printed `EXIT=1`.
+   `git status --porcelain --untracked-files=all -- evidence | wc -l` printed `0`, and porcelain
+   is `265`.
+6. The items, in order: GO_NO_GO, STARTED, ID_LOOKUP. None has been asked and none has been ruled.

@@ -1627,7 +1627,7 @@ Criterion 4, checkable only by the consumption record and the package on disk):
 - [x] 31-03-PLAN.md -- network-free preflight over recorded responses (id 1147623580); absent-path behaviour pinned (wave 3)
 - [x] 31-04-PLAN.md -- go/no-go gate constants, record-shape tests, unruled record, packet; phase-end regression (wave 4)
 - [x] 31-05-PLAN.md -- BLOCKING go/no-go checkpoint: GO_NO_GO, STARTED, ID_LOOKUP, asked by the orchestrator only (wave 5)
-- [ ] 31-06-PLAN.md -- after a Go: the one ruled line, the developer runs the command, record committed, inspection only (wave 6)
+- [x] 31-06-PLAN.md -- after a Go: the one ruled line, the developer runs the command, record committed, inspection only (wave 6)
 
 **Open fork, not resolved here.** What counts as "started" for authorization consumption (e.g.
 whether an authenticated, metadata-only preflight call would count) is put to the developer at this
@@ -1689,7 +1689,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 28. W1 Diagnosis & Blocking Ruling | v4.1 | 6/6 | Complete | 2026-09-28 |
 | 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
 | 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
-| 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 5/6 | In Progress | - |
+| 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | In Progress | - |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

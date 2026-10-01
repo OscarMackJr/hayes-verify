@@ -500,16 +500,26 @@ def pre_request_refusal(run_inputs: dict) -> dict | None:
     run's own result for the refusal it reached, no fetch having been made.
 
     P31R2-WR-01: the inputs are `run_inputs` with only `fetch` and `run_root` replaced. The run
-    root is a scratch directory, freshly made under the system temporary directory and removed
-    afterwards (a cleanup failure is ignored, never masking the result), so a refusal the run
-    reports with a governed package leaves that package there and never in the real run
-    directory. `main`'s step 3 has already refused an existing run directory; if
+    root is a scratch directory, freshly made by `tempfile.TemporaryDirectory` in the directory
+    Python's `tempfile` resolves (TMPDIR, TEMP or TMP, then the platform defaults, and the
+    current directory as a last resort), so a refusal the run reports with a governed package
+    leaves that package there and never in the real run directory. Its removal afterwards is best
+    effort: a cleanup failure is ignored, never masking the result, and the directory may then be
+    left behind. P31R3-IN-01: an `OSError` while making it is `RunInputRefusedError` naming its
+    type, raised before any record.
+
+    `main`'s step 3 has already refused an existing run directory; if
     `run_inputs["run_root"]` exists again by now, the scratch root is made non-empty, so the
     run's own run-root check refuses here (`RUN_ROOT_NOT_EMPTY`, nothing written)."""
     real_run_root = Path(run_inputs["run_root"])
-    with tempfile.TemporaryDirectory(
-        prefix="demo1b-pre-check-", ignore_cleanup_errors=True
-    ) as scratch:
+    try:
+        scratch_directory = tempfile.TemporaryDirectory(
+            prefix="demo1b-pre-check-", ignore_cleanup_errors=True
+        )
+    except OSError as exc:
+        # P31R3-IN-01: the scratch root could not be made. Before any record, so classified.
+        raise RunInputRefusedError(type(exc).__name__) from exc
+    with scratch_directory as scratch:
         scratch_run_root = Path(scratch)
         if real_run_root.exists() or real_run_root.is_symlink():
             (scratch_run_root / "run-directory-present").write_bytes(b"")
@@ -648,7 +658,13 @@ def main() -> int:
     # with the record written and no request made (P31R2-CR-01, disclosed in the docstring).
     result: dict | None = None
     if STARTED_POINT == STARTED_BEFORE_ANY_REQUEST:
-        result = pre_request_refusal(run_inputs)
+        try:
+            result = pre_request_refusal(run_inputs)
+        except RunInputRefusedError as exc:
+            # P31R3-IN-01: the pre-check's scratch root could not be made; nothing is consumed.
+            # The detail is an exception type name, dropped as at step 6 if it holds the token.
+            pre_check_detail = None if token in exc.detail else exc.detail
+            return _refused(exc.code, EXIT_RUN_INPUT_REFUSED, detail=pre_check_detail)
     # P31R2-WR-01: a package from a pre-check refusal was left in the scratch run root, which is
     # removed, so the report names no package for it.
     refused_in_pre_check = result is not None

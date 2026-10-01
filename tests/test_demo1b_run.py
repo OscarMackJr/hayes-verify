@@ -2215,7 +2215,7 @@ def test_every_input_refusal_detail_is_a_sentence_a_type_name_or_a_code() -> Non
         and isinstance(node.func, ast.Name)
         and node.func.id == "RunInputRefusedError"
     ]
-    assert len(calls) == 6, [call.lineno for call in calls]
+    assert len(calls) == 7, [call.lineno for call in calls]
     for call in calls:
         assert call.keywords == [] and len(call.args) == 1, call.lineno
         (argument,) = call.args
@@ -2317,3 +2317,80 @@ def test_a_git_read_timing_out_on_the_profile_route_is_refused_as_a_run_input(
     assert not paths.record_path.is_symlink()
     assert paths.opener.requests == []
     assert not paths.run_directory.exists()
+
+
+# P31R3-IN-01: at "Before any request", a failure to make the pre-check's scratch run root (an
+# `OSError` from `tempfile`) is the input refusal: exit 25 with its type name, before any record or
+# request, never a traceback. Step 6 has passed by then; the run itself is never reached.
+
+
+def _refuse_mkdtemp(*_args: object, **_kwargs: object) -> str:
+    raise PermissionError(13, "planted")
+
+
+def test_a_scratch_root_that_cannot_be_made_is_refused_as_a_run_input(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    built: list[bool] = []
+    real_build = demo1b_run.build_run_inputs
+
+    def _observing_build(**kwargs: object) -> dict:
+        inputs = real_build(**kwargs)
+        built.append(True)
+        return inputs
+
+    def _never_assess(run_inputs: dict) -> dict:
+        raise AssertionError("the run was reached")
+
+    monkeypatch.setattr(demo1b_run, "build_run_inputs", _observing_build)
+    monkeypatch.setattr(demo1b_run, "assess", _never_assess)
+    monkeypatch.setattr(tempfile, "mkdtemp", _refuse_mkdtemp)
+
+    exit_code = demo1b_run.main()
+
+    assert built == [True]
+    assert exit_code == demo1b_run.EXIT_RUN_INPUT_REFUSED == 25
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "refusal: RUN_INPUT_REFUSED",
+        "detail: PermissionError",
+        "exit_code: 25",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+    assert _token_findings(captured.out) == []
+    assert _token_findings(captured.err) == []
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    assert not paths.run_directory.exists()
+
+
+def test_a_scratch_root_refusal_detail_carrying_the_token_is_not_printed(
+    redirected_run_paths: _RunPaths, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """Step 7's backstop, as at step 6: an `OSError` subclass named by the synthetic token (no real
+    route makes one) is refused with no `detail:` line."""
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", demo1b_run.STARTED_BEFORE_ANY_REQUEST)
+    token_named_error = type(double.SYNTHETIC_FINE_GRAINED_TOKEN, (OSError,), {})
+
+    def _refuse_mkdtemp_by_token_name(*_args: object, **_kwargs: object) -> str:
+        raise token_named_error
+
+    monkeypatch.setattr(tempfile, "mkdtemp", _refuse_mkdtemp_by_token_name)
+
+    exit_code = demo1b_run.main()
+
+    assert exit_code == 25
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "refusal: RUN_INPUT_REFUSED",
+        "exit_code: 25",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+    assert _token_findings(captured.out) == []
+    assert _token_findings(captured.err) == []
+    assert not paths.record_path.exists()
+    assert paths.opener.requests == []

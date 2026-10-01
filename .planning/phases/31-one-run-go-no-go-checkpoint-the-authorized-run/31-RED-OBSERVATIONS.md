@@ -1022,3 +1022,29 @@ failure on the step-6 route is `RunInputRefusedError` naming its type only. The 
 
 GREEN: `-k "timing_out or detail or run_input or head_read or profile_blob"`: `16 passed, 104
 deselected in 2.66s`.
+
+### P31R3-IN-01 -- a scratch root that cannot be made is exit 25
+
+`pre_request_refusal` makes its `TemporaryDirectory` in its own `try`; an `OSError` there is
+`RunInputRefusedError` naming its type, and `main`'s step 7 reports it as exit 25 before any
+record, dropping the detail if it holds the token (as step 6 does). The tests make
+`tempfile.mkdtemp` raise. The AST inventory counts the new call (6 -> 7); it is
+`type(exc).__name__`.
+
+1. **The classification in the pre-check.** Disarm: `except OSError as exc:` ->
+   `except NotImplementedError as exc:` (the P31R3-IN-01 clause). Test
+   `-k scratch_root_that_cannot`: `E       PermissionError: [Errno 13] planted` (raised out of
+   `main`, the defect the finding reports) / `1 failed, 120 deselected in 1.16s`. Restored;
+   compare equal.
+2. **The report at step 7.** Disarm: `except RunInputRefusedError as exc:` -> `except KeyError
+   as exc:` (step 7's clause). Same test:
+   `E           hayes_verify.demo1b_run.RunInputRefusedError: RUN_INPUT_REFUSED: PermissionError`
+   / `1 failed, 120 deselected in 1.20s`. Restored; compare equal.
+3. **The token backstop at step 7.** Disarm: `pre_check_detail = None if token in exc.detail else
+   exc.detail` -> `pre_check_detail = exc.detail`. Tests `-k scratch_root` (the second test raises
+   an `OSError` subclass named by the synthetic token): `E         At index 1 diff: 'detail:
+   github_pat_SYNTHETIC0NOT0A0REAL0TOKEN000...' != 'exit_code: 25'` / `1 failed, 1 passed, 120
+   deselected in 1.06s`. Restored; compare equal.
+
+GREEN: `-k "scratch_root or every_input_refusal_detail or pre_check or detail or run_input or
+appearing or no_exit_path"`: `36 passed, 86 deselected in 55.27s`.

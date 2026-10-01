@@ -2357,6 +2357,53 @@ def test_a_git_read_timing_out_on_the_profile_route_is_refused_as_a_run_input(
     assert not paths.run_directory.exists()
 
 
+# P31R4-IN-03 (mutant D04): the final clause names the type of whatever reached it, not one fixed
+# type. A defect inside the gate (an `AssertionError` or a `TypeError` from
+# `approved_profile_refusal`, neither a `RuntimeError`, `OSError` nor `ValueError`) is exit 25
+# with `detail:` naming that type, before any record or request.
+
+_GATE_DEFECTS: Final[tuple[type[Exception], ...]] = (AssertionError, TypeError)
+
+
+@pytest.mark.parametrize("point", _BOTH_STARTED_POINTS, ids=_STARTED_POINT_IDS)
+@pytest.mark.parametrize(
+    "defect", _GATE_DEFECTS, ids=[defect.__name__ for defect in _GATE_DEFECTS]
+)
+def test_a_defect_inside_the_profile_gate_is_refused_naming_its_type(
+    defect: type[Exception],
+    point: str,
+    redirected_run_paths: _RunPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    paths = redirected_run_paths
+    monkeypatch.setattr(demo1b_run, "STARTED_POINT", point)
+    assert not issubclass(defect, (RuntimeError, OSError, ValueError))
+    gate_calls: list[int] = []
+
+    def _defective_gate(*_args: object, **_kwargs: object) -> object:
+        gate_calls.append(1)
+        raise defect("planted")
+
+    monkeypatch.setattr(profile_gate, "approved_profile_refusal", _defective_gate)
+
+    exit_code = demo1b_run.main()
+
+    assert gate_calls == [1]
+    assert exit_code == demo1b_run.EXIT_RUN_INPUT_REFUSED == 25
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        "refusal: RUN_INPUT_REFUSED",
+        f"detail: {defect.__name__}",
+        "exit_code: 25",
+        f"consumption_record: {_displayed(paths.record_path)} (not written)",
+    ]
+    assert not paths.record_path.exists()
+    assert not paths.record_path.is_symlink()
+    assert paths.opener.requests == []
+    assert not paths.run_directory.exists()
+
+
 # P31R3-IN-01: at "Before any request", a failure to make the pre-check's scratch run root (an
 # `OSError` from `tempfile`) is the input refusal: exit 25 with its type name, before any record or
 # request, never a traceback. Step 6 has passed by then; the run itself is never reached.

@@ -1112,3 +1112,22 @@ request and no run directory. The existing pre-check interrupt test is unchanged
    Restored: same SHA-256.
 
 GREEN: `-k interrupt`: `5 passed, 123 deselected in 3.23s`.
+
+### P31R4-IN-03 -- the final clause names the type that reached it (D04)
+
+New test `test_a_defect_inside_the_profile_gate_is_refused_naming_its_type`, over `AssertionError`
+and `TypeError` raised from `profile_gate.approved_profile_refusal` (neither a `RuntimeError`,
+`OSError` nor `ValueError`, so each reaches the final clause) at both started points. It expects
+one gate call, exit 25, the exact four lines with `detail: <the type's name>`, no record, no
+request and no run directory. The existing timeout test is unchanged.
+
+1. **The type-name derivation (D04).** Disarm: D04's own swap in the final clause only,
+   `raise RunInputRefusedError(type(exc).__name__) from exc` -> `raise
+   RunInputRefusedError("TimeoutExpired") from exc` (applied by an exact-bytes script that asserts
+   one occurrence of the clause's comment plus raise). Tests `-k "defect_inside_the_profile_gate
+   or timing_out"`: `E         At index 1 diff: 'detail: TimeoutExpired' != 'detail:
+   AssertionError'` (x2) and `... != 'detail: TypeError'` (x2) / `4 failed, 4 passed, 124
+   deselected in 0.95s`; the four passes are the timeout test, which D04 cannot kill. Restored:
+   same SHA-256.
+
+GREEN: same selection: `8 passed, 124 deselected in 1.94s`.

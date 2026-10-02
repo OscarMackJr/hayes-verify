@@ -1488,3 +1488,41 @@ R3 the predicate rejects absence only by digest (absence arm removed): exit 1; 1
   `tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces`
   and `tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify`
   fail while `evidence/` exists. No certified file was edited.
+
+## Phase 31 close -- the second full suite, after the DI-31-SUITE-01 fixes
+
+Run by the orchestrator at commit `f0712c56ef31f8d01e07e602bca3d25ed6100bdb`,
+2026-10-02T01:09:53Z to 2026-10-02T02:49:43Z, one background process, no commit and no tree write
+during it: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`, `EXIT=1`. Final
+line verbatim:
+
+```
+9 failed, 4866 passed, 1 skipped in 5988.56s (1:39:48)
+```
+
+Pre-registered by the orchestrator before the run: nine failures, the known six plus the three
+carried DEMO-1A certification tests. The nine, verbatim:
+
+```
+FAILED tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest
+FAILED tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces
+FAILED tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify
+FAILED tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch
+FAILED tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim
+FAILED tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record
+FAILED tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+The first three are the carried three (DI-31-SUITE-01, the developer's ruling). The other six are
+DI-26-01, DI-26-02 and DI-28-SUITE-01's four, unchanged. The passed count is 4853 + 9 (the nine
+narrowed assertions) + 4 (the new control tests) = 4866.
+
+After the run: HEAD unchanged, porcelain `265`,
+`git status --porcelain --untracked-files=all -- evidence | wc -l` `0`, and the package still
+hashes to `7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`.
+
+Review rounds 5 and 6 (`31-REVIEW-5.md`, `31-REVIEW-6.md`): 0 Critical in each. Round 6 was
+written outside the repository while this suite ran and copied in afterwards; it confirms the
+eight round-5 fixes closed and finds one Warning (P31R6-WR-01, a control gap) and five Info.

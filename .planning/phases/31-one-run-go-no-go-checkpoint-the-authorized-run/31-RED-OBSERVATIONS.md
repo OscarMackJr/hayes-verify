@@ -1414,3 +1414,77 @@ shape the option names. It authorises no edit to `tests/test_demo1a_certificatio
 `tests/test_demo1a_certification_gate_record.py` or any other certified file; their three failures
 are carried as disclosed. The option was labelled "(Recommended)" by the orchestrator, and that
 label is part of what the developer saw.
+
+## DI-31-SUITE-01 -- the nine narrowed assertions (RED, GREEN, disarm)
+
+Performed by the orchestrator in the main session under the developer's ruling "Fix 9, carry 3
+(Recommended)" (`b4e853cb38`). Two test files changed; no source file, no schema, no certified
+file. Fix commit: the commit before this ledger commit.
+
+**RED** (the suite at `1c60e6c2e3`, § Phase 31 close): the seven
+`test_sink_refuses_paths_outside_its_root` cases and both
+`test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record` cases failed.
+
+**The change.**
+
+- `tests/test_aa4_run_record_sink.py` (`89` added, `2` removed): the line
+  `assert Path("evidence").exists() is False` became two assertions, that
+  `_unauthorized_evidence_entries(Path("evidence")) == []` and that
+  `_evidence_tree_state(Path("evidence"))` equals its value taken before the sink call. The only
+  entries allowed under `evidence/` are `demo1a_runs`, `demo1a_runs/demo1b-riskmvp-42aa362c7698`
+  and paths beneath the latter. An absent `evidence/` still passes. New control test:
+  `test_the_real_evidence_check_reports_everything_but_the_authorized_run`.
+- `tests/test_demo1b_run.py` (`38` added, `3` removed): `assert real_record_before is None` and
+  `assert not _REAL_RECORD_PATH.exists()` each became
+  `assert _is_absent_or_the_authorized_record(...)`: the real record is absent, or its sha256 is
+  `5804471d90df0c979951f5487a355e69dbd885b4b38f9ba3f4d761d0ec803dec`. The existing before/after
+  equality is unchanged. New control test:
+  `test_the_real_record_check_accepts_only_absence_or_the_authorized_bytes`, which also reads the
+  blob at `a0117dfbeb998b9ab98c88c49b53ba5a0414d120` through the governed git reader and asserts it
+  hashes to the pin.
+
+**GREEN.** `tests/test_aa4_run_record_sink.py`: `20 passed in 15.34s` (19 before, plus the
+control). `tests/test_demo1b_run.py`: `133 passed in 231.76s (0:03:51)` (132 before, plus the
+control). Then, in one process: the line-length regression gate, the seven `tests/test_aa4_suite_*`
+governance files, `tests/test_aa4_run_orchestration_purity.py`,
+`tests/test_demo1b_consumption_record.py`, `tests/test_demo1b_go_no_go_gate_record.py` and
+`tests/test_demo1a_profile_boundaries.py`: `245 passed in 22.25s`. `ruff check` on the two files:
+`All checks passed!`. Both files have 0 CR bytes.
+
+**Disarm and restore.** Eight mutants, one at a time, each written into the test file, run once,
+and the file's original bytes restored (sha256 before and after equal: sink
+`58dc3458f673ef82af48427bfab3e04ecea2916890acde82026441a91b7d159a`, run
+`46c026caf2174671a7305cacc6f10f07449823e15e5dba45891c72fc19128170`). Every mutant failed a test:
+
+```
+S1 unauthorized entry not reported: exit 1; 1 failed, 19 passed in 0.72s
+    FAILED test_the_real_evidence_check_reports_everything_but_the_authorized_run
+S2 prefix match without the separator: exit 1; 1 failed, 19 passed in 0.58s
+    FAILED test_the_real_evidence_check_reports_everything_but_the_authorized_run
+S3 a file where an authorized directory belongs is accepted: exit 1; 1 failed, 19 passed in 1.30s
+    FAILED test_the_real_evidence_check_reports_everything_but_the_authorized_run
+S4 a non-directory root reads as absent: exit 1; 1 failed, 19 passed in 0.47s
+    FAILED test_the_real_evidence_check_reports_everything_but_the_authorized_run
+S5 the state ignores file bytes: exit 1; 1 failed, 19 passed in 0.36s
+    FAILED test_the_real_evidence_check_reports_everything_but_the_authorized_run
+R1 the record predicate accepts anything: exit 1; 1 failed, 2 passed, 130 deselected in 14.97s
+    FAILED test_the_real_record_check_accepts_only_absence_or_the_authorized_bytes
+R2 the pinned digest is another value: exit 1; 3 failed, 130 deselected in 0.62s
+    FAILED test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record
+    FAILED test_the_real_record_check_accepts_only_absence_or_the_authorized_bytes
+R3 the predicate rejects absence only by digest (absence arm removed): exit 1; 1 failed, 2 passed, 130 deselected in 12.87s
+    FAILED test_the_real_record_check_accepts_only_absence_or_the_authorized_bytes
+```
+
+**Limits, disclosed.**
+
+- No mutant plants a stray under the real `evidence/`: no agent writes there. The real-tree
+  assertions are proved to fire only through the controls, which apply the same helpers to a
+  `tmp_path` tree.
+- The before/after equality in the sink test cannot be disarmed without changing the real tree, so
+  it has no mutant of its own; S5 shows the state it compares is byte-sensitive.
+- **Carried, not fixed (the ruling):**
+  `tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest`,
+  `tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces`
+  and `tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify`
+  fail while `evidence/` exists. No certified file was edited.

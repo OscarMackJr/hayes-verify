@@ -57,3 +57,50 @@ extension; it carries the import alias, the assignment alias and the `getattr` c
 
 **Task verify run** (replay file + governance + consumption record + line length):
 `46 passed in 25.12s`. Governance dict length `20`; `grep -c "^\s*assert "` on the helper `0`.
+
+## 32-01 Task 2 -- driver identity
+
+Driver file under mutation: `tests/test_demo1b_live_package_replay.py`, sha256
+`96ddd2c1c1bcb076106f3c06bb62f8372db0850bf37fddfed193530d04a37af8` (pre-mutation backup, recorded
+before every RED below). First GREEN of the eight tests: `8 passed in 55.60s`.
+
+**RED (i)** -- the driver compares the package only: `json_bytes_equal` and `body_bytes_equal`
+forced `True` per artifact. `test_the_replay_reproduces_a_synthetic_run_byte_for_byte` fails on
+its planted leg (one changed trailing byte in a copy of `RESP-0001.json`).
+- Failing assertion: `assert [a["artifact_id"] for a in planted["artifacts"] if not
+  a["json_bytes_equal"]] == ["RESP-0001"]` -> `E       AssertionError: assert [] == ['RESP-0001']`
+- Summary: `1 failed in 19.08s`
+- Restore: sha256 `96ddd2c1c1bcb076106f3c06bb62f8372db0850bf37fddfed193530d04a37af8`, equal to
+  the backup.
+
+**RED (ii)** -- `inject_head` ignored (always patch): `if inject_head:` -> `if True:`.
+`test_the_head_injection_is_load_bearing_and_named_in_the_report` fails.
+- Failing assertion: `assert bare["package_differing_pointers"] == ["/run_manifest/hayes_commit"]`
+  -> `E       AssertionError: assert [] == ['/run_manifest/hayes_commit']`
+- Summary: `1 failed in 19.46s`
+- Restore: sha256 `96ddd2c1c1bcb076106f3c06bb62f8372db0850bf37fddfed193530d04a37af8`, equal to
+  the backup.
+
+**RED (iii)** -- the clock returns its first reading twice (`reading = readings[0]`). The mutation
+also changes the clock that makes the synthetic source run, so the source's two readings coincide;
+`test_the_clock_injection_is_load_bearing_and_named_in_the_report` fails at its first guard.
+- Failing assertion: `assert start != finish` -> `E       AssertionError: assert
+  '2026-09-28T00:00:00Z' != '2026-09-28T00:00:00Z'`
+- Summary: `1 failed in 7.30s`
+- Restore: sha256 `96ddd2c1c1bcb076106f3c06bb62f8372db0850bf37fddfed193530d04a37af8`, equal to
+  the backup.
+
+**RED (iv)** -- `identity_holds` ignores `replay_exit_code` (its first conjunct replaced by
+`True`). `test_a_tampered_retained_body_fails_the_replay` fails on the exit-code-only control (an
+otherwise identical report whose only change is `replay_exit_code` 14). The tampered-body report
+itself is refused by other fields as well, which is why the test carries this control: without it
+this disarm could not be seen.
+- Failing assertion: `assert identity_holds({**identical, "replay_exit_code": 14}) is False` ->
+  `E       AssertionError: assert True is False`
+- Summary: `1 failed in 16.39s`
+- Restore: sha256 `96ddd2c1c1bcb076106f3c06bb62f8372db0850bf37fddfed193530d04a37af8`, equal to
+  the backup.
+
+**GREEN** (restored tree):
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_package_replay.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`
+-> `50 passed in 79.58s (0:01:19)`. `ls "$TEMP" | grep -c "demo1b-replay-"` -> `0`.

@@ -17,10 +17,36 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import json
+import re
+import shutil
+import sys
+import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
+import demo1b_recorded_github as double
 import demo1b_sealed_package as sealed
+import pytest
+from test_demo1a_applicability_resolution import EMS_ROOT
+from test_demo1a_evidence_acquisition import _approved_profile
+
+from hayes_verify import demo1a_git_reader
+from hayes_verify import demo1b_evidence_acquisition as acquisition
+from hayes_verify import demo1b_live_target_resolution as live_target_resolution
+from hayes_verify import demo1b_retained_response_replay_provider as replay_provider
+from hayes_verify import demo1b_retained_response_writer as writer
+
+REPORT_RECORD_TYPE: Final[str] = "DEMO1B_CERTIFYING_REPLAY_REPORT"
+_HEX40_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+_INSTANT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z")
+SYNTHETIC_START: Final[str] = "2026-09-28T00:00:00Z"
+SYNTHETIC_FINISH: Final[str] = "2026-09-28T00:00:07Z"
+_CONTRACT_FIXTURE_PATH: Final[Path] = sealed.REPO_ROOT.joinpath(
+    "tests", "fixtures", "demo1b", "contracts", "live_target_contract.valid.json"
+)
+_ACQUISITION_PATHS: Final[tuple[str, ...]] = ("README.md", "docs/SECURITY.md")
 
 GOVERNED_DRIVER_FUNCTIONS: Final[frozenset[str]] = frozenset(
     {
@@ -279,6 +305,283 @@ _PLANTED_L3_SOURCES: Final[tuple[tuple[str, str], ...]] = (
 
 
 # ---------------------------------------------------------------------------------------------
+# The replay driver (D32-03, D32-04, D32-19). Governed by `leak_scope_problems`: it holds no
+# `assert`, no print, and every parse of a source file sits inside one wrapper that raises a
+# constant message `from None`.
+# ---------------------------------------------------------------------------------------------
+
+
+class ReplayIdentityError(AssertionError):
+    """A replay precondition or identity failure. Its message is always a constant."""
+
+
+def two_reading_clock(readings: tuple[str, ...]) -> Callable[[], str]:
+    """A zero-argument clock handing out `readings` in order. A reading beyond the last raises
+    `ReplayIdentityError`. `.consumed` counts the readings handed out."""
+    state = {"consumed": 0}
+
+    def clock() -> str:
+        if state["consumed"] >= len(readings):
+            raise ReplayIdentityError("clock asked for a reading beyond the injected readings")
+        reading = readings[state["consumed"]]
+        state["consumed"] += 1
+        clock.consumed = state["consumed"]  # type: ignore[attr-defined]
+        return reading
+
+    clock.consumed = 0  # type: ignore[attr-defined]
+    return clock
+
+
+def differing_pointers(left: object, right: object, pointer: str = "") -> list[str]:
+    """JSON pointers (key paths only, never values) of the leaves where `left` and `right`
+    differ. A list of unequal length, or a type change, is reported at its own pointer."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        found: list[str] = []
+        for key in sorted(set(left) | set(right)):
+            if key not in left or key not in right:
+                found.append(f"{pointer}/{key}")
+            else:
+                found.extend(differing_pointers(left[key], right[key], f"{pointer}/{key}"))
+        return found
+    if isinstance(left, list) and isinstance(right, list):
+        if len(left) != len(right):
+            return [pointer or "/"]
+        found = []
+        for index in range(len(left)):
+            found.extend(differing_pointers(left[index], right[index], f"{pointer}/{index}"))
+        return found
+    return [] if left == right and type(left) is type(right) else [pointer or "/"]
+
+
+def identity_holds(report: dict) -> bool:
+    """True only when the replay exited 0 and reproduced the package, every retained file and
+    the retained file-name set, consumed every artifact, left the source tree unchanged, wrote
+    outside the repository and left nothing behind."""
+    return (
+        report["replay_exit_code"] == 0
+        and report["package_bytes_equal"] is True
+        and len(report["artifacts"]) > 0
+        and all(
+            artifact["json_bytes_equal"] is True and artifact["body_bytes_equal"] is True
+            for artifact in report["artifacts"]
+        )
+        and report["retained_file_set_equal"] is True
+        and report["unconsumed_artifact_ids"] == []
+        and report["sealed_tree_unchanged"] is True
+        and report["output_root_was_outside_the_repository"] is True
+        and report["output_root_removed"] is True
+    )
+
+
+def _head_returning(commit: str) -> Callable[..., str]:
+    def resolve_head_commit(*, repository_root: Path) -> str:
+        return commit
+
+    return resolve_head_commit
+
+
+def _manifest_is_well_formed(hayes_commit: object, started: object, finished: object) -> bool:
+    return (
+        isinstance(hayes_commit, str)
+        and _HEX40_RE.fullmatch(hayes_commit) is not None
+        and isinstance(started, str)
+        and _INSTANT_RE.fullmatch(started) is not None
+        and isinstance(finished, str)
+        and _INSTANT_RE.fullmatch(finished) is not None
+    )
+
+
+def _tree_digest(root: Path) -> list[tuple[str, str]]:
+    """Sorted (relative path, sha256) of every file under `root`: digests only."""
+    return sorted(
+        (path.relative_to(root).as_posix(), sealed.sha256_hex(path.read_bytes()))
+        for path in root.rglob("*")
+        if path.is_file()
+    )
+
+
+def _digest_or_none(path: Path) -> str | None:
+    return sealed.sha256_hex(path.read_bytes()) if path.is_file() else None
+
+
+def _retained_file_names(root: Path) -> list[str]:
+    directory = root / writer.RETAINED_RESPONSES_DIRNAME
+    return sorted(path.name for path in directory.iterdir()) if directory.is_dir() else []
+
+
+def replay_run_directory(
+    source: Path,
+    *,
+    build_inputs: Callable[..., dict],
+    run: Callable[[dict], dict],
+    inject_head: bool = True,
+    clock_readings: tuple[str, ...] | None = None,
+) -> dict:
+    """Replay the run in `source` from its own retained responses and report digests only.
+
+    Injected inputs (D32-19): a two-reading clock (the source package's start, then finish, or
+    `clock_readings`) and, when `inject_head`, `demo1a_git_reader.resolve_head_commit` patched to
+    the source package's `hayes_commit`. Output goes to an OS temporary directory that is removed
+    before this returns; the source tree is digested before and after."""
+    source = Path(source)
+    try:
+        package_bytes = (source / writer.LIVE_PACKAGE_FILENAME).read_bytes()
+        sealed_package = json.loads(package_bytes)
+        manifest = sealed_package["run_manifest"]
+        hayes_commit = manifest["hayes_commit"]
+        started_at_utc = manifest["started_at_utc"]
+        finished_at_utc = manifest["finished_at_utc"]
+    except Exception:  # noqa: BLE001 -- L3 wrapper: constant message, from None
+        raise ReplayIdentityError("source package is unreadable or lacks a run manifest") from None
+    if not _manifest_is_well_formed(hayes_commit, started_at_utc, finished_at_utc):
+        raise ReplayIdentityError("source run manifest fields are malformed")
+    readings = clock_readings if clock_readings is not None else (started_at_utc, finished_at_utc)
+    if len(readings) != 2:
+        raise ReplayIdentityError("exactly two clock readings are required")
+
+    inventory = sealed.retained_inventory(source)
+    source_file_names = _retained_file_names(source)
+    tree_before = _tree_digest(source)
+
+    with tempfile.TemporaryDirectory(
+        prefix="demo1b-replay-", ignore_cleanup_errors=True
+    ) as temporary_name:
+        output_root = Path(temporary_name)
+        resolved_output = output_root.resolve()
+        if resolved_output == sealed.REPO_ROOT or sealed.REPO_ROOT in resolved_output.parents:
+            raise ReplayIdentityError("replay output directory is inside the repository")
+        run_root = output_root / "run"
+        clock = two_reading_clock(readings)
+        with pytest.MonkeyPatch.context() as patch:
+            if inject_head:
+                patch.setattr(
+                    demo1a_git_reader, "resolve_head_commit", _head_returning(hayes_commit)
+                )
+            replay = replay_provider.RetainedResponseReplay(root=source)
+            result = run(build_inputs(fetch=replay, clock=clock, run_root=run_root))
+        replayed_package_bytes = (
+            (run_root / writer.LIVE_PACKAGE_FILENAME).read_bytes()
+            if (run_root / writer.LIVE_PACKAGE_FILENAME).is_file()
+            else None
+        )
+        replayed_package = None
+        if replayed_package_bytes is not None:
+            try:
+                replayed_package = json.loads(replayed_package_bytes)
+            except Exception:  # noqa: BLE001 -- L3 wrapper: constant message, from None
+                raise ReplayIdentityError("replayed package is not parseable") from None
+        pointers = (
+            ["/package"]
+            if replayed_package is None
+            else differing_pointers(sealed_package, replayed_package)
+        )
+        retained_directory = run_root / writer.RETAINED_RESPONSES_DIRNAME
+        artifacts = []
+        for entry in inventory:
+            artifact_id = entry["artifact_id"]
+            replayed_json = _digest_or_none(retained_directory / f"{artifact_id}.json")
+            replayed_body = _digest_or_none(retained_directory / f"{artifact_id}.body")
+            artifacts.append(
+                {
+                    "artifact_id": artifact_id,
+                    "sealed_json_sha256": entry["json_sha256"],
+                    "replayed_json_sha256": replayed_json,
+                    "json_bytes_equal": replayed_json == entry["json_sha256"],
+                    "sealed_body_sha256": entry["body_sha256"],
+                    "replayed_body_sha256": replayed_body,
+                    "body_bytes_equal": replayed_body == entry["body_sha256"],
+                }
+            )
+        replayed_file_names = _retained_file_names(run_root)
+        unconsumed = list(replay.unconsumed_artifact_ids())
+        replayed_digest = (
+            None if replayed_package_bytes is None else sealed.sha256_hex(replayed_package_bytes)
+        )
+    tree_after = _tree_digest(source)
+
+    return {
+        "record_type": REPORT_RECORD_TYPE,
+        "netblock_installed": getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True,
+        "replay_exit_code": result["exit_code"],
+        "sealed_package_sha256": sealed.sha256_hex(package_bytes),
+        "replayed_package_sha256": replayed_digest,
+        "package_bytes_equal": replayed_digest == sealed.sha256_hex(package_bytes),
+        "package_differing_pointers": pointers,
+        "artifacts": artifacts,
+        "retained_file_count": len(source_file_names),
+        "retained_file_set_equal": replayed_file_names == source_file_names,
+        "consumed_artifact_count": len(inventory) - len(unconsumed),
+        "unconsumed_artifact_ids": unconsumed,
+        "clock_readings_consumed": clock.consumed,  # type: ignore[attr-defined]
+        "injected_inputs": {
+            "started_at_utc": readings[0],
+            "finished_at_utc": readings[1],
+            "hayes_commit": hayes_commit,
+            "head_injected": inject_head,
+        },
+        "sealed_tree_unchanged": tree_before == tree_after,
+        "output_root_was_outside_the_repository": True,
+        "output_root_removed": not output_root.exists(),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# The synthetic route: one source run made under a HEAD other than the measuring tree's
+# ---------------------------------------------------------------------------------------------
+
+
+def _synthetic_inputs(*, fetch: Callable, clock: Callable, run_root: Path) -> dict:
+    """`run_live_assessment`'s eight keyword parameters over the frozen contract fixture."""
+    return {
+        "target_contract": json.loads(_CONTRACT_FIXTURE_PATH.read_bytes().decode("utf-8")),
+        "profile": _approved_profile(),
+        "registry": {
+            ("github.com", "oscarmackjr-twg", "RiskMVP"): (
+                live_target_resolution.LiveTargetRegistration(
+                    "github.com", "oscarmackjr-twg", "RiskMVP", double.REPOSITORY_ID
+                )
+            )
+        },
+        "fetch": fetch,
+        "repository_acquisition_paths": _ACQUISITION_PATHS,
+        "run_root": run_root,
+        "clock": clock,
+        "ems_repository_root": EMS_ROOT,
+    }
+
+
+def _synthetic_run(inputs: dict) -> dict:
+    return acquisition.run_live_assessment(**inputs)
+
+
+@pytest.fixture(scope="module")
+def synthetic_source(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    """One synthetic source run, made once, under a patched HEAD (the real HEAD's first parent)
+    and a two-instant clock. The synthetic corpus is not private; only replay output is bound by
+    P32-H16."""
+    head = demo1a_git_reader.resolve_head_commit(repository_root=sealed.REPO_ROOT)
+    parent = demo1a_git_reader.read_commit(head, repository_root=sealed.REPO_ROOT)["parents"][0]
+    source = tmp_path_factory.mktemp("demo1b-synthetic-source") / "run"
+    clock = two_reading_clock((SYNTHETIC_START, SYNTHETIC_FINISH))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(demo1a_git_reader, "resolve_head_commit", _head_returning(parent))
+        result = _synthetic_run(
+            _synthetic_inputs(fetch=double.RecordedFetch(), clock=clock, run_root=source)
+        )
+    assert result["exit_code"] == acquisition.EXIT_OK
+    return {"source": source, "hayes_commit": parent}
+
+
+def _replay(source: Path, **options: object) -> dict:
+    return replay_run_directory(
+        source,
+        build_inputs=_synthetic_inputs,
+        run=_synthetic_run,
+        **options,  # type: ignore[arg-type]
+    )
+
+
+# ---------------------------------------------------------------------------------------------
 # 1. The absence predicate and the one sanctioned skip form (D32-01)
 # ---------------------------------------------------------------------------------------------
 
@@ -344,3 +647,101 @@ def test_the_leak_scope_parse_rule_fires_on_planted_sources() -> None:
     assert sealed.leak_scope_problems(_WRAPPED_PARSE_SOURCE, governed_functions=None) == []
     for label, planted in _PLANTED_L3_SOURCES:
         assert sealed.leak_scope_problems(planted, governed_functions=None) != [], label
+
+
+# ---------------------------------------------------------------------------------------------
+# 3. The driver's identity proof over a synthetic run (D32-03, D32-19)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_replay_reproduces_a_synthetic_run_byte_for_byte(
+    synthetic_source: dict, tmp_path: Path
+) -> None:
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    source = synthetic_source["source"]
+    report = _replay(source)
+    assert report["package_bytes_equal"] is True
+    assert report["package_differing_pointers"] == []
+    assert len(report["artifacts"]) == 10
+    assert all(a["json_bytes_equal"] and a["body_bytes_equal"] for a in report["artifacts"])
+    assert report["retained_file_set_equal"] is True
+    assert report["retained_file_count"] == 20
+    assert report["unconsumed_artifact_ids"] == []
+    assert report["consumed_artifact_count"] == 10
+    assert report["clock_readings_consumed"] == 2
+    assert report["replay_exit_code"] == 0
+    assert identity_holds(report) is True
+
+    # A changed byte in a copy of one retained .json is seen although the package is unchanged.
+    planted_root = tmp_path / "planted-json"
+    shutil.copytree(source, planted_root)
+    target = planted_root / writer.RETAINED_RESPONSES_DIRNAME / "RESP-0001.json"
+    original = target.read_bytes()
+    assert original.endswith(b"\n")
+    target.write_bytes(original[:-1] + b" ")
+    planted = _replay(planted_root)
+    assert planted["package_bytes_equal"] is True
+    assert [a["artifact_id"] for a in planted["artifacts"] if not a["json_bytes_equal"]] == [
+        "RESP-0001"
+    ]
+    assert identity_holds(planted) is False
+
+
+def test_the_head_injection_is_load_bearing_and_named_in_the_report(
+    synthetic_source: dict,
+) -> None:
+    source = synthetic_source["source"]
+    package = json.loads((source / writer.LIVE_PACKAGE_FILENAME).read_bytes().decode("utf-8"))
+    own_commit = package["run_manifest"]["hayes_commit"]
+    injected = _replay(source)
+    assert injected["injected_inputs"]["hayes_commit"] == own_commit
+    assert injected["injected_inputs"]["head_injected"] is True
+
+    bare = _replay(source, inject_head=False)
+    assert bare["package_differing_pointers"] == ["/run_manifest/hayes_commit"]
+    assert identity_holds(bare) is False
+    assert bare["injected_inputs"]["head_injected"] is False
+
+
+def test_the_clock_injection_is_load_bearing_and_named_in_the_report(
+    synthetic_source: dict,
+) -> None:
+    source = synthetic_source["source"]
+    package = json.loads((source / writer.LIVE_PACKAGE_FILENAME).read_bytes().decode("utf-8"))
+    manifest = package["run_manifest"]
+    start, finish = manifest["started_at_utc"], manifest["finished_at_utc"]
+    assert start != finish
+
+    clock = two_reading_clock((start, finish))
+    assert [clock(), clock()] == [start, finish]
+    assert clock.consumed == 2  # type: ignore[attr-defined]
+    with pytest.raises(ReplayIdentityError):
+        clock()
+
+    default = _replay(source)
+    assert identity_holds(default) is True
+    assert default["injected_inputs"]["started_at_utc"] == start
+    assert default["injected_inputs"]["finished_at_utc"] == finish
+
+    same_reading = _replay(source, clock_readings=(start, start))
+    assert same_reading["package_differing_pointers"] == ["/run_manifest/finished_at_utc"]
+    assert identity_holds(same_reading) is False
+    assert same_reading["injected_inputs"]["finished_at_utc"] == start
+
+
+def test_a_tampered_retained_body_fails_the_replay(synthetic_source: dict, tmp_path: Path) -> None:
+    source = synthetic_source["source"]
+    tampered_root = tmp_path / "tampered-body"
+    shutil.copytree(source, tampered_root)
+    body = tampered_root / writer.RETAINED_RESPONSES_DIRNAME / "RESP-0001.body"
+    original = body.read_bytes()
+    body.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+    report = _replay(tampered_root)
+    assert report["replay_exit_code"] != 0
+    assert identity_holds(report) is False
+
+    # The exit code alone is enough to refuse identity: an otherwise identical report whose only
+    # change is a non-zero exit code is not an identity.
+    identical = _replay(source)
+    assert identity_holds(identical) is True
+    assert identity_holds({**identical, "replay_exit_code": 14}) is False

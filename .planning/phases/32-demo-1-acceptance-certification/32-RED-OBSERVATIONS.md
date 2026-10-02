@@ -104,3 +104,55 @@ this disarm could not be seen.
 **GREEN** (restored tree):
 `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_package_replay.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`
 -> `50 passed in 79.58s (0:01:19)`. `ls "$TEMP" | grep -c "demo1b-replay-"` -> `0`.
+
+## 32-01 Task 3 -- driver hygiene
+
+Driver file under mutation: `tests/test_demo1b_live_package_replay.py`, sha256
+`71ad2205e53c9c3382640ea38da053262f600f1352032437f91e0e4db291ce07` (pre-mutation backup, recorded
+before every RED below). First GREEN of the twelve tests: `12 passed in 70.46s (0:01:10)`.
+
+**RED (i)** -- the driver calls `pytest.skip("absent")` instead of raising when the source has no
+readable `package.json`. `test_a_present_but_wrong_run_directory_fails_and_never_skips` fails (the
+skip outcome is observed by `_outcome_of`, not allowed to skip the test).
+- Failing assertion: `assert isinstance(raised, ReplayIdentityError), type(raised).__name__` ->
+  `E           AssertionError: Skipped`
+- Summary: `1 failed in 7.49s`
+- Restore: sha256 `71ad2205e53c9c3382640ea38da053262f600f1352032437f91e0e4db291ce07`, equal to
+  the backup.
+
+**RED (ii)** -- the output-root-removed check disarmed (`output_root_removed` reported `True`
+unconditionally) while the temporary directory is held open past the report (`mkdtemp` in place of
+the context manager). `test_the_replay_output_root_is_outside_the_repository_and_leaves_nothing_behind`
+fails.
+- Failing assertion: `assert leftovers == []` ->
+  `E       AssertionError: assert ['demo1b-replay-3svbe_gp'] == []`
+- Summary: `1 failed in 14.51s`
+- Restore: sha256 `71ad2205e53c9c3382640ea38da053262f600f1352032437f91e0e4db291ce07`, equal to
+  the backup. The one OS-temp directory this mutation deliberately left behind was removed by hand;
+  `ls "$TEMP" | grep -c "demo1b-replay-"` -> `0`.
+
+**RED (iii)** -- the string rule of `_leaf_is_admissible` disarmed (returns `True` for every leaf).
+`test_the_replay_report_is_digest_only` fails on its planted report.
+- Failing assertion: `assert problems != [], label` ->
+  `E           AssertionError: free-text value` / `E           assert [] != []`
+- Summary: `1 failed in 13.01s`
+- Restore: sha256 `71ad2205e53c9c3382640ea38da053262f600f1352032437f91e0e4db291ce07`, equal to
+  the backup.
+
+**RED (iv)** -- one `assert` planted inside `replay_run_directory`.
+`test_the_replay_driver_and_the_sealed_helper_are_leak_scope_clean` fails.
+- Failing assertion: `assert (sealed.leak_scope_problems(this_source,
+  governed_functions=GOVERNED_DRIVER_FUNCTIONS) == [])` -> `E       AssertionError: assert ['L1 line 541...overned code'] == []`
+  (the problem text is `L1 line 541: assert statement in governed code`)
+- Summary: `1 failed in 1.15s`
+- Restore: sha256 `71ad2205e53c9c3382640ea38da053262f600f1352032437f91e0e4db291ce07`, equal to
+  the backup.
+
+**GREEN** (restored tree, sha256 `71ad2205e53c9c3382640ea38da053262f600f1352032437f91e0e4db291ce07`):
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_package_replay.py`
+-> `12 passed in 69.41s (0:01:09)`; `ls "$TEMP" | grep -c "demo1b-replay-"` -> `0`;
+`grep -c "demo1b_run" tests/test_demo1b_live_package_replay.py` -> `0`.
+
+**P32-S1** (governance, consumption record, line length):
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`
+-> `42 passed in 24.59s`.

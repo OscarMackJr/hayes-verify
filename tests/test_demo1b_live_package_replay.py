@@ -17,6 +17,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import shutil
@@ -47,6 +48,50 @@ _CONTRACT_FIXTURE_PATH: Final[Path] = sealed.REPO_ROOT.joinpath(
     "tests", "fixtures", "demo1b", "contracts", "live_target_contract.valid.json"
 )
 _ACQUISITION_PATHS: Final[tuple[str, ...]] = ("README.md", "docs/SECURITY.md")
+_DIGEST_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}")
+_ARTIFACT_ID_RE: Final[re.Pattern[str]] = re.compile(r"RESP-[0-9]{4}")
+_POINTER_RE: Final[re.Pattern[str]] = re.compile(r"/run_manifest/[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)*")
+_POINTER_KEY: Final[str] = "package_differing_pointers"
+
+REPORT_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "record_type",
+        "netblock_installed",
+        "replay_exit_code",
+        "sealed_package_sha256",
+        "replayed_package_sha256",
+        "package_bytes_equal",
+        "package_differing_pointers",
+        "artifacts",
+        "retained_file_count",
+        "retained_file_set_equal",
+        "consumed_artifact_count",
+        "unconsumed_artifact_ids",
+        "clock_readings_consumed",
+        "injected_inputs",
+        "sealed_tree_unchanged",
+        "output_root_was_outside_the_repository",
+        "output_root_removed",
+    }
+)
+ARTIFACT_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "artifact_id",
+        "sealed_json_sha256",
+        "replayed_json_sha256",
+        "json_bytes_equal",
+        "sealed_body_sha256",
+        "replayed_body_sha256",
+        "body_bytes_equal",
+    }
+)
+INJECTED_KEYS: Final[frozenset[str]] = frozenset(
+    {"started_at_utc", "finished_at_utc", "hayes_commit", "head_injected"}
+)
+_NESTED_KEYS: Final[dict[str, frozenset[str]]] = {
+    "artifacts": ARTIFACT_KEYS,
+    "injected_inputs": INJECTED_KEYS,
+}
 
 GOVERNED_DRIVER_FUNCTIONS: Final[frozenset[str]] = frozenset(
     {
@@ -371,6 +416,59 @@ def identity_holds(report: dict) -> bool:
         and report["output_root_was_outside_the_repository"] is True
         and report["output_root_removed"] is True
     )
+
+
+def _leaf_is_admissible(value: object) -> bool:
+    """A report leaf: a boolean, a number, null, or a string that is a 64-hex digest, a 40-hex
+    commit, a `RESP-nnnn` id, a UTC-second instant or the record-type constant."""
+    if value is None or isinstance(value, bool | int):
+        return True
+    if not isinstance(value, str):
+        return False
+    return (
+        _DIGEST_RE.fullmatch(value) is not None
+        or _HEX40_RE.fullmatch(value) is not None
+        or _ARTIFACT_ID_RE.fullmatch(value) is not None
+        or _INSTANT_RE.fullmatch(value) is not None
+        or value == REPORT_RECORD_TYPE
+    )
+
+
+def report_content_problems(report: object) -> list[str]:
+    """Every way `report` is not digest-only: an undeclared or missing key, a nested object under
+    a key that declares none, a string that is not a digest, commit, id, instant or the record
+    type, a differing-pointer that is not under `/run_manifest/`. The problems name key paths
+    only, never a value."""
+    problems: list[str] = []
+
+    def walk(value: object, pointer: str, child_keys: frozenset[str] | None) -> None:
+        if isinstance(value, dict):
+            if child_keys is None:
+                problems.append(f"{pointer}: nested object under a key that declares none")
+                return
+            for key in sorted(set(value) - child_keys):
+                problems.append(f"{pointer}/{key}: undeclared key")
+            for key in sorted(child_keys - set(value)):
+                problems.append(f"{pointer}/{key}: missing key")
+            for key in sorted(set(value) & child_keys):
+                here = f"{pointer}/{key}"
+                if key == _POINTER_KEY:
+                    entries = value[key]
+                    if not isinstance(entries, list) or not all(
+                        isinstance(entry, str) and _POINTER_RE.fullmatch(entry) is not None
+                        for entry in entries
+                    ):
+                        problems.append(f"{here}: not a list of run manifest pointers")
+                else:
+                    walk(value[key], here, _NESTED_KEYS.get(key))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{pointer}/{index}", child_keys)
+        elif not _leaf_is_admissible(value):
+            problems.append(f"{pointer}: value is not a digest, id, instant or constant")
+
+    walk(report, "", REPORT_KEYS)
+    return problems
 
 
 def _head_returning(commit: str) -> Callable[..., str]:
@@ -745,3 +843,105 @@ def test_a_tampered_retained_body_fails_the_replay(synthetic_source: dict, tmp_p
     identical = _replay(source)
     assert identity_holds(identical) is True
     assert identity_holds({**identical, "replay_exit_code": 14}) is False
+
+
+# ---------------------------------------------------------------------------------------------
+# 4. The driver's refusals and hygiene (D32-01, D32-04, P32-H4)
+# ---------------------------------------------------------------------------------------------
+
+
+def _outcome_of(call: Callable[[], object]) -> BaseException | None:
+    """The exception `call` raises, including a skip outcome, or None. A skip must be seen as an
+    outcome here, never allowed to turn the calling test into a skipped one."""
+    try:
+        call()
+    except BaseException as outcome:  # noqa: BLE001 -- a skip outcome must be observed
+        return outcome
+    return None
+
+
+def test_a_present_but_wrong_run_directory_fails_and_never_skips(synthetic_source: dict) -> None:
+    with tempfile.TemporaryDirectory(prefix="demo1b-wrong-", ignore_cleanup_errors=True) as name:
+        wrong = Path(name)
+        assert sealed.package_is_absent(wrong) is False
+        raised = _outcome_of(
+            lambda: replay_run_directory(wrong, build_inputs=_synthetic_inputs, run=_synthetic_run)
+        )
+        assert isinstance(raised, ReplayIdentityError), type(raised).__name__
+
+        package_only = Path(name) / "package-only"
+        package_only.mkdir()
+        shutil.copyfile(
+            synthetic_source["source"] / writer.LIVE_PACKAGE_FILENAME,
+            package_only / writer.LIVE_PACKAGE_FILENAME,
+        )
+        assert sealed.package_is_absent(package_only) is False
+        raised = _outcome_of(
+            lambda: replay_run_directory(
+                package_only, build_inputs=_synthetic_inputs, run=_synthetic_run
+            )
+        )
+        assert isinstance(raised, sealed.SealedPackageMalformedError | ReplayIdentityError), (
+            type(raised).__name__
+        )
+
+
+def test_the_replay_output_root_is_outside_the_repository_and_leaves_nothing_behind(
+    synthetic_source: dict,
+) -> None:
+    report = _replay(synthetic_source["source"])
+    assert report["output_root_was_outside_the_repository"] is True
+    assert report["output_root_removed"] is True
+    assert report["sealed_tree_unchanged"] is True
+    leftovers = sorted(path.name for path in Path(tempfile.gettempdir()).glob("demo1b-replay-*"))
+    assert leftovers == []
+
+
+def test_the_replay_report_is_digest_only(synthetic_source: dict) -> None:
+    report = _replay(synthetic_source["source"])
+    assert report_content_problems(report) == []
+
+    first_artifact = report["artifacts"][0]
+    planted = {
+        "free-text value": {**report, "record_type": "a sentence of free text"},
+        "url value": {**report, "sealed_package_sha256": "https://example.invalid/some/path"},
+        "free text in an artifact": {
+            **report,
+            "artifacts": [{**first_artifact, "artifact_id": "free text"}],
+        },
+        "free text in the injected inputs": {
+            **report,
+            "injected_inputs": {**report["injected_inputs"], "hayes_commit": "free text"},
+        },
+        "nested object under an undeclared key": {**report, "extra": {"key": "value"}},
+        "nested object under a scalar key": {**report, "record_type": {"key": "value"}},
+        "pointer outside the run manifest": {
+            **report,
+            "package_differing_pointers": ["/control_results/0"],
+        },
+    }
+    for label, document in planted.items():
+        problems = report_content_problems(document)
+        assert problems != [], label
+        assert all("free text" not in problem for problem in problems), label
+        assert all("example.invalid" not in problem for problem in problems), label
+
+
+def test_the_replay_driver_and_the_sealed_helper_are_leak_scope_clean() -> None:
+    helper_source = (Path(__file__).parent / "demo1b_sealed_package.py").read_bytes()
+    assert (
+        sealed.leak_scope_problems(
+            helper_source.decode("utf-8"), governed_functions=None, is_sealed_helper=True
+        )
+        == []
+    )
+    this_source = Path(__file__).read_bytes().decode("utf-8")
+    assert (
+        sealed.leak_scope_problems(this_source, governed_functions=GOVERNED_DRIVER_FUNCTIONS) == []
+    )
+    defined = {
+        node.name
+        for node in ast.parse(this_source).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    assert GOVERNED_DRIVER_FUNCTIONS <= defined

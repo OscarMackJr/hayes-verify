@@ -412,6 +412,7 @@ _REAL_PATH_ATTRIBUTES: Final[frozenset[str]] = frozenset(
     }
 )
 # T-31-05 (31-SECURITY.md): the only uses a module-level capture of a real path may be put to.
+_RUN_COMMAND_ATTRIBUTE: Final[str] = "RUN_COMMAND"
 _CAPTURE_READERS: Final[frozenset[str]] = frozenset({"_state_of", "_tree_state"})
 _CAPTURE_READ_ATTRIBUTES: Final[frozenset[str]] = frozenset(
     {"exists", "is_symlink", "name", "relative_to"}
@@ -484,7 +485,9 @@ def _real_record_reach_problems(source: str) -> list[str]:
         argument of a named reader, or the object of a named read-only attribute;
     (g) any name imported from the run module itself;
     (h) the run module's `main` referenced other than as a call's callee, or `getattr` applied
-        to the run module.
+        to the run module;
+    (i) the run command constant used other than as a comparison operand or appended to a
+        string constant outside any call (T-31-06, 31-SECURITY.md re-audit).
     """
     try:
         tree = ast.parse(source)
@@ -524,6 +527,14 @@ def _real_record_reach_problems(source: str) -> list[str]:
             and isinstance(node.value, ast.Name)
             and node.value.id in roots
         )
+
+    def _has_call_ancestor(node: ast.AST) -> bool:
+        ancestor = parents.get(id(node))
+        while ancestor is not None:
+            if isinstance(ancestor, ast.Call):
+                return True
+            ancestor = parents.get(id(ancestor))
+        return False
 
     captures: set[str] = set()
     for node in ast.walk(tree):
@@ -590,6 +601,21 @@ def _real_record_reach_problems(source: str) -> list[str]:
             and _is_run_module(node.args[0])
         ):
             problems.append(f"(h) line {node.lineno}: getattr applied to the run module")
+        if isinstance(node, ast.Attribute) and node.attr == _RUN_COMMAND_ATTRIBUTE:
+            parent = parents.get(id(node))
+            is_statement_text = (
+                isinstance(parent, ast.BinOp)
+                and isinstance(parent.op, ast.Add)
+                and parent.right is node
+                and isinstance(parent.left, ast.Constant)
+                and isinstance(parent.left.value, str)
+                and not _has_call_ancestor(parent)
+            )
+            if not (isinstance(parent, ast.Compare) or is_statement_text):
+                problems.append(
+                    f"(i) line {node.lineno}: the run command used other than in a comparison "
+                    "or as quoted statement text"
+                )
 
     def _visit(node: ast.AST, parameters: frozenset[str] | None) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -688,6 +714,14 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         ("(h)", run_import + "other.signature(demo1b_run.main)\n"),
         ("(h)", run_import + "inspect.call(demo1b_run.main)\n"),
         ("(h)", run_import + "getattr(demo1b_run, 'ma' + 'in')()\n"),
+        # T-31-06 (31-SECURITY.md re-audit): a start through the module's own command constant.
+        ("(i)", run_import + "os.system(demo1b_run.RUN_COMMAND)\n"),
+        ("(i)", run_import + "subprocess.run(demo1b_run.RUN_COMMAND.split())\n"),
+        ("(i)", run_import + "subprocess.run(demo1b_run.RUN_COMMAND, shell=True)\n"),
+        ("(i)", run_import + "os.system('cd . && ' + demo1b_run.RUN_COMMAND)\n"),
+        ("(i)", run_import + "command = demo1b_run.RUN_COMMAND\n"),
+        ("(i)", run_import + "command = demo1b_run.RUN_COMMAND + ' '\n"),
+        ("(i)", run_import + "command = prefix + demo1b_run.RUN_COMMAND\n"),
     )
     for rule, source in planted:
         problems = _real_record_reach_problems(source)
@@ -698,6 +732,9 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         + run_import
         + "P = demo1b_run.CONSUMPTION_RECORD_PATH\n"
         + "D: Final[Path] = demo1b_run.RUN_DIRECTORY\n"
+        + "STATEMENTS = ('! ' + demo1b_run.RUN_COMMAND,)\n"
+        + "def test_y(record):\n"
+        + "    assert record['command'] == demo1b_run.RUN_COMMAND\n"
         + "def test_x(redirected_run_paths):\n"
         + "    assert demo1b_run.CONSUMPTION_RECORD_PATH != redirected_run_paths.record\n"
         + "    before = _state_of(P)\n"

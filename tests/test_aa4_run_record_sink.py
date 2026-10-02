@@ -81,6 +81,45 @@ def test_sink_writes_a_record_into_its_injected_root(tmp_path):
     assert result["record_sha256"] == aa4_run_record_sink.record_sha256(record)
 
 
+# DI-31-SUITE-01. The real `evidence/` was absent until the developer's one authorized DEMO-1B
+# run (CLAUDE.md § Scope amendment) wrote its package into this one run directory. Nothing else
+# may exist under `evidence/`: not the AA4 root, not a second run directory, not a loose file.
+_AUTHORIZED_RUN_DIRECTORY = "demo1a_runs/demo1b-riskmvp-42aa362c7698"
+_AUTHORIZED_EVIDENCE_DIRECTORIES = ("demo1a_runs", _AUTHORIZED_RUN_DIRECTORY)
+_EVIDENCE_ROOT_NOT_A_DIRECTORY = "."
+
+
+def _evidence_tree_state(evidence_root: Path) -> tuple[tuple[str, bytes | None], ...]:
+    """Every entry under `evidence_root`, sorted, as its POSIX-relative path and a file's bytes
+    (`None` for a directory). Empty when the root is absent; the single entry `"."` when the
+    root exists but is not a real directory."""
+    if evidence_root.is_symlink() or (evidence_root.exists() and not evidence_root.is_dir()):
+        return ((_EVIDENCE_ROOT_NOT_A_DIRECTORY, None),)
+    if not evidence_root.exists():
+        return ()
+    return tuple(
+        (
+            path.relative_to(evidence_root).as_posix(),
+            path.read_bytes() if path.is_file() else None,
+        )
+        for path in sorted(evidence_root.rglob("*"))
+    )
+
+
+def _unauthorized_evidence_entries(evidence_root: Path) -> list[str]:
+    """Every entry under `evidence_root` that is neither the authorized run directory, its one
+    parent, nor a path beneath it. A file standing where either directory belongs is reported."""
+    offenders: list[str] = []
+    for relative, content in _evidence_tree_state(evidence_root):
+        if relative in _AUTHORIZED_EVIDENCE_DIRECTORIES:
+            if content is not None:
+                offenders.append(relative)
+            continue
+        if not relative.startswith(_AUTHORIZED_RUN_DIRECTORY + "/"):
+            offenders.append(relative)
+    return offenders
+
+
 @pytest.mark.parametrize(
     ("run_id", "expected_refusal"),
     [
@@ -104,6 +143,7 @@ def test_sink_refuses_paths_outside_its_root(tmp_path, run_id, expected_refusal)
     green. Pinned per-payload here; the second guard's own reach is proved by
     `test_sink_path_outside_root_refusal_is_reachable_and_load_bearing` below.
     """
+    evidence_before = _evidence_tree_state(Path("evidence"))
     sink = aa4_run_record_sink.RunRecordSink(tmp_path)
     result = sink({"run_id": run_id})
 
@@ -122,9 +162,56 @@ def test_sink_refuses_paths_outside_its_root(tmp_path, run_id, expected_refusal)
     created = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file())
     assert created == ["AA4-RUN-LEGIT-20260829T000000.json"]
 
-    # The refusal did not escape into the real tree either.
+    # The refusal did not escape into the real tree either. This line read
+    # `assert Path("evidence").exists() is False` until the one authorized run (DI-31-SUITE-01):
+    # `evidence/` now holds that run's directory, nothing else, and is byte-unchanged by this test.
     assert Path("pyproject.toml").is_file() is True
-    assert Path("evidence").exists() is False
+    assert _unauthorized_evidence_entries(Path("evidence")) == []
+    assert _evidence_tree_state(Path("evidence")) == evidence_before
+
+
+def test_the_real_evidence_check_reports_everything_but_the_authorized_run(tmp_path):
+    """DI-31-SUITE-01's control: the predicate the test above applies to the real `evidence/`
+    accepts an absent root and the one authorized run directory, and reports everything else.
+    Built under `tmp_path`; nothing is written to the real tree."""
+    root = tmp_path / "evidence"
+    assert _evidence_tree_state(root) == ()
+    assert _unauthorized_evidence_entries(root) == []
+
+    run_directory = root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698"
+    (run_directory / "retained_responses").mkdir(parents=True)
+    (run_directory / "package.json").write_text("{}", encoding="utf-8")
+    (run_directory / "retained_responses" / "RESP-0001.body").write_text("{}", encoding="utf-8")
+    assert _unauthorized_evidence_entries(root) == []
+
+    # A changed byte in an authorized file is a changed state, though not an unauthorized entry.
+    state_before = _evidence_tree_state(root)
+    (run_directory / "package.json").write_text("{ }", encoding="utf-8")
+    assert _evidence_tree_state(root) != state_before
+    assert _unauthorized_evidence_entries(root) == []
+
+    # The AA4 root, a sibling run directory sharing the name's prefix, and a loose file.
+    (root / "aa4_runs").mkdir()
+    (root / "aa4_runs" / "AA4-RUN-ESCAPE.json").write_text("{}", encoding="utf-8")
+    (root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698-second").mkdir()
+    (root / "escape.json").write_text("{}", encoding="utf-8")
+    assert _unauthorized_evidence_entries(root) == [
+        "aa4_runs",
+        "aa4_runs/AA4-RUN-ESCAPE.json",
+        "demo1a_runs/demo1b-riskmvp-42aa362c7698-second",
+        "escape.json",
+    ]
+
+    # A file standing where the root, or the run directory, belongs.
+    file_root = tmp_path / "evidence_as_a_file"
+    file_root.write_text("{}", encoding="utf-8")
+    assert _unauthorized_evidence_entries(file_root) == ["."]
+    other_root = tmp_path / "other_evidence"
+    (other_root / "demo1a_runs").mkdir(parents=True)
+    (other_root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698").write_text("{}", encoding="utf-8")
+    assert _unauthorized_evidence_entries(other_root) == [
+        "demo1a_runs/demo1b-riskmvp-42aa362c7698"
+    ]
 
 
 def test_sink_path_outside_root_refusal_is_reachable_and_load_bearing(tmp_path, monkeypatch):

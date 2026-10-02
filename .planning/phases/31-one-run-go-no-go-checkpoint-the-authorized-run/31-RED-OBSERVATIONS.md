@@ -1546,3 +1546,31 @@ through AskUserQuestion and not relayed through any subagent.
 `tests/test_demo1b_run.py` as committed at `dc86b7c134`: the real record must be present and hash
 to the pin, and absence is rejected. It rules nothing about P31R5-WR-06 (the CRLF checkout state,
 carried) or any other finding.
+
+## DI-31-SEC-01 -- developer ruling on the T-31-05 / T-31-06 residual
+
+Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-01 (local date);
+not relayed through any subagent. Recorded verbatim.
+
+**Background.** The security audit (`31-SECURITY.md`, written after this ledger entry) left T-31-05
+open: the real-record sweep saw a real path only as a call argument. The sweep was widened at
+`8c80d7da95` (rules e-h) and `7fb7863ce4` (rule i). The re-audit reported every ordinary form
+caught and listed a residual of dynamic or contrived routes.
+
+**Question as asked:** The security audit closes threat rows T-31-05 and T-31-06 for every ordinary form, after the sweep was widened (8c80d7da95, 7fb7863ce4). What remains are dynamic or contrived routes a source sweep cannot settle: aliasing the run module (m = demo1b_run; m.main()), vars()/__dict__/sys.modules/importlib, exec/eval, string-built runpy, a path rebuilt from fragments or a glob over .planning, a helper redefined under an allow-listed name, and a test file placed in a subdirectory of tests/. Backstops today: any start refuses while the record exists, and the record's bytes are pinned by sha256 and tracked in git. How should Phase 31 treat this residual?
+
+**Options offered, in order, with the description shown beside each:**
+
+1. `Accept as documented limit` -- Record the listed routes as an accepted, documented limit of T-31-05 and T-31-06 (the Phase 30 T-30-03 pattern). No further test change. The security report closes 61 of 61 with this acceptance named in it.
+2. `Fix further` -- Keep hardening the sweep against the listed routes (module aliasing, recursive tests/ surface, fragment-built paths) before closing. Each round needs its own controls and re-audit, and some routes (exec/eval) cannot be closed by any static sweep.
+3. `Leave open, stop` -- Record the residual as not ruled. The security report stays open on these two rows and Phase 31 is not closed now.
+
+### Developer Ruling
+
+**Option selected (verbatim):** "Fix further"
+
+**Free-text notes (verbatim):** none
+
+**What this covers, and what it does not.** It directs further hardening of the sweep against the
+listed routes. It accepts nothing: whatever remains after the hardening is not accepted by this
+ruling and returns to the developer.

@@ -1780,3 +1780,37 @@ hashes to `7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`.
 
 Not re-run after `ed253cf6c5`: the verifier (`31-VERIFICATION.md`) and the security auditor
 (`31-SECURITY.md`). The change is seven lines in one test's tail.
+
+## DI-31-SEC-03 -- developer ruling on the `import tests` form
+
+Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-02, while the fourth
+full suite was running; not relayed through any subagent. Recorded verbatim. It was held unrecorded
+until the fifth suite ended, because no tree write was made while a suite ran.
+
+**Background.** Re-audit 4 of `31-SECURITY.md` found one form outside the lists DI-31-SEC-02
+accepted, recorded above under "Not covered by any ruling" as neither fixed nor accepted.
+
+**Question as asked:** Re-audit 4 found one sweep-evading form outside DI-31-SEC-02's ruled lists: `import tests` followed by `tests.test_demo1b_run._REAL_RECORD_PATH.unlink()`. The auditor judges it deliberate (not accidental-plausible) and non-functional at HEAD (raises AttributeError); a cheap rule exists. It is neither fixed nor accepted. How do you rule?
+
+**Options offered, in order, with the description shown beside each:**
+
+1. `Accept as residual (Recommended)` -- Record it as a developer-accepted residual of T-31-05/06 alongside N2-N7 and B1-B9: a deliberate-author form, consistent with 'Close on accidental forms'. No code change; the suite now running stays the phase-close result.
+2. `Fix with the cheap rule` -- Add the sweep rule (report an attribute access naming a run-binding test module) plus a planted control test, after the current suite ends. Changes a governance test, so it needs a review round and another full suite (1.5 h or more) before Phase 31 closes.
+3. `Defer to Phase 32` -- Leave it recorded as unruled, close Phase 31 with it disclosed as open, and carry it into Phase 32's context for a ruling there.
+
+### Developer Ruling
+
+**Option selected (verbatim):** "Accept as residual (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**What this covers, and what it does not.** It accepts, for T-31-05 and T-31-06, the one form the
+question names: `import tests` followed by an attribute access through
+`tests.test_demo1b_run`, as `31-SECURITY.md` § Re-audit 4 states it. It accepts no other form and
+no other threat row. The option was labelled "(Recommended)" by the orchestrator, and that label
+is part of what the developer saw; "deliberate" and "non-functional at HEAD" are the auditor's
+judgements, relayed in the question, not re-measured by the orchestrator. The option's clause "the
+suite now running stays the phase-close result" did not hold: that suite (the fourth) was stopped,
+and the phase-close result is the fifth, above. The ruling's subject is the form, not the suite.
+`31-SECURITY.md` is not edited: its statement that the form is not covered by DI-31-SEC-02 remains
+true, and this ruling is the acceptance.

@@ -1335,3 +1335,55 @@ asked through AskUserQuestion and not relayed through any subagent.
 above: the packet's wording about workflow files, as it bears on the GO_NO_GO ruling. It does not
 edit or re-rule `31-CHECKPOINT-GO-NO-GO-GATE.md`, which stands as committed at `7e0c5e413e`. It is
 not an acceptance of the run's result (Phase 32), and it rules nothing about any other finding.
+
+## Phase 31 close -- the first full suite after the run
+
+Run by the orchestrator at commit `1c60e6c2e3a112cc644a63217fa147e269a8675e`, 2026-10-01T22:29:39Z
+to 2026-10-02T00:07:20Z, one background process, no commit and no tree write during it:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`, `EXIT=1`. Final line
+verbatim:
+
+```
+18 failed, 4853 passed, 1 skipped in 5858.91s (1:37:38)
+```
+
+Six of the eighteen are the known six (DI-26-01, DI-26-02, DI-28-SUITE-01's four), unchanged from
+the K step at `2dd38c6edd`. The other twelve are new, and each fails on an assertion that an
+artifact of the developer's authorized run is absent:
+
+```
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[AA4-RUN-../escape-RUN_ID_MALFORMED]
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[AA4-RUN-../../pyproject-RUN_ID_MALFORMED]
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[AA4-RUN-a/b-RUN_ID_MALFORMED]
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[AA4-RUN-a\\b-RUN_ID_MALFORMED]
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[C:\\Users\\escape\\AA4-RUN-x-RUN_ID_MALFORMED]
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[-RUN_ID_MALFORMED]
+FAILED tests/test_aa4_run_record_sink.py::test_sink_refuses_paths_outside_its_root[42-RUN_ID_MALFORMED]
+FAILED tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest
+FAILED tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces
+FAILED tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify
+FAILED tests/test_demo1b_run.py::test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record[before-any-request]
+FAILED tests/test_demo1b_run.py::test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record[at-first-request]
+```
+
+The failing assertions, read from the suite output:
+
+- `tests/test_aa4_run_record_sink.py:127`, seven parametrized cases:
+  `assert Path("evidence").exists() is False`.
+- `tests/test_demo1a_certification_gate_record.py:1549`: `assert not (REPO_ROOT / path).exists(), path`
+  with `path` `evidence/demo1a_runs`, one of the certifying replay's `removed_paths`.
+- `tests/test_demo1a_certification_replay.py:315` and `:448`:
+  `assert (REPO_ROOT / "evidence").exists() is False`.
+- `tests/test_demo1b_run.py:1661`, both started points: `assert real_record_before is None`, where
+  the value is the bytes of the real `.planning/v4.1-DEMO1B-CONSUMPTION.json`.
+
+Each was written when no `evidence/` directory and no real consumption record existed (Phase 27
+hazard H11: "`evidence/` must be absent at every plan's start and end"). The Scope amendment puts
+the one package under `evidence/demo1a_runs/`, and D31-01 commits the record, so both now exist by
+design. No Phase 31 plan or research file names any of these four test files' failing tests, so
+none predicted the twelve.
+
+Not fixed here. Every fix changes an existing assertion, and
+`tests/test_demo1a_certification_replay.py` is a digested path of
+`docs/demo1a/DEMO_1A_CERTIFICATION.json`, so editing it bears on the DEMO-1A certification. The
+question goes to the developer.

@@ -645,16 +645,297 @@ def _real_record_reach_problems(source: str) -> list[str]:
     return problems
 
 
+# -------------------------------------------------------------------------------------------
+# DI-31-SEC-01 ("Fix further"): the indirect routes to the same objects
+# -------------------------------------------------------------------------------------------
+
+_RUN_PATHS_FIXTURE_HOME: Final[str] = "tests/test_demo1b_run.py"
+_DYNAMIC_CALL_NAMES: Final[frozenset[str]] = frozenset(
+    {"exec", "eval", "compile", "__import__", "globals", "locals"}
+)
+_DYNAMIC_CALL_PREFIXES: Final[tuple[str, ...]] = (
+    "runpy.",
+    "importlib.",
+    "subprocess.",
+    "os.system",
+    "os.popen",
+    "os.exec",
+    "os.spawn",
+    "os.startfile",
+)
+_DYNAMIC_IMPORT_ROOTS: Final[frozenset[str]] = frozenset({"runpy", "importlib", "subprocess"})
+_RUN_MODULE_BANNED_ATTRIBUTES: Final[frozenset[str]] = frozenset({"REPOSITORY_ROOT"})
+# Each needle is built from fragments, and names the only files measured to carry it.
+_RECORD_FILE_FRAGMENT: Final[str] = "CONSUMPTION" + ".json"
+_MARKER_FILE_FRAGMENT: Final[str] = "AUDIT" + ".md"
+_RUN_DIRECTORY_FRAGMENT: Final[str] = "demo1b-" + "riskmvp-"
+_FRAGMENT_HOMES: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
+    (
+        _RECORD_FILE_FRAGMENT,
+        ("tests/test_demo1b_consumption_record.py", "tests/test_demo1b_go_no_go_gate_record.py"),
+    ),
+    (
+        _MARKER_FILE_FRAGMENT,
+        ("tests/test_demo1b_consumption_record.py", "tests/test_demo1b_go_no_go_gate_record.py"),
+    ),
+    (
+        _RUN_DIRECTORY_FRAGMENT,
+        (
+            "tests/test_aa4_run_record_sink.py",
+            "tests/test_demo1b_consumption_record.py",
+            "tests/test_demo1b_go_no_go_gate_record.py",
+        ),
+    ),
+)
+_PATH_NAME_FRAGMENTS: Final[tuple[str, ...]] = (_RECORD_FILE_FRAGMENT, _MARKER_FILE_FRAGMENT)
+
+
+def _canonical_reader_dumps() -> dict[str, str]:
+    """`ast.dump` of this file's own `_state_of` and `_tree_state`: the only bodies a function
+    of either name may have in any swept file."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    return {
+        node.name: ast.dump(node)
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name in _CAPTURE_READERS
+    }
+
+
+def _indirect_reach_problems(source: str, *, relative_name: str) -> list[str]:
+    """Pure, fail closed. The routes `_real_record_reach_problems` cannot see, one problem per
+    breach of:
+    (j) the run module's name used bare, other than as the first argument of
+        `monkeypatch.setattr(<module>, "<name>", ...)` -- so aliasing it, passing it on,
+        `vars()` of it and `attrgetter` over it are each a breach; or a dunder attribute or
+        `REPOSITORY_ROOT` read from it;
+    (k) an attribute access `.demo1b_run` on anything, or a dotted import of the run module;
+    (l) a dynamic construct (`exec`, `eval`, `compile`, `__import__`, `globals`, `locals`,
+        `runpy`, `importlib`, `subprocess`, `os.system` and its kin, `sys.modules`) in a source
+        that binds the run module or carries its name in a string constant;
+    (m) the run's `main` called anywhere but directly inside a module-level `test_*` function
+        taking the run-paths fixture; or that fixture's name defined outside its home file;
+    (n) the name `inspect` bound by anything but `import inspect`;
+    (o) a function named as a capture reader whose body is not the canonical one;
+    (p) a capture's `relative_to` used other than as `<capture>.relative_to(<name>).as_posix()`;
+    (q) a real-path name fragment inside a call, or in a file other than its measured homes;
+    (d) unparseable source.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ["(d) unparseable"]
+    problems: list[str] = []
+    docstrings = _docstring_constant_ids(tree)
+    direct, roots = _run_module_bindings(tree)
+    parents = {
+        id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+    }
+    module_level = {id(statement) for statement in tree.body}
+
+    def _ancestors(node: ast.AST) -> Iterator[ast.AST]:
+        ancestor = parents.get(id(node))
+        while ancestor is not None:
+            yield ancestor
+            ancestor = parents.get(id(ancestor))
+
+    string_constants = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+    ]
+    knows_the_run_module = bool(direct or roots) or any(
+        _RUN_MODULE in node.value for node in string_constants
+    )
+    captures = {
+        statement.targets[0].id
+        if isinstance(statement, ast.Assign)
+        else statement.target.id  # type: ignore[union-attr]
+        for statement in tree.body
+        if isinstance(statement, (ast.Assign, ast.AnnAssign))
+        and isinstance(statement.value, ast.Attribute)
+        and statement.value.attr in _REAL_PATH_ATTRIBUTES
+        and (
+            (isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name))
+            or (
+                isinstance(statement, ast.Assign)
+                and len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+            )
+        )
+    }
+    canonical_readers = _canonical_reader_dumps()
+
+    for node in ast.walk(tree):
+        parent = parents.get(id(node))
+        # (j)
+        if isinstance(node, ast.Name) and node.id in direct:
+            is_attribute_base = isinstance(parent, ast.Attribute) and parent.value is node
+            is_redirection = (
+                isinstance(parent, ast.Call)
+                and isinstance(parent.func, ast.Attribute)
+                and parent.func.attr == "setattr"
+                and isinstance(parent.func.value, ast.Name)
+                and parent.func.value.id == "monkeypatch"
+                and len(parent.args) >= 2
+                and parent.args[0] is node
+                and isinstance(parent.args[1], ast.Constant)
+                and isinstance(parent.args[1].value, str)
+            )
+            if not (is_attribute_base or is_redirection):
+                problems.append(f"(j) line {node.lineno}: the run module's name used bare")
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in direct
+            and (node.attr.startswith("__") or node.attr in _RUN_MODULE_BANNED_ATTRIBUTES)
+        ):
+            problems.append(f"(j) line {node.lineno}: {node.attr} read from the run module")
+        # (k)
+        if isinstance(node, ast.Attribute) and node.attr == _RUN_MODULE:
+            problems.append(f"(k) line {node.lineno}: an attribute access reaches the run module")
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "hayes_verify." + _RUN_MODULE:
+                    problems.append(f"(k) line {node.lineno}: a dotted import of the run module")
+        # (l)
+        if knows_the_run_module:
+            if isinstance(node, ast.Call):
+                callee = ast.unparse(node.func)
+                if callee in _DYNAMIC_CALL_NAMES or callee.startswith(_DYNAMIC_CALL_PREFIXES):
+                    problems.append(f"(l) line {node.lineno}: {callee} beside the run module")
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr == "modules"
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "sys"
+            ):
+                problems.append(f"(l) line {node.lineno}: sys.modules beside the run module")
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = (
+                    [alias.name for alias in node.names]
+                    if isinstance(node, ast.Import)
+                    else [node.module or ""]
+                )
+                for name in names:
+                    if name.split(".")[0] in _DYNAMIC_IMPORT_ROOTS:
+                        problems.append(f"(l) line {node.lineno}: {name} beside the run module")
+        # (m)
+        if isinstance(node, ast.Call) and _is_run_main_call(node, direct, roots):
+            function = next(
+                (
+                    ancestor
+                    for ancestor in _ancestors(node)
+                    if isinstance(ancestor, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+                ),
+                None,
+            )
+            in_a_collected_test = (
+                isinstance(function, ast.FunctionDef)
+                and id(function) in module_level
+                and function.name.startswith("test_")
+                and _RUN_PATHS_FIXTURE in {argument.arg for argument in function.args.args}
+            )
+            if not in_a_collected_test:
+                problems.append(
+                    f"(m) line {node.lineno}: the run's main is not called directly in a "
+                    f"module-level test taking {_RUN_PATHS_FIXTURE}"
+                )
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == _RUN_PATHS_FIXTURE
+            and relative_name != _RUN_PATHS_FIXTURE_HOME
+        ):
+            problems.append(f"(m) line {node.lineno}: the run-paths fixture defined outside home")
+        # (n)
+        if isinstance(node, ast.Name) and node.id == "inspect" and isinstance(node.ctx, ast.Store):
+            problems.append(f"(n) line {node.lineno}: the name inspect is rebound")
+        if isinstance(node, ast.arg) and node.arg == "inspect":
+            problems.append(f"(n) line {node.lineno}: the name inspect is a parameter")
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                plain = isinstance(node, ast.Import) and not alias.asname
+                genuine = plain and alias.name == "inspect"
+                if bound == "inspect" and not genuine:
+                    problems.append(f"(n) line {node.lineno}: the name inspect is not the module")
+        # (o)
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name in _CAPTURE_READERS
+            and ast.dump(node) != canonical_readers.get(node.name)
+        ):
+            problems.append(f"(o) line {node.lineno}: {node.name} is not the canonical reader")
+        # (p)
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == "relative_to"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in captures
+        ):
+            call = parent
+            outer = parents.get(id(call)) if call is not None else None
+            is_text_read = (
+                isinstance(call, ast.Call)
+                and call.func is node
+                and len(call.args) == 1
+                and isinstance(call.args[0], ast.Name)
+                and not call.keywords
+                and isinstance(outer, ast.Attribute)
+                and outer.attr == "as_posix"
+                and outer.value is call
+            )
+            if not is_text_read:
+                problems.append(f"(p) line {node.lineno}: a capture's relative_to not read as text")
+    # (q)
+    for node in string_constants:
+        for fragment in _PATH_NAME_FRAGMENTS:
+            if fragment in node.value and any(
+                isinstance(ancestor, ast.Call) for ancestor in _ancestors(node)
+            ):
+                problems.append(f"(q) line {node.lineno}: {fragment!r} inside a call")
+        for fragment, homes in _FRAGMENT_HOMES:
+            if fragment in node.value and relative_name not in homes:
+                problems.append(f"(q) line {node.lineno}: {fragment!r} outside its measured homes")
+    return problems
+
+
+def _reach_offenders(sources: dict[str, str]) -> dict[str, list[str]]:
+    """Both rule sets over every source, keyed by its path relative to `tests/`."""
+    offenders: dict[str, list[str]] = {}
+    for name, source in sources.items():
+        problems = _real_record_reach_problems(source) + _indirect_reach_problems(
+            source, relative_name="tests/" + name
+        )
+        if problems:
+            offenders[name] = problems
+    return offenders
+
+
+def _is_swept_source(path: Path) -> bool:
+    return path.is_file() and path.name.endswith(".py") and "__pycache__" not in path.parts
+
+
 def _test_sources_by_glob() -> set[str]:
-    return {path.name for path in (REPO_ROOT / "tests").glob("*.py") if path.is_file()}
+    """Every `.py` under `tests/`, at any depth (DI-31-SEC-01: the surface is recursive)."""
+    tests = REPO_ROOT / "tests"
+    return {
+        path.relative_to(tests).as_posix() for path in tests.rglob("*.py") if _is_swept_source(path)
+    }
 
 
 def _test_sources_by_listing() -> set[str]:
-    return {
-        entry.name
-        for entry in (REPO_ROOT / "tests").iterdir()
-        if entry.is_file() and entry.name.endswith(".py")
-    }
+    tests = REPO_ROOT / "tests"
+    found: set[str] = set()
+    pending = [tests]
+    while pending:
+        for entry in pending.pop().iterdir():
+            if entry.is_dir():
+                pending.append(entry)
+            elif _is_swept_source(entry):
+                found.add(entry.relative_to(tests).as_posix())
+    return found
 
 
 def test_no_test_writes_the_real_consumption_record() -> None:
@@ -663,12 +944,11 @@ def test_no_test_writes_the_real_consumption_record() -> None:
     assert by_glob == by_listing
     assert by_glob, "vacuous derivation"
     assert Path(__file__).name in by_glob
-    offenders: dict[str, list[str]] = {}
-    for name in sorted(by_glob):
-        source = (REPO_ROOT / "tests" / name).read_text(encoding="utf-8")
-        problems = _real_record_reach_problems(source)
-        if problems:
-            offenders[name] = problems
+    assert any("/" in name for name in by_glob), "the surface is not recursive"
+    sources = {
+        name: (REPO_ROOT / "tests" / name).read_text(encoding="utf-8") for name in sorted(by_glob)
+    }
+    offenders = _reach_offenders(sources)
     assert offenders == {}, offenders
 
 
@@ -745,6 +1025,138 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         + "    assert _state_of(P) == before and _tree_state(D) is None\n"
     )
     assert _real_record_reach_problems(clean) == []
+
+
+def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
+    """DI-31-SEC-01: one planted source per indirect route, each reported under its rule, and
+    the shapes the tree legitimately uses reported under none."""
+    module_needle = "hayes_verify." + "demo1b_run"
+    run_import = "from hayes_verify import demo1b_run\n"
+    capture = run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\n"
+    in_test = "def test_x(redirected_run_paths):\n"
+    elsewhere = "tests/test_elsewhere.py"
+    home = _RUN_PATHS_FIXTURE_HOME
+    planted: tuple[tuple[str, str, str], ...] = (
+        # (j) the module's name, bare.
+        ("(j)", elsewhere, run_import + "m = demo1b_run\nm.main()\n"),
+        ("(j)", elsewhere, run_import + "def go(module):\n    module.main()\ngo(demo1b_run)\n"),
+        ("(j)", elsewhere, run_import + "vars(demo1b_run)['main']()\n"),
+        ("(j)", elsewhere, run_import + "operator.attrgetter('main')(demo1b_run)()\n"),
+        ("(j)", elsewhere, run_import + "setattr(demo1b_run, 'STARTED_POINT', None)\n"),
+        ("(j)", elsewhere, run_import + "other.setattr(demo1b_run, 'STARTED_POINT', None)\n"),
+        ("(j)", elsewhere, run_import + "monkeypatch.setattr(demo1b_run, name, None)\n"),
+        ("(j)", elsewhere, run_import + "monkeypatch.setattr(target, demo1b_run)\n"),
+        ("(j)", elsewhere, run_import + "monkeypatch.setattr(target, 'module', demo1b_run)\n"),
+        ("(j)", elsewhere, run_import + "demo1b_run.__dict__['CONSUMPTION_RECORD_PATH']\n"),
+        ("(j)", elsewhere, run_import + "runpy.run_module(demo1b_run.__name__)\n"),
+        ("(j)", elsewhere, run_import + "(demo1b_run.REPOSITORY_ROOT / 'x').unlink()\n"),
+        # (k) the module reached through its package.
+        ("(k)", elsewhere, "import hayes_verify\n" + module_needle + ".main()\n"),
+        ("(k)", elsewhere, f"import {module_needle}\n"),
+        ("(k)", elsewhere, "from hayes_verify import demo1b_contracts as c\nc.demo1b_run\n"),
+        # (l) a dynamic construct beside the module or its name.
+        ("(l)", elsewhere, "sys.modules['hayes_verify.' + 'demo1b_run'].main()\n"),
+        ("(l)", elsewhere, "importlib.import_module('hayes_verify.' + 'demo1b_run').main()\n"),
+        ("(l)", elsewhere, "runpy.run_module('hayes_verify.' + 'demo1b_run')\n"),
+        ("(l)", elsewhere, "exec('import hayes_verify.' + 'demo1b_run')\n"),
+        ("(l)", elsewhere, "eval('demo1b_run' + '.main()')\n"),
+        ("(l)", elsewhere, "__import__('hayes_verify.' + 'demo1b_run')\n"),
+        ("(l)", elsewhere, "globals()['demo1b_run'].main()\n"),
+        ("(l)", elsewhere, run_import + "os.system('true')\n"),
+        ("(l)", elsewhere, run_import + "import subprocess\n"),
+        ("(l)", elsewhere, run_import + "from importlib import import_module\n"),
+        ("(l)", elsewhere, run_import + "import runpy as r\n"),
+        # (m) where the run may be started, and where its fixture may be defined.
+        ("(m)", home, run_import + "def helper(redirected_run_paths):\n    demo1b_run.main()\n"),
+        (
+            "(m)",
+            home,
+            run_import + in_test + "    def inner(redirected_run_paths):\n"
+            "        demo1b_run.main()\n",
+        ),
+        ("(m)", home, run_import + in_test + "    start = lambda: demo1b_run.main()\n"),
+        (
+            "(m)",
+            home,
+            run_import + "class T:\n    def test_x(self, redirected_run_paths):\n"
+            "        demo1b_run.main()\n",
+        ),
+        ("(m)", elsewhere, "def redirected_run_paths():\n    return None\n"),
+        # (n) the name the signature exemption rests on.
+        ("(n)", elsewhere, "inspect = other\n"),
+        ("(n)", elsewhere, "import other as inspect\n"),
+        ("(n)", elsewhere, "from other import thing as inspect\n"),
+        ("(n)", elsewhere, "def test_x(inspect):\n    pass\n"),
+        # (o) a reader that is not the canonical one.
+        ("(o)", elsewhere, "def _state_of(path):\n    path.unlink()\n"),
+        ("(o)", elsewhere, "def _tree_state(root):\n    shutil.rmtree(root)\n"),
+        # (p) a capture's relative_to, rebuilt into a path.
+        ("(p)", elsewhere, capture + "(ROOT / P.relative_to(ROOT)).unlink()\n"),
+        ("(p)", elsewhere, capture + "x = P.relative_to(ROOT)\n"),
+        ("(p)", elsewhere, capture + "P.relative_to(ROOT.parent).as_posix()\n"),
+        # (q) a real path's name, in fragments.
+        (
+            "(q)",
+            _FRAGMENT_HOMES[0][1][0],
+            "Path('.planning', 'v4.1-DEMO1B-' + '" + _RECORD_FILE_FRAGMENT + "').unlink()\n",
+        ),
+        (
+            "(q)",
+            _FRAGMENT_HOMES[1][1][0],
+            "(ROOT / '.planning' / ('v4.1-M-' + '" + _MARKER_FILE_FRAGMENT + "')).touch()\n",
+        ),
+        ("(q)", elsewhere, "NAME = 'v4.1-DEMO1B-' + '" + _RECORD_FILE_FRAGMENT + "'\n"),
+        ("(q)", elsewhere, "NAME = 'v4.1-MILESTONE-' + '" + _MARKER_FILE_FRAGMENT + "'\n"),
+        ("(q)", elsewhere, "RUN = 'evidence/demo1a_runs/" + _RUN_DIRECTORY_FRAGMENT + "x'\n"),
+        ("(d)", elsewhere, "def (\n"),
+    )
+    for rule, name, source in planted:
+        problems = _indirect_reach_problems(source, relative_name=name)
+        assert any(problem.startswith(rule) for problem in problems), (rule, source, problems)
+
+    record_home = _FRAGMENT_HOMES[0][1][0]
+    clean = (
+        '"""A docstring may name demo1b_run."""\n'
+        + "import inspect\n"
+        + capture
+        + "NAMES = ('.planning/v4.1-DEMO1B-' + '" + _RECORD_FILE_FRAGMENT + "',)\n"
+        + "RUN = 'demo1a_runs/" + _RUN_DIRECTORY_FRAGMENT + "x'\n"
+        + in_test
+        + "    monkeypatch.setattr(demo1b_run, 'STARTED_POINT', None)\n"
+        + "    assert P == ROOT / '.planning' / ('v4.1-DEMO1B-' + '"
+        + _RECORD_FILE_FRAGMENT
+        + "')\n"
+        + "    assert P.relative_to(ROOT).as_posix() and vars(other)\n"
+        + "    assert inspect.signature(demo1b_run.main).parameters == {}\n"
+        + "    demo1b_run.main()\n"
+    )
+    assert _indirect_reach_problems(clean, relative_name=record_home) == []
+    assert _real_record_reach_problems(clean) == []
+    # The canonical readers are this file's own, and are themselves clean.
+    assert set(_canonical_reader_dumps()) == set(_CAPTURE_READERS)
+    readers = "".join(
+        ast.unparse(node) + "\n"
+        for node in ast.parse(Path(__file__).read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef) and node.name in _CAPTURE_READERS
+    )
+    assert _indirect_reach_problems(readers, relative_name=elsewhere) == []
+    # The tree sweep applies both rule sets to every source, under its own relative name.
+    offenders = _reach_offenders(
+        {
+            "test_direct.py": run_import + "demo1b_run.CONSUMPTION_RECORD_PATH.unlink()\n",
+            "nested/test_indirect.py": run_import + "m = demo1b_run\n",
+            "test_named.py": "def redirected_run_paths():\n    return None\n",
+            "test_clean.py": "x = 1\n",
+        }
+    )
+    assert sorted(offenders) == ["nested/test_indirect.py", "test_direct.py", "test_named.py"]
+    assert offenders["test_direct.py"][0].startswith("(b)") or any(
+        problem.startswith("(e)") for problem in offenders["test_direct.py"]
+    )
+    assert all(problem.startswith("(j)") for problem in offenders["nested/test_indirect.py"])
+    assert all(problem.startswith("(m)") for problem in offenders["test_named.py"])
+    fixture_home = _RUN_PATHS_FIXTURE_HOME.removeprefix("tests/")
+    assert _reach_offenders({fixture_home: "def redirected_run_paths():\n    pass\n"}) == {}
 
 
 # -------------------------------------------------------------------------------------------

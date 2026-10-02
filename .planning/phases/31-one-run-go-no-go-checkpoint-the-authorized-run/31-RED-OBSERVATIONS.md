@@ -1574,3 +1574,37 @@ caught and listed a residual of dynamic or contrived routes.
 **What this covers, and what it does not.** It directs further hardening of the sweep against the
 listed routes. It accepts nothing: whatever remains after the hardening is not accepted by this
 ruling and returns to the developer.
+
+## DI-31-SEC-02 -- developer ruling on how T-31-05 and T-31-06 close
+
+Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-02; not relayed
+through any subagent. Recorded verbatim.
+
+**Background.** Under DI-31-SEC-01 ("Fix further") the sweep was hardened in two further commits
+(`31c7105844`, rules j-q; `82baa65e4c`, rules r-x). Re-audit 3 of `31-SECURITY.md` found everything
+earlier listed closed, seven new forms inside the round-3 rules (N1-N7), nine irreducible classes
+(B1-B9), and judged the rounds converged for accidental forms and not converging for "any form a
+cheap rule could close".
+
+**Question as asked:** Re-audit 3 of T-31-05/T-31-06 (HEAD 82baa65e4c): everything previously listed is closed, 167 of my mutants and 747 of the auditor's 784 are killed, and the sweep reads clean. But the auditor found 7 new deliberate-author forms inside the round-3 rules (one mildly plausible: importing a test module as tests.test_demo1b_run) and judges that the rounds have converged for accidental forms but will NOT converge for 'any form a cheap rule could close' - each rule set's exemptions become the next round's surface. Nine irreducible classes (B1-B9: names built at run time, globs over .planning or evidence, code outside tests/, object-graph access, value flow from a permitted use) pass every rule. How should Phase 31 close these two rows?
+
+**Options offered, in order, with the description shown beside each:**
+
+1. `Close on accidental forms (Recommended)` -- I fix the one mildly plausible form (N1) and the four control gaps the auditor's mutants exposed, with one more mutation run. The rows then close for accidental forms, and you accept the deliberate-author residual: N2-N7 and B1-B9, named in the security report. Backstops stay: any start refuses, the record is sha-pinned and tracked, the evidence tree is digest-pinned.
+2. `Another sweep round` -- I write rules for all seven new forms (N1-N7) plus the control gaps and send it for re-audit 4. The auditor expects that round to expose comparable new forms again. The rows stay open until a round finds none, or you rule otherwise.
+3. `Build a run-time guard` -- Keep both rows open and add a control that does not depend on source shape: a session-level check that the record, markers and run directory are byte-identical before and after the whole test session. Needs a gap plan with its own threat rows, review and a full suite; it would also cover the untracked package.
+4. `Leave open, stop` -- Record re-audit 3 as it stands (2 rows open, status draft) and do not close Phase 31 now.
+
+### Developer Ruling
+
+**Option selected (verbatim):** "Close on accidental forms (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**What this covers, and what it does not.** It accepts, for T-31-05 and T-31-06, the residual the
+option names: the forms N2-N7 and the classes B1-B9 as `31-SECURITY.md` re-audit 3 states them,
+once N1 and the four control gaps are fixed. It accepts nothing else: no other threat row, and no
+form found later that is not in those lists. The option was labelled "(Recommended)" by the
+orchestrator, and that label is part of what the developer saw. The figures in the question
+("167 of my mutants", "747 of the auditor's 784") are the orchestrator's and the auditor's own
+reports.

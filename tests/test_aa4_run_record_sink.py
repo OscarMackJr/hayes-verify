@@ -7,6 +7,8 @@ Every test that constructs a `RunRecordSink` passes an injected `tmp_path`-deriv
 """
 
 import ast
+import hashlib
+import os
 from pathlib import Path
 
 import pytest
@@ -84,40 +86,97 @@ def test_sink_writes_a_record_into_its_injected_root(tmp_path):
 # DI-31-SUITE-01. The real `evidence/` was absent until the developer's one authorized DEMO-1B
 # run (CLAUDE.md § Scope amendment) wrote its package into this one run directory. Nothing else
 # may exist under `evidence/`: not the AA4 root, not a second run directory, not a loose file.
+#
+# P31R5-WR-01..05, IN-01, IN-04 (31-REVIEW-5.md): the root is anchored to this file's repository,
+# not the working directory; an existing root is never the same state as an absent one; a present
+# root must hold the authorized package, by the digest the run printed; a symlink or junction is
+# reported and never followed; and the state carries digests, so a failure prints no evidence bytes.
+_REAL_EVIDENCE_ROOT = Path(__file__).resolve().parents[1] / "evidence"
 _AUTHORIZED_RUN_DIRECTORY = "demo1a_runs/demo1b-riskmvp-42aa362c7698"
-_AUTHORIZED_EVIDENCE_DIRECTORIES = ("demo1a_runs", _AUTHORIZED_RUN_DIRECTORY)
-_EVIDENCE_ROOT_NOT_A_DIRECTORY = "."
+_AUTHORIZED_EVIDENCE_DIRECTORIES = (".", "demo1a_runs", _AUTHORIZED_RUN_DIRECTORY)
+_AUTHORIZED_PACKAGE = _AUTHORIZED_RUN_DIRECTORY + "/package.json"
+# The `package_sha256:` line the developer's run printed (31-06-SUMMARY.md § Task 2).
+_AUTHORIZED_PACKAGE_SHA256 = "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e"
+# `_state_digest` of the real tree, measured after the run (31-RED-OBSERVATIONS.md, P31R5 fix).
+_AUTHORIZED_EVIDENCE_STATE_SHA256 = (
+    "bf72b537aab0b8733ffd8c24765dd49ef3c725a35ed2925048e13af5edde25a7"
+)
+_KIND_DIRECTORY = "directory"
+_KIND_LINK = "link"
+_KIND_OTHER = "other"
 
 
-def _evidence_tree_state(evidence_root: Path) -> tuple[tuple[str, bytes | None], ...]:
-    """Every entry under `evidence_root`, sorted, as its POSIX-relative path and a file's bytes
-    (`None` for a directory). Empty when the root is absent; the single entry `"."` when the
-    root exists but is not a real directory."""
-    if evidence_root.is_symlink() or (evidence_root.exists() and not evidence_root.is_dir()):
-        return ((_EVIDENCE_ROOT_NOT_A_DIRECTORY, None),)
-    if not evidence_root.exists():
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
+def _entry_kind(path: Path) -> str:
+    """`link` for a symlink or junction (never followed), `directory`, a regular file's sha256,
+    or `other`."""
+    if _is_link(path):
+        return _KIND_LINK
+    if path.is_dir():
+        return _KIND_DIRECTORY
+    if path.is_file():
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    return _KIND_OTHER
+
+
+def _evidence_tree_state(evidence_root: Path) -> tuple[tuple[str, str], ...]:
+    """`()` only when `evidence_root` is absent. Otherwise the root as `"."` and every entry
+    beneath it, sorted, each as its POSIX-relative path and its `_entry_kind`. A link is recorded
+    and not descended into; a directory that cannot be listed raises."""
+    if not _is_link(evidence_root) and not evidence_root.exists():
         return ()
-    return tuple(
-        (
-            path.relative_to(evidence_root).as_posix(),
-            path.read_bytes() if path.is_file() else None,
-        )
-        for path in sorted(evidence_root.rglob("*"))
-    )
+    entries: list[tuple[str, str]] = [(".", _entry_kind(evidence_root))]
+    pending = [evidence_root] if entries[0][1] == _KIND_DIRECTORY else []
+    while pending:
+        directory = pending.pop()
+        for child in directory.iterdir():
+            kind = _entry_kind(child)
+            entries.append((child.relative_to(evidence_root).as_posix(), kind))
+            if kind == _KIND_DIRECTORY:
+                pending.append(child)
+    return tuple(sorted(entries))
 
 
-def _unauthorized_evidence_entries(evidence_root: Path) -> list[str]:
-    """Every entry under `evidence_root` that is neither the authorized run directory, its one
-    parent, nor a path beneath it. A file standing where either directory belongs is reported."""
-    offenders: list[str] = []
-    for relative, content in _evidence_tree_state(evidence_root):
+def _state_digest(state: tuple[tuple[str, str], ...]) -> str:
+    lines = "".join(f"{relative}\t{kind}\n" for relative, kind in state)
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()
+
+
+def _unauthorized_evidence_entries(evidence_root: Path, *, package_sha256: str) -> list[str]:
+    """Empty for an absent root. For a present one: every entry that is not the root, the
+    authorized run directory, its one parent, or a regular file or directory beneath the run
+    directory; every link, wherever it is; anything but a directory standing where one of the
+    three directories belongs; and the authorized package itself when it is missing or does not
+    hash to `package_sha256`."""
+    state = _evidence_tree_state(evidence_root)
+    if not state:
+        return []
+    offenders: set[str] = set()
+    for relative, kind in state:
         if relative in _AUTHORIZED_EVIDENCE_DIRECTORIES:
-            if content is not None:
-                offenders.append(relative)
-            continue
-        if not relative.startswith(_AUTHORIZED_RUN_DIRECTORY + "/"):
-            offenders.append(relative)
-    return offenders
+            if kind != _KIND_DIRECTORY:
+                offenders.add(relative)
+        elif not relative.startswith(_AUTHORIZED_RUN_DIRECTORY + "/") or kind in (
+            _KIND_LINK,
+            _KIND_OTHER,
+        ):
+            offenders.add(relative)
+    if dict(state).get(_AUTHORIZED_PACKAGE) != package_sha256:
+        offenders.add(_AUTHORIZED_PACKAGE)
+    return sorted(offenders)
+
+
+def _make_directory_link(target: Path, link: Path) -> None:
+    """A directory junction on Windows (no privilege needed), a symlink elsewhere."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link, target_is_directory=True)
 
 
 @pytest.mark.parametrize(
@@ -143,7 +202,7 @@ def test_sink_refuses_paths_outside_its_root(tmp_path, run_id, expected_refusal)
     green. Pinned per-payload here; the second guard's own reach is proved by
     `test_sink_path_outside_root_refusal_is_reachable_and_load_bearing` below.
     """
-    evidence_before = _evidence_tree_state(Path("evidence"))
+    evidence_before = _evidence_tree_state(_REAL_EVIDENCE_ROOT)
     sink = aa4_run_record_sink.RunRecordSink(tmp_path)
     result = sink({"run_id": run_id})
 
@@ -164,10 +223,30 @@ def test_sink_refuses_paths_outside_its_root(tmp_path, run_id, expected_refusal)
 
     # The refusal did not escape into the real tree either. This line read
     # `assert Path("evidence").exists() is False` until the one authorized run (DI-31-SUITE-01):
-    # `evidence/` now holds that run's directory, nothing else, and is byte-unchanged by this test.
+    # `evidence/` is absent, or holds that run's directory and nothing else, with the package the
+    # run printed and the state measured after it; and it is unchanged by this test.
     assert Path("pyproject.toml").is_file() is True
-    assert _unauthorized_evidence_entries(Path("evidence")) == []
-    assert _evidence_tree_state(Path("evidence")) == evidence_before
+    evidence_after = _evidence_tree_state(_REAL_EVIDENCE_ROOT)
+    assert (
+        _unauthorized_evidence_entries(
+            _REAL_EVIDENCE_ROOT, package_sha256=_AUTHORIZED_PACKAGE_SHA256
+        )
+        == []
+    )
+    assert evidence_after == evidence_before
+    assert evidence_after == () or _state_digest(evidence_after) == (
+        _AUTHORIZED_EVIDENCE_STATE_SHA256
+    )
+
+
+def _control_tree(root: Path) -> tuple[Path, str]:
+    """The authorized shape built under `root`, with a stand-in package; returns the run
+    directory and that package's digest."""
+    run_directory = root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698"
+    (run_directory / "retained_responses").mkdir(parents=True)
+    (run_directory / "package.json").write_bytes(b"{}")
+    (run_directory / "retained_responses" / "RESP-0001.body").write_bytes(b"{}")
+    return run_directory, hashlib.sha256(b"{}").hexdigest()
 
 
 def test_the_real_evidence_check_reports_everything_but_the_authorized_run(tmp_path):
@@ -176,42 +255,133 @@ def test_the_real_evidence_check_reports_everything_but_the_authorized_run(tmp_p
     Built under `tmp_path`; nothing is written to the real tree."""
     root = tmp_path / "evidence"
     assert _evidence_tree_state(root) == ()
-    assert _unauthorized_evidence_entries(root) == []
+    assert _unauthorized_evidence_entries(root, package_sha256="unused") == []
 
-    run_directory = root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698"
-    (run_directory / "retained_responses").mkdir(parents=True)
-    (run_directory / "package.json").write_text("{}", encoding="utf-8")
-    (run_directory / "retained_responses" / "RESP-0001.body").write_text("{}", encoding="utf-8")
-    assert _unauthorized_evidence_entries(root) == []
+    run_directory, package_sha256 = _control_tree(root)
+    assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == []
+    assert [relative for relative, _kind in _evidence_tree_state(root)] == [
+        ".",
+        "demo1a_runs",
+        "demo1a_runs/demo1b-riskmvp-42aa362c7698",
+        "demo1a_runs/demo1b-riskmvp-42aa362c7698/package.json",
+        "demo1a_runs/demo1b-riskmvp-42aa362c7698/retained_responses",
+        "demo1a_runs/demo1b-riskmvp-42aa362c7698/retained_responses/RESP-0001.body",
+    ]
 
-    # A changed byte in an authorized file is a changed state, though not an unauthorized entry.
+    # A changed byte of the same length, in a retained response, is a changed state and digest.
     state_before = _evidence_tree_state(root)
-    (run_directory / "package.json").write_text("{ }", encoding="utf-8")
+    (run_directory / "retained_responses" / "RESP-0001.body").write_bytes(b"[]")
     assert _evidence_tree_state(root) != state_before
-    assert _unauthorized_evidence_entries(root) == []
+    assert _state_digest(_evidence_tree_state(root)) != _state_digest(state_before)
+    assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == []
+
+    # A package that does not hash to the expected digest is reported by name.
+    package = "demo1a_runs/demo1b-riskmvp-42aa362c7698/package.json"
+    (run_directory / "package.json").write_bytes(b"[]")
+    assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == [package]
+    (run_directory / "package.json").write_bytes(b"{}")
 
     # The AA4 root, a sibling run directory sharing the name's prefix, and a loose file.
     (root / "aa4_runs").mkdir()
-    (root / "aa4_runs" / "AA4-RUN-ESCAPE.json").write_text("{}", encoding="utf-8")
+    (root / "aa4_runs" / "AA4-RUN-ESCAPE.json").write_bytes(b"{}")
     (root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698-second").mkdir()
-    (root / "escape.json").write_text("{}", encoding="utf-8")
-    assert _unauthorized_evidence_entries(root) == [
+    (root / "escape.json").write_bytes(b"{}")
+    assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == [
         "aa4_runs",
         "aa4_runs/AA4-RUN-ESCAPE.json",
         "demo1a_runs/demo1b-riskmvp-42aa362c7698-second",
         "escape.json",
     ]
 
-    # A file standing where the root, or the run directory, belongs.
-    file_root = tmp_path / "evidence_as_a_file"
-    file_root.write_text("{}", encoding="utf-8")
-    assert _unauthorized_evidence_entries(file_root) == ["."]
-    other_root = tmp_path / "other_evidence"
-    (other_root / "demo1a_runs").mkdir(parents=True)
-    (other_root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698").write_text("{}", encoding="utf-8")
-    assert _unauthorized_evidence_entries(other_root) == [
-        "demo1a_runs/demo1b-riskmvp-42aa362c7698"
+
+def test_the_real_evidence_check_reports_an_incomplete_or_misshapen_root(tmp_path):
+    """P31R5-WR-01, WR-02: an existing root is never the absent state, and a root without the
+    authorized package is reported, as is a file where the root or a directory belongs."""
+    empty_root = tmp_path / "empty"
+    empty_root.mkdir()
+    assert _evidence_tree_state(empty_root) == ((".", "directory"),)
+    assert _evidence_tree_state(empty_root) != _evidence_tree_state(tmp_path / "absent")
+    assert _unauthorized_evidence_entries(empty_root, package_sha256="x") == [_AUTHORIZED_PACKAGE]
+
+    skeleton_root = tmp_path / "skeleton"
+    (skeleton_root / "demo1a_runs").mkdir(parents=True)
+    assert _unauthorized_evidence_entries(skeleton_root, package_sha256="x") == [
+        _AUTHORIZED_PACKAGE
     ]
+
+    file_root = tmp_path / "evidence_as_a_file"
+    file_root.write_bytes(b"{}")
+    assert _unauthorized_evidence_entries(file_root, package_sha256="x") == [
+        ".",
+        _AUTHORIZED_PACKAGE,
+    ]
+
+    file_parent_root = tmp_path / "file_parent"
+    file_parent_root.mkdir()
+    (file_parent_root / "demo1a_runs").write_bytes(b"{}")
+    assert _unauthorized_evidence_entries(file_parent_root, package_sha256="x") == [
+        "demo1a_runs",
+        _AUTHORIZED_PACKAGE,
+    ]
+
+    file_run_root = tmp_path / "file_run"
+    (file_run_root / "demo1a_runs").mkdir(parents=True)
+    (file_run_root / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698").write_bytes(b"{}")
+    assert _unauthorized_evidence_entries(file_run_root, package_sha256="x") == [
+        _AUTHORIZED_RUN_DIRECTORY,
+        _AUTHORIZED_PACKAGE,
+    ]
+
+
+def test_the_real_evidence_check_reports_a_link_and_never_follows_it(tmp_path):
+    """P31R5-WR-03: a junction or symlink at the root, at either directory, or beneath the run
+    directory is reported, and nothing behind it is read as part of the tree."""
+    elsewhere = tmp_path / "elsewhere"
+    _run_directory, package_sha256 = _control_tree(elsewhere)
+
+    # At the root: the link hides a complete, authorized-looking tree.
+    linked_root = tmp_path / "linked_root"
+    _make_directory_link(elsewhere, linked_root)
+    assert _evidence_tree_state(linked_root) == ((".", "link"),)
+    assert _unauthorized_evidence_entries(linked_root, package_sha256=package_sha256) == [
+        ".",
+        _AUTHORIZED_PACKAGE,
+    ]
+
+    # At `demo1a_runs`.
+    linked_parent = tmp_path / "linked_parent"
+    linked_parent.mkdir()
+    _make_directory_link(elsewhere / "demo1a_runs", linked_parent / "demo1a_runs")
+    assert _evidence_tree_state(linked_parent) == ((".", "directory"), ("demo1a_runs", "link"))
+    assert _unauthorized_evidence_entries(linked_parent, package_sha256=package_sha256) == [
+        "demo1a_runs",
+        _AUTHORIZED_PACKAGE,
+    ]
+
+    # At the run directory.
+    linked_run = tmp_path / "linked_run"
+    (linked_run / "demo1a_runs").mkdir(parents=True)
+    _make_directory_link(
+        elsewhere / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698",
+        linked_run / "demo1a_runs" / "demo1b-riskmvp-42aa362c7698",
+    )
+    assert _unauthorized_evidence_entries(linked_run, package_sha256=package_sha256) == [
+        _AUTHORIZED_RUN_DIRECTORY,
+        _AUTHORIZED_PACKAGE,
+    ]
+
+    # Beneath the run directory: the tree is otherwise authorized, and the link is the offender.
+    linked_inside = tmp_path / "linked_inside"
+    inside_run, inside_sha256 = _control_tree(linked_inside)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "hidden.json").write_bytes(b"{}")
+    _make_directory_link(outside, inside_run / "more")
+    assert _unauthorized_evidence_entries(linked_inside, package_sha256=inside_sha256) == [
+        _AUTHORIZED_RUN_DIRECTORY + "/more"
+    ]
+    state_before = _evidence_tree_state(linked_inside)
+    assert not any("hidden.json" in relative for relative, _kind in state_before)
 
 
 def test_sink_path_outside_root_refusal_is_reachable_and_load_bearing(tmp_path, monkeypatch):

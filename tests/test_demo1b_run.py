@@ -85,16 +85,18 @@ def _state_of(path: Path) -> bytes | None:
 
 
 # DI-31-SUITE-01. The real record was absent until the developer's one authorized run wrote it;
-# it was committed alone at this commit. It is published exclusively and never overwritten, so
-# from then on the real record is either absent (a checkout without it) or exactly these bytes.
+# it was committed alone at this commit. It is published exclusively and never overwritten, and
+# it is tracked, so from then on the real record is exactly these bytes. Absence is not accepted
+# (P31R5-WR-07): a deleted record is the one state in which the consumed authorization would
+# read as unconsumed.
 _AUTHORIZED_RECORD_COMMIT: Final[str] = "a0117dfbeb998b9ab98c88c49b53ba5a0414d120"
 _AUTHORIZED_RECORD_SHA256: Final[str] = (
     "5804471d90df0c979951f5487a355e69dbd885b4b38f9ba3f4d761d0ec803dec"
 )
 
 
-def _is_absent_or_the_authorized_record(state: bytes | None) -> bool:
-    return state is None or hashlib.sha256(state).hexdigest() == _AUTHORIZED_RECORD_SHA256
+def _is_the_authorized_record(state: bytes | None) -> bool:
+    return state is not None and hashlib.sha256(state).hexdigest() == _AUTHORIZED_RECORD_SHA256
 
 
 def _tree_state(root: Path) -> tuple | None:
@@ -1672,7 +1674,7 @@ def test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record(
     paths = redirected_run_paths
     real_record_before = _state_of(_REAL_RECORD_PATH)
     # Read `assert real_record_before is None` until the one authorized run (DI-31-SUITE-01).
-    assert _is_absent_or_the_authorized_record(real_record_before)
+    assert _is_the_authorized_record(real_record_before)
     assert not _REAL_RECORD_PATH.is_symlink()
     assert demo1b_run.CONSUMPTION_RECORD_PATH == paths.record_path
     assert paths.record_path != _REAL_RECORD_PATH
@@ -1701,19 +1703,20 @@ def test_main_runs_the_full_pipeline_and_consumes_only_the_redirected_record(
     # Not consumed: the real record. The second line read `assert not _REAL_RECORD_PATH.exists()`
     # until the one authorized run (DI-31-SUITE-01).
     assert _state_of(_REAL_RECORD_PATH) == real_record_before
-    assert _is_absent_or_the_authorized_record(_state_of(_REAL_RECORD_PATH))
+    assert _is_the_authorized_record(_state_of(_REAL_RECORD_PATH))
     assert not _REAL_RECORD_PATH.is_symlink()
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "exit_code: 0", lines
     assert lines[-1].endswith(" (written)"), lines
 
 
-def test_the_real_record_check_accepts_only_absence_or_the_authorized_bytes() -> None:
+def test_the_real_record_check_accepts_only_the_authorized_bytes() -> None:
     """DI-31-SUITE-01's control: the predicate the test above applies to the real record rejects
-    every other content, and its pinned digest is the blob the record's own commit holds."""
-    assert _is_absent_or_the_authorized_record(None)
-    assert not _is_absent_or_the_authorized_record(b"")
-    assert not _is_absent_or_the_authorized_record(b'{"planted": true}\n')
+    absence and every other content, and its pinned digest is the blob the record's own commit
+    holds."""
+    assert not _is_the_authorized_record(None)
+    assert not _is_the_authorized_record(b"")
+    assert not _is_the_authorized_record(b'{"planted": true}\n')
 
     blob = blob_at_commit(
         _AUTHORIZED_RECORD_COMMIT,
@@ -1723,9 +1726,9 @@ def test_the_real_record_check_accepts_only_absence_or_the_authorized_bytes() ->
     assert blob is not None
     committed = read_blob_bytes(blob, repository_root=REPO_ROOT)
     assert hashlib.sha256(committed).hexdigest() == _AUTHORIZED_RECORD_SHA256
-    assert _is_absent_or_the_authorized_record(committed)
-    assert not _is_absent_or_the_authorized_record(committed + b"\n")
-    assert not _is_absent_or_the_authorized_record(committed.replace(b"BEFORE", b"before"))
+    assert _is_the_authorized_record(committed)
+    assert not _is_the_authorized_record(committed + b"\n")
+    assert not _is_the_authorized_record(committed.replace(b"BEFORE", b"before"))
 
 
 # P31-IN-03: the record line reports whether this run wrote the record, not whether it exists.

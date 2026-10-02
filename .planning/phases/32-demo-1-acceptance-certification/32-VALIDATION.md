@@ -2,7 +2,7 @@
 phase: 32
 slug: demo-1-acceptance-certification
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-10-02
 ---
@@ -78,10 +78,18 @@ To be filled per task by the planner (each plan's tasks and `<verify>` fields). 
 - [ ] `tests/test_demo1b_acceptance_packet.py`: schema, builder, comparison, observations, sweeps, renderer, disclosures
 - [ ] `tests/test_demo1b_acceptance_gate_record.py`: gate record shape, acceptance-record schema, derivation
 - [ ] `tests/demo1b_acceptance_builder.py` (or the planner's name): the tests-resident pure builder and renderer
+- [ ] `tests/demo1b_sealed_package.py`: the sealed path, the absence predicate, the pinned skip reason and the
+      leak-scope and skip-site checkers (added by the plans, 32-01)
 - [ ] An additive entry per new file in `tests/test_demo1b_phase30_governance.py::_SANCTIONED_TEST_HELPER_IMPORTS`,
-      in the same commit as the file it admits
-- [ ] Closed schemas, the packet, its `.md` and the replay record under `docs/demo1b/`
+      in the same commit as the file it admits (18 -> 20 -> 22 -> 23 across 32-01, 32-03, 32-06)
+- [ ] Closed schemas, the pinned disclosure file, the packet, its `.md` and the replay record under `docs/demo1b/`
 - [ ] Gate constants: items ACCOUNTED, TRACEABLE, ACCEPTANCE; options Meets / Does not meet / Not ruling now
+
+**As planned (11 plans, 2026-10-02):** 95 new tests -- `tests/test_demo1b_live_package_replay.py` 25,
+`tests/test_demo1b_acceptance_packet.py` 39, `tests/test_demo1b_acceptance_gate_record.py` 31. Phase-end
+regression sampling (32-07 Task 3) expects 589 passed across the demo1b files (495 measured today by collection,
+plus 94), 590 after 32-09. Pre-registered full-suite line for the close, derived and to be re-counted after
+review fixes: `9 failed, 4964 passed, 1 skipped`, the known nine.
 
 ---
 
@@ -97,11 +105,13 @@ To be filled per task by the planner (each plan's tasks and `<verify>` fields). 
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 600 s (foreground)
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 600 s (foreground)
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** plan-time compliant 2026-10-02 (plan-checker iteration 3, VERIFICATION PASSED, 0 blockers; its two
+warnings W-1 and W-2 were then addressed by targeted edits to 32-10, 32-01 and 32-04 that the orchestrator diffed
+and audited, with no further checker round). wave_0_complete stays false until the Wave 0 test files exist.

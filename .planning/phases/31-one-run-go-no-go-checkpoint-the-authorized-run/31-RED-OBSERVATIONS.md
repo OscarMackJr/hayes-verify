@@ -1608,3 +1608,80 @@ form found later that is not in those lists. The option was labelled "(Recommend
 orchestrator, and that label is part of what the developer saw. The figures in the question
 ("167 of my mutants", "747 of the auditor's 784") are the orchestrator's and the auditor's own
 reports.
+
+## Phase 31 close -- verification, the security audit, and the stopped third suite
+
+**Verification.** `31-VERIFICATION.md` (`f711b7eeab`), written by the verifier at `c60b083310`:
+passed, 4/4 roadmap criteria, 4/4 ONERUN requirements, 37/37 plan must-haves with one qualified
+(31-04's "DEMO-1A certification green" holds only under the DI-31-SUITE-01 carry). ONERUN-01..04
+were ticked by hand before it, at `c60b083310`. Every test change listed below came after that
+report; it was not re-run.
+
+**Security audit.** `31-SECURITY.md`, written by the auditor outside the repository and copied in
+by the orchestrator. First audit at `c60b083310`: 60 of 61 rows closed, T-31-05 open (the
+real-record sweep saw a real path only as a call argument). The sweep, all in
+`tests/test_demo1b_consumption_record.py`, was then widened in six commits, each re-audited:
+
+| Commit | What | Re-audit |
+|---|---|---|
+| `8c80d7da95` | rules (e)-(h): pathlib method forms, captures, imports from the run module | 1: ordinary forms closed; residual listed |
+| `7fb7863ce4` | rule (i): the `RUN_COMMAND` constant | 2 |
+| `31c7105844` | `_indirect_reach_problems`, rules (j)-(q); recursive surface (DI-31-SEC-01 "Fix further") | 2: nine cheap-rule forms (A1-A9) |
+| `82baa65e4c` | `_binding_reach_problems`, rules (r)-(x); pins asserted against the tree | 3: seven new forms (N1-N7), nine irreducible classes (B1-B9); judged not converging |
+| `a7627edc95` | N1 and four control gaps (DI-31-SEC-02 "Close on accidental forms (Recommended)") | 4: final |
+
+Final state, re-audit 4 at `a7627edc95`: `status: verified`, 61 of 61 closed (53 mitigate, 8
+accept), `threats_open: 0`. T-31-05 and T-31-06 are closed for accidental forms; the residual N2-N7
+and B1-B9 is accepted by the developer under DI-31-SEC-02 (`66da9de60e`), not by any agent.
+
+**Not covered by any ruling.** Re-audit 4 found one form outside the ruled lists: `import tests`
+followed by `tests.test_demo1b_run._REAL_RECORD_PATH.unlink()`. The auditor judges it deliberate,
+not accidental-plausible, and not functional at HEAD (it raises `AttributeError`). A cheap rule
+exists. It is neither fixed nor accepted.
+
+**Mutation evidence.** The orchestrator's exhaustive on-disk disarm over the three helpers and
+every pinned set (each `problems.append` silenced, each single-line `and`/`or` condition deleted,
+each quoted set member removed), last run before `a7627edc95`: `mutants: 167`,
+`killed: 167 survivors: 0 not run: 0`, the file's sha256 equal to the pre-run backup
+(`9dcf05aa92aebd8d907476f34886b2a696feb257de1d68263a1430006b05713e`). One control string was
+shortened for line length after that run. The auditor's own in-memory runs: 747 of 784 killed at
+`82baa65e4c` (re-audit 3), 45 of 49 targeted at `a7627edc95` (re-audit 4), the survivors classed
+by the auditor as equivalent, stricter or failing closed.
+
+**Incident, disclosed.** An earlier 170-mutant run was stopped by the harness at its two-hour
+limit in the middle of a mutant, so its restore never ran, and one `problems.append` (rule (t),
+the fixture's name assigned to) was left replaced by `pass` in the working tree. The file still
+passed lint and its own tests. It was found by reconstructing the last printed sha256, restored by
+hand, and re-verified equal to that digest before any commit. The harness now backs the file up
+first and stops on its own time budget. No commit carries the mutant: re-audits 3 and 4 each
+confirm every rule letter a-x has a live report and no helper holds a `pass`.
+
+**The third full suite was started and stopped; Phase 31 has no full-suite result at HEAD.**
+Started by the orchestrator at `a7627edc9502c3bebaf270d1d0d29932aacaeee9`, 2026-10-02T12:16:40Z,
+while the auditor's in-memory probes for re-audit 4 were running in the same worktree (python
+processes, no pytest). At about 32% the progress output showed six failures that the second suite
+(`f0712c56ef`) did not have. The orchestrator stopped the run to identify them. By collection
+order (4879 collected) they are:
+
+```
+tests/test_demo0_runtime_gap_matrix.py::test_the_matrix_is_reproducible_and_deterministically_ordered
+tests/test_demo0_runtime_gap_matrix.py::test_published_candidate_separation_holds_across_the_derived_aa4_surface
+tests/test_demo0_runtime_gap_matrix.py::test_published_candidate_surface_pin_fails_on_drift_in_both_directions
+tests/test_demo0_runtime_gap_matrix.py::test_published_candidate_separation_is_not_vacuous
+tests/test_demo0_runtime_gap_matrix_mutation_kills.py::test_the_candidate_surface_membership_is_not_a_filename_heuristic
+tests/test_demo0_runtime_gap_matrix_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M18-27]
+```
+
+Run alone afterwards, with nothing else running, the two files read `58 passed in 134.37s
+(0:02:14)`. The cause of the six in-suite failures is **not established**. The mapping from
+progress position to test id is by index and was not confirmed by a failure report, because the
+stopped run printed none. Two candidates, neither tested: the auditor's concurrent processes, or
+an order dependence on a test earlier in the suite. After the stop: no venv process, porcelain
+`265`, `evidence` porcelain `0`, and the evidence tree's digest unchanged.
+
+**What the close still needs.** A full suite at HEAD with nothing else running in the worktree,
+expected to read nine failures (DI-26-01, DI-26-02, DI-28-SUITE-01's four, and the three carried
+under DI-31-SUITE-01). The last completed full suite is the second, at `f0712c56ef`
+(`9 failed, 4866 passed, 1 skipped`), which predates `09f495ebde` and the six sweep commits.
+Phase 31's tracking is not closed: the ROADMAP phase line is unticked and the Progress row reads
+`6/6 | In Progress`.

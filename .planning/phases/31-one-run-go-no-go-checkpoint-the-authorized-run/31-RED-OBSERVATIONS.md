@@ -1526,3 +1526,23 @@ hashes to `7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`.
 Review rounds 5 and 6 (`31-REVIEW-5.md`, `31-REVIEW-6.md`): 0 Critical in each. Round 6 was
 written outside the repository while this suite ran and copied in afterwards; it confirms the
 eight round-5 fixes closed and finds one Warning (P31R6-WR-01, a control gap) and five Info.
+
+## P31R5-WR-07 / P31R6-IN-05 -- developer ruling on the record check
+
+**What was put to the developer** (the orchestrator's message in the main session, verbatim): "the
+reviewer notes I tightened the record check to reject a deleted record without a separate ruling
+from you, although round 5 had flagged it as your call. Both the reviewer and I read it as inside
+your ruling's wording ("exactly … the committed record"). If you want absence accepted again, say
+so and I'll revert that part."
+
+**Developer ruling (typed in the main session, verbatim):**
+
+> keep the record check tight, keep going
+
+**Provenance:** typed by the developer in the main session in reply to the message above; not asked
+through AskUserQuestion and not relayed through any subagent.
+
+**What this covers, and what it does not.** It covers `_is_the_authorized_record` in
+`tests/test_demo1b_run.py` as committed at `dc86b7c134`: the real record must be present and hash
+to the pin, and absence is rejected. It rules nothing about P31R5-WR-06 (the CRLF checkout state,
+carried) or any other finding.

@@ -1685,3 +1685,98 @@ under DI-31-SUITE-01). The last completed full suite is the second, at `f0712c56
 (`9 failed, 4866 passed, 1 skipped`), which predates `09f495ebde` and the six sweep commits.
 Phase 31's tracking is not closed: the ROADMAP phase line is unticked and the Progress row reads
 `6/6 | In Progress`.
+
+## Phase 31 close -- the six gap-matrix failures: cause, fix, and the full suite at `ed253cf6c5`
+
+Resumed 2026-10-02 via `/gsd-resume-work` at `9f6bc93251`; the pause carrier was deleted in the
+resumption's first commit (`078bf5a5a1`). Everything below was run by the orchestrator in the main
+session; no subagent ran.
+
+**The fourth full suite, started and stopped.** At `078bf5a5a14d483dac3b46f3be3d475a328ce986`,
+started 2026-10-02T12:48:16Z, one background process, 0 interpreter processes before it, no commit
+and no tree write during it. The six failures of the stopped third suite recurred at 29-30% with
+nothing else running, which rules out the auditor's concurrent processes. The orchestrator stopped
+the run at about 61% (2026-10-02T13:53Z) once the cause below was found by inspection; it printed
+no summary and is not a result. After the stop: 0 interpreter processes, HEAD unchanged, porcelain
+`265`, the package sha256 unchanged.
+
+**Cause, established.** `pyproject.toml` sets `--basetemp=.pytest-temp`, inside the repository.
+The dangling-root control added at `09f495ebde`
+(`tests/test_aa4_run_record_sink.py::test_the_real_evidence_check_reports_a_link_and_never_follows_it`)
+makes a directory junction and renames its target away, and left it so. The six tests build the AA4
+candidate surface through `demo0_runtime_gap_matrix._walk_repository_files`, an `os.walk` over the
+repository root whose `onerror` re-raises, and the walk fails on a junction whose target is gone.
+Alone, the two files passed because a fresh session wipes the basetemp first. The second suite
+(`f0712c56ef`) predates `09f495ebde`.
+
+**RED, at `078bf5a5a1`.** `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock
+tests/test_aa4_run_record_sink.py tests/test_demo0_runtime_gap_matrix.py
+tests/test_demo0_runtime_gap_matrix_mutation_kills.py`, `EXIT=1`,
+`6 failed, 75 passed in 35.10s`. The six ids are exactly the six listed in the section above (now
+confirmed by a failure report, not by index). Each fails on the same line, verbatim:
+
+```
+E   FileNotFoundError: [WinError 3] The system cannot find the path specified: 'C:\\temp\\standars\\hayes-verify\\.pytest-temp\\test_the_real_evidence_check_r2\\dangling_root'
+```
+
+**Fix, `ed253cf6c5`.** Seven added lines in `tests/test_aa4_run_record_sink.py`, 0 removed: after
+the control's assertions the target is renamed back and `dangling_root.exists()` is asserted. No
+existing assertion changed, nothing is deleted, no `src/` file changed. `ruff check` on the file:
+`All checks passed!`.
+
+**GREEN, at `ed253cf6c5`.** The same command: `EXIT=0`, `81 passed in 76.27s (0:01:16)`. The tests
+that pin the edited file (`tests/test_lint_line_length_regression.py`,
+`tests/test_aa4_suite_lint.py`, `tests/test_aa4_run_orchestration_purity.py`,
+`tests/test_demo1b_consumption_record.py`, `tests/test_demo1b_run.py`): `EXIT=0`,
+`191 passed in 278.47s (0:04:38)`.
+
+**Disclosed.**
+
+- No commit bisect was run. The pause record asked for one over `f0712c56ef..HEAD`; the cause was
+  found by reading the walker and listing the basetemp, and the RED/GREEN pair differs by
+  `ed253cf6c5` alone.
+- A run of the same command with the fix applied but **uncommitted** read `5 failed, 76 passed`:
+  the walk error was gone (the reproducibility test passed) and the other five failed because a
+  modified tracked `tests/test_aa4_*` file classifies `CANDIDATE` and joins the derived surface.
+  That is the gate working; the fix was committed and the GREEN above is on the committed tree.
+- `ruff format --check` reports two would-reformat hunks in the file (lines 79 and 616), neither
+  in the added lines; not touched.
+- The walker is unchanged. Whether a whole-repository walk should fail on a dangling link under an
+  ignored directory is not ruled on and not changed here.
+
+**The fifth full suite -- the phase-close result.** Run by the orchestrator at commit
+`ed253cf6c58d9ce3a9d88d1b5ef1861bcd4f12a8`, 2026-10-02T14:02:43Z to 2026-10-02T15:47:47Z, one
+background process, 0 interpreter processes before it, no commit and no tree write during it:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`, `EXIT=1`. Output sha256
+`bf8d513ddbcd4d3dc1e4f10862b4bed504bd9a01b5ade2b591c0f275b927b6a1` (kept outside the repository).
+Final line verbatim:
+
+```
+9 failed, 4869 passed, 1 skipped in 6303.37s (1:45:03)
+```
+
+Pre-registered before the run (the pause record and `078bf5a5a1`'s STATE entry): nine failures, the
+known six plus the three carried DEMO-1A certification tests. The nine, verbatim:
+
+```
+FAILED tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest
+FAILED tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces
+FAILED tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify
+FAILED tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch
+FAILED tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim
+FAILED tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record
+FAILED tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+The same nine ids as the second suite: the three carried under DI-31-SUITE-01, then DI-26-01,
+DI-26-02 and DI-28-SUITE-01's four. No `tests/test_demo0_runtime_gap_matrix*.py` failure.
+9 + 4869 + 1 = 4879 collected.
+
+After the run: 0 interpreter processes, HEAD unchanged, porcelain `265`,
+`git status --porcelain --untracked-files=all -- evidence | wc -l` `0`, and the package still
+hashes to `7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`.
+
+Not re-run after `ed253cf6c5`: the verifier (`31-VERIFICATION.md`) and the security auditor
+(`31-SECURITY.md`). The change is seven lines in one test's tail.

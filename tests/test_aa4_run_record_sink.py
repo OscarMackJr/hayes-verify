@@ -257,6 +257,10 @@ def test_the_real_evidence_check_reports_everything_but_the_authorized_run(tmp_p
     assert _evidence_tree_state(root) == ()
     assert _unauthorized_evidence_entries(root, package_sha256="unused") == []
 
+    # P31R6-IN-03: the watched root is the parent of the sink module's own real root, so a
+    # `hayes_verify` imported from another checkout fails here.
+    assert aa4_run_record_sink.EVIDENCE_RUNS_DIR.parent == _REAL_EVIDENCE_ROOT
+
     run_directory, package_sha256 = _control_tree(root)
     assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == []
     assert [relative for relative, _kind in _evidence_tree_state(root)] == [
@@ -382,6 +386,58 @@ def test_the_real_evidence_check_reports_a_link_and_never_follows_it(tmp_path):
     ]
     state_before = _evidence_tree_state(linked_inside)
     assert not any("hidden.json" in relative for relative, _kind in state_before)
+
+    # P31R6-WR-01: a dangling link at the root is a present root, never the absent state.
+    # The target is renamed away after the link is made: a junction cannot be made to a missing
+    # target, and no test in this file deletes anything.
+    dangling_root = tmp_path / "dangling_root"
+    target = tmp_path / "target"
+    target.mkdir()
+    _make_directory_link(target, dangling_root)
+    target.rename(tmp_path / "target_moved")
+    assert not dangling_root.exists()
+    assert _evidence_tree_state(dangling_root) == ((".", "link"),)
+    assert _unauthorized_evidence_entries(dangling_root, package_sha256="x") == [
+        ".",
+        _AUTHORIZED_PACKAGE,
+    ]
+
+
+def test_the_real_evidence_check_treats_a_symlink_as_a_link(tmp_path, monkeypatch):
+    """P31R6-WR-01: the symlink half of `_is_link`, pinned on every platform. No symlink is made
+    (that needs a privilege on Windows): `Path.is_symlink` answers true for one directory, one
+    file and one absent root, which is what a directory symlink, a file symlink and a dangling
+    symlink each report."""
+    root = tmp_path / "evidence"
+    run_directory, package_sha256 = _control_tree(root)
+    (run_directory / "more").mkdir()
+    (run_directory / "more" / "hidden.json").write_bytes(b"{}")
+    (run_directory / "extra.json").write_bytes(b"{}")
+    assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == []
+    assert any("hidden.json" in relative for relative, _kind in _evidence_tree_state(root))
+
+    absent_root = tmp_path / "absent_root"
+    assert _evidence_tree_state(absent_root) == ()
+
+    as_symlinks = {run_directory / "more", run_directory / "extra.json", absent_root}
+    real_is_symlink = Path.is_symlink
+    monkeypatch.setattr(
+        Path, "is_symlink", lambda self: self in as_symlinks or real_is_symlink(self)
+    )
+
+    state = dict(_evidence_tree_state(root))
+    assert state[_AUTHORIZED_RUN_DIRECTORY + "/more"] == "link"
+    assert state[_AUTHORIZED_RUN_DIRECTORY + "/extra.json"] == "link"
+    assert not any("hidden.json" in relative for relative in state)
+    assert _unauthorized_evidence_entries(root, package_sha256=package_sha256) == [
+        _AUTHORIZED_RUN_DIRECTORY + "/extra.json",
+        _AUTHORIZED_RUN_DIRECTORY + "/more",
+    ]
+    assert _evidence_tree_state(absent_root) == ((".", "link"),)
+    assert _unauthorized_evidence_entries(absent_root, package_sha256="x") == [
+        ".",
+        _AUTHORIZED_PACKAGE,
+    ]
 
 
 def test_sink_path_outside_root_refusal_is_reachable_and_load_bearing(tmp_path, monkeypatch):

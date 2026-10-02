@@ -287,6 +287,30 @@ field. D32-10 offered only 'equal' or 'different'. How should the packet treat t
 
 Recorded in CONTEXT.md as D32-18.
 
+## Asked during planning (2026-10-02, /gsd-plan-phase 32, after research returned)
+
+Put by the orchestrator's own AskUserQuestion in the main session. Before asking, the orchestrator told the
+developer what research found and what it had checked in source itself: `run_live_assessment` reads this
+repository's HEAD at run time into `run_manifest.hayes_commit` (`demo1b_evidence_acquisition.py:999`); the
+sealed package records `016d0e73d8...`; PACKAGE-03's allowlist is exactly `run_id`, `started_at_utc` and
+`finished_at_utc`; nothing under `src/` or `schemas/` changed since the run; DEMO-1A compared under four
+pointers and the v4.0 audit filed that as W2; and none of this had been run over the real package.
+
+**Question:** "A replay at today's HEAD cannot reproduce package.json byte for byte without help: run_id,
+the start and finish instants, and hayes_commit all differ. Which identity rule should the certifying replay
+be recorded under? No option carries a preference."
+
+| Option | Description |
+|---|---|
+| Strict, with disclosed injection | The replay test injects a clock returning the sealed start and finish instants and patches the HEAD read to return the sealed hayes_commit, then requires package.json byte-identical. The record names both injected inputs and says this proves the run is deterministic given them; it does not independently reproduce them. |
+| PACKAGE-03's three pointers, plus hayes_commit | No injection. The replay runs with the real clock at today's HEAD and compares after stripping four pointers: PACKAGE-03's three plus /run_manifest/hayes_commit. This is the DEMO-1A rule the v4.0 audit logged as W2, and it adds a field to the allowlist; the record discloses that. |
+| Both, reported separately | Two replays, each recorded with its own result and no agent judgement between them: one strict with disclosed injection, one uninjected under the four-pointer comparison. The packet shows both. |
+| Inject the clock only | The sealed instants are injected, so PACKAGE-03's three pointers match exactly; hayes_commit is not injected and is the single stripped pointer, disclosed as outside PACKAGE-03's allowlist. |
+
+**Selected, verbatim:** "Strict, with disclosed injection"
+
+Recorded in CONTEXT.md as D32-19.
+
 ## Claude's Discretion
 
 - Exact module, schema, record and file names; the pinned skip-reason string; JSON shapes beyond what the

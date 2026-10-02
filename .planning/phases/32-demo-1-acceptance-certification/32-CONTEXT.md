@@ -59,6 +59,16 @@ AskUserQuestion in the main session on 2026-10-02. The verbatim record is in 32-
   Nothing copies the package anywhere. The packet discloses that the proof is re-performable only on this
   machine while the copy exists; the committed digest record is what survives its loss. No agent duplicates
   private content.
+- **D32-19 The certifying replay is recorded under strict identity with disclosed injection** ("Strict,
+  with disclosed injection"). Ruled 2026-10-02 during planning, after research verified in source that a
+  replay at a later HEAD differs at `run_id`, `started_at_utc`, `finished_at_utc` and `hayes_commit`
+  (`demo1b_evidence_acquisition.py` reads HEAD at run time; `hayes_commit` is outside PACKAGE-03's three
+  volatile pointers). The replay test injects a clock returning the sealed start and finish instants and
+  patches the HEAD read to return the sealed `hayes_commit`, then requires `package.json` byte-identical.
+  The record names both injected inputs and says this proves the run is deterministic given them; it does
+  not independently reproduce them. No pointer is stripped and no allowlist is used or widened. This
+  settles the point flagged under § Specific Ideas. If the injected replay still shows any byte
+  difference, that is a developer-ruling stop.
 
 ### Acceptance packet (ACCEPT-02)
 - **D32-05 The packet carries identifiers and digests only** ("Identifiers and digests only
@@ -276,6 +286,7 @@ AskUserQuestion in the main session on 2026-10-02. The verbatim record is in 32-
   package reproduces under strict equality. If it does, the replay record says so. If it reproduces only
   under the allowlist, or would need any field added to it, that is put to the developer before the
   certifying replay is recorded; it is not settled by an agent.
+  **Ruled 2026-10-02: see D32-19.** The paragraph above is left as written.
 - D32-03 asks for byte-identical re-retained `.json` records, which carry a retrieval time. The
   researcher confirms from source that the replayed run reproduces those bytes. If it cannot by
   construction, that is a developer-ruling trigger, not a reason to narrow D32-03.

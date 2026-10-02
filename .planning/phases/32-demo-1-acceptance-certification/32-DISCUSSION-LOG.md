@@ -311,6 +311,44 @@ be recorded under? No option carries a preference."
 
 Recorded in CONTEXT.md as D32-19.
 
+## Asked during planning (2026-10-02, /gsd-plan-phase 32, after the planner returned)
+
+Put by the orchestrator's own AskUserQuestion in the main session, two questions in one call, while the
+plan-checker was running. The planner had flagged that D32-18's question named only two fields. Before
+asking, the orchestrator told the developer what it had measured in the package: no exit-code key; no
+refusal-code field, with `EMS_NOT_APPLICABLE_RULE_ABSENT` among each control's condition codes (21 of 21);
+no applicability field, with each control's unresolved-condition code `APPLICABILITY_UNRESOLVED` (21 of 21);
+and the repository held as host, owner and name, which compose to the predicted URL. Options marked
+"(Recommended)" were the orchestrator's recommendations, labelled "Agent recommendation".
+
+**Question:** "The prediction registers run.exit_code (0), and the sealed package carries no exit code. How
+should the packet mark that row?"
+
+| Option | Description |
+|---|---|
+| Not carried by the package (Recommended) | Agent recommendation. Same treatment as D32-18: neither equal nor different, never shown as a match, not a D32-11 stop. The packet's comparison rests on the package alone. |
+| Compare with your recorded run output | The row is compared with the exit_code: 0 line you printed on 2026-10-01, as committed verbatim in the Phase 31 ledger, and the row names that source as outside the package. |
+| Compare with the certifying replay | The row is compared with the exit code the certifying replay returns, labelled as replay-derived, not as the original run's. |
+
+**Selected, verbatim:** "Not carried by the package (Recommended)"
+
+Recorded in CONTEXT.md as D32-20.
+
+**Question:** "Three predicted fields have no same-named field in the package but can be compared through a
+mapping: refusal code (membership in the control's condition codes), applicability (the control's
+unresolved-condition code), and target repository (URL composed from host, owner and name). May such a row
+be marked 'equal'?"
+
+| Option | Description |
+|---|---|
+| Equal, each naming its rule (Recommended) | Agent recommendation. All three may be 'equal' or 'different', and every row states its rule and the exact package source it read, so the reader sees a membership or composition match is not an identical-field match. |
+| Refusal code not carried; other two by rule | Applicability and repository are compared by their named rule. The refusal code is marked 'not carried by the package', because membership in the condition codes does not show which code was the refusing one. |
+| All three not carried | Only a field of the same name and shape can be 'equal' or 'different'. All three rows are marked 'not carried by the package'. |
+
+**Selected, verbatim:** "Equal, each naming its rule (Recommended)"
+
+Recorded in CONTEXT.md as D32-21.
+
 ## Claude's Discretion
 
 - Exact module, schema, record and file names; the pinned skip-reason string; JSON shapes beyond what the

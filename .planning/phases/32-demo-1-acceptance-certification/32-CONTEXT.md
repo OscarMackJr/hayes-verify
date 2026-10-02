@@ -121,6 +121,19 @@ AskUserQuestion in the main session on 2026-10-02. The verbatim record is in 32-
   different, never shown as a match, and not a D32-11 stop. The packet says plainly that the run cannot
   confirm or refute them. Nothing is derived from source in their place. This refines D32-10; only a
   field the package carries can be "equal" or "different".
+- **D32-20 `run.exit_code` is marked not carried by the package** ("Not carried by the package
+  (Recommended)"). Ruled 2026-10-02 during planning. The prediction registers `run.exit_code` (0) and the
+  sealed package has no exit-code key. The row gets the D32-18 treatment: neither equal nor different,
+  never shown as a match, not a D32-11 stop. It is not compared with the developer's recorded run output
+  or with the certifying replay's exit code; the packet's comparison rests on the package alone.
+- **D32-21 A row compared through a mapping may be "equal", and names its rule** ("Equal, each naming its
+  rule (Recommended)"). Ruled 2026-10-02 during planning, for the three predicted fields that have no
+  same-named field in the package: the refusal code (membership in the control's
+  `rationale.condition_codes`), applicability (the control's `unresolved_conditions[].condition_code`),
+  and the target repository (the URL composed from `repository_host`, `repository_owner` and
+  `repository_name`). Each may be "equal" or "different", and every row states its rule and the exact
+  package source it read, so a membership or composition match is not presented as an identical-field
+  match. A "different" under any rule is still a D32-11 stop.
 
 ### Acceptance gate (ACCEPT-03)
 - **D32-13 Three items: each limb, then acceptance** ("Three: each limb, then acceptance (Recommended)").

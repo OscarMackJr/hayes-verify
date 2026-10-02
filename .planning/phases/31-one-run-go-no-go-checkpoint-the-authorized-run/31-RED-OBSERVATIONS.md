@@ -1271,3 +1271,47 @@ output.
 
 After the inspection, porcelain read `265` and
 `git status --porcelain --untracked-files=all -- evidence | wc -l` read `0`.
+
+## 31-06 follow-up -- the three open observations, by inspection of the retained responses
+
+Performed by the orchestrator in the main session on 2026-10-01, at the developer's instruction
+"close phase 31 and read deploy.yml". Local file inspection only, under the run directory's
+`retained_responses/`: no network, no run, no replay, no write under `evidence/`.
+
+1. **The 12 retained responses.** Every one is `GET`, status `200`, `error` `None`, to
+   `https://api.github.com/repos/oscarmackjr-twg/RiskMVP` or a path beneath it:
+   - `RESP-0001..0003`: repository, commit `42aa362c...`, tree `c9650507...?recursive=1` (the
+     target resolver).
+   - `RESP-0004..0007`: commit, tree, blob `5efd3970...`, blob `ed4e79f1...` (the repository
+     provider: `.github/workflows/ci.yml` and `README.md`).
+   - `RESP-0008..0012`: repository, commit, tree, blob `5efd3970...`, blob `8446cea6...` (the
+     platform provider: repository metadata, `ci.yml`, `deploy.yml`).
+   So 3 + 4 + 5 = 12. The preflight's 13-GET row is 3 + 6 + 4 (four ruled files, one workflow
+   file); this run had two ruled files and two workflow files.
+2. **`SECURITY.md` and `CODEOWNERS` are absent from the tree.** The retained tree listing
+   (`RESP-0003.body`) has 488 entries and `truncated` `False`. `README.md` and
+   `.github/workflows/ci.yml` are listed as blobs. `SECURITY.md`, `CODEOWNERS`,
+   `.github/CODEOWNERS` and `docs/CODEOWNERS` are not listed. Under `.github` the tree lists
+   exactly `.github`, `.github/workflows`, `.github/workflows/README.md`,
+   `.github/workflows/ci.yml` and `.github/workflows/deploy.yml`.
+3. **Why `deploy.yml` was read.** `src/hayes_verify/demo1b_live_platform_evidence_provider.py`
+   reads every blob directly under `.github/workflows/` whose name ends `.yml` or `.yaml`
+   (`_is_workflow_blob_path`, gated by
+   `test_only_workflow_yaml_files_directly_under_the_workflows_directory_are_read`), for
+   EMS-CTRL-042 under D30-04 ("The `.github/workflows/*` files at the pinned SHA"). It is separate
+   from the repository provider's four ruled acquisition paths (start ruling Q6). The tree lists two
+   such files, so the provider read two. `.github/workflows/README.md` was not read.
+4. **The retained `deploy.yml` blob** (`RESP-0012.body`): blob sha
+   `8446cea6ed0993c500c34a1ccad4d029c1f7372b`, 5946 bytes; the decoded content hashes to that git
+   blob sha, and its sha256 `d5ad20064cdb78b189924d7eb4ac9865d6b14f6bc1aebf5e9d0bcbaa019f2520`
+   equals `EV-1003`'s `content_sha256`. It is a GitHub Actions workflow named
+   `Deploy to AWS ECS` (triggers: push to `main`, `workflow_dispatch`; jobs `build-and-push` and
+   `deploy-ecs`). It refers to secrets only by name (`${{ secrets.AWS_REGION }}`,
+   `${{ secrets.ECR_REGISTRY }}`, `${{ secrets.AWS_ROLE_ARN }}`) and holds no secret value. The
+   content stays under `evidence/`, gitignored and uncommitted; it is not reproduced here.
+
+**Disclosure gap, recorded and not decided.** `31-GO-NO-GO-PACKET.md` § Command lists the four
+acquisition paths and § Token says `Contents: read` covers "the workflow file (EMS-CTRL-042,
+D30-04)", in the singular. Neither says that the platform provider reads every workflow file the
+tree lists. The read was a GET against the one permitted repository, under the D30-04 design and
+its named test. Whether the packet's wording matters to the go ruling is the developer's question.

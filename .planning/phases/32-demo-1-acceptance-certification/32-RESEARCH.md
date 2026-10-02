@@ -841,9 +841,9 @@ presentation ruling.
 | A6 | A tests-resident builder satisfies D32-07's "pure builder" intent | Q4 row 1 | If the developer wants a shipped module, R-2 applies |
 | A7 | The `.md`-vs-JSON "says nothing the JSON does not" test can be a one-renderer equality test | Q2e | Weaker than line-level provenance; acceptable by DEMO-1A precedent |
 
-## Open Questions (developer-ruling triggers, in priority order)
+## Open Questions (RESOLVED) (developer-ruling triggers, in priority order)
 
-1. **R-1 (replay identity rule) -- blocks recording the certifying replay; ask before planning is finalised.**
+1. **R-1 (replay identity rule) -- blocks recording the certifying replay; ask before planning is finalised.** RESOLVED: D32-19, "Strict, with disclosed injection" (developer ruling 2026-10-02, commit 87956e8308).
    What we know: strict equality of `package.json` needs sealed instants and a sealed HEAD injected; `hayes_commit`
    is outside PACKAGE-03's three pointers; DEMO-1A used four pointers and the audit logged that as W2.
    What is unclear: which rule the developer wants "byte-identical" to mean. Options for the orchestrator to put:
@@ -851,15 +851,15 @@ presentation ruling.
    inputs are supplied); (b) the DEMO-1A four-pointer allowlist (repeats W2; adds a field relative to PACKAGE-03);
    (c) both measurements reported separately (two replays, no judgement). Recommendation: put (a)/(b)/(c) to the
    developer with no preference, because CONTEXT says an agent may not settle it.
-2. **R-3 (not-observable fields).** Two registered per-control fields have no package counterpart. Decide whether
+2. **R-3 (not-observable fields).** RESOLVED: D32-18 (third status, `NOT_CARRIED_BY_THE_PACKAGE`), D32-20 (`run.exit_code`) and D32-21 (mapped rows), developer rulings 2026-10-02. Two registered per-control fields have no package counterpart. Decide whether
    a third marking is acceptable under D32-10; include in the R-1 message.
-3. **R-2 (new `src` module).** Only if the planner rejects the tests-resident design. Needs a pre-registration
+3. **R-2 (new `src` module).** RESOLVED: not taken; the design is tests-resident (plans 32-01..32-09 create no `src/hayes_verify` module). Only if the planner rejects the tests-resident design. Needs a pre-registration
    ruling (SEC-23-01 44 -> 45, five governance edits). Not recommended.
-4. **R-4 (re-measure divergence).** If the builder's own comparison shows any `DIFFERENT` row (none by this
+4. **R-4 (re-measure divergence).** RESOLVED: a D32-11 stop in plan 32-05 Task 1, before any packet is written. If the builder's own comparison shows any `DIFFERENT` row (none by this
    reading), stop and show rows as measured.
-5. **R-5 (non-strict byte identity of the retained set).** If the certifying replay shows any retained `.json` or
+5. **R-5 (non-strict byte identity of the retained set).** RESOLVED: a D32-19 stop in plans 32-01 Task 2 and 32-02 Task 1, before any record is written. If the certifying replay shows any retained `.json` or
    `.body` byte difference, it is a ruling trigger, not a reason to narrow D32-03.
-6. **R-6 (the acceptance gate itself).** Blocking; three independent items; never auto-approved.
+6. **R-6 (the acceptance gate itself).** RESOLVED: the blocking checkpoint of plan 32-08; the ruling itself stays the developer's. Blocking; three independent items; never auto-approved.
 
 ## Environment Availability
 

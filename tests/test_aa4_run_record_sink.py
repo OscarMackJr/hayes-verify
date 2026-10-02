@@ -402,6 +402,13 @@ def test_the_real_evidence_check_reports_a_link_and_never_follows_it(tmp_path):
         _AUTHORIZED_PACKAGE,
     ]
 
+    # The target is renamed back, so no dangling link outlives this test. The basetemp is inside
+    # the repository (`--basetemp=.pytest-temp`), and a whole-repository `os.walk` that re-raises
+    # (`demo0_runtime_gap_matrix._walk_repository_files`) fails on a link whose target is gone:
+    # six `tests/test_demo0_runtime_gap_matrix*.py` tests failed in the full suite and passed alone.
+    (tmp_path / "target_moved").rename(target)
+    assert dangling_root.exists()
+
 
 def test_the_real_evidence_check_treats_a_symlink_as_a_link(tmp_path, monkeypatch):
     """P31R6-WR-01: the symlink half of `_is_link`, pinned on every platform. No symlink is made

@@ -272,6 +272,13 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "tests/test_demo1b_go_no_go_gate_record.py": frozenset(
         {"test_demo1a_certification_gate_record"}
     ),
+    # Phase 32.
+    "tests/demo1b_sealed_package.py": frozenset(),
+    "tests/test_demo1b_live_package_replay.py": frozenset(
+        {
+            "demo1b_sealed_package",
+        }
+    ),
 }
 
 

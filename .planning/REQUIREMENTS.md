@@ -73,14 +73,14 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 ### One Run — start rulings Q3, Q4, Q8
 
-- [ ] **ONERUN-01**: A network-free preflight runs the full pipeline on recorded responses for the ruled target
+- [x] **ONERUN-01**: A network-free preflight runs the full pipeline on recorded responses for the ruled target
       tuple and does not consume the authorization.
-- [ ] **ONERUN-02**: A go/no-go packet presents the pre-registered prediction, the preflight result, the exact
+- [x] **ONERUN-02**: A go/no-go packet presents the pre-registered prediction, the preflight result, the exact
       command, the token permissions, and what the run can and cannot conclude. It ends at a blocking checkpoint
       where the developer also rules what counts as "started" for consumption.
-- [ ] **ONERUN-03**: A dated consumption record is written when live acquisition starts, whatever the outcome. A
+- [x] **ONERUN-03**: A dated consumption record is written when live acquisition starts, whatever the outcome. A
       second start is refused, and any start after v4.1 closes is refused, each proven by a named test.
-- [ ] **ONERUN-04**: The developer starts the run with the prepared `!` command. It produces exactly one local
+- [x] **ONERUN-04**: The developer starts the run with the prepared `!` command. It produces exactly one local
       assessment package under `evidence/demo1a_runs/`, never committed and never promoted.
 
 ### Acceptance — the charter's acceptance criterion
@@ -134,10 +134,10 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 | TRANSPORT-05 | Phase 30 | Complete |
 | TRANSPORT-06 | Phase 30 | Complete |
 | TRANSPORT-07 | Phase 30 | Complete |
-| ONERUN-01 | Phase 31 | Pending |
-| ONERUN-02 | Phase 31 | Pending |
-| ONERUN-03 | Phase 31 | Pending |
-| ONERUN-04 | Phase 31 | Pending |
+| ONERUN-01 | Phase 31 | Complete |
+| ONERUN-02 | Phase 31 | Complete |
+| ONERUN-03 | Phase 31 | Complete |
+| ONERUN-04 | Phase 31 | Complete |
 | ACCEPT-01 | Phase 32 | Pending |
 | ACCEPT-02 | Phase 32 | Pending |
 | ACCEPT-03 | Phase 32 | Pending |

@@ -1315,3 +1315,23 @@ acquisition paths and § Token says `Contents: read` covers "the workflow file (
 D30-04)", in the singular. Neither says that the platform provider reads every workflow file the
 tree lists. The read was a GET against the one permitted repository, under the D30-04 design and
 its named test. Whether the packet's wording matters to the go ruling is the developer's question.
+
+## 31-06 follow-up -- developer ruling on the packet's workflow-file wording
+
+**What was put to the developer** (the orchestrator's message in the main session, 2026-10-01,
+verbatim): "The go/no-go packet listed the four acquisition paths and said `Contents: read` covers
+"the workflow file", singular. It did not say the platform provider reads every workflow file the
+tree lists. The read stayed within the one permitted repository and was read-only. Whether the
+wording matters to your Go ruling is your call; I have recorded it as not decided."
+
+**Developer ruling (typed in the main session, 2026-10-01, verbatim):**
+
+> the wording doesn't matter to my Go ruling, record that
+
+**Provenance:** typed by the developer in the main session in reply to the message above; not
+asked through AskUserQuestion and not relayed through any subagent.
+
+**What this covers, and what it does not.** It covers the disclosure gap recorded in the section
+above: the packet's wording about workflow files, as it bears on the GO_NO_GO ruling. It does not
+edit or re-rule `31-CHECKPOINT-GO-NO-GO-GATE.md`, which stands as committed at `7e0c5e413e`. It is
+not an acceptance of the run's result (Phase 32), and it rules nothing about any other finding.

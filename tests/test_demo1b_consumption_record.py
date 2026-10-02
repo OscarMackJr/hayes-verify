@@ -16,6 +16,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -606,7 +607,6 @@ def _real_record_reach_problems(source: str) -> list[str]:
             is_statement_text = (
                 isinstance(parent, ast.BinOp)
                 and isinstance(parent.op, ast.Add)
-                and parent.right is node
                 and isinstance(parent.left, ast.Constant)
                 and isinstance(parent.left.value, str)
                 and not _has_call_ancestor(parent)
@@ -878,13 +878,11 @@ def _indirect_reach_problems(source: str, *, relative_name: str) -> list[str]:
             outer = parents.get(id(call)) if call is not None else None
             is_text_read = (
                 isinstance(call, ast.Call)
-                and call.func is node
                 and len(call.args) == 1
                 and isinstance(call.args[0], ast.Name)
                 and not call.keywords
                 and isinstance(outer, ast.Attribute)
                 and outer.attr == "as_posix"
-                and outer.value is call
             )
             if not is_text_read:
                 problems.append(f"(p) line {node.lineno}: a capture's relative_to not read as text")
@@ -901,12 +899,265 @@ def _indirect_reach_problems(source: str, *, relative_name: str) -> list[str]:
     return problems
 
 
+# Re-audit 2 of 31-SECURITY.md (list A): the bindings the two helpers above take on trust.
+_RUN_BINDING_TEST_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "test_demo1b_consumption_record",
+        "test_demo1b_go_no_go_gate_record",
+        "test_demo1b_run",
+    }
+)
+_FIXTURE_NAME_HOMES: Final[frozenset[str]] = frozenset({"tests/test_demo1b_consumption_record.py"})
+_MODULE_NAME_HOMES: Final[frozenset[str]] = frozenset(
+    {
+        "tests/test_demo1a_profile_boundaries.py",
+        "tests/test_demo1b_consumption_record.py",
+        "tests/test_demo1b_go_no_go_gate_record.py",
+        "tests/test_demo1b_phase30_governance.py",
+        "tests/test_demo1b_run.py",
+    }
+)
+_BLOB_READER: Final[str] = "blob_at_commit"
+_BLOB_READER_MODULE: Final[str] = "hayes_verify.demo1a_profile_consumption_gate"
+_REBIND_BANNED_EVERYWHERE: Final[frozenset[str]] = frozenset({"_state_of", "_tree_state"})
+_REBIND_BANNED_EXCEPT_AS_PARAMETER: Final[frozenset[str]] = frozenset({"monkeypatch"})
+# sha256 of `ast.unparse` of each canonical reader, so the canon cannot move with an edit.
+_CANONICAL_READER_SHA256: Final[tuple[tuple[str, str], ...]] = (
+    ("_state_of", "adf86475e513835e5e1156606cd482d921cf603cd7da7fdbd25ab93d0365152b"),
+    ("_tree_state", "493ec99b83102f8f235cf6aaa0f73b7a8cb30ab30d11b12e63799064c1e60410"),
+)
+_RUNNER_IMPORT_ROOTS: Final[frozenset[str]] = frozenset(
+    {
+        "asyncio",
+        "builtins",
+        "cProfile",
+        "code",
+        "codeop",
+        "concurrent",
+        "multiprocessing",
+        "pdb",
+        "profile",
+        "sched",
+        "timeit",
+        "trace",
+    }
+)
+_ALIAS_BANNED_ROOTS: Final[frozenset[str]] = frozenset({"os", "sys"})
+_FRAGMENT_STATEMENT_NAMES: Final[frozenset[str]] = frozenset({"PACKET_FRAGMENT_STATEMENTS"})
+
+
+def _binding_reach_problems(source: str, *, relative_name: str) -> list[str]:
+    """Pure, fail closed. One problem per breach of:
+    (r) a star import; an import of, or from, a test module that binds the run module; the run
+        module's name imported from anywhere but `hayes_verify`, or used without that import;
+    (s) a capture's `name` outside a comparison; a capture's `relative_to(...).as_posix()`
+        outside a comparison or the blob reader's arguments; the blob reader bound, in a
+        source that has captures, by anything but its own import;
+    (t) the run-paths fixture's name in a string constant outside its home, or assigned to;
+        `undo` on anything in a source that binds the run module;
+    (u) a reader's name bound by anything but its `def`, or `monkeypatch` bound by anything
+        but a parameter;
+    (v) a function named as a capture reader whose source does not hash to the pinned canon;
+    (w) in a source that knows the run module: an import of a code-running module, `os` or
+        `sys` imported under another name or by member; and the module's name in a string
+        constant outside the files measured to carry it;
+    (x) a record or marker name fragment that is neither inside a comparison nor in the
+        module-level statement tuple, or that tuple used other than unpacked;
+    (d) unparseable source.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ["(d) unparseable"]
+    problems: list[str] = []
+    docstrings = _docstring_constant_ids(tree)
+    direct, roots = _run_module_bindings(tree)
+    parents = {
+        id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+    }
+    module_level = {id(statement) for statement in tree.body}
+
+    def _ancestors(node: ast.AST) -> Iterator[ast.AST]:
+        ancestor = parents.get(id(node))
+        while ancestor is not None:
+            yield ancestor
+            ancestor = parents.get(id(ancestor))
+
+    def _module_level_target(node: ast.AST) -> str | None:
+        """The single name a module-level assignment enclosing `node` binds, if any."""
+        for ancestor in _ancestors(node):
+            if id(ancestor) not in module_level:
+                continue
+            if isinstance(ancestor, ast.AnnAssign) and isinstance(ancestor.target, ast.Name):
+                return ancestor.target.id
+            if (
+                isinstance(ancestor, ast.Assign)
+                and len(ancestor.targets) == 1
+                and isinstance(ancestor.targets[0], ast.Name)
+            ):
+                return ancestor.targets[0].id
+        return None
+
+    string_constants = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+    ]
+    knows_the_run_module = bool(direct or roots) or any(
+        _RUN_MODULE in node.value for node in string_constants
+    )
+    captures: set[str] = set()
+    for statement in tree.body:
+        if (
+            isinstance(statement, (ast.Assign, ast.AnnAssign))
+            and isinstance(statement.value, ast.Attribute)
+            and statement.value.attr in _REAL_PATH_ATTRIBUTES
+        ):
+            target = _module_level_target(statement.value)
+            if target is not None:
+                captures.add(target)
+    canonical = dict(_CANONICAL_READER_SHA256)
+
+    for node in ast.walk(tree):
+        parent = parents.get(id(node))
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            module = node.module or "" if isinstance(node, ast.ImportFrom) else ""
+            for alias in node.names:
+                imported = alias.name if isinstance(node, ast.Import) else module
+                bound = alias.asname or alias.name.split(".")[0]
+                # (r)
+                if alias.name == "*":
+                    problems.append(f"(r) line {node.lineno}: a star import")
+                if imported.split(".")[0] in _RUN_BINDING_TEST_MODULES:
+                    problems.append(f"(r) line {node.lineno}: imports a run-binding test module")
+                if (
+                    isinstance(node, ast.ImportFrom)
+                    and alias.name == _RUN_MODULE
+                    and module != "hayes_verify"
+                ):
+                    problems.append(f"(r) line {node.lineno}: the run module from {module!r}")
+                # (s)
+                genuine_reader = (
+                    isinstance(node, ast.ImportFrom)
+                    and module == _BLOB_READER_MODULE
+                    and alias.name == _BLOB_READER
+                )
+                if captures and bound == _BLOB_READER and not genuine_reader:
+                    problems.append(f"(s) line {node.lineno}: the blob reader is not its own")
+                # (u)
+                if bound in _REBIND_BANNED_EVERYWHERE | _REBIND_BANNED_EXCEPT_AS_PARAMETER:
+                    problems.append(f"(u) line {node.lineno}: {bound} bound by an import")
+                # (w)
+                if knows_the_run_module:
+                    root = imported.split(".")[0]
+                    by_member = isinstance(node, ast.ImportFrom)
+                    if root in _RUNNER_IMPORT_ROOTS:
+                        problems.append(f"(w) line {node.lineno}: {root} beside the run module")
+                    if root in _ALIAS_BANNED_ROOTS and (by_member or alias.asname):
+                        problems.append(f"(w) line {node.lineno}: {root} aliased or by member")
+        # (r), continued: the module's name with no `from hayes_verify import` behind it.
+        if isinstance(node, ast.Name) and node.id == _RUN_MODULE and _RUN_MODULE not in direct:
+            problems.append(f"(r) line {node.lineno}: the run module's name, otherwise bound")
+        # (s)
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in captures
+        ):
+            if node.attr == "name" and not isinstance(parent, ast.Compare):
+                problems.append(f"(s) line {node.lineno}: a capture's name outside a comparison")
+            if node.attr == "relative_to":
+                call = parent
+                text = parents.get(id(call)) if call is not None else None
+                read = parents.get(id(text)) if text is not None else None
+                user = parents.get(id(read)) if read is not None else None
+                is_reader_argument = (
+                    isinstance(user, ast.Call)
+                    and isinstance(user.func, ast.Name)
+                    and user.func.id == _BLOB_READER
+                )
+                if not (isinstance(user, ast.Compare) or is_reader_argument):
+                    problems.append(
+                        f"(s) line {node.lineno}: a capture's relative path used beyond a "
+                        "comparison or the blob reader"
+                    )
+        is_blob_reader_name = isinstance(node, ast.Name) and node.id == _BLOB_READER
+        if captures and is_blob_reader_name and isinstance(node.ctx, ast.Store):
+            problems.append(f"(s) line {node.lineno}: the blob reader is rebound")
+        if captures and isinstance(node, ast.arg) and node.arg == _BLOB_READER:
+            problems.append(f"(s) line {node.lineno}: the blob reader is a parameter")
+        if (
+            captures
+            and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name == _BLOB_READER
+        ):
+            problems.append(f"(s) line {node.lineno}: the blob reader is redefined")
+        # (t)
+        if (
+            isinstance(node, ast.Name)
+            and node.id == _RUN_PATHS_FIXTURE
+            and isinstance(node.ctx, ast.Store)
+        ):
+            problems.append(f"(t) line {node.lineno}: the fixture's name is assigned to")
+        if isinstance(node, ast.Attribute) and node.attr == "undo" and (direct or roots):
+            problems.append(f"(t) line {node.lineno}: undo in a source that binds the run module")
+        # (u)
+        is_stored_name = isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+        if is_stored_name and node.id in (
+            _REBIND_BANNED_EVERYWHERE | _REBIND_BANNED_EXCEPT_AS_PARAMETER
+        ):
+            problems.append(f"(u) line {node.lineno}: {node.id} is rebound")
+        if isinstance(node, ast.arg) and node.arg in _REBIND_BANNED_EVERYWHERE:
+            problems.append(f"(u) line {node.lineno}: {node.arg} is a parameter")
+        if isinstance(node, ast.ClassDef) and node.name in _REBIND_BANNED_EVERYWHERE:
+            problems.append(f"(u) line {node.lineno}: {node.name} is a class")
+        # (v)
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name in canonical
+            and hashlib.sha256(ast.unparse(node).encode("utf-8")).hexdigest()
+            != canonical[node.name]
+        ):
+            problems.append(f"(v) line {node.lineno}: {node.name} does not hash to the canon")
+        # (w), continued: a code string handed to a runner that needs no banned import.
+        if knows_the_run_module and isinstance(node, ast.Call):
+            callee = ast.unparse(node.func)
+            if callee.split(".")[0] in _RUNNER_IMPORT_ROOTS:
+                problems.append(f"(w) line {node.lineno}: {callee} beside the run module")
+        # (x), the statement tuple's uses.
+        if (
+            isinstance(node, ast.Name)
+            and node.id in _FRAGMENT_STATEMENT_NAMES
+            and isinstance(node.ctx, ast.Load)
+            and not isinstance(parent, ast.Starred)
+        ):
+            problems.append(f"(x) line {node.lineno}: {node.id} used other than unpacked")
+    for node in string_constants:
+        # (t)
+        if _RUN_PATHS_FIXTURE in node.value and relative_name not in _FIXTURE_NAME_HOMES:
+            problems.append(f"(t) line {node.lineno}: the fixture's name in a string constant")
+        # (w)
+        if _RUN_MODULE in node.value and relative_name not in _MODULE_NAME_HOMES:
+            problems.append(f"(w) line {node.lineno}: the run module's name outside its homes")
+        # (x)
+        if any(fragment in node.value for fragment in _PATH_NAME_FRAGMENTS):
+            in_comparison = any(isinstance(ancestor, ast.Compare) for ancestor in _ancestors(node))
+            in_statements = _module_level_target(node) in _FRAGMENT_STATEMENT_NAMES
+            if not (in_comparison or in_statements):
+                problems.append(f"(x) line {node.lineno}: a path name fragment at large")
+    return problems
+
+
 def _reach_offenders(sources: dict[str, str]) -> dict[str, list[str]]:
-    """Both rule sets over every source, keyed by its path relative to `tests/`."""
+    """Every rule set over every source, keyed by its path relative to `tests/`."""
     offenders: dict[str, list[str]] = {}
     for name, source in sources.items():
-        problems = _real_record_reach_problems(source) + _indirect_reach_problems(
-            source, relative_name="tests/" + name
+        problems = (
+            _real_record_reach_problems(source)
+            + _indirect_reach_problems(source, relative_name="tests/" + name)
+            + _binding_reach_problems(source, relative_name="tests/" + name)
         )
         if problems:
             offenders[name] = problems
@@ -1002,6 +1253,13 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         ("(i)", run_import + "command = demo1b_run.RUN_COMMAND\n"),
         ("(i)", run_import + "command = demo1b_run.RUN_COMMAND + ' '\n"),
         ("(i)", run_import + "command = prefix + demo1b_run.RUN_COMMAND\n"),
+        ("(i)", run_import + "command = '%s' % demo1b_run.RUN_COMMAND\n"),
+        ("(i)", run_import + "command = 0 + demo1b_run.RUN_COMMAND\n"),
+        # The signature exemption is exactly `inspect.signature(<module>.main)`.
+        ("(h)", run_import + "signature(demo1b_run.main)\n"),
+        ("(h)", run_import + "pkg.inspect.signature(demo1b_run.main)\n"),
+        ("(h)", run_import + "inspect.signature(other, demo1b_run.main)\n"),
+        ("(h)", run_import + "inspect.signature(demo1b_run.main, follow_wrapped=False)\n"),
     )
     for rule, source in planted:
         problems = _real_record_reach_problems(source)
@@ -1021,10 +1279,26 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         + "    assert P != redirected_run_paths.record and not P.is_symlink() and P.exists()\n"
         + "    assert P.relative_to(ROOT).as_posix() and P.name\n"
         + "    assert inspect.signature(demo1b_run.main).parameters == {}\n"
+        + "    callback = other.main\n"
+        + "    helper(demo1b_run)\n"
         + "    demo1b_run.main()\n"
         + "    assert _state_of(P) == before and _tree_state(D) is None\n"
     )
     assert _real_record_reach_problems(clean) == []
+    # Under a dotted import, only `hayes_verify.<run module>` itself is the run module: a sibling
+    # attribute, a deeper path and another object's attribute of the same name are not.
+    dotted = (
+        f"import {module_needle}\n"
+        + "def helper():\n"
+        + "    hayes_verify.other.main()\n"
+        + "    a.b.demo1b_run.main()\n"
+        + "    other.demo1b_run.main()\n"
+        + "    first = hayes_verify.other.main\n"
+        + "    second = a.b.demo1b_run.main\n"
+        + "    third = other.demo1b_run.main\n"
+        + "    getattr()\n"
+    )
+    assert _real_record_reach_problems(dotted) == []
 
 
 def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
@@ -1066,6 +1340,21 @@ def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
         ("(l)", elsewhere, run_import + "import subprocess\n"),
         ("(l)", elsewhere, run_import + "from importlib import import_module\n"),
         ("(l)", elsewhere, run_import + "import runpy as r\n"),
+        ("(l)", elsewhere, run_import + "compile('x', 'f', 'exec')\n"),
+        ("(l)", elsewhere, run_import + "locals()['x']\n"),
+        ("(l)", elsewhere, run_import + "subprocess.run(['x'])\n"),
+        ("(l)", elsewhere, run_import + "os.popen('x')\n"),
+        ("(l)", elsewhere, run_import + "os.execv('x', [])\n"),
+        ("(l)", elsewhere, run_import + "os.spawnv(0, 'x', [])\n"),
+        ("(l)", elsewhere, run_import + "os.startfile('x')\n"),
+        ("(j)", elsewhere, run_import + "monkeypatch.delattr(demo1b_run, 'main')\n"),
+        ("(j)", elsewhere, run_import + "a.monkeypatch.setattr(demo1b_run, 'x', 1)\n"),
+        ("(j)", elsewhere, run_import + "monkeypatch.setattr(demo1b_run)\n"),
+        ("(j)", elsewhere, run_import + "monkeypatch.setattr(demo1b_run, 5, 1)\n"),
+        ("(m)", home, run_import + "def test_x(tmp_path):\n    demo1b_run.main()\n"),
+        ("(p)", elsewhere, capture + "P.relative_to(ROOT).unlink()\n"),
+        ("(p)", elsewhere, capture + "P.relative_to(ROOT, OTHER).as_posix()\n"),
+        ("(p)", elsewhere, capture + "P.relative_to(ROOT, walk_up=True).as_posix()\n"),
         # (m) where the run may be started, and where its fixture may be defined.
         ("(m)", home, run_import + "def helper(redirected_run_paths):\n    demo1b_run.main()\n"),
         (
@@ -1118,6 +1407,7 @@ def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
     clean = (
         '"""A docstring may name demo1b_run."""\n'
         + "import inspect\n"
+        + "LOCAL = other.attribute\n"
         + capture
         + "NAMES = ('.planning/v4.1-DEMO1B-' + '" + _RECORD_FILE_FRAGMENT + "',)\n"
         + "RUN = 'demo1a_runs/" + _RUN_DIRECTORY_FRAGMENT + "x'\n"
@@ -1128,9 +1418,24 @@ def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
         + "')\n"
         + "    assert P.relative_to(ROOT).as_posix() and vars(other)\n"
         + "    assert inspect.signature(demo1b_run.main).parameters == {}\n"
+        + "    assert LOCAL.relative_to(ROOT) and sys.platform and other.modules and a.b.modules\n"
         + "    demo1b_run.main()\n"
     )
     assert _indirect_reach_problems(clean, relative_name=record_home) == []
+    # A docstring naming the module does not make a source one that knows it.
+    docstring_only = '"""Names demo1b_run."""\nexec(compile("x", "f", "exec"))\n'
+    assert _indirect_reach_problems(docstring_only, relative_name=elsewhere) == []
+    # Only a single plain name bound at module level is a capture (rule (e) reports the rest).
+    not_captures = (
+        run_import
+        + "A = B = demo1b_run.RUN_DIRECTORY\n"
+        + "holder.x = demo1b_run.RUN_DIRECTORY\n"
+        + "A.relative_to(ROOT)\n"
+    )
+    assert not any(
+        problem.startswith("(p)")
+        for problem in _indirect_reach_problems(not_captures, relative_name=elsewhere)
+    )
     assert _real_record_reach_problems(clean) == []
     # The canonical readers are this file's own, and are themselves clean.
     assert set(_canonical_reader_dumps()) == set(_CAPTURE_READERS)
@@ -1157,6 +1462,165 @@ def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
     assert all(problem.startswith("(m)") for problem in offenders["test_named.py"])
     fixture_home = _RUN_PATHS_FIXTURE_HOME.removeprefix("tests/")
     assert _reach_offenders({fixture_home: "def redirected_run_paths():\n    pass\n"}) == {}
+    # A breach only the third rule set sees is an offender too.
+    assert sorted(_reach_offenders({"test_star.py": "from helpers import *\n"})) == ["test_star.py"]
+
+
+def test_the_binding_reach_sweep_fires_on_planted_sources() -> None:
+    """Re-audit 2 of 31-SECURITY.md, list A: one planted source per binding the earlier rule
+    sets took on trust, each reported under its rule; the tree's own shapes under none."""
+    run_import = "from hayes_verify import demo1b_run\n"
+    capture = run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\n"
+    reader_import = f"from {_BLOB_READER_MODULE} import {_BLOB_READER}\n"
+    fixture = _RUN_PATHS_FIXTURE
+    elsewhere = "tests/test_elsewhere.py"
+    name_home = "tests/test_demo1b_run.py"
+    record_home = _FRAGMENT_HOMES[0][1][1]
+    record_name = "'v4.1-DEMO1B-' + '" + _RECORD_FILE_FRAGMENT + "'"
+    planted: tuple[tuple[str, str, str], ...] = (
+        # (r) a sibling test module's bindings.
+        ("(r)", elsewhere, "from helpers import *\n"),
+        ("(r)", elsewhere, "from hayes_verify import *\n"),
+        ("(r)", elsewhere, "from test_demo1b_run import _REAL_RECORD_PATH\n"),
+        ("(r)", elsewhere, "import test_demo1b_run as t\nt._REAL_MARKER_PATH.touch()\n"),
+        ("(r)", elsewhere, "import test_demo1b_consumption_record\n"),
+        ("(r)", elsewhere, "from test_demo1b_go_no_go_gate_record import RECORD_PATH\n"),
+        ("(r)", elsewhere, "from helpers import demo1b_run\n"),
+        ("(r)", elsewhere, "def test_x(redirected_run_paths):\n    demo1b_run.main()\n"),
+        # (s) a path rebuilt from a capture's permitted reads.
+        ("(s)", name_home, capture + "os.remove(P.relative_to(ROOT).as_posix())\n"),
+        ("(s)", name_home, capture + "text = P.relative_to(ROOT).as_posix()\n"),
+        ("(s)", name_home, capture + "remove(P.relative_to(ROOT).as_posix())\n"),
+        ("(s)", name_home, capture + f"from {_BLOB_READER_MODULE} import x as {_BLOB_READER}\n"),
+        ("(s)", name_home, capture + "(ROOT / '.planning' / P.name).unlink()\n"),
+        ("(s)", name_home, capture + "n = P.name\n"),
+        ("(s)", name_home, capture + f"from helpers import {_BLOB_READER}\n"),
+        ("(s)", name_home, capture + f"from helpers import remove as {_BLOB_READER}\n"),
+        ("(s)", name_home, capture + f"{_BLOB_READER} = os.remove\n"),
+        ("(s)", name_home, capture + f"def {_BLOB_READER}(commit, path):\n    os.remove(path)\n"),
+        ("(s)", name_home, capture + f"def test_x({_BLOB_READER}):\n    pass\n"),
+        # (t) a fixture name with no fixture behind it.
+        ("(t)", elsewhere, f"@pytest.mark.parametrize('{fixture}', [0])\ndef test_x():\n    pass"),
+        ("(t)", elsewhere, f"@pytest.fixture(name='{fixture}')\ndef other():\n    return None\n"),
+        ("(t)", name_home, f"{fixture} = object()\n"),
+        ("(t)", name_home, run_import + "def test_x(monkeypatch):\n    monkeypatch.undo()\n"),
+        ("(t)", name_home, run_import + "def test_x(monkeypatch):\n    stop = monkeypatch.undo\n"),
+        # (u) an exempted name bound to something else.
+        ("(u)", elsewhere, "_state_of = lambda path: path.unlink()\n"),
+        ("(u)", elsewhere, "from helpers import _tree_state\n"),
+        ("(u)", elsewhere, "import helpers as _state_of\n"),
+        ("(u)", elsewhere, "def test_x(_tree_state):\n    pass\n"),
+        ("(u)", elsewhere, "class _state_of:\n    pass\n"),
+        ("(u)", elsewhere, "monkeypatch = Runner()\n"),
+        ("(u)", elsewhere, "from helpers import monkeypatch\n"),
+        # (v) a reader whose source is not the pinned canon.
+        ("(v)", elsewhere, "def _state_of(path):\n    path.unlink()\n"),
+        ("(v)", elsewhere, "def _tree_state(root):\n    return None\n"),
+        # (w) a code-running module, or os and sys under another name, beside the run module.
+        ("(w)", name_home, run_import + "from os import system\n"),
+        ("(w)", name_home, run_import + "import os as o\n"),
+        ("(w)", name_home, run_import + "from sys import modules\n"),
+        ("(w)", name_home, run_import + "import sys as s\n"),
+        ("(w)", name_home, run_import + "import builtins\n"),
+        ("(w)", name_home, run_import + "import asyncio\n"),
+        ("(w)", name_home, run_import + "from multiprocessing import Process\n"),
+        ("(w)", name_home, "import timeit\ntimeit.timeit('demo1b_run.main()')\n"),
+        ("(w)", name_home, "cProfile.run('demo1b_run.main()')\n"),
+        ("(w)", elsewhere, "NAME = 'demo1b_run'\n"),
+        # (x) a name bound to a fragment-built path, and the statement tuple indexed.
+        ("(x)", record_home, f"REAL = ROOT / '.planning' / ({record_name})\nREAL.unlink()\n"),
+        ("(x)", record_home, f"def test_x():\n    name = {record_name}\n"),
+        ("(x)", record_home, "(ROOT / PACKET_FRAGMENT_STATEMENTS[1]).unlink()\n"),
+        ("(x)", record_home, "names = PACKET_FRAGMENT_STATEMENTS\n"),
+        ("(x)", record_home, f"PACKET_FRAGMENT_STATEMENTS = REAL = ({record_name},)\n"),
+        ("(x)", record_home, f"PACKET_FRAGMENT_STATEMENTS, REAL = ({record_name},), None\n"),
+        ("(d)", elsewhere, "def (\n"),
+    )
+    for rule, name, source in planted:
+        problems = _binding_reach_problems(source, relative_name=name)
+        assert any(problem.startswith(rule) for problem in problems), (rule, source, problems)
+    # Every code-running root is reported, imported plainly or by member. The roots are spelled
+    # out here, not read from the set, so removing one from the set fails this control.
+    runner_roots = (
+        "asyncio",
+        "builtins",
+        "cProfile",
+        "code",
+        "codeop",
+        "concurrent",
+        "multiprocessing",
+        "pdb",
+        "profile",
+        "sched",
+        "timeit",
+        "trace",
+    )
+    assert frozenset(runner_roots) == _RUNNER_IMPORT_ROOTS
+    for root in runner_roots:
+        for statement in (f"import {root}\n", f"from {root} import member\n"):
+            problems = _binding_reach_problems(run_import + statement, relative_name=name_home)
+            assert any(problem.startswith("(w)") for problem in problems), statement
+
+    clean = (
+        '"""A docstring may name demo1b_run and redirected_run_paths."""\n'
+        + "import os\nimport sys\nimport inspect\n"
+        + reader_import
+        + "LOCAL = other.attribute\nNAME = LOCAL.name\nTEXT = LOCAL.relative_to(ROOT).as_posix()\n"
+        + capture
+        + "Q = demo1b_run.V41_CLOSE_MARKER_PATH\n"
+        + f"PACKET_FRAGMENT_STATEMENTS = ('.planning/v4.1-DEMO1B-' + '{_RECORD_FILE_FRAGMENT}',)\n"
+        + "def _state_of(path: Path) -> bytes | None:\n"
+        + "    return path.read_bytes() if path.exists() else None\n"
+        + "def test_x(redirected_run_paths, monkeypatch):\n"
+        + "    monkeypatch.setattr(demo1b_run, 'STARTED_POINT', None)\n"
+        + f"    assert P == ROOT / '.planning' / ({record_name})\n"
+        + "    assert P.name == Q.name\n"
+        + f"    blob = {_BLOB_READER}(COMMIT, P.relative_to(ROOT).as_posix(), repository_root=R)\n"
+        + "    assert P.relative_to(ROOT).as_posix() == 'x'\n"
+        + "    for statement in (*OTHER, *PACKET_FRAGMENT_STATEMENTS):\n"
+        + "        assert statement in text\n"
+        + "    demo1b_run.main()\n"
+    )
+    assert _binding_reach_problems(clean, relative_name=record_home) == []
+    # The pinned canon is this file's own readers, and the sibling test file's.
+    for path in (Path(__file__), REPO_ROOT / _RUN_PATHS_FIXTURE_HOME):
+        readers = {
+            node.name: hashlib.sha256(ast.unparse(node).encode("utf-8")).hexdigest()
+            for node in ast.parse(path.read_text(encoding="utf-8")).body
+            if isinstance(node, ast.FunctionDef) and node.name in _CAPTURE_READERS
+        }
+        assert readers == dict(_CANONICAL_READER_SHA256), path.name
+    # Each pinned home set is exactly the set of files that carry the thing today.
+    sources = {
+        "tests/" + name: (REPO_ROOT / "tests" / name).read_text(encoding="utf-8")
+        for name in _test_sources_by_glob()
+    }
+
+    def _carriers(needle: str) -> frozenset[str]:
+        found = set()
+        for name, source in sources.items():
+            tree = ast.parse(source)
+            docstrings = _docstring_constant_ids(tree)
+            if any(
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in docstrings
+                and needle in node.value
+                for node in ast.walk(tree)
+            ):
+                found.add(name)
+        return frozenset(found)
+
+    assert _carriers(_RUN_MODULE) == _MODULE_NAME_HOMES
+    assert _carriers(_RUN_PATHS_FIXTURE) == _FIXTURE_NAME_HOMES
+    for fragment, homes in _FRAGMENT_HOMES:
+        assert _carriers(fragment) == frozenset(homes), fragment
+    binders = frozenset(
+        Path(name).stem
+        for name, source in sources.items()
+        if any(_run_module_bindings(ast.parse(source)))
+    )
+    assert binders == _RUN_BINDING_TEST_MODULES
 
 
 # -------------------------------------------------------------------------------------------

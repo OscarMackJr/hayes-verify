@@ -1030,7 +1030,10 @@ def _binding_reach_problems(source: str, *, relative_name: str) -> list[str]:
                 # (r)
                 if alias.name == "*":
                     problems.append(f"(r) line {node.lineno}: a star import")
-                if imported.split(".")[0] in _RUN_BINDING_TEST_MODULES:
+                # Every dotted component of the module and of the imported name is compared, so
+                # `tests.<module>` and `from tests import <module>` are reported too (N1).
+                components = {*imported.split("."), *alias.name.split(".")}
+                if components & _RUN_BINDING_TEST_MODULES:
                     problems.append(f"(r) line {node.lineno}: imports a run-binding test module")
                 if (
                     isinstance(node, ast.ImportFrom)
@@ -1228,6 +1231,10 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         ("(e)", run_import + "(demo1b_run.RUN_DIRECTORY / 'x.json').write_bytes(b'x')\n"),
         ("(e)", run_import + "demo1b_run.CONSUMPTION_RECORD_PATH = Path('elsewhere')\n"),
         ("(e)", run_import + "def test_x():\n    p = demo1b_run.CONSUMPTION_RECORD_PATH\n"),
+        # A second target would be an unrestricted alias of the capture (G1).
+        ("(e)", run_import + "A = B = demo1b_run.CONSUMPTION_RECORD_PATH\n"),
+        ("(e)", run_import + "A, B = demo1b_run.CONSUMPTION_RECORD_PATH, None\n"),
+        ("(e)", run_import + "holder.x = demo1b_run.CONSUMPTION_RECORD_PATH\n"),
         ("(b)", run_import + "touch(demo1b_run.V41_ARCHIVED_CLOSE_MARKER_PATH)\n"),
         ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\nP.write_bytes(b'x')\n"),
         ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\nP.unlink()\n"),
@@ -1355,6 +1362,12 @@ def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
         ("(p)", elsewhere, capture + "P.relative_to(ROOT).unlink()\n"),
         ("(p)", elsewhere, capture + "P.relative_to(ROOT, OTHER).as_posix()\n"),
         ("(p)", elsewhere, capture + "P.relative_to(ROOT, walk_up=True).as_posix()\n"),
+        # The annotated capture, which is the form both real files use (G2).
+        (
+            "(p)",
+            elsewhere,
+            run_import + "P: Final = demo1b_run.RUN_DIRECTORY\nP.relative_to(ROOT).unlink()\n",
+        ),
         # (m) where the run may be started, and where its fixture may be defined.
         ("(m)", home, run_import + "def helper(redirected_run_paths):\n    demo1b_run.main()\n"),
         (
@@ -1375,6 +1388,8 @@ def test_the_indirect_reach_sweep_fires_on_planted_sources() -> None:
         ("(n)", elsewhere, "inspect = other\n"),
         ("(n)", elsewhere, "import other as inspect\n"),
         ("(n)", elsewhere, "from other import thing as inspect\n"),
+        ("(n)", elsewhere, "from other import inspect\n"),
+        ("(n)", elsewhere, "import inspect as inspect\n"),
         ("(n)", elsewhere, "def test_x(inspect):\n    pass\n"),
         # (o) a reader that is not the canonical one.
         ("(o)", elsewhere, "def _state_of(path):\n    path.unlink()\n"),
@@ -1485,6 +1500,9 @@ def test_the_binding_reach_sweep_fires_on_planted_sources() -> None:
         ("(r)", elsewhere, "import test_demo1b_run as t\nt._REAL_MARKER_PATH.touch()\n"),
         ("(r)", elsewhere, "import test_demo1b_consumption_record\n"),
         ("(r)", elsewhere, "from test_demo1b_go_no_go_gate_record import RECORD_PATH\n"),
+        ("(r)", elsewhere, "from tests.test_demo1b_run import _REAL_RECORD_PATH\n"),
+        ("(r)", elsewhere, "from tests import test_demo1b_run as t\n"),
+        ("(r)", elsewhere, "import tests.test_demo1b_consumption_record as c\n"),
         ("(r)", elsewhere, "from helpers import demo1b_run\n"),
         ("(r)", elsewhere, "def test_x(redirected_run_paths):\n    demo1b_run.main()\n"),
         # (s) a path rebuilt from a capture's permitted reads.
@@ -1526,6 +1544,8 @@ def test_the_binding_reach_sweep_fires_on_planted_sources() -> None:
         ("(w)", name_home, run_import + "from multiprocessing import Process\n"),
         ("(w)", name_home, "import timeit\ntimeit.timeit('demo1b_run.main()')\n"),
         ("(w)", name_home, "cProfile.run('demo1b_run.main()')\n"),
+        # One constant names the module and another does not: the source still knows it (G5).
+        ("(w)", name_home, "OTHER = 'unrelated'\nimport timeit\nNAME = 'demo1b_run'\n"),
         ("(w)", elsewhere, "NAME = 'demo1b_run'\n"),
         # (x) a name bound to a fragment-built path, and the statement tuple indexed.
         ("(x)", record_home, f"REAL = ROOT / '.planning' / ({record_name})\nREAL.unlink()\n"),

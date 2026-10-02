@@ -1387,3 +1387,30 @@ Not fixed here. Every fix changes an existing assertion, and
 `tests/test_demo1a_certification_replay.py` is a digested path of
 `docs/demo1a/DEMO_1A_CERTIFICATION.json`, so editing it bears on the DEMO-1A certification. The
 question goes to the developer.
+
+## DI-31-SUITE-01 -- developer ruling on the twelve absence-assertion failures
+
+Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-01 (local date; the
+suite ended 2026-10-02T00:07:20Z); not relayed through any subagent. Recorded verbatim.
+
+**Question as asked:** The suite at 1c60e6c2e3 has 12 new failures, all assertions that evidence/ or the real consumption record is absent (7 in test_aa4_run_record_sink.py, 2 in test_demo1b_run.py, 3 in the DEMO-1A certification tests). Both now exist by design. Fixing any of them changes an existing assertion, and test_demo1a_certification_replay.py is a digested path of the DEMO-1A certification. How should Phase 31 treat the twelve?
+
+**Options offered, in order, with the description shown beside each:**
+
+1. `Fix 9, carry 3 (Recommended)` -- Narrow the 9 assertions in test_aa4_run_record_sink.py and test_demo1b_run.py to allow exactly the one authorized run directory and the committed record, unchanged before and after. Carry the 3 DEMO-1A certification failures as disclosed; no certified file is edited. Needs a gap plan, review and another ~1.6 h suite.
+2. `Carry all 12` -- Edit no test. Record the twelve as a disclosed consequence of the authorized run; the known set becomes 18 while the package is on disk. Phase 31 closes on verifier and security audit with the suite red in those tests.
+3. `Fix all 12` -- Narrow all twelve assertions, including the DEMO-1A certification tests. That edits a certification-digested file, so DEMO-1A needs re-certification (the R27-01 pattern) inside v4.1.
+4. `Stop here` -- Make no change and do not close Phase 31 now. The ledger already records the suite result; you decide later.
+
+### Developer Ruling
+
+**Option selected (verbatim):** "Fix 9, carry 3 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**What this covers, and what it does not.** It authorises changing the failing assertions at
+`tests/test_aa4_run_record_sink.py:127` and `tests/test_demo1b_run.py:1661` and `:1689`, within the
+shape the option names. It authorises no edit to `tests/test_demo1a_certification_replay.py`,
+`tests/test_demo1a_certification_gate_record.py` or any other certified file; their three failures
+are carried as disclosed. The option was labelled "(Recommended)" by the orchestrator, and that
+label is part of what the developer saw.

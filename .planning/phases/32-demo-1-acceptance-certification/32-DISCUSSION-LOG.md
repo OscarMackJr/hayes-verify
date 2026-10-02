@@ -266,6 +266,27 @@ Acceptance gate shape (17 selections). Which gray areas remain unclear?"
 
 **Selected, verbatim:** "I'm ready for context"
 
+## Asked during planning (2026-10-02, /gsd-plan-phase 32, while research was running)
+
+Put by the orchestrator's own AskUserQuestion in the main session after it measured, read-only, that the
+prediction registers `predicted_refusal_position` and `predicted_refusing_check` per control and the sealed
+package carries neither field. No option was marked as recommended.
+
+**Question:** "The prediction registers a refusal position (4) and a refusing check
+(demo1a_applicability_resolution.py:_entry_refusal) for each control, but the sealed package carries neither
+field. D32-10 offered only 'equal' or 'different'. How should the packet treat these two predicted fields?"
+
+| Option | Description |
+|---|---|
+| Third status: not carried by the package | Rows for these two fields are marked 'not carried by the package': neither equal nor different, never shown as a match, and not a D32-11 stop. The packet says plainly that the run cannot confirm or refute them. |
+| Derive from source at the run's commit | The builder takes each control's actual refusal code from the package and finds, in the source at the package's recorded hayes_commit (016d0e73d8), which function and return position emit that code. That derived value is compared with the prediction and marked equal or different, labelled as derived, not recorded. |
+| Both | The row carries 'not carried by the package' as its status, plus a separately labelled derived value from source at the run's commit. Only package-carried fields can ever be 'equal' or 'different'. |
+| Treat as different, stop | A predicted field the run did not record is a divergence under D32-11: the phase stops and you rule how the packet presents it before the gate is prepared. |
+
+**Selected, verbatim:** "Third status: not carried by the package"
+
+Recorded in CONTEXT.md as D32-18.
+
 ## Claude's Discretion
 
 - Exact module, schema, record and file names; the pinned skip-reason string; JSON shapes beyond what the

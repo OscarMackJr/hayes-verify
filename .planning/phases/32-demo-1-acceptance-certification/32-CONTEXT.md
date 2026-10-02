@@ -104,6 +104,13 @@ AskUserQuestion in the main session on 2026-10-02. The verbatim record is in 32-
   ("the workflow file", singular), what the run read (two workflow files), and the developer's 2026-10-01
   ruling quoted verbatim with its commit (`1e53ee1c3b`) and its stated limit -- it is not an acceptance
   of the run's result. It is not a separate gate item.
+- **D32-18 A predicted field the package does not carry gets a third status** ("Third status: not carried
+  by the package"). Ruled 2026-10-02 during planning, after the orchestrator measured that the prediction
+  registers `predicted_refusal_position` and `predicted_refusing_check` per control and the sealed package
+  carries neither. Rows for these two fields are marked "not carried by the package": neither equal nor
+  different, never shown as a match, and not a D32-11 stop. The packet says plainly that the run cannot
+  confirm or refute them. Nothing is derived from source in their place. This refines D32-10; only a
+  field the package carries can be "equal" or "different".
 
 ### Acceptance gate (ACCEPT-03)
 - **D32-13 Three items: each limb, then acceptance** ("Three: each limb, then acceptance (Recommended)").
@@ -272,6 +279,26 @@ AskUserQuestion in the main session on 2026-10-02. The verbatim record is in 32-
 - D32-03 asks for byte-identical re-retained `.json` records, which carry a retrieval time. The
   researcher confirms from source that the replayed run reproduces those bytes. If it cannot by
   construction, that is a developer-ruling trigger, not a reason to narrow D32-03.
+- **Measured by the orchestrator on 2026-10-02, read-only, before planning** (the figures the plans are
+  checked against):
+  - The prediction registers, per control: `predicted_outcome`, `predicted_applicability`,
+    `predicted_condition_codes`, `predicted_refusal_code`, `predicted_refusal_position`,
+    `predicted_refusing_check`; and at run level: `exit_code`, `per_state_counts`, `run_status`. It also
+    carries seven `falsifiers`, an `ems_pin` and an approved-profile `document_sha256`.
+  - Against the sealed package: 21 of 21 outcomes equal; `control_results[].rationale.condition_codes`
+    equals `predicted_condition_codes` for 21 of 21 (ordered compare); the predicted refusal code is among
+    every control's condition codes; `per_state_counts`, `run_status`, the EMS pin and the profile sha256
+    are equal. No "different" row was found on any field the package carries.
+  - **The actual condition codes must be read from `control_results[].rationale.condition_codes`.**
+    `unresolved_conditions[].condition_code` holds only `APPLICABILITY_UNRESOLVED` per control; comparing
+    against it shows 21 false "different" rows.
+  - The package carries no refusal position and no refusing check (D32-18).
+  - `run_manifest` records `hayes_commit` `016d0e73d8e6e69054dd2dc7c1e4c0b89b0d2e54`, `run_id`
+    `RUN-20261001T222230Z-73fa37d7`, start `2026-10-01T22:22:30Z`, finish `2026-10-01T22:22:40Z`; the 12
+    retained records carry 5 distinct `retrieved_at_utc` instants. `package.json` is 40403 bytes, LF only.
+  - `known_limitations` codes: `LIVE_PACKAGE_NOT_PROMOTED`, `PLATFORM_ALERT_FLAG_MAY_BE_ABSENT`. Evidence
+    records: `EV-0001`, `EV-0002`, `EV-1001`, `EV-1002`, `EV-1003`. `evidence_citations` is empty for 21
+    of 21 controls.
 - D32-08 part 3 and D32-09 meet: the request-ledger figures (3 + 4 + 5) and the evidence record count are
   "listed totals". The planner pins exactly which numeric fields the schema admits.
 - The acceptance JSON record of D32-15 is written only after the ruling commit, and it must be able to

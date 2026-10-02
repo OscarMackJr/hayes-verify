@@ -404,7 +404,17 @@ _REAL_REACH_NEEDLES: Final[tuple[str, ...]] = (
     "hayes_verify." + "demo1b_run",
 )
 _REAL_PATH_ATTRIBUTES: Final[frozenset[str]] = frozenset(
-    {"CONSUMPTION_RECORD_PATH", "V41_CLOSE_MARKER_PATH", "RUN_DIRECTORY"}
+    {
+        "CONSUMPTION_RECORD_PATH",
+        "V41_CLOSE_MARKER_PATH",
+        "V41_ARCHIVED_CLOSE_MARKER_PATH",
+        "RUN_DIRECTORY",
+    }
+)
+# T-31-05 (31-SECURITY.md): the only uses a module-level capture of a real path may be put to.
+_CAPTURE_READERS: Final[frozenset[str]] = frozenset({"_state_of", "_tree_state"})
+_CAPTURE_READ_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {"exists", "is_symlink", "name", "relative_to"}
 )
 _RUN_MODULE: Final[str] = "demo1b_run"
 _RUN_PATHS_FIXTURE: Final[str] = "redirected_run_paths"
@@ -466,7 +476,15 @@ def _real_record_reach_problems(source: str) -> list[str]:
     (a) a non-docstring string constant carrying a real-record, real-marker or run-module needle;
     (b) a call passing a real-path attribute as a positional or keyword argument;
     (c) a call of the run module's `main` outside a function taking the run-paths fixture;
-    (d) unparseable source.
+    (d) unparseable source;
+    (e) a real-path attribute anywhere but as the whole value of a module-level capture or as a
+        comparison operand -- so a method called on it, an assignment to it and a path built
+        from it are each a breach (T-31-05, 31-SECURITY.md);
+    (f) a module-level capture of a real path used other than as a comparison operand, the one
+        argument of a named reader, or the object of a named read-only attribute;
+    (g) any name imported from the run module itself;
+    (h) the run module's `main` referenced other than as a call's callee, or `getattr` applied
+        to the run module.
     """
     try:
         tree = ast.parse(source)
@@ -489,6 +507,89 @@ def _real_record_reach_problems(source: str) -> list[str]:
                         f"(b) line {node.lineno}: {argument.attr} passed as a call argument"
                     )
     direct, roots = _run_module_bindings(tree)
+    parents = {
+        id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+    }
+    module_level = {id(statement) for statement in tree.body}
+
+    def _is_module_level_binding(statement: ast.AST | None) -> bool:
+        return isinstance(statement, (ast.Assign, ast.AnnAssign)) and id(statement) in module_level
+
+    def _is_run_module(node: ast.AST) -> bool:
+        if isinstance(node, ast.Name):
+            return node.id in direct
+        return (
+            isinstance(node, ast.Attribute)
+            and node.attr == _RUN_MODULE
+            and isinstance(node.value, ast.Name)
+            and node.value.id in roots
+        )
+
+    captures: set[str] = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Attribute) and node.attr in _REAL_PATH_ATTRIBUTES):
+            continue
+        parent = parents.get(id(node))
+        if isinstance(parent, ast.Compare):
+            continue
+        if _is_module_level_binding(parent) and parent.value is node:
+            targets = parent.targets if isinstance(parent, ast.Assign) else [parent.target]
+            if len(targets) == 1 and isinstance(targets[0], ast.Name):
+                captures.add(targets[0].id)
+                continue
+        problems.append(
+            f"(e) line {node.lineno}: {node.attr} used other than as a module-level capture "
+            "or a comparison operand"
+        )
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Name) and node.id in captures):
+            continue
+        parent = parents.get(id(node))
+        if isinstance(parent, ast.Compare):
+            continue
+        if _is_module_level_binding(parent) and isinstance(node.ctx, ast.Store):
+            continue
+        if isinstance(parent, ast.Attribute) and parent.attr in _CAPTURE_READ_ATTRIBUTES:
+            continue
+        if (
+            isinstance(parent, ast.Call)
+            and isinstance(parent.func, ast.Name)
+            and parent.func.id in _CAPTURE_READERS
+            and parent.args == [node]
+            and not parent.keywords
+        ):
+            continue
+        problems.append(f"(f) line {node.lineno}: the capture {node.id} used other than to read")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "hayes_verify." + _RUN_MODULE:
+            problems.append(f"(g) line {node.lineno}: a name imported from the run module")
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == "main"
+            and _is_run_module(node.value)
+        ):
+            parent = parents.get(id(node))
+            is_callee = isinstance(parent, ast.Call) and parent.func is node
+            # The one read-only reference allowed: `inspect.signature(<run module>.main)`.
+            is_signature_read = (
+                isinstance(parent, ast.Call)
+                and isinstance(parent.func, ast.Attribute)
+                and parent.func.attr == "signature"
+                and isinstance(parent.func.value, ast.Name)
+                and parent.func.value.id == "inspect"
+                and parent.args == [node]
+                and not parent.keywords
+            )
+            if not (is_callee or is_signature_read):
+                problems.append(f"(h) line {node.lineno}: the run's main referenced, not called")
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and node.args
+            and _is_run_module(node.args[0])
+        ):
+            problems.append(f"(h) line {node.lineno}: getattr applied to the run module")
 
     def _visit(node: ast.AST, parameters: frozenset[str] | None) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -562,6 +663,31 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
         ("(c)", run_import + "demo1b_run.main()\n"),
         ("(c)", f"import {module_needle}\ndef test_x(tmp_path):\n    {module_needle}.main()\n"),
         ("(d)", "def (\n"),
+        # T-31-05 (31-SECURITY.md): the ordinary pathlib forms, which (b) alone never saw.
+        ("(e)", run_import + "demo1b_run.CONSUMPTION_RECORD_PATH.write_bytes(b'x')\n"),
+        ("(e)", run_import + "demo1b_run.CONSUMPTION_RECORD_PATH.unlink()\n"),
+        ("(e)", run_import + "demo1b_run.V41_CLOSE_MARKER_PATH.touch()\n"),
+        ("(e)", run_import + "shutil.rmtree(demo1b_run.RUN_DIRECTORY.parent)\n"),
+        ("(e)", run_import + "(demo1b_run.RUN_DIRECTORY / 'x.json').write_bytes(b'x')\n"),
+        ("(e)", run_import + "demo1b_run.CONSUMPTION_RECORD_PATH = Path('elsewhere')\n"),
+        ("(e)", run_import + "def test_x():\n    p = demo1b_run.CONSUMPTION_RECORD_PATH\n"),
+        ("(b)", run_import + "touch(demo1b_run.V41_ARCHIVED_CLOSE_MARKER_PATH)\n"),
+        ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\nP.write_bytes(b'x')\n"),
+        ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\nP.unlink()\n"),
+        ("(f)", run_import + "P = demo1b_run.RUN_DIRECTORY\nshutil.rmtree(P)\n"),
+        ("(f)", run_import + "P = demo1b_run.RUN_DIRECTORY\nshutil.rmtree(P.parent)\n"),
+        ("(f)", run_import + "P = demo1b_run.RUN_DIRECTORY\nrmtree(P)\n"),
+        ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\n_state_of(P, P)\n"),
+        ("(f)", run_import + "P = demo1b_run.V41_CLOSE_MARKER_PATH\nopen(P, 'w')\n"),
+        ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\nQ = P\n"),
+        ("(f)", run_import + "P = demo1b_run.CONSUMPTION_RECORD_PATH\n_state_of(P, extra=1)\n"),
+        ("(g)", f"from {module_needle} import main\nmain()\n"),
+        ("(g)", f"from {module_needle} import CONSUMPTION_RECORD_PATH as P\n"),
+        ("(h)", run_import + "start = demo1b_run.main\nstart()\n"),
+        ("(h)", run_import + "threading.Thread(target=demo1b_run.main).start()\n"),
+        ("(h)", run_import + "other.signature(demo1b_run.main)\n"),
+        ("(h)", run_import + "inspect.call(demo1b_run.main)\n"),
+        ("(h)", run_import + "getattr(demo1b_run, 'ma' + 'in')()\n"),
     )
     for rule, source in planted:
         problems = _real_record_reach_problems(source)
@@ -570,9 +696,16 @@ def test_the_real_record_sweep_fires_on_planted_sources() -> None:
     clean = (
         f'"""A docstring may name {module_needle} and {record_needle}."""\n'
         + run_import
+        + "P = demo1b_run.CONSUMPTION_RECORD_PATH\n"
+        + "D: Final[Path] = demo1b_run.RUN_DIRECTORY\n"
         + "def test_x(redirected_run_paths):\n"
         + "    assert demo1b_run.CONSUMPTION_RECORD_PATH != redirected_run_paths.record\n"
+        + "    before = _state_of(P)\n"
+        + "    assert P != redirected_run_paths.record and not P.is_symlink() and P.exists()\n"
+        + "    assert P.relative_to(ROOT).as_posix() and P.name\n"
+        + "    assert inspect.signature(demo1b_run.main).parameters == {}\n"
         + "    demo1b_run.main()\n"
+        + "    assert _state_of(P) == before and _tree_state(D) is None\n"
     )
     assert _real_record_reach_problems(clean) == []
 

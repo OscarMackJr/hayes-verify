@@ -1087,3 +1087,38 @@ P32-H9: (a) `265`; (b) `0`; (c) `EXIT=0`.
 
 Items, in order: ACCOUNTED, TRACEABLE, ACCEPTANCE. All unasked and unruled. No ruling is recorded
 by this section.
+
+## 32-09 Task 1 -- acceptance record
+
+N0 (`git status --porcelain | wc -l` before any edit): `265`.
+
+Preconditions (R = `fc2ac0c8889a691b575644f48e557d4777b4b6fe`, the orchestrator's ruling-record commit):
+- `git show --name-status --format= fc2ac0c888` printed exactly
+  `M	.planning/phases/32-demo-1-acceptance-certification/32-CHECKPOINT-ACCEPTANCE-GATE.md`.
+- `git diff --quiet fc2ac0c888 HEAD -- <checkpoint> docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.md docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json; echo EXIT=$?` printed `EXIT=0`.
+- `test -e docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json; echo EXIT=$?` printed `EXIT=1` (before the build).
+
+Build: a scratchpad script read the checkpoint blob at R through `blob_at_commit` and
+`demo1a_git_reader.read_blob_bytes`, took the sha256 of the committed packet, its view and the
+replay record, and called `build_acceptance_record`; `acceptance_record_problems(record) == []`.
+It wrote the record as `_canonical_text(record) + "\n"` (LF). It printed
+`ACCEPTED True` and the item states `ACCOUNTED MEETS`, `TRACEABLE MEETS`, `ACCEPTANCE MEETS`.
+Record sha256: `3cc8419da8a24f683d30351374b2b624f23911d0fabd23c8ee73e39aed67ec29`.
+
+Binding test added: `test_the_acceptance_record_binds_to_the_ruling_commit_the_packet_and_the_replay_record`.
+Gate file with the record present: `40 passed in 10.93s`.
+
+RED (edit-and-restore of the committed record; backup sha256 equal to the restored record after
+each; each failure is the test's own assertion, none an import or missing-file error):
+- (i) `acceptance_state` ACCEPTED -> NOT_ACCEPTED: `assert [...] == []` at the schema-problems
+  assertion (`acceptance_record_problems`), "is not valid under any of the given schemas". Restored sha256 equal: True.
+- (ii) one hex character of `packet.sha256` changed: `assert b'{...' == b'{...'` at the rebuild
+  bytes equality, "At index 1545 diff: b'0' != b'e'". Restored sha256 equal: True.
+- (iii) `checkpoint.ruling_commit` -> R's parent (`fc2ac0c888^`): `assert ['...32-RED-OBSERVATIONS.md'] == ['...32-CHECKPOINT-ACCEPTANCE-GATE.md']`
+  at the ruling-commit change-set assertion. Restored sha256 equal: True.
+- (iv) last character of the ACCEPTANCE item's `option_selected_verbatim` changed (`MeetX`):
+  `assert [...] == []` at the schema-problems assertion, "items/0/option_selected_verbatim: 'MeetX' is not one of [...]". Restored sha256 equal: True.
+
+GREEN, verify command (gate file, phase30 governance, consumption record, line-length regression):
+`82 passed in 37.72s`. Record sha256 `3cc8419da8a24f683d30351374b2b624f23911d0fabd23c8ee73e39aed67ec29`;
+`acceptance_state` `ACCEPTED`; `phase_may_close` `True`.

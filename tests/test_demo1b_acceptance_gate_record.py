@@ -61,6 +61,7 @@ from test_demo1a_certification_gate_record import (
 from hayes_verify import demo1a_git_reader
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
+    blob_at_commit,
     ruling_record_problems,
 )
 
@@ -2951,4 +2952,53 @@ def test_a_faithful_not_ruled_record_is_admitted_for_an_unasked_acceptance_item(
             [(canonical, body)], [(canonical, body)], unasked_bytes, unasked_bytes
         )
         == []
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-09: the committed acceptance record is bound to the ruling commit, the packet, its view and
+# the replay record. The record is built by `build_acceptance_record` from the checkpoint blob at
+# the ruling commit; no agent chooses its state.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_acceptance_record_binds_to_the_ruling_commit_the_packet_and_the_replay_record() -> (
+    None
+):
+    raw = ACCEPTANCE_RECORD_PATH.read_bytes()
+    assert b"\r" not in raw
+    record = json.loads(raw.decode("utf-8"))
+    assert acceptance_record_problems(record) == []
+
+    ruling = record["checkpoint"]["ruling_commit"]
+    root = REPO_ROOT
+    head = demo1a_git_reader.resolve_head_commit(repository_root=root)
+    assert demo1a_git_reader.is_ancestor(ruling, head, repository_root=root)
+
+    parents = demo1a_git_reader.read_commit(ruling, repository_root=root)["parents"]
+    assert len(parents) == 1
+    changed = demo1a_git_reader.diff_tree_blobs(parents[0], ruling, repository_root=root)
+    assert sorted(changed) == [_CHECKPOINT_RELATIVE_PATH]
+
+    blob = blob_at_commit(ruling, _CHECKPOINT_RELATIVE_PATH, repository_root=root)
+    assert blob is not None
+    blob_bytes = demo1a_git_reader.read_blob_bytes(blob, repository_root=root)
+    blob_sha256 = hashlib.sha256(blob_bytes).hexdigest()
+    assert record["checkpoint"]["sha256_at_ruling_commit"] == blob_sha256
+    assert hashlib.sha256(RECORD_PATH.read_bytes()).hexdigest() == blob_sha256
+
+    checkpoint_text = blob_bytes.decode("utf-8")
+    rebuilt = build_acceptance_record(
+        checkpoint_text,
+        ruling_commit=ruling,
+        checkpoint_sha256=blob_sha256,
+        packet_sha256=hashlib.sha256(ACCEPTANCE_PACKET_PATH.read_bytes()).hexdigest(),
+        packet_view_sha256=hashlib.sha256(
+            (DEMO1B_DOCS / "DEMO_1_ACCEPTANCE_PACKET.md").read_bytes()
+        ).hexdigest(),
+        replay_record_sha256=hashlib.sha256(REPLAY_RECORD_PATH.read_bytes()).hexdigest(),
+    )
+    assert raw == (_canonical_text(rebuilt) + "\n").encode("utf-8")
+    assert record["acceptance_state"] == acceptance_state_of(
+        ruled_selection(checkpoint_text)["ACCEPTANCE"]
     )

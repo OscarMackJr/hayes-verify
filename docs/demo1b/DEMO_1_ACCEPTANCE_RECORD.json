@@ -1,0 +1,53 @@
+{
+  "acceptance_state": "ACCEPTED",
+  "checkpoint": {
+    "path": ".planning/phases/32-demo-1-acceptance-certification/32-CHECKPOINT-ACCEPTANCE-GATE.md",
+    "ruling_commit": "fc2ac0c8889a691b575644f48e557d4777b4b6fe",
+    "sha256_at_ruling_commit": "23c7f799f475d708c7587761c39169992edbf6c03e464fc47d3c319e5348d996"
+  },
+  "consumption_record": {
+    "commit": "a0117dfbeb998b9ab98c88c49b53ba5a0414d120"
+  },
+  "items": [
+    {
+      "asked": true,
+      "free_text_notes_verbatim": null,
+      "item_id": "ACCOUNTED",
+      "option_selected_verbatim": "Meets",
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-03; not relayed through any subagent.",
+      "state": "MEETS"
+    },
+    {
+      "asked": true,
+      "free_text_notes_verbatim": null,
+      "item_id": "TRACEABLE",
+      "option_selected_verbatim": "Meets",
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-03; not relayed through any subagent.",
+      "state": "MEETS"
+    },
+    {
+      "asked": true,
+      "free_text_notes_verbatim": null,
+      "item_id": "ACCEPTANCE",
+      "option_selected_verbatim": "Meets",
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-03; not relayed through any subagent.",
+      "state": "MEETS"
+    }
+  ],
+  "package": {
+    "sha256": "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e"
+  },
+  "packet": {
+    "path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+    "sha256": "e35c66c50603dfc8084840b4d64bd93527f508f9a0c05134c68b933035944518",
+    "view_path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.md",
+    "view_sha256": "11e2dfcda52d2428dd8d67cfa83120b1fbe94d767c6eba5eb080084abd4f35c5"
+  },
+  "record_kind": "DEMO1_ACCEPTANCE_RECORD",
+  "replay_record": {
+    "path": "docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json",
+    "sha256": "71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082"
+  },
+  "schema_version": "1.0.0",
+  "statement": "Acceptance is the developer's ruling on the run package. It is not a conclusion about the target repository."
+}

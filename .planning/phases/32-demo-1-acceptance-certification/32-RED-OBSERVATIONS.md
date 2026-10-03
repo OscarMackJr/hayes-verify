@@ -275,3 +275,9 @@ control.
 
 **GREEN:** `tests/test_demo1b_live_package_replay.py` `25 passed in 80.37s (0:01:20)`, 0 skipped.
 Replay file sha256 `854b351f5d294c995ae5dcc74841352d9c1c39ae3f821fbd611f312aab413482`.
+
+**P32-S1** (governance, consumption record, line length): `42 passed in 23.69s`.
+
+**P32-S2 plan sampling** (two files were added by this plan; sequential):
+1. profile boundaries, run-record sink, credential sweep, DEMO-1A certification: `92 passed in 9.33s`.
+2. all `tests/test_demo0_*.py`: `1119 passed in 3391.71s (0:56:31)`.

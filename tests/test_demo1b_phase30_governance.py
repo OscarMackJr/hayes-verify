@@ -282,6 +282,13 @@ _SANCTIONED_TEST_HELPER_IMPORTS: Final[dict[str, frozenset[str]]] = {
             "test_demo1a_evidence_acquisition",
         }
     ),
+    "tests/demo1b_acceptance_builder.py": frozenset(),
+    "tests/test_demo1b_acceptance_packet.py": frozenset(
+        {
+            "demo1b_acceptance_builder",
+            "demo1b_sealed_package",
+        }
+    ),
 }
 
 

@@ -289,3 +289,39 @@ orthestrator step. Summary line: `1 passed in 7.94s`, exit 0, one BEGIN and one 
 text between the markers, CRLF normalised to LF with each line LF-terminated, hashes to
 `ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c`, equal to the committed record's
 `output_sha256`. Porcelain 265 after the run; 0 `demo1b-replay-*` directories left in `$TEMP`.
+
+## 32-03 Task 1 -- comparison core
+
+**P32-H0.** `git status --porcelain | wc -l` at the start of plan 32-03: `N0 = 265` (required 265).
+
+Builder under mutation: `tests/demo1b_acceptance_builder.py`, sha256
+`c96b2d150f74c69867d96b67a5e3646ab95324825077b561e016f26609a643bc` (pre-mutation backup).
+
+**RED (i)** -- a `summary` key added to `comparison_rows`' return value:
+`test_the_comparison_covers_every_registered_field_and_has_no_summary` fails.
+- `E       AssertionError: assert {'falsifiers_...s', 'summary'} == {'falsifiers_...n_level_rows'}` /
+  `E         Extra items in the left set: 'summary'`
+- Summary: `1 failed in 0.14s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- ordered condition-code comparison made order-insensitive (sorted):
+`test_a_planted_divergence_is_reported_as_different` fails.
+- `E       AssertionError: assert [] == [('EMS-CTRL-0...ition_codes')]` /
+  `E         Right contains one more item: ('EMS-CTRL-009', 'predicted_condition_codes')`
+- Summary: `1 failed in 0.23s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- not-carried rows made carried, `row_state`'s not-compared guard dropped, and
+`run.exit_code` read from a hand-added same-named package key:
+`test_a_field_the_package_does_not_carry_is_never_equal_or_different` fails.
+- `E               AssertionError: assert 'DIFFERENT' == 'NOT_CARRIED_BY_THE_PACKAGE'`
+- Summary: `1 failed in 0.18s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- one `assert` planted in `canonical_text`:
+`test_the_builder_is_leak_scope_clean` fails.
+- `E       AssertionError: assert ['L1 line 111...overned code'] == []` /
+  `E         Left contains one more item: 'L1 line 111: assert statement in governed code'`
+- Summary: `1 failed in 0.19s`. Restore sha256 equal to the backup.
+
+**GREEN:** `tests/test_demo1b_acceptance_packet.py` (4 tests), governance, consumption record and
+line length together: `46 passed in 32.25s`. Builder sha256 equal to the backup after the REDs;
+packet test file sha256 `be81bf60edfe17c10961b6fabbace9330695a218be2573c7b2ac1c9053f4e50e`.
+Governance helper-import pin has 22 entries.

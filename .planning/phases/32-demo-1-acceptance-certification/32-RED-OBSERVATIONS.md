@@ -983,3 +983,20 @@ Comment-only correction in `tests/demo1b_acceptance_builder.py`; there is no beh
 a RED test. It now says the tuple is pinned to four literals by
 `test_the_ruled_paths_are_the_run_entrys_acquisition_paths` (32-03's stated fallback) and that no
 test compares it with the run entry's tuple. Verified by the P32-S1 run that follows this fix set.
+
+## 32-REVIEW-2 fixes
+
+Ruling: "Fix R2-CR-01 + R2-WR-04, round 3". The other R2 findings are carried as debt.
+
+### R2-CR-01 -- acceptance-kind record under a non-canonical name
+
+**RED:** `acceptance_records_follow_ruling_problems` first written with the round-2 behaviour (the
+ruling check applied only to a file named `DEMO_1_ACCEPTANCE_RECORD.json`), plus the new test
+`test_every_acceptance_record_follows_the_ruling_and_sits_at_the_canonical_path`:
+`-k canonical_path` gave `1 failed, 32 deselected in 0.42s`; real assertion failure
+`assert acceptance_records_follow_ruling_problems(renamed, unruled) != []` / `AssertionError:
+assert [] != []`, for a fabricated ACCEPTED record at `DEMO_1_ACCEPTANCE_RECORD_FINAL.json`.
+
+**GREEN:** every acceptance-kind record found is reported unless it sits at
+`ACCEPTANCE_RECORD_PATH.name`, and `acceptance_record_ruling_problems` is applied to every one.
+`tests/test_demo1b_acceptance_gate_record.py` `33 passed in 0.88s` (32 before, plus the new test).

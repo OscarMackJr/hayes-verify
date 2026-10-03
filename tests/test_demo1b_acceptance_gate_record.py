@@ -2471,3 +2471,86 @@ def test_a_committed_acceptance_record_follows_the_committed_checkpoint_ruling()
     if ACCEPTANCE_RECORD_PATH.exists():
         committed = json.loads(ACCEPTANCE_RECORD_PATH.read_text(encoding="utf-8"))
         assert acceptance_record_ruling_problems(_read_record(), committed) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-REVIEW-2 R2-CR-01: every acceptance-kind record, under any file name, follows the ruling and
+# sits at the one canonical path. Ruling: "Fix R2-CR-01 + R2-WR-04, round 3".
+# ---------------------------------------------------------------------------------------------
+
+
+def _acceptance_kind_records(directory: Path) -> list[tuple[Path, dict]]:
+    """Every `*.json` under `directory` that parses to a dict whose `record_kind` is exactly the
+    acceptance-record kind. An unparseable file is skipped here; `committed_acceptance_record_
+    problems` reports it."""
+    found: list[tuple[Path, dict]] = []
+    for path in sorted(directory.glob("*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if isinstance(document, dict) and document.get("record_kind") == ACCEPTANCE_RECORD_KIND:
+            found.append((path, document))
+    return found
+
+
+def acceptance_records_follow_ruling_problems(directory: Path, checkpoint_text: str) -> list[str]:
+    """Every problem with the acceptance-kind records under `directory`, judged against
+    `checkpoint_text`."""
+    problems: list[str] = []
+    for path, document in _acceptance_kind_records(directory):
+        if path.name != ACCEPTANCE_RECORD_PATH.name:
+            problems.append(f"{path.name}: not at the canonical name {ACCEPTANCE_RECORD_PATH.name}")
+        problems.extend(
+            f"{path.name}: {problem}"
+            for problem in acceptance_record_ruling_problems(checkpoint_text, document)
+        )
+    return problems
+
+
+def test_every_acceptance_record_follows_the_ruling_and_sits_at_the_canonical_path(
+    tmp_path: Path,
+) -> None:
+    # The committed tree: every record of the kind, found under any name.
+    assert acceptance_records_follow_ruling_problems(DEMO1B_DOCS, _read_record()) == []
+
+    unruled = _checkpoint_text({})
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets", "ACCEPTANCE": "Does not meet"}
+    )
+
+    # A fabricated ACCEPTED record under a non-canonical name: the schema-only sweep admits it,
+    # the placement and ruling check refuses it.
+    renamed = tmp_path / "renamed"
+    renamed.mkdir()
+    fabricated = _canonical_text(_valid_record("Meets"))
+    (renamed / "DEMO_1_ACCEPTANCE_RECORD_FINAL.json").write_text(fabricated, encoding="utf-8")
+    assert committed_acceptance_record_problems(renamed) == []
+    assert acceptance_records_follow_ruling_problems(renamed, unruled) != []
+
+    # Even a faithful record is refused under a non-canonical name.
+    faithful_renamed = tmp_path / "faithful_renamed"
+    faithful_renamed.mkdir()
+    (faithful_renamed / "DEMO_1_ACCEPTANCE_RECORD_FINAL.json").write_text(
+        _canonical_text(_built(ruled_text)), encoding="utf-8"
+    )
+    assert acceptance_records_follow_ruling_problems(faithful_renamed, ruled_text) != []
+
+    # A canonical-name fabricated record judged against an unruled checkpoint is refused.
+    canonical_fabricated = tmp_path / "canonical_fabricated"
+    canonical_fabricated.mkdir()
+    (canonical_fabricated / ACCEPTANCE_RECORD_PATH.name).write_text(fabricated, encoding="utf-8")
+    assert acceptance_records_follow_ruling_problems(canonical_fabricated, unruled) != []
+
+    # A faithful canonical-name record judged against a ruled text passes.
+    canonical_faithful = tmp_path / "canonical_faithful"
+    canonical_faithful.mkdir()
+    (canonical_faithful / ACCEPTANCE_RECORD_PATH.name).write_text(
+        _canonical_text(_built(ruled_text)), encoding="utf-8"
+    )
+    assert acceptance_records_follow_ruling_problems(canonical_faithful, ruled_text) == []
+
+    # No record of the kind at all: nothing to refuse.
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert acceptance_records_follow_ruling_problems(empty, unruled) == []

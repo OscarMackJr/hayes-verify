@@ -757,3 +757,24 @@ fails.
 **P32-S2 plan sampling (32-06), after the Task 2 commit `4373d11e9b`:**
 - Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification): `92 passed in 9.06s`.
 - Invocation 2 (all `tests/test_demo0_*.py`): `1119 passed in 3373.60s (0:56:13)`.
+
+## 32-10 Task 1 -- figure functions
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`.
+
+**RED (i)** -- `expected_review_figure_lines` made to omit the per-control status lines (the control
+loop iterates an empty list): `test_the_expected_review_figure_lines_are_derived_from_the_two_records`
+fails.
+- `E       AssertionError: assert ['- run-level...PACKAGE: `1`'] == ['- EMS-CTRL-...THE_PACKAGE`']`
+- Summary: `1 failed in 0.31s`. Restore sha256 equal (`b73b682c6e97633d`).
+
+**RED (ii)** -- `review_packet_figure_problems`' token rule disarmed (the token loop iterates an
+empty list): `test_the_review_packet_figure_check_fires_on_a_planted_mismatch` fails.
+- `E           AssertionError: loose token` / `E           assert [] != []`
+- Summary: `1 failed in 0.33s`. Restore sha256 equal (`b73b682c6e97633d`).
+
+**GREEN:** `tests/test_demo1b_acceptance_gate_record.py` collects 14, all pass. Verify run (gate file,
+governance, consumption record, line-length gate): `56 passed in 35.90s`.
+
+`test -e .planning/phases/32-demo-1-acceptance-certification/32-ACCEPTANCE-REVIEW-PACKET.md` is false:
+the packet does not exist, and no test of this task reads it.

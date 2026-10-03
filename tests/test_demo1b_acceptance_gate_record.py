@@ -35,6 +35,8 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from itertools import combinations
 from pathlib import Path
@@ -334,6 +336,262 @@ def _ruled_variant(
 
 
 # ---------------------------------------------------------------------------------------------
+# The review packet's figure fidelity (32-10). Every figure line of the review packet is derived
+# from the two committed documents by `expected_review_figure_lines`; nothing is typed by hand.
+# ---------------------------------------------------------------------------------------------
+
+FIGURE_SECTIONS: Final[tuple[str, ...]] = (
+    "## The package",
+    "## Replay",
+    "## Comparison",
+    "## Observations",
+)
+
+# The pinned order of a control's six per-control comparison fields (32-03).
+PER_CONTROL_FIELD_ORDER: Final[tuple[str, ...]] = (
+    "predicted_outcome",
+    "predicted_applicability",
+    "predicted_condition_codes",
+    "predicted_refusal_code",
+    "predicted_refusal_position",
+    "predicted_refusing_check",
+)
+
+# The full 40-hex SHAs of the ruling commits the review packet cites, beyond those the committed
+# packet and replay record already hold. Each must resolve through `read_commit`.
+PINNED_CITED_COMMITS: Final[tuple[str, ...]] = ()
+
+_FIGURE_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^- [^`]+: `[^`]*`")
+_REVIEW_TOKEN_RES: Final[tuple[re.Pattern[str], ...]] = (
+    re.compile(r"\b[0-9a-f]{64}\b"),
+    re.compile(r"\b[0-9a-f]{40}\b"),
+    re.compile(r"\bEV-[0-9]{4}\b"),
+    re.compile(r"\bRESP-[0-9]{4}\b"),
+    re.compile(r"\bEMS-CTRL-[0-9]{3}\b"),
+)
+
+
+def _figure(label: str, value: object) -> str:
+    return f"- {label}: `{value}`"
+
+
+def _truth(flag: object) -> str:
+    return "true" if flag else "false"
+
+
+def _status_counts(rows: list[dict]) -> list[tuple[str, int]]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    return sorted(counts.items())
+
+
+def expected_review_figure_lines(
+    acceptance_packet: dict, replay_record: dict, replay_record_sha256: str
+) -> dict[str, list[str]]:
+    """Pure: the figure lines (`- <label>: ` plus one backticked value) the review packet must
+    carry, by section heading, derived from the two committed documents alone."""
+    subject = acceptance_packet["subject"]
+    output = replay_record["output"]
+    comparison = acceptance_packet["comparison"]
+    not_predicted = acceptance_packet["not_predicted"]
+    ledger = not_predicted["request_ledger"]
+    tree = not_predicted["retained_tree"]
+
+    package = [
+        _figure("package sha256", subject["package_sha256"]),
+        _figure("package kind", subject["package_kind"]),
+        _figure("target id", subject["target_id"]),
+        _figure("target commit", subject["target_commit_sha"]),
+        _figure("run status", acceptance_packet["run_status"]),
+        _figure("control count", acceptance_packet["control_count"]),
+    ]
+    for state, count in sorted(acceptance_packet["per_state_counts"].items()):
+        package.append(_figure(f"controls {state}", count))
+
+    replay = [
+        _figure("replay record sha256", replay_record_sha256),
+        _figure("output sha256", replay_record["output_sha256"]),
+        _figure("sealed package sha256", output["sealed_package_sha256"]),
+        _figure("replayed package sha256", output["replayed_package_sha256"]),
+        _figure("retained files compared", output["retained_file_count"]),
+        _figure("artifacts consumed", output["consumed_artifact_count"]),
+        _figure("measured at head", replay_record["measured_at_head"]),
+    ]
+
+    compare: list[str] = []
+    for status, count in _status_counts(comparison["per_control_rows"]):
+        compare.append(_figure(f"per-control rows {status}", count))
+    for status, count in _status_counts(comparison["run_level_rows"]):
+        compare.append(_figure(f"run-level rows {status}", count))
+    by_control: dict[str, dict[str, str]] = {}
+    for row in comparison["per_control_rows"]:
+        by_control.setdefault(row["control_id"], {})[row["field"]] = row["status"]
+    for control in acceptance_packet["controls"]:
+        statuses = by_control.get(control["control_id"], {})
+        compare.append(
+            _figure(
+                control["control_id"],
+                " ".join(statuses.get(field, "MISSING") for field in PER_CONTROL_FIELD_ORDER),
+            )
+        )
+
+    observed: list[str] = []
+    for stage in ledger["stages"]:
+        observed.append(_figure(f"requests {stage['stage']}", stage["request_count"]))
+    observed.append(_figure("requests total", ledger["request_total"]))
+    observed.append(
+        _figure(
+            "evidence record ids",
+            ", ".join(record["evidence_record_id"] for record in not_predicted["evidence_records"]),
+        )
+    )
+    observed.append(_figure("evidence records", not_predicted["evidence_record_count"]))
+    for ruled in not_predicted["ruled_paths"]:
+        listed = _truth(ruled["listed_in_retained_tree"])
+        observed.append(_figure(f"{ruled['path']} listed in retained tree", listed))
+    observed.append(_figure("retained tree entries", tree["entry_count"]))
+    observed.append(_figure("retained tree truncated", _truth(tree["truncated"])))
+
+    return dict(zip(FIGURE_SECTIONS, (package, replay, compare, observed), strict=True))
+
+
+def _h2_sections(text: str) -> dict[str, list[str]]:
+    """Pure: each `## ` heading line (exactly two hashes) to the lines under it, up to the next."""
+    sections: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in _normalise(text).split("\n"):
+        if line.startswith("## "):
+            current = sections.setdefault(line.rstrip(), [])
+        elif current is not None:
+            current.append(line)
+    return sections
+
+
+def _canonical_text(document: dict) -> str:
+    return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False)
+
+
+def _review_tokens(text: str) -> set[str]:
+    return {token for pattern in _REVIEW_TOKEN_RES for token in pattern.findall(text)}
+
+
+def review_packet_figure_problems(
+    packet_text: str,
+    acceptance_packet: dict,
+    replay_record: dict,
+    replay_record_sha256: str,
+) -> list[str]:
+    """Pure: every figure the review packet gets wrong. An expected figure line missing from its
+    section; a `- <label>: ` figure line in one of the four sections that is not expected; and any
+    digest, commit or record id anywhere in the packet that neither document (nor
+    `PINNED_CITED_COMMITS`) holds."""
+    expected = expected_review_figure_lines(acceptance_packet, replay_record, replay_record_sha256)
+    sections = _h2_sections(packet_text)
+    problems: list[str] = []
+    for heading in FIGURE_SECTIONS:
+        if heading not in sections:
+            problems.append(f"missing section {heading!r}")
+            continue
+        present = [line for line in sections[heading] if _FIGURE_LINE_RE.match(line)]
+        for line in expected[heading]:
+            if line not in present:
+                problems.append(f"{heading}: expected figure line missing: {line}")
+        for line in present:
+            if line not in expected[heading]:
+                problems.append(f"{heading}: unexpected figure line: {line}")
+    known = (
+        _review_tokens(_canonical_text(acceptance_packet))
+        | _review_tokens(_canonical_text(replay_record))
+        | set(PINNED_CITED_COMMITS)
+    )
+    for token in sorted(_review_tokens(packet_text) - known):
+        problems.append(f"token not in the committed records: {token}")
+    return problems
+
+
+def _synthetic_review_records() -> tuple[dict, dict, str]:
+    """Small hand-built acceptance packet and replay record carrying only the keys
+    `expected_review_figure_lines` reads. Two controls. Never written anywhere."""
+    package_sha = hashlib.sha256(b"synthetic package").hexdigest()
+    rows = []
+    for control_id in ("EMS-CTRL-001", "EMS-CTRL-002"):
+        for field in PER_CONTROL_FIELD_ORDER:
+            carried = field not in ("predicted_refusal_position", "predicted_refusing_check")
+            rows.append(
+                {
+                    "control_id": control_id,
+                    "field": field,
+                    "status": "EQUAL" if carried else "NOT_CARRIED_BY_THE_PACKAGE",
+                }
+            )
+    acceptance_packet = {
+        "subject": {
+            "package_sha256": package_sha,
+            "package_kind": "SYNTHETIC_PACKAGE",
+            "target_id": "TARGET-synthetic",
+            "target_commit_sha": hashlib.sha1(b"synthetic target").hexdigest(),
+            "replay_record": {"sha256": hashlib.sha256(b"synthetic replay").hexdigest()},
+        },
+        "run_status": "SYNTHETIC_STATUS",
+        "control_count": 2,
+        "per_state_counts": {"PASS": 0, "UNSUPPORTED": 2},
+        "controls": [{"control_id": "EMS-CTRL-001"}, {"control_id": "EMS-CTRL-002"}],
+        "comparison": {
+            "per_control_rows": rows,
+            "run_level_rows": [
+                {"control_id": None, "field": "run.status", "status": "EQUAL"},
+                {
+                    "control_id": None,
+                    "field": "run.exit_code",
+                    "status": "NOT_CARRIED_BY_THE_PACKAGE",
+                },
+            ],
+        },
+        "not_predicted": {
+            "request_ledger": {
+                "request_total": 5,
+                "stages": [
+                    {"stage": "STAGE_ONE", "request_count": 2},
+                    {"stage": "STAGE_TWO", "request_count": 3},
+                ],
+            },
+            "evidence_records": [
+                {"evidence_record_id": "EV-0001"},
+                {"evidence_record_id": "EV-0002"},
+            ],
+            "evidence_record_count": 2,
+            "ruled_paths": [
+                {"path": "README.md", "listed_in_retained_tree": True},
+                {"path": "SECURITY.md", "listed_in_retained_tree": False},
+            ],
+            "retained_tree": {"entry_count": 7, "truncated": False},
+        },
+    }
+    replay_record = {
+        "output_sha256": hashlib.sha256(b"synthetic output").hexdigest(),
+        "measured_at_head": hashlib.sha1(b"synthetic head").hexdigest(),
+        "output": {
+            "sealed_package_sha256": package_sha,
+            "replayed_package_sha256": package_sha,
+            "retained_file_count": 4,
+            "consumed_artifact_count": 5,
+        },
+    }
+    return acceptance_packet, replay_record, hashlib.sha256(b"synthetic replay").hexdigest()
+
+
+def _synthetic_review_text(expected: dict[str, list[str]]) -> str:
+    """In-memory review text: the four figure headings, each with its expected lines, a table row
+    the figure grammar must not read, and a prose line."""
+    lines = ["Prepared by an agent. It rules on nothing.", ""]
+    for heading in FIGURE_SECTIONS:
+        lines.extend([heading, "", *expected[heading], ""])
+    lines.extend(["| run.status | EQUAL |", "", "A prose line with no figure.", ""])
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
 # The record-shape tests: each holds over the unruled record and over the ruled record
 # ---------------------------------------------------------------------------------------------
 
@@ -582,3 +840,101 @@ def test_checkpoint_every_header_is_at_most_twelve_characters() -> None:
     for item_id in ITEM_IDS:
         header = ITEM_HEADERS[item_id]
         assert len(header) <= 12, (item_id, header)
+
+
+# ---------------------------------------------------------------------------------------------
+# The review packet's figure functions, proven over synthetic records (32-10 Task 1)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_expected_review_figure_lines_are_derived_from_the_two_records() -> None:
+    packet, replay, replay_sha = _synthetic_review_records()
+    expected = expected_review_figure_lines(packet, replay, replay_sha)
+    assert tuple(expected) == FIGURE_SECTIONS
+    for heading, lines in expected.items():
+        assert lines, heading
+        for line in lines:
+            assert re.fullmatch(r"- [^`]+: `[^`]+`", line), (heading, line)
+
+    compare = expected["## Comparison"]
+    assert "- per-control rows EQUAL: `8`" in compare
+    assert "- per-control rows NOT_CARRIED_BY_THE_PACKAGE: `4`" in compare
+    assert "- run-level rows EQUAL: `1`" in compare
+    assert "- run-level rows NOT_CARRIED_BY_THE_PACKAGE: `1`" in compare
+    status_line = (
+        "EQUAL EQUAL EQUAL EQUAL NOT_CARRIED_BY_THE_PACKAGE NOT_CARRIED_BY_THE_PACKAGE"
+    )
+    assert compare[-2:] == [
+        f"- EMS-CTRL-001: `{status_line}`",
+        f"- EMS-CTRL-002: `{status_line}`",
+    ]
+    assert "- requests total: `5`" in expected["## Observations"]
+    assert "- evidence record ids: `EV-0001, EV-0002`" in expected["## Observations"]
+    assert "- README.md listed in retained tree: `true`" in expected["## Observations"]
+    assert "- SECURITY.md listed in retained tree: `false`" in expected["## Observations"]
+
+    # One row changed: exactly the count lines and that control's status line move.
+    packet["comparison"]["per_control_rows"][3]["status"] = "DIFFERENT"
+    changed = expected_review_figure_lines(packet, replay, replay_sha)
+    assert changed != expected
+    for heading in FIGURE_SECTIONS:
+        if heading != "## Comparison":
+            assert changed[heading] == expected[heading], heading
+    moved = set(expected["## Comparison"]) ^ set(changed["## Comparison"])
+    changed_line = (
+        "EQUAL EQUAL EQUAL DIFFERENT NOT_CARRIED_BY_THE_PACKAGE NOT_CARRIED_BY_THE_PACKAGE"
+    )
+    assert moved == {
+        "- per-control rows EQUAL: `8`",
+        "- per-control rows EQUAL: `7`",
+        "- per-control rows DIFFERENT: `1`",
+        f"- EMS-CTRL-001: `{status_line}`",
+        f"- EMS-CTRL-001: `{changed_line}`",
+    }, moved
+    assert changed["## Comparison"][-1] == expected["## Comparison"][-1]
+
+
+def test_the_review_packet_figure_check_fires_on_a_planted_mismatch() -> None:
+    packet, replay, replay_sha = _synthetic_review_records()
+    expected = expected_review_figure_lines(packet, replay, replay_sha)
+    honest = _synthetic_review_text(expected)
+    assert review_packet_figure_problems(honest, packet, replay, replay_sha) == []
+
+    package_sha = packet["subject"]["package_sha256"]
+    flipped = ("0" if package_sha[0] != "0" else "1") + package_sha[1:]
+    mutants = {
+        "status count": honest.replace(
+            "- per-control rows EQUAL: `8`", "- per-control rows EQUAL: `9`", 1
+        ),
+        "stage count": honest.replace(
+            "- requests STAGE_ONE: `2`", "- requests STAGE_ONE: `3`", 1
+        ),
+        "digest": honest.replace(package_sha, flipped, 1),
+        "unknown record id": honest.replace("EV-0002", "EV-9999", 1),
+        "deleted line": honest.replace("- requests total: `5`\n", "", 1),
+        "control status line": honest.replace(
+            "- EMS-CTRL-002: `EQUAL EQUAL", "- EMS-CTRL-002: `EQUAL DIFFERENT", 1
+        ),
+        "extra figure line": honest.replace(
+            "- requests total: `5`\n", "- requests total: `5`\n- requests extra: `1`\n", 1
+        ),
+        "loose token": honest + "\nSee EV-9999 for the rest.\n",
+    }
+    for name, mutant in mutants.items():
+        assert mutant != honest, name
+        assert review_packet_figure_problems(mutant, packet, replay, replay_sha) != [], name
+    # The digest mutant is reported by the token rule as well as by the missing figure line.
+    assert any(
+        flipped in problem
+        for problem in review_packet_figure_problems(mutants["digest"], packet, replay, replay_sha)
+    )
+    assert any(
+        "EV-9999" in problem
+        for problem in review_packet_figure_problems(
+            mutants["unknown record id"], packet, replay, replay_sha
+        )
+    )
+    assert any(
+        problem.startswith("missing section")
+        for problem in review_packet_figure_problems("", packet, replay, replay_sha)
+    )

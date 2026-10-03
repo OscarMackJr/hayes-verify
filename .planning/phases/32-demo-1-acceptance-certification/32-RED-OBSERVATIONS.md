@@ -658,3 +658,34 @@ test in a subprocess, restore in a `finally`, compare sha256 (packet restores eq
 
 **GREEN:** verify command (packet, governance, consumption record, line length): `77 passed in 44.35s`;
 the packet file collects 35. Ruff on the two edited `.py` files: clean.
+
+## 32-05 Task 3 -- sweeps
+
+N0 = 265 before this task. Real sweep over the committed packet and view, measured before the tests:
+`body_text_count` 7724, 0 body-sweep problems; 8 vocabulary hits, exactly the pinned list (JSON:
+`/what_this_packet_is_not/0` compliance; `/what_this_packet_is_not/1` score, grade, percent; view: the
+same four on the two rendered lines, located by line sha256). No added vocabulary exception and no
+mask widening. No RED copies retained content into any file.
+
+**RED (i)** -- `sealed_body_sweep_problems` made to sweep an empty body list without raising:
+`test_the_packet_carries_no_retained_body_bytes` fails.
+- `E       assert 0 >= 12`
+- Summary: `1 failed in 0.92s`. Builder restore sha256 equal (`f393d765dd984e61`).
+
+**RED (ii)** -- the base64-decoded form of the body corpus disarmed:
+`test_the_body_sweep_fires_on_a_planted_slice` fails.
+- `E       AssertionError: assert [] != []`
+- Summary: `1 failed in 0.78s`. Builder restore sha256 equal.
+
+**RED (iii)** -- the word `certified` added to one line of the committed `.md`:
+`test_no_packet_text_carries_the_pinned_vocabulary_beyond_the_counted_exceptions` fails.
+- `E       At index 7 diff: ('md', 'e18d65ad...', 'certified') != ('md', '92c5b5d1...', 'compliance')`
+- Summary: `1 failed in 0.43s`. View restore sha256 equal (`11e2dfcda52d2428`).
+
+**RED (iv)** -- `grade` removed from the vocabulary pattern: the first run of
+`test_the_vocabulary_sweep_fires_on_a_planted_term` PASSED (exit 0, `1 passed in 0.28s`), because
+the unused-exception problem for the real `grade` hit kept the problem list non-empty. That is a
+test weakness, not an accepted result: the test was tightened to require an `unexpected` problem for
+each planted term (helper `_unexpected`), and the RED was rerun.
+- Rerun: `E       AssertionError: grade` / `assert [] != []`
+- Summary: `1 failed in 0.30s`. Builder restore sha256 equal.

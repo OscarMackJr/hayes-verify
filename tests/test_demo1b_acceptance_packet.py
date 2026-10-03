@@ -12,6 +12,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import re
@@ -1605,3 +1606,99 @@ def test_the_packet_carries_integers_only_at_the_pinned_pointers() -> None:
     planted["subject"]["planted_integer"] = 7
     assert "/subject/planted_integer" in builder.integer_leaf_pointers(planted)
     assert builder.integer_leaf_pointers({"flag": True, "n": 3}) == ["/n"]
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-05 Task 3: the body-byte sweep and the vocabulary sweep (D32-05, D32-08 part 2).
+# ---------------------------------------------------------------------------------------------
+
+_VOCABULARY_TERMS: Final[tuple[str, ...]] = (
+    "compliant",
+    "compliance",
+    "score",
+    "grade",
+    "percent",
+    "%",
+    "pass rate",
+    "certified",
+)
+
+
+def test_the_packet_carries_no_retained_body_bytes() -> None:
+    if sealed.package_is_absent(sealed.SEALED_RUN_DIRECTORY):
+        pytest.skip(sealed.PACKAGE_ABSENT_SKIP_REASON)
+    view_text = _VIEW_PATH.read_bytes().decode("utf-8")
+    result = builder.sealed_body_sweep_problems(
+        sealed.SEALED_RUN_DIRECTORY, _committed_packet(), view_text
+    )
+    assert set(result) == {"body_text_count", "problems"}
+    assert result["problems"] == []
+    assert result["body_text_count"] >= 12
+
+
+def test_the_body_sweep_fires_on_a_planted_slice() -> None:
+    leaf = 'alpha line one\nbeta line two quoted "gamma" delta epsilon zeta eta theta'
+    blob = "plain decoded blob content: kappa lambda mu nu xi omicron pi rho sigma tau"
+    commit = builder.BODY_SWEEP_MASKS[0]
+    repository = builder.BODY_SWEEP_MASKS[1]
+    raw = json.dumps(
+        {
+            "note": leaf,
+            "content": base64.b64encode(blob.encode("utf-8")).decode("ascii"),
+            "encoding": "base64",
+            "ref": commit + " " + repository,
+        }
+    ).encode("utf-8")
+    raw_text = raw.decode("utf-8")
+    bodies = builder.body_corpus(raw)
+
+    def problems(text: str) -> list[str]:
+        return builder.body_sweep_problems([("probe", text)], bodies)
+
+    assert leaf[:40] not in raw_text
+    assert blob[:40] not in raw_text
+    assert problems("prefix " + raw_text[10:50] + " suffix") != []
+    assert problems("prefix " + leaf[:40] + " suffix") != []
+    assert problems("prefix " + blob[:40] + " suffix") != []
+    assert problems("prefix " + blob[:31] + " suffix") == []
+    assert commit in raw_text and repository in raw_text
+    assert problems(commit) == []
+    assert problems(repository) == []
+    assert problems(commit + repository) == []
+    assert all("sha256" in p and blob[:20] not in p for p in problems(blob[:40]))
+    with pytest.raises(builder.LedgerShapeUnrecognisedError):
+        builder.body_sweep_problems([("probe", blob)], [])
+
+
+def test_no_packet_text_carries_the_pinned_vocabulary_beyond_the_counted_exceptions() -> None:
+    packet = _committed_packet()
+    view_text = _VIEW_PATH.read_bytes().decode("utf-8")
+    expected = [
+        (kind, locator, term)
+        for kind, locator, term, count in builder.PINNED_VOCABULARY_EXCEPTIONS
+        for _ in range(count)
+    ]
+    assert sorted(builder.vocabulary_hits(packet, view_text)) == sorted(expected)
+    assert len(expected) == 8
+    assert builder.vocabulary_problems(packet, view_text) == []
+
+
+def _unexpected(problems: list[str]) -> list[str]:
+    return [problem for problem in problems if problem.startswith("unexpected")]
+
+
+def test_the_vocabulary_sweep_fires_on_a_planted_term() -> None:
+    packet = _committed_packet()
+    view_text = _VIEW_PATH.read_bytes().decode("utf-8")
+    assert len(_VOCABULARY_TERMS) == 8
+    for term in _VOCABULARY_TERMS:
+        in_leaf = copy.deepcopy(packet)
+        in_leaf["what_this_packet_is_not"].append("plain " + term + " text")
+        assert _unexpected(builder.vocabulary_problems(in_leaf, view_text)) != [], term
+        planted_view = view_text + "\nplain " + term + " text"
+        assert _unexpected(builder.vocabulary_problems(packet, planted_view)) != [], term
+    shouted = copy.deepcopy(packet)
+    shouted["what_this_packet_is_not"].append("plain CERTIFIED text")
+    assert _unexpected(builder.vocabulary_problems(shouted, view_text)) != []
+    unused = (*builder.PINNED_VOCABULARY_EXCEPTIONS, ("json", "/nowhere", "score", 1))
+    assert builder.vocabulary_problems(packet, view_text, unused) != []

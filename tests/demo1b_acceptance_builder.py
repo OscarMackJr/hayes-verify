@@ -2,7 +2,7 @@
 
 A tests-resident builder: it is not a test file, and it is not a `src` module, so the SEC-23-01
 count is unchanged. It writes nothing, prints nothing, holds no `assert` statement (leak-scope
-rule L1), reads no environment variable and imports only `hashlib`, `json`, `re`,
+rule L1), reads no environment variable and imports only `base64`, `hashlib`, `json`, `re`,
 `pathlib`, `typing` and `hayes_verify.demo1b_github_transport`.
 
 `comparison_rows` marks every field the committed prediction registered in one of three states,
@@ -18,6 +18,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
@@ -1174,3 +1175,171 @@ def integer_leaf_pointers(document: object, prefix: str = "") -> list[str]:
             for pointer in integer_leaf_pointers(value, prefix + "/*")
         ]
     return []
+
+
+# ---------------------------------------------------------------------------------------------
+# The sweeps (32-05 Task 3, D32-05, D32-08 part 2): no retained body bytes, no pinned vocabulary
+# beyond counted exceptions. A problem names a pointer or line and a digest, never the window.
+# ---------------------------------------------------------------------------------------------
+
+BODY_SWEEP_WINDOW: Final[int] = 32
+BODY_SWEEP_MASKS: Final[tuple[str, ...]] = (
+    _TARGET_COMMIT,
+    "https://github.com/" + "oscarmackjr-twg/RiskMVP",
+)
+
+
+def _string_leaves(node: object, pointer: str) -> list[tuple[str, str]]:
+    if isinstance(node, str):
+        return [(pointer, node)]
+    if isinstance(node, dict):
+        return [
+            leaf
+            for key, value in node.items()
+            for leaf in _string_leaves(value, pointer + "/" + key)
+        ]
+    if isinstance(node, list):
+        return [
+            leaf
+            for index, value in enumerate(node)
+            for leaf in _string_leaves(value, pointer + "/" + str(index))
+        ]
+    return []
+
+
+def packet_text_units(packet: dict, view_text: str) -> list[tuple[str, str]]:
+    """Every string leaf of the packet (labelled by JSON pointer) and every line of the view
+    (labelled by line number)."""
+    units = [("json " + pointer, leaf) for pointer, leaf in _string_leaves(packet, "")]
+    for number, line in enumerate(view_text.split("\n"), 1):
+        units.append(("md line " + str(number), line))
+    return units
+
+
+def _parse_or_none(text: str) -> object:
+    try:
+        try:
+            return json.loads(text)
+        except ValueError:
+            return None
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("a body text could not be examined") from None
+
+
+def _blob_text(parsed: dict) -> str | None:
+    content = parsed.get("content")
+    if not isinstance(content, str) or parsed.get("encoding") != "base64":
+        return None
+    try:
+        try:
+            return base64.b64decode(content).decode("utf-8", errors="replace")
+        except ValueError:
+            return None
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("a blob body could not be examined") from None
+
+
+def body_corpus(raw: bytes) -> list[str]:
+    """The texts one retained body is swept as: its bytes decoded with replacement, every string
+    leaf of it where it parses as JSON, and the decoded content of a base64 blob."""
+    try:
+        text = raw.decode("utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("a body could not be decoded") from None
+    texts = [text]
+    parsed = _parse_or_none(text)
+    if parsed is not None:
+        texts.extend(leaf for _pointer, leaf in _string_leaves(parsed, ""))
+    if isinstance(parsed, dict):
+        blob = _blob_text(parsed)
+        if blob is not None:
+            texts.append(blob)
+    return texts
+
+
+def _windows(texts: list[str]) -> set[str]:
+    seen: set[str] = set()
+    for text in texts:
+        for start in range(len(text) - BODY_SWEEP_WINDOW + 1):
+            seen.add(text[start : start + BODY_SWEEP_WINDOW])
+    return seen
+
+
+def body_sweep_problems(packet_texts: list[tuple[str, str]], bodies: list[str]) -> list[str]:
+    """One problem per 32-character window of a packet text, after the two pinned masks, that
+    occurs in any body text. Empty `bodies` raises `LedgerShapeUnrecognisedError`."""
+    if not bodies:
+        raise LedgerShapeUnrecognisedError("there are no body texts to sweep")
+    seen = _windows(bodies)
+    problems: list[str] = []
+    for label, text in packet_texts:
+        masked = text
+        for mask in BODY_SWEEP_MASKS:
+            masked = masked.replace(mask, " ")
+        for start in range(len(masked) - BODY_SWEEP_WINDOW + 1):
+            window = masked[start : start + BODY_SWEEP_WINDOW]
+            if window in seen:
+                problems.append(label + ": window sha256 " + _digest(window.encode("utf-8")))
+    return problems
+
+
+def sealed_body_sweep_problems(run_directory: Path, packet: dict, view_text: str) -> dict:
+    """The governed sealed reader: reads the retained bodies in memory and sweeps the packet and
+    its view against them. Returns exactly `{"body_text_count": n, "problems": [...]}`."""
+    bodies = [text for _record, raw in _retained_pairs(run_directory) for text in body_corpus(raw)]
+    problems = body_sweep_problems(packet_text_units(packet, view_text), bodies)
+    return {"body_text_count": len(bodies), "problems": problems}
+
+
+VOCABULARY_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"compliant|compliance|score|grade|percent|%|pass rate|certified", re.IGNORECASE
+)
+
+_NOT_ACCEPTANCE_LINES: Final[tuple[str, ...]] = tuple(
+    "- " + sentence for sentence in WHAT_THIS_PACKET_IS_NOT[:2]
+)
+
+# (kind, locator, term, count). In the view the locator is the sha256 of the rendered line.
+PINNED_VOCABULARY_EXCEPTIONS: Final[tuple[tuple[str, str, str, int], ...]] = (
+    ("json", "/what_this_packet_is_not/0", "compliance", 1),
+    ("json", "/what_this_packet_is_not/1", "score", 1),
+    ("json", "/what_this_packet_is_not/1", "grade", 1),
+    ("json", "/what_this_packet_is_not/1", "percent", 1),
+    ("md", _digest(_NOT_ACCEPTANCE_LINES[0].encode("utf-8")), "compliance", 1),
+    ("md", _digest(_NOT_ACCEPTANCE_LINES[1].encode("utf-8")), "score", 1),
+    ("md", _digest(_NOT_ACCEPTANCE_LINES[1].encode("utf-8")), "grade", 1),
+    ("md", _digest(_NOT_ACCEPTANCE_LINES[1].encode("utf-8")), "percent", 1),
+)
+
+
+def vocabulary_hits(packet: dict, view_text: str) -> list[tuple[str, str, str]]:
+    """Every (kind, locator, lowercased term) hit of the vocabulary pattern: JSON string leaves by
+    pointer, view lines by the line's sha256."""
+    hits: list[tuple[str, str, str]] = []
+    for pointer, leaf in _string_leaves(packet, ""):
+        found = VOCABULARY_PATTERN.finditer(leaf)
+        hits.extend(("json", pointer, m.group(0).lower()) for m in found)
+    for line in view_text.split("\n"):
+        digest = _digest(line.encode("utf-8"))
+        hits.extend(("md", digest, m.group(0).lower()) for m in VOCABULARY_PATTERN.finditer(line))
+    return hits
+
+
+def vocabulary_problems(
+    packet: dict,
+    view_text: str,
+    exceptions: tuple[tuple[str, str, str, int], ...] = PINNED_VOCABULARY_EXCEPTIONS,
+) -> list[str]:
+    """Hits not covered by the counted exceptions, and exceptions whose count is not met."""
+    found: dict[tuple[str, str, str], int] = {}
+    for hit in vocabulary_hits(packet, view_text):
+        found[hit] = found.get(hit, 0) + 1
+    allowed = {(kind, locator, term): count for kind, locator, term, count in exceptions}
+    problems: list[str] = []
+    for key, count in sorted(found.items()):
+        if allowed.get(key) != count:
+            problems.append("unexpected " + key[0] + " hit " + key[2] + " at " + key[1][:24])
+    for key, count in sorted(allowed.items()):
+        if key not in found:
+            problems.append("exception unused: " + key[0] + " " + key[2] + " at " + key[1][:24])
+    return problems

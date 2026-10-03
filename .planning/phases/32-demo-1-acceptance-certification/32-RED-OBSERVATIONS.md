@@ -964,3 +964,15 @@ sealed package). `tests/test_demo1b_live_package_replay.py` + `tests/test_demo1b
 `65 passed in 85.43s`; the live-replay file gained one test
 (`test_the_skip_site_check_admits_a_final_return_after_the_sanctioned_guard`, a clean control) and
 the three source files scanned by `skip_site_problems` still read `[]`.
+
+### WR-02 -- `run_entry_reference_problems` alias, dotted and importlib routes
+
+**RED:** with seven planted sources added to `_PLANTED_RUN_ENTRY_SOURCES` (aliased import then
+`main`, dotted import then `main`, dotted attribute without an import, `importlib.import_module`,
+`from importlib import`, bare `import_module`, `__import__`) and the check unchanged:
+`-k "run_entry or never_references"` gave `1 failed, 1 passed, 24 deselected in 0.41s`; real
+assertion failure `AssertionError: aliased import then main` / `assert [] != []`.
+
+**GREEN:** check reports an aliased import of the run entry, an `ast.Import` ending in it, a dotted
+attribute chain through it, and any `importlib` / `import_module` / `__import__` use.
+`tests/test_demo1b_live_package_replay.py` `26 passed in 81.77s` (the file itself still reads `[]`).

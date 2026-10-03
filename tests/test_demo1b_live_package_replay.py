@@ -1031,11 +1031,25 @@ def test_the_replay_driver_and_the_sealed_helper_are_leak_scope_clean() -> None:
 # ---------------------------------------------------------------------------------------------
 
 
+def _uses_import_machinery(node: ast.AST) -> bool:
+    """Any `importlib` import or name, or a call to `import_module` or `__import__`."""
+    if isinstance(node, ast.Import):
+        return any(alias.name.split(".")[0] == "importlib" for alias in node.names)
+    if isinstance(node, ast.ImportFrom):
+        return (node.module or "").split(".")[0] == "importlib"
+    if isinstance(node, ast.Name):
+        return node.id in ("importlib", "import_module", "__import__")
+    if isinstance(node, ast.Attribute):
+        return node.attr in ("import_module", "__import__")
+    return False
+
+
 def run_entry_reference_problems(source: str) -> list[str]:
     """Pure AST. Every way `source` reaches the run entry module beyond `build_run_inputs`,
     `assess` and a comparison operand `RUN_DIRECTORY`: another attribute (`main` above all), the
-    real-path attribute anywhere but a comparison, a from-import out of the module, or the bare
-    module name passed around."""
+    real-path attribute anywhere but a comparison, a from-import out of the module, the module
+    imported under an alias or by its dotted name, any use of `importlib` or `__import__`, or the
+    bare module name passed around."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -1047,10 +1061,19 @@ def run_entry_reference_problems(source: str) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and (node.module or "").endswith(_RUN_ENTRY_NAME):
             problems.append(f"line {node.lineno}: names imported out of the run entry module")
-        elif (
-            isinstance(node, ast.Attribute)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == _RUN_ENTRY_NAME
+        elif isinstance(node, ast.ImportFrom) and any(
+            alias.name == _RUN_ENTRY_NAME and alias.asname is not None for alias in node.names
+        ):
+            problems.append(f"line {node.lineno}: run entry module imported under an alias")
+        elif isinstance(node, ast.Import) and any(
+            alias.name.endswith(_RUN_ENTRY_NAME) for alias in node.names
+        ):
+            problems.append(f"line {node.lineno}: run entry module imported by dotted name")
+        elif _uses_import_machinery(node):
+            problems.append(f"line {getattr(node, 'lineno', 0)}: importlib or __import__ use")
+        elif isinstance(node, ast.Attribute) and (
+            (isinstance(node.value, ast.Name) and node.value.id == _RUN_ENTRY_NAME)
+            or (isinstance(node.value, ast.Attribute) and node.value.attr == _RUN_ENTRY_NAME)
         ):
             if node.attr not in RUN_ENTRY_ALLOWED_ATTRIBUTES:
                 problems.append(f"line {node.lineno}: run entry attribute {node.attr}")
@@ -1089,6 +1112,32 @@ _PLANTED_RUN_ENTRY_SOURCES: Final[tuple[tuple[str, str], ...]] = (
         "module passed to getattr",
         _RUN_ENTRY_IMPORT + "entry = getattr(" + _RUN_ENTRY_NAME + ", 'ma' + 'in')\n",
     ),
+    (
+        "aliased import then main",
+        "from hayes_verify import " + _RUN_ENTRY_NAME + " as entry\nentry.main()\n",
+    ),
+    (
+        "dotted import then main",
+        "import hayes_verify."
+        + _RUN_ENTRY_NAME
+        + "\nhayes_verify."
+        + _RUN_ENTRY_NAME
+        + ".main()\n",
+    ),
+    (
+        "dotted attribute main without an import statement",
+        "code = hayes_verify." + _RUN_ENTRY_NAME + ".main()\n",
+    ),
+    (
+        "importlib import_module",
+        (
+            "import importlib\n"
+            "importlib.import_module('hayes_verify.' + 'demo1b' + '_run').main()\n"
+        ),
+    ),
+    ("from importlib import", "from importlib import import_module\n"),
+    ("bare import_module call", "entry = import_module('hayes_verify.' + 'x')\n"),
+    ("dunder import call", "entry = __import__('hayes_verify.' + 'x')\n"),
 )
 
 _CLEAN_RUN_ENTRY_SOURCE: Final[str] = (

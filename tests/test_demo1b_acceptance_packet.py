@@ -20,6 +20,7 @@ from typing import Final
 
 import demo1b_acceptance_builder as builder
 import demo1b_sealed_package as sealed
+from jsonschema import Draft202012Validator
 
 from hayes_verify import demo1b_github_transport as transport
 
@@ -757,3 +758,257 @@ def test_no_new_schema_id_or_record_kind_carries_a_discovery_token() -> None:
     assert builder.discovery_token_problems({}, planted_record) != []
     evidence_id = {"p.schema.json": {"$id": "https://x.invalid/evidence.schema.json"}}
     assert builder.discovery_token_problems(evidence_id, {}) != []
+
+
+_SCHEMA_PATH: Final[Path] = _ROOT / "docs" / "demo1b" / "DEMO_1_ACCEPTANCE_PACKET.schema.json"
+_STATE_NAMES: Final[tuple[str, ...]] = (
+    "AUTHORITY_GAP",
+    "FAIL",
+    "HUMAN_REVIEW_REQUIRED",
+    "NOT_APPLICABLE",
+    "PASS",
+    "UNSUPPORTED",
+)
+_RULE_PATH: Final[str] = "registry/archive_assessment_applicability_authority.json"
+_SOURCE_AT: Final[str] = "live_github_api:oscarmackjr-twg/RiskMVP@" + _COMMIT + ":"
+_EVIDENCE_SHAPES: Final[tuple[tuple[str, str, str, str], ...]] = (
+    (
+        "EV-0001",
+        "EMS_REPOSITORY_EVIDENCE",
+        "LIVE_GITHUB_REPOSITORY_METADATA_READ",
+        "live_github_api:oscarmackjr-twg/RiskMVP:repository_metadata",
+    ),
+    (
+        "EV-1001",
+        "EMS_REPOSITORY_EVIDENCE",
+        "LIVE_GITHUB_COMMIT_TREE_BLOB_READ",
+        _SOURCE_AT + "README.md",
+    ),
+    (
+        "EV-1002",
+        "EMS_PLATFORM_EVIDENCE",
+        "LIVE_GITHUB_REPOSITORY_METADATA_READ",
+        "live_github_api:oscarmackjr-twg/RiskMVP:repository_metadata",
+    ),
+    (
+        "EV-1003",
+        "EMS_PLATFORM_EVIDENCE",
+        "LIVE_GITHUB_WORKFLOW_BLOB_READ",
+        _SOURCE_AT + ".github/workflows/ci.yml",
+    ),
+    (
+        "EV-1004",
+        "EMS_PLATFORM_EVIDENCE",
+        "LIVE_GITHUB_WORKFLOW_BLOB_READ",
+        _SOURCE_AT + ".github/workflows/deploy.yml",
+    ),
+)
+_LONG_VALUES: Final[tuple[str, ...]] = (
+    "LIVE_GITHUB_REPOSITORY_METADATA_READ",
+    "LIVE_GITHUB_COMMIT_TREE_BLOB_READ",
+    "PLATFORM_ALERT_FLAG_MAY_BE_ABSENT",
+    "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "DEMO1B_LIVE_ASSESSMENT_PACKAGE",
+    _SOURCE_AT + ".github/workflows/deploy.yml",
+)
+
+
+def _live_package() -> dict:
+    package = _package()
+    package["package_kind"] = "DEMO1B_LIVE_ASSESSMENT_PACKAGE"
+    package["run_manifest"] = {
+        "run_id": "RUN-20261001T222230Z-0a1b2c3d",
+        "started_at_utc": "2026-10-01T22:22:30Z",
+        "finished_at_utc": "2026-10-01T22:22:41Z",
+        "hayes_commit": "c" * 40,
+    }
+    package["per_state_counts"] = {
+        **{state: 0 for state in _STATE_NAMES},
+        "UNSUPPORTED": len(_CONTROL_IDS),
+    }
+    package["target_binding"]["target_id"] = "TARGET-riskmvp-live"
+    package["target_binding"]["target_contract_sha256"] = "d" * 64
+    for index, result in enumerate(package["control_results"]):
+        result["evidence_citations"] = [_EVIDENCE_SHAPES[index][0]]
+        result["applicability_rule_citations"] = [
+            {"ems_commit": "b" * 40, "path": _RULE_PATH, "blob": "e" * 40}
+        ]
+    package["evidence_records"] = [
+        {
+            "evidence_record_id": shape[0],
+            "evidence_source_class": shape[1],
+            "acquisition_method": shape[2],
+            "source": shape[3],
+            "recorded_at_utc": "2026-10-01T22:22:31Z",
+            "content_sha256": _BODY_DIGEST,
+        }
+        for shape in _EVIDENCE_SHAPES
+    ]
+    package["known_limitations"] = [
+        {"limitation_code": "LIVE_PACKAGE_NOT_PROMOTED", "statement": "not promoted"},
+        {"limitation_code": "PLATFORM_ALERT_FLAG_MAY_BE_ABSENT", "statement": "may be absent"},
+    ]
+    return package
+
+
+def _committed_prediction_falsifiers() -> list[str]:
+    path = _ROOT / "docs" / "demo1b" / "DEMO_1B_W1_PREDICTION.json"
+    return json.loads(path.read_bytes().decode("utf-8"))["falsifiers"]
+
+
+def _live_prediction() -> dict:
+    prediction = _prediction()
+    prediction["falsifiers"] = _committed_prediction_falsifiers()
+    prediction["run"]["per_state_counts"] = {
+        **{state: 0 for state in _STATE_NAMES},
+        "UNSUPPORTED": len(_CONTROL_IDS),
+    }
+    for control in prediction["controls"]:
+        control["predicted_refusing_check"] = (
+            "src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal"
+        )
+    return prediction
+
+
+def _packet_inputs() -> dict:
+    return {
+        "package": _live_package(),
+        "package_sha256": "1a" * 32,
+        "retained_records": _records(_TWELVE),
+        "tree_body": _tree_body(),
+        "ruled_paths": builder.RULED_ACQUISITION_PATHS,
+        "prediction": _live_prediction(),
+        "prediction_sha256": "2b" * 32,
+        "consumption_record": {"started_point": "BEFORE_ANY_REQUEST"},
+        "consumption_sha256": "3c" * 32,
+        "consumption_commit": "4d" * 20,
+        "replay_record": {"output_sha256": "5e" * 32},
+        "replay_record_sha256": "6f" * 32,
+        "disclosures": _disclosure_document()["disclosures"],
+    }
+
+
+def _synthetic_packet() -> dict:
+    return builder.build_packet(**_packet_inputs())
+
+
+def _schema() -> dict:
+    return json.loads(_SCHEMA_PATH.read_bytes().decode("utf-8"))
+
+
+def _schema_errors(schema: dict, document: object) -> list[str]:
+    validator = Draft202012Validator(schema)
+    return [error.message[:200] for error in validator.iter_errors(document)]
+
+
+def test_the_packet_validates_against_its_closed_schema() -> None:
+    schema = _schema()
+    Draft202012Validator.check_schema(schema)
+    assert b"\r" not in _SCHEMA_PATH.read_bytes()
+    packet = _synthetic_packet()
+    assert _schema_errors(schema, packet) == []
+    assert packet["disclosures"] == _disclosure_document()["disclosures"]
+    text = sealed.canonical_json(packet)
+    for value in _LONG_VALUES:
+        assert value in text, value
+    assert len(_SOURCE_AT + ".github/workflows/deploy.yml") == 109
+    assert [len(v) for v in _LONG_VALUES[:5]] == [36, 33, 33, 30, 30]
+    assert set(packet) == set(schema["properties"])
+    assert packet["what_this_packet_is_not"] == list(builder.WHAT_THIS_PACKET_IS_NOT)
+    for removed in ("subject", "not_predicted", "disclosures"):
+        broken = {key: value for key, value in packet.items() if key != removed}
+        assert _schema_errors(schema, broken) != [], removed
+    for dropped in ("profile_kind", "canonical_json_form", "contract_kind", "control_version"):
+        assert dropped not in text
+
+
+def _dict_node_paths(document: object) -> list[tuple[object, ...]]:
+    paths: list[tuple[object, ...]] = []
+
+    def _descend(node: object, path: tuple[object, ...]) -> None:
+        if isinstance(node, dict):
+            paths.append(path)
+            for key, value in node.items():
+                _descend(value, (*path, key))
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                _descend(item, (*path, index))
+
+    _descend(document, ())
+    return paths
+
+
+def _inject_at(document: dict, path: tuple[object, ...], key: str, value: object) -> dict:
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path:
+        target = target[segment]
+    target[key] = value
+    return mutated
+
+
+def _schema_object_nodes(schema: object) -> list[dict]:
+    nodes: list[dict] = []
+
+    def _descend(node: object) -> None:
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                nodes.append(node)
+            for value in node.values():
+                _descend(value)
+        elif isinstance(node, list):
+            for item in node:
+                _descend(item)
+
+    _descend(schema)
+    return nodes
+
+
+def _open_object_problems(schema: dict) -> list[str]:
+    nodes = _schema_object_nodes(schema)
+    if not nodes:
+        return ["no object node"]
+    return [
+        f"object node without additionalProperties:false: {sorted(node)}"
+        for node in nodes
+        if node.get("additionalProperties") is not False
+    ]
+
+
+def test_every_object_schema_declares_additional_properties_false() -> None:
+    schema = _schema()
+    assert _open_object_problems(schema) == []
+    assert len(_schema_object_nodes(schema)) >= 20
+    for node in _schema_object_nodes(schema):
+        assert sorted(node["required"]) == sorted(node["properties"])
+    without = copy.deepcopy(schema)
+    del without["properties"]["subject"]["properties"]["replay_record"]["additionalProperties"]
+    assert _open_object_problems(without) != []
+    planted = copy.deepcopy(schema)
+    planted["properties"]["planted"] = {"type": "object"}
+    assert _open_object_problems(planted) != []
+    assert _open_object_problems({}) == ["no object node"]
+
+
+def _string_brace_count(node: object) -> int:
+    if isinstance(node, str):
+        return node.count("{")
+    if isinstance(node, dict):
+        return sum(_string_brace_count(v) for v in node.values())
+    if isinstance(node, list):
+        return sum(_string_brace_count(v) for v in node)
+    return 0
+
+
+def test_every_object_level_rejects_an_undeclared_key() -> None:
+    schema = _schema()
+    packet = _synthetic_packet()
+    assert _schema_errors(schema, packet) == []
+    paths = _dict_node_paths(packet)
+    # One observed_source descriptor carries literal braces inside a string; they are not nodes.
+    structural_braces = sealed.canonical_json(packet).count("{") - _string_brace_count(packet)
+    assert len(paths) == structural_braces, (len(paths), structural_braces)
+    assert len(paths) >= 60, len(paths)
+    for path in paths:
+        mutated = _inject_at(packet, path, "unexpected_extra_key", "intruder")
+        assert _schema_errors(schema, mutated) != [], path or ("<root>",)

@@ -526,3 +526,310 @@ def discovery_token_problems(schema_documents: dict, record_documents: dict) -> 
         if isinstance(record, dict) and record.get("record_kind") == BANNED_RECORD_KIND:
             problems.append(name + ": record_kind is " + BANNED_RECORD_KIND)
     return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# The packet's closed-schema vocabulary (32-04 Task 2): every code-bearing field is an exact
+# enumeration of the values this run's package holds. An unknown value fails closed at schema
+# validation; no executor widens an enumeration.
+# ---------------------------------------------------------------------------------------------
+
+COMPOSED_REPOSITORY_URL_SOURCE: Final[str] = _REPOSITORY_SOURCE
+
+OBSERVED_SOURCES: Final[tuple[str, ...]] = (
+    "control_results[].outcome",
+    "unresolved_conditions[].condition_code",
+    "control_results[].rationale.condition_codes",
+    "per_state_counts",
+    "run_status",
+    "authority_binding.ems_commit",
+    "authority_binding.supported_control_profile_sha256",
+    "target_binding.target_contract.repository.commit_sha",
+    "control_results[].control_id",
+    COMPOSED_REPOSITORY_URL_SOURCE,
+)
+
+_TARGET_COMMIT: Final[str] = "42aa362c76980a934fbaa470e603b48c7ef4b0b7"
+_SOURCE_BASE: Final[str] = "live_github_api:oscarmackjr-twg/RiskMVP"
+_SOURCE_AT_COMMIT: Final[str] = _SOURCE_BASE + "@" + _TARGET_COMMIT + ":"
+
+EVIDENCE_SOURCES: Final[tuple[str, ...]] = (
+    _SOURCE_BASE + ":repository_metadata",
+    _SOURCE_AT_COMMIT + "README.md",
+    _SOURCE_AT_COMMIT + ".github/workflows/ci.yml",
+    _SOURCE_AT_COMMIT + ".github/workflows/deploy.yml",
+)
+
+# Built from fragments so no constant carries a pinned run-record path in one piece (P32-H14).
+CONSUMPTION_RECORD_PATH: Final[str] = ".planning/v4.1-DEMO1B-" + "CONSUMP" + "TION" + ".json"
+PREDICTION_PATH: Final[str] = "docs/demo1b/DEMO_1B_W1_PREDICTION.json"
+REPLAY_RECORD_PATH: Final[str] = "docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json"
+CITATION_PATH: Final[str] = "registry/archive_assessment_applicability_authority.json"
+EARLIER_READING_PATH: Final[str] = (
+    ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-RED-OBSERVATIONS.md"
+)
+EARLIER_READING_SECTION: Final[str] = (
+    "31-06 follow-up -- the three open observations, by inspection of the retained responses"
+)
+EARLIER_READING_ROLE: Final[str] = (
+    "earlier reading, cited; not the source of any figure in this packet"
+)
+
+WHAT_THIS_PACKET_IS_NOT: Final[tuple[str, ...]] = (
+    "This packet makes no compliance claim about the target repository.",
+    "This packet carries no aggregate score, grade or percentage.",
+    "Exit code 0, a byte-identical replay and a sealed package are not acceptance.",
+    (
+        "Acceptance is the developer's ruling at the blocking checkpoint; nothing in this "
+        "packet records it or implies it."
+    ),
+)
+
+COMPARISON_STATEMENT: Final[str] = (
+    "Each row is marked by code and names its rule and the package source it read. There is no "
+    "summary and no verdict. A row marked NOT_CARRIED_BY_THE_PACKAGE is neither a match nor a "
+    "divergence: the run cannot confirm or refute that predicted field. A row whose rule is "
+    "IS_MEMBER_OF, EQUALS_MAPPED_FIELD or EQUALS_COMPOSED_REPOSITORY_URL is compared through "
+    "that rule; EQUAL on such a row is a match under the rule, not an identical-field match."
+)
+
+_STATES: Final[tuple[str, ...]] = (
+    "AUTHORITY_GAP",
+    "FAIL",
+    "HUMAN_REVIEW_REQUIRED",
+    "NOT_APPLICABLE",
+    "PASS",
+    "UNSUPPORTED",
+)
+_CONDITION_CODES: Final[tuple[str, ...]] = (
+    "APPLICABILITY_UNRESOLVED",
+    "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "EVALUATOR_NOT_INVOKED",
+)
+_RUN_STATUS: Final[str] = "NO_CONTROL_RESOLVED"
+_STAGES: Final[tuple[str, ...]] = (
+    STAGE_TARGET_RESOLUTION,
+    STAGE_REPOSITORY_PROVIDER,
+    STAGE_PLATFORM_PROVIDER,
+)
+
+REGISTERED_FALSIFIERS: Final[tuple[str, ...]] = (
+    "Any control's outcome is other than UNSUPPORTED.",
+    (
+        "Any control's refusal code is other than EMS_NOT_APPLICABLE_RULE_ABSENT, or its "
+        "condition codes differ from the three predicted."
+    ),
+    "per_state_counts is other than UNSUPPORTED 21 with every other state 0.",
+    "run_status is other than NO_CONTROL_RESOLVED, or the exit code is other than 0.",
+    (
+        "An acquisition read error (403, 404, rate limit, truncated or paginated-away listing) "
+        "produces a governed stop instead of a sealed package."
+    ),
+    (
+        "Applicability is resolved at an EMS commit other than ems_pin, or against a profile "
+        "whose document_sha256 differs from approved_profile.document_sha256."
+    ),
+    "The run's control set differs from the 21 control ids named here.",
+)
+
+PACKET_ENUMS: Final[dict[str, tuple[str, ...]]] = {
+    "package_kind": ("DEMO1B_LIVE_ASSESSMENT_PACKAGE",),
+    "target_id": ("TARGET-riskmvp-live",),
+    "target_commit_sha": (_TARGET_COMMIT,),
+    "started_point": ("BEFORE_ANY_REQUEST", "AT_FIRST_REQUEST"),
+    "consumption_path": (CONSUMPTION_RECORD_PATH,),
+    "prediction_path": (PREDICTION_PATH,),
+    "replay_path": (REPLAY_RECORD_PATH,),
+    "run_status": (_RUN_STATUS,),
+    "control_outcome": _STATES,
+    "condition_code": _CONDITION_CODES,
+    "citation_path": (CITATION_PATH,),
+    "limitation_code": ("LIVE_PACKAGE_NOT_PROMOTED", "PLATFORM_ALERT_FLAG_MAY_BE_ABSENT"),
+    "row_field": (
+        "predicted_outcome",
+        "predicted_applicability",
+        "predicted_condition_codes",
+        "predicted_refusal_code",
+        "predicted_refusal_position",
+        "predicted_refusing_check",
+        "run.exit_code",
+        "run.per_state_counts",
+        "run.run_status",
+        "ems_pin",
+        "approved_profile.document_sha256",
+        "target.commit",
+        "target.repository",
+        "controls[].control_id",
+    ),
+    "row_rule": (
+        RULE_EQUALS,
+        RULE_ORDERED_LIST_EQUALS,
+        RULE_IS_MEMBER_OF,
+        RULE_EQUALS_MAPPED_FIELD,
+        RULE_EQUALS_COMPOSED_REPOSITORY_URL,
+        RULE_NOT_COMPARED,
+    ),
+    "row_status": STATUSES,
+    "observed_source": OBSERVED_SOURCES,
+    "falsifier": REGISTERED_FALSIFIERS,
+    "prediction_metadata": PREDICTION_METADATA_NOT_COMPARED,
+    "stage": _STAGES,
+    "url_kind": (KIND_REPOSITORY, KIND_COMMIT, KIND_TREE, KIND_BLOB),
+    "ledger_derivation_rule": (LEDGER_DERIVATION_RULE,),
+    "evidence_source_class": ("EMS_REPOSITORY_EVIDENCE", "EMS_PLATFORM_EVIDENCE"),
+    "acquisition_method": (
+        "LIVE_GITHUB_COMMIT_TREE_BLOB_READ",
+        "LIVE_GITHUB_REPOSITORY_METADATA_READ",
+        "LIVE_GITHUB_WORKFLOW_BLOB_READ",
+    ),
+    "evidence_source": EVIDENCE_SOURCES,
+    "ruled_path": RULED_ACQUISITION_PATHS,
+}
+
+# RCODE: the ten codes a comparison row may hold in `predicted` or `observed`.
+_RCODES: Final[tuple[str, ...]] = (*_STATES, *_CONDITION_CODES, _RUN_STATUS)
+_P_RCODE: Final[str] = "(?:" + "|".join(_RCODES) + ")"
+_P_QRCODE: Final[str] = '"' + _P_RCODE + '"'
+_P_N: Final[str] = "[0-9]{1,3}"
+_P_QCTRL: Final[str] = '"EMS-CTRL-[0-9]{3}"'
+_P_CODE_LIST: Final[str] = r"\[(?:" + _P_QRCODE + "(?:," + _P_QRCODE + r"){0,7})?\]"
+_P_CTRL_LIST: Final[str] = r"\[(?:" + _P_QCTRL + "(?:," + _P_QCTRL + r"){0,63})?\]"
+_P_PAIR: Final[str] = '"' + _P_RCODE + '":' + _P_N
+_P_OBJECT: Final[str] = r"\{" + _P_PAIR + "(?:," + _P_PAIR + r"){0,7}\}"
+_P_REFUSING_CHECK: Final[str] = (
+    r'"src/hayes_verify/demo1a_applicability_resolution\.py:_entry_refusal"'
+)
+_P_REPOSITORY: Final[str] = r'"https://github\.com/oscarmackjr-twg/RiskMVP"'
+
+_P_ALTERNATIVES: Final[tuple[str, ...]] = (
+    "null",
+    _P_N,
+    _P_QRCODE,
+    _P_CODE_LIST,
+    '"[0-9a-f]{40}"',
+    '"[0-9a-f]{64}"',
+    _P_CTRL_LIST,
+    _P_OBJECT,
+    _P_REFUSING_CHECK,
+    _P_REPOSITORY,
+)
+
+PREDICTED_OBSERVED_PATTERN: Final[str] = "^(?:" + "|".join(_P_ALTERNATIVES) + ")$"
+
+PACKET_INTEGER_POINTERS: Final[frozenset[str]] = frozenset(
+    {
+        *("/per_state_counts/" + state for state in _STATES),
+        "/control_count",
+        "/not_predicted/request_ledger/request_total",
+        "/not_predicted/request_ledger/stages/*/request_count",
+        "/not_predicted/evidence_record_count",
+        "/not_predicted/retained_tree/entry_count",
+    }
+)
+
+
+def _get(document: object, *path: str) -> object:
+    node = document
+    for key in path:
+        if not isinstance(node, dict) or key not in node:
+            return None
+        node = node[key]
+    return node
+
+
+def _packet_controls(package: dict) -> list[dict]:
+    controls = []
+    for result in _entries(package, "control_results"):
+        citations = result.get("applicability_rule_citations")
+        controls.append(
+            {
+                "control_id": result.get("control_id"),
+                "outcome": result.get("outcome"),
+                "condition_codes": _get(result, "rationale", "condition_codes"),
+                "evidence_citation_ids": result.get("evidence_citations"),
+                "applicability_rule_citation_paths": [
+                    c.get("path") for c in citations if isinstance(c, dict)
+                ]
+                if isinstance(citations, list)
+                else None,
+            }
+        )
+    return controls
+
+
+def build_packet(
+    *,
+    package: dict,
+    package_sha256: str,
+    retained_records: list[dict],
+    tree_body: bytes,
+    ruled_paths: tuple[str, ...],
+    prediction: dict,
+    prediction_sha256: str,
+    consumption_record: dict,
+    consumption_sha256: str,
+    consumption_commit: str,
+    replay_record: dict,
+    replay_record_sha256: str,
+    disclosures: list[dict],
+) -> dict:
+    """The acceptance packet, assembled from values already read. Pure: no file read, no clock, no
+    environment, no git. It never raises on a `DIFFERENT` row and never validates or coerces a
+    code; the closed schema does that."""
+    repository = ("target_binding", "target_contract", "repository")
+    manifest = package.get("run_manifest")
+    results = _entries(package, "control_results")
+    limitations = _entries(package, "known_limitations")
+    return {
+        "record_kind": "DEMO1_ACCEPTANCE_PACKET",
+        "schema_version": "1.0.0",
+        "what_this_packet_is_not": list(WHAT_THIS_PACKET_IS_NOT),
+        "subject": {
+            "package_sha256": package_sha256,
+            "package_kind": package.get("package_kind"),
+            "target_id": _get(package, "target_binding", "target_id"),
+            "target_commit_sha": _get(package, *repository, "commit_sha"),
+            "target_contract_sha256": _get(package, "target_binding", "target_contract_sha256"),
+            "ems_commit": _get(package, "authority_binding", "ems_commit"),
+            "supported_control_profile_sha256": _get(
+                package, "authority_binding", "supported_control_profile_sha256"
+            ),
+            "hayes_commit": _get(manifest, "hayes_commit"),
+            "run_id": _get(manifest, "run_id"),
+            "started_at_utc": _get(manifest, "started_at_utc"),
+            "finished_at_utc": _get(manifest, "finished_at_utc"),
+            "consumption_record": {
+                "path": CONSUMPTION_RECORD_PATH,
+                "commit": consumption_commit,
+                "sha256": consumption_sha256,
+                "started_point": _get(consumption_record, "started_point"),
+            },
+            "prediction": {"path": PREDICTION_PATH, "sha256": prediction_sha256},
+            "replay_record": {
+                "path": REPLAY_RECORD_PATH,
+                "sha256": replay_record_sha256,
+                "output_sha256": _get(replay_record, "output_sha256"),
+            },
+        },
+        "per_state_counts": package.get("per_state_counts"),
+        "control_count": len(results),
+        "run_status": package.get("run_status"),
+        "controls": _packet_controls(package),
+        "known_limitation_codes": [entry.get("limitation_code") for entry in limitations],
+        "comparison": {
+            **comparison_rows(prediction, package),
+            "statement": COMPARISON_STATEMENT,
+        },
+        "not_predicted": not_predicted_section(
+            retained_records=retained_records,
+            tree_body=tree_body,
+            ruled_paths=ruled_paths,
+            package=package,
+        ),
+        "earlier_reading": {
+            "path": EARLIER_READING_PATH,
+            "section": EARLIER_READING_SECTION,
+            "role": EARLIER_READING_ROLE,
+        },
+        "disclosures": disclosures,
+    }

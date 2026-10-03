@@ -451,3 +451,48 @@ edited `.py` files: clean. The disclosure file holds no CR byte; `grep -c` for t
 `1` and for the 6f4c commit `2`; the declared-vocabulary grep prints `0`.
 
 The P32-H9 commands for this commit are run after the commit and are recorded in 32-04-SUMMARY.md.
+
+## 32-04 Task 2 -- schema and assembly
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`. P32-H9 for the Task 1
+commit `5483025ff5`, measured after it: porcelain `265`, `evidence` untracked count `0`, protected-path
+diff `EXIT=0`; the ledger shows `44 0` (added, removed) for that commit.
+
+Files under mutation: `docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.schema.json` sha256
+`48c3dad2752f33c0d81dd3c20868efe5542c593c38f3434d33f4dd33e66c0dba` and
+`tests/test_demo1b_acceptance_packet.py` sha256
+`9a416fdd9dd4cc18f545a802328a02377033da737503d11afd221c358d0db6c7` (pre-mutation backups).
+
+**RED (i)** -- `additionalProperties` removed from the `replay_record` object of the schema file:
+`test_every_object_schema_declares_additional_properties_false` fails.
+- `E         Left contains one more item: "object node without additionalProperties:false:
+  ['properties', 'required', 'type']"`
+- Summary: `1 failed in 0.23s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- the test's node walker made to skip list items:
+`test_every_object_level_rejects_an_undeclared_key` fails on its node-count check.
+- `E       AssertionError: (11, 95)` / `E       assert 11 == 95`
+- Summary: `1 failed in 0.41s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- the `acquisition_method` node capped at 31 characters by a pattern in place of its
+enum: `test_the_packet_validates_against_its_closed_schema` fails on the 36-character value.
+- `E         Left contains 3 more items, first extra item: "'LIVE_GITHUB_REPOSITORY_METADATA_READ'
+  does not match '^[A-Z_]{1,31}$'"`
+- Summary: `1 failed in 0.64s`. Restore sha256 equal to the backup.
+
+**GREEN:** `tests/test_demo1b_acceptance_packet.py` alone: `19 passed in 1.01s`. Task verify (packet,
+governance, consumption record, line length, one invocation): `61 passed in 26.09s`. Ruff on the two
+edited `.py` files: clean. Builder spellings confirmed against tracked source before pinning:
+`LIVE_GITHUB_COMMIT_TREE_BLOB_READ`, `LIVE_GITHUB_REPOSITORY_METADATA_READ`,
+`LIVE_GITHUB_WORKFLOW_BLOB_READ`, `LIVE_PACKAGE_NOT_PROMOTED`, `PLATFORM_ALERT_FLAG_MAY_BE_ABSENT`,
+`DEMO1B_LIVE_ASSESSMENT_PACKAGE`, `TARGET-riskmvp-live`, `EMS_REPOSITORY_EVIDENCE`,
+`EMS_PLATFORM_EVIDENCE`; none differed from the plan.
+
+Two points where the plan's wording and the tree differ, recorded and not silently corrected:
+- The `target.repository` row's `observed_source` descriptor, as 32-03 emits and pins it
+  (`target_binding.target_contract.repository.{repository_host,repository_owner,repository_name}`),
+  contains braces and no `://`. The plan's sentence that it contains `://` is not true of the pinned
+  string, and 32-03's assertions pin that string, so it is unchanged.
+- That descriptor's braces are inside a string, so the node-count check in
+  `test_every_object_level_rejects_an_undeclared_key` counts structural braces (the canonical text's
+  `{` count minus the `{` characters inside string values).

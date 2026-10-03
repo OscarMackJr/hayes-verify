@@ -1296,3 +1296,92 @@ def test_the_schema_admits_integers_only_at_the_pinned_pointers() -> None:
     planted_number = copy.deepcopy(schema)
     planted_number["properties"]["control_count"] = {"type": "number"}
     assert _number_nodes(planted_number) == 1
+
+
+_TEMPLATE_VOCABULARY: Final[re.Pattern[str]] = re.compile(
+    r"(?i)compliant|compliance|score|grade|percent|pass rate|certified|\ball\b"
+    r"|\b[0-9]+ of [0-9]+\b|matches|as expected|as predicted"
+)
+_NOT_ACCEPTANCE: Final[str] = (
+    "Exit code 0, a byte-identical replay and a sealed package are not acceptance."
+)
+
+
+def _packet_values(node: object) -> list[str]:
+    """Every string, key and rendered scalar in the packet, longest first."""
+    found: set[str] = set()
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            found.update(item)
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, str):
+            found.add(item)
+        else:
+            found.add(builder.canonical_text(item))
+    return sorted((v for v in found if v), key=len, reverse=True)
+
+
+def test_the_markdown_view_is_generated_from_the_packet() -> None:
+    packet = _synthetic_packet()
+    view = builder.render_packet_markdown(packet)
+    assert view == builder.render_packet_markdown(packet)
+    assert view.endswith("\n") and not view.endswith("\n\n")
+    changed = copy.deepcopy(packet)
+    changed["comparison"]["per_control_rows"][0]["status"] = "DIFFERENT"
+    assert builder.render_packet_markdown(changed) != view
+    shortened = copy.deepcopy(packet)
+    removed = shortened["disclosures"].pop(5)["disclosure_id"]
+    assert "### " + removed + " -- " in view
+    assert "### " + removed + " -- " not in builder.render_packet_markdown(shortened)
+    for control in packet["controls"]:
+        assert control["control_id"] in view
+    for state, number in packet["per_state_counts"].items():
+        assert "- " + state + ": " + str(number) in view
+    rows = packet["comparison"]["per_control_rows"] + packet["comparison"]["run_level_rows"]
+    assert rows
+    for row in rows:
+        assert row["rule"] in view and row["status"] in view
+        if row["observed_source"] is not None:
+            assert row["observed_source"] in view
+    for sentence in packet["what_this_packet_is_not"]:
+        assert sentence in view
+    for disclosure in packet["disclosures"]:
+        assert disclosure["disclosure_id"] in view
+    assert "%" not in view
+    template = view
+    for value in _packet_values(packet):
+        template = template.replace(value, "")
+    assert template.strip()
+    assert _TEMPLATE_VOCABULARY.search(template) is None, _TEMPLATE_VOCABULARY.search(template)
+
+
+def test_the_markdown_problems_helper_fires_on_an_edit_anywhere() -> None:
+    packet = _synthetic_packet()
+    view = builder.render_packet_markdown(packet)
+    assert builder.markdown_problems(view, packet) == []
+    lines = view.split("\n")
+    appended = builder.markdown_problems(view + "tail", packet)
+    assert appended != [] and appended[0].startswith("line " + str(len(lines)) + ":")
+    where = lines.index("## Subject")
+    deleted = lines[:where] + lines[where + 1 :]
+    problems = builder.markdown_problems("\n".join(deleted), packet)
+    assert problems != [] and problems[0].startswith("line " + str(where + 1) + ":")
+    edited = list(lines)
+    edited[where] = edited[where].replace("Subject", "Subjecx")
+    problems = builder.markdown_problems("\n".join(edited), packet)
+    assert problems != [] and problems[0].startswith("line " + str(where + 1) + ":")
+
+
+def test_the_packet_states_that_exit_zero_a_replay_and_a_seal_are_not_acceptance() -> None:
+    packet = _synthetic_packet()
+    assert _NOT_ACCEPTANCE in packet["what_this_packet_is_not"]
+    wanted = "REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE"
+    disclosure = [d for d in packet["disclosures"] if d["disclosure_id"] == wanted]
+    assert len(disclosure) == 1
+    assert _NOT_ACCEPTANCE in disclosure[0]["statement"]
+    first_screen = "\n".join(builder.render_packet_markdown(packet).split("\n")[:30])
+    assert _NOT_ACCEPTANCE in first_screen

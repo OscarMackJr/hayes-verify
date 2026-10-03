@@ -879,3 +879,176 @@ CODE_BEARING_POINTERS: Final[dict[str, str]] = {
     _NOT_PREDICTED + "evidence_records/items/properties/source": "evidence_source",
     _NOT_PREDICTED + "ruled_paths/items/properties/path": "ruled_path",
 }
+
+
+# ---------------------------------------------------------------------------------------------
+# The one renderer (32-11, D32-06): the `.md` view is a function of the packet alone. It computes
+# no count, sum or grouping the packet does not already carry, and its fixed template strings
+# carry no pinned vocabulary, tally, proportion or verdict wording (D32-08).
+# ---------------------------------------------------------------------------------------------
+
+
+def _cell(value: object) -> str:
+    return value if isinstance(value, str) else canonical_text(value)
+
+
+def _table(header: tuple[str, ...], rows: list[list[object]]) -> list[str]:
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for row in rows:
+        lines.append("| " + " | ".join(_cell(value) for value in row) + " |")
+    return lines
+
+
+def _flat_lines(node: object, prefix: str) -> list[str]:
+    if isinstance(node, dict):
+        lines: list[str] = []
+        for key, value in node.items():
+            lines.extend(_flat_lines(value, prefix + key))
+        return lines
+    return ["- " + prefix + ": " + _cell(node)]
+
+
+def _flat_nested(node: dict) -> list[str]:
+    lines: list[str] = []
+    for key, value in node.items():
+        if isinstance(value, dict):
+            lines.extend(_flat_lines(value, key + "."))
+        else:
+            lines.append("- " + key + ": " + _cell(value))
+    return lines
+
+
+def _row_tables(rows: list[dict]) -> list[str]:
+    header = ("field", "rule", "observed source", "predicted", "observed", "status")
+    lines: list[str] = []
+    current: object = _MISSING
+    body: list[list[object]] = []
+    for row in rows:
+        if row.get("control_id") != current and body:
+            lines.extend(_table(header, body) + [""])
+            body = []
+        if row.get("control_id") != current:
+            current = row.get("control_id")
+            if current is not None:
+                lines.extend(["### " + _cell(current), ""])
+        body.append(
+            [row[key] for key in ("field", "rule", "observed_source", "predicted", "observed")]
+            + [row["status"]]
+        )
+    if body:
+        lines.extend(_table(header, body) + [""])
+    return lines
+
+
+def _not_predicted_lines(section: dict) -> list[str]:
+    ledger = section["request_ledger"]
+    lines = [section["statement"], "", "### Request ledger", ""]
+    scalars = {key: ledger[key] for key in ledger if key not in ("stages", "artifacts")}
+    lines.extend(_flat_nested(scalars))
+    lines.append("")
+    for stage in ledger["stages"]:
+        lines.append("- " + _cell(stage["stage"]) + ": " + _cell(stage["request_count"]))
+        lines.append("  " + _cell(stage["artifact_ids"]))
+    lines.append("")
+    artifacts = ledger["artifacts"]
+    lines.extend(
+        _table(
+            ("artifact", "stage", "url kind", "body digest"),
+            [[a["artifact_id"], a["stage"], a["url_kind"], a["body_sha256"]] for a in artifacts],
+        )
+    )
+    count = _cell(section["evidence_record_count"])
+    lines.extend(["", "### Evidence records", "", "- count: " + count])
+    records = section["evidence_records"]
+    if records:
+        keys = tuple(records[0])
+        lines.append("")
+        lines.extend(_table(keys, [[record[key] for key in keys] for record in records]))
+    lines.extend(["", "### Ruled paths against the retained tree", ""])
+    lines.extend(
+        _table(
+            ("path", "listed in retained tree", "evidence records"),
+            [
+                [p["path"], p["listed_in_retained_tree"], p["evidence_record_ids"]]
+                for p in section["ruled_paths"]
+            ],
+        )
+    )
+    lines.extend(["", "### Retained tree", ""])
+    lines.extend(_flat_nested(section["retained_tree"]))
+    return lines
+
+
+def render_packet_markdown(packet: dict) -> str:
+    """The `.md` view of the packet: the only renderer, a function of `packet` alone."""
+    lines = ["# DEMO-1 Acceptance Packet", ""]
+    lines.extend("- " + statement for statement in packet["what_this_packet_is_not"])
+    lines.extend(["", "## Subject", ""])
+    lines.extend(_flat_nested(packet["subject"]))
+    lines.extend(["", "## Per-state counts", ""])
+    for state, number in packet["per_state_counts"].items():
+        lines.append("- " + state + ": " + _cell(number))
+    lines.append("- control_count: " + _cell(packet["control_count"]))
+    lines.append("- run_status: " + _cell(packet["run_status"]))
+    lines.extend(["", "## Controls", ""])
+    lines.extend(
+        _table(
+            ("control", "outcome", "condition codes", "evidence citations", "rule citations"),
+            [
+                [
+                    c["control_id"],
+                    c["outcome"],
+                    c["condition_codes"],
+                    c["evidence_citation_ids"],
+                    c["applicability_rule_citation_paths"],
+                ]
+                for c in packet["controls"]
+            ],
+        )
+    )
+    comparison = packet["comparison"]
+    lines.extend(["", "## Comparison with the pre-registered prediction", ""])
+    lines.extend([comparison["statement"], ""])
+    lines.extend(_row_tables(comparison["per_control_rows"]))
+    lines.extend(["### Run level", ""])
+    lines.extend(_row_tables(comparison["run_level_rows"]))
+    lines.extend(["### Falsifiers as registered", ""])
+    lines.extend("- " + falsifier for falsifier in comparison["falsifiers_as_registered"])
+    lines.extend(["", "### Prediction metadata not compared", ""])
+    lines.extend("- " + name for name in comparison["prediction_metadata_not_compared"])
+    lines.extend(["", "## Not predicted", ""])
+    lines.extend(_not_predicted_lines(packet["not_predicted"]))
+    lines.extend(["", "## Known limitation codes", ""])
+    lines.extend("- " + code for code in packet["known_limitation_codes"])
+    lines.extend(["", "## Disclosures", ""])
+    for disclosure in packet["disclosures"]:
+        lines.extend(
+            ["### " + disclosure["disclosure_id"] + " -- " + disclosure["title"], ""]
+        )
+        lines.extend([disclosure["statement"], "", "Sources:", ""])
+        for source in disclosure["sources"]:
+            lines.append(
+                "- " + _cell(source["path"]) + " (" + _cell(source["locator"]) + "): "
+                + _cell(source["quote"])
+            )
+        lines.append("")
+    lines.extend(["## Earlier reading", ""])
+    lines.extend(_flat_nested(packet["earlier_reading"]))
+    return "\n".join(lines) + "\n"
+
+
+def markdown_problems(view_text: str, packet: dict) -> list[str]:
+    """`[]` when `view_text` is exactly what `render_packet_markdown` renders for `packet`;
+    otherwise one problem naming the first differing line number. Splits on newline (never
+    `splitlines()`) so an appended trailing line is compared against padding."""
+    expected = render_packet_markdown(packet)
+    if view_text == expected:
+        return []
+    want_lines = expected.split("\n")
+    got_lines = view_text.split("\n")
+    for index in range(max(len(want_lines), len(got_lines))):
+        want = want_lines[index] if index < len(want_lines) else None
+        got = got_lines[index] if index < len(got_lines) else None
+        if want != got:
+            return ["line " + str(index + 1) + ": expected " + repr(want) + ", got " + repr(got)]
+    return []

@@ -546,3 +546,32 @@ count `0`, protected-path diff `EXIT=0`; the ledger shows `41 0` for that commit
   `92 passed in 11.65s`.
 - Invocation 2 (all `tests/test_demo0_*.py`, with both new JSON files on disk):
   `1119 passed in 3388.00s (0:56:27)`. Porcelain 265 after the run.
+
+## 32-11 Task 1 -- renderer
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`.
+
+File under mutation: `tests/demo1b_acceptance_builder.py` (with the renderer in place) sha256
+`cb339cb48b58fe7d5ae7b284e56686fb605176021b84aacbc92f9c92def87507`. Each mutation was made by a
+scratchpad script that writes the mutant, runs the one named test, restores from a backup in a
+`finally` block and compares sha256.
+
+**RED (i)** -- the renderer's disclosures loop made empty:
+`test_the_markdown_view_is_generated_from_the_packet` fails.
+- `E       AssertionError: assert (('### ' + 'SEAMLESS_CLASSES') + ' -- ') in '# DEMO-1 Acceptance Packet ...`
+- Summary: `1 failed in 0.35s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- `markdown_problems` compares only the first line:
+`test_the_markdown_problems_helper_fires_on_an_edit_anywhere` fails.
+- `E       assert ([] != [])`
+- Summary: `1 failed in 0.25s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- the not-acceptance sentence dropped from the renderer's opening:
+`test_the_packet_states_that_exit_zero_a_replay_and_a_seal_are_not_acceptance` fails.
+- `E       AssertionError: assert 'Exit code 0, a byte-identical replay and a sealed package are not acceptance.' in '# DEMO-1 Acceptance Packet ...`
+- Summary: `1 failed in 0.22s`. Restore sha256 equal to the backup.
+
+**GREEN:** `tests/test_demo1b_acceptance_packet.py` alone: `26 passed in 1.77s`. Verify command
+(packet, governance, consumption record, line length): `68 passed in 27.75s`.
+`tests/test_demo1a_profile_boundaries.py` alone (SEC-23-01): `23 passed in 2.16s`. Ruff on the two
+edited `.py` files: clean.

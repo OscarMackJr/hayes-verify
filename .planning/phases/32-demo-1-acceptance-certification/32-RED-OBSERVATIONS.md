@@ -1050,3 +1050,40 @@ gave `1 failed, 38 deselected in 0.41s`; real assertion failure
 comparison against the rebuild remain, so an ACCEPTED record against the unasked checkpoint is
 still refused, and so is `_valid_record("Meets")` against the unruled one. No existing assertion
 text changed. `tests/test_demo1b_acceptance_gate_record.py` `39 passed in 9.65s`.
+
+## 32-08 Task 1 -- the gate is reached and not performed
+
+N0 = `git status --porcelain | wc -l` printed `265` (as required) before anything else.
+
+**K** (review-packet-only commit) = `f1f80e9f772c48cfd78be3d21208c4ea4ec1c2d4`.
+K's first parent = `eede204b9c22a7e4538f62ae6de1863e17aa6f12`; the orchestrator's two runs (the
+certifying command, `1 passed in 7.53s`, report sha256
+`ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c`, and the packet file,
+`39 passed in 2.30s`) ran at that first parent.
+**T** = `28669940c08111d171fd8d0cbfe025c8974bc362` (last commit touching STATE.md, ROADMAP.md,
+REQUIREMENTS.md). `git rev-list --count "$K..$T"` printed `0`.
+
+`git show --name-status --format= K` listed exactly
+`M	.planning/phases/32-demo-1-acceptance-certification/32-ACCEPTANCE-REVIEW-PACKET.md`;
+`grep -c "NOT YET RUN BY THE ORCHESTRATOR"` over the packet printed `0`.
+
+Pytest (no other pytest process running before each; one at a time, backgrounded):
+
+| File | Summary line | Pre-registered |
+|------|--------------|----------------|
+| tests/test_demo1b_acceptance_gate_record.py | `39 passed in 9.22s` | 39 |
+| tests/test_demo1b_acceptance_packet.py | `39 passed in 1.87s` | 39 |
+| tests/test_demo1b_live_package_replay.py | `26 passed in 81.95s (0:01:21)` | 26 |
+| tests/test_aa4_run_record_sink.py | `23 passed in 0.43s` | 0 failed |
+| tests/test_demo1b_consumption_record.py | `25 passed in 22.56s` | 25 |
+| tests/test_lint_line_length_regression.py | `8 passed in 1.78s` | 0 failed |
+
+Unruled-state command output (exit 0):
+`(['RULING_SECTION_NOT_YET_RULED: 1', 'RULING_SECTION_NOT_YET_RULED: 2', 'RULING_SECTION_NOT_YET_RULED: 3'], [('ACCEPTANCE', None), ('ACCOUNTED', None), ('TRACEABLE', None)], [None, None, None], False)`
+
+Step 4: `git diff --quiet "$K" HEAD -- src tests schemas docs <review packet> <record>` -> `EXIT=0`.
+Step 5: `test -e docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json` -> `EXIT=1`.
+P32-H9: (a) `265`; (b) `0`; (c) `EXIT=0`.
+
+Items, in order: ACCOUNTED, TRACEABLE, ACCEPTANCE. All unasked and unruled. No ruling is recorded
+by this section.

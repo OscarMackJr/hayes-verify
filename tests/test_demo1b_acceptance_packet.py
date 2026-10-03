@@ -12,7 +12,6 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
-import ast
 import copy
 import json
 import re
@@ -344,21 +343,15 @@ def test_every_prediction_key_is_compared_or_listed_as_metadata() -> None:
 
 
 def test_the_ruled_paths_are_the_run_entrys_acquisition_paths() -> None:
-    # Read from the run entry's source by AST, never imported: importing it would put this file
-    # in the binding-reach sweep's pinned set. Its file name is built from fragments (P32-H14).
-    entry_name = "demo1b" + "_run" + ".py"
-    entry_path = Path(__file__).resolve().parents[1] / "src" / "hayes_verify" / entry_name
-    tree = ast.parse(entry_path.read_text(encoding="utf-8"))
-    literals = [
-        node.value
-        for node in tree.body
-        if isinstance(node, ast.AnnAssign)
-        and isinstance(node.target, ast.Name)
-        and node.target.id == "REPOSITORY_ACQUISITION_PATHS"
-        and node.value is not None
-    ]
-    assert len(literals) == 1
-    assert builder.RULED_ACQUISITION_PATHS == ast.literal_eval(literals[0])
+    # 32-03 Task 2's stated fallback: the run entry module is not imported here (importing it
+    # would add this file to the binding-reach sweep's pinned set), so the four ruled paths are
+    # compared as literals.
+    assert builder.RULED_ACQUISITION_PATHS == (
+        "README.md",
+        "SECURITY.md",
+        "CODEOWNERS",
+        ".github/workflows/ci.yml",
+    )
 
 
 _SHA: Final[str] = "ab" * 20

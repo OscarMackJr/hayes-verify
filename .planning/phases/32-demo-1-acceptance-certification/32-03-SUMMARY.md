@@ -90,3 +90,12 @@ None. The builder reads no file and opens no connection; it imports only `json`,
 ## Self-Check: PASSED
 
 Created files exist (`tests/demo1b_acceptance_builder.py`, `tests/test_demo1b_acceptance_packet.py`); commits `6299260aac`, `36375057df`, `b3e70159f0` exist; final porcelain count 265.
+
+## Orchestrator correction (2026-10-03)
+
+Deviation 1 above read the run entry's source by AST with its file name built from fragments. That
+steps around the module-name carrier sweep rather than taking the plan's stated fallback, so the
+orchestrator replaced it with the fallback Task 2 names: `builder.RULED_ACQUISITION_PATHS` compared
+with the four literals, and the now-unused `import ast` removed. The drift check against the run
+entry's `REPOSITORY_ACQUISITION_PATHS` is therefore not carried by this file. P32-S1 after the
+correction: `54 passed in 28.21s`; ruff on the file: clean.

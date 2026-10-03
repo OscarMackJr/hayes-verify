@@ -496,3 +496,44 @@ Two points where the plan's wording and the tree differ, recorded and not silent
 - That descriptor's braces are inside a string, so the node-count check in
   `test_every_object_level_rejects_an_undeclared_key` counts structural braces (the canonical text's
   `{` count minus the `{` characters inside string values).
+
+## 32-04 Task 3 -- schema pins
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`. P32-H9 for the Task 2
+commit `b41f6ea23c`, measured after it: porcelain `265`, `evidence` untracked count `0`, protected-path
+diff `EXIT=0`; the ledger shows `45 0` for that commit.
+
+File under mutation: `docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.schema.json` sha256
+`48c3dad2752f33c0d81dd3c20868efe5542c593c38f3434d33f4dd33e66c0dba` (pre-mutation backup; the schema
+needed no correction in this task and is not in this task's commit).
+
+**RED (i)** -- one `predicted` pattern replaced by `.*`:
+`test_every_packet_string_is_tightly_constrained` fails.
+- `E           AssertionError: /properties/comparison/properties/per_control_rows/items/properties/predicted`
+  / `E           assert '.*' == '^(?:null|[0-...wg/RiskMVP")$'`
+- Summary: `1 failed in 0.40s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- `LIVE_GITHUB_OTHER_READ` added to the `acquisition_method` enum:
+`test_every_code_bearing_field_is_an_exact_enumeration_of_this_runs_values` fails.
+- `E           AssertionError: /properties/not_predicted/properties/evidence_records/items/properties/acquisition_method`
+  / `E         Left contains one more item: 'LIVE_GITHUB_OTHER_READ'`
+- Summary: `1 failed in 0.59s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- one property renamed `summary_score`:
+`test_no_schema_property_name_is_score_grade_percentage_or_compliance_shaped` fails.
+- `E       AssertionError: assert ['summary_score'] == []`
+- Summary: `1 failed in 0.34s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- an integer property added outside the pinned pointers:
+`test_the_schema_admits_integers_only_at_the_pinned_pointers` fails.
+- `E         Extra items in the left set:` / `E         '/extra_count'`
+- Summary: `1 failed in 0.21s`. Restore sha256 equal to the backup.
+
+**GREEN:** `tests/test_demo1b_acceptance_packet.py` alone: `23 passed in 1.17s`. P32-S1 (packet,
+governance, consumption record, line length): `65 passed in 25.91s`. Ruff on the two edited `.py`
+files: clean. The plan's pattern check prints `True True True False False False`.
+
+One departure from the plan's test wording, recorded: the plan asks the test to pin that exactly one
+`observed_source` member contains `://`. The `target.repository` descriptor as 32-03 emits and pins
+it carries braces and no `://`, so the test pins what is true of it: no member other than the composed
+descriptor may contain `://`, and the composed descriptor is the only member containing braces.

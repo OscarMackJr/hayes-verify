@@ -833,3 +833,49 @@ def build_packet(
         },
         "disclosures": disclosures,
     }
+
+
+_SUBJECT: Final[str] = "/properties/subject/properties/"
+_CONSUMPTION: Final[str] = _SUBJECT + "consumption_record/properties/"
+_CONTROL_ITEM: Final[str] = "/properties/controls/items/properties/"
+_COMPARISON: Final[str] = "/properties/comparison/properties/"
+_LEDGER: Final[str] = "/properties/not_predicted/properties/request_ledger/properties/"
+_NOT_PREDICTED: Final[str] = "/properties/not_predicted/properties/"
+_ROW_ITEM: Final[tuple[str, ...]] = (
+    _COMPARISON + "per_control_rows/items/properties/",
+    _COMPARISON + "run_level_rows/items/properties/",
+)
+
+# Schema pointer -> the PACKET_ENUMS key whose values the node's `enum` or `const` must equal.
+CODE_BEARING_POINTERS: Final[dict[str, str]] = {
+    _SUBJECT + "package_kind": "package_kind",
+    _SUBJECT + "target_id": "target_id",
+    _SUBJECT + "target_commit_sha": "target_commit_sha",
+    _CONSUMPTION + "started_point": "started_point",
+    _CONSUMPTION + "path": "consumption_path",
+    _SUBJECT + "prediction/properties/path": "prediction_path",
+    _SUBJECT + "replay_record/properties/path": "replay_path",
+    "/properties/run_status": "run_status",
+    _CONTROL_ITEM + "outcome": "control_outcome",
+    _CONTROL_ITEM + "condition_codes/items": "condition_code",
+    _CONTROL_ITEM + "applicability_rule_citation_paths/items": "citation_path",
+    "/properties/known_limitation_codes/items": "limitation_code",
+    **{row + "field": "row_field" for row in _ROW_ITEM},
+    **{row + "rule": "row_rule" for row in _ROW_ITEM},
+    **{row + "status": "row_status" for row in _ROW_ITEM},
+    **{row + "observed_source/anyOf/0": "observed_source" for row in _ROW_ITEM},
+    _COMPARISON + "falsifiers_as_registered/items": "falsifier",
+    _COMPARISON + "prediction_metadata_not_compared/items": "prediction_metadata",
+    _LEDGER + "derivation_rule": "ledger_derivation_rule",
+    _LEDGER + "stages/items/properties/stage": "stage",
+    _LEDGER + "artifacts/items/properties/stage": "stage",
+    _LEDGER + "artifacts/items/properties/url_kind": "url_kind",
+    _NOT_PREDICTED + "evidence_records/items/properties/evidence_source_class": (
+        "evidence_source_class"
+    ),
+    _NOT_PREDICTED + "evidence_records/items/properties/acquisition_method": (
+        "acquisition_method"
+    ),
+    _NOT_PREDICTED + "evidence_records/items/properties/source": "evidence_source",
+    _NOT_PREDICTED + "ruled_paths/items/properties/path": "ruled_path",
+}

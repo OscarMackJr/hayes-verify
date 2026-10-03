@@ -1012,3 +1012,287 @@ def test_every_object_level_rejects_an_undeclared_key() -> None:
     for path in paths:
         mutated = _inject_at(packet, path, "unexpected_extra_key", "intruder")
         assert _schema_errors(schema, mutated) != [], path or ("<root>",)
+
+
+_NAME_SHAPE: Final[re.Pattern[str]] = re.compile(
+    r"score|grade|rating|percent|pct|ratio|rate|compli|certif|verdict|summary|tally",
+    re.IGNORECASE,
+)
+_DISCLOSURES_POINTER: Final[str] = "/properties/disclosures"
+
+
+def _node_at(schema: dict, pointer: str) -> object:
+    node: object = schema
+    for segment in pointer.split("/")[1:]:
+        node = node[int(segment)] if isinstance(node, list) else node[segment]
+    return node
+
+
+def _is_string_node(node: dict) -> bool:
+    kind = node.get("type")
+    return kind == "string" or (isinstance(kind, list) and "string" in kind)
+
+
+def _unconstrained_string_pointers(schema: object, pointer: str = "") -> list[str]:
+    """Pointers of every string node with no `const`, `enum` or `pattern`, outside the
+    disclosures subtree."""
+    if pointer == _DISCLOSURES_POINTER:
+        return []
+    found: list[str] = []
+    if isinstance(schema, dict):
+        constrained = any(key in schema for key in ("const", "enum", "pattern"))
+        if _is_string_node(schema) and not constrained:
+            found.append(pointer)
+        for key, value in schema.items():
+            found.extend(_unconstrained_string_pointers(value, pointer + "/" + key))
+    elif isinstance(schema, list):
+        for index, value in enumerate(schema):
+            found.extend(_unconstrained_string_pointers(value, pointer + "/" + str(index)))
+    return found
+
+
+def _letter_class_problems(pattern: str) -> list[str]:
+    """Character classes in a regular expression that are not a digit or hex-digit class."""
+    problems: list[str] = []
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "\\":
+            index += 2
+            continue
+        if char == "[":
+            end = index + 1
+            while end < len(pattern) and pattern[end] != "]":
+                end += 2 if pattern[end] == "\\" else 1
+            body = pattern[index + 1 : end]
+            if body not in ("0-9", "0-9a-f"):
+                problems.append(body)
+            index = end
+        index += 1
+    return problems
+
+
+def _patterns(schema: object) -> list[str]:
+    found: list[str] = []
+    if isinstance(schema, dict):
+        if isinstance(schema.get("pattern"), str):
+            found.append(schema["pattern"])
+        for value in schema.values():
+            found.extend(_patterns(value))
+    elif isinstance(schema, list):
+        for value in schema:
+            found.extend(_patterns(value))
+    return found
+
+
+_ROW_FIELD_POINTERS: Final[tuple[str, ...]] = (
+    "/properties/comparison/properties/per_control_rows/items/properties/",
+    "/properties/comparison/properties/run_level_rows/items/properties/",
+)
+_REAL_TEXT_FORMS: Final[tuple[str, ...]] = (
+    "null",
+    "0",
+    "21",
+    "4",
+    '"UNSUPPORTED"',
+    '"NO_CONTROL_RESOLVED"',
+    '["APPLICABILITY_UNRESOLVED","EMS_NOT_APPLICABLE_RULE_ABSENT","EVALUATOR_NOT_INVOKED"]',
+    "[" + ",".join(f'"EMS-CTRL-{number:03d}"' for number in range(1, 22)) + "]",
+    (
+        '{"AUTHORITY_GAP":0,"FAIL":0,"HUMAN_REVIEW_REQUIRED":0,"NOT_APPLICABLE":0,'
+        '"PASS":0,"UNSUPPORTED":21}'
+    ),
+    '"' + "ab" * 20 + '"',
+    '"' + "cd" * 32 + '"',
+    '"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal"',
+    '"https://github.com/oscarmackjr-twg/RiskMVP"',
+)
+_REFUSED_TEXT_FORMS: Final[tuple[str, ...]] = (
+    "the run resolved every control and found nothing wrong",
+    "a" * 32,
+    '"SOME_OTHER_CODE"',
+    '"https://github.com/someone-else/OtherRepo"',
+    '"src/hayes_verify/other_module.py:_entry_refusal"',
+    "[" + ",".join('"EMS-CTRL-001"' for _ in range(65)) + "]",
+    "1234",
+)
+
+
+def test_every_packet_string_is_tightly_constrained() -> None:
+    schema = _schema()
+    assert _unconstrained_string_pointers(schema) == []
+    planted = copy.deepcopy(schema)
+    planted["properties"]["subject"]["properties"]["run_id"] = {"type": "string"}
+    assert _unconstrained_string_pointers(planted) != []
+    assert _unconstrained_string_pointers({"type": "string"}) == [""]
+    pointers = [row + name for row in _ROW_FIELD_POINTERS for name in ("predicted", "observed")]
+    assert len(pointers) == 4
+    for pointer in pointers:
+        node = _node_at(schema, pointer)
+        node = node["anyOf"][0] if "anyOf" in node else node
+        assert node["pattern"] == builder.PREDICTED_OBSERVED_PATTERN, pointer
+        validator = Draft202012Validator(node)
+        for text in _REAL_TEXT_FORMS:
+            assert list(validator.iter_errors(text)) == [], (pointer, text)
+        for text in _REFUSED_TEXT_FORMS:
+            assert list(validator.iter_errors(text)) != [], (pointer, text)
+    for pattern in _patterns(schema):
+        assert _letter_class_problems(pattern) == [], pattern
+    assert _letter_class_problems("^[A-Z0-9_]{1,31}$") == ["A-Z0-9_"]
+    assert _letter_class_problems("^[0-9a-f]{40}$") == []
+
+
+def _enum_values(node: dict) -> list:
+    return list(node["enum"]) if "enum" in node else [node["const"]]
+
+
+def test_every_code_bearing_field_is_an_exact_enumeration_of_this_runs_values() -> None:
+    schema = _schema()
+    assert set(builder.CODE_BEARING_POINTERS.values()) == set(builder.PACKET_ENUMS)
+    for pointer, key in builder.CODE_BEARING_POINTERS.items():
+        node = _node_at(schema, pointer)
+        assert _enum_values(node) == list(builder.PACKET_ENUMS[key]), pointer
+    packet = _synthetic_packet()
+    assert _schema_errors(schema, packet) == []
+    outside: list[tuple[tuple[object, ...], str]] = [
+        (("subject", "package_kind"), "SOME_OTHER_PACKAGE_KIND"),
+        (("subject", "target_id"), "TARGET-another"),
+        (("subject", "target_commit_sha"), "9" * 40),
+        (("subject", "consumption_record", "started_point"), "AFTER_THE_RUN"),
+        (("subject", "consumption_record", "path"), "docs/other.json"),
+        (("subject", "prediction", "path"), "docs/other.json"),
+        (("subject", "replay_record", "path"), "docs/other.json"),
+        (("run_status",), "PARTIALLY_RESOLVED"),
+        (("controls", 0, "outcome"), "PARTIALLY_RESOLVED"),
+        (("controls", 0, "condition_codes", 0), "SOME_NEW_CONDITION"),
+        (("controls", 0, "applicability_rule_citation_paths", 0), "registry/other.json"),
+        (("known_limitation_codes", 0), "SOME_NEW_LIMITATION"),
+        (("comparison", "per_control_rows", 0, "field"), "predicted_other"),
+        (("comparison", "per_control_rows", 0, "rule"), "EQUALS_LOOSELY"),
+        (("comparison", "per_control_rows", 0, "status"), "MOSTLY_EQUAL"),
+        (("comparison", "per_control_rows", 0, "observed_source"), "package.anything"),
+        (("comparison", "run_level_rows", 0, "field"), "run.other"),
+        (("comparison", "run_level_rows", 1, "rule"), "EQUALS_LOOSELY"),
+        (("comparison", "run_level_rows", 1, "status"), "MOSTLY_EQUAL"),
+        (("comparison", "run_level_rows", 1, "observed_source"), "package.anything"),
+        (("comparison", "falsifiers_as_registered", 0), "Any control is wrong."),
+        (("comparison", "prediction_metadata_not_compared", 0), "other.path"),
+        (("not_predicted", "request_ledger", "derivation_rule"), "Derived some other way."),
+        (("not_predicted", "request_ledger", "stages", 0, "stage"), "SOME_NEW_STAGE"),
+        (("not_predicted", "request_ledger", "artifacts", 0, "stage"), "SOME_NEW_STAGE"),
+        (("not_predicted", "request_ledger", "artifacts", 0, "url_kind"), "ISSUES"),
+        (("not_predicted", "evidence_records", 0, "evidence_source_class"), "EMS_OTHER_EVIDENCE"),
+        (("not_predicted", "evidence_records", 0, "acquisition_method"), "LIVE_GITHUB_OTHER_READ"),
+        (("not_predicted", "evidence_records", 1, "source"), _SOURCE_AT + "LICENSE"),
+        (("not_predicted", "ruled_paths", 0, "path"), "LICENSE"),
+    ]
+    for path, value in outside:
+        mutated = copy.deepcopy(packet)
+        target = mutated
+        for segment in path[:-1]:
+            target = target[segment]
+        target[path[-1]] = value
+        assert _schema_errors(schema, mutated) != [], path
+    source_node = _node_at(schema, _ROW_FIELD_POINTERS[0] + "observed_source/anyOf/0")
+    assert builder.OBSERVED_SOURCES == tuple(source_node["enum"])
+    assert len(builder.OBSERVED_SOURCES) == 10
+    sources = {source for _field, _rule, source in builder.PER_CONTROL_FIELDS if source}
+    sources |= {source for _field, _rule, source in builder.RUN_LEVEL_FIELDS if source}
+    assert sources == set(builder.OBSERVED_SOURCES)
+    composed = builder.COMPOSED_REPOSITORY_URL_SOURCE
+    assert [s for s in builder.OBSERVED_SOURCES if "://" in s] in ([], [composed])
+    assert [s for s in builder.OBSERVED_SOURCES if "{" in s] == [composed]
+    carriers = [
+        row["field"]
+        for row in packet["comparison"]["run_level_rows"]
+        if row["observed_source"] == composed
+    ]
+    assert carriers == ["target.repository"]
+    assert not [
+        row
+        for row in packet["comparison"]["per_control_rows"]
+        if row["observed_source"] == composed
+    ]
+    not_carried = copy.deepcopy(packet)
+    assert not_carried["comparison"]["run_level_rows"][0]["observed_source"] is None
+    assert _schema_errors(schema, not_carried) == []
+    for bad_id in ("NOT-A-CONTROL", "EMS-CTRL-9", 7):
+        mutated = copy.deepcopy(packet)
+        mutated["comparison"]["per_control_rows"][0]["control_id"] = bad_id
+        assert _schema_errors(schema, mutated) != [], bad_id
+    run_level = copy.deepcopy(packet)
+    assert run_level["comparison"]["run_level_rows"][0]["control_id"] is None
+    run_level["comparison"]["run_level_rows"][0]["control_id"] = "EMS-CTRL-001"
+    assert _schema_errors(schema, run_level) == []
+
+
+def _property_names(schema: object) -> list[str]:
+    names: list[str] = []
+    if isinstance(schema, dict):
+        properties = schema.get("properties")
+        if isinstance(properties, dict):
+            names.extend(properties)
+        for value in schema.values():
+            names.extend(_property_names(value))
+    elif isinstance(schema, list):
+        for value in schema:
+            names.extend(_property_names(value))
+    return names
+
+
+def _shaped_names(schema: object) -> list[str]:
+    return [name for name in _property_names(schema) if _NAME_SHAPE.search(name)]
+
+
+def test_no_schema_property_name_is_score_grade_percentage_or_compliance_shaped() -> None:
+    schema = _schema()
+    names = _property_names(schema)
+    assert len(names) >= 80, len(names)
+    assert _shaped_names(schema) == []
+    planted = copy.deepcopy(schema)
+    planted["properties"]["overall_score"] = {"type": "integer"}
+    planted["properties"]["subject"]["properties"]["compliance_state"] = {"type": "string"}
+    assert set(_shaped_names(planted)) == {"overall_score", "compliance_state"}
+
+
+def _integer_pointers(schema: object, pointer: str = "") -> set[str]:
+    """Packet pointers of every integer node: a `properties` step names a key, an `items` step
+    is `*`."""
+    found: set[str] = set()
+    if not isinstance(schema, dict):
+        return found
+    kind = schema.get("type")
+    if kind == "integer" or (isinstance(kind, list) and "integer" in kind):
+        found.add(pointer)
+    for name, child in (schema.get("properties") or {}).items():
+        found |= _integer_pointers(child, pointer + "/" + name)
+    if isinstance(schema.get("items"), dict):
+        found |= _integer_pointers(schema["items"], pointer + "/*")
+    for branch in schema.get("anyOf") or []:
+        found |= _integer_pointers(branch, pointer)
+    return found
+
+
+def _number_nodes(schema: object) -> int:
+    count = 0
+    if isinstance(schema, dict):
+        kind = schema.get("type")
+        if kind == "number" or (isinstance(kind, list) and "number" in kind):
+            count += 1
+        count += sum(_number_nodes(value) for value in schema.values())
+    elif isinstance(schema, list):
+        count += sum(_number_nodes(value) for value in schema)
+    return count
+
+
+def test_the_schema_admits_integers_only_at_the_pinned_pointers() -> None:
+    schema = _schema()
+    assert _integer_pointers(schema) == set(builder.PACKET_INTEGER_POINTERS)
+    assert len(builder.PACKET_INTEGER_POINTERS) == 11
+    assert _number_nodes(schema) == 0
+    planted = copy.deepcopy(schema)
+    planted["properties"]["tally_free_extra"] = {"type": "integer"}
+    assert _integer_pointers(planted) != set(builder.PACKET_INTEGER_POINTERS)
+    planted_number = copy.deepcopy(schema)
+    planted_number["properties"]["control_count"] = {"type": "number"}
+    assert _number_nodes(planted_number) == 1

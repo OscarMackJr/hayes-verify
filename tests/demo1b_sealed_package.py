@@ -69,7 +69,10 @@ SEALED_READERS: Final[frozenset[str]] = frozenset(
 
 _SEALED_NAME: Final[str] = "SEALED_RUN_DIRECTORY"
 _LOADER_NAMES: Final[frozenset[str]] = frozenset({"loads", "decode", "b64decode", "int"})
-_BANNED_SKIP_NAMES: Final[frozenset[str]] = frozenset({"skip", "skipif", "importorskip", "xfail"})
+_BANNED_SKIP_NAMES: Final[frozenset[str]] = frozenset(
+    {"skip", "skipif", "importorskip", "xfail", "skip_test", "SkipTest", "Skipped"}
+)
+_SKIP_EXCEPTION_SUFFIXES: Final[tuple[str, ...]] = ("Skip", "SkipTest", "Skipped")
 _MODULE_MARK_NAME: Final[str] = "pytestmark"
 _RETAINED_DIRNAME: Final[str] = "retained_responses"
 
@@ -169,11 +172,62 @@ def _docstring_constant_ids(tree: ast.AST) -> set[int]:
     return ids
 
 
+def _is_getattr_on_pytest(call: ast.Call) -> bool:
+    """`getattr(pytest, X)` unless X is a string literal that is not a banned skip name."""
+    if not (isinstance(call.func, ast.Name) and call.func.id == "getattr"):
+        return False
+    if not (call.args and isinstance(call.args[0], ast.Name) and call.args[0].id == "pytest"):
+        return False
+    if len(call.args) < 2:
+        return True
+    name = call.args[1]
+    literal = isinstance(name, ast.Constant) and isinstance(name.value, str)
+    return not literal or name.value in _BANNED_SKIP_NAMES  # type: ignore[attr-defined]
+
+
+def _function_returns(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.Return]:
+    """Every `return` of `function` itself, not of a function nested inside it."""
+    found: list[ast.Return] = []
+    pending: list[ast.AST] = list(function.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda | ast.ClassDef):
+            continue
+        if isinstance(node, ast.Return):
+            found.append(node)
+        pending.extend(ast.iter_child_nodes(node))
+    return found
+
+
+def _early_return_problems(tree: ast.AST) -> list[str]:
+    """In a function that references the sealed directory or calls a sealed reader, any `return`
+    other than a final top-level statement lets the function pass without the package (D32-01)."""
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        names = {inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name)} | {
+            inner.attr for inner in ast.walk(node) if isinstance(inner, ast.Attribute)
+        }
+        if _SEALED_NAME not in names and not names & SEALED_READERS:
+            continue
+        final = node.body[-1] if node.body else None
+        problems.extend(
+            f"line {statement.lineno}: early return in {node.name}"
+            for statement in _function_returns(node)
+            if statement is not final
+        )
+    return problems
+
+
 def skip_site_problems(source: str) -> list[str]:
     """Pure AST. A skip is admitted only as the first non-docstring statement of a module-level
     function, exactly `if sealed.package_is_absent(sealed.SEALED_RUN_DIRECTORY):` with the sole
     body statement `pytest.skip(sealed.PACKAGE_ABSENT_SKIP_REASON)`. Any other `skip`, `skipif`,
-    `importorskip`, `xfail`, `mark.skip` or module-level `pytestmark` is a problem."""
+    `importorskip`, `xfail`, `mark.skip`, `SkipTest`, `Skipped`, raise of a name ending `Skip`,
+    `getattr(pytest, ...)` with other than a harmless literal, module-level `pytestmark`, or
+    `return` other than a function's final statement in a function that touches the sealed
+    package, is a problem."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -195,9 +249,23 @@ def skip_site_problems(source: str) -> list[str]:
             for inner in ast.walk(statements[0]):
                 sanctioned.add(id(inner))
     problems: list[str] = []
+    problems.extend(_early_return_problems(tree))
     for node in ast.walk(tree):
         if id(node) in sanctioned:
             continue
+        if isinstance(node, ast.Raise) and node.exc is not None:
+            raised = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+            raised_name = (
+                raised.id
+                if isinstance(raised, ast.Name)
+                else raised.attr
+                if isinstance(raised, ast.Attribute)
+                else ""
+            )
+            if raised_name.endswith(_SKIP_EXCEPTION_SUFFIXES):
+                problems.append(f"line {node.lineno}: raise of a skip exception {raised_name}")
+        elif isinstance(node, ast.Call) and _is_getattr_on_pytest(node):
+            problems.append(f"line {node.lineno}: getattr on pytest")
         if isinstance(node, ast.Attribute) and node.attr in _BANNED_SKIP_NAMES:
             problems.append(f"line {node.lineno}: skip form .{node.attr}")
         elif isinstance(node, ast.Name) and node.id in _BANNED_SKIP_NAMES:

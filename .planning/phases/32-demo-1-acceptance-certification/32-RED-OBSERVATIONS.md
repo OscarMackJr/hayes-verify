@@ -949,3 +949,18 @@ the sweep unchanged: `-k "sweep_reports_unparseable or follows_the_committed_che
 **GREEN:** sweep reports unparseable and acceptance-like other-kind records; helper implemented.
 `tests/test_demo1b_acceptance_gate_record.py` `32 passed in 0.98s` (30 before; +2). The existing
 `{"record_kind": "SOMETHING_ELSE"} == []` assertion is unchanged and green.
+
+### WR-01 -- `skip_site_problems` skip routes and early return
+
+**RED:** with seven planted sources added to `_PLANTED_SKIP_SOURCES` (raise `unittest.SkipTest`,
+raise `Skipped`, raise a name ending `Skip`, `getattr(pytest, 'sk' + 'ip')`, `getattr(pytest, name)`,
+early `return` on a missing directory, early `return` after the absence predicate) and the check
+unchanged: `-k skip_site_check_fires` gave `1 failed, 24 deselected in 0.34s`, real assertion
+failure `assert [] != []` for `skip_site_problems("import unittest ... raise unittest.SkipTest('r')")`.
+
+**GREEN:** check extended (banned `SkipTest`/`Skipped`/`skip_test`, raise of a `*Skip*` name,
+`getattr(pytest, ...)` other than a harmless literal, non-final `return` in a function touching the
+sealed package). `tests/test_demo1b_live_package_replay.py` + `tests/test_demo1b_acceptance_packet.py`
+`65 passed in 85.43s`; the live-replay file gained one test
+(`test_the_skip_site_check_admits_a_final_return_after_the_sanctioned_guard`, a clean control) and
+the three source files scanned by `skip_site_problems` still read `[]`.

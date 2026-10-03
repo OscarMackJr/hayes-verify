@@ -198,6 +198,46 @@ _PLANTED_SKIP_SOURCES: Final[tuple[tuple[str, str], ...]] = (
     ("importorskip", _joined("import pytest", "def test_x():", "    pytest.importorskip('m')")),
     ("xfail", _joined("import pytest", "@pytest.mark.xfail", *_DECORATED_TAIL)),
     ("module-level pytestmark", _joined("pytestmark = []", "def test_x():", "    pass")),
+    (
+        "raise unittest.SkipTest",
+        _joined("import unittest", "def test_x():", "    raise unittest.SkipTest('r')"),
+    ),
+    (
+        "raise Skipped",
+        _joined(
+            "from _pytest.outcomes import Skipped", "def test_x():", "    raise Skipped('r')"
+        ),
+    ),
+    (
+        "raise a name ending Skip",
+        _joined("class LaterSkip(Exception):", "    pass", "def test_x():", "    raise LaterSkip"),
+    ),
+    (
+        "getattr on pytest with a concatenated name",
+        _joined("import pytest", "def test_x():", "    getattr(pytest, 'sk' + 'ip')('r')"),
+    ),
+    (
+        "getattr on pytest with a variable name",
+        _joined("import pytest", "def test_x(name):", "    getattr(pytest, name)('r')"),
+    ),
+    (
+        "early return when the directory is missing",
+        _joined(
+            "def test_x():",
+            "    if not sealed." + _SEALED_NAME_TEXT + ".exists():",
+            "        return",
+            "    assert True",
+        ),
+    ),
+    (
+        "early return after the absence predicate",
+        _joined(
+            "def test_x():",
+            "    if sealed.package_is_absent(sealed." + _SEALED_NAME_TEXT + "):",
+            "        return",
+            "    assert True",
+        ),
+    ),
 )
 
 _SAFE_LEAK_SOURCE: Final[str] = _joined(
@@ -745,6 +785,20 @@ def test_the_skip_site_check_fires_on_planted_sources() -> None:
     for label, planted in _PLANTED_SKIP_SOURCES:
         assert sealed.skip_site_problems(planted) != [], label
     assert sealed.skip_site_problems("def broken(:\n") != []
+
+
+def test_the_skip_site_check_admits_a_final_return_after_the_sanctioned_guard() -> None:
+    final_return = _joined(
+        "import demo1b_sealed_package as sealed",
+        "import pytest",
+        "def helper():",
+        "    return sealed.package_is_absent(sealed." + _SEALED_NAME_TEXT + ")",
+        "def test_x():",
+        "    if sealed.package_is_absent(sealed." + _SEALED_NAME_TEXT + "):",
+        "        pytest.skip(sealed.PACKAGE_ABSENT_SKIP_REASON)",
+        "    return",
+    )
+    assert sealed.skip_site_problems(final_return) == []
 
 
 # ---------------------------------------------------------------------------------------------

@@ -404,3 +404,6 @@ test file sha256 `1d411ede8ec67a580652546b81af94a80dca9b36ad0ec577e8e2ad32363711
 **P32-S2 plan sampling, invocation 1** (profile boundaries, run-record sink, credential sweep,
 DEMO-1A certification): `92 passed in 67.65s (0:01:07)`. Invocation 2 (`tests/test_demo0_*.py`)
 is recorded in the entry below.
+
+**P32-S2 invocation 2** (all `tests/test_demo0_*.py`, run after the Task 3 commit `b3e70159f0`):
+`1119 passed in 3405.86s (0:56:45)`. Porcelain 265 after the run.

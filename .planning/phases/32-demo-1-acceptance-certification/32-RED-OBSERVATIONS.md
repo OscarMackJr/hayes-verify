@@ -281,3 +281,11 @@ Replay file sha256 `854b351f5d294c995ae5dcc74841352d9c1c39ae3f821fbd611f312aab41
 **P32-S2 plan sampling** (two files were added by this plan; sequential):
 1. profile boundaries, run-record sink, credential sweep, DEMO-1A certification: `92 passed in 9.33s`.
 2. all `tests/test_demo0_*.py`: `1119 passed in 3391.71s (0:56:31)`.
+
+## Orchestrator re-run after 32-02 (2026-10-02)
+
+The orchestrator ran `CERTIFYING_COMMAND` itself at HEAD `ad9e9ae7af`, under the 32-02 objective's
+orthestrator step. Summary line: `1 passed in 7.94s`, exit 0, one BEGIN and one END marker. The
+text between the markers, CRLF normalised to LF with each line LF-terminated, hashes to
+`ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c`, equal to the committed record's
+`output_sha256`. Porcelain 265 after the run; 0 `demo1b-replay-*` directories left in `$TEMP`.

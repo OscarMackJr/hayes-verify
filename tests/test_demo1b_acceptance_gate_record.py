@@ -17,8 +17,9 @@ Section Human checkpoints); this module only proves the record is honest about w
 been ruled on.
 
 **This module never writes the record, the packet or the ledger.** Every tampered, honest or
-ruled variant below is built in memory and discarded. The review packet and its tests are not
-read here.
+ruled variant below is built in memory and discarded. The review packet (32-10) is read here, and
+only read: its figures are proven equal to the committed acceptance packet and replay record, and
+its wording is held to the pinned gate constants and to the no-conclusion rule.
 
 **Reuse note.** `_item_sections`, `_ruling_body_problems`, `_synthetic_ruling_body` and
 `ruled_selection` (and, in the asked-item checks, `_record_asked_question`,
@@ -52,6 +53,7 @@ from test_demo1a_certification_gate_record import (
     ruled_selection,
 )
 
+from hayes_verify import demo1a_git_reader
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
     ruling_record_problems,
@@ -60,6 +62,10 @@ from hayes_verify.demo1a_profile_consumption_gate import (
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 PHASE_DIR: Final[Path] = REPO_ROOT / ".planning" / "phases" / "32-demo-1-acceptance-certification"
 RECORD_PATH: Final[Path] = PHASE_DIR / "32-CHECKPOINT-ACCEPTANCE-GATE.md"
+PACKET_PATH: Final[Path] = PHASE_DIR / "32-ACCEPTANCE-REVIEW-PACKET.md"
+DEMO1B_DOCS: Final[Path] = REPO_ROOT / "docs" / "demo1b"
+ACCEPTANCE_PACKET_PATH: Final[Path] = DEMO1B_DOCS / "DEMO_1_ACCEPTANCE_PACKET.json"
+REPLAY_RECORD_PATH: Final[Path] = DEMO1B_DOCS / "DEMO_1B_CERTIFYING_REPLAY.json"
 
 # ---------------------------------------------------------------------------------------------
 # Gate constants: pinned by the planner (32-06-PLAN.md Section Gate constants). Every string is
@@ -189,6 +195,10 @@ _ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
 
 def _read_record() -> str:
     return RECORD_PATH.read_text(encoding="utf-8")
+
+
+def _read_packet() -> str:
+    return PACKET_PATH.read_text(encoding="utf-8")
 
 
 def _normalise(text: str) -> str:
@@ -359,7 +369,90 @@ PER_CONTROL_FIELD_ORDER: Final[tuple[str, ...]] = (
 
 # The full 40-hex SHAs of the ruling commits the review packet cites, beyond those the committed
 # packet and replay record already hold. Each must resolve through `read_commit`.
-PINNED_CITED_COMMITS: Final[tuple[str, ...]] = ()
+PINNED_CITED_COMMITS: Final[tuple[str, ...]] = (
+    # Phase 27 closing review gate (the Scope amendment).
+    "e92a5c7ad69653a36d3b977fa19e79033edbba5c",
+    # Phase 28 W1 gate.
+    "68e88ab4f38139dca5d61cc6b36e20ed6d67c1ef",
+    # Phase 29 contract-review gate.
+    "9674daa5e1dd840ca81d33225881b3cb5c2b2020",
+    # Phase 31 go/no-go gate.
+    "7e0c5e413e7c4ef4ac3e904ef98ee98348c2ec0f",
+)
+
+PACKET_REQUIRED_HEADINGS: Final[tuple[str, ...]] = (
+    "## Already ruled, not asked again",
+    "## The package",
+    "## Replay",
+    "## Comparison",
+    "## Observations",
+    "## Disclosures",
+    "## What this packet cannot tell you",
+    "## Questions as they will be asked",
+    "## ACCOUNTED",
+    "## TRACEABLE",
+    "## ACCEPTANCE",
+    "## After the ruling",
+)
+
+DISCLOSURE_IDS: Final[tuple[str, ...]] = (
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "SEAMLESS_CLASSES",
+    "NO_PER_CONTROL_PASS_CRITERION",
+    "WORKFLOW_FILE_WORDING",
+    "ONE_COPY",
+    "REPLAY_INJECTED_INPUTS",
+    "PREDICTED_FIELDS_NOT_CARRIED",
+    "ROWS_COMPARED_THROUGH_A_RULE",
+    "REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE",
+)
+
+PACKET_REQUIRED_STATEMENTS: Final[tuple[str, ...]] = (
+    "Prepared by an agent. It rules on nothing.",
+    "No option label carries a preference.",
+    "No agent conclusion is offered on any item.",
+    "Exit code 0, a byte-identical replay and a sealed package are not acceptance.",
+    "A count is not a verdict.",
+    "It is not a compliance conclusion about the target.",
+    "There is no second run.",
+    "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e",
+    "33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704",
+    "a0117dfbeb998b9ab98c88c49b53ba5a0414d120",
+    "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+    "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.md",
+    "docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json",
+    "docs/demo1b/DEMO_1B_W1_PREDICTION.json",
+    "docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json",
+    "Strict, with disclosed injection",
+    "Third status: not carried by the package",
+    "Not carried by the package (Recommended)",
+    "Equal, each naming its rule (Recommended)",
+    "D32-18",
+    "D32-19",
+    "D32-20",
+    "D32-21",
+    "NOT_CARRIED_BY_THE_PACKAGE",
+    "IS_MEMBER_OF",
+    "EQUALS_MAPPED_FIELD",
+    "EQUALS_COMPOSED_REPOSITORY_URL",
+    "evidence_citations is empty for 21 of 21 control results.",
+    "the wording doesn't matter to my Go ruling, record that",
+    "1e53ee1c3bc50bf31d068c367f5132058fc09bd4",
+    (
+        "The package is one copy on this machine; the replay can be performed again only while "
+        "that copy exists."
+    ),
+    *DISCLOSURE_IDS,
+    "ACCEPTED",
+    "NOT_ACCEPTED",
+    "NOT_RULED",
+    "OTHER_UNRESOLVED",
+    "test_the_acceptance_state_is_a_function_of_the_acceptance_item_alone",
+)
 
 _FIGURE_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^- [^`]+: `[^`]*`")
 _REVIEW_TOKEN_RES: Final[tuple[re.Pattern[str], ...]] = (
@@ -589,6 +682,19 @@ def _synthetic_review_text(expected: dict[str, list[str]]) -> str:
         lines.extend([heading, "", *expected[heading], ""])
     lines.extend(["| run.status | EQUAL |", "", "A prose line with no figure.", ""])
     return "\n".join(lines)
+
+
+def _packet_statement_problems(packet_text: str) -> list[str]:
+    """Pure: every required heading (as a whole line) and every required statement (as a
+    substring) that `packet_text` lacks."""
+    problems: list[str] = []
+    for heading in PACKET_REQUIRED_HEADINGS:
+        if not re.search(rf"^{re.escape(heading)}$", packet_text, re.MULTILINE):
+            problems.append(f"missing heading {heading!r}")
+    for statement in PACKET_REQUIRED_STATEMENTS:
+        if statement not in packet_text:
+            problems.append(f"missing statement {statement!r}")
+    return problems
 
 
 # ---------------------------------------------------------------------------------------------
@@ -938,3 +1044,59 @@ def test_the_review_packet_figure_check_fires_on_a_planted_mismatch() -> None:
         problem.startswith("missing section")
         for problem in review_packet_figure_problems("", packet, replay, replay_sha)
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The review packet itself (32-10 Task 2)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_checkpoint_packet_opens_prepared_by_an_agent_ruling_on_nothing() -> None:
+    raw_bytes = PACKET_PATH.read_bytes()
+    assert b"\r" not in raw_bytes
+    packet_text = raw_bytes.decode("utf-8")
+    first_paragraph = packet_text.split("\n\n", 1)[0]
+    assert "Prepared by an agent. It rules on nothing." in first_paragraph
+    positions = []
+    for heading in PACKET_REQUIRED_HEADINGS:
+        match = re.search(rf"^{re.escape(heading)}$", packet_text, re.MULTILINE)
+        assert match, heading
+        positions.append(match.start())
+    assert positions == sorted(positions)
+
+
+def test_checkpoint_packet_carries_every_required_statement() -> None:
+    assert _packet_statement_problems(_read_packet()) == []
+
+
+def test_checkpoint_packet_required_statement_check_fires_on_a_dropped_statement() -> None:
+    """In memory, over the committed packet: removing every occurrence of any one required
+    statement, or renaming any one required heading, is reported by name."""
+    packet_text = _read_packet()
+    assert _packet_statement_problems(packet_text) == []
+    for statement in PACKET_REQUIRED_STATEMENTS:
+        dropped = packet_text.replace(statement, "")
+        assert dropped != packet_text, statement
+        assert f"missing statement {statement!r}" in _packet_statement_problems(dropped)
+    for heading in PACKET_REQUIRED_HEADINGS:
+        renamed = re.sub(
+            rf"^{re.escape(heading)}$", f"{heading} (renamed)", packet_text, flags=re.MULTILINE
+        )
+        assert renamed != packet_text, heading
+        assert f"missing heading {heading!r}" in _packet_statement_problems(renamed)
+
+
+def test_every_figure_the_review_packet_states_equals_the_committed_packet_and_replay_record() -> (
+    None
+):
+    acceptance_packet = json.loads(ACCEPTANCE_PACKET_PATH.read_text(encoding="utf-8"))
+    replay_bytes = REPLAY_RECORD_PATH.read_bytes()
+    replay_record = json.loads(replay_bytes.decode("utf-8"))
+    replay_sha = hashlib.sha256(replay_bytes).hexdigest()
+    assert replay_sha == acceptance_packet["subject"]["replay_record"]["sha256"]
+    assert review_packet_figure_problems(
+        _read_packet(), acceptance_packet, replay_record, replay_sha
+    ) == []
+    for commit in PINNED_CITED_COMMITS:
+        assert re.fullmatch(r"[0-9a-f]{40}", commit), commit
+        assert demo1a_git_reader.read_commit(commit, repository_root=REPO_ROOT)["tree"], commit

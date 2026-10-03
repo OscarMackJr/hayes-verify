@@ -169,7 +169,7 @@ blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rul
 - [x] **Phase 31: One Run -- Go/No-Go Checkpoint & The Authorized Run** - A network-free
   preflight, a blocking go/no-go packet, and the developer-started single authorized run into
   one local non-promoted package
-- [ ] **Phase 32: DEMO-1 Acceptance Certification** - The live package replays
+- [x] **Phase 32: DEMO-1 Acceptance Certification** - The live package replays
   byte-identically offline, the acceptance packet discloses per-state counts with no
   aggregate score, and a blocking checkpoint records the developer's own acceptance ruling
 
@@ -1662,7 +1662,7 @@ charter's acceptance criterion, structurally provable to never be recorded as ac
 - [x] 32-10-PLAN.md -- review packet: figure fidelity, pinned statements, question fidelity, no agent conclusion (wave 8)
 - [x] 32-07-PLAN.md -- closed acceptance-record schema, one-argument derivation, record builder; phase-end regression sampling (wave 9)
 - [x] 32-08-PLAN.md -- BLOCKING acceptance checkpoint: ACCOUNTED, TRACEABLE, ACCEPTANCE, asked by the orchestrator only (wave 10)
-- [ ] 32-09-PLAN.md -- after the ruling commit: the JSON acceptance record built by code, with its binding test (wave 11)
+- [x] 32-09-PLAN.md -- after the ruling commit: the JSON acceptance record built by code, with its binding test (wave 11)
 
 ## Progress
 
@@ -1702,7 +1702,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
 | 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | Complete | 2026-10-02 |
-| 32. DEMO-1 Acceptance Certification | v4.1 | 10/11 | In progress (gate ruled at R fc2ac0c888; 32-09 next) | - |
+| 32. DEMO-1 Acceptance Certification | v4.1 | 11/11 | Complete | 2026-10-03 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

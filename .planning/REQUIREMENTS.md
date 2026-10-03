@@ -85,12 +85,12 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 
 ### Acceptance — the charter's acceptance criterion
 
-- [ ] **ACCEPT-01**: The live package replays from its retained responses with no network access and reproduces
+- [x] **ACCEPT-01**: The live package replays from its retained responses with no network access and reproduces
       the sealed package (live-package replay, Q8).
-- [ ] **ACCEPT-02**: The acceptance packet presents per-state counts, actual against predicted per-control outcome,
+- [x] **ACCEPT-02**: The acceptance packet presents per-state counts, actual against predicted per-control outcome,
       and every disclosure: W1, the four classes without acquisition, the absent per-control evidence design, and
       W2-W5. It carries no aggregate score and no compliance claim about the target.
-- [ ] **ACCEPT-03**: A blocking DEMO-1 acceptance checkpoint records the developer's ruling verbatim. A structural
+- [x] **ACCEPT-03**: A blocking DEMO-1 acceptance checkpoint records the developer's ruling verbatim. A structural
       test proves a sealed package is never recorded as accepted without that ruling.
 
 ## Future Requirements
@@ -138,6 +138,6 @@ partial acquisition read as absence of evidence. Every mitigation names the exec
 | ONERUN-02 | Phase 31 | Complete |
 | ONERUN-03 | Phase 31 | Complete |
 | ONERUN-04 | Phase 31 | Complete |
-| ACCEPT-01 | Phase 32 | Pending |
-| ACCEPT-02 | Phase 32 | Pending |
-| ACCEPT-03 | Phase 32 | Pending |
+| ACCEPT-01 | Phase 32 | Complete |
+| ACCEPT-02 | Phase 32 | Complete |
+| ACCEPT-03 | Phase 32 | Complete |

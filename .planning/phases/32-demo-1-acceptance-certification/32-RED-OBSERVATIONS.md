@@ -366,3 +366,41 @@ Builder under mutation: `tests/demo1b_acceptance_builder.py`, sha256
 **GREEN:** packet (8 tests), governance, consumption record and line length together:
 `50 passed in 24.54s`. Builder sha256 equal to the backup after the REDs; packet test file sha256
 `23bb9bbe5a6c589b3e23bc563e1d503187431e5957329a1ce276133752d79604`.
+
+## 32-03 Task 3 -- observations
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`.
+
+Builder under mutation: `tests/demo1b_acceptance_builder.py`, sha256
+`375a170e9cb75ea7658bd0831f1aa3eed0da4215e4ee58338eaddfcc78a065df` (pre-mutation backup). Packet
+test file sha256 `1d411ede8ec67a580652546b81af94a80dca9b36ad0ec577e8e2ad32363711ef`.
+
+**RED (i)** -- the stage boundary moved one read past the second `REPOSITORY` read:
+`test_the_request_ledger_groups_requests_by_stage` fails.
+- `E       AssertionError: assert [('TARGET_RES...PROVIDER', 4)] == [('TARGET_RES...PROVIDER', 5)]` /
+  `E         At index 1 diff: ('REPOSITORY_PROVIDER', 5) != ('REPOSITORY_PROVIDER', 4)`
+- Summary: `1 failed in 0.22s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- a non-200 status accepted (`status is not None`):
+`test_the_request_ledger_refuses_an_unrecognised_order` fails.
+- `E       AssertionError: assert False` (the `refuses(not_ok)` call, a status-404 synthetic record)
+- Summary: `1 failed in 0.20s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- the sorted listing paths added to `ruled_path_listing`'s output:
+`test_the_ruled_path_listing_emits_only_booleans_counts_and_ruled_paths` fails.
+- `E       AssertionError: assert {'entry_count..., 'truncated'} == {'entry_count..., 'truncated'}` /
+  `E         Extra items in the left set: 'listed_paths'`
+- Summary: `1 failed in 0.16s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- `recorded_at_utc` added to the evidence list keys:
+`test_the_evidence_record_list_carries_identifiers_and_digests_only` fails.
+- `E           AssertionError: assert {'acquisition...tc', 'source'} == {'acquisition...ss', 'source'}` /
+  `E             Extra items in the left set: 'recorded_at_utc'`
+- Summary: `1 failed in 0.16s`. Restore sha256 equal to the backup.
+
+**GREEN:** packet (12 tests), governance, consumption record and line length together (P32-S1):
+`54 passed in 23.72s`. Builder sha256 equal to the backup after the REDs.
+
+**P32-S2 plan sampling, invocation 1** (profile boundaries, run-record sink, credential sweep,
+DEMO-1A certification): `92 passed in 67.65s (0:01:07)`. Invocation 2 (`tests/test_demo0_*.py`)
+is recorded in the entry below.

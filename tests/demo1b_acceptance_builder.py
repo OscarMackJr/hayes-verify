@@ -2,7 +2,8 @@
 
 A tests-resident builder: it is not a test file, and it is not a `src` module, so the SEC-23-01
 count is unchanged. It writes nothing, prints nothing, holds no `assert` statement (leak-scope
-rule L1), reads no environment variable and imports only `json` and `typing`.
+rule L1), reads no environment variable and imports only `json`, `re`, `typing` and
+`hayes_verify.demo1b_github_transport`.
 
 `comparison_rows` marks every field the committed prediction registered in one of three states,
 set by code: `EQUAL`, `DIFFERENT`, or `NOT_CARRIED_BY_THE_PACKAGE` (a field the package does not
@@ -18,7 +19,10 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import json
+import re
 from typing import Final
+
+from hayes_verify import demo1b_github_transport as transport
 
 STATUS_EQUAL: Final[str] = "EQUAL"
 STATUS_DIFFERENT: Final[str] = "DIFFERENT"
@@ -289,3 +293,167 @@ def uncovered_prediction_keys(prediction: dict) -> list[str]:
             if not _is_covered(path, covered):
                 uncovered.append(path)
     return uncovered
+
+
+LEDGER_DERIVATION_RULE: Final[str] = (
+    "The stage of each request is derived from request order, because the retained records "
+    "carry no stage field: the first three reads are the target resolution, the reads from "
+    "the second repository read to the end are the platform provider, and the reads between "
+    "are the repository provider."
+)
+
+STAGE_TARGET_RESOLUTION: Final[str] = "TARGET_RESOLUTION"
+STAGE_REPOSITORY_PROVIDER: Final[str] = "REPOSITORY_PROVIDER"
+STAGE_PLATFORM_PROVIDER: Final[str] = "PLATFORM_PROVIDER"
+
+KIND_REPOSITORY: Final[str] = "REPOSITORY"
+KIND_COMMIT: Final[str] = "COMMIT"
+KIND_TREE: Final[str] = "TREE"
+KIND_BLOB: Final[str] = "BLOB"
+
+_FORTY_HEX: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+_SIXTY_FOUR_HEX: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}")
+_OPENING_KINDS: Final[tuple[str, ...]] = (KIND_REPOSITORY, KIND_COMMIT, KIND_TREE)
+_EVIDENCE_LIST_KEYS: Final[tuple[str, ...]] = (
+    "evidence_record_id",
+    "evidence_source_class",
+    "acquisition_method",
+    "source",
+    "content_sha256",
+)
+
+
+class LedgerShapeUnrecognisedError(ValueError):
+    """The retained records or the tree body do not have a recognised shape."""
+
+
+def url_kind(url: str) -> str:
+    """The kind of a retained request url, for the pinned target repository only. The url itself
+    never enters an output."""
+    base = transport.repository_url()
+    if not isinstance(url, str):
+        raise LedgerShapeUnrecognisedError("request url shape is not recognised")
+    if url == base:
+        return KIND_REPOSITORY
+    shapes = (
+        (KIND_COMMIT, base + "/commits/", ""),
+        (KIND_TREE, base + "/git/trees/", "?recursive=1"),
+        (KIND_BLOB, base + "/git/blobs/", ""),
+    )
+    for kind, prefix, suffix in shapes:
+        if url.startswith(prefix) and url.endswith(suffix):
+            middle = url[len(prefix) : len(url) - len(suffix)]
+            if _FORTY_HEX.fullmatch(middle):
+                return kind
+    raise LedgerShapeUnrecognisedError("request url shape is not recognised")
+
+
+def _checked_record(record: object) -> tuple[str, str, str]:
+    clean = (
+        isinstance(record, dict)
+        and record.get("method") == "GET"
+        and record.get("error") is None
+        and isinstance(record.get("status"), int)
+        and not isinstance(record.get("status"), bool)
+        and record.get("status") == 200
+        and isinstance(record.get("artifact_id"), str)
+        and isinstance(record.get("body_sha256"), str)
+        and _SIXTY_FOUR_HEX.fullmatch(record["body_sha256"]) is not None
+    )
+    if not clean:
+        raise LedgerShapeUnrecognisedError("a retained request is not a clean GET")
+    return record["artifact_id"], url_kind(record.get("url")), record["body_sha256"]
+
+
+def request_ledger(retained_records: list[dict]) -> dict:
+    """The retained-request ledger by stage, derived from request order. Raises
+    `LedgerShapeUnrecognisedError` on any shape other than the recognised one."""
+    if not isinstance(retained_records, list):
+        raise LedgerShapeUnrecognisedError("retained records are not a list")
+    checked = [_checked_record(record) for record in retained_records]
+    kinds = [kind for _artifact, kind, _digest in checked]
+    if tuple(kinds[:3]) != _OPENING_KINDS:
+        raise LedgerShapeUnrecognisedError("the opening reads are not repository, commit, tree")
+    later = [i for i, kind in enumerate(kinds) if i > 0 and kind == KIND_REPOSITORY]
+    if not later:
+        raise LedgerShapeUnrecognisedError("there is no second repository read")
+    boundary = later[0]
+    stage_of = [
+        (
+            STAGE_TARGET_RESOLUTION
+            if index < 3
+            else STAGE_REPOSITORY_PROVIDER
+            if index < boundary
+            else STAGE_PLATFORM_PROVIDER
+        )
+        for index in range(len(checked))
+    ]
+    stages = [
+        {
+            "stage": stage,
+            "request_count": stage_of.count(stage),
+            "artifact_ids": [
+                checked[i][0] for i in range(len(checked)) if stage_of[i] == stage
+            ],
+        }
+        for stage in (STAGE_TARGET_RESOLUTION, STAGE_REPOSITORY_PROVIDER, STAGE_PLATFORM_PROVIDER)
+    ]
+    return {
+        "derivation_rule": LEDGER_DERIVATION_RULE,
+        "every_request_is_a_get_with_status_200_and_no_error": True,
+        "request_total": len(checked),
+        "stages": stages,
+        "artifacts": [
+            {
+                "artifact_id": checked[i][0],
+                "stage": stage_of[i],
+                "url_kind": checked[i][1],
+                "body_sha256": checked[i][2],
+            }
+            for i in range(len(checked))
+        ],
+    }
+
+
+def evidence_record_list(package: dict) -> dict:
+    """The package's evidence records as identifiers and digests only, in package order."""
+    records = package.get("evidence_records") if isinstance(package, dict) else None
+    if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+        raise LedgerShapeUnrecognisedError("evidence records are not a list of records")
+    listed = [{key: record.get(key) for key in _EVIDENCE_LIST_KEYS} for record in records]
+    return {"evidence_records": listed, "evidence_record_count": len(listed)}
+
+
+def ruled_path_listing(
+    tree_body: bytes, ruled_paths: tuple[str, ...], evidence_records: list
+) -> dict:
+    """The ruled paths against the retained tree listing, parsed in memory. Emits only the entry
+    count, the truncated flag, and per ruled path a boolean and the evidence record ids."""
+    try:
+        body = json.loads(tree_body)
+        tree = body["tree"]
+        truncated = body["truncated"]
+        listed = {entry["path"] for entry in tree}
+        entry_count = len(tree)
+        if not isinstance(truncated, bool) or not all(isinstance(p, str) for p in listed):
+            raise LedgerShapeUnrecognisedError("tree body shape is not recognised")
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("tree body shape is not recognised") from None
+    return {
+        "entry_count": entry_count,
+        "truncated": truncated,
+        "ruled_paths": [
+            {
+                "path": path,
+                "listed_in_retained_tree": path in listed,
+                "evidence_record_ids": [
+                    record.get("evidence_record_id")
+                    for record in evidence_records
+                    if isinstance(record, dict)
+                    and isinstance(record.get("source"), str)
+                    and record["source"].endswith(":" + path)
+                ],
+            }
+            for path in ruled_paths
+        ],
+    }

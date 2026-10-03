@@ -18,6 +18,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import copy
 import json
 import re
 import shutil
@@ -29,6 +30,7 @@ from typing import Final
 
 import demo1b_recorded_github as double
 import demo1b_sealed_package as sealed
+import jsonschema
 import pytest
 from test_demo1a_applicability_resolution import EMS_ROOT
 from test_demo1a_evidence_acquisition import _approved_profile
@@ -102,6 +104,12 @@ CERTIFYING_COMMAND: Final[str] = (
 )
 _CONSUMPTION_RECORD_PATH: Final[Path] = sealed.REPO_ROOT.joinpath(
     ".planning", "v4.1-DEMO1B-" + "CONSUMPTION" + ".json"
+)
+RECORD_PATH: Final[Path] = sealed.REPO_ROOT.joinpath(
+    "docs", "demo1b", "DEMO_1B_CERTIFYING_REPLAY.json"
+)
+RECORD_SCHEMA_PATH: Final[Path] = sealed.REPO_ROOT.joinpath(
+    "docs", "demo1b", "DEMO_1B_CERTIFYING_REPLAY.schema.json"
 )
 # The only attributes this file may read from the run entry module (T-32-83). Its `main` is never
 # among them: reading it is one step from starting a run.
@@ -1102,3 +1110,136 @@ def test_the_replay_driver_never_references_the_run_entry_main() -> None:
 
 def test_the_sealed_run_directory_is_the_run_entrys_pinned_directory() -> None:
     assert sealed.SEALED_RUN_DIRECTORY == demo1b_run.RUN_DIRECTORY
+
+
+def test_the_sealed_tree_is_byte_identical_before_and_after_a_replay(
+    sealed_replay_report: dict,
+) -> None:
+    report = sealed_replay_report
+    assert report["sealed_tree_unchanged"] is True
+    assert report["output_root_was_outside_the_repository"] is True
+    assert report["output_root_removed"] is True
+
+
+# ---------------------------------------------------------------------------------------------
+# 6. The certifying replay record and its closed schema (D32-02, D32-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def _load_record() -> dict:
+    return json.loads(RECORD_PATH.read_bytes().decode("utf-8"))
+
+
+def _load_record_schema() -> dict:
+    return json.loads(RECORD_SCHEMA_PATH.read_bytes().decode("utf-8"))
+
+
+def _record_errors(record: object, schema: dict | None = None) -> list[str]:
+    chosen = schema if schema is not None else _load_record_schema()
+    validator = jsonschema.Draft202012Validator(chosen)
+    return [error.message for error in validator.iter_errors(record)]
+
+
+def _dict_node_paths(document: object) -> list[tuple[object, ...]]:
+    """Every dict node reachable from `document` as a key/index path from the root."""
+    paths: list[tuple[object, ...]] = []
+
+    def _walk(node: object, path: tuple[object, ...]) -> None:
+        if isinstance(node, dict):
+            paths.append(path)
+            for key, value in node.items():
+                _walk(value, path + (key,))
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                _walk(item, path + (index,))
+
+    _walk(document, ())
+    return paths
+
+
+def _inject_at(document: dict, path: tuple[object, ...], key: str, value: object) -> dict:
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path:
+        target = target[segment]
+    target[key] = value
+    return mutated
+
+
+def _schema_object_nodes(schema: object) -> list[dict]:
+    nodes: list[dict] = []
+
+    def _walk(node: object) -> None:
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                nodes.append(node)
+            for value in node.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    _walk(schema)
+    return nodes
+
+
+def _open_object_problems(schema: dict) -> list[str]:
+    """Every object node lacking `additionalProperties: false`; `["no object node"]` when none."""
+    nodes = _schema_object_nodes(schema)
+    if not nodes:
+        return ["no object node"]
+    return [
+        "object node without additionalProperties:false"
+        for node in nodes
+        if node.get("additionalProperties") is not False
+    ]
+
+
+def test_the_replay_record_validates_against_its_closed_schema() -> None:
+    schema = _load_record_schema()
+    jsonschema.Draft202012Validator.check_schema(schema)
+    assert _record_errors(_load_record(), schema) == []
+    schema_text = RECORD_SCHEMA_PATH.read_bytes().decode("utf-8")
+    assert "$ref" not in schema_text
+    assert b"\r" not in RECORD_SCHEMA_PATH.read_bytes()
+    assert schema["$id"] == (
+        "https://hayes-verify.local/docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.schema.json"
+    )
+    assert _open_object_problems(schema) == []
+
+
+def test_the_replay_record_schema_rejects_an_undeclared_key_at_every_level() -> None:
+    record = _load_record()
+    schema = _load_record_schema()
+    paths = _dict_node_paths(record)
+    assert len(paths) == sealed.canonical_json(record).encode("utf-8").count(b"{")
+    assert len(paths) >= 15, paths
+    for path in paths:
+        mutated = _inject_at(record, path, "unexpected_extra_key", "intruder")
+        assert _record_errors(mutated, schema) != [], f"undeclared key accepted at {path!r}"
+
+    # Load-bearing leg: with the closing keyword removed the same injection is accepted.
+    opened = copy.deepcopy(schema)
+    del opened["additionalProperties"]
+    assert _record_errors(_inject_at(record, (), "unexpected_extra_key", "intruder"), opened) == []
+    assert _open_object_problems(opened) != []
+    assert _open_object_problems({}) == ["no object node"]
+
+
+def test_the_replay_record_is_pinned_to_the_printed_report() -> None:
+    raw = RECORD_PATH.read_bytes()
+    record = json.loads(raw.decode("utf-8"))
+    printed = sealed.canonical_json(record["output"]).encode("utf-8")
+    assert sealed.sha256_hex(printed) == record["output_sha256"]
+    assert raw == sealed.canonical_json(record).encode("utf-8")
+    assert b"\r" not in raw
+    assert record["command"] == CERTIFYING_COMMAND
+
+
+def test_the_committed_replay_record_equals_a_fresh_replay_report(
+    sealed_replay_report: dict,
+) -> None:
+    record = _load_record()
+    fresh = sealed.sha256_hex(sealed.canonical_json(sealed_replay_report).encode("utf-8"))
+    recorded = sealed.sha256_hex(sealed.canonical_json(record["output"]).encode("utf-8"))
+    assert fresh == recorded

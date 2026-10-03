@@ -1,0 +1,153 @@
+{
+  "command": "./.venv/Scripts/python.exe -m pytest -q -s -p tests.aa4_suite_netblock \"tests/test_demo1b_live_package_replay.py::test_the_sealed_live_package_replays_byte_identically_from_its_retained_responses\"",
+  "identity_rule": {
+    "allowlist_used": false,
+    "decision": "D32-19",
+    "pointers_stripped": [],
+    "ruling_commit": "87956e8308dbfdc8e6213c61c2b7d95641e7fd5b",
+    "ruling_record": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+    "selected_option_verbatim": "Strict, with disclosed injection"
+  },
+  "measured_at_head": "8d8ff98f62afd5854cb86c59e3db20d41eb3399d",
+  "netblock": true,
+  "output": {
+    "artifacts": [
+      {
+        "artifact_id": "RESP-0001",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "f9c9991caadfcbd437812f09eb044d30c6d68400f7432b5275701062e119d13c",
+        "replayed_json_sha256": "392e5dc4d7721665c0e877d1a05ea5a7f60937681c99e9b061a40109d47d9ead",
+        "sealed_body_sha256": "f9c9991caadfcbd437812f09eb044d30c6d68400f7432b5275701062e119d13c",
+        "sealed_json_sha256": "392e5dc4d7721665c0e877d1a05ea5a7f60937681c99e9b061a40109d47d9ead"
+      },
+      {
+        "artifact_id": "RESP-0002",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+        "replayed_json_sha256": "9ba750cb978e3137dacbaf8d04f1cbd49b7c128fa23b7f4e031cdc63cb54aa02",
+        "sealed_body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+        "sealed_json_sha256": "9ba750cb978e3137dacbaf8d04f1cbd49b7c128fa23b7f4e031cdc63cb54aa02"
+      },
+      {
+        "artifact_id": "RESP-0003",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+        "replayed_json_sha256": "d35f2800ed735b524467e81b49fbfacb79ed2ebfa3dfbb023d75206a3a012c4e",
+        "sealed_body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+        "sealed_json_sha256": "d35f2800ed735b524467e81b49fbfacb79ed2ebfa3dfbb023d75206a3a012c4e"
+      },
+      {
+        "artifact_id": "RESP-0004",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+        "replayed_json_sha256": "ce1ef164cd578eac08446d4185e7ada3236bc326a5e61bce760812a0185da7e0",
+        "sealed_body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+        "sealed_json_sha256": "ce1ef164cd578eac08446d4185e7ada3236bc326a5e61bce760812a0185da7e0"
+      },
+      {
+        "artifact_id": "RESP-0005",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+        "replayed_json_sha256": "70a5db3d3b51e687986cc82445e4fcebaa1d4a312e7ac85765f2c7ef76a373e8",
+        "sealed_body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+        "sealed_json_sha256": "70a5db3d3b51e687986cc82445e4fcebaa1d4a312e7ac85765f2c7ef76a373e8"
+      },
+      {
+        "artifact_id": "RESP-0006",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "f8bec0df52d01faef860909c4bd3a9480743c17f11a58b37fc6b7e22d79a6e4b",
+        "replayed_json_sha256": "b96bf8708b587adc764199930f8f5f7f90adb3f888c19c2f0d141ebe363f0001",
+        "sealed_body_sha256": "f8bec0df52d01faef860909c4bd3a9480743c17f11a58b37fc6b7e22d79a6e4b",
+        "sealed_json_sha256": "b96bf8708b587adc764199930f8f5f7f90adb3f888c19c2f0d141ebe363f0001"
+      },
+      {
+        "artifact_id": "RESP-0007",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "370ad2f9e047e27dbe3392f2badca2631be5f34ac56638d1c336f0a2e8440b8b",
+        "replayed_json_sha256": "a883e4b3610973d64e3cf2e7d0367a2b6ccc0efe382c41b9e6b43d2a07bf8321",
+        "sealed_body_sha256": "370ad2f9e047e27dbe3392f2badca2631be5f34ac56638d1c336f0a2e8440b8b",
+        "sealed_json_sha256": "a883e4b3610973d64e3cf2e7d0367a2b6ccc0efe382c41b9e6b43d2a07bf8321"
+      },
+      {
+        "artifact_id": "RESP-0008",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "f9c9991caadfcbd437812f09eb044d30c6d68400f7432b5275701062e119d13c",
+        "replayed_json_sha256": "6c6c3276e1d56ae2ff0849393fb55d134bab670b69e44bdb5bff4f777e6625d6",
+        "sealed_body_sha256": "f9c9991caadfcbd437812f09eb044d30c6d68400f7432b5275701062e119d13c",
+        "sealed_json_sha256": "6c6c3276e1d56ae2ff0849393fb55d134bab670b69e44bdb5bff4f777e6625d6"
+      },
+      {
+        "artifact_id": "RESP-0009",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+        "replayed_json_sha256": "8e25e0cc0539b00d240ce5c2acf4fba49b3cfe42c8afcf08cbb543ef6fa4657d",
+        "sealed_body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+        "sealed_json_sha256": "8e25e0cc0539b00d240ce5c2acf4fba49b3cfe42c8afcf08cbb543ef6fa4657d"
+      },
+      {
+        "artifact_id": "RESP-0010",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+        "replayed_json_sha256": "472fa73ace62612028cd80fd6b94dc6519796be7a8a5e7a68b8d4895ef6b94ba",
+        "sealed_body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+        "sealed_json_sha256": "472fa73ace62612028cd80fd6b94dc6519796be7a8a5e7a68b8d4895ef6b94ba"
+      },
+      {
+        "artifact_id": "RESP-0011",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "f8bec0df52d01faef860909c4bd3a9480743c17f11a58b37fc6b7e22d79a6e4b",
+        "replayed_json_sha256": "289e8de0300a03eedae26ba07f3b55896d11767882cda8206b0da66702037cab",
+        "sealed_body_sha256": "f8bec0df52d01faef860909c4bd3a9480743c17f11a58b37fc6b7e22d79a6e4b",
+        "sealed_json_sha256": "289e8de0300a03eedae26ba07f3b55896d11767882cda8206b0da66702037cab"
+      },
+      {
+        "artifact_id": "RESP-0012",
+        "body_bytes_equal": true,
+        "json_bytes_equal": true,
+        "replayed_body_sha256": "80974f40aad6038223aed5a44c3410ed91afd4cff2e280cda9a4b4e15ffde636",
+        "replayed_json_sha256": "5d13f67ba401cea4e17c0b0f539fffe84fdf3417ef94d92af6205235e27bdc04",
+        "sealed_body_sha256": "80974f40aad6038223aed5a44c3410ed91afd4cff2e280cda9a4b4e15ffde636",
+        "sealed_json_sha256": "5d13f67ba401cea4e17c0b0f539fffe84fdf3417ef94d92af6205235e27bdc04"
+      }
+    ],
+    "clock_readings_consumed": 2,
+    "consumed_artifact_count": 12,
+    "injected_inputs": {
+      "finished_at_utc": "2026-10-01T22:22:40Z",
+      "hayes_commit": "016d0e73d8e6e69054dd2dc7c1e4c0b89b0d2e54",
+      "head_injected": true,
+      "started_at_utc": "2026-10-01T22:22:30Z"
+    },
+    "netblock_installed": true,
+    "output_root_removed": true,
+    "output_root_was_outside_the_repository": true,
+    "package_bytes_equal": true,
+    "package_differing_pointers": [],
+    "record_type": "DEMO1B_CERTIFYING_REPLAY_REPORT",
+    "replay_exit_code": 0,
+    "replayed_package_sha256": "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e",
+    "retained_file_count": 24,
+    "retained_file_set_equal": true,
+    "sealed_package_sha256": "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e",
+    "sealed_tree_unchanged": true,
+    "unconsumed_artifact_ids": []
+  },
+  "output_sha256": "ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c",
+  "pytest_exit_code": 0,
+  "pytest_summary_line": "1 passed in 8.09s",
+  "record_kind": "DEMO1B_CERTIFYING_REPLAY",
+  "schema_version": "1.0.0",
+  "what_this_does_not_prove": "It does not independently reproduce the two instants or the HEAD identity; they are read from the sealed package and supplied. It is not acceptance and it says nothing about the target repository.",
+  "what_this_proves": "Given the two injected clock readings and the injected HEAD identity, the run reproduces the sealed package.json and all 24 retained files byte for byte from the retained responses alone, with no network access."
+}

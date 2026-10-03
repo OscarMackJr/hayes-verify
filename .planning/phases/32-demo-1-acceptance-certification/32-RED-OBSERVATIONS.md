@@ -205,3 +205,41 @@ The report names 25 sealed digests: 1 package, 12 `.json` (12 distinct), 12 `.bo
 sealed and replayed package sha256 both
 `7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`.
 **P32-S1 + run-record sink after the ruling:** `65 passed in 23.97s`.
+
+## 32-02 Task 2 -- certifying replay record
+
+Certifying measurement (the plan's command, backgrounded, log outside the repository): `1 passed in 8.09s`,
+exit code 0, measured at HEAD `8d8ff98f62afd5854cb86c59e3db20d41eb3399d`. Printed canonical report
+(CRLF normalised to LF) sha256 = `output_sha256`
+`ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c` (identical to the Task 1
+run's). Record sha256 `71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082`; schema
+sha256 `fff7f76327cef40e591686035de36bfc0e2301bef8363b6186a35fbdb35ae20c`.
+
+**RED (i)** -- `output_root_removed` computed inside the `with` block (where the directory still
+exists): `test_the_sealed_tree_is_byte_identical_before_and_after_a_replay` fails.
+- `E       assert False is True` at `assert report["output_root_removed"] is True`
+- Summary: `1 failed in 7.71s`. Replay file restore sha256
+  `0f8c97f676ea8d40a5c439879bbf1b1f400c88d7fcf4c6dedbeef2e5cd0b3eaf`, equal to the backup.
+
+**RED (ii)** -- record `output_sha256` changed by its first hex character:
+`test_the_replay_record_is_pinned_to_the_printed_report` fails.
+- `E       AssertionError: assert 'ca8e761febd7...4b8671d1c106c' == 'ba8e761febd7...4b8671d1c106c'`
+- Summary: `1 failed in 0.84s`. Record restore sha256
+  `71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082`, equal to the backup.
+
+**RED (iii)** -- first character of `artifacts[0].sealed_json_sha256` changed in `output`, with
+`output_sha256` recomputed to match: `test_the_committed_replay_record_equals_a_fresh_replay_report`
+fails.
+- `E       AssertionError: assert 'ca8e761febd7...4b8671d1c106c' == '84e31b52a113...3453f99e16a77'`
+- Summary: `1 failed in 8.13s`. Record restore sha256 equal to the backup.
+
+**RED (iv)** -- `additionalProperties` removed from the schema file's root:
+`test_the_replay_record_schema_rejects_an_undeclared_key_at_every_level` fails.
+- `E           AssertionError: undeclared key accepted at ()` / `E           assert [] != []`
+- Summary: `1 failed in 0.29s`. Schema restore sha256
+  `fff7f76327cef40e591686035de36bfc0e2301bef8363b6186a35fbdb35ae20c`, equal to the backup.
+
+**GREEN:** replay file `21 passed in 79.78s (0:01:19)`; the plan's verify run (replay file,
+governance, consumption record, line length) `63 passed in 101.12s (0:01:41)`. Record
+sha256 `71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082`. Digest check prints
+`True True 12 12 6 24 []`; `$id` grep for `result|evidence` prints `0`; CR counts `0 0`.

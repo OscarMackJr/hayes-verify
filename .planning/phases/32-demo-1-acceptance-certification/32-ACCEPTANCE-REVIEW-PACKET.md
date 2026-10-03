@@ -89,11 +89,11 @@ Run by the 32-02 executor and recorded in `32-RED-OBSERVATIONS.md` under 32-02 T
 
 ### Orchestrator's own certifying replay
 
-NOT YET RUN BY THE ORCHESTRATOR
+Run by the orchestrator in the main session at the first parent of the commit that adds this text (the review packet is committed alone; the full hash is in 32-RED-OBSERVATIONS.md), with the command above: the summary line `1 passed in 7.53s`, exit code 0, one BEGIN and one END marker. The text between the markers, CRLF normalised to LF with each line LF-terminated, has sha256 `ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c`, equal to the committed record's `output_sha256`. 0 `demo1b-replay-*` directories were left in the temp directory and the porcelain count was unchanged at 265.
 
 ### Orchestrator's own packet rebuild and sweeps
 
-NOT YET RUN BY THE ORCHESTRATOR
+Run by the orchestrator in the main session at the first parent of the commit that adds this text (the review packet is committed alone; the full hash is in 32-RED-OBSERVATIONS.md): `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_acceptance_packet.py` read `39 passed in 2.30s`. That file rebuilds the packet from the sealed package and pins it by digest, checks the view is the renderer's output, and runs the body-byte, vocabulary and integer sweeps.
 
 ## Comparison
 

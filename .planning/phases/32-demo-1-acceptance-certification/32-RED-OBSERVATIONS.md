@@ -838,3 +838,10 @@ descriptions: `test_checkpoint_packet_fidelity_check_fires_on_a_dropped_or_alter
 **GREEN:** `tests/test_demo1b_acceptance_gate_record.py` alone: `22 passed in 0.68s`. Verify run (gate
 file, governance, consumption record, line-length gate): `64 passed in 25.09s`. The acceptance
 one-liner printed `[] True True []`.
+
+**P32-S1 (after Task 3 commit `af03f36585`):** the Task 3 verify run (gate file, governance,
+consumption record, line-length gate): `64 passed in 25.09s`.
+
+**P32-S2 plan sampling (32-10), after the Task 3 commit `af03f36585`:**
+- Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification): `92 passed in 62.31s (0:01:02)`.
+- Invocation 2 (all `tests/test_demo0_*.py`): `1119 passed in 3392.38s (0:56:32)`.

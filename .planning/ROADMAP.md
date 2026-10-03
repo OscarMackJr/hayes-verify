@@ -1652,15 +1652,15 @@ charter's acceptance criterion, structurally provable to never be recorded as ac
      developer's verbatim blocking-checkpoint ruling present in the record.
 **Plans**: 11 plans
 
-- [ ] 32-01-PLAN.md -- replay driver and sealed-package helper: always-on mechanism proof (clock and HEAD injected, retained-set byte compare), leak-scope and hygiene pins (wave 1)
-- [ ] 32-02-PLAN.md -- the certifying replay over the real sealed package: skip only on absence, digest-only record with its pins (wave 2)
-- [ ] 32-03-PLAN.md -- packet builder core: three-state comparison (D32-18/20/21), the three run observations, ruled paths (wave 3)
-- [ ] 32-04-PLAN.md -- closed packet schema (exact enumerations), pinned cited disclosures, build_packet, not-predicted section (wave 4)
-- [ ] 32-11-PLAN.md -- the one renderer and the view check for the packet's .md (wave 5)
-- [ ] 32-05-PLAN.md -- the committed acceptance packet and .md built from the sealed package; body, vocabulary and integer sweeps (wave 6)
-- [ ] 32-06-PLAN.md -- gate constants, record-shape tests over unruled and ruled, the unruled checkpoint record (wave 7)
-- [ ] 32-10-PLAN.md -- review packet: figure fidelity, pinned statements, question fidelity, no agent conclusion (wave 8)
-- [ ] 32-07-PLAN.md -- closed acceptance-record schema, one-argument derivation, record builder; phase-end regression sampling (wave 9)
+- [x] 32-01-PLAN.md -- replay driver and sealed-package helper: always-on mechanism proof (clock and HEAD injected, retained-set byte compare), leak-scope and hygiene pins (wave 1)
+- [x] 32-02-PLAN.md -- the certifying replay over the real sealed package: skip only on absence, digest-only record with its pins (wave 2)
+- [x] 32-03-PLAN.md -- packet builder core: three-state comparison (D32-18/20/21), the three run observations, ruled paths (wave 3)
+- [x] 32-04-PLAN.md -- closed packet schema (exact enumerations), pinned cited disclosures, build_packet, not-predicted section (wave 4)
+- [x] 32-11-PLAN.md -- the one renderer and the view check for the packet's .md (wave 5)
+- [x] 32-05-PLAN.md -- the committed acceptance packet and .md built from the sealed package; body, vocabulary and integer sweeps (wave 6)
+- [x] 32-06-PLAN.md -- gate constants, record-shape tests over unruled and ruled, the unruled checkpoint record (wave 7)
+- [x] 32-10-PLAN.md -- review packet: figure fidelity, pinned statements, question fidelity, no agent conclusion (wave 8)
+- [x] 32-07-PLAN.md -- closed acceptance-record schema, one-argument derivation, record builder; phase-end regression sampling (wave 9)
 - [ ] 32-08-PLAN.md -- BLOCKING acceptance checkpoint: ACCOUNTED, TRACEABLE, ACCEPTANCE, asked by the orchestrator only (wave 10)
 - [ ] 32-09-PLAN.md -- after the ruling commit: the JSON acceptance record built by code, with its binding test (wave 11)
 
@@ -1702,7 +1702,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
 | 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | Complete | 2026-10-02 |
-| 32. DEMO-1 Acceptance Certification | v4.1 | 0/11 | Planned | - |
+| 32. DEMO-1 Acceptance Certification | v4.1 | 9/11 | In progress (acceptance gate 32-08 not yet performed) | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -253,8 +253,10 @@ def comparison_rows(prediction: dict, package: dict) -> dict:
     }
 
 
-# The four repository paths the run acquired, equal to the run entry's
-# `REPOSITORY_ACQUISITION_PATHS` (a test pins the equality).
+# The four repository paths the run acquired. Not imported from the run entry: a test
+# (`test_the_ruled_paths_are_the_run_entrys_acquisition_paths`) pins this tuple to four literals
+# per 32-03's stated fallback, and no test compares it with the run entry's
+# `REPOSITORY_ACQUISITION_PATHS`.
 RULED_ACQUISITION_PATHS: Final[tuple[str, ...]] = (
     "README.md",
     "SECURITY.md",

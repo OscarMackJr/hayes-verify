@@ -976,3 +976,10 @@ assertion failure `AssertionError: aliased import then main` / `assert [] != []`
 **GREEN:** check reports an aliased import of the run entry, an `ast.Import` ending in it, a dotted
 attribute chain through it, and any `importlib` / `import_module` / `__import__` use.
 `tests/test_demo1b_live_package_replay.py` `26 passed in 81.77s` (the file itself still reads `[]`).
+
+### WR-07 -- builder comment on `RULED_ACQUISITION_PATHS`
+
+Comment-only correction in `tests/demo1b_acceptance_builder.py`; there is no behaviour to put under
+a RED test. It now says the tuple is pinned to four literals by
+`test_the_ruled_paths_are_the_run_entrys_acquisition_paths` (32-03's stated fallback) and that no
+test compares it with the run entry's tuple. Verified by the P32-S1 run that follows this fix set.

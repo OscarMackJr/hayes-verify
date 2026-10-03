@@ -751,3 +751,9 @@ fails.
 - Summary: `1 failed in 0.30s`. Restore sha256 equal.
 
 **GREEN:** `tests/test_demo1b_acceptance_gate_record.py` alone: `12 passed in 0.28s`.
+
+**P32-S1 (after Task 2 commit `4373d11e9b`):** gate file, governance, consumption record, line-length gate: `54 passed in 26.10s`.
+
+**P32-S2 plan sampling (32-06), after the Task 2 commit `4373d11e9b`:**
+- Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification): `92 passed in 9.06s`.
+- Invocation 2 (all `tests/test_demo0_*.py`): `1119 passed in 3373.60s (0:56:13)`.

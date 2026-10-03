@@ -1000,3 +1000,18 @@ assert [] != []`, for a fabricated ACCEPTED record at `DEMO_1_ACCEPTANCE_RECORD_
 **GREEN:** every acceptance-kind record found is reported unless it sits at
 `ACCEPTANCE_RECORD_PATH.name`, and `acceptance_record_ruling_problems` is applied to every one.
 `tests/test_demo1b_acceptance_gate_record.py` `33 passed in 0.88s` (32 before, plus the new test).
+
+### R2-WR-04 -- ruling check reads HEAD and compares whole items
+
+**RED:** `head_checkpoint_bytes` (reads the blob through `hayes_verify.demo1a_git_reader`; it ran
+without error), `committed_records_follow_head_ruling_problems` first judging the working-tree
+text, `acceptance_record_ruling_problems` unchanged, plus two new tests: `-k "head or
+every_item_field"` gave `2 failed, 1 passed, 32 deselected in 0.81s`; real assertion failures
+`assert [] != []` for `committed_records_follow_head_ruling_problems(pairing, unruled, ruled)`
+(a record faithful to an uncommitted ruling while HEAD is unruled) and for
+`acceptance_record_ruling_problems(ruled_text, altered_provenance)`.
+
+**GREEN:** `acceptance_record_ruling_problems` also compares every field of every item with
+`build_acceptance_record(...)["items"]`; the HEAD function judges against the HEAD blob and
+reports a working-tree checkpoint that is not byte-equal to it when a record exists.
+`tests/test_demo1b_acceptance_gate_record.py` `35 passed in 1.01s` (33 plus the two new tests).

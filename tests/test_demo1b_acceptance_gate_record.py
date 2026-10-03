@@ -2407,6 +2407,20 @@ def acceptance_record_ruling_problems(checkpoint_text: str, record: dict) -> lis
                 f"{item_id}: {item.get(_OPTION_KEY)!r} is not the checkpoint's "
                 f"{selections.get(item_id)!r}"
             )
+        else:
+            # R2-WR-04: the whole item, not only the selection. The transcription is the builder's
+            # own (`none` notes are `null`), so every field has one source of truth.
+            expected_item = next(
+                built
+                for built in build_acceptance_record(checkpoint_text, **_BUILD_ARGUMENTS)["items"]
+                if built["item_id"] == item_id
+            )
+            for field in sorted(set(expected_item) | set(item)):
+                if item.get(field) != expected_item.get(field):
+                    problems.append(
+                        f"{item_id}: {field} {item.get(field)!r} is not the checkpoint's "
+                        f"{expected_item.get(field)!r}"
+                    )
     return problems
 
 
@@ -2554,3 +2568,121 @@ def test_every_acceptance_record_follows_the_ruling_and_sits_at_the_canonical_pa
     empty = tmp_path / "empty"
     empty.mkdir()
     assert acceptance_records_follow_ruling_problems(empty, unruled) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-REVIEW-2 R2-WR-04: the ruling is read from the checkpoint as committed at HEAD, the working
+# tree must equal it, and a record's items are compared whole. Ruling: "Fix R2-CR-01 + R2-WR-04,
+# round 3". The ruling-commit ancestry and the digest equality stay 32-09's.
+# ---------------------------------------------------------------------------------------------
+
+
+def head_checkpoint_bytes() -> bytes:
+    """The checkpoint record's bytes as committed at HEAD, read through the Phase 21 git reader."""
+    root = REPO_ROOT
+    commit = demo1a_git_reader.resolve_head_commit(repository_root=root)
+    tree = demo1a_git_reader.read_commit(commit, repository_root=root)["tree"]
+    parts = _CHECKPOINT_RELATIVE_PATH.split("/")
+    for name in parts[:-1]:
+        entries = demo1a_git_reader.read_tree(tree, repository_root=root)
+        tree = next(
+            entry.object_id
+            for entry in entries
+            if entry.name == name and entry.mode == demo1a_git_reader.TREE_MODE
+        )
+    leaf = next(
+        entry
+        for entry in demo1a_git_reader.read_tree(tree, repository_root=root)
+        if entry.name == parts[-1] and entry.mode != demo1a_git_reader.TREE_MODE
+    )
+    return demo1a_git_reader.read_blob_bytes(leaf.object_id, repository_root=root)
+
+
+def committed_records_follow_head_ruling_problems(
+    directory: Path, head_checkpoint: bytes, working_checkpoint: bytes
+) -> list[str]:
+    """Every problem with the acceptance-kind records under `directory`, judged against the
+    checkpoint as committed at HEAD (`head_checkpoint`). When a record exists, the working-tree
+    checkpoint (`working_checkpoint`) must be byte-equal to the HEAD blob."""
+    problems: list[str] = []
+    if _acceptance_kind_records(directory) and working_checkpoint != head_checkpoint:
+        problems.append("the working-tree checkpoint is not byte-equal to the HEAD blob")
+    problems.extend(
+        acceptance_records_follow_ruling_problems(directory, head_checkpoint.decode("utf-8"))
+    )
+    return problems
+
+
+def test_the_acceptance_record_is_judged_against_the_checkpoint_committed_at_head(
+    tmp_path: Path,
+) -> None:
+    head_bytes = head_checkpoint_bytes()
+    assert head_bytes
+    assert _CHECKPOINT_RELATIVE_PATH == RECORD_PATH.relative_to(REPO_ROOT).as_posix()
+    assert (
+        committed_records_follow_head_ruling_problems(
+            DEMO1B_DOCS, head_bytes, RECORD_PATH.read_bytes()
+        )
+        == []
+    )
+    if any(_acceptance_kind_records(DEMO1B_DOCS)):
+        assert RECORD_PATH.read_bytes() == head_bytes
+
+    unruled = _checkpoint_text({}).encode("utf-8")
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets", "ACCEPTANCE": "Does not meet"}
+    )
+    ruled = ruled_text.encode("utf-8")
+
+    # A record faithful to an uncommitted working-tree ruling, while HEAD's checkpoint is unruled.
+    pairing = tmp_path / "pairing"
+    pairing.mkdir()
+    (pairing / ACCEPTANCE_RECORD_PATH.name).write_text(
+        _canonical_text(_built(ruled_text)), encoding="utf-8"
+    )
+    assert committed_records_follow_head_ruling_problems(pairing, unruled, ruled) != []
+
+    # The same record, with HEAD ruled and a differing working tree, is refused too.
+    edited = (ruled_text + "\nan uncommitted edit\n").encode("utf-8")
+    assert committed_records_follow_head_ruling_problems(pairing, ruled, edited) != []
+
+    # Faithful to HEAD, working tree equal to HEAD: nothing to report.
+    assert committed_records_follow_head_ruling_problems(pairing, ruled, ruled) == []
+
+    # With no record, a working tree that differs from HEAD is not this check's concern.
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert committed_records_follow_head_ruling_problems(empty, unruled, ruled) == []
+
+
+def test_the_ruling_check_compares_every_item_field_not_only_the_selection() -> None:
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Other", "ACCEPTANCE": "Does not meet"},
+        notes={"TRACEABLE": _NOTES_FOR_OTHER},
+    )
+    faithful = _built(ruled_text)
+    assert acceptance_record_ruling_problems(ruled_text, faithful) == []
+    assert faithful["items"][0]["free_text_notes_verbatim"] is None
+    assert faithful["items"][1]["free_text_notes_verbatim"] == _NOTES_FOR_OTHER
+
+    altered_provenance = copy.deepcopy(faithful)
+    for item in altered_provenance["items"]:
+        item["provenance"] = _provenance_text("2099-12-31")
+    assert acceptance_record_ruling_problems(ruled_text, altered_provenance) != []
+
+    altered_notes = copy.deepcopy(faithful)
+    altered_notes["items"][1]["free_text_notes_verbatim"] = "an invented condition"
+    assert acceptance_record_ruling_problems(ruled_text, altered_notes) != []
+
+    invented_notes = copy.deepcopy(faithful)
+    invented_notes["items"][0]["free_text_notes_verbatim"] = "an invented condition"
+    assert acceptance_record_ruling_problems(ruled_text, invented_notes) != []
+
+    flipped_asked = copy.deepcopy(faithful)
+    flipped_asked["items"][2]["asked"] = False
+    assert acceptance_record_ruling_problems(ruled_text, flipped_asked) != []
+
+    # `none` in the checkpoint is `null` in the record, exactly as the builder writes it.
+    string_none = copy.deepcopy(faithful)
+    string_none["items"][0]["free_text_notes_verbatim"] = "none"
+    assert acceptance_record_ruling_problems(ruled_text, string_none) != []

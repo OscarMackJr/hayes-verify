@@ -56,34 +56,46 @@ question, options and ruling.
 
 **Presented in:** 32-ACCEPTANCE-REVIEW-PACKET.md § ACCOUNTED
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** The DEMO-1 charter's acceptance criterion has two limbs. This item asks the first only. For the one sealed DEMO-1B package (sha256 7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e): is every control in the declared assessment scope accounted for? § ACCOUNTED presents, as measured, the 21 control results, the per-state counts and the comparison with the pre-registered prediction. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim. Your answer here decides nothing about TRACEABLE or ACCEPTANCE. (32-ACCEPTANCE-REVIEW-PACKET.md § ACCOUNTED)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Meets`; `Does not meet`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Meets"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-03; not relayed through any subagent.
 
 ## TRACEABLE — Whether every machine conclusion is traceable to authoritative EMS semantics and retained evidence (ACCEPT-03; the charter criterion's second limb)
 
 **Presented in:** 32-ACCEPTANCE-REVIEW-PACKET.md § TRACEABLE
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** This item asks the second limb only. For the same sealed package: is every machine conclusion traceable to authoritative EMS semantics and retained evidence? § TRACEABLE presents, as measured, each control's condition codes and applicability-rule citation, the evidence records and which controls cite them, the retained-request ledger, the certifying replay record and the disclosures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim. Your answer here decides nothing about ACCOUNTED or ACCEPTANCE. (32-ACCEPTANCE-REVIEW-PACKET.md § TRACEABLE)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Meets`; `Does not meet`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Meets"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-03; not relayed through any subagent.
 
 ## ACCEPTANCE — Whether the one sealed DEMO-1B package meets the DEMO-1 charter's acceptance criterion (ACCEPT-03)
 
 **Presented in:** 32-ACCEPTANCE-REVIEW-PACKET.md § ACCEPTANCE
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Does the one sealed DEMO-1B package meet the DEMO-1 charter's acceptance criterion: that an independently selected external codebase can be assessed end-to-end with every control in the declared assessment scope accounted for and every machine conclusion traceable to authoritative EMS semantics and retained evidence? This is your ruling on the run package; it is not a conclusion about the target repository. Exit code 0, a byte-identical replay and a sealed package are not acceptance, and nothing is inferred from your answers on ACCOUNTED or TRACEABLE. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the phase stays open until you resolve it. (32-ACCEPTANCE-REVIEW-PACKET.md § ACCEPTANCE)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Meets`; `Does not meet`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Meets"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-03; not relayed through any subagent.

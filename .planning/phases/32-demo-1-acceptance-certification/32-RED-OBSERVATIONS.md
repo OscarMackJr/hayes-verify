@@ -537,3 +537,12 @@ One departure from the plan's test wording, recorded: the plan asks the test to 
 `observed_source` member contains `://`. The `target.repository` descriptor as 32-03 emits and pins
 it carries braces and no `://`, so the test pins what is true of it: no member other than the composed
 descriptor may contain `://`, and the composed descriptor is the only member containing braces.
+
+**P32-H9 for the Task 3 commit `87a0c8016e`, measured after it:** porcelain `265`, `evidence` untracked
+count `0`, protected-path diff `EXIT=0`; the ledger shows `41 0` for that commit.
+
+**P32-S2 plan sampling (32-04), run after the Task 3 commit, two invocations, one at a time:**
+- Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification):
+  `92 passed in 11.65s`.
+- Invocation 2 (all `tests/test_demo0_*.py`, with both new JSON files on disk):
+  `1119 passed in 3388.00s (0:56:27)`. Porcelain 265 after the run.

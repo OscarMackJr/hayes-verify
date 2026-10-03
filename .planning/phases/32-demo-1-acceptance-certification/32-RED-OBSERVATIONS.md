@@ -407,3 +407,47 @@ is recorded in the entry below.
 
 **P32-S2 invocation 2** (all `tests/test_demo0_*.py`, run after the Task 3 commit `b3e70159f0`):
 `1119 passed in 3405.86s (0:56:45)`. Porcelain 265 after the run.
+
+## 32-04 Task 1 -- disclosures and not-predicted
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`.
+
+Files under mutation: `tests/demo1b_acceptance_builder.py` sha256
+`79a6f8ac10fbe95380676c6bec538757986106b0f01b5324a733258ab03e5ce3` and
+`docs/demo1b/DEMO_1_ACCEPTANCE_DISCLOSURES.json` sha256
+`ea0d2575a3a750d7602c236bfbbcd913d9bbfa4f4db5fb17413d246e305bf942` (pre-mutation backups). Each
+mutation was made by a scratchpad script that writes the mutant, runs the one named test, restores
+in a `finally` block and compares sha256.
+
+**RED (i)** -- a `status` key added to every ruled-path entry in `not_predicted_section`:
+`test_the_not_predicted_section_is_never_a_comparison_row` fails.
+- `E           AssertionError: status` /
+  `E           assert 'status' not in ['statement', 'request_ledger', 'derivation_rule', ...]`
+- Summary: `1 failed in 0.18s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- the `WORKFLOW_FILE_WORDING` entry deleted from the disclosure file:
+`test_every_required_disclosure_is_present_and_cited` fails.
+- `E         At index 7 diff: 'ONE_COPY' != 'WORKFLOW_FILE_WORDING'` /
+  `E         Right contains one more item: 'REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE'`
+- Summary: `1 failed in 0.18s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- one character of the `W2` source quote altered in the file:
+`test_every_disclosure_quote_is_verbatim_in_its_cited_source` fails.
+- `E       AssertionError: assert ['W2: a quote...he statement'] == []` /
+  `E         Left contains 2 more items, first extra item: 'W2: a quote is not verbatim in
+  .planning/v4.0-MILESTONE-AUDIT.md'`
+- Summary: `1 failed in 0.19s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- `discovery_token_problems`' `$id` token tuple emptied:
+`test_no_new_schema_id_or_record_kind_carries_a_discovery_token` fails on its planted schema.
+- `E       AssertionError: assert [] != []` /
+  `E        +  where [] = <function discovery_token_problems ...>({'planted.schema.json': {'$id':
+  'https://x.invalid/a/result.schema.json'}}, {})`
+- Summary: `1 failed in 0.26s`. Restore sha256 equal to the backup.
+
+**GREEN:** `tests/test_demo1b_acceptance_packet.py` alone: `16 passed in 0.37s`. Task verify (packet,
+governance, consumption record, line length, one invocation): `58 passed in 27.49s`. Ruff on the two
+edited `.py` files: clean. The disclosure file holds no CR byte; `grep -c` for the 1e53 commit prints
+`1` and for the 6f4c commit `2`; the declared-vocabulary grep prints `0`.
+
+The P32-H9 commands for this commit are run after the commit and are recorded in 32-04-SUMMARY.md.

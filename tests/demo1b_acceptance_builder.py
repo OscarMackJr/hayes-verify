@@ -457,3 +457,72 @@ def ruled_path_listing(
             for path in ruled_paths
         ],
     }
+
+
+DISCLOSURE_IDS: Final[tuple[str, ...]] = (
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "SEAMLESS_CLASSES",
+    "NO_PER_CONTROL_PASS_CRITERION",
+    "WORKFLOW_FILE_WORDING",
+    "ONE_COPY",
+    "REPLAY_INJECTED_INPUTS",
+    "PREDICTED_FIELDS_NOT_CARRIED",
+    "ROWS_COMPARED_THROUGH_A_RULE",
+    "REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE",
+)
+
+NOT_PREDICTED_STATEMENT: Final[str] = (
+    "Nothing in this section was registered by the prediction. None of it is compared with "
+    "the prediction and none of it is shown as a match."
+)
+
+
+def not_predicted_section(
+    *, retained_records: list[dict], tree_body: bytes, ruled_paths: tuple[str, ...], package: dict
+) -> dict:
+    """What the prediction never registered: the request ledger, the evidence list, the ruled
+    paths and the retained tree. It is never a comparison row. Every `TREE` read must share one
+    body digest, else `LedgerShapeUnrecognisedError`."""
+    ledger = request_ledger(retained_records)
+    evidence = evidence_record_list(package)
+    listing = ruled_path_listing(tree_body, ruled_paths, evidence["evidence_records"])
+    tree_reads = [a for a in ledger["artifacts"] if a["url_kind"] == KIND_TREE]
+    digests = {a["body_sha256"] for a in tree_reads}
+    if len(digests) != 1:
+        raise LedgerShapeUnrecognisedError("the tree reads do not share one body digest")
+    return {
+        "statement": NOT_PREDICTED_STATEMENT,
+        "request_ledger": ledger,
+        "evidence_records": evidence["evidence_records"],
+        "evidence_record_count": evidence["evidence_record_count"],
+        "ruled_paths": listing["ruled_paths"],
+        "retained_tree": {
+            "artifact_ids": [a["artifact_id"] for a in tree_reads],
+            "body_sha256": next(iter(digests)),
+            "entry_count": listing["entry_count"],
+            "truncated": listing["truncated"],
+        },
+    }
+
+
+BANNED_RECORD_KIND: Final[str] = "AUTHORIZATION_OF_RECORD"
+_DISCOVERY_ID_TOKENS: Final[tuple[str, ...]] = ("result", "evidence")
+
+
+def discovery_token_problems(schema_documents: dict, record_documents: dict) -> list[str]:
+    """Names of documents that carry a DEMO-0 discovery token: a schema `$id` containing
+    `result` or `evidence`, or a record whose `record_kind` is the authorization kind."""
+    problems: list[str] = []
+    for name, schema in schema_documents.items():
+        schema_id = schema.get("$id", "") if isinstance(schema, dict) else ""
+        for token in _DISCOVERY_ID_TOKENS:
+            if token in schema_id:
+                problems.append(name + ": $id carries " + token)
+    for name, record in record_documents.items():
+        if isinstance(record, dict) and record.get("record_kind") == BANNED_RECORD_KIND:
+            problems.append(name + ": record_kind is " + BANNED_RECORD_KIND)
+    return problems

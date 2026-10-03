@@ -1,0 +1,205 @@
+{
+  "disclosures": [
+    {
+      "disclosure_id": "W1",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W1: evaluators never exercised on real inputs through the entry point -- every real run stops all 21 controls at APPLICABILITY_UNRESOLVED (disclosed known limitation KL-RESULT-02-UNREACHABLE / KL-ALL-CONTROLS-UNSUPPORTED); EVALUATE-01..03, RESULT-02/04, PROFILE-04, ENTRY-01"
+        },
+        {
+          "commit": null,
+          "locator": "Question 1 -- audit W1",
+          "path": ".planning/v4.1-MILESTONE-START-RULINGS.md",
+          "quote": "Diagnose first, then gate (Recommended)"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W1: evaluators never exercised on real inputs through the entry point -- every real run stops all 21 controls at APPLICABILITY_UNRESOLVED (disclosed known limitation KL-RESULT-02-UNREACHABLE / KL-ALL-CONTROLS-UNSUPPORTED); EVALUATE-01..03, RESULT-02/04, PROFILE-04, ENTRY-01\". The start ruling on that audit item selected \"Diagnose first, then gate (Recommended)\". All 21 controls resolved UNSUPPORTED at applicability in this run.",
+      "title": "Evaluators were never exercised on real inputs through the entry point"
+    },
+    {
+      "disclosure_id": "W2",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W2: certification replay compares via _golden_reproduces, which also ignores /run_manifest/hayes_commit and amends known_limitations -- looser than PACKAGE-03's pinned 3-pointer rule; disclosed only in the measurement record"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W2: certification replay compares via _golden_reproduces, which also ignores /run_manifest/hayes_commit and amends known_limitations -- looser than PACKAGE-03's pinned 3-pointer rule; disclosed only in the measurement record\". This phase's replay strips no pointer and uses no allowlist; it injects instead (see REPLAY_INJECTED_INPUTS).",
+      "title": "The certification replay compared more loosely than the package contract"
+    },
+    {
+      "disclosure_id": "W3",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W3: committed goldens are amended entry-point output (FIXTURE_RUN_NOT_A_REAL_ASSESSMENT appended by test code), not raw sealed bytes"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W3: committed goldens are amended entry-point output (FIXTURE_RUN_NOT_A_REAL_ASSESSMENT appended by test code), not raw sealed bytes\". Carried from the v4.0 audit; it concerns the DEMO-1A goldens, not this package.",
+      "title": "The committed goldens are amended entry-point output"
+    },
+    {
+      "disclosure_id": "W4",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W4: the profile-refusal flow (exit 7) has no golden or replay proof; unit tests only"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W4: the profile-refusal flow (exit 7) has no golden or replay proof; unit tests only\". Carried from the v4.0 audit.",
+      "title": "The profile-refusal flow has no golden or replay proof"
+    },
+    {
+      "disclosure_id": "W5",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W5: replay trusts caller-supplied registry/seams/ems_repository_root (accepted by R26-04, T-26-94)"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W5: replay trusts caller-supplied registry/seams/ems_repository_root (accepted by R26-04, T-26-94)\". Carried from the v4.0 audit; this phase's replay also takes its registry, seams and EMS root from the run's own pinned inputs.",
+      "title": "A replay trusts caller-supplied registry, seams and EMS root"
+    },
+    {
+      "disclosure_id": "SEAMLESS_CLASSES",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Question 2 -- the four classes without an acquisition seam",
+          "path": ".planning/v4.1-MILESTONE-START-RULINGS.md",
+          "quote": "Leave UNSUPPORTED, disclosed (Recommended)"
+        }
+      ],
+      "statement": "The start ruling on the four evidence classes without an acquisition seam selected \"Leave UNSUPPORTED, disclosed (Recommended)\". The service, organizational, application and EMS evidence classes have no acquisition seam. The run acquired repository and platform evidence only.",
+      "title": "Four evidence classes have no acquisition seam"
+    },
+    {
+      "disclosure_id": "NO_PER_CONTROL_PASS_CRITERION",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Question 6 -- what the live transport acquires",
+          "path": ".planning/v4.1-MILESTONE-START-RULINGS.md",
+          "quote": "Live mirror of fixture shape (Recommended)"
+        },
+        {
+          "commit": null,
+          "locator": "CRITERION",
+          "path": ".planning/phases/28-w1-diagnosis-blocking-ruling/28-CHECKPOINT-W1-GATE.md",
+          "quote": "Only as a request to EMS"
+        }
+      ],
+      "statement": "The start ruling on what the live transport acquires selected \"Live mirror of fixture shape (Recommended)\". The ruling on whether declaring a per-control pass criterion is within Hayes's own authority selected \"Only as a request to EMS\". No per-control pass criterion exists. Hayes sets no EMS value.",
+      "title": "No per-control pass criterion exists"
+    },
+    {
+      "disclosure_id": "WORKFLOW_FILE_WORDING",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Token",
+          "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-GO-NO-GO-PACKET.md",
+          "quote": "including the workflow file (EMS-CTRL-042, D30-04)"
+        },
+        {
+          "commit": "1e53ee1c3bc50bf31d068c367f5132058fc09bd4",
+          "locator": "31-06 follow-up -- developer ruling on the packet's workflow-file wording",
+          "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-RED-OBSERVATIONS.md",
+          "quote": "the wording doesn't matter to my Go ruling, record that"
+        },
+        {
+          "commit": null,
+          "locator": "31-06 follow-up -- developer ruling on the packet's workflow-file wording",
+          "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-RED-OBSERVATIONS.md",
+          "quote": "not an acceptance of the run's result (Phase 32)"
+        }
+      ],
+      "statement": "The go/no-go packet's token section reads \"including the workflow file (EMS-CTRL-042, D30-04)\". The developer ruled, on 2026-10-01, \"the wording doesn't matter to my Go ruling, record that\", and the record states the limit of that ruling: \"not an acceptance of the run's result (Phase 32)\". The go/no-go packet said \"the workflow file\", singular. The run read two workflow files, .github/workflows/ci.yml and .github/workflows/deploy.yml. The developer's ruling covers that wording gap only.",
+      "title": "The go/no-go packet's wording about the workflow file"
+    },
+    {
+      "disclosure_id": "ONE_COPY",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Replay proof durability",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Stays one copy, disclosed (Recommended)"
+        }
+      ],
+      "statement": "The developer's selection on the replay proof's durability was \"Stays one copy, disclosed (Recommended)\". The package is one copy on this machine, gitignored and uncommitted. The replay can be performed again only while that copy exists. The committed replay record is what survives its loss.",
+      "title": "The package is one copy"
+    },
+    {
+      "disclosure_id": "REPLAY_INJECTED_INPUTS",
+      "sources": [
+        {
+          "commit": "87956e8308dbfdc8e6213c61c2b7d95641e7fd5b",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Strict, with disclosed injection"
+        }
+      ],
+      "statement": "The developer's selection on the replay identity rule was \"Strict, with disclosed injection\". The replay was given the sealed start and finish instants and the sealed HEAD identity. It proves the run is deterministic given them; it does not independently reproduce them.",
+      "title": "The replay was given its clock readings and HEAD identity"
+    },
+    {
+      "disclosure_id": "PREDICTED_FIELDS_NOT_CARRIED",
+      "sources": [
+        {
+          "commit": "e92fcbbf7630ff448338fce739c59183bae50d2f",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Third status: not carried by the package"
+        },
+        {
+          "commit": "6f4c3d38a34434d3624db86403c3eb7fff195f8e",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Not carried by the package (Recommended)"
+        }
+      ],
+      "statement": "The developer's selection for the refusal position and refusing check (D32-18) was \"Third status: not carried by the package\". The developer's selection for the run exit code (D32-20) was \"Not carried by the package (Recommended)\". The prediction registers a refusal position and a refusing check per control (D32-18), and a run exit code (D32-20). The package carries none of them. The run cannot confirm or refute them. Nothing was derived from source in their place, and the exit code is not compared with the recorded run output or with the replay.",
+      "title": "Predicted fields the package does not carry"
+    },
+    {
+      "disclosure_id": "ROWS_COMPARED_THROUGH_A_RULE",
+      "sources": [
+        {
+          "commit": "6f4c3d38a34434d3624db86403c3eb7fff195f8e",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Equal, each naming its rule (Recommended)"
+        }
+      ],
+      "statement": "The developer's selection for rows compared through a mapping (D32-21) was \"Equal, each naming its rule (Recommended)\". Three predicted fields have no same-named field in the package and are compared through a rule (D32-21): the refusal code by membership in the control's condition codes, applicability against the control's unresolved-condition code, and the target repository against the address composed from host, owner and name. Each such row names its rule and the package source it read. EQUAL on these rows is a match under the rule, not an identical-field match.",
+      "title": "Three rows are compared through a rule"
+    },
+    {
+      "disclosure_id": "REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "reading_rule",
+          "path": "docs/demo1b/DEMO_1B_W1_PREDICTION.json",
+          "quote": "a green pipeline is not acceptance"
+        }
+      ],
+      "statement": "The committed prediction's reading rule says \"a green pipeline is not acceptance\". Exit code 0, a byte-identical replay and a sealed package are not acceptance.",
+      "title": "A replay, an exit code and a sealed package are not acceptance"
+    }
+  ],
+  "record_kind": "DEMO1_ACCEPTANCE_DISCLOSURES",
+  "schema_version": "1.0.0"
+}

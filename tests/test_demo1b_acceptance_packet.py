@@ -513,3 +513,247 @@ def test_the_evidence_record_list_carries_identifiers_and_digests_only() -> None
         "EV-1001",
     ]
     assert "recorded_at_utc" not in sealed.canonical_json(result)
+
+
+_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+_DISCLOSURES_PATH: Final[Path] = _ROOT / "docs" / "demo1b" / "DEMO_1_ACCEPTANCE_DISCLOSURES.json"
+_DEVELOPER_SELECTIONS: Final[tuple[str, ...]] = (
+    "Stays one copy, disclosed (Recommended)",
+    "Third status: not carried by the package",
+    "Strict, with disclosed injection",
+    "Not carried by the package (Recommended)",
+    "Equal, each naming its rule (Recommended)",
+)
+_APPROVED_SCHEMAS: Final[tuple[str, ...]] = (
+    "demo1b_live_assessment_package.schema.json",
+    "demo1b_live_target_contract.schema.json",
+)
+
+
+def _disclosure_document() -> dict:
+    return json.loads(_DISCLOSURES_PATH.read_bytes().decode("utf-8"))
+
+
+def _not_predicted_inputs() -> dict:
+    package = {
+        "evidence_records": [
+            {
+                "evidence_record_id": f"EV-{number:04d}",
+                "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+                "acquisition_method": "LIVE_GITHUB_COMMIT_TREE_BLOB_READ",
+                "source": "live_github_api:oscarmackjr-twg/RiskMVP@" + _COMMIT + ":README.md",
+                "recorded_at_utc": "2026-09-28T00:00:00Z",
+                "content_sha256": _BODY_DIGEST,
+            }
+            for number in (1001, 1002)
+        ]
+    }
+    return {
+        "retained_records": _records(_TWELVE),
+        "tree_body": _tree_body(),
+        "ruled_paths": builder.RULED_ACQUISITION_PATHS,
+        "package": package,
+    }
+
+
+def test_the_not_predicted_section_is_never_a_comparison_row() -> None:
+    section = builder.not_predicted_section(**_not_predicted_inputs())
+    assert set(section) == {
+        "statement",
+        "request_ledger",
+        "evidence_records",
+        "evidence_record_count",
+        "ruled_paths",
+        "retained_tree",
+    }
+    assert section["statement"] == builder.NOT_PREDICTED_STATEMENT
+    assert section["statement"] == (
+        "Nothing in this section was registered by the prediction. None of it is compared with "
+        "the prediction and none of it is shown as a match."
+    )
+    assert set(section["retained_tree"]) == {
+        "artifact_ids",
+        "body_sha256",
+        "entry_count",
+        "truncated",
+    }
+    assert section["retained_tree"]["artifact_ids"] == ["RESP-0003", "RESP-0005", "RESP-0010"]
+    assert section["retained_tree"]["body_sha256"] == _BODY_DIGEST
+    assert section["evidence_record_count"] == 2
+    seen = [key for key, _value in _walk(section)]
+    assert seen
+    for banned in ("status", "rule", "predicted", "observed"):
+        assert banned not in seen, banned
+    split = _not_predicted_inputs()
+    split["retained_records"][4]["body_sha256"] = "ef" * 32
+    refused = builder.LedgerShapeUnrecognisedError
+    try:
+        builder.not_predicted_section(**split)
+    except refused:
+        pass
+    else:
+        raise AssertionError("two tree reads with different body digests were accepted")
+
+
+def _disclosure_problems(document: dict, root: Path) -> list[str]:
+    problems: list[str] = []
+    entries = document.get("disclosures", [])
+    if [entry.get("disclosure_id") for entry in entries] != list(builder.DISCLOSURE_IDS):
+        problems.append("the disclosure ids are not the pinned thirteen, in order")
+    for entry in entries:
+        name = str(entry.get("disclosure_id"))
+        statement = entry.get("statement", "")
+        sources = entry.get("sources", [])
+        if not statement or not sources:
+            problems.append(name + ": empty statement or no source")
+        for source in sources:
+            if not (root / source["path"]).is_file():
+                problems.append(name + ": cited file is missing")
+                continue
+            quote = source.get("quote")
+            if quote is not None:
+                text = (root / source["path"]).read_bytes().decode("utf-8")
+                lines = text.replace("\r\n", "\n").split("\n")
+                if not any(quote in line for line in lines):
+                    problems.append(name + ": a quote is not verbatim in " + source["path"])
+                if '"' + quote + '"' not in statement:
+                    problems.append(name + ": a quote is not quoted in the statement")
+            commit = source.get("commit")
+            if commit is not None and re.fullmatch(r"[0-9a-f]{40}", commit) is None:
+                problems.append(name + ": a commit is not 40-hex")
+    return problems
+
+
+_PINNED_SENTENCES: Final[dict[str, str]] = {
+    "W1": "All 21 controls resolved UNSUPPORTED at applicability in this run.",
+    "W2": (
+        "This phase's replay strips no pointer and uses no allowlist; it injects instead "
+        "(see REPLAY_INJECTED_INPUTS)."
+    ),
+    "W3": "Carried from the v4.0 audit; it concerns the DEMO-1A goldens, not this package.",
+    "W4": "Carried from the v4.0 audit.",
+    "W5": (
+        "Carried from the v4.0 audit; this phase's replay also takes its registry, seams and "
+        "EMS root from the run's own pinned inputs."
+    ),
+    "SEAMLESS_CLASSES": (
+        "The service, organizational, application and EMS evidence classes have no acquisition "
+        "seam. The run acquired repository and platform evidence only."
+    ),
+    "NO_PER_CONTROL_PASS_CRITERION": (
+        "No per-control pass criterion exists. Hayes sets no EMS value."
+    ),
+    "WORKFLOW_FILE_WORDING": (
+        'The go/no-go packet said "the workflow file", singular. The run read two workflow '
+        "files, .github/workflows/ci.yml and .github/workflows/deploy.yml. The developer's "
+        "ruling covers that wording gap only."
+    ),
+    "ONE_COPY": (
+        "The package is one copy on this machine, gitignored and uncommitted. The replay can be "
+        "performed again only while that copy exists. The committed replay record is what "
+        "survives its loss."
+    ),
+    "REPLAY_INJECTED_INPUTS": (
+        "The replay was given the sealed start and finish instants and the sealed HEAD identity. "
+        "It proves the run is deterministic given them; it does not independently reproduce "
+        "them."
+    ),
+    "PREDICTED_FIELDS_NOT_CARRIED": (
+        "The prediction registers a refusal position and a refusing check per control (D32-18), "
+        "and a run exit code (D32-20). The package carries none of them. The run cannot confirm "
+        "or refute them. Nothing was derived from source in their place, and the exit code is "
+        "not compared with the recorded run output or with the replay."
+    ),
+    "ROWS_COMPARED_THROUGH_A_RULE": (
+        "Three predicted fields have no same-named field in the package and are compared "
+        "through a rule (D32-21): the refusal code by membership in the control's condition "
+        "codes, applicability against the control's unresolved-condition code, and the target "
+        "repository against the address composed from host, owner and name. Each such row names "
+        "its rule and the package source it read. EQUAL on these rows is a match under the "
+        "rule, not an identical-field match."
+    ),
+    "REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE": (
+        "Exit code 0, a byte-identical replay and a sealed package are not acceptance."
+    ),
+}
+_DECLARED_VOCABULARY: Final[re.Pattern[str]] = re.compile(
+    r"compliant|compliance|score|grade|percent|pass rate|certified|%", re.IGNORECASE
+)
+
+
+def test_every_required_disclosure_is_present_and_cited() -> None:
+    document = _disclosure_document()
+    assert document["record_kind"] == "DEMO1_ACCEPTANCE_DISCLOSURES"
+    assert document["schema_version"] == "1.0.0"
+    entries = document["disclosures"]
+    assert [entry["disclosure_id"] for entry in entries] == list(builder.DISCLOSURE_IDS)
+    assert len(entries) == 13
+    for entry in entries:
+        assert set(entry) == {"disclosure_id", "title", "statement", "sources"}
+        assert entry["statement"].strip()
+        assert entry["sources"]
+        assert _PINNED_SENTENCES[entry["disclosure_id"]] in entry["statement"]
+        assert _DECLARED_VOCABULARY.search(entry["statement"]) is None, entry["disclosure_id"]
+        for source in entry["sources"]:
+            assert set(source) == {"path", "locator", "quote", "commit"}
+            assert (_ROOT / source["path"]).is_file(), source["path"]
+            assert source["locator"].strip()
+    assert _DISCLOSURES_PATH.read_bytes() == sealed.canonical_json(document).encode("utf-8")
+    assert b"\r" not in _DISCLOSURES_PATH.read_bytes()
+    assert _disclosure_problems(document, _ROOT) == []
+    missing = copy.deepcopy(document)
+    del missing["disclosures"][7]
+    assert _disclosure_problems(missing, _ROOT) != []
+
+
+def test_every_disclosure_quote_is_verbatim_in_its_cited_source() -> None:
+    document = _disclosure_document()
+    assert _disclosure_problems(document, _ROOT) == []
+    quoted_from_the_log = {
+        source["quote"]
+        for entry in document["disclosures"]
+        for source in entry["sources"]
+        if source["path"].endswith("DISCUSSION-LOG.md") and source["quote"] is not None
+    }
+    for selection in _DEVELOPER_SELECTIONS:
+        assert selection in quoted_from_the_log, selection
+    by_id = {entry["disclosure_id"]: entry for entry in document["disclosures"]}
+    ruling = by_id["WORKFLOW_FILE_WORDING"]
+    commits = [s["commit"] for s in ruling["sources"] if s["commit"] is not None]
+    assert commits == ["1e53ee1c3bc50bf31d068c367f5132058fc09bd4"]
+    limit = "not an acceptance of the run's result (Phase 32)"
+    assert limit in [s["quote"] for s in ruling["sources"]]
+    planted = copy.deepcopy(document)
+    for entry in planted["disclosures"]:
+        if entry["disclosure_id"] == "W2":
+            entry["sources"][0]["quote"] = entry["sources"][0]["quote"].replace("looser", "tighter")
+            entry["statement"] = entry["statement"].replace("looser", "tighter")
+    found = _disclosure_problems(planted, _ROOT)
+    assert any("W2" in problem and "verbatim" in problem for problem in found), found
+    bad_commit = copy.deepcopy(document)
+    bad_commit["disclosures"][7]["sources"][1]["commit"] = "1e53"
+    assert _disclosure_problems(bad_commit, _ROOT) != []
+
+
+def test_no_new_schema_id_or_record_kind_carries_a_discovery_token() -> None:
+    docs = _ROOT / "docs" / "demo1b"
+    schema_documents = {
+        path.name: json.loads(path.read_bytes().decode("utf-8"))
+        for path in sorted(docs.glob("*.schema.json"))
+    }
+    record_documents = {
+        path.name: json.loads(path.read_bytes().decode("utf-8"))
+        for path in sorted(docs.glob("*.json"))
+        if not path.name.endswith(".schema.json")
+    }
+    assert schema_documents
+    assert record_documents
+    assert builder.discovery_token_problems(schema_documents, record_documents) == []
+    approved = sorted(p.name for p in (_ROOT / "schemas").glob("demo1b_*.schema.json"))
+    assert approved == sorted(_APPROVED_SCHEMAS)
+    planted_schema = {"planted.schema.json": {"$id": "https://x.invalid/a/result.schema.json"}}
+    planted_record = {"planted.json": {"record_kind": builder.BANNED_RECORD_KIND}}
+    assert builder.discovery_token_problems(planted_schema, {}) != []
+    assert builder.discovery_token_problems({}, planted_record) != []
+    evidence_id = {"p.schema.json": {"$id": "https://x.invalid/evidence.schema.json"}}
+    assert builder.discovery_token_problems(evidence_id, {}) != []

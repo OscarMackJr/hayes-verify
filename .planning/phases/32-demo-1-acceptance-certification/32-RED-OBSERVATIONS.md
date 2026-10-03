@@ -1036,3 +1036,17 @@ The real-tree test passed on the weak code, as it must also on the fixed code.
 **GREEN:** the canonical check compares the full repository path, the directory scan recurses, and
 records at HEAD are judged by their HEAD bytes against the HEAD checkpoint.
 `tests/test_demo1b_acceptance_gate_record.py` `38 passed in 9.43s` (35 plus the three new tests).
+
+### R3-WR-02 -- a faithful NOT_RULED record for an unasked or unruled ACCEPTANCE item
+
+**RED:** `acceptance_record_ruling_problems` unchanged (it reported "the checkpoint's ACCEPTANCE
+item is not ruled" whenever the selection was `None`), plus the new test
+`test_a_faithful_not_ruled_record_is_admitted_for_an_unasked_acceptance_item`: `-k faithful_not_ruled`
+gave `1 failed, 38 deselected in 0.41s`; real assertion failure
+`assert acceptance_record_ruling_problems(unasked, faithful) == []` /
+`Left contains one more item: "the checkpoint's ACCEPTANCE item is not ruled"`.
+
+**GREEN:** only that unconditional problem is dropped. The state mismatch and the whole-item
+comparison against the rebuild remain, so an ACCEPTED record against the unasked checkpoint is
+still refused, and so is `_valid_record("Meets")` against the unruled one. No existing assertion
+text changed. `tests/test_demo1b_acceptance_gate_record.py` `39 passed in 9.65s`.

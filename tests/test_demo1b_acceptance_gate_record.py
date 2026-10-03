@@ -2378,13 +2378,13 @@ def test_the_phase_close_condition_follows_the_acceptance_item() -> None:
 
 def acceptance_record_ruling_problems(checkpoint_text: str, record: dict) -> list[str]:
     """Pure: every way `record` departs from the ruling in `checkpoint_text`. Empty when the
-    ACCEPTANCE item is ruled, the record's acceptance state is the one that selection maps to,
-    and each item's verbatim selection is the checkpoint's own."""
+    record's acceptance state is the one the ACCEPTANCE selection maps to (NOT_RULED when it is
+    unasked or unruled) and each item equals the builder's own transcription of the checkpoint."""
     selections = ruled_selection(checkpoint_text)
     problems: list[str] = []
     acceptance = selections.get("ACCEPTANCE")
-    if acceptance is None:
-        problems.append("the checkpoint's ACCEPTANCE item is not ruled")
+    # R3-WR-02: an unasked or unruled ACCEPTANCE item maps to NOT_RULED. A record is admitted for it
+    # only when it equals the rebuild from the checkpoint, so it can never claim more than that.
     try:
         expected_state = acceptance_state_of(acceptance)
     except ValueError as error:
@@ -2906,6 +2906,49 @@ def test_no_acceptance_kind_record_exists_off_the_canonical_path_at_head_or_in_d
     assert (
         acceptance_records_at_head_and_working_tree_problems(
             head_entries, working_entries, head_bytes, RECORD_PATH.read_bytes()
+        )
+        == []
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-REVIEW-3 R3-WR-02: an unasked or unruled ACCEPTANCE item is admitted only as a faithful
+# NOT_RULED record. Ruling: "Allow faithful NOT_RULED".
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_faithful_not_ruled_record_is_admitted_for_an_unasked_acceptance_item() -> None:
+    unasked = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets"},
+        asked=frozenset({"ACCOUNTED", "TRACEABLE"}),
+    )
+    faithful = _built(unasked)
+    assert faithful["acceptance_state"] == "NOT_RULED"
+    assert acceptance_record_problems(faithful) == []
+    assert acceptance_record_ruling_problems(unasked, faithful) == []
+
+    # An ACCEPTED record against the same checkpoint is refused.
+    accepted = _valid_record("Meets")
+    assert acceptance_record_ruling_problems(unasked, accepted) != []
+    claimed = copy.deepcopy(faithful)
+    claimed["acceptance_state"] = "ACCEPTED"
+    assert acceptance_record_ruling_problems(unasked, claimed) != []
+
+    # The asked-but-unruled checkpoint admits only its own faithful record too.
+    unruled = _checkpoint_text({})
+    assert acceptance_record_ruling_problems(unruled, _built(unruled)) == []
+    assert acceptance_record_ruling_problems(unruled, _valid_record("Meets")) != []
+    # A faithful NOT_RULED record is not faithful to a ruled checkpoint.
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets", "ACCEPTANCE": "Does not meet"}
+    )
+    assert acceptance_record_ruling_problems(ruled_text, faithful) != []
+    canonical = _CANONICAL_RECORD_REPO_PATH
+    body = _canonical_text(faithful).encode("utf-8")
+    unasked_bytes = unasked.encode("utf-8")
+    assert (
+        acceptance_records_at_head_and_working_tree_problems(
+            [(canonical, body)], [(canonical, body)], unasked_bytes, unasked_bytes
         )
         == []
     )

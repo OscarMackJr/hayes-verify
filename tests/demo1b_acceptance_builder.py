@@ -244,3 +244,48 @@ def comparison_rows(prediction: dict, package: dict) -> dict:
         "falsifiers_as_registered": list(prediction.get("falsifiers", [])),
         "prediction_metadata_not_compared": list(PREDICTION_METADATA_NOT_COMPARED),
     }
+
+
+# The four repository paths the run acquired, equal to the run entry's
+# `REPOSITORY_ACQUISITION_PATHS` (a test pins the equality).
+RULED_ACQUISITION_PATHS: Final[tuple[str, ...]] = (
+    "README.md",
+    "SECURITY.md",
+    "CODEOWNERS",
+    ".github/workflows/ci.yml",
+)
+
+_CONTROL_KEY: Final[str] = "control_id"
+
+
+def _leaf_paths(node: object, prefix: str) -> list[str]:
+    if isinstance(node, dict) and node:
+        paths: list[str] = []
+        for key, value in node.items():
+            paths.extend(_leaf_paths(value, prefix + "." + key if prefix else key))
+        return paths
+    return [prefix]
+
+
+def _is_covered(path: str, covered: set[str]) -> bool:
+    return any(path == known or path.startswith(known + ".") for known in covered)
+
+
+def uncovered_prediction_keys(prediction: dict) -> list[str]:
+    """Prediction keys that are neither compared nor listed as metadata. A key of a control other
+    than `control_id` must be a per-control field; every other leaf path of the document must be a
+    run-level field, under `controls`, or in `PREDICTION_METADATA_NOT_COMPARED`."""
+    registered = {field for field, _rule, _source in PER_CONTROL_FIELDS}
+    uncovered: list[str] = []
+    for control in prediction.get("controls", []):
+        for key in control:
+            if key != _CONTROL_KEY and key not in registered:
+                uncovered.append("controls[]." + key)
+    covered = {field for field, _rule, _source in RUN_LEVEL_FIELDS if "[]" not in field}
+    covered.update(PREDICTION_METADATA_NOT_COMPARED)
+    covered.add("controls")
+    for key, value in prediction.items():
+        for path in _leaf_paths(value, key):
+            if not _is_covered(path, covered):
+                uncovered.append(path)
+    return uncovered

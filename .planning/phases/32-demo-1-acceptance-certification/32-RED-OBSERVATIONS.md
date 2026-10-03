@@ -325,3 +325,44 @@ Builder under mutation: `tests/demo1b_acceptance_builder.py`, sha256
 line length together: `46 passed in 32.25s`. Builder sha256 equal to the backup after the REDs;
 packet test file sha256 `be81bf60edfe17c10961b6fabbace9330695a218be2573c7b2ac1c9053f4e50e`.
 Governance helper-import pin has 22 entries.
+
+## 32-03 Task 2 -- comparison sources
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`.
+
+**Reach-sweep finding (not a RED).** A first draft of the packet test imported the run entry
+module for the ruled-path equality. `tests/test_demo1b_consumption_record.py::
+test_the_binding_reach_sweep_fires_on_planted_sources` then failed (`1 failed, 49 passed`) because
+`_RUN_BINDING_TEST_MODULES` pins the set of test files that bind that module and the packet test
+was extra. Per the plan's stated fallback the import was dropped; the equality is now checked by
+reading the run entry's `REPOSITORY_ACQUISITION_PATHS` literal by AST, with the file name built
+from fragments (P32-H14). No existing file was edited to make the sweep pass.
+
+Builder under mutation: `tests/demo1b_acceptance_builder.py`, sha256
+`8e6a8398afe4504dea968eea11d62e672bff17aec2b098f800a3aeec57684f66` (pre-mutation backup).
+
+**RED (i)** -- condition codes read from `unresolved_conditions` instead of the rationale:
+`test_the_actual_condition_codes_are_read_from_the_control_rationale` fails.
+- `E       AssertionError: assert 'DIFFERENT' == 'EQUAL'`
+- Summary: `1 failed in 0.19s`. Restore sha256 equal to the backup.
+
+**RED (ii)** -- the refusal-code row labelled `EQUALS` instead of `IS_MEMBER_OF`:
+`test_a_mapped_row_names_its_rule_and_its_package_source` fails.
+- `E       AssertionError: assert {'predicted_a...t.repository'} == {'predicted_a...t.repository'}` /
+  `E         Extra items in the right set: 'predicted_refusal_code'`
+- Summary: `1 failed in 0.16s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- `uncovered_prediction_keys` made to return an empty list:
+`test_every_prediction_key_is_compared_or_listed_as_metadata` fails on its planted keys.
+- `E       AssertionError: assert 'unregistered_top_level' in []`
+- Summary: `1 failed in 0.19s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- `CODEOWNERS` dropped from `RULED_ACQUISITION_PATHS`:
+`test_the_ruled_paths_are_the_run_entrys_acquisition_paths` fails.
+- `E       At index 2 diff: '.github/workflows/ci.yml' != 'CODEOWNERS'` /
+  `E         Right contains one more item: '.github/workflows/ci.yml'`
+- Summary: `1 failed in 0.12s`. Restore sha256 equal to the backup.
+
+**GREEN:** packet (8 tests), governance, consumption record and line length together:
+`50 passed in 24.54s`. Builder sha256 equal to the backup after the REDs; packet test file sha256
+`23bb9bbe5a6c589b3e23bc563e1d503187431e5957329a1ce276133752d79604`.

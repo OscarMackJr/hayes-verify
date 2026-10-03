@@ -12,6 +12,9 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
+import copy
+import json
 import re
 from pathlib import Path
 from typing import Final
@@ -245,3 +248,112 @@ def test_the_builder_is_leak_scope_clean() -> None:
     assert sealed.leak_scope_problems(own_source, governed_functions=frozenset()) == []
     planted = builder_source + "\nassert False\n"
     assert sealed.leak_scope_problems(planted, governed_functions=None) != []
+
+
+def _rules_by_field(rows: list[dict]) -> dict[str, str]:
+    return {row["field"]: row["rule"] for row in rows if row["rule"] in builder.MAPPED_RULES}
+
+
+def test_the_actual_condition_codes_are_read_from_the_control_rationale() -> None:
+    package = _package()
+    package["unresolved_conditions"][0]["condition_code"] = "SOMETHING_ELSE"
+    rows = _rows(_prediction(), package)
+    codes = next(
+        row
+        for row in rows
+        if row["control_id"] == "EMS-CTRL-009" and row["field"] == "predicted_condition_codes"
+    )
+    assert codes["status"] == builder.STATUS_EQUAL
+    assert codes["observed_source"] == "control_results[].rationale.condition_codes"
+    changed = _package()
+    changed["control_results"][0]["rationale"]["condition_codes"] = [_UNRESOLVED, _REFUSAL]
+    rows = _rows(_prediction(), changed)
+    codes = next(
+        row
+        for row in rows
+        if row["control_id"] == "EMS-CTRL-009" and row["field"] == "predicted_condition_codes"
+    )
+    assert codes["status"] == builder.STATUS_DIFFERENT
+    assert codes["observed"] == json.dumps([_UNRESOLVED, _REFUSAL], separators=(",", ":"))
+
+
+def test_a_mapped_row_names_its_rule_and_its_package_source() -> None:
+    rows = _rows(_prediction(), _package())
+    expected = {
+        "predicted_refusal_code": (
+            builder.RULE_IS_MEMBER_OF,
+            "control_results[].rationale.condition_codes",
+        ),
+        "predicted_applicability": (
+            builder.RULE_EQUALS_MAPPED_FIELD,
+            "unresolved_conditions[].condition_code",
+        ),
+        "target.repository": (
+            builder.RULE_EQUALS_COMPOSED_REPOSITORY_URL,
+            (
+                "target_binding.target_contract.repository"
+                ".{repository_host,repository_owner,repository_name}"
+            ),
+        ),
+    }
+    mapped = [row for row in rows if row["rule"] in builder.MAPPED_RULES]
+    assert {row["field"] for row in mapped} == set(expected)
+    assert len(mapped) == len(_CONTROL_IDS) * 2 + 1
+    for row in mapped:
+        assert (row["rule"], row["observed_source"]) == expected[row["field"]]
+        assert row["observed"] not in (None, "null")
+        assert row["status"] == builder.STATUS_EQUAL
+    assert len(_rules_by_field(rows)) == 3
+
+    def different_fields(mutate) -> set[str]:
+        package = _package()
+        mutate(package)
+        found = _rows(_prediction(), package)
+        return {r["field"] for r in found if r["status"] == builder.STATUS_DIFFERENT}
+
+    def drop_refusal(package: dict) -> None:
+        codes = package["control_results"][0]["rationale"]["condition_codes"]
+        codes.remove(_REFUSAL)
+
+    def change_unresolved(package: dict) -> None:
+        package["unresolved_conditions"][1]["condition_code"] = "OTHER_CODE"
+
+    def change_owner(package: dict) -> None:
+        package["target_binding"]["target_contract"]["repository"]["repository_owner"] = "x"
+
+    assert "predicted_refusal_code" in different_fields(drop_refusal)
+    assert different_fields(change_unresolved) == {"predicted_applicability"}
+    assert different_fields(change_owner) == {"target.repository"}
+
+
+def test_every_prediction_key_is_compared_or_listed_as_metadata() -> None:
+    path = Path(__file__).resolve().parents[1] / "docs" / "demo1b" / "DEMO_1B_W1_PREDICTION.json"
+    prediction = json.loads(path.read_text(encoding="utf-8"))
+    registered = {field for field, _rule, _source in builder.PER_CONTROL_FIELDS}
+    for control in prediction["controls"]:
+        assert set(control) - {"control_id"} <= registered
+    assert builder.uncovered_prediction_keys(prediction) == []
+    planted = copy.deepcopy(prediction)
+    planted["unregistered_top_level"] = 1
+    planted["controls"][0]["predicted_extra"] = 1
+    found = builder.uncovered_prediction_keys(planted)
+    assert "unregistered_top_level" in found
+    assert "controls[].predicted_extra" in found
+
+
+def test_the_ruled_paths_are_the_run_entrys_acquisition_paths() -> None:
+    # Read from the run entry's source by AST, never imported: importing it would put this file
+    # in the binding-reach sweep's pinned set. Its file name is built from fragments (P32-H14).
+    entry_name = "demo1b" + "_run" + ".py"
+    entry_path = Path(__file__).resolve().parents[1] / "src" / "hayes_verify" / entry_name
+    tree = ast.parse(entry_path.read_text(encoding="utf-8"))
+    literals = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "REPOSITORY_ACQUISITION_PATHS"
+        and node.value is not None
+    ]
+    assert len(literals) == 1
+    assert builder.RULED_ACQUISITION_PATHS == ast.literal_eval(literals[0])

@@ -725,3 +725,29 @@ in-memory no-provenance variant.
 
 **GREEN:** `tests/test_demo1b_acceptance_gate_record.py` collects 7. Verify run (gate file,
 governance, consumption record, line-length gate): `49 passed in 27.91s`.
+
+## 32-06 Task 2 -- asked items
+
+**RED (i)** -- `_asked_item_problems` made to ignore the recorded options line:
+`test_checkpoint_every_asked_item_records_its_pinned_question_and_options` fails on its in-memory
+reordered variant.
+- `E         Right contains one more item: 'ACCOUNTED: recorded options do not match OFFERED_OPTIONS'`
+- Summary: `1 failed in 0.54s`. Test-file restore sha256 equal (`90efbdf5dcc59912`).
+
+**RED (ii)** -- `_asked_item_problems` made to skip the question comparison:
+`test_checkpoint_asked_item_check_fires_on_an_altered_question_or_label` fails.
+- `E             Right contains one more item: 'ACCOUNTED: recorded question does not match QUESTIONS'`
+- Summary: `1 failed in 0.64s`. Restore sha256 equal.
+
+**RED (iii)** -- `_asked_item_problems` made to accept `Other` without notes:
+`test_checkpoint_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other` fails.
+- `E           assert 0 == 3` (`AssertionError: ('none', [])`)
+- Summary: `1 failed in 0.35s`. Restore sha256 equal.
+
+**RED (iv)** -- the word `Recommended` placed in one description in the constants
+(ACCEPTANCE / Meets): `test_checkpoint_no_label_description_or_question_carries_a_recommendation`
+fails.
+- `E               AssertionError: ('ACCEPTANCE', 'Meets')`
+- Summary: `1 failed in 0.30s`. Restore sha256 equal.
+
+**GREEN:** `tests/test_demo1b_acceptance_gate_record.py` alone: `12 passed in 0.28s`.

@@ -42,8 +42,11 @@ from typing import Final
 
 from test_demo1a_certification_gate_record import (
     _item_sections,
+    _record_asked_question,
+    _record_offered_options_line,
     _ruling_body_problems,
     _synthetic_ruling_body,
+    ruled_notes,
     ruled_selection,
 )
 
@@ -191,6 +194,40 @@ def _normalise(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _expected_options_line(item_id: str) -> str:
+    """Pure: `item_id`'s `OFFERED_OPTIONS` labels, backtick-quoted and joined the way
+    `_record_offered_options_line` reads them from a committed record."""
+    return "; ".join(f"`{label}`" for label in OFFERED_OPTIONS[item_id])
+
+
+def _asked_item_problems(text: str) -> list[str]:
+    """Pure: an asked item's recorded question equals `QUESTIONS[item]`; its recorded options
+    equal `OFFERED_OPTIONS[item]` in order; a ruled item was asked; a ruled item's selection is an
+    offered label or `Other`, and `Other` carries non-empty free-text notes. Holds vacuously on
+    the wholly-unasked, wholly-unruled skeleton."""
+    problems: list[str] = []
+    selections = ruled_selection(text)
+    notes = ruled_notes(text)
+    for item_id in ITEM_IDS:
+        question = _record_asked_question(text, item_id)
+        options_line = _record_offered_options_line(text, item_id)
+        asked = question is not None
+        if asked:
+            if question != QUESTIONS[item_id]:
+                problems.append(f"{item_id}: recorded question does not match QUESTIONS")
+            if options_line != _expected_options_line(item_id):
+                problems.append(f"{item_id}: recorded options do not match OFFERED_OPTIONS")
+        selected = selections.get(item_id)
+        if selected is not None:
+            if not asked:
+                problems.append(f"{item_id}: ruled but never recorded as asked")
+            elif selected not in OFFERED_OPTIONS[item_id] and selected != "Other":
+                problems.append(f"{item_id}: selection {selected!r} is not offered or Other")
+            if selected == "Other" and not (notes.get(item_id) or "").strip():
+                problems.append(f"{item_id}: selection 'Other' without free-text notes")
+    return problems
+
+
 def _record_shape_problems(text: str) -> list[str]:
     """Pure: every shape problem in `text`, over `ITEM_IDS`. A missing item is always a problem;
     an exactly-`NOT_YET_RULED_SENTINEL` body contributes none; any other body is checked by
@@ -212,9 +249,7 @@ def _synthetic_section(item_id: str, *, asked: bool) -> str:
     """A hand-built, in-memory-only `## <id> — ...` section in the pinned skeleton grammar,
     recorded as asked (pinned question and options) or not. Never written anywhere."""
     question = QUESTIONS[item_id] if asked else "NOT YET ASKED"
-    options = "NOT YET ASKED"
-    if asked:
-        options = "; ".join(f"`{label}`" for label in OFFERED_OPTIONS[item_id])
+    options = _expected_options_line(item_id) if asked else "NOT YET ASKED"
     return "\n".join(
         [
             f"## {item_id} — {ITEM_TITLES[item_id]}",
@@ -429,3 +464,121 @@ def test_checkpoint_record_states_it_is_never_auto_approvable() -> None:
     text = _read_record()
     for statement in NEVER_AUTO_APPROVED_STATEMENTS:
         assert statement in text, statement
+
+
+# ---------------------------------------------------------------------------------------------
+# The asked-item and wording tests (D32-14)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_checkpoint_every_asked_item_records_its_pinned_question_and_options() -> None:
+    """Holds vacuously on the skeleton (nothing is asked yet) and unchanged once the orchestrator
+    writes the rulings, since it only checks items actually asked."""
+    assert _asked_item_problems(_read_record()) == []
+
+    asked = _synthetic_record(asked=True)
+    assert _asked_item_problems(asked) == []
+    for label in _OFFERED:
+        offered = {item_id: label for item_id in ITEM_IDS}
+        assert _asked_item_problems(_ruled_variant(asked, options=offered)) == [], label
+
+    reversed_line = "; ".join(f"`{x}`" for x in reversed(_OFFERED))
+    reordered = asked.replace(_expected_options_line("ACCOUNTED"), reversed_line, 1)
+    assert reordered != asked
+    assert _asked_item_problems(reordered) == [
+        "ACCOUNTED: recorded options do not match OFFERED_OPTIONS"
+    ]
+
+
+def test_checkpoint_asked_item_check_fires_on_an_altered_question_or_label() -> None:
+    """In memory only. Never reads or writes the committed record."""
+    honest = _synthetic_record(asked=True)
+    assert _asked_item_problems(honest) == []
+
+    for item_id in ITEM_IDS:
+        altered_question = honest.replace(QUESTIONS[item_id], "An altered question.", 1)
+        assert altered_question != honest
+        assert _asked_item_problems(altered_question) == [
+            f"{item_id}: recorded question does not match QUESTIONS"
+        ], item_id
+
+        section = _synthetic_section(item_id, asked=True)
+        label = OFFERED_OPTIONS[item_id][-1]
+        altered_section = section.replace(f"`{label}`", f"`{label}, altered`", 1)
+        assert altered_section != section
+        altered_label = honest.replace(section, altered_section, 1)
+        assert _asked_item_problems(altered_label) == [
+            f"{item_id}: recorded options do not match OFFERED_OPTIONS"
+        ], item_id
+
+        reversed_line = "; ".join(f"`{x}`" for x in reversed(OFFERED_OPTIONS[item_id]))
+        reordered_section = section.replace(_expected_options_line(item_id), reversed_line, 1)
+        assert reordered_section != section
+        reordered = honest.replace(section, reordered_section, 1)
+        assert _asked_item_problems(reordered) == [
+            f"{item_id}: recorded options do not match OFFERED_OPTIONS"
+        ], item_id
+
+    ruled_but_never_asked = _ruled_variant(
+        _synthetic_record(), unrule=frozenset({"TRACEABLE", "ACCEPTANCE"})
+    )
+    problems = _asked_item_problems(ruled_but_never_asked)
+    assert any("never recorded as asked" in problem for problem in problems), problems
+
+
+def test_checkpoint_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other() -> None:
+    """In memory only: a label never offered is reported for every item; `Other` with notes
+    `none`, `""` or `" "` is reported for every item; `Other` with free-text notes is not, and
+    neither is any offered label."""
+    asked = _synthetic_record(asked=True)
+    unoffered = _ruled_variant(asked)
+    assert unoffered.count('"SYNTHETIC-OPTION"') == len(ITEM_IDS)
+    problems = _asked_item_problems(unoffered)
+    assert sum("is not offered or Other" in p for p in problems) == len(ITEM_IDS), problems
+
+    bare_other = unoffered.replace('"SYNTHETIC-OPTION"', '"Other"')
+    for empty_notes in ("none", '""', '" "'):
+        variant = bare_other.replace(
+            "**Free-text notes (verbatim):** none",
+            f"**Free-text notes (verbatim):** {empty_notes}",
+        )
+        problems = _asked_item_problems(variant)
+        assert sum("without free-text notes" in p for p in problems) == len(ITEM_IDS), (
+            empty_notes,
+            problems,
+        )
+        assert not any("is not offered" in problem for problem in problems), problems
+
+    other_with_notes = bare_other.replace(
+        "**Free-text notes (verbatim):** none",
+        '**Free-text notes (verbatim):** "a synthetic free-text answer"',
+    )
+    assert other_with_notes != bare_other
+    assert _asked_item_problems(other_with_notes) == []
+
+    for label in _OFFERED:
+        offered = {item_id: label for item_id in ITEM_IDS}
+        assert _asked_item_problems(_ruled_variant(asked, options=offered)) == [], offered
+
+
+_PREFERENCE_RE: Final[re.Pattern[str]] = re.compile(r"(?i)recommend|prefer(?!ence\.)|suggest|advis")
+
+
+def test_checkpoint_no_label_description_or_question_carries_a_recommendation() -> None:
+    assert set(OFFERED_OPTIONS.values()) == {_OFFERED}
+    for item_id in ITEM_IDS:
+        assert "No option carries a preference." in QUESTIONS[item_id], item_id
+        assert not _PREFERENCE_RE.search(QUESTIONS[item_id]), item_id
+        assert not _PREFERENCE_RE.search(ITEM_TITLES[item_id]), item_id
+        assert set(OPTION_DESCRIPTIONS[item_id]) == set(OFFERED_OPTIONS[item_id]), item_id
+        for label in OFFERED_OPTIONS[item_id]:
+            assert not _PREFERENCE_RE.search(label), label
+            assert not _PREFERENCE_RE.search(OPTION_DESCRIPTIONS[item_id][label]), (item_id, label)
+    assert "(Recommended)" not in _read_record()
+
+
+def test_checkpoint_every_header_is_at_most_twelve_characters() -> None:
+    assert set(ITEM_HEADERS) == set(ITEM_IDS)
+    for item_id in ITEM_IDS:
+        header = ITEM_HEADERS[item_id]
+        assert len(header) <= 12, (item_id, header)

@@ -697,3 +697,31 @@ each planted term (helper `_unexpected`), and the RED was rerun.
 - Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification):
   `92 passed in 67.34s (0:01:07)`.
 - Invocation 2 (all `tests/test_demo0_*.py`): `1119 passed in 4090.41s (1:08:10)`.
+
+## 32-06 Task 1 -- gate record
+
+N0 (`git status --porcelain | wc -l`) before the task: `265`.
+
+**RED (i)** -- `_record_shape_problems` made to skip `_ruling_body_problems`:
+`test_checkpoint_every_ruling_section_is_unruled_or_carries_verbatim_provenance` fails on its
+in-memory no-provenance variant.
+- `E       AssertionError: []` / `E       assert False`
+- Summary: `1 failed in 0.50s`. Test-file restore sha256 equal (`cbce8d17011af6e9`).
+
+**RED (ii)** -- the single-item-ruled expectation hard-coded to all three items:
+`test_checkpoint_parser_reads_exactly_the_unruled_items_as_not_yet_ruled` fails.
+- `E           AssertionError: ACCOUNTED`
+- Summary: `1 failed in 0.85s`. Restore sha256 equal.
+
+**RED (iii)** -- `_record_shape_problems` made to reject a body naming `Not ruling now`:
+`test_checkpoint_record_shape_holds_for_unruled_and_ruled_variants` fails.
+- `E                   AssertionError: ('Not ruling now', ('ACCOUNTED',))`
+- Summary: `1 failed in 0.43s`. Restore sha256 equal.
+
+**RED (iv)** -- the sentence carrying `halts and returns` removed from the record:
+`test_checkpoint_record_states_it_is_never_auto_approvable` fails.
+- `E           AssertionError: halts and returns`
+- Summary: `1 failed in 0.37s`. Record restore sha256 equal (`ff499b3882b77bea`).
+
+**GREEN:** `tests/test_demo1b_acceptance_gate_record.py` collects 7. Verify run (gate file,
+governance, consumption record, line-length gate): `49 passed in 27.91s`.

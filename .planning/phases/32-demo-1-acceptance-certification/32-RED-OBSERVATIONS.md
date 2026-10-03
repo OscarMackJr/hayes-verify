@@ -913,3 +913,26 @@ returns `ACCEPTED` when ACCOUNTED and TRACEABLE are both `Meets`:
 - Summary: `1 failed in 0.97s`. Restore sha256 equal to the pre-mutation digest.
 
 **GREEN:** `tests/test_demo1b_acceptance_gate_record.py` `30 passed in 0.81s`.
+
+**P32-S1 (Task 2 verify run, after commit `ffd7a86aac`: gate file, governance, consumption record,
+line-length gate):** `72 passed in 26.52s`. Baseline after the commit: N0 `265`, evidence `0`,
+`EXIT=0`; `test -e docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json` printed `EXIT=1`; the acceptance
+one-liner printed `['ACCEPTED', 'NOT_ACCEPTED', 'NOT_RULED', 'OTHER_UNRESOLVED', 'NOT_RULED'] [True, True, False, False]`.
+
+## 32-07 Task 3 -- phase-end regression
+
+Run at HEAD `ffd7a86aac`, one process at a time, each backgrounded to a scratchpad log.
+
+| Run | Files | Final summary line | Pre-registered |
+|-----|-------|--------------------|----------------|
+| 1 | `tests/test_demo0_*.py` | `1119 passed in 3459.73s (0:57:39)` | 0 failed (1119 at 32-10) |
+| 2 | `tests/test_demo1a_certification.py` | `17 passed in 5.73s` | 0 failed |
+| 3 | DEMO-1A phase governance, adoption manifest, profile boundaries | `66 passed in 52.90s` | 0 failed |
+| 4 | aa4 offline, lint, credential sweep, run-record sink | `92 passed in 3.72s` | 0 failed |
+| 5 | `tests/test_demo1b_*.py` | `589 passed in 735.64s (0:12:15)` | `589 passed` |
+| 6 | live package replay, acceptance packet, gate record | `94 passed in 85.61s (0:01:25)` | `94 passed`, 0 skipped |
+| 7 | `tests/test_lint_line_length_regression.py` | `8 passed in 2.38s` | 0 failed |
+
+**Step 8:** `git status --porcelain | wc -l` `265`; evidence `0`; `EXIT=0`;
+`ls src/hayes_verify/demo1b_*.py | wc -l` `9`; `ls tests/test_demo1b_*.py tests/demo1b_*.py | wc -l`
+`23`; `ls "$TEMP" | grep -c "demo1b-replay-"` `0`.

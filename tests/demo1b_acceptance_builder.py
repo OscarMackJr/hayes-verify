@@ -1153,3 +1153,24 @@ def load_packet_inputs(run_directory: Path) -> dict:
 def build_packet_from_run_directory(run_directory: Path) -> dict:
     """The packet built from the sealed run directory and the committed inputs, in memory."""
     return build_packet(**load_packet_inputs(run_directory))
+
+
+def integer_leaf_pointers(document: object, prefix: str = "") -> list[str]:
+    """The pointer of every integer leaf of a document, booleans excluded, array items as `*`."""
+    if isinstance(document, bool):
+        return []
+    if isinstance(document, int):
+        return [prefix]
+    if isinstance(document, dict):
+        return [
+            pointer
+            for key, value in document.items()
+            for pointer in integer_leaf_pointers(value, prefix + "/" + key)
+        ]
+    if isinstance(document, list):
+        return [
+            pointer
+            for value in document
+            for pointer in integer_leaf_pointers(value, prefix + "/*")
+        ]
+    return []

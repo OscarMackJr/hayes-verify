@@ -628,3 +628,33 @@ one named test in a subprocess, and restores in a `finally` block, comparing sha
 `test_every_skip_in_this_file_is_guarded_by_the_absence_predicate` fails.
 - `E       AssertionError: assert ['line 1421: skip form .skip'] == []`
 - Summary: `1 failed in 0.33s`. Restore sha256 equal (`0d58d108e98e4296`).
+
+## 32-05 Task 2 -- what the packet holds
+
+N0 = 265 before Task 1 and 265 after its commit. The `_CONSUMPTION_RELATIVE` constant was added by the
+orchestrator after the developer's selection "Approve the fragment constant"; the executor's own attempt
+at that edit was denied by the permission classifier. Each mutation: backup, mutate, run the one named
+test in a subprocess, restore in a `finally`, compare sha256 (packet restores equal `e35c66c50603dfc8`).
+
+**RED (i)** -- one per-control row's status changed to `DIFFERENT`, kept canonical:
+`test_the_committed_packet_has_no_different_row` fails.
+- `E       assert [{'control_id...utcome', ...}] == []`
+- Summary: `1 failed in 0.49s`. Restore sha256 equal.
+
+**RED (ii)** -- the first stage `request_count` changed from 3 to 4:
+`test_the_three_run_observations_are_rederived_from_the_package` fails.
+- `E       assert [4, 4, 5] == [3, 4, 5]`
+- Summary: `1 failed in 0.85s`. Restore sha256 equal.
+
+**RED (iii)** -- first hex character of `subject.replay_record.sha256` changed:
+`test_the_packet_binds_the_package_prediction_consumption_and_replay_digests` fails.
+- `E       AssertionError: assert '01d73e2c4fe1...96edc6ac78082' == '71d73e2c4fe1...96edc6ac78082'`
+- Summary: `1 failed in 0.33s`. Restore sha256 equal.
+
+**RED (iv)** -- the builder's boolean exclusion in `integer_leaf_pointers` dropped:
+`test_the_packet_carries_integers_only_at_the_pinned_pointers` fails.
+- `E       AssertionError: assert 19 == 13`
+- Summary: `1 failed in 0.23s`. Builder restore sha256 equal (`6a00875193df33f0`).
+
+**GREEN:** verify command (packet, governance, consumption record, line length): `77 passed in 44.35s`;
+the packet file collects 35. Ruff on the two edited `.py` files: clean.

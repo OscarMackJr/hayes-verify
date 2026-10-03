@@ -24,6 +24,8 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from hayes_verify import demo1b_github_transport as transport
+from hayes_verify.demo1a_git_reader import read_blob_bytes
+from hayes_verify.demo1a_profile_consumption_gate import blob_at_commit
 
 _BUILDER_SOURCE: Final[Path] = Path(builder.__file__)
 _FORBIDDEN_KEY: Final[re.Pattern[str]] = re.compile(
@@ -1394,6 +1396,9 @@ def test_the_packet_states_that_exit_zero_a_replay_and_a_seal_are_not_acceptance
 
 _PACKET_PATH: Final[Path] = _ROOT / "docs" / "demo1b" / "DEMO_1_ACCEPTANCE_PACKET.json"
 _VIEW_PATH: Final[Path] = _ROOT / "docs" / "demo1b" / "DEMO_1_ACCEPTANCE_PACKET.md"
+# The consumption record's path handed to `blob_at_commit`, assembled at run time from
+# fragments (32-05 Task 2, P32-H14; developer ruling "Approve the fragment constant").
+_CONSUMPTION_RELATIVE: Final[str] = ".planning/v4.1-DEMO1B-" + "CONSUMP" + "TION" + ".json"
 
 PACKET_SHA256: Final[str] = (
     "e35c66c50603dfc8084840b4d64bd93527f508f9a0c05134c68b933035944518"
@@ -1446,3 +1451,157 @@ def test_the_committed_view_is_the_renderers_output() -> None:
 def test_every_skip_in_this_file_is_guarded_by_the_absence_predicate() -> None:
     source = Path(__file__).read_text(encoding="utf-8")
     assert sealed.skip_site_problems(source) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-05 Task 2: what the committed packet holds (D32-09, D32-11, D32-18, D32-20, D32-21).
+# ---------------------------------------------------------------------------------------------
+
+_PREDICTION_SHA256: Final[str] = (
+    "33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704"
+)
+_ROW_NOT_CARRIED: Final[frozenset[str]] = frozenset(
+    {"predicted_refusal_position", "predicted_refusing_check", "run.exit_code"}
+)
+_MAPPED_ROWS: Final[frozenset[tuple[str, str, str]]] = frozenset(
+    {
+        (
+            "predicted_refusal_code",
+            "IS_MEMBER_OF",
+            "control_results[].rationale.condition_codes",
+        ),
+        (
+            "predicted_applicability",
+            "EQUALS_MAPPED_FIELD",
+            "unresolved_conditions[].condition_code",
+        ),
+        (
+            "target.repository",
+            "EQUALS_COMPOSED_REPOSITORY_URL",
+            builder.COMPOSED_REPOSITORY_URL_SOURCE,
+        ),
+    }
+)
+
+
+def _committed_file_json(relative: str) -> dict:
+    return json.loads((_ROOT / relative).read_bytes().decode("utf-8"))
+
+
+def test_the_committed_packet_has_no_different_row() -> None:
+    packet = _committed_packet()
+    per_control = packet["comparison"]["per_control_rows"]
+    run_level = packet["comparison"]["run_level_rows"]
+    assert [row for row in per_control + run_level if row["status"] == "DIFFERENT"] == []
+    prediction = _committed_file_json(builder.PREDICTION_PATH)
+    control_ids = [c["control_id"] for c in prediction["controls"]]
+    fields = [field for field, _rule, _source in builder.PER_CONTROL_FIELDS]
+    assert len(control_ids) == 21
+    assert len(per_control) == 126
+    assert [(r["control_id"], r["field"]) for r in per_control] == [
+        (control_id, field) for control_id in control_ids for field in fields
+    ]
+    assert len(run_level) == 8
+    assert [r["field"] for r in run_level] == [f for f, _r, _s in builder.RUN_LEVEL_FIELDS]
+    rows = per_control + run_level
+    not_carried = {r["field"] for r in rows if r["status"] == "NOT_CARRIED_BY_THE_PACKAGE"}
+    assert not_carried == _ROW_NOT_CARRIED
+    for row in rows:
+        carried = row["status"] != "NOT_CARRIED_BY_THE_PACKAGE"
+        assert carried == (row["field"] not in _ROW_NOT_CARRIED)
+        triple = (row["field"], row["rule"], row["observed_source"])
+        assert (row["rule"] in builder.MAPPED_RULES) == (triple in _MAPPED_ROWS)
+    mapped = [r for r in rows if r["rule"] in builder.MAPPED_RULES]
+    assert {(r["field"], r["rule"], r["observed_source"]) for r in mapped} == set(_MAPPED_ROWS)
+    assert len(mapped) == 21 + 21 + 1
+
+
+def test_the_three_run_observations_are_rederived_from_the_package() -> None:
+    packet = _committed_packet()
+    section = packet["not_predicted"]
+    ledger = section["request_ledger"]
+    stages = ledger["stages"]
+    assert [s["request_count"] for s in stages] == [3, 4, 5]
+    assert ledger["request_total"] == 12
+    assert [s["artifact_ids"] for s in stages] == [
+        ["RESP-0001", "RESP-0002", "RESP-0003"],
+        ["RESP-0004", "RESP-0005", "RESP-0006", "RESP-0007"],
+        ["RESP-0008", "RESP-0009", "RESP-0010", "RESP-0011", "RESP-0012"],
+    ]
+    kinds = [a["url_kind"] for a in ledger["artifacts"]]
+    assert kinds == [
+        *("REPOSITORY", "COMMIT", "TREE"),
+        *("COMMIT", "TREE", "BLOB", "BLOB"),
+        *("REPOSITORY", "COMMIT", "TREE", "BLOB", "BLOB"),
+    ]
+    assert len({a["body_sha256"] for a in ledger["artifacts"]}) == 6
+    ids = [e["evidence_record_id"] for e in section["evidence_records"]]
+    assert ids == ["EV-0001", "EV-0002", "EV-1001", "EV-1002", "EV-1003"]
+    assert section["evidence_record_count"] == 5
+    ruled = {r["path"]: r for r in section["ruled_paths"]}
+    assert ruled["README.md"]["listed_in_retained_tree"] is True
+    assert ruled["README.md"]["evidence_record_ids"] == ["EV-0002"]
+    assert ruled[".github/workflows/ci.yml"]["listed_in_retained_tree"] is True
+    assert ruled[".github/workflows/ci.yml"]["evidence_record_ids"] == ["EV-0001", "EV-1002"]
+    for absent in ("SECURITY.md", "CODEOWNERS"):
+        assert ruled[absent]["listed_in_retained_tree"] is False
+        assert ruled[absent]["evidence_record_ids"] == []
+    tree = section["retained_tree"]
+    assert tree["entry_count"] == 488
+    assert tree["truncated"] is False
+    assert tree["artifact_ids"] == ["RESP-0003", "RESP-0005", "RESP-0010"]
+    assert len(packet["controls"]) == 21
+    assert all(c["evidence_citation_ids"] == [] for c in packet["controls"])
+    assert packet["per_state_counts"]["UNSUPPORTED"] == 21
+    assert packet["control_count"] == 21
+
+
+def _committed_blob_sha256(commit: str, path: str) -> str | None:
+    blob = blob_at_commit(commit, path, repository_root=_ROOT)
+    if blob is None:
+        return None
+    return sealed.sha256_hex(read_blob_bytes(blob, repository_root=_ROOT))
+
+
+def test_the_packet_binds_the_package_prediction_consumption_and_replay_digests() -> None:
+    subject = _committed_packet()["subject"]
+    assert subject["package_sha256"] == sealed.SEALED_PACKAGE_SHA256
+    prediction_bytes = (_ROOT / builder.PREDICTION_PATH).read_bytes()
+    assert subject["prediction"]["sha256"] == sealed.sha256_hex(prediction_bytes)
+    assert subject["prediction"]["sha256"] == _PREDICTION_SHA256
+    consumption = subject["consumption_record"]
+    assert consumption["commit"] == "a0117dfbeb998b9ab98c88c49b53ba5a0414d120"
+    working_tree = sealed.sha256_hex((_ROOT / _CONSUMPTION_RELATIVE).read_bytes())
+    assert consumption["sha256"] == working_tree
+    assert consumption["sha256"] == _committed_blob_sha256(
+        consumption["commit"], _CONSUMPTION_RELATIVE
+    )
+    replay_bytes = (_ROOT / builder.REPLAY_RECORD_PATH).read_bytes()
+    replay = json.loads(replay_bytes.decode("utf-8"))
+    assert subject["replay_record"]["sha256"] == sealed.sha256_hex(replay_bytes)
+    assert subject["replay_record"]["output_sha256"] == replay["output_sha256"]
+    consumption_record = _committed_file_json(_CONSUMPTION_RELATIVE)
+    assert subject["started_at_utc"] == consumption_record["started_at_utc"]
+
+
+def _float_leaf_count(document: object) -> int:
+    if isinstance(document, float):
+        return 1
+    if isinstance(document, dict):
+        return sum(_float_leaf_count(value) for value in document.values())
+    if isinstance(document, list):
+        return sum(_float_leaf_count(value) for value in document)
+    return 0
+
+
+def test_the_packet_carries_integers_only_at_the_pinned_pointers() -> None:
+    packet = _committed_packet()
+    pointers = builder.integer_leaf_pointers(packet)
+    assert len(pointers) == 13
+    assert set(pointers) == set(builder.PACKET_INTEGER_POINTERS)
+    assert all(pointer in builder.PACKET_INTEGER_POINTERS for pointer in pointers)
+    assert _float_leaf_count(packet) == 0
+    planted = copy.deepcopy(packet)
+    planted["subject"]["planted_integer"] = 7
+    assert "/subject/planted_integer" in builder.integer_leaf_pointers(planted)
+    assert builder.integer_leaf_pointers({"flag": True, "n": 3}) == ["/n"]

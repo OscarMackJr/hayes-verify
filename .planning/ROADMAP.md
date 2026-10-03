@@ -1661,7 +1661,7 @@ charter's acceptance criterion, structurally provable to never be recorded as ac
 - [x] 32-06-PLAN.md -- gate constants, record-shape tests over unruled and ruled, the unruled checkpoint record (wave 7)
 - [x] 32-10-PLAN.md -- review packet: figure fidelity, pinned statements, question fidelity, no agent conclusion (wave 8)
 - [x] 32-07-PLAN.md -- closed acceptance-record schema, one-argument derivation, record builder; phase-end regression sampling (wave 9)
-- [ ] 32-08-PLAN.md -- BLOCKING acceptance checkpoint: ACCOUNTED, TRACEABLE, ACCEPTANCE, asked by the orchestrator only (wave 10)
+- [x] 32-08-PLAN.md -- BLOCKING acceptance checkpoint: ACCOUNTED, TRACEABLE, ACCEPTANCE, asked by the orchestrator only (wave 10)
 - [ ] 32-09-PLAN.md -- after the ruling commit: the JSON acceptance record built by code, with its binding test (wave 11)
 
 ## Progress
@@ -1702,7 +1702,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 29. Live Contracts (Schema Widening) | v4.1 | 4/4 | Complete | 2026-09-28 |
 | 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | Complete | 2026-10-02 |
-| 32. DEMO-1 Acceptance Certification | v4.1 | 9/11 | In progress (acceptance gate 32-08 not yet performed) | - |
+| 32. DEMO-1 Acceptance Certification | v4.1 | 10/11 | In progress (gate ruled at R fc2ac0c888; 32-09 next) | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

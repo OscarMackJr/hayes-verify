@@ -33,7 +33,7 @@ import pytest
 from test_demo1a_applicability_resolution import EMS_ROOT
 from test_demo1a_evidence_acquisition import _approved_profile
 
-from hayes_verify import demo1a_git_reader
+from hayes_verify import demo1a_git_reader, demo1b_run
 from hayes_verify import demo1b_evidence_acquisition as acquisition
 from hayes_verify import demo1b_live_target_resolution as live_target_resolution
 from hayes_verify import demo1b_retained_response_replay_provider as replay_provider
@@ -92,6 +92,23 @@ _NESTED_KEYS: Final[dict[str, frozenset[str]]] = {
     "artifacts": ARTIFACT_KEYS,
     "injected_inputs": INJECTED_KEYS,
 }
+
+REPORT_BEGIN: Final[str] = "BEGIN DEMO1B CERTIFYING REPLAY REPORT"
+REPORT_END: Final[str] = "END DEMO1B CERTIFYING REPLAY REPORT"
+CERTIFYING_COMMAND: Final[str] = (
+    "./.venv/Scripts/python.exe -m pytest -q -s -p tests.aa4_suite_netblock "
+    '"tests/test_demo1b_live_package_replay.py::'
+    'test_the_sealed_live_package_replays_byte_identically_from_its_retained_responses"'
+)
+_CONSUMPTION_RECORD_PATH: Final[Path] = sealed.REPO_ROOT.joinpath(
+    ".planning", "v4.1-DEMO1B-" + "CONSUMPTION" + ".json"
+)
+# The only attributes this file may read from the run entry module (T-32-83). Its `main` is never
+# among them: reading it is one step from starting a run.
+RUN_ENTRY_ALLOWED_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {"build_run_inputs", "assess", "RUN_DIRECTORY"}
+)
+_RUN_ENTRY_NAME: Final[str] = "demo1b" + "_run"
 
 GOVERNED_DRIVER_FUNCTIONS: Final[frozenset[str]] = frozenset(
     {
@@ -945,3 +962,143 @@ def test_the_replay_driver_and_the_sealed_helper_are_leak_scope_clean() -> None:
         if isinstance(node, ast.FunctionDef)
     }
     assert GOVERNED_DRIVER_FUNCTIONS <= defined
+
+
+# ---------------------------------------------------------------------------------------------
+# 5. The one sealed package (ACCEPT-01 / SC1; D32-01, D32-03, D32-19)
+# ---------------------------------------------------------------------------------------------
+
+
+def run_entry_reference_problems(source: str) -> list[str]:
+    """Pure AST. Every way `source` reaches the run entry module beyond `build_run_inputs`,
+    `assess` and a comparison operand `RUN_DIRECTORY`: another attribute (`main` above all), the
+    real-path attribute anywhere but a comparison, a from-import out of the module, or the bare
+    module name passed around."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ["unparseable source"]
+    parents = {
+        id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+    }
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").endswith(_RUN_ENTRY_NAME):
+            problems.append(f"line {node.lineno}: names imported out of the run entry module")
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == _RUN_ENTRY_NAME
+        ):
+            if node.attr not in RUN_ENTRY_ALLOWED_ATTRIBUTES:
+                problems.append(f"line {node.lineno}: run entry attribute {node.attr}")
+            elif node.attr == "RUN_DIRECTORY" and not isinstance(
+                parents.get(id(node)), ast.Compare
+            ):
+                problems.append(f"line {node.lineno}: run entry real path outside a comparison")
+        elif isinstance(node, ast.Name) and node.id == _RUN_ENTRY_NAME:
+            parent = parents.get(id(node))
+            if not (isinstance(parent, ast.Attribute) and parent.value is node):
+                problems.append(f"line {node.lineno}: run entry module passed around")
+    return problems
+
+
+_RUN_ENTRY_IMPORT: Final[str] = "from hayes_verify import " + _RUN_ENTRY_NAME + "\n"
+
+_PLANTED_RUN_ENTRY_SOURCES: Final[tuple[tuple[str, str], ...]] = (
+    ("reads main", _RUN_ENTRY_IMPORT + "entry = " + _RUN_ENTRY_NAME + "." + "main\n"),
+    (
+        "calls main",
+        _RUN_ENTRY_IMPORT + "code = " + _RUN_ENTRY_NAME + "." + "main()\n",
+    ),
+    (
+        "real path as a call argument",
+        _RUN_ENTRY_IMPORT + "f(" + _RUN_ENTRY_NAME + ".RUN_" + "DIRECTORY)\n",
+    ),
+    (
+        "another real path",
+        _RUN_ENTRY_IMPORT + "f(" + _RUN_ENTRY_NAME + ".CONSUMPTION_RECORD" + "_PATH)\n",
+    ),
+    (
+        "main imported by name",
+        "from hayes_verify." + _RUN_ENTRY_NAME + " import " + "main\n",
+    ),
+    (
+        "module passed to getattr",
+        _RUN_ENTRY_IMPORT + "entry = getattr(" + _RUN_ENTRY_NAME + ", 'ma' + 'in')\n",
+    ),
+)
+
+_CLEAN_RUN_ENTRY_SOURCE: Final[str] = (
+    _RUN_ENTRY_IMPORT
+    + "inputs = "
+    + _RUN_ENTRY_NAME
+    + ".build_run_inputs(fetch=1, clock=2, run_root=3)\n"
+    + "result = "
+    + _RUN_ENTRY_NAME
+    + ".assess(inputs)\n"
+    + "same = p == "
+    + _RUN_ENTRY_NAME
+    + ".RUN_"
+    + "DIRECTORY\n"
+)
+
+
+@pytest.fixture(scope="module")
+def sealed_replay_report() -> dict:
+    """The one real replay, made once per module run, over the sealed package. On a tree without
+    the package the first statement is the one sanctioned skip (D32-01)."""
+    if sealed.package_is_absent(sealed.SEALED_RUN_DIRECTORY):
+        pytest.skip(sealed.PACKAGE_ABSENT_SKIP_REASON)
+    return replay_run_directory(
+        sealed.SEALED_RUN_DIRECTORY,
+        build_inputs=demo1b_run.build_run_inputs,
+        run=demo1b_run.assess,
+    )
+
+
+def test_the_sealed_live_package_replays_byte_identically_from_its_retained_responses(
+    sealed_replay_report: dict,
+) -> None:
+    report = sealed_replay_report
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    assert report["netblock_installed"] is True
+    assert report["package_differing_pointers"] == []
+    assert report["package_bytes_equal"] is True
+    assert identity_holds(report) is True
+    assert report["replay_exit_code"] == 0
+    assert report["sealed_package_sha256"] == sealed.SEALED_PACKAGE_SHA256
+    assert len(report["artifacts"]) == 12
+    assert all(a["json_bytes_equal"] is True for a in report["artifacts"])
+    assert all(a["body_bytes_equal"] is True for a in report["artifacts"])
+    assert report["retained_file_count"] == 24
+    assert report["retained_file_set_equal"] is True
+    assert report["consumed_artifact_count"] == 12
+    assert report["unconsumed_artifact_ids"] == []
+    assert report["clock_readings_consumed"] == 2
+    assert report["injected_inputs"]["head_injected"] is True
+    consumption = json.loads(_CONSUMPTION_RECORD_PATH.read_bytes().decode("utf-8"))
+    assert report["injected_inputs"]["started_at_utc"] == consumption["started_at_utc"]
+    assert report_content_problems(report) == []
+
+    print(REPORT_BEGIN)
+    print(sealed.canonical_json(report), end="")
+    print(REPORT_END)
+
+
+def test_every_skip_in_this_file_is_guarded_by_the_absence_predicate() -> None:
+    this_source = Path(__file__).read_bytes().decode("utf-8")
+    assert sealed.skip_site_problems(this_source) == []
+
+
+def test_the_replay_driver_never_references_the_run_entry_main() -> None:
+    this_source = Path(__file__).read_bytes().decode("utf-8")
+    assert run_entry_reference_problems(this_source) == []
+    assert run_entry_reference_problems(_CLEAN_RUN_ENTRY_SOURCE) == []
+    for label, planted in _PLANTED_RUN_ENTRY_SOURCES:
+        assert run_entry_reference_problems(planted) != [], label
+    assert run_entry_reference_problems("def broken(:\n") != []
+
+
+def test_the_sealed_run_directory_is_the_run_entrys_pinned_directory() -> None:
+    assert sealed.SEALED_RUN_DIRECTORY == demo1b_run.RUN_DIRECTORY

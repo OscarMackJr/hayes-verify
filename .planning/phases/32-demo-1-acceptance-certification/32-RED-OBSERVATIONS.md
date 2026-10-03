@@ -164,3 +164,44 @@ fails.
    -> `1119 passed in 3382.25s (0:56:22)`. A first attempt of this run was stopped by the
    background time limit I had set (50 minutes) at about 90 percent, before any summary line; it
    was rerun from the start with a longer limit and the line above is the rerun's own.
+
+## 32-02 Task 1 -- the sealed package
+
+**P32-H0.** `git status --porcelain | wc -l` at the start of plan 32-02: `N0 = 265` (required 265).
+
+Replay file under mutation: `tests/test_demo1b_live_package_replay.py`, sha256
+`ac21da57ef0764d5abeb556bab7e2240cd0d7d960716d5721ea2f7e88f957871` (pre-mutation backup).
+
+**RED (i)** -- `inject_head=False` passed in the fixture's driver call:
+`test_the_sealed_live_package_replays_byte_identically_from_its_retained_responses` fails.
+- `E       AssertionError: assert ['/run_manifest/hayes_commit'] == []`
+- Summary: `1 failed in 7.40s`. Restore sha256 `ac21da57ef0764d5abeb556bab7e2240cd0d7d960716d5721ea2f7e88f957871`, equal to the backup.
+
+**RED (ii)** -- `clock_readings` of the sealed start given twice:
+the same test fails.
+- `E       AssertionError: assert ['/run_manife...ished_at_utc'] == []` (the pointer is `/run_manifest/finished_at_utc`)
+- Summary: `1 failed in 7.29s`. Restore sha256 equal to the backup.
+
+**RED (iii)** -- the fixture's guard predicate replaced by `if True:`:
+`test_every_skip_in_this_file_is_guarded_by_the_absence_predicate` fails.
+- `E       AssertionError: assert ['line 1052: skip form .skip'] == []`
+- Summary: `1 failed in 0.36s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- `main` added to `RUN_ENTRY_ALLOWED_ATTRIBUTES`:
+`test_the_replay_driver_never_references_the_run_entry_main` fails on its planted source.
+- `E           AssertionError: reads main` / `E           assert [] != []`
+- Summary: `1 failed in 0.37s`. Restore sha256 equal to the backup.
+
+**First P32-S1 attempt** (before the ruling): `1 failed, 64 passed in 25.63s`; the failure was
+`tests/test_demo1b_consumption_record.py::test_the_binding_reach_sweep_fires_on_planted_sources`
+(`binders` held the extra item `test_demo1b_live_package_replay`). Stopped under D32-17; the
+developer ruled "Add to pinned set (Recommended)" through the orchestrator. One additive line was
+added to `_RUN_BINDING_TEST_MODULES`.
+
+**GREEN:** replay file `16 passed in 76.40s (0:01:16)`, 0 skipped. Named test alone
+(`CERTIFYING_COMMAND`) `1 passed in 7.25s`, one BEGIN and one END marker. Printed canonical report
+(CRLF normalised to LF) sha256 `ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c`.
+The report names 25 sealed digests: 1 package, 12 `.json` (12 distinct), 12 `.body` (6 distinct);
+sealed and replayed package sha256 both
+`7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e`.
+**P32-S1 + run-record sink after the ruling:** `65 passed in 23.97s`.

@@ -904,6 +904,7 @@ _RUN_BINDING_TEST_MODULES: Final[frozenset[str]] = frozenset(
     {
         "test_demo1b_consumption_record",
         "test_demo1b_go_no_go_gate_record",
+        "test_demo1b_live_package_replay",
         "test_demo1b_run",
     }
 )

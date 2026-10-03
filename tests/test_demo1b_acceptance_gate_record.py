@@ -2498,7 +2498,7 @@ def _acceptance_kind_records(directory: Path) -> list[tuple[Path, dict]]:
     acceptance-record kind. An unparseable file is skipped here; `committed_acceptance_record_
     problems` reports it."""
     found: list[tuple[Path, dict]] = []
-    for path in sorted(directory.glob("*.json")):
+    for path in sorted(directory.rglob("*.json")):
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
@@ -2513,7 +2513,7 @@ def acceptance_records_follow_ruling_problems(directory: Path, checkpoint_text: 
     `checkpoint_text`."""
     problems: list[str] = []
     for path, document in _acceptance_kind_records(directory):
-        if path.name != ACCEPTANCE_RECORD_PATH.name:
+        if path.relative_to(directory).as_posix() != ACCEPTANCE_RECORD_PATH.name:
             problems.append(f"{path.name}: not at the canonical name {ACCEPTANCE_RECORD_PATH.name}")
         problems.extend(
             f"{path.name}: {problem}"
@@ -2686,3 +2686,226 @@ def test_the_ruling_check_compares_every_item_field_not_only_the_selection() -> 
     string_none = copy.deepcopy(faithful)
     string_none["items"][0]["free_text_notes_verbatim"] = "none"
     assert acceptance_record_ruling_problems(ruled_text, string_none) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-REVIEW-3 R3-CR-01 + R3-WR-01: an acceptance-kind record is looked for in every committed
+# `*.json` blob at HEAD and in a recursive scan of the working-tree docs/; its full repository
+# path must be ACCEPTANCE_RECORD_PATH, and a record present at HEAD is judged by its HEAD bytes.
+# Ruling: "Fix it, then round 4". Every control is an in-memory (path, bytes) list.
+# ---------------------------------------------------------------------------------------------
+
+_CANONICAL_RECORD_REPO_PATH: Final[str] = ACCEPTANCE_RECORD_PATH.relative_to(REPO_ROOT).as_posix()
+
+
+def _is_acceptance_kind(document: object) -> bool:
+    """The sweep's own rule: the exact kind, a kind naming ACCEPTANCE_RECORD, or an
+    `acceptance_state` key."""
+    if not isinstance(document, dict):
+        return False
+    kind = document.get("record_kind")
+    return (
+        kind == ACCEPTANCE_RECORD_KIND
+        or (isinstance(kind, str) and "ACCEPTANCE_RECORD" in kind)
+        or "acceptance_state" in document
+    )
+
+
+def acceptance_kind_documents(entries: list[tuple[str, bytes]]) -> list[tuple[str, dict]]:
+    """Pure: every `(repository path, document)` among `entries` (repository-relative POSIX path,
+    bytes) that is a `*.json` parsing to an acceptance-kind dict."""
+    found: list[tuple[str, dict]] = []
+    for path, data in sorted(entries):
+        if not path.endswith(".json"):
+            continue
+        try:
+            document = json.loads(data.decode("utf-8"))
+        except ValueError:
+            continue
+        if _is_acceptance_kind(document):
+            found.append((path, document))
+    return found
+
+
+def acceptance_kind_record_problems(
+    entries: list[tuple[str, bytes]], checkpoint_text: str
+) -> list[str]:
+    """Pure: every acceptance-kind record among `entries` must sit at the canonical repository
+    path and follow the ruling in `checkpoint_text`."""
+    problems: list[str] = []
+    for path, document in acceptance_kind_documents(entries):
+        if path != _CANONICAL_RECORD_REPO_PATH:
+            problems.append(f"{path}: not at the canonical path {_CANONICAL_RECORD_REPO_PATH}")
+        problems.extend(
+            f"{path}: {problem}"
+            for problem in acceptance_record_ruling_problems(checkpoint_text, document)
+        )
+    return problems
+
+
+def head_json_entries() -> list[tuple[str, bytes]]:
+    """Every `*.json` blob in the tree at HEAD, as `(path, bytes)`, read through the Phase 21 git
+    reader."""
+    commit = demo1a_git_reader.resolve_head_commit(repository_root=REPO_ROOT)
+    return [
+        (path, demo1a_git_reader.read_blob_bytes(blob, repository_root=REPO_ROOT))
+        for path, (_mode, blob) in sorted(
+            demo1a_git_reader.walk_blobs(commit, repository_root=REPO_ROOT).items()
+        )
+        if path.endswith(".json")
+    ]
+
+
+def working_tree_json_entries(
+    docs_directory: Path = REPO_ROOT / "docs", root: Path = REPO_ROOT
+) -> list[tuple[str, bytes]]:
+    """Every `*.json` under `docs_directory`, recursively, as `(path relative to root, bytes)`."""
+    return [
+        (path.relative_to(root).as_posix(), path.read_bytes())
+        for path in sorted(docs_directory.rglob("*.json"))
+        if path.is_file()
+    ]
+
+
+def acceptance_records_at_head_and_working_tree_problems(
+    head_entries: list[tuple[str, bytes]],
+    working_entries: list[tuple[str, bytes]],
+    head_checkpoint: bytes,
+    working_checkpoint: bytes,
+) -> list[str]:
+    """Pure: the records at HEAD are judged by their HEAD bytes against the HEAD checkpoint, the
+    working-tree records against the same checkpoint, and a working-tree checkpoint that is not
+    byte-equal to the HEAD blob is a problem whenever either side holds a record."""
+    problems: list[str] = []
+    if (
+        acceptance_kind_documents(head_entries) or acceptance_kind_documents(working_entries)
+    ) and working_checkpoint != head_checkpoint:
+        problems.append("the working-tree checkpoint is not byte-equal to the HEAD blob")
+    text = head_checkpoint.decode("utf-8")
+    problems.extend(
+        f"HEAD {problem}" for problem in acceptance_kind_record_problems(head_entries, text)
+    )
+    problems.extend(
+        f"working tree {problem}"
+        for problem in acceptance_kind_record_problems(working_entries, text)
+    )
+    return problems
+
+
+def test_an_acceptance_kind_record_anywhere_but_the_canonical_path_is_refused() -> None:
+    unruled = _checkpoint_text({})
+    unruled_bytes = unruled.encode("utf-8")
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets", "ACCEPTANCE": "Does not meet"}
+    )
+    ruled = ruled_text.encode("utf-8")
+    fabricated = _canonical_text(_valid_record("Meets")).encode("utf-8")
+    faithful = _canonical_text(_built(ruled_text)).encode("utf-8")
+    canonical = _CANONICAL_RECORD_REPO_PATH
+    directory = canonical.rsplit("/", 1)[0]
+
+    # R3-CR-01: one directory below docs/demo1b/, directly under docs/, and elsewhere. The
+    # fabricated record is refused wherever it is; a faithful record is refused off the path.
+    for path in (
+        f"{directory}/final/DEMO_1_ACCEPTANCE_RECORD.json",
+        "docs/DEMO_1_ACCEPTANCE_RECORD.json",
+        "docs/other/anything.json",
+    ):
+        assert acceptance_kind_record_problems([(path, fabricated)], unruled) != [], path
+        assert acceptance_kind_record_problems([(path, faithful)], ruled_text) != [], path
+        assert (
+            acceptance_records_at_head_and_working_tree_problems(
+                [], [(path, fabricated)], unruled_bytes, unruled_bytes
+            )
+            != []
+        ), path
+        assert (
+            acceptance_records_at_head_and_working_tree_problems(
+                [(path, fabricated)], [], unruled_bytes, unruled_bytes
+            )
+            != []
+        ), path
+        assert (
+            acceptance_records_at_head_and_working_tree_problems(
+                [(path, faithful)], [], ruled, ruled
+            )
+            != []
+        ), path
+
+    # An acceptance-kind document of a variant kind, or one carrying only `acceptance_state`.
+    variant = json.dumps({"record_kind": "SOMETHING_ACCEPTANCE_RECORD_V2"}).encode("utf-8")
+    stateful = json.dumps({"acceptance_state": "ACCEPTED"}).encode("utf-8")
+    for body in (variant, stateful):
+        assert acceptance_kind_record_problems([("docs/x/y.json", body)], unruled) != []
+
+    # Not acceptance-kind: nothing to refuse. A non-json path is not read.
+    unrelated = json.dumps({"record_kind": "SOMETHING_ELSE"}).encode("utf-8")
+    assert acceptance_kind_record_problems([("docs/x/y.json", unrelated)], unruled) == []
+    assert acceptance_kind_record_problems([("docs/x/y.txt", fabricated)], unruled) == []
+
+    # R3-WR-01: a fabricated record committed at HEAD but absent from the working tree, and one
+    # replaced in the working tree by a faithful copy.
+    assert (
+        acceptance_records_at_head_and_working_tree_problems(
+            [(canonical, fabricated)], [], ruled, ruled
+        )
+        != []
+    )
+    assert (
+        acceptance_records_at_head_and_working_tree_problems(
+            [(canonical, fabricated)], [(canonical, faithful)], ruled, ruled
+        )
+        != []
+    )
+
+    # A faithful record at the canonical path, at HEAD and in the working tree: nothing to report.
+    assert (
+        acceptance_records_at_head_and_working_tree_problems(
+            [(canonical, faithful)], [(canonical, faithful)], ruled, ruled
+        )
+        == []
+    )
+    assert (
+        acceptance_records_at_head_and_working_tree_problems([], [], unruled_bytes, ruled) == []
+    )
+
+
+def test_the_directory_scan_recurses_below_the_docs_directory(tmp_path: Path) -> None:
+    unruled = _checkpoint_text({})
+    nested = tmp_path / "final"
+    nested.mkdir()
+    (nested / ACCEPTANCE_RECORD_PATH.name).write_text(
+        _canonical_text(_valid_record("Meets")), encoding="utf-8"
+    )
+    assert acceptance_records_follow_ruling_problems(tmp_path, unruled) != []
+    assert (
+        committed_records_follow_head_ruling_problems(
+            tmp_path, unruled.encode("utf-8"), unruled.encode("utf-8")
+        )
+        != []
+    )
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets", "ACCEPTANCE": "Does not meet"}
+    )
+    (nested / ACCEPTANCE_RECORD_PATH.name).write_text(
+        _canonical_text(_built(ruled_text)), encoding="utf-8"
+    )
+    assert acceptance_records_follow_ruling_problems(tmp_path, ruled_text) != []
+    entries = working_tree_json_entries(tmp_path, tmp_path)
+    assert [path for path, _ in entries] == [f"final/{ACCEPTANCE_RECORD_PATH.name}"]
+    assert acceptance_kind_record_problems(entries, unruled) != []
+
+
+def test_no_acceptance_kind_record_exists_off_the_canonical_path_at_head_or_in_docs() -> None:
+    head_bytes = head_checkpoint_bytes()
+    head_entries = head_json_entries()
+    assert head_entries
+    assert any(path.startswith("docs/") for path, _ in head_entries)
+    working_entries = working_tree_json_entries()
+    assert working_entries
+    assert (
+        acceptance_records_at_head_and_working_tree_problems(
+            head_entries, working_entries, head_bytes, RECORD_PATH.read_bytes()
+        )
+        == []
+    )

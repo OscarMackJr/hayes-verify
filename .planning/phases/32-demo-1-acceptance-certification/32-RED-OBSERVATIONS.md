@@ -1015,3 +1015,24 @@ every_item_field"` gave `2 failed, 1 passed, 32 deselected in 0.81s`; real asser
 `build_acceptance_record(...)["items"]`; the HEAD function judges against the HEAD blob and
 reports a working-tree checkpoint that is not byte-equal to it when a record exists.
 `tests/test_demo1b_acceptance_gate_record.py` `35 passed in 1.01s` (33 plus the two new tests).
+
+## 32-REVIEW-3 fixes
+
+Rulings: "Fix it, then round 4" (R3-CR-01, which also covers R3-WR-01) and "Allow faithful
+NOT_RULED" (R3-WR-02). The other R3 findings are carried as debt.
+
+### R3-CR-01 + R3-WR-01 -- acceptance-kind record off the canonical path, and HEAD bytes
+
+**RED:** the new helpers first written with the round-3 behaviour (the canonical check compared
+only the file name, `_acceptance_kind_records` and the directory scan did not recurse, and the
+HEAD side of `acceptance_records_at_head_and_working_tree_problems` was not judged), plus three new
+tests. `-k "anywhere_but_the_canonical or directory_scan_recurses or off_the_canonical_path_at_head"`
+gave `2 failed, 1 passed, 35 deselected in 10.65s`; real assertion failures
+`assert [] != []` for `acceptance_kind_record_problems([("docs/demo1b/final/
+DEMO_1_ACCEPTANCE_RECORD.json", faithful)], ruled_text)` and for
+`acceptance_records_follow_ruling_problems(<tmp>, ruled_text)` with the record one directory down.
+The real-tree test passed on the weak code, as it must also on the fixed code.
+
+**GREEN:** the canonical check compares the full repository path, the directory scan recurses, and
+records at HEAD are judged by their HEAD bytes against the HEAD checkpoint.
+`tests/test_demo1b_acceptance_gate_record.py` `38 passed in 9.43s` (35 plus the three new tests).

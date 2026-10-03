@@ -1,0 +1,1956 @@
+{
+  "comparison": {
+    "falsifiers_as_registered": [
+      "Any control's outcome is other than UNSUPPORTED.",
+      "Any control's refusal code is other than EMS_NOT_APPLICABLE_RULE_ABSENT, or its condition codes differ from the three predicted.",
+      "per_state_counts is other than UNSUPPORTED 21 with every other state 0.",
+      "run_status is other than NO_CONTROL_RESOLVED, or the exit code is other than 0.",
+      "An acquisition read error (403, 404, rate limit, truncated or paginated-away listing) produces a governed stop instead of a sealed package.",
+      "Applicability is resolved at an EMS commit other than ems_pin, or against a profile whose document_sha256 differs from approved_profile.document_sha256.",
+      "The run's control set differs from the 21 control ids named here."
+    ],
+    "per_control_rows": [
+      {
+        "control_id": "EMS-CTRL-009",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-009",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-009",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-009",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-009",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-009",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-010",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-010",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-010",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-010",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-010",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-010",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-011",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-011",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-011",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-011",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-011",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-011",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-012",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-012",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-012",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-012",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-012",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-012",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-013",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-013",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-013",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-013",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-013",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-013",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-014",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-014",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-014",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-014",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-014",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-014",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-015",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-015",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-015",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-015",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-015",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-015",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-017",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-017",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-017",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-017",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-017",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-017",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-018",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-018",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-018",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-018",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-018",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-018",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-019",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-019",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-019",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-019",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-019",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-019",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-020",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-020",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-020",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-020",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-020",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-020",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-021",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-021",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-021",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-021",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-021",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-021",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-022",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-022",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-022",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-022",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-022",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-022",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-030",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-030",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-030",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-030",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-030",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-030",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-033",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-033",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-033",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-033",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-033",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-033",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-039",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-039",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-039",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-039",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-039",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-039",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-042",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-042",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-042",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-042",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-042",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-042",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-079",
+        "field": "predicted_outcome",
+        "observed": "\"UNSUPPORTED\"",
+        "observed_source": "control_results[].outcome",
+        "predicted": "\"UNSUPPORTED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-079",
+        "field": "predicted_applicability",
+        "observed": "\"APPLICABILITY_UNRESOLVED\"",
+        "observed_source": "unresolved_conditions[].condition_code",
+        "predicted": "\"APPLICABILITY_UNRESOLVED\"",
+        "rule": "EQUALS_MAPPED_FIELD",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-079",
+        "field": "predicted_condition_codes",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-079",
+        "field": "predicted_refusal_code",
+        "observed": "[\"APPLICABILITY_UNRESOLVED\",\"EMS_NOT_APPLICABLE_RULE_ABSENT\",\"EVALUATOR_NOT_INVOKED\"]",
+        "observed_source": "control_results[].rationale.condition_codes",
+        "predicted": "\"EMS_NOT_APPLICABLE_RULE_ABSENT\"",
+        "rule": "IS_MEMBER_OF",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": "EMS-CTRL-079",
+        "field": "predicted_refusal_position",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "4",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": "EMS-CTRL-079",
+        "field": "predicted_refusing_check",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "\"src/hayes_verify/demo1a_applicability_resolution.py:_entry_refusal\"",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      }
+    ],
+    "prediction_metadata_not_compared": [
+      "approved_profile.path",
+      "falsifiers",
+      "measured_by",
+      "measured_on",
+      "phase",
+      "reading_rule",
+      "record_kind",
+      "record_version",
+      "refusal_position_walk",
+      "supersession"
+    ],
+    "run_level_rows": [
+      {
+        "control_id": null,
+        "field": "run.exit_code",
+        "observed": null,
+        "observed_source": null,
+        "predicted": "0",
+        "rule": "NOT_COMPARED",
+        "status": "NOT_CARRIED_BY_THE_PACKAGE"
+      },
+      {
+        "control_id": null,
+        "field": "run.per_state_counts",
+        "observed": "{\"AUTHORITY_GAP\":0,\"FAIL\":0,\"HUMAN_REVIEW_REQUIRED\":0,\"NOT_APPLICABLE\":0,\"PASS\":0,\"UNSUPPORTED\":21}",
+        "observed_source": "per_state_counts",
+        "predicted": "{\"AUTHORITY_GAP\":0,\"FAIL\":0,\"HUMAN_REVIEW_REQUIRED\":0,\"NOT_APPLICABLE\":0,\"PASS\":0,\"UNSUPPORTED\":21}",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": null,
+        "field": "run.run_status",
+        "observed": "\"NO_CONTROL_RESOLVED\"",
+        "observed_source": "run_status",
+        "predicted": "\"NO_CONTROL_RESOLVED\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": null,
+        "field": "ems_pin",
+        "observed": "\"62a8955dc28d9458cd1167fad314926e057c31fc\"",
+        "observed_source": "authority_binding.ems_commit",
+        "predicted": "\"62a8955dc28d9458cd1167fad314926e057c31fc\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": null,
+        "field": "approved_profile.document_sha256",
+        "observed": "\"347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74\"",
+        "observed_source": "authority_binding.supported_control_profile_sha256",
+        "predicted": "\"347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": null,
+        "field": "target.commit",
+        "observed": "\"42aa362c76980a934fbaa470e603b48c7ef4b0b7\"",
+        "observed_source": "target_binding.target_contract.repository.commit_sha",
+        "predicted": "\"42aa362c76980a934fbaa470e603b48c7ef4b0b7\"",
+        "rule": "EQUALS",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": null,
+        "field": "target.repository",
+        "observed": "\"https://github.com/oscarmackjr-twg/RiskMVP\"",
+        "observed_source": "target_binding.target_contract.repository.{repository_host,repository_owner,repository_name}",
+        "predicted": "\"https://github.com/oscarmackjr-twg/RiskMVP\"",
+        "rule": "EQUALS_COMPOSED_REPOSITORY_URL",
+        "status": "EQUAL"
+      },
+      {
+        "control_id": null,
+        "field": "controls[].control_id",
+        "observed": "[\"EMS-CTRL-009\",\"EMS-CTRL-010\",\"EMS-CTRL-011\",\"EMS-CTRL-012\",\"EMS-CTRL-013\",\"EMS-CTRL-014\",\"EMS-CTRL-015\",\"EMS-CTRL-017\",\"EMS-CTRL-018\",\"EMS-CTRL-019\",\"EMS-CTRL-020\",\"EMS-CTRL-021\",\"EMS-CTRL-022\",\"EMS-CTRL-030\",\"EMS-CTRL-033\",\"EMS-CTRL-039\",\"EMS-CTRL-042\",\"EMS-CTRL-052\",\"EMS-CTRL-062\",\"EMS-CTRL-075\",\"EMS-CTRL-079\"]",
+        "observed_source": "control_results[].control_id",
+        "predicted": "[\"EMS-CTRL-009\",\"EMS-CTRL-010\",\"EMS-CTRL-011\",\"EMS-CTRL-012\",\"EMS-CTRL-013\",\"EMS-CTRL-014\",\"EMS-CTRL-015\",\"EMS-CTRL-017\",\"EMS-CTRL-018\",\"EMS-CTRL-019\",\"EMS-CTRL-020\",\"EMS-CTRL-021\",\"EMS-CTRL-022\",\"EMS-CTRL-030\",\"EMS-CTRL-033\",\"EMS-CTRL-039\",\"EMS-CTRL-042\",\"EMS-CTRL-052\",\"EMS-CTRL-062\",\"EMS-CTRL-075\",\"EMS-CTRL-079\"]",
+        "rule": "ORDERED_LIST_EQUALS",
+        "status": "EQUAL"
+      }
+    ],
+    "statement": "Each row is marked by code and names its rule and the package source it read. There is no summary and no verdict. A row marked NOT_CARRIED_BY_THE_PACKAGE is neither a match nor a divergence: the run cannot confirm or refute that predicted field. A row whose rule is IS_MEMBER_OF, EQUALS_MAPPED_FIELD or EQUALS_COMPOSED_REPOSITORY_URL is compared through that rule; EQUAL on such a row is a match under the rule, not an identical-field match."
+  },
+  "control_count": 21,
+  "controls": [
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-009",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-010",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-011",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-012",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-013",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-014",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-015",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-017",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-018",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-019",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-020",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-021",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-022",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-030",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-033",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-039",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-042",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-052",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-062",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-075",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    },
+    {
+      "applicability_rule_citation_paths": [
+        "registry/archive_assessment_applicability_authority.json"
+      ],
+      "condition_codes": [
+        "APPLICABILITY_UNRESOLVED",
+        "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "EVALUATOR_NOT_INVOKED"
+      ],
+      "control_id": "EMS-CTRL-079",
+      "evidence_citation_ids": [],
+      "outcome": "UNSUPPORTED"
+    }
+  ],
+  "disclosures": [
+    {
+      "disclosure_id": "W1",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W1: evaluators never exercised on real inputs through the entry point -- every real run stops all 21 controls at APPLICABILITY_UNRESOLVED (disclosed known limitation KL-RESULT-02-UNREACHABLE / KL-ALL-CONTROLS-UNSUPPORTED); EVALUATE-01..03, RESULT-02/04, PROFILE-04, ENTRY-01"
+        },
+        {
+          "commit": null,
+          "locator": "Question 1 -- audit W1",
+          "path": ".planning/v4.1-MILESTONE-START-RULINGS.md",
+          "quote": "Diagnose first, then gate (Recommended)"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W1: evaluators never exercised on real inputs through the entry point -- every real run stops all 21 controls at APPLICABILITY_UNRESOLVED (disclosed known limitation KL-RESULT-02-UNREACHABLE / KL-ALL-CONTROLS-UNSUPPORTED); EVALUATE-01..03, RESULT-02/04, PROFILE-04, ENTRY-01\". The start ruling on that audit item selected \"Diagnose first, then gate (Recommended)\". All 21 controls resolved UNSUPPORTED at applicability in this run.",
+      "title": "Evaluators were never exercised on real inputs through the entry point"
+    },
+    {
+      "disclosure_id": "W2",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W2: certification replay compares via _golden_reproduces, which also ignores /run_manifest/hayes_commit and amends known_limitations -- looser than PACKAGE-03's pinned 3-pointer rule; disclosed only in the measurement record"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W2: certification replay compares via _golden_reproduces, which also ignores /run_manifest/hayes_commit and amends known_limitations -- looser than PACKAGE-03's pinned 3-pointer rule; disclosed only in the measurement record\". This phase's replay strips no pointer and uses no allowlist; it injects instead (see REPLAY_INJECTED_INPUTS).",
+      "title": "The certification replay compared more loosely than the package contract"
+    },
+    {
+      "disclosure_id": "W3",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W3: committed goldens are amended entry-point output (FIXTURE_RUN_NOT_A_REAL_ASSESSMENT appended by test code), not raw sealed bytes"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W3: committed goldens are amended entry-point output (FIXTURE_RUN_NOT_A_REAL_ASSESSMENT appended by test code), not raw sealed bytes\". Carried from the v4.0 audit; it concerns the DEMO-1A goldens, not this package.",
+      "title": "The committed goldens are amended entry-point output"
+    },
+    {
+      "disclosure_id": "W4",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W4: the profile-refusal flow (exit 7) has no golden or replay proof; unit tests only"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W4: the profile-refusal flow (exit 7) has no golden or replay proof; unit tests only\". Carried from the v4.0 audit.",
+      "title": "The profile-refusal flow has no golden or replay proof"
+    },
+    {
+      "disclosure_id": "W5",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "tech_debt",
+          "path": ".planning/v4.0-MILESTONE-AUDIT.md",
+          "quote": "W5: replay trusts caller-supplied registry/seams/ems_repository_root (accepted by R26-04, T-26-94)"
+        }
+      ],
+      "statement": "The v4.0 milestone audit records \"W5: replay trusts caller-supplied registry/seams/ems_repository_root (accepted by R26-04, T-26-94)\". Carried from the v4.0 audit; this phase's replay also takes its registry, seams and EMS root from the run's own pinned inputs.",
+      "title": "A replay trusts caller-supplied registry, seams and EMS root"
+    },
+    {
+      "disclosure_id": "SEAMLESS_CLASSES",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Question 2 -- the four classes without an acquisition seam",
+          "path": ".planning/v4.1-MILESTONE-START-RULINGS.md",
+          "quote": "Leave UNSUPPORTED, disclosed (Recommended)"
+        }
+      ],
+      "statement": "The start ruling on the four evidence classes without an acquisition seam selected \"Leave UNSUPPORTED, disclosed (Recommended)\". The service, organizational, application and EMS evidence classes have no acquisition seam. The run acquired repository and platform evidence only.",
+      "title": "Four evidence classes have no acquisition seam"
+    },
+    {
+      "disclosure_id": "NO_PER_CONTROL_PASS_CRITERION",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Question 6 -- what the live transport acquires",
+          "path": ".planning/v4.1-MILESTONE-START-RULINGS.md",
+          "quote": "Live mirror of fixture shape (Recommended)"
+        },
+        {
+          "commit": null,
+          "locator": "CRITERION",
+          "path": ".planning/phases/28-w1-diagnosis-blocking-ruling/28-CHECKPOINT-W1-GATE.md",
+          "quote": "Only as a request to EMS"
+        }
+      ],
+      "statement": "The start ruling on what the live transport acquires selected \"Live mirror of fixture shape (Recommended)\". The ruling on whether declaring a per-control pass criterion is within Hayes's own authority selected \"Only as a request to EMS\". No per-control pass criterion exists. Hayes sets no EMS value.",
+      "title": "No per-control pass criterion exists"
+    },
+    {
+      "disclosure_id": "WORKFLOW_FILE_WORDING",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Token",
+          "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-GO-NO-GO-PACKET.md",
+          "quote": "including the workflow file (EMS-CTRL-042, D30-04)"
+        },
+        {
+          "commit": "1e53ee1c3bc50bf31d068c367f5132058fc09bd4",
+          "locator": "31-06 follow-up -- developer ruling on the packet's workflow-file wording",
+          "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-RED-OBSERVATIONS.md",
+          "quote": "the wording doesn't matter to my Go ruling, record that"
+        },
+        {
+          "commit": null,
+          "locator": "31-06 follow-up -- developer ruling on the packet's workflow-file wording",
+          "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-RED-OBSERVATIONS.md",
+          "quote": "not an acceptance of the run's result (Phase 32)"
+        }
+      ],
+      "statement": "The go/no-go packet's token section reads \"including the workflow file (EMS-CTRL-042, D30-04)\". The developer ruled, on 2026-10-01, \"the wording doesn't matter to my Go ruling, record that\", and the record states the limit of that ruling: \"not an acceptance of the run's result (Phase 32)\". The go/no-go packet said \"the workflow file\", singular. The run read two workflow files, .github/workflows/ci.yml and .github/workflows/deploy.yml. The developer's ruling covers that wording gap only.",
+      "title": "The go/no-go packet's wording about the workflow file"
+    },
+    {
+      "disclosure_id": "ONE_COPY",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "Replay proof durability",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Stays one copy, disclosed (Recommended)"
+        }
+      ],
+      "statement": "The developer's selection on the replay proof's durability was \"Stays one copy, disclosed (Recommended)\". The package is one copy on this machine, gitignored and uncommitted. The replay can be performed again only while that copy exists. The committed replay record is what survives its loss.",
+      "title": "The package is one copy"
+    },
+    {
+      "disclosure_id": "REPLAY_INJECTED_INPUTS",
+      "sources": [
+        {
+          "commit": "87956e8308dbfdc8e6213c61c2b7d95641e7fd5b",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Strict, with disclosed injection"
+        }
+      ],
+      "statement": "The developer's selection on the replay identity rule was \"Strict, with disclosed injection\". The replay was given the sealed start and finish instants and the sealed HEAD identity. It proves the run is deterministic given them; it does not independently reproduce them.",
+      "title": "The replay was given its clock readings and HEAD identity"
+    },
+    {
+      "disclosure_id": "PREDICTED_FIELDS_NOT_CARRIED",
+      "sources": [
+        {
+          "commit": "e92fcbbf7630ff448338fce739c59183bae50d2f",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Third status: not carried by the package"
+        },
+        {
+          "commit": "6f4c3d38a34434d3624db86403c3eb7fff195f8e",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Not carried by the package (Recommended)"
+        }
+      ],
+      "statement": "The developer's selection for the refusal position and refusing check (D32-18) was \"Third status: not carried by the package\". The developer's selection for the run exit code (D32-20) was \"Not carried by the package (Recommended)\". The prediction registers a refusal position and a refusing check per control (D32-18), and a run exit code (D32-20). The package carries none of them. The run cannot confirm or refute them. Nothing was derived from source in their place, and the exit code is not compared with the recorded run output or with the replay.",
+      "title": "Predicted fields the package does not carry"
+    },
+    {
+      "disclosure_id": "ROWS_COMPARED_THROUGH_A_RULE",
+      "sources": [
+        {
+          "commit": "6f4c3d38a34434d3624db86403c3eb7fff195f8e",
+          "locator": "Asked during planning",
+          "path": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+          "quote": "Equal, each naming its rule (Recommended)"
+        }
+      ],
+      "statement": "The developer's selection for rows compared through a mapping (D32-21) was \"Equal, each naming its rule (Recommended)\". Three predicted fields have no same-named field in the package and are compared through a rule (D32-21): the refusal code by membership in the control's condition codes, applicability against the control's unresolved-condition code, and the target repository against the address composed from host, owner and name. Each such row names its rule and the package source it read. EQUAL on these rows is a match under the rule, not an identical-field match.",
+      "title": "Three rows are compared through a rule"
+    },
+    {
+      "disclosure_id": "REPLAY_AND_EXIT_ARE_NOT_ACCEPTANCE",
+      "sources": [
+        {
+          "commit": null,
+          "locator": "reading_rule",
+          "path": "docs/demo1b/DEMO_1B_W1_PREDICTION.json",
+          "quote": "a green pipeline is not acceptance"
+        }
+      ],
+      "statement": "The committed prediction's reading rule says \"a green pipeline is not acceptance\". Exit code 0, a byte-identical replay and a sealed package are not acceptance.",
+      "title": "A replay, an exit code and a sealed package are not acceptance"
+    }
+  ],
+  "earlier_reading": {
+    "path": ".planning/phases/31-one-run-go-no-go-checkpoint-the-authorized-run/31-RED-OBSERVATIONS.md",
+    "role": "earlier reading, cited; not the source of any figure in this packet",
+    "section": "31-06 follow-up -- the three open observations, by inspection of the retained responses"
+  },
+  "known_limitation_codes": [
+    "LIVE_PACKAGE_NOT_PROMOTED",
+    "PLATFORM_ALERT_FLAG_MAY_BE_ABSENT"
+  ],
+  "not_predicted": {
+    "evidence_record_count": 5,
+    "evidence_records": [
+      {
+        "acquisition_method": "LIVE_GITHUB_COMMIT_TREE_BLOB_READ",
+        "content_sha256": "f15b392628863f3d72de3293cf5c06791af1bd1a95615e51439b439165fc615b",
+        "evidence_record_id": "EV-0001",
+        "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+        "source": "live_github_api:oscarmackjr-twg/RiskMVP@42aa362c76980a934fbaa470e603b48c7ef4b0b7:.github/workflows/ci.yml"
+      },
+      {
+        "acquisition_method": "LIVE_GITHUB_COMMIT_TREE_BLOB_READ",
+        "content_sha256": "1d9709f06db915f8bc8b78d8f882602dc0c0fb435f631284bd6602ad32f09513",
+        "evidence_record_id": "EV-0002",
+        "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+        "source": "live_github_api:oscarmackjr-twg/RiskMVP@42aa362c76980a934fbaa470e603b48c7ef4b0b7:README.md"
+      },
+      {
+        "acquisition_method": "LIVE_GITHUB_REPOSITORY_METADATA_READ",
+        "content_sha256": "368c35512c460bf64a771cfacc77cd94606303e3c21047f3c1ba14591a9608be",
+        "evidence_record_id": "EV-1001",
+        "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+        "source": "live_github_api:oscarmackjr-twg/RiskMVP:repository_metadata"
+      },
+      {
+        "acquisition_method": "LIVE_GITHUB_WORKFLOW_BLOB_READ",
+        "content_sha256": "f15b392628863f3d72de3293cf5c06791af1bd1a95615e51439b439165fc615b",
+        "evidence_record_id": "EV-1002",
+        "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+        "source": "live_github_api:oscarmackjr-twg/RiskMVP@42aa362c76980a934fbaa470e603b48c7ef4b0b7:.github/workflows/ci.yml"
+      },
+      {
+        "acquisition_method": "LIVE_GITHUB_WORKFLOW_BLOB_READ",
+        "content_sha256": "d5ad20064cdb78b189924d7eb4ac9865d6b14f6bc1aebf5e9d0bcbaa019f2520",
+        "evidence_record_id": "EV-1003",
+        "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+        "source": "live_github_api:oscarmackjr-twg/RiskMVP@42aa362c76980a934fbaa470e603b48c7ef4b0b7:.github/workflows/deploy.yml"
+      }
+    ],
+    "request_ledger": {
+      "artifacts": [
+        {
+          "artifact_id": "RESP-0001",
+          "body_sha256": "f9c9991caadfcbd437812f09eb044d30c6d68400f7432b5275701062e119d13c",
+          "stage": "TARGET_RESOLUTION",
+          "url_kind": "REPOSITORY"
+        },
+        {
+          "artifact_id": "RESP-0002",
+          "body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+          "stage": "TARGET_RESOLUTION",
+          "url_kind": "COMMIT"
+        },
+        {
+          "artifact_id": "RESP-0003",
+          "body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+          "stage": "TARGET_RESOLUTION",
+          "url_kind": "TREE"
+        },
+        {
+          "artifact_id": "RESP-0004",
+          "body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+          "stage": "REPOSITORY_PROVIDER",
+          "url_kind": "COMMIT"
+        },
+        {
+          "artifact_id": "RESP-0005",
+          "body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+          "stage": "REPOSITORY_PROVIDER",
+          "url_kind": "TREE"
+        },
+        {
+          "artifact_id": "RESP-0006",
+          "body_sha256": "f8bec0df52d01faef860909c4bd3a9480743c17f11a58b37fc6b7e22d79a6e4b",
+          "stage": "REPOSITORY_PROVIDER",
+          "url_kind": "BLOB"
+        },
+        {
+          "artifact_id": "RESP-0007",
+          "body_sha256": "370ad2f9e047e27dbe3392f2badca2631be5f34ac56638d1c336f0a2e8440b8b",
+          "stage": "REPOSITORY_PROVIDER",
+          "url_kind": "BLOB"
+        },
+        {
+          "artifact_id": "RESP-0008",
+          "body_sha256": "f9c9991caadfcbd437812f09eb044d30c6d68400f7432b5275701062e119d13c",
+          "stage": "PLATFORM_PROVIDER",
+          "url_kind": "REPOSITORY"
+        },
+        {
+          "artifact_id": "RESP-0009",
+          "body_sha256": "2bb16ba6827b19618c0716de837c0e5065c30308220962419ae061da002433dc",
+          "stage": "PLATFORM_PROVIDER",
+          "url_kind": "COMMIT"
+        },
+        {
+          "artifact_id": "RESP-0010",
+          "body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+          "stage": "PLATFORM_PROVIDER",
+          "url_kind": "TREE"
+        },
+        {
+          "artifact_id": "RESP-0011",
+          "body_sha256": "f8bec0df52d01faef860909c4bd3a9480743c17f11a58b37fc6b7e22d79a6e4b",
+          "stage": "PLATFORM_PROVIDER",
+          "url_kind": "BLOB"
+        },
+        {
+          "artifact_id": "RESP-0012",
+          "body_sha256": "80974f40aad6038223aed5a44c3410ed91afd4cff2e280cda9a4b4e15ffde636",
+          "stage": "PLATFORM_PROVIDER",
+          "url_kind": "BLOB"
+        }
+      ],
+      "derivation_rule": "The stage of each request is derived from request order, because the retained records carry no stage field: the first three reads are the target resolution, the reads from the second repository read to the end are the platform provider, and the reads between are the repository provider.",
+      "every_request_is_a_get_with_status_200_and_no_error": true,
+      "request_total": 12,
+      "stages": [
+        {
+          "artifact_ids": [
+            "RESP-0001",
+            "RESP-0002",
+            "RESP-0003"
+          ],
+          "request_count": 3,
+          "stage": "TARGET_RESOLUTION"
+        },
+        {
+          "artifact_ids": [
+            "RESP-0004",
+            "RESP-0005",
+            "RESP-0006",
+            "RESP-0007"
+          ],
+          "request_count": 4,
+          "stage": "REPOSITORY_PROVIDER"
+        },
+        {
+          "artifact_ids": [
+            "RESP-0008",
+            "RESP-0009",
+            "RESP-0010",
+            "RESP-0011",
+            "RESP-0012"
+          ],
+          "request_count": 5,
+          "stage": "PLATFORM_PROVIDER"
+        }
+      ]
+    },
+    "retained_tree": {
+      "artifact_ids": [
+        "RESP-0003",
+        "RESP-0005",
+        "RESP-0010"
+      ],
+      "body_sha256": "36688d51844f8223528b97a4004d4ccb5c8be9c476ba05e842c2426ba44c3b8e",
+      "entry_count": 488,
+      "truncated": false
+    },
+    "ruled_paths": [
+      {
+        "evidence_record_ids": [
+          "EV-0002"
+        ],
+        "listed_in_retained_tree": true,
+        "path": "README.md"
+      },
+      {
+        "evidence_record_ids": [],
+        "listed_in_retained_tree": false,
+        "path": "SECURITY.md"
+      },
+      {
+        "evidence_record_ids": [],
+        "listed_in_retained_tree": false,
+        "path": "CODEOWNERS"
+      },
+      {
+        "evidence_record_ids": [
+          "EV-0001",
+          "EV-1002"
+        ],
+        "listed_in_retained_tree": true,
+        "path": ".github/workflows/ci.yml"
+      }
+    ],
+    "statement": "Nothing in this section was registered by the prediction. None of it is compared with the prediction and none of it is shown as a match."
+  },
+  "per_state_counts": {
+    "AUTHORITY_GAP": 0,
+    "FAIL": 0,
+    "HUMAN_REVIEW_REQUIRED": 0,
+    "NOT_APPLICABLE": 0,
+    "PASS": 0,
+    "UNSUPPORTED": 21
+  },
+  "record_kind": "DEMO1_ACCEPTANCE_PACKET",
+  "run_status": "NO_CONTROL_RESOLVED",
+  "schema_version": "1.0.0",
+  "subject": {
+    "consumption_record": {
+      "commit": "a0117dfbeb998b9ab98c88c49b53ba5a0414d120",
+      "path": ".planning/v4.1-DEMO1B-CONSUMPTION.json",
+      "sha256": "5804471d90df0c979951f5487a355e69dbd885b4b38f9ba3f4d761d0ec803dec",
+      "started_point": "BEFORE_ANY_REQUEST"
+    },
+    "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+    "finished_at_utc": "2026-10-01T22:22:40Z",
+    "hayes_commit": "016d0e73d8e6e69054dd2dc7c1e4c0b89b0d2e54",
+    "package_kind": "DEMO1B_LIVE_ASSESSMENT_PACKAGE",
+    "package_sha256": "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e",
+    "prediction": {
+      "path": "docs/demo1b/DEMO_1B_W1_PREDICTION.json",
+      "sha256": "33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704"
+    },
+    "replay_record": {
+      "output_sha256": "ca8e761febd7ee64921f0a6baab1e424dd884ea9aa48f625a2e4b8671d1c106c",
+      "path": "docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json",
+      "sha256": "71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082"
+    },
+    "run_id": "RUN-20261001T222230Z-73fa37d7",
+    "started_at_utc": "2026-10-01T22:22:30Z",
+    "supported_control_profile_sha256": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74",
+    "target_commit_sha": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+    "target_contract_sha256": "5a5aebce037d7072e54741e4ff6481387006fc413043013ae52a02543cd654d2",
+    "target_id": "TARGET-riskmvp-live"
+  },
+  "what_this_packet_is_not": [
+    "This packet makes no compliance claim about the target repository.",
+    "This packet carries no aggregate score, grade or percentage.",
+    "Exit code 0, a byte-identical replay and a sealed package are not acceptance.",
+    "Acceptance is the developer's ruling at the blocking checkpoint; nothing in this packet records it or implies it."
+  ]
+}

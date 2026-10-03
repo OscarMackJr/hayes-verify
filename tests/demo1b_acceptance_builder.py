@@ -2,8 +2,8 @@
 
 A tests-resident builder: it is not a test file, and it is not a `src` module, so the SEC-23-01
 count is unchanged. It writes nothing, prints nothing, holds no `assert` statement (leak-scope
-rule L1), reads no environment variable and imports only `json`, `re`, `typing` and
-`hayes_verify.demo1b_github_transport`.
+rule L1), reads no environment variable and imports only `hashlib`, `json`, `re`,
+`pathlib`, `typing` and `hayes_verify.demo1b_github_transport`.
 
 `comparison_rows` marks every field the committed prediction registered in one of three states,
 set by code: `EQUAL`, `DIFFERENT`, or `NOT_CARRIED_BY_THE_PACKAGE` (a field the package does not
@@ -18,8 +18,10 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+from pathlib import Path
 from typing import Final
 
 from hayes_verify import demo1b_github_transport as transport
@@ -1052,3 +1054,102 @@ def markdown_problems(view_text: str, packet: dict) -> list[str]:
         if want != got:
             return ["line " + str(index + 1) + ": expected " + repr(want) + ", got " + repr(got)]
     return []
+
+
+# ---------------------------------------------------------------------------------------------
+# The read-only loader (32-05, D32-07): reads the sealed package and the committed inputs, and
+# builds the packet in memory. It writes, copies and logs nothing, and holds no `assert`.
+# ---------------------------------------------------------------------------------------------
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+CONSUMPTION_RECORD_COMMIT: Final[str] = "a0117dfbeb998b9ab98c88c49b53ba5a0414d120"
+DISCLOSURES_PATH: Final[str] = "docs/demo1b/DEMO_1_ACCEPTANCE_DISCLOSURES.json"
+PACKET_PATH: Final[str] = "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json"
+PACKET_VIEW_PATH: Final[str] = "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.md"
+_PACKAGE_FILE: Final[str] = "package.json"
+_RETAINED_DIRNAME: Final[str] = "retained_responses"
+_ARTIFACT_STEM: Final[re.Pattern[str]] = re.compile(r"RESP-[0-9]{4}")
+
+
+def _read_bytes(path: Path) -> bytes:
+    try:
+        return path.read_bytes()
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("a required input could not be read") from None
+
+
+def _parse_json_bytes(raw: bytes) -> object:
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("a required input is not JSON") from None
+
+
+def _digest(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _json_dict(raw: bytes) -> dict:
+    parsed = _parse_json_bytes(raw)
+    if not isinstance(parsed, dict):
+        raise LedgerShapeUnrecognisedError("a required input is not a JSON object")
+    return parsed
+
+
+def _retained_pairs(run_directory: Path) -> list[tuple[dict, bytes]]:
+    """Every retained record with its body bytes, in artifact order. Each record's own
+    `body_sha256` must equal its body file's sha256."""
+    directory = Path(run_directory) / _RETAINED_DIRNAME
+    try:
+        stems = sorted(path.stem for path in directory.glob("RESP-*.json"))
+    except Exception:  # noqa: BLE001
+        raise LedgerShapeUnrecognisedError("the retained set could not be listed") from None
+    if not stems or not all(_ARTIFACT_STEM.fullmatch(stem) for stem in stems):
+        raise LedgerShapeUnrecognisedError("the retained set is not recognised")
+    pairs: list[tuple[dict, bytes]] = []
+    for stem in stems:
+        record = _json_dict(_read_bytes(directory / (stem + ".json")))
+        body = _read_bytes(directory / (stem + ".body"))
+        if record.get("body_sha256") != _digest(body):
+            raise LedgerShapeUnrecognisedError("a retained body does not match its record")
+        pairs.append((record, body))
+    return pairs
+
+
+def load_packet_inputs(run_directory: Path) -> dict:
+    """Read-only: the package bytes, the retained records, the first `TREE` read's body, the
+    committed prediction, consumption record, replay record and disclosure file, each with its
+    sha256. The keys are exactly `build_packet`'s keyword arguments."""
+    root = Path(run_directory)
+    package_bytes = _read_bytes(root / _PACKAGE_FILE)
+    pairs = _retained_pairs(root)
+    records = [record for record, _body in pairs]
+    tree_bodies = [body for record, body in pairs if url_kind(record.get("url")) == KIND_TREE]
+    if not tree_bodies:
+        raise LedgerShapeUnrecognisedError("there is no tree read")
+    prediction_bytes = _read_bytes(REPO_ROOT / PREDICTION_PATH)
+    consumption_bytes = _read_bytes(REPO_ROOT / CONSUMPTION_RECORD_PATH)
+    replay_bytes = _read_bytes(REPO_ROOT / REPLAY_RECORD_PATH)
+    disclosures = _json_dict(_read_bytes(REPO_ROOT / DISCLOSURES_PATH)).get("disclosures")
+    if not isinstance(disclosures, list):
+        raise LedgerShapeUnrecognisedError("the disclosure file is not recognised")
+    return {
+        "package": _json_dict(package_bytes),
+        "package_sha256": _digest(package_bytes),
+        "retained_records": records,
+        "tree_body": tree_bodies[0],
+        "ruled_paths": RULED_ACQUISITION_PATHS,
+        "prediction": _json_dict(prediction_bytes),
+        "prediction_sha256": _digest(prediction_bytes),
+        "consumption_record": _json_dict(consumption_bytes),
+        "consumption_sha256": _digest(consumption_bytes),
+        "consumption_commit": CONSUMPTION_RECORD_COMMIT,
+        "replay_record": _json_dict(replay_bytes),
+        "replay_record_sha256": _digest(replay_bytes),
+        "disclosures": disclosures,
+    }
+
+
+def build_packet_from_run_directory(run_directory: Path) -> dict:
+    """The packet built from the sealed run directory and the committed inputs, in memory."""
+    return build_packet(**load_packet_inputs(run_directory))

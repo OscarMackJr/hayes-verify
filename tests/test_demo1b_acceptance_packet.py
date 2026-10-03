@@ -20,6 +20,7 @@ from typing import Final
 
 import demo1b_acceptance_builder as builder
 import demo1b_sealed_package as sealed
+import pytest
 from jsonschema import Draft202012Validator
 
 from hayes_verify import demo1b_github_transport as transport
@@ -1385,3 +1386,63 @@ def test_the_packet_states_that_exit_zero_a_replay_and_a_seal_are_not_acceptance
     assert _NOT_ACCEPTANCE in disclosure[0]["statement"]
     first_screen = "\n".join(builder.render_packet_markdown(packet).split("\n")[:30])
     assert _NOT_ACCEPTANCE in first_screen
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-05: the committed packet and its view (ACCEPT-02, D32-06, D32-07, D32-11).
+# ---------------------------------------------------------------------------------------------
+
+_PACKET_PATH: Final[Path] = _ROOT / "docs" / "demo1b" / "DEMO_1_ACCEPTANCE_PACKET.json"
+_VIEW_PATH: Final[Path] = _ROOT / "docs" / "demo1b" / "DEMO_1_ACCEPTANCE_PACKET.md"
+
+PACKET_SHA256: Final[str] = (
+    "e35c66c50603dfc8084840b4d64bd93527f508f9a0c05134c68b933035944518"
+)
+PACKET_VIEW_SHA256: Final[str] = (
+    "11e2dfcda52d2428dd8d67cfa83120b1fbe94d767c6eba5eb080084abd4f35c5"
+)
+
+
+def _committed_packet() -> dict:
+    return json.loads(_PACKET_PATH.read_bytes().decode("utf-8"))
+
+
+def test_the_committed_packet_validates_against_its_closed_schema() -> None:
+    schema = _schema()
+    packet = _committed_packet()
+    assert packet["record_kind"] == "DEMO1_ACCEPTANCE_PACKET"
+    assert _schema_errors(schema, packet) == []
+    assert packet["disclosures"] == _disclosure_document()["disclosures"]
+    assert packet["what_this_packet_is_not"] == list(builder.WHAT_THIS_PACKET_IS_NOT)
+
+
+def test_the_committed_packet_equals_a_rebuild_from_the_sealed_package() -> None:
+    if sealed.package_is_absent(sealed.SEALED_RUN_DIRECTORY):
+        pytest.skip(sealed.PACKAGE_ABSENT_SKIP_REASON)
+    rebuilt = sealed.canonical_json(
+        builder.build_packet_from_run_directory(sealed.SEALED_RUN_DIRECTORY)
+    )
+    committed = _PACKET_PATH.read_bytes()
+    assert sealed.sha256_hex(rebuilt.encode("utf-8")) == sealed.sha256_hex(committed)
+
+
+def test_the_committed_packet_and_view_are_pinned_by_digest() -> None:
+    packet_bytes = _PACKET_PATH.read_bytes()
+    view_bytes = _VIEW_PATH.read_bytes()
+    assert sealed.sha256_hex(packet_bytes) == PACKET_SHA256
+    assert sealed.sha256_hex(view_bytes) == PACKET_VIEW_SHA256
+    assert b"\r" not in packet_bytes
+    assert b"\r" not in view_bytes
+    text = packet_bytes.decode("utf-8")
+    assert text == sealed.canonical_json(json.loads(text))
+
+
+def test_the_committed_view_is_the_renderers_output() -> None:
+    view_text = _VIEW_PATH.read_bytes().decode("utf-8")
+    assert builder.markdown_problems(view_text, _committed_packet()) == []
+    assert view_text.startswith("# DEMO-1 Acceptance Packet\n")
+
+
+def test_every_skip_in_this_file_is_guarded_by_the_absence_predicate() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    assert sealed.skip_site_problems(source) == []

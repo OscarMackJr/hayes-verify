@@ -936,3 +936,16 @@ Run at HEAD `ffd7a86aac`, one process at a time, each backgrounded to a scratchp
 **Step 8:** `git status --porcelain | wc -l` `265`; evidence `0`; `EXIT=0`;
 `ls src/hayes_verify/demo1b_*.py | wc -l` `9`; `ls tests/test_demo1b_*.py tests/demo1b_*.py | wc -l`
 `23`; `ls "$TEMP" | grep -c "demo1b-replay-"` `0`.
+
+## 32-REVIEW fixes
+
+### CR-01 -- acceptance-record sweep fail-opens and the ruling-follow test
+
+**RED:** with the two new tests added and `acceptance_record_ruling_problems` a stub returning `[]`,
+the sweep unchanged: `-k "sweep_reports_unparseable or follows_the_committed_checkpoint"` gave
+`2 failed, 30 deselected in 0.69s`. Real assertion failures, e.g.
+`AssertionError: assert [] != []` at `acceptance_record_ruling_problems(unruled, _valid_record("Meets")) != []`.
+
+**GREEN:** sweep reports unparseable and acceptance-like other-kind records; helper implemented.
+`tests/test_demo1b_acceptance_gate_record.py` `32 passed in 0.98s` (30 before; +2). The existing
+`{"record_kind": "SOMETHING_ELSE"} == []` assertion is unchanged and green.

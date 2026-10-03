@@ -1570,8 +1570,17 @@ def committed_acceptance_record_problems(directory: Path) -> list[str]:
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
+            # Includes UnicodeDecodeError: a file that does not parse is reported, not skipped.
+            problems.append(f"{path.name}: unparseable json")
             continue
-        if not isinstance(document, dict) or document.get("record_kind") != ACCEPTANCE_RECORD_KIND:
+        if not isinstance(document, dict):
+            continue
+        kind = document.get("record_kind")
+        if kind != ACCEPTANCE_RECORD_KIND:
+            if (isinstance(kind, str) and "ACCEPTANCE_RECORD" in kind) or (
+                "acceptance_state" in document
+            ):
+                problems.append(f"{path.name}: acceptance-like record of another kind {kind!r}")
             continue
         found = acceptance_record_problems(document)
         problems.extend(f"{path.name}: {problem}" for problem in found)
@@ -2358,3 +2367,107 @@ def test_the_phase_close_condition_follows_the_acceptance_item() -> None:
         )
     for not_a_state in ("MEETS", "accepted", "", "Meets"):
         assert _rejects(phase_may_close, not_a_state), not_a_state
+
+
+# ---------------------------------------------------------------------------------------------
+# 32-REVIEW CR-01: a committed acceptance record follows the committed ruling. The full binding
+# (ruling commit, blob digest, packet and replay digests) is 32-09's test; this is the part that
+# needs no git history. Every control is built in memory or under tmp_path.
+# ---------------------------------------------------------------------------------------------
+
+
+def acceptance_record_ruling_problems(checkpoint_text: str, record: dict) -> list[str]:
+    """Pure: every way `record` departs from the ruling in `checkpoint_text`. Empty when the
+    ACCEPTANCE item is ruled, the record's acceptance state is the one that selection maps to,
+    and each item's verbatim selection is the checkpoint's own."""
+    selections = ruled_selection(checkpoint_text)
+    problems: list[str] = []
+    acceptance = selections.get("ACCEPTANCE")
+    if acceptance is None:
+        problems.append("the checkpoint's ACCEPTANCE item is not ruled")
+    try:
+        expected_state = acceptance_state_of(acceptance)
+    except ValueError as error:
+        problems.append(str(error))
+    else:
+        if record.get("acceptance_state") != expected_state:
+            problems.append(
+                f"acceptance_state {record.get('acceptance_state')!r} is not {expected_state!r}"
+            )
+    items = record.get("items")
+    by_id: dict = {}
+    if isinstance(items, list):
+        by_id = {item.get("item_id"): item for item in items if isinstance(item, dict)}
+    for item_id in ITEM_IDS:
+        item = by_id.get(item_id)
+        if item is None:
+            problems.append(f"{item_id}: no such item in the record")
+        elif item.get(_OPTION_KEY) != selections.get(item_id):
+            problems.append(
+                f"{item_id}: {item.get(_OPTION_KEY)!r} is not the checkpoint's "
+                f"{selections.get(item_id)!r}"
+            )
+    return problems
+
+
+def test_the_committed_record_sweep_reports_unparseable_and_variant_kind_records(
+    tmp_path: Path,
+) -> None:
+    unparseable = tmp_path / "unparseable"
+    unparseable.mkdir()
+    (unparseable / ACCEPTANCE_RECORD_PATH.name).write_text(
+        _canonical_text(_valid_record("Meets")) + ",", encoding="utf-8"
+    )
+    assert committed_acceptance_record_problems(unparseable) != []
+
+    mis_encoded = tmp_path / "mis_encoded"
+    mis_encoded.mkdir()
+    (mis_encoded / "ANY_NAME.json").write_bytes(b"\xff\xfe not utf-8")
+    assert committed_acceptance_record_problems(mis_encoded) != []
+
+    variant = _valid_record("Meets")
+    variant["record_kind"] = "DEMO1_ACCEPTANCE_RECORD_V2"
+    variant_dir = tmp_path / "variant"
+    variant_dir.mkdir()
+    (variant_dir / "ANY_NAME.json").write_text(_canonical_text(variant), encoding="utf-8")
+    assert committed_acceptance_record_problems(variant_dir) != []
+
+    stateful = tmp_path / "stateful"
+    stateful.mkdir()
+    (stateful / "ANY_NAME.json").write_text(
+        json.dumps({"record_kind": "SOMETHING_ELSE", "acceptance_state": "ACCEPTED"}),
+        encoding="utf-8",
+    )
+    assert committed_acceptance_record_problems(stateful) != []
+
+    unrelated = tmp_path / "unrelated"
+    unrelated.mkdir()
+    (unrelated / "ANY_NAME.json").write_text(
+        json.dumps({"record_kind": "SOMETHING_ELSE"}), encoding="utf-8"
+    )
+    assert committed_acceptance_record_problems(unrelated) == []
+
+
+def test_a_committed_acceptance_record_follows_the_committed_checkpoint_ruling() -> None:
+    # Controls over in-memory inputs: an ACCEPTED record judged against an unruled checkpoint is
+    # reported, and so is each single departure from a ruled one; a faithful record is not.
+    unruled = _checkpoint_text({})
+    assert acceptance_record_ruling_problems(unruled, _valid_record("Meets")) != []
+
+    ruled_text = _checkpoint_text(
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Meets", "ACCEPTANCE": "Does not meet"}
+    )
+    faithful = _built(ruled_text)
+    assert acceptance_record_ruling_problems(ruled_text, faithful) == []
+    wrong_state = copy.deepcopy(faithful)
+    wrong_state["acceptance_state"] = "ACCEPTED"
+    assert acceptance_record_ruling_problems(ruled_text, wrong_state) != []
+    wrong_option = copy.deepcopy(faithful)
+    wrong_option["items"][0]["option_selected_verbatim"] = "Does not meet"
+    assert acceptance_record_ruling_problems(ruled_text, wrong_option) != []
+    assert acceptance_record_ruling_problems(ruled_text, _valid_record("Meets")) != []
+
+    # The committed record, if there is one, must follow the committed ruling.
+    if ACCEPTANCE_RECORD_PATH.exists():
+        committed = json.loads(ACCEPTANCE_RECORD_PATH.read_text(encoding="utf-8"))
+        assert acceptance_record_ruling_problems(_read_record(), committed) == []

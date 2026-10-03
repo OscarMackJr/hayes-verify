@@ -879,3 +879,37 @@ other-file-name control.
 **P32-S1 (Task 1 verify run: gate file, governance, consumption record, line-length gate):**
 `68 passed in 30.68s`. After the Task 1 commit: N0 `265`, evidence `0`, `EXIT=0` (see the Task 2
 section for the post-commit baseline lines).
+
+## 32-07 Task 2 -- derivation
+
+Performed by the orchestrator in the main session, not by the executor. The executor's first disarm
+Edit was denied by the permission system ("Security Test Removal") and it stopped without retrying.
+Developer ruling at the orchestrator's own AskUserQuestion, selection verbatim: "I run them, you see
+each prompt". Each disarm and each restore was a separate Edit in the main session. Pre-mutation
+sha256 of `tests/test_demo1b_acceptance_gate_record.py` (Task 2 code written, uncommitted):
+`a6a02e654b04a25deae03648823572fcb86875f338188a6ab5af63c023510bdc`.
+
+**RED (i)** -- `build_acceptance_record` derives `acceptance_state` through an inline helper that
+returns `ACCEPTED` when ACCOUNTED and TRACEABLE are both `Meets`:
+`test_the_acceptance_state_is_a_function_of_the_acceptance_item_alone` fails.
+- `E           AssertionError: {'ACCEPTANCE': 'Does not meet', 'ACCOUNTED': 'Meets', 'TRACEABLE': 'Meets'}` /
+  `E           assert 'ACCEPTED' == 'NOT_ACCEPTED'`
+- Summary: `1 failed in 0.93s`. Restore sha256 equal to the pre-mutation digest.
+
+**RED (ii)** -- `build_acceptance_record` records `Not ruling now` as `null`
+(`None if selected == "Not ruling now" else selected`):
+`test_not_accepted_not_ruled_and_other_are_recorded_as_faithfully_as_accepted` fails.
+- `E       AssertionError: assert None == 'Not ruling now'`
+- Summary: `1 failed in 0.42s`. Restore sha256 equal to the pre-mutation digest.
+
+**RED (iii)** -- `build_acceptance_record` lower-cases the selected label:
+`test_the_built_record_transcribes_the_checkpoint_verbatim` fails.
+- `E               AssertionError: ACCOUNTED` / `E               assert 'meets' == 'Meets'`
+- Summary: `1 failed in 0.38s`. Restore sha256 equal to the pre-mutation digest.
+
+**RED (iv)** -- `phase_may_close` returns True for `NOT_RULED`:
+`test_the_phase_close_condition_follows_the_acceptance_item` fails.
+- `E         {'NOT_RULED': True} != {'NOT_RULED': False}`
+- Summary: `1 failed in 0.97s`. Restore sha256 equal to the pre-mutation digest.
+
+**GREEN:** `tests/test_demo1b_acceptance_gate_record.py` `30 passed in 0.81s`.

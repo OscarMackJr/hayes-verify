@@ -38,9 +38,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import inspect
 import json
 import re
-from itertools import combinations
+from itertools import combinations, product
 from pathlib import Path
 from typing import Final
 
@@ -2011,3 +2012,349 @@ def test_every_committed_acceptance_record_validates_against_the_closed_schema(
         json.dumps({"record_kind": "SOMETHING_ELSE"}), encoding="utf-8"
     )
     assert committed_acceptance_record_problems(other_dir) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# The derivations (32-07, D32-13, D32-16). The acceptance state is a function of the ACCEPTANCE
+# item alone; the builder transcribes the checkpoint record and takes digests, never content.
+# ---------------------------------------------------------------------------------------------
+
+_PROVENANCE_LINE_TEXT_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Provenance:\*\* (.+)$", re.MULTILINE
+)
+_CHECKPOINT_RELATIVE_PATH: Final[str] = (
+    ".planning/phases/32-demo-1-acceptance-certification/32-CHECKPOINT-ACCEPTANCE-GATE.md"
+)
+_SELECTION_STATES: Final[tuple[str | None, ...]] = (
+    "Meets",
+    "Does not meet",
+    "Not ruling now",
+    "Other",
+    None,
+)
+
+
+def item_state_of(selection: str | None) -> str:
+    """Pure: the item state a recorded selection (or none) maps to. Any other string raises."""
+    if selection == "Meets":
+        return "MEETS"
+    if selection == "Does not meet":
+        return "DOES_NOT_MEET"
+    if selection == "Other":
+        return "OTHER"
+    if selection is None or selection == "Not ruling now":
+        return "NOT_RULED"
+    raise ValueError(f"not an offered selection: {selection!r}")
+
+
+def acceptance_state_of(acceptance_selection: str | None) -> str:
+    """Pure: the acceptance state, a function of the ACCEPTANCE item's selection alone (D32-13).
+    It takes no other argument: the limbs, the replay and the comparison never feed it."""
+    if acceptance_selection == "Meets":
+        return "ACCEPTED"
+    if acceptance_selection == "Does not meet":
+        return "NOT_ACCEPTED"
+    if acceptance_selection == "Other":
+        return "OTHER_UNRESOLVED"
+    if acceptance_selection is None or acceptance_selection == "Not ruling now":
+        return "NOT_RULED"
+    raise ValueError(f"not an offered selection: {acceptance_selection!r}")
+
+
+def phase_may_close(acceptance_state: str) -> bool:
+    """Pure predicate (D32-16): True exactly for ACCEPTED and NOT_ACCEPTED. It gates nothing by
+    itself; the close is the orchestrator's manual step."""
+    if acceptance_state in ("ACCEPTED", "NOT_ACCEPTED"):
+        return True
+    if acceptance_state in ("NOT_RULED", "OTHER_UNRESOLVED"):
+        return False
+    raise ValueError(f"not an acceptance state: {acceptance_state!r}")
+
+
+def ruled_provenance(text: str) -> dict[str, str | None]:
+    """Pure: each item's `**Provenance:**` line text in `text`, or `None` when the item is
+    unruled, missing, or carries other than exactly one such line."""
+    sections = _item_sections(text)
+    found: dict[str, str | None] = {}
+    for item_id, body in sections.items():
+        if body.strip() == NOT_YET_RULED_SENTINEL:
+            found[item_id] = None
+            continue
+        lines = _PROVENANCE_LINE_TEXT_RE.findall(body)
+        found[item_id] = lines[0] if len(lines) == 1 else None
+    return found
+
+
+def build_acceptance_record(
+    checkpoint_text: str,
+    *,
+    ruling_commit: str,
+    checkpoint_sha256: str,
+    packet_sha256: str,
+    packet_view_sha256: str,
+    replay_record_sha256: str,
+) -> dict:
+    """Transcribe the checkpoint record into an acceptance record. Each item's selection, notes
+    and provenance are copied from the record's own parse, never authored; a notes value of
+    `none` is recorded as `null`. Digests only: no replay content, comparison row or packet
+    content is taken."""
+    selections = ruled_selection(checkpoint_text)
+    notes = ruled_notes(checkpoint_text)
+    provenance = ruled_provenance(checkpoint_text)
+    items = []
+    for item_id in ITEM_IDS:
+        selected = selections.get(item_id)
+        items.append(
+            {
+                "item_id": item_id,
+                "asked": _record_asked_question(checkpoint_text, item_id) is not None,
+                "option_selected_verbatim": selected,
+                "free_text_notes_verbatim": notes.get(item_id),
+                "provenance": provenance.get(item_id),
+                "state": item_state_of(selected),
+            }
+        )
+    return {
+        "record_kind": ACCEPTANCE_RECORD_KIND,
+        "schema_version": "1.0.0",
+        "statement": ACCEPTANCE_RECORD_STATEMENT,
+        "package": {"sha256": SEALED_PACKAGE_DIGEST},
+        "consumption_record": {"commit": CONSUMPTION_RECORD_COMMIT},
+        "packet": {
+            "path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+            "sha256": packet_sha256,
+            "view_path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.md",
+            "view_sha256": packet_view_sha256,
+        },
+        "replay_record": {
+            "path": "docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json",
+            "sha256": replay_record_sha256,
+        },
+        "checkpoint": {
+            "path": _CHECKPOINT_RELATIVE_PATH,
+            "ruling_commit": ruling_commit,
+            "sha256_at_ruling_commit": checkpoint_sha256,
+        },
+        "items": items,
+        "acceptance_state": acceptance_state_of(selections.get("ACCEPTANCE")),
+    }
+
+
+def derivation_independence_problems(derive) -> list[str]:
+    """Every way `derive(selections)` departs from `acceptance_state_of` of the ACCEPTANCE
+    selection alone, over the full product of the five states for the three items. `derive`
+    receives `{item_id: selection}`; empty for a derivation reading the ACCEPTANCE item only."""
+    problems: list[str] = []
+    for accounted, traceable, acceptance in product(_SELECTION_STATES, repeat=3):
+        selections = {"ACCOUNTED": accounted, "TRACEABLE": traceable, "ACCEPTANCE": acceptance}
+        if derive(selections) != acceptance_state_of(acceptance):
+            problems.append(f"{accounted!r} / {traceable!r} / {acceptance!r}")
+    return problems
+
+
+_BUILD_ARGUMENTS: Final[dict[str, str]] = {
+    "ruling_commit": "4" * 40,
+    "checkpoint_sha256": "5" * 64,
+    "packet_sha256": "1" * 64,
+    "packet_view_sha256": "2" * 64,
+    "replay_record_sha256": "3" * 64,
+}
+_NOTES_FOR_OTHER: Final[str] = "a condition, typed by the developer"
+
+
+def _provenance_text(date: str) -> str:
+    return (
+        "Asked by the orchestrator's own AskUserQuestion in the main session on "
+        f"{date}; not relayed through any subagent."
+    )
+
+
+def _ruled_body(option: str, notes: str | None, date: str) -> str:
+    notes_line = "none" if notes is None else f'"{notes}"'
+    return "\n".join(
+        [
+            f'**Option selected (verbatim):** "{option}"',
+            f"**Free-text notes (verbatim):** {notes_line}",
+            f"**Provenance:** {_provenance_text(date)}",
+        ]
+    )
+
+
+def _checkpoint_text(
+    selections: dict[str, str | None],
+    *,
+    notes: dict[str, str] | None = None,
+    asked: frozenset[str] = frozenset(ITEM_IDS),
+) -> str:
+    """An in-memory checkpoint record: each item recorded as asked (or not) and ruled with its
+    selection (or left unruled). Never written."""
+    chosen_notes = notes or {}
+    sections = []
+    for index, item_id in enumerate(ITEM_IDS):
+        section = _synthetic_section(item_id, asked=item_id in asked)
+        option = selections.get(item_id)
+        if option is not None:
+            body = _ruled_body(option, chosen_notes.get(item_id), f"2026-01-0{index + 1}")
+            section = section.replace(NOT_YET_RULED_SENTINEL, body)
+        sections.append(section)
+    return "\n".join(sections)
+
+
+def _built(text: str) -> dict:
+    return build_acceptance_record(text, **_BUILD_ARGUMENTS)
+
+
+def _all_other_notes() -> dict[str, str]:
+    return {item_id: _NOTES_FOR_OTHER for item_id in ITEM_IDS}
+
+
+def _rejects(function, argument: object) -> bool:
+    try:
+        function(argument)
+    except ValueError:
+        return True
+    return False
+
+
+def test_the_acceptance_state_is_a_function_of_the_acceptance_item_alone() -> None:
+    observed: dict[str | None, set[str]] = {}
+    for accounted, traceable, acceptance in product(_SELECTION_STATES, repeat=3):
+        selections = {"ACCOUNTED": accounted, "TRACEABLE": traceable, "ACCEPTANCE": acceptance}
+        record = _built(_checkpoint_text(selections, notes=_all_other_notes()))
+        assert record["acceptance_state"] == acceptance_state_of(acceptance), selections
+        assert acceptance_record_problems(record) == [], selections
+        observed.setdefault(acceptance, set()).add(record["acceptance_state"])
+    assert all(len(states) == 1 for states in observed.values()), observed
+    assert len(observed) == 5
+
+    assert list(inspect.signature(acceptance_state_of).parameters) == ["acceptance_selection"]
+    assert list(inspect.signature(build_acceptance_record).parameters) == [
+        "checkpoint_text",
+        "ruling_commit",
+        "checkpoint_sha256",
+        "packet_sha256",
+        "packet_view_sha256",
+        "replay_record_sha256",
+    ]
+    assert _rejects(acceptance_state_of, "Accept")
+    assert _rejects(item_state_of, "Accept")
+    assert [acceptance_state_of(s) for s in _SELECTION_STATES] == [
+        "ACCEPTED",
+        "NOT_ACCEPTED",
+        "NOT_RULED",
+        "OTHER_UNRESOLVED",
+        "NOT_RULED",
+    ]
+
+    def real(selections: dict[str, str | None]) -> str:
+        return acceptance_state_of(selections["ACCEPTANCE"])
+
+    def limbs_make_it_accepted(selections: dict[str, str | None]) -> str:
+        both_limbs = selections["ACCOUNTED"] == "Meets" == selections["TRACEABLE"]
+        if both_limbs and selections["ACCEPTANCE"] is None:
+            return "ACCEPTED"
+        return real(selections)
+
+    def a_failed_limb_makes_it_not_accepted(selections: dict[str, str | None]) -> str:
+        failed = "Does not meet" in (selections["ACCOUNTED"], selections["TRACEABLE"])
+        if failed and selections["ACCEPTANCE"] == "Meets":
+            return "NOT_ACCEPTED"
+        return real(selections)
+
+    assert derivation_independence_problems(real) == []
+    assert derivation_independence_problems(limbs_make_it_accepted) != []
+    assert derivation_independence_problems(a_failed_limb_makes_it_not_accepted) != []
+
+
+def test_not_accepted_not_ruled_and_other_are_recorded_as_faithfully_as_accepted() -> None:
+    limbs = {"ACCOUNTED": "Meets", "TRACEABLE": "Meets"}
+
+    def build(acceptance: str | None, **kwargs: object) -> dict:
+        return _built(_checkpoint_text({**limbs, "ACCEPTANCE": acceptance}, **kwargs))
+
+    not_accepted = build("Does not meet")
+    assert not_accepted["acceptance_state"] == "NOT_ACCEPTED"
+    assert _acceptance_item(not_accepted)["option_selected_verbatim"] == "Does not meet"
+    assert _acceptance_item(not_accepted)["provenance"] == _provenance_text("2026-01-03")
+
+    not_ruled = build("Not ruling now")
+    assert not_ruled["acceptance_state"] == "NOT_RULED"
+    assert _acceptance_item(not_ruled)["option_selected_verbatim"] == "Not ruling now"
+    assert _acceptance_item(not_ruled)["provenance"] == _provenance_text("2026-01-03")
+
+    unasked = build(None, asked=frozenset({"ACCOUNTED", "TRACEABLE"}))
+    assert unasked["acceptance_state"] == "NOT_RULED"
+    assert _acceptance_item(unasked) == {
+        "item_id": "ACCEPTANCE",
+        "asked": False,
+        "option_selected_verbatim": None,
+        "free_text_notes_verbatim": None,
+        "provenance": None,
+        "state": "NOT_RULED",
+    }
+
+    other = build("Other", notes={"ACCEPTANCE": _NOTES_FOR_OTHER})
+    assert other["acceptance_state"] == "OTHER_UNRESOLVED"
+    assert _acceptance_item(other)["option_selected_verbatim"] == "Other"
+    assert _acceptance_item(other)["free_text_notes_verbatim"] == _NOTES_FOR_OTHER
+
+    accepted = build("Meets")
+    assert accepted["acceptance_state"] == "ACCEPTED"
+    for record in (accepted, not_accepted, not_ruled, unasked, other):
+        assert acceptance_record_problems(record) == []
+    for record in (not_accepted, not_ruled, unasked, other):
+        record["acceptance_state"] = "ACCEPTED"
+        assert acceptance_record_problems(record) != []
+
+
+def test_the_built_record_transcribes_the_checkpoint_verbatim() -> None:
+    variants = (
+        {"ACCOUNTED": "Meets", "TRACEABLE": "Does not meet", "ACCEPTANCE": "Does not meet"},
+        {"ACCOUNTED": "Not ruling now", "TRACEABLE": "Other", "ACCEPTANCE": "Meets"},
+        {"ACCOUNTED": "Other", "TRACEABLE": None, "ACCEPTANCE": "Other"},
+        {"ACCOUNTED": None, "TRACEABLE": None, "ACCEPTANCE": None},
+    )
+    for selections in variants:
+        text = _checkpoint_text(selections, notes=_all_other_notes())
+        record = _built(text)
+        expected_selection = ruled_selection(text)
+        expected_notes = ruled_notes(text)
+        expected_provenance = ruled_provenance(text)
+        for item in record["items"]:
+            item_id = item["item_id"]
+            assert item["option_selected_verbatim"] == expected_selection[item_id], item_id
+            assert item["free_text_notes_verbatim"] == expected_notes[item_id], item_id
+            assert item["provenance"] == expected_provenance[item_id], item_id
+            assert item["option_selected_verbatim"] == selections[item_id], item_id
+    # A notes value of `none` is recorded as null; a label keeps its case; a note keeps its words.
+    record = _built(_checkpoint_text(variants[0]))
+    assert all(item["free_text_notes_verbatim"] is None for item in record["items"])
+    assert record["items"][1]["option_selected_verbatim"] == "Does not meet"
+    other = _built(_checkpoint_text(variants[1], notes=_all_other_notes()))
+    assert other["items"][1]["free_text_notes_verbatim"] == _NOTES_FOR_OTHER
+
+    committed = _read_record()
+    committed_record = _built(committed)
+    for item in committed_record["items"]:
+        item_id = item["item_id"]
+        assert item["option_selected_verbatim"] == ruled_selection(committed).get(item_id)
+        assert item["free_text_notes_verbatim"] == ruled_notes(committed).get(item_id)
+        assert item["provenance"] == ruled_provenance(committed).get(item_id)
+        assert item["asked"] == (_record_asked_question(committed, item_id) is not None)
+    assert committed_record["checkpoint"]["path"] == RECORD_PATH.relative_to(REPO_ROOT).as_posix()
+
+
+def test_the_phase_close_condition_follows_the_acceptance_item() -> None:
+    expected = {
+        "ACCEPTED": True,
+        "NOT_ACCEPTED": True,
+        "NOT_RULED": False,
+        "OTHER_UNRESOLVED": False,
+    }
+    assert {state: phase_may_close(state) for state in expected} == expected
+    for selection in _SELECTION_STATES:
+        assert phase_may_close(acceptance_state_of(selection)) == (
+            selection in ("Meets", "Does not meet")
+        )
+    for not_a_state in ("MEETS", "accepted", "", "Meets"):
+        assert _rejects(phase_may_close, not_a_state), not_a_state

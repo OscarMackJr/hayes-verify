@@ -1122,3 +1122,23 @@ each; each failure is the test's own assertion, none an import or missing-file e
 GREEN, verify command (gate file, phase30 governance, consumption record, line-length regression):
 `82 passed in 37.72s`. Record sha256 `3cc8419da8a24f683d30351374b2b624f23911d0fabd23c8ee73e39aed67ec29`;
 `acceptance_state` `ACCEPTED`; `phase_may_close` `True`.
+
+## 32-09 Task 2 -- post-gate sampling
+
+Pytest, one at a time, no other pytest process running before each:
+
+| Run | Summary line |
+|-----|--------------|
+| Run 1: tests/test_demo1b_live_package_replay.py, tests/test_demo1b_acceptance_packet.py, tests/test_demo1b_acceptance_gate_record.py | `105 passed in 92.73s (0:01:32)` |
+| P32-S2 (1): tests/test_demo1a_profile_boundaries.py, tests/test_aa4_run_record_sink.py, tests/test_aa4_suite_credential_sweep.py, tests/test_demo1a_certification.py | `92 passed in 8.98s` |
+| P32-S2 (2): tests/test_demo0_*.py | `1119 passed in 3412.72s (0:56:52)` |
+
+A first launch of the DEMO-0 run was stopped by the harness at its default background limit
+before finishing (no summary line, no failure seen); it was relaunched once with a 7200000 ms
+timeout and the line above is that complete run.
+
+P32-H9 after the Task 1 commit: (a) `265`; (b) `0`; (c) `EXIT=0`.
+
+Close-condition command over the committed record printed `ACCEPTED True`.
+
+Close condition (D32-16): ACCEPTED, phase_may_close True

@@ -804,3 +804,37 @@ the charter sentence from their committed sources; no figure was typed by hand.
 **GREEN:** `tests/test_demo1b_acceptance_gate_record.py` collects 18, all pass. Verify run (gate file,
 governance, consumption record, line-length gate): `60 passed in 25.91s`. The packet holds no CR
 byte, 12 level-two headings, `NOT YET RUN BY THE ORCHESTRATOR` on 2 lines, 21 control status lines.
+
+## 32-10 Task 3 -- fidelity and conclusions
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`. The Task 2 packet needed no
+correction: both pinned patterns and the exemption rules, run over it before the Task 2 commit and
+again after this task's code landed, reported nothing, and every `(Recommended)` outside the
+Questions section sits inside an exempt span (a recorded developer selection, or a verbatim
+substring of a pinned source).
+
+**RED (i)** -- by edit-and-restore of the packet, the option label `Not ruling now` changed to
+`Not ruling today` in the ACCOUNTED block of the Questions section:
+`test_checkpoint_packet_presents_every_item_verbatim` fails.
+- `E       Left contains one more item: 'ACCOUNTED: option lines missing, altered or out of order'`
+- Summary: `1 failed in 0.28s`. Packet restore sha256 equal (`1ba12694c81e5a1a`).
+
+**RED (ii)** -- `_gate_packet_fidelity_problems` made to compare option labels only, skipping
+descriptions: `test_checkpoint_packet_fidelity_check_fires_on_a_dropped_or_altered_row` fails.
+- `E               AssertionError: ('ACCOUNTED', 'altered description', [])`
+- Summary: `1 failed in 0.38s`. Test-file restore sha256 equal (`6831a76a0188945c`).
+
+**RED (iii)** -- by edit-and-restore of the packet, the double-quoted sentence
+`"Every control is accounted for."` added under `## ACCOUNTED`:
+`test_the_review_packet_carries_no_agent_conclusion_on_any_item` fails.
+- `E       Left contains one more item: 'line 277: "Every control is accounted for."'`
+- Summary: `1 failed in 0.34s`. Packet restore sha256 equal (`1ba12694c81e5a1a`).
+
+**RED (iv)** -- `_span_is_exempt` made to exempt every quoted span whatever its source:
+`test_the_agent_conclusion_check_fires_on_planted_text` fails on its first quoted-conclusion control.
+- `E           AssertionError: "Every control is accounted for."`
+- Summary: `1 failed in 0.83s`. Test-file restore sha256 equal (`6831a76a0188945c`).
+
+**GREEN:** `tests/test_demo1b_acceptance_gate_record.py` alone: `22 passed in 0.68s`. Verify run (gate
+file, governance, consumption record, line-length gate): `64 passed in 25.09s`. The acceptance
+one-liner printed `[] True True []`.

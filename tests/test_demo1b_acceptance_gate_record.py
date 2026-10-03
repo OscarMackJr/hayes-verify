@@ -45,6 +45,8 @@ from typing import Final
 
 from test_demo1a_certification_gate_record import (
     _item_sections,
+    _option_lines,
+    _question_item_sections,
     _record_asked_question,
     _record_offered_options_line,
     _ruling_body_problems,
@@ -1100,3 +1102,400 @@ def test_every_figure_the_review_packet_states_equals_the_committed_packet_and_r
     for commit in PINNED_CITED_COMMITS:
         assert re.fullmatch(r"[0-9a-f]{40}", commit), commit
         assert demo1a_git_reader.read_commit(commit, repository_root=REPO_ROOT)["tree"], commit
+
+
+# ---------------------------------------------------------------------------------------------
+# The no-conclusion rule and the question fidelity checks (32-10 Task 3)
+# ---------------------------------------------------------------------------------------------
+
+_QUESTIONS_HEADING: Final[str] = "## Questions as they will be asked"
+
+
+def _phase_record(phase_directory: str, file_name: str) -> Path:
+    return REPO_ROOT / ".planning" / "phases" / phase_directory / file_name
+
+
+# Every text a quoted span may be a verbatim substring of (D32-14, T-32-44). Nothing else is
+# exempt: not a blockquote, not a pinned sentence outside quotes.
+PINNED_QUOTE_SOURCES: Final[tuple[Path, ...]] = (
+    PHASE_DIR / "32-DISCUSSION-LOG.md",
+    _phase_record("27-certification-the-closing-review-gate", "27-CHECKPOINT-DEMO1B-GATE.md"),
+    _phase_record("28-w1-diagnosis-blocking-ruling", "28-CHECKPOINT-W1-GATE.md"),
+    _phase_record("29-live-contracts-schema-widening", "29-CHECKPOINT-CONTRACTS-GATE.md"),
+    _phase_record(
+        "31-one-run-go-no-go-checkpoint-the-authorized-run", "31-CHECKPOINT-GO-NO-GO-GATE.md"
+    ),
+    _phase_record("31-one-run-go-no-go-checkpoint-the-authorized-run", "31-RED-OBSERVATIONS.md"),
+    REPO_ROOT / ".planning" / "v4.1-MILESTONE-START-RULINGS.md",
+    REPO_ROOT / ".planning" / "v4.0-MILESTONE-START-RULINGS.md",
+)
+
+# Their string leaves, not their text, are the quotable material.
+PINNED_QUOTE_JSON_SOURCES: Final[tuple[Path, ...]] = (
+    DEMO1B_DOCS / "DEMO_1_ACCEPTANCE_DISCLOSURES.json",
+    ACCEPTANCE_PACKET_PATH,
+    REPLAY_RECORD_PATH,
+)
+
+QUOTED_TOKEN_PATTERN: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9_./:@#=<>\[\]-]+")
+
+VERDICT_WORDS: Final[frozenset[str]] = frozenset(
+    {
+        "met",
+        "meets",
+        "accepted",
+        "acceptable",
+        "satisfied",
+        "satisfies",
+        "traceable",
+        "accounted",
+        "compliant",
+        "passes",
+        "passed",
+    }
+)
+
+RECORDED_SELECTION_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r'Selected, verbatim:(?:\*\*)?\s*(?:\*\*)?(?:"([^"]*)"|`([^`]*)`)'
+)
+
+AGENT_CONCLUSION_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"\brecommend"
+    r"|\bwe (conclude|find|judge|believe)\b"
+    r"|\b(is|are) (therefore |thus |fully |clearly )?"
+    r"(met|satisfied|accepted|acceptable|accounted for|traceable)\b"
+    r"|\bshould (be accepted|accept|select|rule|choose)\b"
+    r"|\b(the|this) package (meets|does not meet)\b"
+    r"|\b(as expected|as predicted)\b",
+    re.IGNORECASE,
+)
+
+# The sentence form "<limb, control, package> is/are <verdict>". QUOTEDSPAN is the placeholder an
+# exempt quoted or backticked span is replaced by, so a verdict cannot hide in a quoted fragment.
+AGENT_VERDICT_FORM_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"\b(limb|limbs|control|controls|package|criterion|item|accounted|traceable|acceptance)\b"
+    r"(\s+\S+){0,2}?\s+(is|are)\s+(not\s+)?"
+    r"(QUOTEDSPAN|met|meets|accepted|acceptable|satisfied|satisfies|traceable|accounted"
+    r"|compliant|passes|passed)\b",
+    re.IGNORECASE,
+)
+
+# The one sentence outside the Questions section that names the gate's option labels.
+PINNED_OPTION_LABEL_SENTENCE: Final[str] = (
+    'The phase can close on a recorded "Meets" or "Does not meet" for ACCEPTANCE and stays '
+    'open on "Not ruling now" or an unresolved Other (D32-16).'
+)
+
+_QUOTE_SPAN_RE: Final[re.Pattern[str]] = re.compile(r'`[^`\n]*`|"[^"\n]*"')
+_TOKEN_STRIP: Final[str] = ".,;:!?()[]{}\"'`"
+
+
+def _collapse(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _json_string_leaves(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [leaf for item in value.values() for leaf in _json_string_leaves(item)]
+    if isinstance(value, list):
+        return [leaf for item in value for leaf in _json_string_leaves(item)]
+    return []
+
+
+def quote_corpus() -> list[str]:
+    """Every pinned text a quoted span may be a verbatim substring of, whitespace collapsed:
+    the pinned ruling records, the string leaves of the three pinned JSON documents and the
+    gate's own constants. Reads tracked files only; writes nothing."""
+    texts = [source.read_text(encoding="utf-8") for source in PINNED_QUOTE_SOURCES]
+    for json_source in PINNED_QUOTE_JSON_SOURCES:
+        texts.extend(_json_string_leaves(json.loads(json_source.read_text(encoding="utf-8"))))
+    texts.extend(QUESTIONS.values())
+    texts.extend(ITEM_TITLES.values())
+    for item_id in ITEM_IDS:
+        for label in OFFERED_OPTIONS[item_id]:
+            texts.append(label)
+            texts.append(OPTION_DESCRIPTIONS[item_id][label])
+    texts.extend(PACKET_REQUIRED_STATEMENTS)
+    return [_collapse(text) for text in texts]
+
+
+def _recorded_selections(corpus: list[str]) -> frozenset[str]:
+    """Pure: the text on every `Selected, verbatim:` line of the corpus, whitespace collapsed."""
+    found: set[str] = set()
+    for text in corpus:
+        for match in RECORDED_SELECTION_PATTERN.finditer(text):
+            found.add(_collapse(match.group(1) if match.group(1) is not None else match.group(2)))
+    return frozenset(found)
+
+
+def _span_is_exempt(content: str, corpus: list[str], selections: frozenset[str]) -> bool:
+    """Pure: the three exemptions, and nothing else. (iii) exactly a recorded developer
+    selection; (i) a verbatim substring of a corpus text, of six or more words; (ii) a single
+    whitespace-free id, path, digest or status token that is not a verdict word."""
+    content = _collapse(content)
+    if not content:
+        return False
+    if content in selections:
+        return True
+    if len(content.split()) >= 6 and any(content in text for text in corpus):
+        return True
+    if QUOTED_TOKEN_PATTERN.fullmatch(content):
+        return content.strip(_TOKEN_STRIP).lower() not in VERDICT_WORDS
+    return False
+
+
+def _scanned_line(line: str, corpus: list[str], selections: frozenset[str]) -> str:
+    """Pure: `line` with each exempt span replaced, quotes included, by `QUOTEDSPAN`, and each
+    other span reduced to its text. Never deletes a span."""
+
+    def replace(match: re.Match[str]) -> str:
+        inner = match.group(0)[1:-1]
+        return "QUOTEDSPAN" if _span_is_exempt(inner, corpus, selections) else inner
+
+    return _QUOTE_SPAN_RE.sub(replace, line)
+
+
+def _lines_outside_questions(packet_text: str) -> list[tuple[int, str]]:
+    kept: list[tuple[int, str]] = []
+    inside = False
+    for number, line in enumerate(_normalise(packet_text).split("\n"), start=1):
+        if line.startswith("## "):
+            inside = line.rstrip() == _QUESTIONS_HEADING
+        if not inside:
+            kept.append((number, line))
+    return kept
+
+
+def agent_conclusion_problems(packet_text: str, corpus: list[str]) -> list[str]:
+    """Pure: every line outside the Questions section on which either pinned pattern fires,
+    after exempt quoted spans are replaced by `QUOTEDSPAN`."""
+    selections = _recorded_selections(corpus)
+    problems: list[str] = []
+    for number, line in _lines_outside_questions(packet_text):
+        scanned = _scanned_line(line, corpus, selections)
+        if AGENT_CONCLUSION_PATTERN.search(scanned) or AGENT_VERDICT_FORM_PATTERN.search(scanned):
+            problems.append(f"line {number}: {line[:100]}")
+    return problems
+
+
+def recommended_outside_exempt_spans(packet_text: str, corpus: list[str]) -> list[str]:
+    """Pure: every line outside the Questions section that still carries `(Recommended)` once
+    its exempt spans are replaced: a mark outside a quote, or inside a quote that is not
+    verbatim from a pinned source."""
+    selections = _recorded_selections(corpus)
+    return [
+        f"line {number}: {line[:100]}"
+        for number, line in _lines_outside_questions(packet_text)
+        if "(Recommended)" in _scanned_line(line, corpus, selections)
+    ]
+
+
+def _gate_packet_fidelity_problems(packet_text: str) -> list[str]:
+    """Pure: every whole-line fidelity problem `packet_text` carries against the pinned gate
+    constants, inside the compact `### <ID>` Questions-section bodies only."""
+    problems: list[str] = []
+    sections = _question_item_sections(packet_text)
+    for item_id in ITEM_IDS:
+        if item_id not in sections:
+            problems.append(f"{item_id}: missing from the Questions section")
+            continue
+        lines = _normalise(sections[item_id]).split("\n")
+        if [x for x in lines if x.startswith("**Header:**")] != [
+            f"**Header:** {ITEM_HEADERS[item_id]}"
+        ]:
+            problems.append(f"{item_id}: **Header:** line is not exactly the pinned line")
+        if [x for x in lines if x.startswith("**Question:**")] != [
+            f"**Question:** {QUESTIONS[item_id]}"
+        ]:
+            problems.append(f"{item_id}: **Question:** line is not exactly the pinned line")
+        expected_lines = [
+            f"- {label} -- {OPTION_DESCRIPTIONS[item_id][label]}"
+            for label in OFFERED_OPTIONS[item_id]
+        ]
+        if _option_lines(sections[item_id]) != expected_lines:
+            problems.append(f"{item_id}: option lines missing, altered or out of order")
+    return problems
+
+
+_PACKET_HEADER_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\s*(?:>\s*)?\*\*Header:\*\*\s*(.*)$")
+
+
+def _packet_header_problems(packet_text: str) -> list[str]:
+    """Pure: every `**Header:**` line anywhere in the packet -- indented or block-quoted
+    included -- is at most twelve characters and a pinned header; there are exactly
+    `len(ITEM_IDS)`."""
+    lines = _normalise(packet_text).split("\n")
+    matches = [match for line in lines if (match := _PACKET_HEADER_LINE_RE.match(line))]
+    if not matches:
+        return ["no **Header:** line found anywhere in the packet"]
+    problems: list[str] = []
+    if len(matches) != len(ITEM_IDS):
+        problems.append(f"expected exactly {len(ITEM_IDS)} **Header:** lines, found {len(matches)}")
+    for match in matches:
+        value = match.group(1).strip()
+        if len(value) > 12:
+            problems.append(f"presented header {value!r} is longer than twelve characters")
+        if value not in ITEM_HEADERS.values():
+            problems.append(f"presented header {value!r} is not a pinned header")
+    return problems
+
+
+def _synthetic_gate_packet() -> str:
+    """An in-memory-only, minimal packet carrying exactly what the fidelity and header checks
+    read. Never written anywhere."""
+    lines = ["Prepared by an agent. It rules on nothing.", "", _QUESTIONS_HEADING]
+    for item_id in ITEM_IDS:
+        lines.extend(
+            ["", f"### {item_id}", "", f"**Header:** {ITEM_HEADERS[item_id]}", ""]
+            + [f"**Question:** {QUESTIONS[item_id]}", ""]
+            + [
+                f"- {label} -- {OPTION_DESCRIPTIONS[item_id][label]}"
+                for label in OFFERED_OPTIONS[item_id]
+            ]
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _option_line(item_id: str, index: int) -> str:
+    label = OFFERED_OPTIONS[item_id][index]
+    return f"- {label} -- {OPTION_DESCRIPTIONS[item_id][label]}"
+
+
+def _fidelity_mutants(packet_text: str) -> list[tuple[str, str, str]]:
+    """In-memory mutants of `packet_text`, each as (item, kind, text): a dropped item, a
+    dropped option row, an altered label, an altered description, an altered question, a
+    reordered option pair and a header over twelve characters."""
+    mutants: list[tuple[str, str, str]] = []
+    for item_id in ITEM_IDS:
+        lines = packet_text.split("\n")
+        start = lines.index(f"### {item_id}")
+        end = next(
+            (index for index in range(start + 1, len(lines)) if lines[index].startswith("#")),
+            len(lines),
+        )
+        mutants.append((item_id, "dropped item", "\n".join(lines[:start] + lines[end:])))
+        first, second = _option_line(item_id, 0), _option_line(item_id, 1)
+        header_line = f"**Header:** {ITEM_HEADERS[item_id]}"
+        question_line = f"**Question:** {QUESTIONS[item_id]}"
+        label = OFFERED_OPTIONS[item_id][0]
+        for kind, old, new in (
+            ("dropped option row", first + "\n", ""),
+            ("altered label", first, first.replace(f"- {label} --", f"- {label}! --", 1)),
+            ("altered description", first, first + " Altered."),
+            ("altered question", question_line, question_line + " Proceed."),
+            ("reordered option pair", first + "\n" + second, second + "\n" + first),
+            ("long header", header_line, header_line + " and the rest"),
+        ):
+            assert packet_text.count(old) == 1, (item_id, kind)
+            mutants.append((item_id, kind, packet_text.replace(old, new, 1)))
+    return mutants
+
+
+# ---------------------------------------------------------------------------------------------
+# Question fidelity and the no-conclusion rule: the tests (32-10 Task 3)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_checkpoint_packet_presents_every_item_verbatim() -> None:
+    packet_text = _read_packet()
+    sections = _question_item_sections(packet_text)
+    assert set(sections) == set(ITEM_IDS), set(ITEM_IDS) ^ set(sections)
+    assert _gate_packet_fidelity_problems(packet_text) == []
+    assert _packet_header_problems(packet_text) == []
+    for item_id, body in sections.items():
+        assert not re.search(r"(?i)recommend", body), item_id
+        assert "%" not in body, item_id
+
+
+def test_checkpoint_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
+    """In memory. Each mutant of the synthetic packet and of the committed packet is reported
+    for the item it damages; a stray, indented or block-quoted header line, or none at all, is
+    reported by the header check. Nothing is written."""
+    for base in (_synthetic_gate_packet(), _read_packet()):
+        assert _gate_packet_fidelity_problems(base) == []
+        assert _packet_header_problems(base) == []
+        for item_id, kind, mutant in _fidelity_mutants(base):
+            assert mutant != base, (item_id, kind)
+            problems = _gate_packet_fidelity_problems(mutant)
+            assert any(problem.startswith(item_id) for problem in problems), (
+                item_id,
+                kind,
+                problems,
+            )
+            if kind == "long header":
+                assert _packet_header_problems(mutant) != [], item_id
+        assert _packet_header_problems(f"{base}\n  **Header:** Other\n") != []
+        assert _packet_header_problems(f"{base}\n> **Header:** Other\n") != []
+        no_header = base
+        for item_id in ITEM_IDS:
+            no_header = no_header.replace(f"**Header:** {ITEM_HEADERS[item_id]}", "", 1)
+        assert _packet_header_problems(no_header) == [
+            "no **Header:** line found anywhere in the packet"
+        ]
+
+
+def test_the_review_packet_carries_no_agent_conclusion_on_any_item() -> None:
+    corpus = quote_corpus()
+    packet_text = _read_packet()
+    assert agent_conclusion_problems(packet_text, corpus) == []
+    assert recommended_outside_exempt_spans(packet_text, corpus) == []
+    for source in (*PINNED_QUOTE_SOURCES, *PINNED_QUOTE_JSON_SOURCES):
+        assert source.exists(), source
+    after_ruling = packet_text.split("## After the ruling", 1)[1]
+    assert PINNED_OPTION_LABEL_SENTENCE in after_ruling
+    assert agent_conclusion_problems(PINNED_OPTION_LABEL_SENTENCE, corpus) == []
+
+
+def test_the_agent_conclusion_check_fires_on_planted_text() -> None:
+    corpus = quote_corpus()
+    reported = (
+        "Every control is accounted for.",
+        "The package meets the criterion.",
+        "We conclude the limb is satisfied.",
+        "You should select Meets.",
+        "Leave UNSUPPORTED, disclosed (Recommended)",
+        "we recommend",
+        "The rows are equal, as predicted.",
+        '"Every control is accounted for."',
+        "`The limb is met.`",
+        '"Accept it (Recommended)"',
+        'The limb is "met".',
+        'Every control "is accounted for".',
+        "The criterion is `satisfied`.",
+        "The limb is `NOT_CARRIED_BY_THE_PACKAGE`.",
+        'He selected "Stays one copy, disclosed (Recommended) now".',
+        'He selected "one copy, disclosed (Recommended)".',
+    )
+    for text in reported:
+        assert agent_conclusion_problems(text, corpus) != [], text
+
+    digest = hashlib.sha256(b"a synthetic digest").hexdigest()
+    charter = (
+        "> Its acceptance criterion is that an independently selected external codebase can be "
+        "assessed end-to-end with every control in the declared assessment scope accounted for "
+        "and every machine conclusion traceable to authoritative EMS semantics and retained "
+        "evidence."
+    )
+    questions_line = (
+        f"{_QUESTIONS_HEADING}\n\n### ACCEPTANCE\n\n{_option_line('ACCEPTANCE', 0)}\n"
+    )
+    not_reported = (
+        'He selected "Stays one copy, disclosed (Recommended)".',
+        "He selected `Stays one copy, disclosed (Recommended)`.",
+        'He selected "Not carried by the package (Recommended)".',
+        "- run status: `NO_CONTROL_RESOLVED`",
+        f"- package sha256: `{digest}`",
+        charter,
+        questions_line,
+        PINNED_OPTION_LABEL_SENTENCE,
+    )
+    for text in not_reported:
+        assert agent_conclusion_problems(text, corpus) == [], text
+    assert recommended_outside_exempt_spans('He selected "Accept it (Recommended)".', corpus)
+    assert recommended_outside_exempt_spans("Leave it (Recommended)", corpus)
+    assert recommended_outside_exempt_spans(
+        'He selected "Stays one copy, disclosed (Recommended)".', corpus
+    ) == []

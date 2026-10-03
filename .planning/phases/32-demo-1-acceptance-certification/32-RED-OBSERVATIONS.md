@@ -156,3 +156,11 @@ fails.
 **P32-S1** (governance, consumption record, line length):
 `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`
 -> `42 passed in 24.59s`.
+
+**P32-S2 plan sampling** (once, after the plan's last commit that adds a file; sequential):
+1. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_boundaries.py tests/test_aa4_run_record_sink.py tests/test_aa4_suite_credential_sweep.py tests/test_demo1a_certification.py`
+   -> `92 passed in 56.20s`.
+2. `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_*.py`
+   -> `1119 passed in 3382.25s (0:56:22)`. A first attempt of this run was stopped by the
+   background time limit I had set (50 minutes) at about 90 percent, before any summary line; it
+   was rerun from the start with a longer limit and the line above is the rerun's own.

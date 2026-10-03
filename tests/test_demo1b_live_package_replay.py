@@ -1243,3 +1243,210 @@ def test_the_committed_replay_record_equals_a_fresh_replay_report(
     fresh = sealed.sha256_hex(sealed.canonical_json(sealed_replay_report).encode("utf-8"))
     recorded = sealed.sha256_hex(sealed.canonical_json(record["output"]).encode("utf-8"))
     assert fresh == recorded
+
+
+# ---------------------------------------------------------------------------------------------
+# 7. What the record may and may not say (D32-02, D32-19)
+# ---------------------------------------------------------------------------------------------
+
+PINNED_IDENTITY_RULE: Final[dict] = {
+    "decision": "D32-19",
+    "selected_option_verbatim": "Strict, with disclosed injection",
+    "ruling_commit": "87956e8308dbfdc8e6213c61c2b7d95641e7fd5b",
+    "ruling_record": ".planning/phases/32-demo-1-acceptance-certification/32-DISCUSSION-LOG.md",
+    "pointers_stripped": [],
+    "allowlist_used": False,
+}
+PINNED_WHAT_THIS_PROVES: Final[str] = (
+    "Given the two injected clock readings and the injected HEAD identity, the run reproduces "
+    "the sealed package.json and all 24 retained files byte for byte from the retained "
+    "responses alone, with no network access."
+)
+PINNED_WHAT_THIS_DOES_NOT_PROVE: Final[str] = (
+    "It does not independently reproduce the two instants or the HEAD identity; they are read "
+    "from the sealed package and supplied. It is not acceptance and it says nothing about the "
+    "target repository."
+)
+_PINNED_RECORD_CONSTANTS: Final[frozenset[str]] = frozenset(
+    {
+        "DEMO1B_CERTIFYING_REPLAY",
+        "DEMO1B_CERTIFYING_REPLAY_REPORT",
+        "1.0.0",
+        "D32-19",
+        "Strict, with disclosed injection",
+        PINNED_WHAT_THIS_PROVES,
+        PINNED_WHAT_THIS_DOES_NOT_PROVE,
+        CERTIFYING_COMMAND,
+    }
+)
+_SUMMARY_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"[0-9]+ passed in [0-9.]+s(?: \([0-9:]+\))?"
+)
+_RELATIVE_PATH_RE: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+")
+_GOVERNED_PREFIXES: Final[tuple[str, ...]] = ("src/", "schemas/", "tests/fixtures/demo1b/")
+
+
+def governed_paths_changed(diff: dict) -> list[str]:
+    """The paths of `diff` under `src/`, `schemas/` or `tests/fixtures/demo1b/`, sorted."""
+    return sorted(path for path in diff if path.startswith(_GOVERNED_PREFIXES))
+
+
+def _record_string_is_admissible(value: str) -> bool:
+    return (
+        value in _PINNED_RECORD_CONSTANTS
+        or _SUMMARY_LINE_RE.fullmatch(value) is not None
+        or _DIGEST_RE.fullmatch(value) is not None
+        or _HEX40_RE.fullmatch(value) is not None
+        or _ARTIFACT_ID_RE.fullmatch(value) is not None
+        or _INSTANT_RE.fullmatch(value) is not None
+        or (
+            _RELATIVE_PATH_RE.fullmatch(value) is not None
+            and sealed.REPO_ROOT.joinpath(*value.split("/")).is_file()
+        )
+    )
+
+
+def record_string_problems(record: object) -> list[str]:
+    """Every string leaf of `record` that is not a pinned constant, a summary line, a digest, a
+    commit, a `RESP-nnnn` id, an instant or an existing repository-relative path. The problems
+    name key paths only, never a value."""
+    problems: list[str] = []
+
+    def walk(value: object, pointer: str) -> None:
+        if isinstance(value, dict):
+            for key in sorted(value):
+                walk(value[key], f"{pointer}/{key}")
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{pointer}/{index}")
+        elif isinstance(value, str) and not _record_string_is_admissible(value):
+            problems.append(f"{pointer}: string is not admissible in a digest-only record")
+
+    walk(record, "")
+    return problems
+
+
+def test_the_replay_record_names_both_injected_inputs_and_the_ruled_identity_rule() -> None:
+    record = _load_record()
+    assert record["identity_rule"] == PINNED_IDENTITY_RULE
+    assert record["what_this_proves"] == PINNED_WHAT_THIS_PROVES
+    assert record["what_this_does_not_prove"] == PINNED_WHAT_THIS_DOES_NOT_PROVE
+    injected = record["output"].get("injected_inputs")
+    assert isinstance(injected, dict)
+    assert _INSTANT_RE.fullmatch(injected["started_at_utc"]) is not None
+    assert _INSTANT_RE.fullmatch(injected["finished_at_utc"]) is not None
+    assert _HEX40_RE.fullmatch(injected["hayes_commit"]) is not None
+    assert injected["head_injected"] is True
+
+    log_path = sealed.REPO_ROOT.joinpath(*PINNED_IDENTITY_RULE["ruling_record"].split("/"))
+    log_text = log_path.read_bytes().decode("utf-8")
+    assert PINNED_IDENTITY_RULE["selected_option_verbatim"] in log_text
+    ruling = demo1a_git_reader.read_commit(
+        PINNED_IDENTITY_RULE["ruling_commit"], repository_root=sealed.REPO_ROOT
+    )
+    assert ruling["tree"]
+
+
+_OUTSIDE = ("output", "output_root_was_outside_the_repository")
+
+# Each case: label, record path, violating value, and the schema keyword that forbids it.
+_STRICT_IDENTITY_CASES: Final[tuple[tuple[str, tuple[object, ...], object, str], ...]] = (
+    ("package bytes unequal", ("output", "package_bytes_equal"), False, "const"),
+    ("retained file set unequal", ("output", "retained_file_set_equal"), False, "const"),
+    ("sealed tree changed", ("output", "sealed_tree_unchanged"), False, "const"),
+    ("output root inside the repository", _OUTSIDE, False, "const"),
+    ("output root left behind", ("output", "output_root_removed"), False, "const"),
+    ("netblock not installed (report)", ("output", "netblock_installed"), False, "const"),
+    ("netblock not installed (record)", ("netblock",), False, "const"),
+    ("head not injected", ("output", "injected_inputs", "head_injected"), False, "const"),
+    ("json bytes unequal", ("output", "artifacts", 0, "json_bytes_equal"), False, "const"),
+    ("body bytes unequal", ("output", "artifacts", 0, "body_bytes_equal"), False, "const"),
+    ("unconsumed artifact", ("output", "unconsumed_artifact_ids"), ["RESP-0001"], "maxItems"),
+    (
+        "differing pointer",
+        ("output", "package_differing_pointers"),
+        ["/run_manifest/hayes_commit"],
+        "maxItems",
+    ),
+    ("replay exit code", ("output", "replay_exit_code"), 14, "const"),
+    ("pytest exit code", ("pytest_exit_code",), 1, "const"),
+)
+
+
+def _set_at(document: dict, path: tuple[object, ...], value: object) -> dict:
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path[:-1]:
+        target = target[segment]
+    target[path[-1]] = value
+    return mutated
+
+
+def _schema_node_for(schema: dict, path: tuple[object, ...]) -> dict:
+    node = schema
+    for segment in path:
+        node = node["items"] if isinstance(segment, int) else node["properties"][segment]
+    return node
+
+
+def test_the_replay_record_states_strict_identity_only_when_every_comparison_is_equal() -> None:
+    record = _load_record()
+    schema = _load_record_schema()
+    assert _record_errors(record, schema) == []
+    for label, path, value, keyword in _STRICT_IDENTITY_CASES:
+        refused = _record_errors(_set_at(record, path, value), schema)
+        assert refused != [], label
+        loosened = copy.deepcopy(schema)
+        del _schema_node_for(loosened, path)[keyword]
+        assert _record_errors(_set_at(record, path, value), loosened) == [], label
+
+    eleven = _set_at(record, ("output", "artifacts"), record["output"]["artifacts"][:11])
+    assert _record_errors(eleven, schema) != []
+    loosened = copy.deepcopy(schema)
+    del _schema_node_for(loosened, ("output", "artifacts"))["minItems"]
+    assert _record_errors(eleven, loosened) == []
+
+
+def test_no_source_or_schema_changed_between_the_sealed_commit_and_the_measured_commit() -> None:
+    record = _load_record()
+    sealed_commit = record["output"]["injected_inputs"]["hayes_commit"]
+    measured = record["measured_at_head"]
+    root = sealed.REPO_ROOT
+    assert demo1a_git_reader.is_ancestor(sealed_commit, measured, repository_root=root)
+    diff = demo1a_git_reader.diff_tree_blobs(sealed_commit, measured, repository_root=root)
+    assert governed_paths_changed(diff) == []
+
+    control = {
+        "src/hayes_verify/x.py": {},
+        "schemas/y.json": {},
+        "tests/fixtures/demo1b/z.json": {},
+        "docs/other.md": {},
+    }
+    assert governed_paths_changed(control) == [
+        "schemas/y.json",
+        "src/hayes_verify/x.py",
+        "tests/fixtures/demo1b/z.json",
+    ]
+
+
+def test_the_replay_record_is_digest_only() -> None:
+    record = _load_record()
+    assert record_string_problems(record) == []
+
+    planted = {
+        "free-text summary line": _set_at(record, ("pytest_summary_line",), "all went well"),
+        "free-text artifact id": _set_at(
+            record, ("output", "artifacts", 0, "artifact_id"), "a free text sentence"
+        ),
+        "url in a digest": _set_at(
+            record, ("output", "sealed_package_sha256"), "https://example.invalid/some/path"
+        ),
+        "path that is not a repository file": _set_at(
+            record, ("identity_rule", "ruling_record"), "docs/nonexistent-file.md"
+        ),
+    }
+    for label, document in planted.items():
+        problems = record_string_problems(document)
+        assert problems != [], label
+        assert all("free text" not in problem for problem in problems), label
+        assert all("example.invalid" not in problem for problem in problems), label

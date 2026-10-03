@@ -243,3 +243,35 @@ fails.
 governance, consumption record, line length) `63 passed in 101.12s (0:01:41)`. Record
 sha256 `71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082`. Digest check prints
 `True True 12 12 6 24 []`; `$id` grep for `result|evidence` prints `0`; CR counts `0 0`.
+
+## 32-02 Task 3 -- what the record says
+
+Replay file under mutation (pre-mutation backup): sha256
+`854b351f5d294c995ae5dcc74841352d9c1c39ae3f821fbd611f312aab413482`. The record and schema still hash
+to `71d73e2c4fe1795a0dc09c0db0d5fde32c1f5364f3082df692c96edc6ac78082` and
+`fff7f76327cef40e591686035de36bfc0e2301bef8363b6186a35fbdb35ae20c` (unchanged by this task).
+
+**RED (i)** -- `injected_inputs` removed from the record's `output`, `output_sha256` recomputed:
+`test_the_replay_record_names_both_injected_inputs_and_the_ruled_identity_rule` fails.
+- `E       assert False` / `E        +  where False = isinstance(None, dict)`
+- Summary: `1 failed in 0.40s`. Record restore sha256 equal to the backup.
+
+**RED (ii)** -- `const: true` deleted from `package_bytes_equal` in the schema file:
+`test_the_replay_record_states_strict_identity_only_when_every_comparison_is_equal` fails.
+- `E           AssertionError: package bytes unequal` / `E           assert [] != []`
+- Summary: `1 failed in 0.30s`. Schema restore sha256 equal to the backup.
+
+**RED (iii)** -- `governed_paths_changed` made to ignore `src/`:
+`test_no_source_or_schema_changed_between_the_sealed_commit_and_the_measured_commit` fails on its
+control.
+- `E       AssertionError: assert ['schemas/y.j...emo1b/z.json'] == ['schemas/y.j...emo1b/z.json']` /
+  `E         Right contains one more item: 'tests/fixtures/demo1b/z.json'`
+- Summary: `1 failed in 0.68s`. Restore sha256 equal to the backup.
+
+**RED (iv)** -- `record_string_problems`' free-text rule disarmed (admissibility returns True):
+`test_the_replay_record_is_digest_only` fails on its planted leaf.
+- `E           AssertionError: free-text summary line` / `E           assert [] != []`
+- Summary: `1 failed in 0.62s`. Restore sha256 equal to the backup.
+
+**GREEN:** `tests/test_demo1b_live_package_replay.py` `25 passed in 80.37s (0:01:20)`, 0 skipped.
+Replay file sha256 `854b351f5d294c995ae5dcc74841352d9c1c39ae3f821fbd611f312aab413482`.

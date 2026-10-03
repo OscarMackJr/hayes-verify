@@ -689,3 +689,11 @@ test weakness, not an accepted result: the test was tightened to require an `une
 each planted term (helper `_unexpected`), and the RED was rerun.
 - Rerun: `E       AssertionError: grade` / `assert [] != []`
 - Summary: `1 failed in 0.30s`. Builder restore sha256 equal.
+
+**GREEN:** `tests/test_demo1b_acceptance_packet.py` alone: `39 passed in 2.00s`. P32-S1:
+`42 passed in 24.82s`. `grep -c "%"` prints `0` for both packet files.
+
+**P32-S2 plan sampling (32-05), after the Task 3 commit `9549e8f431`:**
+- Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification):
+  `92 passed in 67.34s (0:01:07)`.
+- Invocation 2 (all `tests/test_demo0_*.py`): `1119 passed in 4090.41s (1:08:10)`.

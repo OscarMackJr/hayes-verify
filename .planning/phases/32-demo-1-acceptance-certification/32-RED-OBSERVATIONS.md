@@ -845,3 +845,37 @@ consumption record, line-length gate): `64 passed in 25.09s`.
 **P32-S2 plan sampling (32-10), after the Task 3 commit `af03f36585`:**
 - Invocation 1 (profile boundaries, run-record sink, credential sweep, DEMO-1A certification): `92 passed in 62.31s (0:01:02)`.
 - Invocation 2 (all `tests/test_demo0_*.py`): `1119 passed in 3392.38s (0:56:32)`.
+
+## 32-07 Task 1 -- acceptance record schema
+
+**P32-H0.** `git status --porcelain | wc -l` before this task: `N0 = 265`.
+
+**RED (i)** -- by edit-and-restore of the schema, `additionalProperties` deleted from the item
+definition: `test_the_acceptance_record_schema_is_closed_at_every_level` fails.
+- `E       assert ["object node...th': 1}}}}]}"] == []` with `Left contains one more item: "object node without additionalProperties:false: {'type': 'object', 'required': ['item_id', 'asked', ...`
+- Summary: `1 failed, 25 passed in 0.67s`. Schema restore sha256 equal (`0f9534d3494ef838`).
+
+**RED (ii)** -- by edit-and-restore of the schema, the top-level `oneOf` key renamed so that it is
+no longer a keyword: `test_an_accepted_record_without_the_verbatim_ruling_is_refused` fails (and
+the two tests that exercise the same pairing, as expected).
+- `E           AssertionError: unruled ACCEPTANCE item (Not ruling now) with ACCEPTED claimed` / `E           assert [] != []`
+- Summary: `3 failed, 23 passed in 1.14s`. Schema restore sha256 equal (`0f9534d3494ef838`).
+
+**RED (iii)** -- by edit-and-restore of the schema, a second, redundant copy of the provenance
+`pattern` added as a ninth `allOf` entry of the item definition:
+`test_every_acceptance_constraint_is_load_bearing` fails.
+- `E           AssertionError: a non-null option requires the provenance pattern`
+- Summary: `1 failed, 25 passed in 0.73s`. Schema restore sha256 equal (`0f9534d3494ef838`).
+
+**RED (iv)** -- `committed_acceptance_record_problems` made to look only at the one pinned file
+name: `test_every_committed_acceptance_record_validates_against_the_closed_schema` fails on its
+other-file-name control.
+- `E       assert [] != []` / `where [] = committed_acceptance_record_problems(WindowsPath('.../other'))`
+- Summary: `1 failed, 25 passed in 0.67s`. Test-file restore sha256 equal (`f209155ce4694294`).
+
+**GREEN:** `tests/test_demo1b_acceptance_gate_record.py` alone: `26 passed`.
+`test -e docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json; echo EXIT=$?` printed `EXIT=1`.
+
+**P32-S1 (Task 1 verify run: gate file, governance, consumption record, line-length gate):**
+`68 passed in 30.68s`. After the Task 1 commit: N0 `265`, evidence `0`, `EXIT=0` (see the Task 2
+section for the post-commit baseline lines).

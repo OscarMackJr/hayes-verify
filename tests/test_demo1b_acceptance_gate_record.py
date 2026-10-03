@@ -36,6 +36,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -43,6 +44,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Final
 
+import jsonschema
 from test_demo1a_certification_gate_record import (
     _item_sections,
     _option_lines,
@@ -1499,3 +1501,513 @@ def test_the_agent_conclusion_check_fires_on_planted_text() -> None:
     assert recommended_outside_exempt_spans(
         'He selected "Stays one copy, disclosed (Recommended)".', corpus
     ) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# The acceptance record (32-07, D32-13, D32-15). The record is written only by 32-09, after the
+# developer's ruling is committed alone. Every record below is built in memory; none is written
+# to docs/.
+# ---------------------------------------------------------------------------------------------
+
+ACCEPTANCE_RECORD_PATH: Final[Path] = DEMO1B_DOCS / "DEMO_1_ACCEPTANCE_RECORD.json"
+ACCEPTANCE_RECORD_SCHEMA_PATH: Final[Path] = DEMO1B_DOCS / "DEMO_1_ACCEPTANCE_RECORD.schema.json"
+ACCEPTANCE_RECORD_KIND: Final[str] = "DEMO1_ACCEPTANCE_RECORD"
+PROVENANCE_PATTERN: Final[str] = (
+    r"^Asked by the orchestrator's own AskUserQuestion in the main session on "
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}; not relayed through any subagent\.$"
+)
+ACCEPTANCE_RECORD_STATEMENT: Final[str] = (
+    "Acceptance is the developer's ruling on the run package. It is not a conclusion about the "
+    "target repository."
+)
+SEALED_PACKAGE_DIGEST: Final[str] = (
+    "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e"
+)
+CONSUMPTION_RECORD_COMMIT: Final[str] = "a0117dfbeb998b9ab98c88c49b53ba5a0414d120"
+
+# The state each recorded selection (or none) maps to, and the acceptance state it maps to. Used
+# only to build a valid in-memory record; the derivations under test are defined below.
+_FIXTURE_ITEM_STATE: Final[dict[str | None, str]] = {
+    "Meets": "MEETS",
+    "Does not meet": "DOES_NOT_MEET",
+    "Not ruling now": "NOT_RULED",
+    "Other": "OTHER",
+    None: "NOT_RULED",
+}
+_FIXTURE_ACCEPTANCE_STATE: Final[dict[str | None, str]] = {
+    "Meets": "ACCEPTED",
+    "Does not meet": "NOT_ACCEPTED",
+    "Not ruling now": "NOT_RULED",
+    "Other": "OTHER_UNRESOLVED",
+    None: "NOT_RULED",
+}
+_FIXTURE_PROVENANCE: Final[str] = (
+    "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-01-01; "
+    "not relayed through any subagent."
+)
+
+
+def _read_acceptance_schema() -> dict:
+    return json.loads(ACCEPTANCE_RECORD_SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def acceptance_record_problems(record: dict, schema: dict | None = None) -> list[str]:
+    """Pure: every error `record` draws from the closed acceptance-record schema (`schema`, or the
+    committed one). Empty for a record the schema admits."""
+    validator = jsonschema.Draft202012Validator(schema or _read_acceptance_schema())
+    return sorted(
+        f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
+        for error in validator.iter_errors(record)
+    )
+
+
+def committed_acceptance_record_problems(directory: Path) -> list[str]:
+    """Every problem in any `*.json` under `directory`, whatever its file name, whose
+    `record_kind` is the acceptance-record kind. Empty when there is no such file."""
+    problems: list[str] = []
+    for path in sorted(directory.glob("*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(document, dict) or document.get("record_kind") != ACCEPTANCE_RECORD_KIND:
+            continue
+        found = acceptance_record_problems(document)
+        problems.extend(f"{path.name}: {problem}" for problem in found)
+    return problems
+
+
+def _dict_node_paths(document: object) -> list[tuple[object, ...]]:
+    """Every dict node reachable from `document`, as a key/index path from the root. Descends
+    through dict values and list items (copied by pattern from the package-schema tests)."""
+    paths: list[tuple[object, ...]] = []
+
+    def _walk(node: object, path: tuple[object, ...]) -> None:
+        if isinstance(node, dict):
+            paths.append(path)
+            for key, value in node.items():
+                _walk(value, path + (key,))
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                _walk(item, path + (index,))
+
+    _walk(document, ())
+    return paths
+
+
+def _inject_at(document: dict, path: tuple[object, ...], key: str, value: object) -> dict:
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path:
+        target = target[segment]
+    target[key] = value
+    return mutated
+
+
+def _schema_object_nodes(schema: object) -> list[dict]:
+    nodes: list[dict] = []
+
+    def _walk(node: object) -> None:
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                nodes.append(node)
+            for value in node.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    _walk(schema)
+    return nodes
+
+
+def _open_object_problems(schema: dict) -> list[str]:
+    """Every `"type": "object"` node lacking `additionalProperties: false`;
+    `["no object node"]` when there is none at all."""
+    nodes = _schema_object_nodes(schema)
+    if not nodes:
+        return ["no object node"]
+    return [
+        f"object node without additionalProperties:false: {node!r}"
+        for node in nodes
+        if node.get("additionalProperties") is not False
+    ]
+
+
+def _valid_item(item_id: str, option: str | None) -> dict:
+    """An in-memory item: ruled with `option` (verbatim), or unasked and wholly null."""
+    ruled = option is not None
+    return {
+        "item_id": item_id,
+        "asked": ruled,
+        "option_selected_verbatim": option,
+        "free_text_notes_verbatim": "a condition, typed" if option == "Other" else None,
+        "provenance": _FIXTURE_PROVENANCE if ruled else None,
+        "state": _FIXTURE_ITEM_STATE[option],
+    }
+
+
+def _valid_record(
+    acceptance_option: str | None = "Meets",
+    limb_options: tuple[str | None, str | None] = ("Meets", "Meets"),
+) -> dict:
+    """A hand-built, in-memory acceptance record the closed schema admits. Never written."""
+    return {
+        "record_kind": ACCEPTANCE_RECORD_KIND,
+        "schema_version": "1.0.0",
+        "statement": ACCEPTANCE_RECORD_STATEMENT,
+        "package": {"sha256": SEALED_PACKAGE_DIGEST},
+        "consumption_record": {"commit": CONSUMPTION_RECORD_COMMIT},
+        "packet": {
+            "path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+            "sha256": "1" * 64,
+            "view_path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.md",
+            "view_sha256": "2" * 64,
+        },
+        "replay_record": {
+            "path": "docs/demo1b/DEMO_1B_CERTIFYING_REPLAY.json",
+            "sha256": "3" * 64,
+        },
+        "checkpoint": {
+            "path": ".planning/phases/32-demo-1-acceptance-certification/"
+            "32-CHECKPOINT-ACCEPTANCE-GATE.md",
+            "ruling_commit": "4" * 40,
+            "sha256_at_ruling_commit": "5" * 64,
+        },
+        "items": [
+            _valid_item("ACCOUNTED", limb_options[0]),
+            _valid_item("TRACEABLE", limb_options[1]),
+            _valid_item("ACCEPTANCE", acceptance_option),
+        ],
+        "acceptance_state": _FIXTURE_ACCEPTANCE_STATE[acceptance_option],
+    }
+
+
+_OPTION_KEY: Final[str] = "option_selected_verbatim"
+
+
+def _acceptance_item(record: dict) -> dict:
+    return record["items"][2]
+
+
+def _record_with(mutate) -> dict:
+    """A fresh valid ACCEPTED record with `mutate(record)` applied to it."""
+    record = _valid_record("Meets")
+    mutate(record)
+    return record
+
+
+def _consistent_item(record: dict, index: int, option: str | None) -> None:
+    """Replace `record["items"][index]` with a fully consistent item for `option`."""
+    item_id = record["items"][index]["item_id"]
+    record["items"][index] = _valid_item(item_id, option)
+
+
+def _refusal_cases() -> list[tuple[str, dict]]:
+    """Every way an accepted record can lack the developer's verbatim ruling. Each is refused."""
+
+    def _del_key(record: dict, key: str) -> None:
+        del _acceptance_item(record)[key]
+
+    def _set(record: dict, key: str, value: object) -> None:
+        _acceptance_item(record)[key] = value
+
+    cases: list[tuple[str, dict]] = [
+        ("option removed", _record_with(lambda r: _del_key(r, _OPTION_KEY))),
+        ("option null", _record_with(lambda r: _set(r, _OPTION_KEY, None))),
+        ("option Does not meet", _record_with(lambda r: _set(r, _OPTION_KEY, "Does not meet"))),
+        ("option Not ruling now", _record_with(lambda r: _set(r, _OPTION_KEY, "Not ruling now"))),
+        ("option Other", _record_with(lambda r: _set(r, _OPTION_KEY, "Other"))),
+        ("option never offered", _record_with(lambda r: _set(r, _OPTION_KEY, "Accept"))),
+        ("provenance removed", _record_with(lambda r: _del_key(r, "provenance"))),
+        ("provenance null", _record_with(lambda r: _set(r, "provenance", None))),
+        (
+            "provenance reworded",
+            _record_with(
+                lambda r: _set(r, "provenance", _FIXTURE_PROVENANCE.replace("own ", "")),
+            ),
+        ),
+        ("not asked", _record_with(lambda r: _set(r, "asked", False))),
+        ("state NOT_RULED", _record_with(lambda r: _set(r, "state", "NOT_RULED"))),
+        ("state OTHER", _record_with(lambda r: _set(r, "state", "OTHER"))),
+        ("ruling commit removed", _record_with(lambda r: r["checkpoint"].pop("ruling_commit"))),
+        (
+            "ruling commit not 40-hex",
+            _record_with(lambda r: r["checkpoint"].__setitem__("ruling_commit", "abc123")),
+        ),
+        (
+            "ruling-time digest removed",
+            _record_with(lambda r: r["checkpoint"].pop("sha256_at_ruling_commit")),
+        ),
+        (
+            "package digest changed by one character",
+            _record_with(
+                lambda r: r["package"].__setitem__("sha256", SEALED_PACKAGE_DIGEST[:-1] + "f")
+            ),
+        ),
+        ("packet digest removed", _record_with(lambda r: r["packet"].pop("sha256"))),
+        ("replay digest removed", _record_with(lambda r: r["replay_record"].pop("sha256"))),
+        ("ACCEPTANCE item dropped", _record_with(lambda r: r["items"].pop())),
+        (
+            "items reordered",
+            _record_with(lambda r: r["items"].insert(0, r["items"].pop())),
+        ),
+        (
+            "unruled ACCEPTANCE item (Not ruling now) with ACCEPTED claimed",
+            _record_with(lambda r: _consistent_item(r, 2, "Not ruling now")),
+        ),
+        (
+            "unasked ACCEPTANCE item with ACCEPTED claimed",
+            _record_with(lambda r: _consistent_item(r, 2, None)),
+        ),
+    ]
+    return cases
+
+
+def test_the_acceptance_record_schema_is_closed_at_every_level() -> None:
+    schema = _read_acceptance_schema()
+    assert _open_object_problems(schema) == []
+    base = _valid_record("Meets")
+    assert acceptance_record_problems(base) == []
+    paths = _dict_node_paths(base)
+    assert len(paths) == _canonical_text(base).count("{")
+    for path in paths:
+        injected = _inject_at(base, path, "undeclared_key", "x")
+        assert acceptance_record_problems(injected) != [], path
+
+    # Control: opening the item definition admits an injection at an item path.
+    opened = copy.deepcopy(schema)
+    del opened["$defs"]["item"]["additionalProperties"]
+    item_path = ("items", 2)
+    assert item_path in paths
+    assert acceptance_record_problems(_inject_at(base, item_path, "undeclared_key", "x")) != []
+    assert (
+        acceptance_record_problems(_inject_at(base, item_path, "undeclared_key", "x"), opened) == []
+    )
+    assert _open_object_problems(opened) != []
+
+
+def test_an_accepted_record_without_the_verbatim_ruling_is_refused() -> None:
+    schema = _read_acceptance_schema()
+    pattern = schema["$defs"]["item"]["allOf"][5]["then"]["properties"]["provenance"]["pattern"]
+    assert pattern == PROVENANCE_PATTERN
+    assert acceptance_record_problems(_valid_record("Meets")) == []
+    for option in ("Does not meet", "Not ruling now", "Other", None):
+        assert acceptance_record_problems(_valid_record(option)) == [], option
+    cases = _refusal_cases()
+    assert len(cases) == 22
+    for name, record in cases:
+        assert record["acceptance_state"] == "ACCEPTED", name
+        assert acceptance_record_problems(record) != [], name
+    # The honest states are admitted only with their own item state, never as ACCEPTED.
+    for option, state in (
+        ("Does not meet", "NOT_ACCEPTED"),
+        ("Not ruling now", "NOT_RULED"),
+        ("Other", "OTHER_UNRESOLVED"),
+        (None, "NOT_RULED"),
+    ):
+        honest = _valid_record(option)
+        assert honest["acceptance_state"] == state
+        honest["acceptance_state"] = "ACCEPTED"
+        assert acceptance_record_problems(honest) != [], option
+
+
+def _item_then(schema: dict, index: int) -> dict:
+    """The `then.properties` of the item definition's `allOf[index]`."""
+    return schema["$defs"]["item"]["allOf"][index]["then"]["properties"]
+
+
+def _checkpoint_properties(schema: dict) -> dict:
+    return schema["properties"]["checkpoint"]["properties"]
+
+
+def _drop_required(schema: dict, path: tuple[str, ...], name: str) -> None:
+    node = schema
+    for segment in path:
+        node = node[segment]
+    node["required"].remove(name)
+
+
+def _load_bearing_cases() -> list[tuple[str, dict, object]]:
+    """(constraint, a record only that constraint refuses, a function deleting that constraint
+    from a schema copy). Limb items carry the constraints the ACCEPTANCE state pairing would
+    otherwise refuse a second time."""
+
+    def _limb(option: str | None, **fields: object):
+        def _apply(record: dict) -> None:
+            _consistent_item(record, 0, option)
+            record["items"][0].update(fields)
+
+        return _record_with(_apply)
+
+    def _acceptance(**fields: object):
+        return _record_with(lambda r: _acceptance_item(r).update(fields))
+
+    def _swap(record: dict) -> None:
+        record["items"][0], record["items"][1] = record["items"][1], record["items"][0]
+
+    def _drop_position_pins(schema: dict) -> None:
+        for index in (0, 1):
+            del schema["properties"]["items"]["prefixItems"][index]["properties"]
+
+    def _pop(path_to: object, key: str):
+        return lambda schema: path_to(schema).pop(key)
+
+    def provenance_rule(schema: dict) -> dict:
+        return _item_then(schema, 5)["provenance"]
+
+    def notes_rule(schema: dict) -> dict:
+        return _item_then(schema, 7)["free_text_notes_verbatim"]
+
+    bad_ruling_commit = _record_with(lambda r: r["checkpoint"].update(ruling_commit="abc123"))
+    return [
+        (
+            "Meets pairs with MEETS",
+            _limb("Meets", state="NOT_RULED"),
+            _pop(lambda s: _item_then(s, 0), "state"),
+        ),
+        (
+            "Does not meet pairs with DOES_NOT_MEET",
+            _limb("Does not meet", state="MEETS"),
+            _pop(lambda s: _item_then(s, 1), "state"),
+        ),
+        (
+            "Other pairs with OTHER",
+            _limb("Other", state="MEETS"),
+            _pop(lambda s: _item_then(s, 2), "state"),
+        ),
+        (
+            "Not ruling now pairs with NOT_RULED",
+            _limb("Not ruling now", state="MEETS"),
+            _pop(lambda s: _item_then(s, 3), "state"),
+        ),
+        (
+            "a non-null option requires asked",
+            _acceptance(asked=False),
+            _pop(lambda s: _item_then(s, 4), "asked"),
+        ),
+        (
+            "a non-null option requires a string provenance",
+            _acceptance(provenance=None),
+            _pop(provenance_rule, "type"),
+        ),
+        (
+            "a non-null option requires the provenance pattern",
+            _acceptance(provenance=_FIXTURE_PROVENANCE.replace("own ", "")),
+            _pop(provenance_rule, "pattern"),
+        ),
+        (
+            "a null option requires a null provenance",
+            _limb(None, provenance=_FIXTURE_PROVENANCE),
+            _pop(lambda s: _item_then(s, 6), "provenance"),
+        ),
+        (
+            "a null option requires null notes",
+            _limb(None, free_text_notes_verbatim="a note"),
+            _pop(lambda s: _item_then(s, 6), "free_text_notes_verbatim"),
+        ),
+        (
+            "Other requires string notes",
+            _limb("Other", free_text_notes_verbatim=None),
+            _pop(lambda s: _item_then(s, 7), "free_text_notes_verbatim"),
+        ),
+        (
+            "Other requires non-empty notes",
+            _limb("Other", free_text_notes_verbatim=""),
+            _pop(notes_rule, "minLength"),
+        ),
+        (
+            "the option key is required",
+            _record_with(lambda r: r["items"][0].pop(_OPTION_KEY)),
+            lambda s: s["$defs"]["item"]["required"].remove(_OPTION_KEY),
+        ),
+        (
+            "the four-branch oneOf pairs the state with the ACCEPTANCE item",
+            _record_with(lambda r: _consistent_item(r, 2, "Not ruling now")),
+            lambda s: s.pop("oneOf"),
+        ),
+        (
+            "the ruling commit is 40-hex",
+            bad_ruling_commit,
+            _pop(lambda s: _checkpoint_properties(s)["ruling_commit"], "pattern"),
+        ),
+        (
+            "the ruling commit is required",
+            _record_with(lambda r: r["checkpoint"].pop("ruling_commit")),
+            lambda s: _drop_required(s, ("properties", "checkpoint"), "ruling_commit"),
+        ),
+        (
+            "the digest at the ruling commit is required",
+            _record_with(lambda r: r["checkpoint"].pop("sha256_at_ruling_commit")),
+            lambda s: _drop_required(s, ("properties", "checkpoint"), "sha256_at_ruling_commit"),
+        ),
+        (
+            "the package digest is pinned",
+            _record_with(lambda r: r["package"].update(sha256=SEALED_PACKAGE_DIGEST[:-1] + "f")),
+            lambda s: s["properties"]["package"]["properties"]["sha256"].pop("const"),
+        ),
+        (
+            "the packet digest is required",
+            _record_with(lambda r: r["packet"].pop("sha256")),
+            lambda s: _drop_required(s, ("properties", "packet"), "sha256"),
+        ),
+        (
+            "the replay record digest is required",
+            _record_with(lambda r: r["replay_record"].pop("sha256")),
+            lambda s: _drop_required(s, ("properties", "replay_record"), "sha256"),
+        ),
+        (
+            "exactly three items",
+            _record_with(lambda r: r["items"].pop()),
+            lambda s: s["properties"]["items"].pop("minItems"),
+        ),
+        (
+            "each position pins its item",
+            _record_with(_swap),
+            _drop_position_pins,
+        ),
+    ]
+
+
+def test_every_acceptance_constraint_is_load_bearing() -> None:
+    schema = _read_acceptance_schema()
+    cases = _load_bearing_cases()
+    assert len(cases) == 21
+    for name, bad_record, delete in cases:
+        assert acceptance_record_problems(bad_record, schema) != [], name
+        reduced = copy.deepcopy(schema)
+        delete(reduced)
+        assert acceptance_record_problems(bad_record, reduced) == [], name
+        assert acceptance_record_problems(_valid_record("Meets"), reduced) == [], name
+
+
+def test_every_committed_acceptance_record_validates_against_the_closed_schema(
+    tmp_path: Path,
+) -> None:
+    assert committed_acceptance_record_problems(DEMO1B_DOCS) == []
+    assert ACCEPTANCE_RECORD_SCHEMA_PATH.is_file()
+
+    # Controls over a scratch directory: a planted bad record is reported, a planted valid record
+    # is not, and a record of the kind is found under any file name.
+    planted_bad = _valid_record("Meets")
+    planted_bad["items"][2] = _valid_item("ACCEPTANCE", None)
+    planted_bad_text = _canonical_text(planted_bad)
+    assert acceptance_record_problems(planted_bad) != []
+    (tmp_path / ACCEPTANCE_RECORD_PATH.name).write_text(planted_bad_text, encoding="utf-8")
+    assert committed_acceptance_record_problems(tmp_path) != []
+
+    valid_dir = tmp_path / "valid"
+    valid_dir.mkdir()
+    (valid_dir / ACCEPTANCE_RECORD_PATH.name).write_text(
+        _canonical_text(_valid_record("Meets")), encoding="utf-8"
+    )
+    assert committed_acceptance_record_problems(valid_dir) == []
+
+    other_dir = tmp_path / "other"
+    other_dir.mkdir()
+    (other_dir / "SOME_OTHER_NAME.json").write_text(planted_bad_text, encoding="utf-8")
+    assert committed_acceptance_record_problems(other_dir) != []
+    (other_dir / "SOME_OTHER_NAME.json").write_text(
+        json.dumps({"record_kind": "SOMETHING_ELSE"}), encoding="utf-8"
+    )
+    assert committed_acceptance_record_problems(other_dir) == []

@@ -1,0 +1,188 @@
+{
+  "$id": "https://hayes-verify.local/docs/demo3/field_length_measurement.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ems_pin": {
+      "const": "62a8955dc28d9458cd1167fad314926e057c31fc",
+      "type": "string"
+    },
+    "measurement_kind": {
+      "const": "DEMO3_FIELD_LENGTH_MEASUREMENT",
+      "type": "string"
+    },
+    "no_real_exemplar": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "const": "STRUCTURAL_NOT_MEASURED",
+            "type": "string"
+          },
+          "field_kind": {
+            "enum": [
+              "CRITERION_STATEMENT_PROSE",
+              "CRITERION_EXPECTED_VALUE",
+              "OBSERVATION_READ_PATH",
+              "OBSERVATION_STATEMENT_PROSE",
+              "UNSUPPORTED_REASON_NOTE_PROSE",
+              "DISCLOSURE_NOTE_PROSE",
+              "CHECKPOINT_VERBATIM_TEXT",
+              "SERVICE_CLASS_EVIDENCE",
+              "ORGANIZATIONAL_CLASS_EVIDENCE",
+              "APPLICATION_CLASS_EVIDENCE",
+              "EMS_CLASS_EVIDENCE"
+            ],
+            "type": "string"
+          },
+          "structural_pattern": {
+            "const": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field_kind",
+          "basis",
+          "structural_pattern"
+        ],
+        "type": "object"
+      },
+      "maxItems": 11,
+      "minItems": 11,
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "exemplar_kind": {
+            "enum": [
+              "REAL_COMMITTED_RECORD",
+              "REAL_EMS_AT_PIN",
+              "REAL_SEALED_RUN_LENGTHS_ONLY",
+              "SYNTHETIC_COMMITTED_FIXTURE"
+            ],
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "character_class": {
+                  "enum": [
+                    "DIGITS",
+                    "LOWER_HEX",
+                    "UPPER_SNAKE",
+                    "UPPER_HYPHENATED_ID",
+                    "LOWER_SNAKE",
+                    "UTC_TIMESTAMP",
+                    "PRINTABLE_ASCII_TEXT",
+                    "NON_ASCII_TEXT"
+                  ],
+                  "type": "string"
+                },
+                "count": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "field": {
+                  "pattern": "^(?:\\[\\])*(?:[a-z_][a-z0-9_]*|\\*)(?:\\.(?:[a-z_][a-z0-9_]*|\\*)|\\[\\])*$",
+                  "type": "string"
+                },
+                "max_length": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "min_length": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "field",
+                "count",
+                "min_length",
+                "max_length",
+                "character_class"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "locator": {
+            "enum": [
+              "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+              "registry/archive_assessment_applicability_authority.json",
+              "registry/control_catalog.yaml",
+              "registry/control_scope_registry.yaml",
+              "docs/demo/DEMO_0_REPORT_NARRATIVE.json",
+              "docs/demo1b/DEMO_1B_W1_PREDICTION.json",
+              "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+              "docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json",
+              "tests/fixtures/demo1b/transport/recorded_responses.json",
+              "tests/demo1b_sealed_package.py:SEALED_RUN_DIRECTORY/package.json"
+            ],
+            "type": "string"
+          },
+          "read_basis": {
+            "enum": [
+              "COMMITTED_FILE_AT_HEAD",
+              "GIT_OBJECT_AT_EMS_PIN",
+              "SEALED_PACKAGE_LENGTHS_ONLY"
+            ],
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "source_id": {
+            "enum": [
+              "APPROVED_PROFILE",
+              "EMS_APPLICABILITY_AUTHORITY",
+              "EMS_CONTROL_CATALOG",
+              "EMS_SCOPE_REGISTRY",
+              "DEMO0_REPORT_NARRATIVE",
+              "W1_PREDICTION",
+              "ACCEPTANCE_PACKET",
+              "ACCEPTANCE_RECORD",
+              "TRANSPORT_CORPUS",
+              "DEMO1B_SEALED_PACKAGE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "exemplar_kind",
+          "read_basis",
+          "locator",
+          "sha256",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "maxItems": 10,
+      "minItems": 10,
+      "type": "array"
+    },
+    "statement": {
+      "const": "Lengths, character classes and counts only. No value from any source is recorded here.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "measurement_kind",
+    "schema_version",
+    "ems_pin",
+    "statement",
+    "sources",
+    "no_real_exemplar"
+  ],
+  "title": "DEMO-3 field-length measurement",
+  "type": "object"
+}

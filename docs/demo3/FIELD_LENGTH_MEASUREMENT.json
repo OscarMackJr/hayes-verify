@@ -1,0 +1,2003 @@
+{
+  "ems_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+  "measurement_kind": "DEMO3_FIELD_LENGTH_MEASUREMENT",
+  "no_real_exemplar": [
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "CRITERION_STATEMENT_PROSE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "CRITERION_EXPECTED_VALUE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "OBSERVATION_READ_PATH",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "OBSERVATION_STATEMENT_PROSE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "UNSUPPORTED_REASON_NOTE_PROSE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "DISCLOSURE_NOTE_PROSE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "CHECKPOINT_VERBATIM_TEXT",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "SERVICE_CLASS_EVIDENCE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "ORGANIZATIONAL_CLASS_EVIDENCE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "APPLICATION_CLASS_EVIDENCE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    },
+    {
+      "basis": "STRUCTURAL_NOT_MEASURED",
+      "field_kind": "EMS_CLASS_EVIDENCE",
+      "structural_pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$"
+    }
+  ],
+  "schema_version": "1",
+  "sources": [
+    {
+      "exemplar_kind": "REAL_COMMITTED_RECORD",
+      "fields": [
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "approval.approval_kind",
+          "max_length": 23,
+          "min_length": 23
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 1,
+          "field": "approval.approved_on",
+          "max_length": 10,
+          "min_length": 10
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "approval.ruling_record.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "approval.ruling_record.path",
+          "max_length": 95,
+          "min_length": 95
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "controls[].collector_id",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 21,
+          "field": "controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "controls[].control_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "controls[].evaluator_id",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "controls[].evidence_source_classes[]",
+          "max_length": 27,
+          "min_length": 16
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "controls[].when_authority_absent",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "ems_pin.ems_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 6,
+          "field": "evidence_source_classes[]",
+          "max_length": 27,
+          "min_length": 16
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "profile_id",
+          "max_length": 33,
+          "min_length": 33
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "profile_kind",
+          "max_length": 32,
+          "min_length": 32
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "profile_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "schema_version",
+          "max_length": 5,
+          "min_length": 5
+        }
+      ],
+      "locator": "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+      "read_basis": "COMMITTED_FILE_AT_HEAD",
+      "sha256": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74",
+      "source_id": "APPROVED_PROFILE"
+    },
+    {
+      "exemplar_kind": "REAL_EMS_AT_PIN",
+      "fields": [
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "*",
+          "max_length": 62,
+          "min_length": 62
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 3,
+          "field": "applicability_vocabulary[]",
+          "max_length": 24,
+          "min_length": 10
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 8,
+          "field": "approved_governance_decision_ids[]",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "assessment_semantics",
+          "max_length": 42,
+          "min_length": 42
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "authority_id",
+          "max_length": 45,
+          "min_length": 45
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 8,
+          "field": "classification_vocabulary.fields[]",
+          "max_length": 22,
+          "min_length": 4
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 3,
+          "field": "classification_vocabulary.states[]",
+          "max_length": 11,
+          "min_length": 7
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].archive_evidence_capability",
+          "max_length": 29,
+          "min_length": 29
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].archive_population_membership",
+          "max_length": 29,
+          "min_length": 29
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].assessment_semantics",
+          "max_length": 42,
+          "min_length": 42
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].catalog_scope",
+          "max_length": 12,
+          "min_length": 3
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 640,
+          "field": "controls[].classification_prerequisites[]",
+          "max_length": 22,
+          "min_length": 4
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].classification_unknown_treatment",
+          "max_length": 24,
+          "min_length": 24
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 80,
+          "field": "controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].control_name",
+          "max_length": 37,
+          "min_length": 14
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 640,
+          "field": "controls[].decision_ids[]",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].default_applicability_result",
+          "max_length": 24,
+          "min_length": 24
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].required_non_repository_authority",
+          "max_length": 23,
+          "min_length": 3
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].target_type",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].unresolved_reason",
+          "max_length": 62,
+          "min_length": 62
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 1,
+          "field": "document_id",
+          "max_length": 46,
+          "min_length": 46
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 9,
+          "field": "evidence_boundary.archive_content_does_not_establish[]",
+          "max_length": 24,
+          "min_length": 13
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "evidence_boundary.archive_content_establishes[]",
+          "max_length": 29,
+          "min_length": 29
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "source_lineage.aa1_manifest_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "source_lineage.aa2_approval_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "source_lineage.aa2_closure_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "source_lineage.catalog_reference.relative_path",
+          "max_length": 29,
+          "min_length": 29
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "source_lineage.catalog_reference.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "status",
+          "max_length": 10,
+          "min_length": 10
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "target_type",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "version",
+          "max_length": 5,
+          "min_length": 5
+        }
+      ],
+      "locator": "registry/archive_assessment_applicability_authority.json",
+      "read_basis": "GIT_OBJECT_AT_EMS_PIN",
+      "sha256": "f084607c28e5b223137af0e3e10dffd924f44593fbed6fef87ff801562b192aa",
+      "source_id": "EMS_APPLICABILITY_AUTHORITY"
+    },
+    {
+      "exemplar_kind": "REAL_EMS_AT_PIN",
+      "fields": [
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].classification_status",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 80,
+          "field": "controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].control_name",
+          "max_length": 37,
+          "min_length": 14
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 15,
+          "field": "controls[].definition_recovery_source",
+          "max_length": 54,
+          "min_length": 53
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 15,
+          "field": "controls[].description",
+          "max_length": 130,
+          "min_length": 104
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].evidence_authority",
+          "max_length": 23,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].rationale",
+          "max_length": 99,
+          "min_length": 90
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].scope",
+          "max_length": 12,
+          "min_length": 3
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].scope_owner",
+          "max_length": 31,
+          "min_length": 14
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "version",
+          "max_length": 6,
+          "min_length": 6
+        }
+      ],
+      "locator": "registry/control_catalog.yaml",
+      "read_basis": "GIT_OBJECT_AT_EMS_PIN",
+      "sha256": "12bb1a9d2476e4b0208ff51f9296f51462395f01af8d0543ad3c7eae9f039477",
+      "source_id": "EMS_CONTROL_CATALOG"
+    },
+    {
+      "exemplar_kind": "REAL_EMS_AT_PIN",
+      "fields": [
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].classification_status",
+          "max_length": 8,
+          "min_length": 8
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 80,
+          "field": "controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].control_name",
+          "max_length": 33,
+          "min_length": 11
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].evidence_authority",
+          "max_length": 23,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].rationale",
+          "max_length": 255,
+          "min_length": 60
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 80,
+          "field": "controls[].scope",
+          "max_length": 12,
+          "min_length": 3
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 80,
+          "field": "controls[].scope_owner",
+          "max_length": 31,
+          "min_length": 14
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "version",
+          "max_length": 6,
+          "min_length": 6
+        }
+      ],
+      "locator": "registry/control_scope_registry.yaml",
+      "read_basis": "GIT_OBJECT_AT_EMS_PIN",
+      "sha256": "db2ceefca2798335241e8117d10a67d6842ff54fb85f3b107478d8e12b1e2e4d",
+      "source_id": "EMS_SCOPE_REGISTRY"
+    },
+    {
+      "exemplar_kind": "REAL_COMMITTED_RECORD",
+      "fields": [
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 3,
+          "field": "blocks.*",
+          "max_length": 567,
+          "min_length": 319
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "schema_version",
+          "max_length": 5,
+          "min_length": 5
+        }
+      ],
+      "locator": "docs/demo/DEMO_0_REPORT_NARRATIVE.json",
+      "read_basis": "COMMITTED_FILE_AT_HEAD",
+      "sha256": "869f3491e88719a0e86ff24ecf1e06d180cf5b323805a1ead4c2f1495164c2cf",
+      "source_id": "DEMO0_REPORT_NARRATIVE"
+    },
+    {
+      "exemplar_kind": "REAL_COMMITTED_RECORD",
+      "fields": [
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "approved_profile.document_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "approved_profile.path",
+          "max_length": 59,
+          "min_length": 59
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 21,
+          "field": "controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "controls[].predicted_applicability",
+          "max_length": 24,
+          "min_length": 24
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 63,
+          "field": "controls[].predicted_condition_codes[]",
+          "max_length": 30,
+          "min_length": 21
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "controls[].predicted_outcome",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "controls[].predicted_refusal_code",
+          "max_length": 30,
+          "min_length": 30
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "controls[].predicted_refusing_check",
+          "max_length": 66,
+          "min_length": 66
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "ems_pin",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 7,
+          "field": "falsifiers[]",
+          "max_length": 152,
+          "min_length": 48
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 2,
+          "field": "measured_by[]",
+          "max_length": 72,
+          "min_length": 33
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 1,
+          "field": "measured_on",
+          "max_length": 10,
+          "min_length": 10
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "phase",
+          "max_length": 31,
+          "min_length": 31
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "reading_rule",
+          "max_length": 254,
+          "min_length": 254
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "record_kind",
+          "max_length": 35,
+          "min_length": 35
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "record_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "refusal_position_walk",
+          "max_length": 203,
+          "min_length": 203
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "run.run_status",
+          "max_length": 19,
+          "min_length": 19
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "supersession",
+          "max_length": 97,
+          "min_length": 97
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "target.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target.repository",
+          "max_length": 42,
+          "min_length": 42
+        }
+      ],
+      "locator": "docs/demo1b/DEMO_1B_W1_PREDICTION.json",
+      "read_basis": "COMMITTED_FILE_AT_HEAD",
+      "sha256": "33228caa4162a74da05ef4d58274402c8af30963fcfbe0dad7cf771bfa293704",
+      "source_id": "W1_PREDICTION"
+    },
+    {
+      "exemplar_kind": "REAL_COMMITTED_RECORD",
+      "fields": [
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 7,
+          "field": "comparison.falsifiers_as_registered[]",
+          "max_length": 152,
+          "min_length": 48
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 126,
+          "field": "comparison.per_control_rows[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 126,
+          "field": "comparison.per_control_rows[].field",
+          "max_length": 26,
+          "min_length": 17
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 84,
+          "field": "comparison.per_control_rows[].observed",
+          "max_length": 85,
+          "min_length": 13
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 84,
+          "field": "comparison.per_control_rows[].observed_source",
+          "max_length": 43,
+          "min_length": 25
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 126,
+          "field": "comparison.per_control_rows[].predicted",
+          "max_length": 85,
+          "min_length": 1
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 126,
+          "field": "comparison.per_control_rows[].rule",
+          "max_length": 19,
+          "min_length": 6
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 126,
+          "field": "comparison.per_control_rows[].status",
+          "max_length": 26,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 10,
+          "field": "comparison.prediction_metadata_not_compared[]",
+          "max_length": 21,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 8,
+          "field": "comparison.run_level_rows[].field",
+          "max_length": 32,
+          "min_length": 7
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 7,
+          "field": "comparison.run_level_rows[].observed",
+          "max_length": 316,
+          "min_length": 21
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 7,
+          "field": "comparison.run_level_rows[].observed_source",
+          "max_length": 92,
+          "min_length": 10
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 8,
+          "field": "comparison.run_level_rows[].predicted",
+          "max_length": 316,
+          "min_length": 1
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 8,
+          "field": "comparison.run_level_rows[].rule",
+          "max_length": 30,
+          "min_length": 6
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 8,
+          "field": "comparison.run_level_rows[].status",
+          "max_length": 26,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "comparison.statement",
+          "max_length": 441,
+          "min_length": 441
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "controls[].applicability_rule_citation_paths[]",
+          "max_length": 56,
+          "min_length": 56
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 63,
+          "field": "controls[].condition_codes[]",
+          "max_length": 30,
+          "min_length": 21
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 21,
+          "field": "controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "controls[].outcome",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 13,
+          "field": "disclosures[].disclosure_id",
+          "max_length": 34,
+          "min_length": 2
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 5,
+          "field": "disclosures[].sources[].commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 18,
+          "field": "disclosures[].sources[].locator",
+          "max_length": 73,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 18,
+          "field": "disclosures[].sources[].path",
+          "max_length": 89,
+          "min_length": 33
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 18,
+          "field": "disclosures[].sources[].quote",
+          "max_length": 274,
+          "min_length": 24
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 13,
+          "field": "disclosures[].statement",
+          "max_length": 572,
+          "min_length": 149
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 13,
+          "field": "disclosures[].title",
+          "max_length": 72,
+          "min_length": 23
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "earlier_reading.path",
+          "max_length": 89,
+          "min_length": 89
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "earlier_reading.role",
+          "max_length": 67,
+          "min_length": 67
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "earlier_reading.section",
+          "max_length": 87,
+          "min_length": 87
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 2,
+          "field": "known_limitation_codes[]",
+          "max_length": 33,
+          "min_length": 25
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 5,
+          "field": "not_predicted.evidence_records[].acquisition_method",
+          "max_length": 36,
+          "min_length": 30
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 5,
+          "field": "not_predicted.evidence_records[].content_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 5,
+          "field": "not_predicted.evidence_records[].evidence_record_id",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 5,
+          "field": "not_predicted.evidence_records[].evidence_source_class",
+          "max_length": 23,
+          "min_length": 21
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 5,
+          "field": "not_predicted.evidence_records[].source",
+          "max_length": 109,
+          "min_length": 59
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 12,
+          "field": "not_predicted.request_ledger.artifacts[].artifact_id",
+          "max_length": 9,
+          "min_length": 9
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 12,
+          "field": "not_predicted.request_ledger.artifacts[].body_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 12,
+          "field": "not_predicted.request_ledger.artifacts[].stage",
+          "max_length": 19,
+          "min_length": 17
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 12,
+          "field": "not_predicted.request_ledger.artifacts[].url_kind",
+          "max_length": 10,
+          "min_length": 4
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "not_predicted.request_ledger.derivation_rule",
+          "max_length": 287,
+          "min_length": 287
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 12,
+          "field": "not_predicted.request_ledger.stages[].artifact_ids[]",
+          "max_length": 9,
+          "min_length": 9
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 3,
+          "field": "not_predicted.request_ledger.stages[].stage",
+          "max_length": 19,
+          "min_length": 17
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 3,
+          "field": "not_predicted.retained_tree.artifact_ids[]",
+          "max_length": 9,
+          "min_length": 9
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "not_predicted.retained_tree.body_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 3,
+          "field": "not_predicted.ruled_paths[].evidence_record_ids[]",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 4,
+          "field": "not_predicted.ruled_paths[].path",
+          "max_length": 24,
+          "min_length": 9
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "not_predicted.statement",
+          "max_length": 136,
+          "min_length": 136
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "record_kind",
+          "max_length": 23,
+          "min_length": 23
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "run_status",
+          "max_length": 19,
+          "min_length": 19
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "schema_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.consumption_record.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "subject.consumption_record.path",
+          "max_length": 38,
+          "min_length": 38
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.consumption_record.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "subject.consumption_record.started_point",
+          "max_length": 18,
+          "min_length": 18
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.ems_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "UTC_TIMESTAMP",
+          "count": 1,
+          "field": "subject.finished_at_utc",
+          "max_length": 20,
+          "min_length": 20
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.hayes_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "subject.package_kind",
+          "max_length": 30,
+          "min_length": 30
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.package_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "subject.prediction.path",
+          "max_length": 38,
+          "min_length": 38
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.prediction.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.replay_record.output_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "subject.replay_record.path",
+          "max_length": 42,
+          "min_length": 42
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.replay_record.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "subject.run_id",
+          "max_length": 29,
+          "min_length": 29
+        },
+        {
+          "character_class": "UTC_TIMESTAMP",
+          "count": 1,
+          "field": "subject.started_at_utc",
+          "max_length": 20,
+          "min_length": 20
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.supported_control_profile_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.target_commit_sha",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "subject.target_contract_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "subject.target_id",
+          "max_length": 19,
+          "min_length": 19
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 4,
+          "field": "what_this_packet_is_not[]",
+          "max_length": 113,
+          "min_length": 60
+        }
+      ],
+      "locator": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+      "read_basis": "COMMITTED_FILE_AT_HEAD",
+      "sha256": "e35c66c50603dfc8084840b4d64bd93527f508f9a0c05134c68b933035944518",
+      "source_id": "ACCEPTANCE_PACKET"
+    },
+    {
+      "exemplar_kind": "REAL_COMMITTED_RECORD",
+      "fields": [
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "acceptance_state",
+          "max_length": 8,
+          "min_length": 8
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "checkpoint.path",
+          "max_length": 84,
+          "min_length": 84
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "checkpoint.ruling_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "checkpoint.sha256_at_ruling_commit",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "consumption_record.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 3,
+          "field": "items[].item_id",
+          "max_length": 10,
+          "min_length": 9
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 3,
+          "field": "items[].option_selected_verbatim",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 3,
+          "field": "items[].provenance",
+          "max_length": 116,
+          "min_length": 116
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 3,
+          "field": "items[].state",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "package.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "packet.path",
+          "max_length": 41,
+          "min_length": 41
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "packet.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "packet.view_path",
+          "max_length": 39,
+          "min_length": 39
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "packet.view_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "record_kind",
+          "max_length": 23,
+          "min_length": 23
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "replay_record.path",
+          "max_length": 42,
+          "min_length": 42
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "replay_record.sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "schema_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "statement",
+          "max_length": 108,
+          "min_length": 108
+        }
+      ],
+      "locator": "docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json",
+      "read_basis": "COMMITTED_FILE_AT_HEAD",
+      "sha256": "3cc8419da8a24f683d30351374b2b624f23911d0fabd23c8ee73e39aed67ec29",
+      "source_id": "ACCEPTANCE_RECORD"
+    },
+    {
+      "exemplar_kind": "SYNTHETIC_COMMITTED_FIXTURE",
+      "fields": [
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "*",
+          "max_length": 131,
+          "min_length": 131
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "responses[].body.commit.message",
+          "max_length": 24,
+          "min_length": 24
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "responses[].body.commit.tree.sha",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "NON_ASCII_TEXT",
+          "count": 2,
+          "field": "responses[].body.content",
+          "max_length": 147,
+          "min_length": 102
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 2,
+          "field": "responses[].body.encoding",
+          "max_length": 6,
+          "min_length": 6
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "responses[].body.full_name",
+          "max_length": 23,
+          "min_length": 23
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "responses[].body.name",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "responses[].body.node_id",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "responses[].body.owner.login",
+          "max_length": 15,
+          "min_length": 15
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "responses[].body.parents[].sha",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 1,
+          "field": "responses[].body.security_and_analysis.advanced_security.status",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 1,
+          "field": "responses[].body.security_and_analysis.dependabot_security_updates.status",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 1,
+          "field": "responses[].body.security_and_analysis.secret_scanning.status",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 1,
+          "field": "responses[].body.security_and_analysis.secret_scanning_push_protection.status",
+          "max_length": 8,
+          "min_length": 8
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 4,
+          "field": "responses[].body.sha",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "DIGITS",
+          "count": 4,
+          "field": "responses[].body.tree[].mode",
+          "max_length": 6,
+          "min_length": 6
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 4,
+          "field": "responses[].body.tree[].path",
+          "max_length": 24,
+          "min_length": 7
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 4,
+          "field": "responses[].body.tree[].sha",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "LOWER_SNAKE",
+          "count": 4,
+          "field": "responses[].body.tree[].type",
+          "max_length": 4,
+          "min_length": 4
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 30,
+          "field": "responses[].headers[][]",
+          "max_length": 22,
+          "min_length": 4
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 5,
+          "field": "responses[].url",
+          "max_length": 115,
+          "min_length": 52
+        }
+      ],
+      "locator": "tests/fixtures/demo1b/transport/recorded_responses.json",
+      "read_basis": "COMMITTED_FILE_AT_HEAD",
+      "sha256": "378770e7e4a9cd7ccc002e9d52c97b57f183c2428f346554a17e33cb1a5dfdc9",
+      "source_id": "TRANSPORT_CORPUS"
+    },
+    {
+      "exemplar_kind": "REAL_SEALED_RUN_LENGTHS_ONLY",
+      "fields": [
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "authority_binding.ems_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.approval.approval_kind",
+          "max_length": 23,
+          "min_length": 23
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.approval.approved_on",
+          "max_length": 10,
+          "min_length": 10
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.approval.ruling_record.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.approval.ruling_record.path",
+          "max_length": 95,
+          "min_length": 95
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "authority_binding.supported_control_profile.controls[].collector_id",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 21,
+          "field": "authority_binding.supported_control_profile.controls[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "authority_binding.supported_control_profile.controls[].control_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "authority_binding.supported_control_profile.controls[].evaluator_id",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "authority_binding.supported_control_profile.controls[].evidence_source_classes[]",
+          "max_length": 27,
+          "min_length": 16
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "authority_binding.supported_control_profile.controls[].when_authority_absent",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.ems_pin.ems_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 6,
+          "field": "authority_binding.supported_control_profile.evidence_source_classes[]",
+          "max_length": 27,
+          "min_length": 16
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.profile_id",
+          "max_length": 33,
+          "min_length": 33
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.profile_kind",
+          "max_length": 32,
+          "min_length": 32
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.profile_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile.schema_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "authority_binding.supported_control_profile_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 21,
+          "field": "control_results[].applicability_rule_citations[].blob",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 21,
+          "field": "control_results[].applicability_rule_citations[].ems_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "control_results[].applicability_rule_citations[].path",
+          "max_length": 56,
+          "min_length": 56
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 21,
+          "field": "control_results[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "control_results[].control_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "control_results[].outcome",
+          "max_length": 11,
+          "min_length": 11
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "control_results[].provenance.collector_id",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "control_results[].provenance.evaluator_id",
+          "max_length": 28,
+          "min_length": 28
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 63,
+          "field": "control_results[].rationale.condition_codes[]",
+          "max_length": 30,
+          "min_length": 21
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "control_results[].rationale.summary",
+          "max_length": 174,
+          "min_length": 174
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 5,
+          "field": "evidence_records[].acquisition_method",
+          "max_length": 36,
+          "min_length": 30
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 5,
+          "field": "evidence_records[].content_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 5,
+          "field": "evidence_records[].evidence_record_id",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 5,
+          "field": "evidence_records[].evidence_source_class",
+          "max_length": 23,
+          "min_length": 21
+        },
+        {
+          "character_class": "UTC_TIMESTAMP",
+          "count": 5,
+          "field": "evidence_records[].recorded_at_utc",
+          "max_length": 20,
+          "min_length": 20
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 5,
+          "field": "evidence_records[].source",
+          "max_length": 109,
+          "min_length": 59
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 2,
+          "field": "known_limitations[].limitation_code",
+          "max_length": 33,
+          "min_length": 25
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 2,
+          "field": "known_limitations[].statement",
+          "max_length": 127,
+          "min_length": 127
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "package_kind",
+          "max_length": 30,
+          "min_length": 30
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "run_manifest.canonical_json_form",
+          "max_length": 26,
+          "min_length": 26
+        },
+        {
+          "character_class": "UTC_TIMESTAMP",
+          "count": 1,
+          "field": "run_manifest.finished_at_utc",
+          "max_length": 20,
+          "min_length": 20
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "run_manifest.hayes_commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "run_manifest.run_id",
+          "max_length": 29,
+          "min_length": 29
+        },
+        {
+          "character_class": "UTC_TIMESTAMP",
+          "count": 1,
+          "field": "run_manifest.started_at_utc",
+          "max_length": 20,
+          "min_length": 20
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "run_status",
+          "max_length": 19,
+          "min_length": 19
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "schema_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "target_binding.target_contract.authority_domain",
+          "max_length": 23,
+          "min_length": 23
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "target_binding.target_contract.contract_kind",
+          "max_length": 27,
+          "min_length": 27
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "target_binding.target_contract.owner_approval.item_id",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "target_binding.target_contract.owner_approval.ruling_record.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.owner_approval.ruling_record.path",
+          "max_length": 86,
+          "min_length": 86
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "target_binding.target_contract.repository.commit_sha",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.repository.repository_host",
+          "max_length": 10,
+          "min_length": 10
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 1,
+          "field": "target_binding.target_contract.repository.repository_kind",
+          "max_length": 22,
+          "min_length": 22
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.repository.repository_name",
+          "max_length": 7,
+          "min_length": 7
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.repository.repository_owner",
+          "max_length": 15,
+          "min_length": 15
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 2,
+          "field": "target_binding.target_contract.run_authorization.item_ids[]",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "target_binding.target_contract.run_authorization.ruling_record.commit",
+          "max_length": 40,
+          "min_length": 40
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.run_authorization.ruling_record.path",
+          "max_length": 86,
+          "min_length": 86
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.schema_version",
+          "max_length": 5,
+          "min_length": 5
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_contract.target_id",
+          "max_length": 19,
+          "min_length": 19
+        },
+        {
+          "character_class": "LOWER_HEX",
+          "count": 1,
+          "field": "target_binding.target_contract_sha256",
+          "max_length": 64,
+          "min_length": 64
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 1,
+          "field": "target_binding.target_id",
+          "max_length": 19,
+          "min_length": 19
+        },
+        {
+          "character_class": "UPPER_SNAKE",
+          "count": 21,
+          "field": "unresolved_conditions[].condition_code",
+          "max_length": 24,
+          "min_length": 24
+        },
+        {
+          "character_class": "UPPER_HYPHENATED_ID",
+          "count": 21,
+          "field": "unresolved_conditions[].control_id",
+          "max_length": 12,
+          "min_length": 12
+        },
+        {
+          "character_class": "PRINTABLE_ASCII_TEXT",
+          "count": 21,
+          "field": "unresolved_conditions[].detail",
+          "max_length": 160,
+          "min_length": 160
+        }
+      ],
+      "locator": "tests/demo1b_sealed_package.py:SEALED_RUN_DIRECTORY/package.json",
+      "read_basis": "SEALED_PACKAGE_LENGTHS_ONLY",
+      "sha256": "7b236e26df7a2133622d3bc790a22f87a14101793748175e33d7907994d48e7e",
+      "source_id": "DEMO1B_SEALED_PACKAGE"
+    }
+  ],
+  "statement": "Lengths, character classes and counts only. No value from any source is recorded here."
+}

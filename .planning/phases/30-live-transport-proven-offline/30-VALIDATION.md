@@ -1,15 +1,22 @@
 ---
 phase: 30
 slug: live-transport-proven-offline
-status: draft
+status: approved
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: 2026-09-28
+audited: 2026-10-03
+audit_authority: "v4.1 close ruling C4 (.planning/v4.1-CLOSE-RULINGS.md) -- retroactive Nyquist audit"
 ---
 
-# Phase 30 — Validation Strategy
+# Phase 30 -- Validation Strategy
 
-> Per-phase validation contract for feedback sampling during execution.
+> Per-phase validation contract. Seeded as a draft on 2026-09-28; this is a **retroactive** audit
+> written 2026-10-03 after the phase closed, under developer ruling C4 ("Close process gaps first
+> (Recommended)"). It maps each requirement and ROADMAP success criterion to the automated test that
+> covers it, and re-runs the phase's own test files. It re-rules nothing. The developer rulings the
+> phase relied on (D30-03/D30-04 endpoints, D30-08, DI-30-R4-01 "Confirm all 9") are cited from
+> `30-VERIFICATION.md` and `deferred-items.md`, not re-opened.
 
 ---
 
@@ -19,84 +26,90 @@ created: 2026-09-28
 |----------|-------|
 | **Framework** | pytest 8.4.2 (stdlib only; no new dependency) |
 | **Config file** | `pyproject.toml` `[tool.pytest.ini_options]`; the netblock is opt-in and always passed |
-| **Quick run command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_<module>.py` |
-| **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests` (orchestrator only, backgrounded) |
-| **Estimated runtime** | quick: under 60 s, except `tests/test_demo1b_live_assessment_run.py`, which is backgrounded by design (P30-H6); full suite: 1-8 h |
-
-Before any run, `ps -W | grep -i venv | grep -ic "pytho[n]"` must print 0. One test process at a
-time. Background runs go only through `run_in_background`, never `nohup` or `&`. Never judge from a
-piped exit code. **Every test runs under `-p tests.aa4_suite_netblock`, and no test opens a network
-connection (TRANSPORT-07).**
+| **Quick run command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py tests/test_demo1b_phase30_governance.py tests/test_demo1b_live_target_resolution.py tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_live_platform_evidence_provider.py tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py tests/test_demo1b_evidence_acquisition.py tests/test_demo1b_live_assessment_run.py` (background it; about 6 min) |
+| **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests` (background; 1-8 h; not run by this audit) |
+| **Measured (audit)** | 171 passed in 369.61 s, one process, 2026-10-03 |
 
 ---
 
-## Sampling Rate
+## Requirement Coverage
 
-- **After every task commit:** the new or touched `tests/test_demo1b_*.py` file(s), plus
-  `tests/test_lint_line_length_regression.py`.
-- **After every wave that adds or edits a `src/hayes_verify` module:**
-  - all `tests/test_demo1b_*.py`;
-  - `tests/test_demo1a_profile_boundaries.py` (the SEC-23-01 count, updated per D30-06 to exactly
-    the pre-registered module set);
-  - `tests/test_demo1a_certification.py` (demo1a byte-identical);
-  - `tests/test_demo1a_phase_governance.py` (module count 19);
-  - every `tests/test_demo0_*.py` (Phase 15 discovery tokens; about 45-120 min, backgrounded).
-- **Before verification:** the orchestrator's full-suite run. Its failures must be exactly the
-  known set: DI-26-01, DI-26-02 and DI-28-SUITE-01's four. A git-subprocess `TimeoutExpired` of the
-  DI-26-06 kind is re-run on its own and disclosed.
+| Requirement | Verdict | Covering test(s) |
+|-------------|---------|------------------|
+| TRANSPORT-01 | COVERED | `tests/test_demo1b_live_repository_evidence_provider.py`: `test_the_walk_requests_commit_then_tree_then_blobs_and_never_a_ref`, `test_a_ref_name_or_short_sha_is_refused_at_construction`, `test_the_recorded_commit_tree_blob_walk_yields_the_fixture_shaped_envelope`; `tests/test_demo1b_live_target_resolution.py::test_the_resolver_never_resolves_a_branch_or_ref_name`; `tests/test_demo1b_github_transport.py::test_the_url_builders_require_a_full_sha_and_have_no_default`. |
+| TRANSPORT-02 | COVERED | `tests/test_demo1b_live_platform_evidence_provider.py`: `test_ctrl_022_reads_only_the_ruled_repository_metadata_endpoint`, `test_ctrl_042_reads_workflow_files_through_commit_tree_blob`, `test_ctrl_042_evidence_source_class_is_platform_not_repository`; `tests/test_demo1b_github_transport.py::test_the_required_token_permissions_are_pinned_to_contents_and_metadata_read`. Endpoints ruled D30-03/D30-04. |
+| TRANSPORT-03 | COVERED | `tests/test_demo1b_github_transport.py`: `test_the_http_verb_allowlist_is_pinned_to_exactly_get`, `test_any_host_other_than_the_api_host_is_refused`, `test_only_the_four_ruled_repository_paths_are_admitted`. |
+| TRANSPORT-04 | COVERED | `tests/test_demo1b_live_assessment_run.py::test_no_token_shaped_string_appears_in_any_classified_error_or_retained_artifact`, `::test_the_token_sweep_fires_on_a_planted_token` (non-vacuity), `::test_the_run_entry_accepts_no_token_or_environment_argument`; `tests/test_demo1b_github_transport.py::test_redaction_no_token_shaped_string_reaches_a_response_error_or_repr`; `tests/test_demo1b_retained_response_writer.py::test_the_provenance_record_never_carries_the_request_or_a_token`; `tests/test_demo1b_phase30_governance.py::test_no_demo1b_module_reads_the_environment_logs_or_prints`. |
+| TRANSPORT-05 | COVERED | `tests/test_demo1b_github_transport.py::test_every_classified_status_is_returned_once_and_never_retried`; `tests/test_demo1b_live_repository_evidence_provider.py::test_acquisition_incomplete_rate_limit_is_a_read_error_never_absence`, `::test_acquisition_incomplete_truncated_tree_is_a_read_error_never_missing_paths`, `::test_acquisition_incomplete_tree_without_a_boolean_false_truncated_is_a_read_error`, `::test_each_failure_is_fetched_once_and_never_retried`; platform provider twins of the same; `tests/test_demo1b_live_assessment_run.py::test_every_provider_reachable_chain_refusal_is_a_governed_stop_with_its_own_exit_code`, `::test_an_acquisition_rate_limit_is_a_governed_stop_with_its_own_exit_code`, `::test_an_acquisition_truncated_tree_is_a_governed_stop_with_its_own_exit_code`. |
+| TRANSPORT-06 | COVERED | `tests/test_demo1b_retained_response_writer.py::test_every_response_is_retained_with_its_provenance`, `::test_the_retaining_fetch_retains_once_per_call_in_order`; `tests/test_demo1b_live_assessment_run.py::test_every_raw_response_of_the_run_is_retained_under_the_run_directory`, `::test_the_live_package_replays_from_retained_responses_alone`. |
+| TRANSPORT-07 | COVERED | `tests/test_demo1b_github_transport.py::test_an_unstubbed_fetch_is_refused_by_the_netblock`; `tests/test_demo1b_phase30_governance.py::test_every_demo1b_test_file_names_the_netblock_flag`, `::test_demo1b_network_capable_imports_are_confined` (one sanctioned network entry; `subprocess` among the confined imports). Client shape (stdlib `urllib`) put to and ruled by the developer in the phase. |
+
+## ROADMAP Success Criteria Coverage
+
+| # | Criterion (short) | Verdict | Evidence |
+|---|-------------------|---------|----------|
+| 1 | Repository provider: commit, tree, blobs at the pinned SHA; no ref name | COVERED | TRANSPORT-01 row |
+| 2 | Platform provider serves CTRL-022 and CTRL-042 from the ruled endpoints, narrowest permissions | COVERED | TRANSPORT-02 row |
+| 3 | GET-only, ruled paths only; other verb or host refused (`test_the_http_verb_allowlist_is_pinned_to_exactly_get`) | COVERED | TRANSPORT-03 row |
+| 4 | No credential-shaped string in any package, record, log or exception; credential read only in the developer's command | COVERED | TRANSPORT-04 row |
+| 5 | Every failure a classified read error and governed stop, never retried; raw responses retained; no network in tests, netblock covers the client | COVERED | TRANSPORT-05, -06, -07 rows |
 
 ---
 
 ## Per-Task Verification Map
 
-The planner fills this in, one row per task. Required coverage:
+| Task | Req / Decision | Automated Command | Status |
+|------|----------------|-------------------|--------|
+| 30-01 | TRANSPORT-03/04/07 | `... tests/test_demo1b_github_transport.py` | green |
+| 30-02 | TRANSPORT-07, D30-07 | `... tests/test_demo1b_phase30_governance.py` | green |
+| 30-03 | TRANSPORT-01/05 | `... tests/test_demo1b_live_target_resolution.py` | green |
+| 30-04 | TRANSPORT-01/02/05 | `... tests/test_demo1b_live_repository_evidence_provider.py tests/test_demo1b_live_platform_evidence_provider.py` | green |
+| 30-05 | TRANSPORT-06 | `... tests/test_demo1b_retained_response_writer.py tests/test_demo1b_retained_response_replay_provider.py` | green |
+| 30-06 | D30-09, TRANSPORT-05 | `... tests/test_demo1b_evidence_acquisition.py` | green |
+| 30-07 | D30-09/11, TRANSPORT-04/05/06/07 | `... tests/test_demo1b_live_assessment_run.py` (background) | green |
+| 30-08 | regression sampling | recorded in `30-VERIFICATION.md` (DEMO-0, certification, governance); not re-run here | green (recorded) |
 
-| Task | Req / Decision | Behavior | Automated Command (collected) | File Exists | Status |
-|------|----------------|----------|-------------------------------|-------------|--------|
-| 30-01 T1 | TRANSPORT-03/04/07, D30-01/02/06 | GET-only, ruled paths, no redirect/retry, token only in the request, netblock refuses an unstubbed fetch; pin 37 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_github_transport.py` (21) | ❌ W0 | ⬜ pending |
-| 30-01 T2 | D30-06, frozen bytes | certification, governance 19, P30-H9 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py` | ✅ | ⬜ pending |
-| 30-02 T1 | TRANSPORT-07, D30-07, TRANSPORT-04 | demo1b network-import gate (one sanctioned entry), exact import rows, env/log ban, netblock docstrings | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py` (8) | ❌ W0 | ⬜ pending |
-| 30-02 T2 | frozen bytes | wave sampling | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_github_transport.py` (29) | ❌ W0 | ⬜ pending |
-| 30-03 T1 | D30-05, D30-10, TRANSPORT-01/05 | five refusal codes; SHA drift; substitution; unavailable is never a refusal; pin 38 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_target_resolution.py` (13) | ❌ W0 | ⬜ pending |
-| 30-03 T2 | frozen bytes | wave sampling | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` three demo1b files (42) | ❌ W0 | ⬜ pending |
-| 30-04 T1 | TRANSPORT-01/05 | commit -> tree -> blob at the pinned SHA; `acquisition_incomplete` read errors | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_repository_evidence_provider.py` (15) | ❌ W0 | ⬜ pending |
-| 30-04 T2 | TRANSPORT-02/05, D30-03/04, D30-06 | CTRL-022 via repository metadata; CTRL-042 via workflow blobs; pin 40 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_platform_evidence_provider.py` (14) | ❌ W0 | ⬜ pending |
-| 30-04 T3 | frozen bytes | wave sampling | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` five demo1b files (71) | ❌ W0 | ⬜ pending |
-| 30-05 T1 | TRANSPORT-06, TRANSPORT-04 | every response retained with provenance; confined writes; valid-only package write | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_writer.py` (13) | ❌ W0 | ⬜ pending |
-| 30-05 T2 | TRANSPORT-06, Q8 replay, D30-06 | replay serves the seams byte-identically, digest- and sequence-checked; pin 42 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_retained_response_replay_provider.py` (9) | ❌ W0 | ⬜ pending |
-| 30-05 T3 | frozen bytes | wave sampling | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` seven demo1b files (93) | ❌ W0 | ⬜ pending |
-| 30-06 T1 | D30-09 (chain), TRANSPORT-05, D30-06 | live-marked records only; read error is a governed stop; pin 43 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_evidence_acquisition.py` (20) | ❌ W0 | ⬜ pending |
-| 30-06 T2 | frozen bytes | wave sampling | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` eight demo1b files (113) | ❌ W0 | ⬜ pending |
-| 30-07 T1 | D30-09 (run), D30-11, TRANSPORT-04/05/06/07 | end-to-end live package, 10 retained responses, byte-identical replay, redaction sweep over both token shapes | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_assessment_run.py` (15, backgrounded) | ❌ W0 | ⬜ pending |
-| 30-07 T2 | frozen bytes | wave sampling (Phase 30 set 128) | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_phase30_governance.py tests/test_demo1b_evidence_acquisition.py` (28) | ❌ W0 | ⬜ pending |
-| 30-08 T1 | Phase 15 lesson, DEMO-1A certified, TRANSPORT-07 | all 31 `tests/test_demo0_*.py`, certification, governance, adoption manifest, aa4 gate, all demo1b (275) | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py tests/test_demo1a_profile_boundaries.py` | ✅ | ⬜ pending |
-
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+`...` = `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`.
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] The transport, repository, platform, target-resolution, writer, replay and orchestrator test
-  files, and the Phase 30 governance test file
-- [ ] `tests/fixtures/demo1b/transport/` — synthetic recorded GitHub REST responses (none fetched
-  live)
+Existing infrastructure covers all phase requirements. The eight test files, the Phase 30 governance
+file, `tests/demo1b_recorded_github.py` and `tests/fixtures/demo1b/transport/` exist and ran green. This
+audit added no test.
 
 ---
 
 ## Manual-Only Verifications
 
-*None. All phase behaviors have automated verification; the live run itself is Phase 31.*
+None required by any requirement. All phase behaviours have automated verification. (The nine review
+fixes marked "requires human verification" were confirmed by the developer, "Confirm all 9",
+`deferred-items.md` DI-30-R4-01; cited, not re-ruled.)
 
 ---
 
+## Validation Audit 2026-10-03
+
+| Metric | Count |
+|--------|-------|
+| Requirements mapped | 7 (TRANSPORT-01 to TRANSPORT-07) |
+| ROADMAP criteria mapped | 5 |
+| COVERED | 12 |
+| PARTIAL | 0 |
+| MISSING | 0 |
+| Tests added | 0 |
+
+Re-run (one process, `-p tests.aa4_suite_netblock`, nine phase test files): `171 passed in 369.61s (0:06:09)`.
+The 30-08 DEMO-0 and certification regression is cited from `30-VERIFICATION.md`, not re-run (the
+DEMO-0 files are out of this audit's remit).
+
 ## Validation Sign-Off
 
-- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] All tasks have automated verify
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify
-- [x] Wave 0 covers all MISSING references
+- [x] Wave 0 covers all MISSING references (none)
 - [x] No watch-mode flags
-- [x] Feedback latency < 60s (the one backgrounded run is named above)
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** plan-checker 2026-09-28: 1 documentation blocker and 3 warnings, all closed by this edit (no plan content changed)
+**Approval:** audited 2026-10-03 (retroactive, under ruling C4). Agent audit; not a developer ruling.

@@ -133,3 +133,18 @@ Baseline commands (a)-(c): porcelain count 265; `EXIT=0`; `0`. Process count 0.
 33-RESEARCH.md (orchestrator planning commits), this ledger, the two documents under
 .planning/suite-runtime/, scripts/suite_shard_tools.py, tests/suite_shards.json and
 tests/test_suite_shard_partition.py. No fix commit was needed.
+
+## 33-03
+
+Orchestrator-held (P33-H18). Shards ran serially at B `a810ee0753f9d7866508d5c6963d7e703c75029c`.
+
+- Collection partition at B: whole 4995; shards [1985, 1443, 1567]; `PROBLEMS 0`.
+- shard-1: `5 failed, 1980 passed in 2375.44s (0:39:35)`
+- shard-2: `2 failed, 1440 passed, 1 skipped in 2321.62s (0:38:41)`
+- shard-3: `2 failed, 1565 passed in 2423.84s (0:40:23)`
+- `compare` against the baseline at A: `PROBLEMS 0`. Independent raw comparison: passed 4985, failed 9,
+  skipped 1, all equal, no duplicates.
+- S (measured manifest) = `1cae823e56e01cddb07791d97367e3777d1cb811`; quick run `11 passed`.
+- Governance regression after S: `1 failed, 367 passed in 275.79s (0:04:35)`; the failure is
+  `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build` (known id).
+- R = the commit that adds this section and the two records under `.planning/suite-runtime/`.

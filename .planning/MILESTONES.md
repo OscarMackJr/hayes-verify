@@ -1,5 +1,22 @@
 # Milestones
 
+## v4.1 DEMO-1B — One-Run Acceptance (Shipped: 2026-10-03)
+
+**Phases completed:** 5 phases (28-32), 35 plans
+**Requirements:** 20/20 (DIAG, LCONTRACT, TRANSPORT, ONERUN, ACCEPT)
+**Timeline:** 2026-09-27 → 2026-10-03, 392 commits
+**Audit:** `v4.1-MILESTONE-AUDIT.md` — status `tech_debt` (no blockers); process gaps closed before the close (C4)
+
+**Delivered:** the one authorized live, read-only assessment of `oscarmackjr-twg/RiskMVP` at `42aa362c…`, made
+once on 2026-10-01 by the developer under the CLAUDE.md Scope amendment and consumed; the sealed package
+replays byte-identically offline; the acceptance packet compares each control's outcome with the
+pre-registered Phase 28 prediction (0 DIFFERENT rows); and at the blocking acceptance gate the developer
+ruled ACCOUNTED, TRACEABLE and ACCEPTANCE "Meets". The acceptance record reads `ACCEPTED` — a ruling on
+the run package, not a conclusion about the target. The one-run authorization is consumed and expires
+with this close; the audit file's existence refuses any further run start.
+
+**Archive:** `milestones/v4.1-ROADMAP.md`, `milestones/v4.1-REQUIREMENTS.md`; close rulings `v4.1-CLOSE-RULINGS.md`.
+
 ## v4.0 DEMO-1A — External Repository Assessment MVP: Build & Certification (Shipped: 2026-09-27)
 
 **Phases completed:** 8 phases (20-27), 98 plans

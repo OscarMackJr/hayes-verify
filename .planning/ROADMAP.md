@@ -7,7 +7,7 @@
 - ✅ **v2.1 — Maintenance/Cleanup** — Phases 10–14 (shipped 2026-09-09)
 - ✅ **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (shipped 2026-09-15)
 - ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
-- 🚧 **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (in progress)
+- ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -145,7 +145,7 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
   the review-gate packet are prepared, and v4.0 stops at the human review gate, reached and not
   performed until the developer rules
 
-### 🚧 v4.1 — DEMO-1B: One-Run Acceptance (Phases 28–32, in progress)
+### ✅ v4.1 — DEMO-1B: One-Run Acceptance (Phases 28–32, shipped 2026-10-03)
 
 **Milestone Goal:** Assess the developer-named target once, live and read-only --
 `https://github.com/oscarmackjr-twg/RiskMVP` at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`,

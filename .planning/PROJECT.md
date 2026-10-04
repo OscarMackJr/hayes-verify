@@ -330,6 +330,14 @@ All four target features shipped. See
 
 ## Current State
 
+**SHIPPED: v4.1 — DEMO-1B: One-Run Acceptance, 2026-10-03.** 5 phases (28-32), 35 plans, 20/20
+requirements. The one authorized run was made and consumed; the sealed package replays byte-identically;
+the developer ruled ACCEPTANCE "Meets" at the blocking gate (R fc2ac0c888) and the acceptance record reads
+`ACCEPTED` (a ruling on the run package, not a conclusion about the target). Archive:
+`.planning/milestones/v4.1-ROADMAP.md`; audit `.planning/v4.1-MILESTONE-AUDIT.md` (tech_debt). The one-run
+authorization is consumed and expired; CLAUDE.md § Scope governs every later milestone. Next milestone is
+not opened. The v4.1-opened state below is history.
+
 **OPENED: v4.1 — DEMO-1B: One-Run Acceptance, 2026-09-27.** Started with
 `/gsd-new-milestone 4.1 DEMO-1B` under the Phase 27 gate rulings and the v4.1 start rulings; the Scope
 amendment is appended to CLAUDE.md. No run has started and the authorization is unconsumed. The v4.0

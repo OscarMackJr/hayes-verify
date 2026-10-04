@@ -36,14 +36,14 @@ The list is presented to the developer with the roadmap for approval.
 
 ### Suite runtime — start ruling Q6
 
-- [ ] **SUITE-01**: The governed full suite runs as serial shards defined by one committed manifest of
+- [x] **SUITE-01**: The governed full suite runs as serial shards defined by one committed manifest of
       explicit test-file lists, each shard a separate `./.venv/Scripts/python.exe -m pytest -p
       tests.aa4_suite_netblock` command that finishes inside the 2-hour in-session limit with measured
       headroom, with no pytest configuration change.
-- [ ] **SUITE-02**: A named test proves the manifest partitions the suite: shards are disjoint, their union
+- [x] **SUITE-02**: A named test proves the manifest partitions the suite: shards are disjoint, their union
       is every `tests/test_*.py` file, nothing is unassigned, per-shard collected counts sum to the
       unsharded count, and a planted negative control makes it fail.
-- [ ] **SUITE-03**: The sharded run reproduces the unsharded baseline once, measured both ways: the same
+- [x] **SUITE-03**: The sharded run reproduces the unsharded baseline once, measured both ways: the same
       passed count and the same nine known-failure node ids.
 
 ### Per-control evidence design — start rulings Q2, Q5
@@ -131,9 +131,9 @@ The list is presented to the developer with the roadmap for approval.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| SUITE-01 | Phase 33 | Pending |
-| SUITE-02 | Phase 33 | Pending |
-| SUITE-03 | Phase 33 | Pending |
+| SUITE-01 | Phase 33 | Complete |
+| SUITE-02 | Phase 33 | Complete |
+| SUITE-03 | Phase 33 | Complete |
 | DESIGN-01 | Phase 34 | Pending |
 | DESIGN-02 | Phase 34 | Pending |
 | DESIGN-03 | Phase 34 | Pending |

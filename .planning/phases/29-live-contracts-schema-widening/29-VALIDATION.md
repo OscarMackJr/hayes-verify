@@ -1,15 +1,21 @@
 ---
 phase: 29
 slug: live-contracts-schema-widening
-status: draft
+status: approved
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: 2026-09-28
+audited: 2026-10-03
+audit_authority: "v4.1 close ruling C4 (.planning/v4.1-CLOSE-RULINGS.md) -- retroactive Nyquist audit"
 ---
 
-# Phase 29 — Validation Strategy
+# Phase 29 -- Validation Strategy
 
-> Per-phase validation contract for feedback sampling during execution.
+> Per-phase validation contract. Seeded as a draft on 2026-09-28; this is a **retroactive** audit
+> written 2026-10-03 after the phase closed, under developer ruling C4 ("Close process gaps first
+> (Recommended)"). It maps each requirement and ROADMAP success criterion to the automated test or
+> recorded human ruling that covers it. It re-rules nothing: the checkpoint ruling is cited from
+> `29-CHECKPOINT-CONTRACTS-GATE.md`, not re-opened.
 
 ---
 
@@ -18,78 +24,81 @@ created: 2026-09-28
 | Property | Value |
 |----------|-------|
 | **Framework** | pytest 8.x (`pyproject.toml`: `pytest>=8,<9`), jsonschema 4.26.0, referencing 0.37.0 |
-| **Config file** | `pyproject.toml` `[tool.pytest.ini_options]` (`testpaths = ["tests"]`, `addopts = "--basetemp=.pytest-temp"`) |
-| **Quick run command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_<file>.py` |
-| **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests` (orchestrator only, backgrounded; read the log's final line) |
-| **Estimated runtime** | quick: under 60 s; full suite: 1-8 h |
-
-Never bare `python`; never `--basetemp` on the command line; one pytest process at a time; runs
-over 60 s go in the background with a scratchpad log; never judge from a piped exit code.
+| **Config file** | `pyproject.toml` `[tool.pytest.ini_options]` |
+| **Quick run command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_review_gate_record.py` |
+| **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests` (background; 1-8 h; not run by this audit) |
+| **Measured (audit)** | 147 passed in 2.68 s, one process, 2026-10-03 |
 
 ---
 
-## Sampling Rate
+## Requirement Coverage
 
-- **After every task commit:** the new or touched `tests/test_demo1b_*.py` file(s), plus
-  `tests/test_lint_line_length_regression.py`.
-- **After every plan wave that adds or edits a schema or a `src/hayes_verify` module (29-01, 29-02; 29-04 re-checks before the gate; 29-03 touches neither):** every `tests/test_demo1b_*.py` file, plus
-  `tests/test_demo1a_certification.py` (demo1a stays byte-identical, D29-01),
-  `tests/test_demo1a_phase_governance.py` (module count 19 unchanged) and every
-  `tests/test_demo0_*.py` (the Phase 15 discovery-token lesson for any new `src/hayes_verify` module).
-- **Before verification:** the orchestrator's full-suite run. Its failures must be exactly the known
-  set: DI-26-01, DI-26-02 and the four DI-28-SUITE-01 tests.
-- **Max feedback latency:** 60 s per task (foreground only under 60 s).
+| Requirement | Verdict | Covering test(s) / record |
+|-------------|---------|---------------------------|
+| LCONTRACT-01 | COVERED | `tests/test_demo1b_live_assessment_package_schema.py`: `test_cross_marker_a_fixture_marked_record_in_a_live_package_is_refused`, `test_cross_marker_against_demo1a_a_live_marked_record_in_a_fixture_package_is_refused`, `test_cross_marker_refusal_is_load_bearing_in_both_directions` (non-vacuity), `test_every_object_schema_declares_additional_properties_false`. |
+| LCONTRACT-02 | COVERED | `tests/test_demo1b_live_target_contract_schema.py`: `test_demo1a_refuses_live_target_tuple_by_its_own_unmodified_constants`, `test_demo1a_refuses_live_constants_one_at_a_time`, `test_demo1a_refuses_live_constants_because_of_its_consts`, `test_the_live_contract_refuses_the_demo1a_fixture_contract`, `test_a_branch_or_ref_beside_or_instead_of_the_sha_is_rejected`, `test_every_object_schema_declares_additional_properties_false` + `test_the_additional_properties_sweep_fires_on_a_planted_open_object`. |
+
+## ROADMAP Success Criteria Coverage
+
+| # | Criterion (short) | Verdict | Evidence |
+|---|-------------------|---------|----------|
+| 1 | Closed live marker beside `fixture:`; cross-marker refusal both directions | COVERED | LCONTRACT-01 row |
+| 2 | Live target tuple admitted, `additionalProperties: false`; fixture constants refuse a live tuple | COVERED | LCONTRACT-02 row |
+| 3 | Each widened schema/const reviewed as Phase 21 was; every admitted shape backed by a named test | COVERED (automated) + recorded human ruling | Automated: `tests/test_demo1b_review_gate_record.py::test_checkpoint_packet_constraint_tables_name_exactly_the_phase_29_schema_tests`, `::test_the_approved_contract_bytes_are_unchanged_since_the_approval_commit`, `::test_checkpoint_record_shape_check_fires_on_a_malformed_ruled_record`. Manual: LIVE_TARGET and LIVE_PACKAGE both ruled "Approve" by the developer, 2026-09-28, record committed alone at `9674daa5e1`. Cited, never re-ruled. |
 
 ---
 
 ## Per-Task Verification Map
 
-Filled in by the planner from the plans' `<verify>` commands. Every test file is created by the
-task that first runs it; no task depends on a file a later task creates, except 29-01 Task 1's
-two loader tests and 29-03 Task 1's twelve file-reading tests, which are RED by design until
-the same plan's next task.
-
 | Task | Wave | Req / Decision | Behavior | Automated Command | Status |
 |------|------|----------------|----------|-------------------|--------|
-| 29-01 T1 | 1 | D29-01 | Loader guards; module import allowlist (Phase 15 tokens) | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_contracts.py -k "prefix or outside_the_schema or without_an_id or allowlist"` (6 passed, 2 deselected) | ⬜ pending |
-| 29-01 T2 | 1 | LCONTRACT-02, D29-08/09/10 | Live target contract: exact tuple, references, closure, cross-refusal, pinned values vs the record at e92a5c7 | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_contracts.py` (67 passed); `-k demo1a_refuses_live` selects 7 | ⬜ pending |
-| 29-01 T3 | 1 | D29-01, H13 | demo1a byte-identical; module count 19; DEMO-0 discovery unchanged | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase_governance.py -k reached_by_the_scanner` (1 passed), plus backgrounded certification, profile-boundaries and `tests/test_demo0_*.py` runs (0 failed) | ⬜ pending |
-| 29-02 T1 | 2 | LCONTRACT-01, D29-02..07 | Live package: declared-paths diff, cross-marker both directions, marker rules, kind, embedding, closure | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_assessment_package_schema.py tests/test_demo1b_live_target_contract_schema.py tests/test_demo1b_contracts.py` (100 passed); `-k cross_marker` 6, `-k cross_marker_against_demo1a` 2, `-k declared_paths` 2 | ⬜ pending |
-| 29-02 T2 | 2 | D29-01, H13 | demo1a byte-identical after the second schema; DEMO-0 unchanged | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_assessment_package_schema.py -k "id_names_result_or_evidence or unmutated_package_fixture"` (2 passed), plus backgrounded regression runs (0 failed) | ⬜ pending |
-| 29-03 T1 | 3 | D29-11 | Gate constants; fail-closed structural checks and their positive controls | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_review_gate_record.py -k "fires or every_header_is"` (7 passed, 12 deselected) | ⬜ pending |
-| 29-03 T2 | 3 | D29-11, criterion 3 | Packet tables = AST-derived test sets (31 / 20); skeleton wholly unruled | the unruled-state `./.venv/Scripts/python.exe -c` command in 29-03 Task 2 `<verify>`; gate file 19 passed | ⬜ pending |
-| 29-04 T1 | 4 | D29-11 | Gate ready, unruled, contracts unchanged since K, K..T = 0 | the unruled-state `./.venv/Scripts/python.exe -c` command in 29-04 Task 1 `<verify>`; `git rev-list --count "$K..$T"` prints 0 | ⬜ pending |
-| 29-04 T2 | 4 | D29-11 (manual) | Blocking human checkpoint; orchestrator asks each item separately | after the ruling: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_review_gate_record.py` (19 passed) | ⬜ pending |
+| 29-01 T1 | 1 | D29-01 | Loader guards; import allowlist | `... tests/test_demo1b_contracts.py tests/test_demo1b_contracts_hardening.py` | green (17 + 15) |
+| 29-01 T2 | 1 | LCONTRACT-02 | Live target contract, cross-refusal | `... tests/test_demo1b_live_target_contract_schema.py` | green (59) |
+| 29-01 T3 / 29-02 T2 | 1-2 | D29-01 | demo1a byte-identical | `git diff --quiet 7971cd70aa -- 'schemas/demo1a_*' 'src/hayes_verify/demo1a_*'` (recorded in 29-VERIFICATION.md; not re-run here) | green (recorded) |
+| 29-02 T1 | 2 | LCONTRACT-01 | Live package, cross-marker both ways | `... tests/test_demo1b_live_assessment_package_schema.py` | green (33) |
+| 29-03 T1-T2 | 3 | D29-11, criterion 3 | Gate constants, packet tables = AST test set | `... tests/test_demo1b_review_gate_record.py` | green (23) |
+| 29-04 T1-T2 | 4 | D29-11 (manual) | Blocking checkpoint, ruled by the developer | `... tests/test_demo1b_review_gate_record.py` + ruling record | green + human ruling recorded |
 
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+`...` = `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`.
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_demo1b_live_target_contract_schema.py` — LCONTRACT-02
-- [ ] `tests/test_demo1b_live_assessment_package_schema.py` — LCONTRACT-01, D29-02
-- [ ] `tests/test_demo1b_review_gate_record.py` — D29-11
-- [ ] `tests/fixtures/demo1b/contracts/` — valid live documents that the negative controls mutate
-- [ ] `src/hayes_verify/demo1b_contracts.py` — the loader and validators (no edit to `demo1a_contracts.py`)
+Existing infrastructure covers all phase requirements. All five test files, the two schemas, the
+fixtures under `tests/fixtures/demo1b/contracts/` and `src/hayes_verify/demo1b_contracts.py` exist
+and ran green. This audit added no test.
 
 ---
 
 ## Manual-Only Verifications
 
-| Behavior | Requirement | Why Manual | Test Instructions |
-|----------|-------------|------------|-------------------|
-| Developer review of each live contract (one item per contract) | LCONTRACT-01, LCONTRACT-02, ROADMAP criterion 3 | D29-11: a blocking human checkpoint; no test can rule | The orchestrator asks each item through its own AskUserQuestion; the answers are recorded verbatim and committed alone |
+| Behavior | Requirement | Why Manual | Record |
+|----------|-------------|------------|--------|
+| Developer review of each live contract (one item per contract) | LCONTRACT-01, LCONTRACT-02, criterion 3 | A human judgement no test can settle (D29-11) | `29-CHECKPOINT-CONTRACTS-GATE.md`, committed alone at `9674daa5e1`; both items "Approve". Performed 2026-09-28; cited, never re-ruled. |
 
 ---
 
+## Validation Audit 2026-10-03
+
+| Metric | Count |
+|--------|-------|
+| Requirements mapped | 2 (LCONTRACT-01, LCONTRACT-02) |
+| ROADMAP criteria mapped | 3 |
+| COVERED | 5 |
+| PARTIAL | 0 |
+| MISSING | 0 |
+| Tests added | 0 |
+
+Re-run (one process, `-p tests.aa4_suite_netblock`): five phase test files, `147 passed in 2.68s`
+(17 + 15 + 59 + 33 + 23). The demo1a byte-identity diff is cited from `29-VERIFICATION.md`, not re-run.
+
 ## Validation Sign-Off
 
-- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] All tasks have automated verify, or a recorded human ruling for the checkpoint task
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify
-- [x] Wave 0 covers all MISSING references
+- [x] Wave 0 covers all MISSING references (none)
 - [x] No watch-mode flags
-- [x] Feedback latency < 60s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** plan-checker VERIFICATION PASSED 2026-09-28 (0 blockers; its 3 warnings closed in this edit)
+**Approval:** audited 2026-10-03 (retroactive, under ruling C4). Agent audit; not a developer ruling.

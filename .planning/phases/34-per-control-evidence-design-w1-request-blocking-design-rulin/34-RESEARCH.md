@@ -410,16 +410,16 @@ Not a rename or migration phase. Omitted.
 | A7 | "Plausibly touches" columns for forks | DESIGN-03 forks | Packet must use computed consequences, not these |
 | A8 | Importing `tests/demo1b_sealed_package.py` from a demo3 test is acceptable | Don't Hand-Roll | CONTEXT says copy builders; the helper is pure and pinned |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **CTRL-052 evidence-authority disagreement does not exist at the pin.**
    - Known: catalog and scope registry both say ORGANIZATION / Organizational evidence for 052 at `62a8955d…`; none of the 21 disagrees; the 14 disagreeing controls are outside the profile; the committed condition map says AGREED. D34-08, ROADMAP, ACQ-02, SUMMARY and FEATURES assert a disagreement (FEATURES cites condition 3 FAILED).
    - Unclear: where that claim came from (a different pin, a different registry file, or a stale reading).
-   - Recommendation: record row 052 "as found" (agreement at the pin, with the measured values and the two blob ids) and flag the research claim as unreproduced in the review packet's facts section as a measured statement, not an agent conclusion. Do not remap the class either way. Surface to the orchestrator; ACQ-02 (Phase 35) inherits the question.
-2. **Fork-id set.** D34-09 lists seven ids; D34-20 asks six questions. Decide: seven ids with `VOCABULARY` and `PRESENCE_ONLY` asked in one question (the question records two sub-answers), or seven questions (two calls: 4 + 3). Claude's-discretion item; must map one-to-one to REQUIREMENTS items (which name five).
-3. **SEC-23-01 bump.** The 44 to 45 edit is a numeric change to an existing assertion. D34-13 pre-registers the row and D30-06/D31-03 set the precedent, so it is planned as authorised; if the orchestrator reads D34-21 strictly, ask first.
-4. **Where a post-checkpoint `partial ruling` leaves ROADMAP criterion 2.** The phase may close on the ruled part (D34-20); the counts record then carries `NOT_RULED` forks. No action for research; flag for the verifier.
-5. **Thresholds.** Which thresholds count as `unruled` per row is a design judgement; list them explicitly per D34-06 and do not invent values.
+   - Recommendation: record row 052 "as found" (agreement at the pin, with the measured values and the two blob ids) and flag the research claim as unreproduced in the review packet's facts section as a measured statement, not an agent conclusion. Do not remap the class either way. Surface to the orchestrator; ACQ-02 (Phase 35) inherits the question. RESOLVED: 34-02 records row 052 as found (agreement at the pin, disclosure `EVIDENCE_AUTHORITY_DISAGREEMENT_NOT_REPRODUCED_AT_PIN`), pinned by `test_ctrl_052_evidence_authority_is_recorded_as_found_at_the_pin`; not remapped.
+2. **Fork-id set.** D34-09 lists seven ids; D34-20 asks six questions. Decide: seven ids with `VOCABULARY` and `PRESENCE_ONLY` asked in one question (the question records two sub-answers), or seven questions (two calls: 4 + 3). Claude's-discretion item; must map one-to-one to REQUIREMENTS items (which name five). RESOLVED: seven ids and seven questions in two calls (3 + 4), fixed in 34-05 § The questions; the split of D34-20's fourth topic is disclosed to the developer at the checkpoint.
+3. **SEC-23-01 bump.** The 44 to 45 edit is a numeric change to an existing assertion. D34-13 pre-registers the row and D30-06/D31-03 set the precedent, so it is planned as authorised; if the orchestrator reads D34-21 strictly, ask first. RESOLVED: planned as authorised by D34-13 in 34-03 Task 1, same commit as the module; any other assertion change is a developer stop.
+4. **Where a post-checkpoint `partial ruling` leaves ROADMAP criterion 2.** The phase may close on the ruled part (D34-20); the counts record then carries `NOT_RULED` forks. No action for research; flag for the verifier. RESOLVED: 34-07/34-08 build with any fork `NOT_RULED`; the counts record lists open forks and the work they block.
+5. **Thresholds.** Which thresholds count as `unruled` per row is a design judgement; list them explicitly per D34-06 and do not invent values. RESOLVED: 34-02 lists each row's thresholds as `unruled`; no value is invented.
 
 ## Environment Availability
 

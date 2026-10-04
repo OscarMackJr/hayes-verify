@@ -1,8 +1,8 @@
 ---
 phase: 34
 slug: per-control-evidence-design-w1-request-blocking-design-rulin
-status: draft
-nyquist_compliant: false
+status: planned
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-10-04
 ---
@@ -44,7 +44,7 @@ Read pass/fail from pytest's own summary line, never from a piped exit code.
 |-----|----------|-----------|-------------------|-------------|--------|
 | DESIGN-04 | Measurement JSON equals rebuild from committed sources | unit | `tests/test_demo3_field_measurement.py` | ❌ W0 | ⬜ pending |
 | DESIGN-04 | Sealed-package lengths match committed (skip if absent) | unit | `tests/test_demo3_field_measurement.py` | ❌ W0 | ⬜ pending |
-| DESIGN-04 | Every new-schema cap pinned against measured values; no-exemplar list pinned | unit | `tests/test_demo3_schema_caps.py` | ❌ W0 | ⬜ pending |
+| DESIGN-04 | Every new-schema cap pinned against measured values; no-exemplar list pinned | unit | shared helpers from 34-01; cap tests live in each schema-owning plan's own `tests/test_demo3_*.py` module (34-01, 34-02, 34-04, 34-07, 34-08) | ❌ W0 | ⬜ pending |
 | DESIGN-04 | Measurement script leak-scope clean | unit | `tests/test_demo3_field_measurement.py` | ❌ W0 | ⬜ pending |
 | DESIGN-01 | Exactly 21 profile ids, Hayes-proposal const, closed schema + negative controls, reason enum, render check, digest pin | unit | `tests/test_demo3_design_record.py` | ❌ W0 | ⬜ pending |
 | DESIGN-02 | Counts + complement sum to 21; NOT_RULED conservative; live_reachable from real input; pure + import-closed | unit | `tests/test_demo3_support_derivation.py` | ❌ W0 | ⬜ pending |
@@ -87,4 +87,4 @@ No framework install needed.
 - [ ] Feedback latency < 60s
 - [ ] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** plan-checker passed iteration 2 (2026-10-04); per-task status pending execution

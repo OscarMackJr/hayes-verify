@@ -153,3 +153,33 @@ After all restores `git diff --quiet` over the record, schema and builder exits 
     tests/test_demo3_design_record.py: 18 passed in 3.35s
     tests/test_suite_shard_partition.py: 11 passed in 1.14s
     tests/test_aa4_suite_credential_sweep.py: 29 passed in 1.27s
+
+## 34-03 Task 1
+
+N0 (`git status --porcelain | wc -l` at the start of the plan): 265. HEAD at start:
+6cbe0f0e830ea380650263cda8670a939b6154f5.
+
+S2: `./.venv/Scripts/python.exe -c "import hayes_verify; print(hayes_verify.__file__)"` printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py` (under this repository).
+
+### RED: test_the_module_scope_figures_are_the_measured_set (the SEC-23-01 tripwire)
+
+With the new module `src/hayes_verify/demo3_support_derivation.py` on disk and the boundaries file
+not yet edited, the one node id was run.
+
+    >       assert len(outside) == 44
+    E       AssertionError: assert 45 == 44
+    FAILED tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set
+    1 failed in 0.22s
+
+Failure reason: the outside-glob count is 45 against the pinned 44, and no other assertion failed.
+
+### GREEN after the D34-13 pre-registration
+
+`demo3_support_derivation.py` added to `new_since_phase_23`, `== 44` changed to `== 45`, one
+docstring paragraph appended. `git diff --numstat` on the boundaries file before commit: 7 added,
+2 removed (the `== 44` line and the docstring closing line).
+
+    ::test_the_module_scope_figures_are_the_measured_set and
+    ::test_the_outside_glob_routing_exemptions_are_the_measured_set: 2 passed in 0.56s
+    tests/test_demo1a_profile_boundaries.py (whole file, background): 23 passed in 3.31s

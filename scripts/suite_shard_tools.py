@@ -1,0 +1,336 @@
+"""Assign test files to shards and compare run outputs. Launches nothing.
+
+This script assigns files to shards (longest-first to the least-loaded shard,
+ties by path then lowest shard index, no hashing) and compares the captured
+text of an unsharded pytest run with the union of the shard runs, by node id.
+It never starts pytest and never touches the network. It is not the contract:
+the committed manifest tests/suite_shards.json is the contract.
+"""
+
+import argparse
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+_KNOWN_FAILED_PAIRS = (
+    (
+        "tests/test_demo1a_certification_gate_record.py",
+        "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest",
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py",
+        "test_each_golden_replays_through_the_entry_point_and_reproduces",
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py",
+        "test_main_exits_non_zero_under_a_shadowed_hayes_verify",
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py",
+        "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py",
+        "test_the_layers_hold_together_and_cover_what_they_claim",
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py",
+        "test_no_reflog_identity_enters_the_record",
+    ),
+    (
+        "tests/test_demo1a_reconciliation.py",
+        "test_the_committed_record_equals_a_fresh_build",
+    ),
+    (
+        "tests/test_governance_coverage_phase_fourteen_checkpoint.py",
+        "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries",
+    ),
+    (
+        "tests/test_governance_gate_mutation_kills.py",
+        "test_the_mutation_harness_is_not_vacuous_and_restores_every_module",
+    ),
+)
+
+KNOWN_FAILED_IDS = tuple(f"{path}::{name}" for path, name in _KNOWN_FAILED_PAIRS)
+
+_SUMMARY_HEADER = "short test summary info"
+_STATUS_RE = re.compile(r"^(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS) (.*)$")
+_ID_RE = re.compile(r"^tests/[A-Za-z0-9_]+\.py::\S.*$")
+_FINAL_RE = re.compile(
+    r"^(?:=+ )?(\d+ [a-z]+(?:, \d+ [a-z]+)*) in ([0-9.]+) ?s(?: \([0-9:]+\))?(?: =+)?$"
+)
+_COUNT_WORDS = {
+    "failed": "failed",
+    "passed": "passed",
+    "skipped": "skipped",
+    "error": "error",
+    "errors": "error",
+    "warning": None,
+    "warnings": None,
+    "xfailed": None,
+    "xpassed": None,
+    "deselected": None,
+}
+
+
+class RunOutputError(ValueError):
+    """A run output or a junit file that cannot be read as a result."""
+
+
+def assign(seconds_by_file, shard_count=3):
+    """Longest-first to the least-loaded shard; ties by path, then lowest index."""
+    loads = [0.0] * shard_count
+    shards = [[] for _ in range(shard_count)]
+    ordered = sorted(seconds_by_file.items(), key=lambda kv: (-kv[1], kv[0]))
+    for path, secs in ordered:
+        index = min(range(shard_count), key=lambda k: (loads[k], k))
+        shards[index].append(path)
+        loads[index] += secs
+    return [sorted(shard) for shard in shards], loads
+
+
+def file_seconds_from_xml(xml_text, known_files):
+    """Sum junit testcase seconds per file; every known file is seeded at 0.0."""
+    stems = {Path(path).stem: path for path in known_files}
+    totals = {path: 0.0 for path in known_files}
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise RunOutputError(f"junit XML does not parse: {exc}") from exc
+    for case in root.iter("testcase"):
+        classname = case.get("classname") or ""
+        stem = next((part for part in classname.split(".") if part in stems), None)
+        if stem is None:
+            raise RunOutputError(f"testcase maps to no known file: {classname!r}")
+        totals[stems[stem]] += float(case.get("time") or 0.0)
+    return totals
+
+
+def _split_id(rest):
+    """Return the node id of a FAILED, SKIPPED or ERROR line body."""
+    head = rest.split(" - ", 1)[0]
+    if "[" in head and not head.endswith("]"):
+        end = rest.rfind("]")
+        tail = rest.find(" - ", end + 1)
+        head = rest if tail < 0 else rest[:tail]
+    return head.strip()
+
+
+def parse_run_output(text):
+    """Read the -rA block and the final line of a run; refuse a cut-off run."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if _SUMMARY_HEADER in line), None)
+    if start is None:
+        raise RunOutputError("no short test summary block: the run is cut off")
+    sets = {name: set() for name in ("passed", "failed", "skipped", "error", "xfail", "xpass")}
+    final = None
+    for line in lines[start + 1:]:
+        line = line.rstrip()
+        found = _FINAL_RE.match(line)
+        if found:
+            final = found
+            continue
+        status = _STATUS_RE.match(line)
+        if not status:
+            continue
+        kind, rest = status.group(1), status.group(2)
+        node = rest.strip() if kind in ("PASSED", "XFAIL", "XPASS") else _split_id(rest)
+        if not _ID_RE.match(node):
+            raise RunOutputError(f"status line with an unparseable id: {line[:120]!r}")
+        sets[kind.lower()].add(node)
+    if final is None:
+        raise RunOutputError("no final summary line: the run is cut off")
+    counts = {"failed": 0, "passed": 0, "skipped": 0, "error": 0}
+    for number, word in re.findall(r"(\d+) ([a-z]+)", final.group(1)):
+        if word not in _COUNT_WORDS:
+            raise RunOutputError(f"unknown word in the final summary line: {word!r}")
+        key = _COUNT_WORDS[word]
+        if key:
+            counts[key] += int(number)
+    for key, value in counts.items():
+        if value != len(sets[key]):
+            raise RunOutputError(
+                f"final line counts {value} {key} but {len(sets[key])} ids were read"
+            )
+    result = dict(sets)
+    result["counts"] = counts
+    result["seconds"] = float(final.group(2))
+    return result
+
+
+def _status_map(parsed):
+    mapping = {}
+    for kind in ("passed", "failed", "skipped", "error"):
+        for node in parsed[kind]:
+            mapping[node] = kind
+    return mapping
+
+
+def compare(baseline_text, shard_texts, expected_failed=KNOWN_FAILED_IDS):
+    """Return problem strings; the list is empty when the runs are node-id equal."""
+    problems = []
+    try:
+        base = parse_run_output(baseline_text)
+    except RunOutputError as exc:
+        return [f"baseline refused: {exc}"]
+    shards = []
+    for number, text in enumerate(shard_texts, start=1):
+        try:
+            shards.append(parse_run_output(text))
+        except RunOutputError as exc:
+            problems.append(f"shard {number} refused: {exc}")
+    if problems:
+        return problems
+    union = {name: set() for name in ("passed", "failed", "skipped", "error")}
+    seen = {}
+    for number, run in enumerate(shards, start=1):
+        for kind, bucket in union.items():
+            for node in run[kind]:
+                if node in seen:
+                    problems.append(f"id in two shard runs ({seen[node]}, {number}): {node}")
+                seen[node] = number
+                bucket.add(node)
+    for node in sorted(base["passed"] - union["passed"]):
+        problems.append(f"missing from the shards (passed in baseline): {node}")
+    for node in sorted(union["passed"] - base["passed"]):
+        problems.append(f"extra in the shards (not passed in baseline): {node}")
+    base_map, union_map = _status_map(base), _status_map(union)
+    for node in sorted(set(base_map) & set(union_map)):
+        if base_map[node] != union_map[node]:
+            problems.append(f"moved {base_map[node]} to {union_map[node]}: {node}")
+    expected = set(expected_failed)
+    for label, failed in (("baseline", base["failed"]), ("shards", union["failed"])):
+        if failed != expected:
+            problems.append(
+                f"{label} failed set differs from the expected set: "
+                f"unexpected {sorted(failed - expected)} absent {sorted(expected - failed)}"
+            )
+    if base["skipped"] != union["skipped"]:
+        problems.append(
+            f"skipped sets differ: baseline {sorted(base['skipped'])} "
+            f"shards {sorted(union['skipped'])}"
+        )
+    for label, run in (("baseline", base), ("shards", union)):
+        for node in sorted(run["error"]):
+            problems.append(f"{label} error id: {node}")
+    return problems
+
+
+def collection_partition_problems(whole_ids, shard_id_lists):
+    """Problems for an overlap, a gap or a stray id between whole and shard lists."""
+    problems = []
+    whole = set(whole_ids)
+    seen = {}
+    for number, ids in enumerate(shard_id_lists, start=1):
+        for node in ids:
+            if node in seen and seen[node] != number:
+                problems.append(f"id in two shards ({seen[node]}, {number}): {node}")
+            seen.setdefault(node, number)
+            if node not in whole:
+                problems.append(f"id in shard {number} absent from the whole tree: {node}")
+    for node in sorted(whole - set(seen)):
+        problems.append(f"id in no shard: {node}")
+    return problems
+
+
+def _read(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def _manifest_dict(shards):
+    return {
+        "manifest_version": 1,
+        "measured": False,
+        "unsharded_collected": None,
+        "shards": [
+            {"name": f"shard-{i}", "files": files, "collected": None, "seconds": None}
+            for i, files in enumerate(shards, start=1)
+        ],
+    }
+
+
+def _write_text(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
+def _cmd_assign(args):
+    manifest = json.loads(_read(args.manifest))
+    known = sorted({f for shard in manifest["shards"] for f in shard["files"]})
+    seconds = file_seconds_from_xml(_read(args.junit), known)
+    shards, loads = assign(seconds)
+    for i, load in enumerate(loads, start=1):
+        print(f"shard-{i} predicted seconds {load:.2f} files {len(shards[i - 1])}")
+    print(f"largest file seconds {max(seconds.values()):.2f}")
+    if args.table_out:
+        owner = {f: i for i, files in enumerate(shards, start=1) for f in files}
+        rows = sorted(seconds.items(), key=lambda kv: (-kv[1], kv[0]))
+        body = "".join(f"{secs:10.2f}  shard-{owner[f]}  {f}\n" for f, secs in rows)
+        _write_text(args.table_out, body)
+    if args.write_manifest:
+        text = json.dumps(_manifest_dict(shards), indent=2, ensure_ascii=True) + "\n"
+        _write_text(args.write_manifest, text)
+    return 0
+
+
+def _cmd_summarize(args):
+    try:
+        parsed = parse_run_output(_read(args.run))
+    except RunOutputError as exc:
+        print(f"REFUSED {exc}")
+        return 1
+    print(json.dumps({"counts": parsed["counts"], "seconds": parsed["seconds"]}))
+    return 0
+
+
+def _cmd_compare(args):
+    problems = compare(_read(args.baseline), [_read(p) for p in args.shard])
+    for problem in problems:
+        print(problem)
+    print(f"PROBLEMS {len(problems)}")
+    return 1 if problems else 0
+
+
+def _ids(path):
+    return [line.strip() for line in _read(path).splitlines() if "::" in line]
+
+
+def _cmd_collect_check(args):
+    whole = _ids(args.whole)
+    shard_lists = [_ids(p) for p in args.shard]
+    problems = collection_partition_problems(whole, shard_lists)
+    for problem in problems:
+        print(problem)
+    print(f"whole {len(whole)} shards {[len(s) for s in shard_lists]}")
+    print(f"PROBLEMS {len(problems)}")
+    return 1 if problems else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_assign = sub.add_parser("assign")
+    p_assign.add_argument("--junit", required=True)
+    p_assign.add_argument("--manifest", required=True)
+    p_assign.add_argument("--write-manifest")
+    p_assign.add_argument("--table-out")
+    p_assign.set_defaults(func=_cmd_assign)
+    p_sum = sub.add_parser("summarize")
+    p_sum.add_argument("--run", required=True)
+    p_sum.set_defaults(func=_cmd_summarize)
+    p_cmp = sub.add_parser("compare")
+    p_cmp.add_argument("--baseline", required=True)
+    p_cmp.add_argument("--shard", action="append", required=True)
+    p_cmp.set_defaults(func=_cmd_compare)
+    p_col = sub.add_parser("collect-check")
+    p_col.add_argument("--whole", required=True)
+    p_col.add_argument("--shard", action="append", required=True)
+    p_col.set_defaults(func=_cmd_collect_check)
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

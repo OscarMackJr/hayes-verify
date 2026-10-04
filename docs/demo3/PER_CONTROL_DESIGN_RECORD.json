@@ -1,0 +1,1039 @@
+{
+  "defined_terms": {
+    "fixture_evaluable": "A control is fixture-evaluable when, under the recorded design ruling, a Phase 36 evaluator could compare fixture-supplied observed content against an admitted criterion for it: its design row proposes a criterion rather than recording an unsupported reason, and every gating design fork the row depends on is ruled to a value that admits it. A fork that is not ruled never admits it.",
+    "live_reachable": "A control is live-reachable when real EMS applicability authority at the confirmed pin resolves it as applicable, its design row proposes a criterion, and every gating design fork the row depends on, other than the test-only applicability seam, is ruled to a value that admits it. A fork that is not ruled never admits it. Live-reachable states what a live run could reach; it authorizes no run."
+  },
+  "ems_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+  "ems_sources": [
+    {
+      "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+      "path": "registry/archive_assessment_applicability_authority.json",
+      "sha256": "f084607c28e5b223137af0e3e10dffd924f44593fbed6fef87ff801562b192aa"
+    },
+    {
+      "blob": "03c9faa44af37860fe268a74bcb4468e8bfd34c4",
+      "path": "registry/control_catalog.yaml",
+      "sha256": "12bb1a9d2476e4b0208ff51f9296f51462395f01af8d0543ad3c7eae9f039477"
+    },
+    {
+      "blob": "9e896688c58eedd9930f1f5a11acc48d14458934",
+      "path": "registry/control_scope_registry.yaml",
+      "sha256": "db2ceefca2798335241e8117d10a67d6842ff54fb85f3b107478d8e12b1e2e4d"
+    }
+  ],
+  "fork_ids": [
+    "SEAM",
+    "CRITERIA_SOURCE",
+    "NO_CRITERION_OUTCOME",
+    "VOCABULARY",
+    "PRESENCE_ONLY",
+    "EMS_ACQUISITION",
+    "CTRL_033"
+  ],
+  "measurement": {
+    "path": "docs/demo3/FIELD_LENGTH_MEASUREMENT.json",
+    "sha256": "10263d20470bb605ff02afb7d3bd43efbb6d6e0ee907222ebcdb4ed8df36b9fd"
+  },
+  "profile": {
+    "approval_ruling_commit": "3c8e899f0cc489028e50396e6c0dd38f7355289a",
+    "path": "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+    "sha256": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
+  },
+  "record_kind": "DEMO3_PER_CONTROL_DESIGN_RECORD",
+  "rows": [
+    {
+      "control_id": "EMS-CTRL-009",
+      "control_name": "Branch Protection Required",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "enforce_admins.enabled",
+        "statement": "Protection settings of the pinned default branch are read as set."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_EQUALS",
+        "expected": "true",
+        "kind": "CRITERION",
+        "statement": "Administrator enforcement is observed as enabled on the default branch.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S009_BRANCH_PROTECTION",
+          "source": "GITHUB_REST_BRANCH_PROTECTION"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-010",
+      "control_name": "Pull Request Review",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "required_pull_request_reviews.required_approving_review_count",
+        "statement": "The required approving review count is read from the protection reply."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_AT_LEAST",
+        "expected": "UNRULED",
+        "kind": "CRITERION",
+        "statement": "The review count is compared to a threshold the developer has not ruled.",
+        "unruled_thresholds": [
+          "REVIEW_COUNT"
+        ]
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S010_BRANCH_PROTECTION",
+          "source": "GITHUB_REST_BRANCH_PROTECTION"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-011",
+      "control_name": "CODEOWNERS Enforcement",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY"
+      ],
+      "observation": {
+        "reads": "CODEOWNERS blob path at the pinned SHA",
+        "statement": "Presence of a CODEOWNERS file is read; enforcement is a second fact."
+      },
+      "proposal": {
+        "comparison_kind": "ARTIFACT_PRESENT",
+        "expected": "present",
+        "kind": "CRITERION",
+        "statement": "A CODEOWNERS file is observed; presence alone is bound to that fact.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "REPOSITORY_BLOB_CONTENT",
+          "slot_id": "S011_CODEOWNERS_BLOB",
+          "source": "REPOSITORY_BLOB_AT_PINNED_SHA"
+        },
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S011_BRANCH_PROTECTION",
+          "source": "GITHUB_REST_BRANCH_PROTECTION"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-012",
+      "control_name": "Signed Commits",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "required_signatures.enabled",
+        "statement": "The signature requirement of the default branch is read as set."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_EQUALS",
+        "expected": "true",
+        "kind": "CRITERION",
+        "statement": "Required signatures are observed as enabled on the default branch.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S012_BRANCH_PROTECTION",
+          "source": "GITHUB_REST_BRANCH_PROTECTION"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-013",
+      "control_name": "Protected Release Tags",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "rulesets[].target and rulesets[].conditions.ref_name.include",
+        "statement": "Tag-target rulesets and the tag patterns they name are read."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_IN_SET",
+        "expected": "UNRULED",
+        "kind": "CRITERION",
+        "statement": "Ruleset tag patterns are compared to a set the developer has not ruled.",
+        "unruled_thresholds": [
+          "TAG_PATTERN"
+        ]
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S013_RULESETS",
+          "source": "GITHUB_REST_RULESETS"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-014",
+      "control_name": "Mandatory Issue Linkage",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "closingIssuesReferences.totalCount over a pull request sample",
+        "statement": "Issue linkage is read per pull request over a sample."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_AT_LEAST",
+        "expected": "UNRULED",
+        "kind": "CRITERION",
+        "statement": "Linkage is compared over a sample size the developer has not ruled.",
+        "unruled_thresholds": [
+          "SAMPLE_SIZE"
+        ]
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S014_PULL_REQUESTS",
+          "source": "GITHUB_GRAPHQL_PULL_REQUESTS"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-015",
+      "control_name": "Repository Template Compliance",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "is_template",
+        "statement": "The template flag of the repository metadata is read."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_EQUALS",
+        "expected": "true",
+        "kind": "CRITERION",
+        "statement": "The repository is observed as marked a template; no wider meaning.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S015_REPOSITORY_METADATA",
+          "source": "GITHUB_REST_REPOSITORY_METADATA"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-017",
+      "control_name": "Secure Coding Standard",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY"
+      ],
+      "observation": {
+        "reads": "declared standard document path at the pinned SHA",
+        "statement": "Presence of a standard document at a declared path is read."
+      },
+      "proposal": {
+        "comparison_kind": "ARTIFACT_PRESENT",
+        "expected": "present",
+        "kind": "CRITERION",
+        "statement": "A standard document is observed; its content adequacy is not judged.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "REPOSITORY_BLOB_CONTENT",
+          "slot_id": "S017_STANDARD_BLOB",
+          "source": "REPOSITORY_BLOB_AT_PINNED_SHA"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-018",
+      "control_name": "Secret Scanning",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "security_and_analysis.secret_scanning.status",
+        "statement": "The secret scanning status is read from the repository metadata."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_EQUALS",
+        "expected": "enabled",
+        "kind": "CRITERION",
+        "statement": "Secret scanning is observed as enabled; an absent block is a read error.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S018_REPOSITORY_METADATA",
+          "source": "GITHUB_REST_REPOSITORY_METADATA"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-019",
+      "control_name": "Dependency Vulnerability Scanning",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "HTTP status of the vulnerability-alerts endpoint",
+        "statement": "Enablement of vulnerability alerts is read; alert counts are not read."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_EQUALS",
+        "expected": "204",
+        "kind": "CRITERION",
+        "statement": "Vulnerability alerts are observed as enabled by the endpoint status.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S019_VULNERABILITY_ALERTS",
+          "source": "GITHUB_REST_VULNERABILITY_ALERTS"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-020",
+      "control_name": "License Compliance",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY"
+      ],
+      "observation": {
+        "reads": "license.spdx_id",
+        "statement": "The declared license identifier is read."
+      },
+      "proposal": {
+        "comparison_kind": "ARTIFACT_PRESENT",
+        "expected": "present",
+        "kind": "CRITERION",
+        "statement": "A license is observed as declared; compatibility is not judged.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S020_LICENSE",
+          "source": "GITHUB_REST_LICENSE"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-021",
+      "control_name": "SBOM Generation",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY"
+      ],
+      "observation": {
+        "reads": "sbom.packages",
+        "statement": "The dependency graph SBOM reply is read for a package list."
+      },
+      "proposal": {
+        "comparison_kind": "ARTIFACT_PRESENT",
+        "expected": "present",
+        "kind": "CRITERION",
+        "statement": "A graph-derived SBOM is observed; it is not project SBOM generation.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S021_SBOM",
+          "source": "GITHUB_REST_DEPENDENCY_GRAPH_SBOM"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-022",
+      "control_name": "Security Advisory Monitoring",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Platform evidence",
+        "catalog_scope": "PLATFORM",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "PLATFORM",
+        "scope_registry_evidence_authority": "Platform evidence",
+        "scope_registry_scope": "PLATFORM"
+      },
+      "evidence_class": "EMS_PLATFORM_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "security_and_analysis.dependabot_security_updates.status",
+        "statement": "Security update status and alert enablement are read as two signals."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_EQUALS",
+        "expected": "enabled",
+        "kind": "CRITERION",
+        "statement": "Security updates are observed as enabled; triage is not observable.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_PLATFORM_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S022_REPOSITORY_METADATA",
+          "source": "GITHUB_REST_REPOSITORY_METADATA"
+        },
+        {
+          "evidence_class": "EMS_PLATFORM_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S022_VULNERABILITY_ALERTS",
+          "source": "GITHUB_REST_VULNERABILITY_ALERTS"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-030",
+      "control_name": "Disaster Recovery Testing",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Service evidence",
+        "catalog_scope": "SERVICE",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "SERVICE",
+        "scope_registry_evidence_authority": "Service evidence",
+        "scope_registry_scope": "SERVICE"
+      },
+      "evidence_class": "EMS_SERVICE_EVIDENCE",
+      "fork_dependencies": [
+        "NO_CRITERION_OUTCOME"
+      ],
+      "observation": {
+        "reads": "supplied disaster recovery test record",
+        "statement": "A supplied record of a recovery test is read, bound by digest."
+      },
+      "proposal": {
+        "code": "OWNER_ISSUED_RECORD_ONLY",
+        "kind": "UNSUPPORTED_REASON",
+        "note": "A recovery test record is owner-issued and has no published shape; its freshness window and outcome criterion are unruled."
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_SERVICE_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "NO_REAL_EXEMPLAR",
+          "slot_id": "S030_DR_TEST_RECORD",
+          "source": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-033",
+      "control_name": "Reproducible Builds",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY",
+        "CTRL_033"
+      ],
+      "observation": {
+        "reads": "workflow file text at the pinned SHA",
+        "statement": "Workflow text is read for a lockfile-pinned install step."
+      },
+      "proposal": {
+        "comparison_kind": "TEXT_PATTERN_PRESENT",
+        "expected": "lockfile-pinned install command",
+        "kind": "CRITERION",
+        "statement": "A lockfile-pinned install is observed; rebuild is out of scope.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "REPOSITORY_BLOB_CONTENT",
+          "slot_id": "S033_WORKFLOW_BLOB",
+          "source": "REPOSITORY_BLOB_AT_PINNED_SHA"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-039",
+      "control_name": "Release Approval Workflow",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY"
+      ],
+      "observation": {
+        "reads": "environments[].protection_rules[].reviewers",
+        "statement": "Environment reviewer rules and release workflow text are read."
+      },
+      "proposal": {
+        "comparison_kind": "FIELD_AT_LEAST",
+        "expected": "UNRULED",
+        "kind": "CRITERION",
+        "statement": "Environment reviewers are compared to an unruled count.",
+        "unruled_thresholds": [
+          "REVIEW_COUNT"
+        ]
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S039_ENVIRONMENTS",
+          "source": "GITHUB_REST_ENVIRONMENTS"
+        },
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "REPOSITORY_BLOB_CONTENT",
+          "slot_id": "S039_WORKFLOW_BLOB",
+          "source": "REPOSITORY_BLOB_AT_PINNED_SHA"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-042",
+      "control_name": "IaC Security Scanning",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Platform evidence",
+        "catalog_scope": "PLATFORM",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "PLATFORM",
+        "scope_registry_evidence_authority": "Platform evidence",
+        "scope_registry_scope": "PLATFORM"
+      },
+      "evidence_class": "EMS_PLATFORM_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY"
+      ],
+      "observation": {
+        "reads": "workflow file text at the pinned SHA",
+        "statement": "Workflow text is read for the name of an infrastructure scanner."
+      },
+      "proposal": {
+        "comparison_kind": "TEXT_PATTERN_PRESENT",
+        "expected": "infrastructure scanner name",
+        "kind": "CRITERION",
+        "statement": "A scanner name is observed in workflow text; only presence is read.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_PLATFORM_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "REPOSITORY_BLOB_CONTENT",
+          "slot_id": "S042_WORKFLOW_BLOB",
+          "source": "REPOSITORY_BLOB_AT_PINNED_SHA"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-052",
+      "control_name": "AI Attribution",
+      "disclosures": [
+        {
+          "code": "EVIDENCE_AUTHORITY_DISAGREEMENT_NOT_REPRODUCED_AT_PIN",
+          "note": "At pin 62a8955dc28d9458cd1167fad314926e057c31fc the control catalog and the scope registry carry the same scope (ORGANIZATION) and the same evidence authority (Organizational evidence). The v5.0 planning premise that they disagree was not reproduced at the pin. The class is recorded as profiled and is not remapped."
+        }
+      ],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Organizational evidence",
+        "catalog_scope": "ORGANIZATION",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "ORGANIZATION",
+        "scope_registry_evidence_authority": "Organizational evidence",
+        "scope_registry_scope": "ORGANIZATION"
+      },
+      "evidence_class": "EMS_ORGANIZATIONAL_EVIDENCE",
+      "fork_dependencies": [
+        "NO_CRITERION_OUTCOME"
+      ],
+      "observation": {
+        "reads": "supplied organization policy statement or attribution manifest",
+        "statement": "A supplied policy statement or manifest is read, bound by digest."
+      },
+      "proposal": {
+        "code": "OWNER_ISSUED_RECORD_ONLY",
+        "kind": "UNSUPPORTED_REASON",
+        "note": "An organization policy statement is owner-issued and has no published shape."
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_ORGANIZATIONAL_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "NO_REAL_EXEMPLAR",
+          "slot_id": "S052_ATTRIBUTION_RECORD",
+          "source": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-062",
+      "control_name": "Schema Version Control",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Application evidence",
+        "catalog_scope": "APPLICATION",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "APPLICATION",
+        "scope_registry_evidence_authority": "Application evidence",
+        "scope_registry_scope": "APPLICATION"
+      },
+      "evidence_class": "EMS_APPLICATION_EVIDENCE",
+      "fork_dependencies": [
+        "NO_CRITERION_OUTCOME"
+      ],
+      "observation": {
+        "reads": "supplied schema and migration inventory with versions",
+        "statement": "A supplied inventory of schema versions is read, bound by digest."
+      },
+      "proposal": {
+        "code": "SHAPE_UNKNOWN",
+        "kind": "UNSUPPORTED_REASON",
+        "note": "An application inventory has no published shape; reading repository migration files instead would change the evidence class."
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_APPLICATION_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "NO_REAL_EXEMPLAR",
+          "slot_id": "S062_SCHEMA_INVENTORY",
+          "source": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-075",
+      "control_name": "Continuous Compliance Scan",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "EMS evidence",
+        "catalog_scope": "EMS",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "EMS",
+        "scope_registry_evidence_authority": "EMS evidence",
+        "scope_registry_scope": "EMS"
+      },
+      "evidence_class": "EMS_EMS_EVIDENCE",
+      "fork_dependencies": [
+        "NO_CRITERION_OUTCOME",
+        "EMS_ACQUISITION"
+      ],
+      "observation": {
+        "reads": "supplied record of EMS scan runs against the target",
+        "statement": "A supplied record of EMS scan runs is read, bound by digest."
+      },
+      "proposal": {
+        "code": "EMS_ISSUED_RECORD_ONLY",
+        "kind": "UNSUPPORTED_REASON",
+        "note": "Only EMS can issue a record of its own scan runs; a fixture cannot stand in for one."
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_EMS_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "NO_REAL_EXEMPLAR",
+          "slot_id": "S075_EMS_SCAN_RECORD",
+          "source": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+        }
+      ]
+    },
+    {
+      "control_id": "EMS-CTRL-079",
+      "control_name": "Repository Health Review",
+      "disclosures": [],
+      "ems_facts": {
+        "archive_evidence_capability": "REPOSITORY_CONTENT_FACTS_ONLY",
+        "catalog_description_present": false,
+        "catalog_evidence_authority": "Repository evidence",
+        "catalog_scope": "REPOSITORY",
+        "classification_status": "PROVISIONAL",
+        "evidence_authority_agreement": "AGREE",
+        "not_applicable_rule_present": false,
+        "required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
+        "scope_registry_evidence_authority": "Repository evidence",
+        "scope_registry_scope": "REPOSITORY"
+      },
+      "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+      "fork_dependencies": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY"
+      ],
+      "observation": {
+        "reads": "files.readme and files.security",
+        "statement": "The community profile reply is read for health files."
+      },
+      "proposal": {
+        "comparison_kind": "ARTIFACT_PRESENT",
+        "expected": "present",
+        "kind": "CRITERION",
+        "statement": "Health files are observed; a review is a human act and is not read.",
+        "unruled_thresholds": []
+      },
+      "proposal_label": "Hayes proposal",
+      "slots": [
+        {
+          "evidence_class": "EMS_REPOSITORY_EVIDENCE",
+          "minimum_count": 1,
+          "minimum_count_basis": "DECLARED",
+          "shape_basis": "PUBLISHED_API_SHAPE",
+          "slot_id": "S079_COMMUNITY_PROFILE",
+          "source": "GITHUB_REST_COMMUNITY_PROFILE"
+        }
+      ]
+    }
+  ],
+  "schema_version": "1",
+  "statement": "Every row is a Hayes proposal. Nothing in this record is a developer ruling or an EMS value."
+}

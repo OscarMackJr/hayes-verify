@@ -1,0 +1,532 @@
+{
+  "$id": "https://hayes-verify.example/demo3/per_control_design.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "defined_terms": {
+      "additionalProperties": false,
+      "properties": {
+        "fixture_evaluable": {
+          "const": "A control is fixture-evaluable when, under the recorded design ruling, a Phase 36 evaluator could compare fixture-supplied observed content against an admitted criterion for it: its design row proposes a criterion rather than recording an unsupported reason, and every gating design fork the row depends on is ruled to a value that admits it. A fork that is not ruled never admits it.",
+          "type": "string"
+        },
+        "live_reachable": {
+          "const": "A control is live-reachable when real EMS applicability authority at the confirmed pin resolves it as applicable, its design row proposes a criterion, and every gating design fork the row depends on, other than the test-only applicability seam, is ruled to a value that admits it. A fork that is not ruled never admits it. Live-reachable states what a live run could reach; it authorizes no run.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fixture_evaluable",
+        "live_reachable"
+      ],
+      "type": "object"
+    },
+    "ems_pin": {
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "ems_sources": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "blob": {
+            "pattern": "^[0-9a-f]{40}$",
+            "type": "string"
+          },
+          "path": {
+            "enum": [
+              "registry/archive_assessment_applicability_authority.json",
+              "registry/control_catalog.yaml",
+              "registry/control_scope_registry.yaml"
+            ],
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blob",
+          "path",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "fork_ids": {
+      "const": [
+        "SEAM",
+        "CRITERIA_SOURCE",
+        "NO_CRITERION_OUTCOME",
+        "VOCABULARY",
+        "PRESENCE_ONLY",
+        "EMS_ACQUISITION",
+        "CTRL_033"
+      ],
+      "type": "array"
+    },
+    "measurement": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/FIELD_LENGTH_MEASUREMENT.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "profile": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "path": {
+          "const": "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_ruling_commit",
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "record_kind": {
+      "const": "DEMO3_PER_CONTROL_DESIGN_RECORD",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {
+            "pattern": "^EMS-CTRL-[0-9]{3}$",
+            "type": "string"
+          },
+          "control_name": {
+            "enum": [
+              "AI Attribution",
+              "Branch Protection Required",
+              "CODEOWNERS Enforcement",
+              "Continuous Compliance Scan",
+              "Dependency Vulnerability Scanning",
+              "Disaster Recovery Testing",
+              "IaC Security Scanning",
+              "License Compliance",
+              "Mandatory Issue Linkage",
+              "Protected Release Tags",
+              "Pull Request Review",
+              "Release Approval Workflow",
+              "Repository Health Review",
+              "Repository Template Compliance",
+              "Reproducible Builds",
+              "SBOM Generation",
+              "Schema Version Control",
+              "Secret Scanning",
+              "Secure Coding Standard",
+              "Security Advisory Monitoring",
+              "Signed Commits"
+            ],
+            "type": "string"
+          },
+          "disclosures": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "EVIDENCE_AUTHORITY_DISAGREEMENT_NOT_REPRODUCED_AT_PIN"
+                  ],
+                  "type": "string"
+                },
+                "note": {
+                  "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "note"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ems_facts": {
+            "additionalProperties": false,
+            "properties": {
+              "archive_evidence_capability": {
+                "enum": [
+                  "REPOSITORY_CONTENT_FACTS_ONLY"
+                ],
+                "type": "string"
+              },
+              "catalog_description_present": {
+                "type": "boolean"
+              },
+              "catalog_evidence_authority": {
+                "enum": [
+                  "Application evidence",
+                  "EMS evidence",
+                  "Organizational evidence",
+                  "Platform evidence",
+                  "Repository evidence",
+                  "Service evidence"
+                ],
+                "type": "string"
+              },
+              "catalog_scope": {
+                "enum": [
+                  "APPLICATION",
+                  "EMS",
+                  "ORGANIZATION",
+                  "PLATFORM",
+                  "REPOSITORY",
+                  "SERVICE"
+                ],
+                "type": "string"
+              },
+              "classification_status": {
+                "enum": [
+                  "PROVISIONAL"
+                ],
+                "type": "string"
+              },
+              "evidence_authority_agreement": {
+                "enum": [
+                  "AGREE"
+                ],
+                "type": "string"
+              },
+              "not_applicable_rule_present": {
+                "type": "boolean"
+              },
+              "required_non_repository_authority": {
+                "enum": [
+                  "APPLICATION",
+                  "EMS",
+                  "ORGANIZATION",
+                  "PLATFORM",
+                  "REPOSITORY_CONTENT_ONLY",
+                  "SERVICE"
+                ],
+                "type": "string"
+              },
+              "scope_registry_evidence_authority": {
+                "enum": [
+                  "Application evidence",
+                  "EMS evidence",
+                  "Organizational evidence",
+                  "Platform evidence",
+                  "Repository evidence",
+                  "Service evidence"
+                ],
+                "type": "string"
+              },
+              "scope_registry_scope": {
+                "enum": [
+                  "APPLICATION",
+                  "EMS",
+                  "ORGANIZATION",
+                  "PLATFORM",
+                  "REPOSITORY",
+                  "SERVICE"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "archive_evidence_capability",
+              "catalog_description_present",
+              "catalog_evidence_authority",
+              "catalog_scope",
+              "classification_status",
+              "evidence_authority_agreement",
+              "not_applicable_rule_present",
+              "required_non_repository_authority",
+              "scope_registry_evidence_authority",
+              "scope_registry_scope"
+            ],
+            "type": "object"
+          },
+          "evidence_class": {
+            "enum": [
+              "EMS_APPLICATION_EVIDENCE",
+              "EMS_EMS_EVIDENCE",
+              "EMS_ORGANIZATIONAL_EVIDENCE",
+              "EMS_PLATFORM_EVIDENCE",
+              "EMS_REPOSITORY_EVIDENCE",
+              "EMS_SERVICE_EVIDENCE"
+            ],
+            "type": "string"
+          },
+          "fork_dependencies": {
+            "items": {
+              "enum": [
+                "SEAM",
+                "CRITERIA_SOURCE",
+                "NO_CRITERION_OUTCOME",
+                "VOCABULARY",
+                "PRESENCE_ONLY",
+                "EMS_ACQUISITION",
+                "CTRL_033"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "observation": {
+            "additionalProperties": false,
+            "properties": {
+              "reads": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "statement": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "reads",
+              "statement"
+            ],
+            "type": "object"
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "comparison_kind": {
+                    "enum": [
+                      "FIELD_EQUALS",
+                      "FIELD_IN_SET",
+                      "FIELD_AT_LEAST",
+                      "ARTIFACT_PRESENT",
+                      "TEXT_PATTERN_PRESENT"
+                    ],
+                    "type": "string"
+                  },
+                  "expected": {
+                    "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "CRITERION",
+                    "type": "string"
+                  },
+                  "statement": {
+                    "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                    "type": "string"
+                  },
+                  "unruled_thresholds": {
+                    "items": {
+                      "enum": [
+                        "FRESHNESS_WINDOW",
+                        "SAMPLE_SIZE",
+                        "REVIEW_COUNT",
+                        "TAG_PATTERN"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "comparison_kind",
+                  "expected",
+                  "kind",
+                  "statement",
+                  "unruled_thresholds"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "SHAPE_UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "UNSUPPORTED_REASON",
+                    "type": "string"
+                  },
+                  "note": {
+                    "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "kind",
+                  "note"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "proposal_label": {
+            "const": "Hayes proposal",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "evidence_class": {
+                  "enum": [
+                    "EMS_APPLICATION_EVIDENCE",
+                    "EMS_EMS_EVIDENCE",
+                    "EMS_ORGANIZATIONAL_EVIDENCE",
+                    "EMS_PLATFORM_EVIDENCE",
+                    "EMS_REPOSITORY_EVIDENCE",
+                    "EMS_SERVICE_EVIDENCE"
+                  ],
+                  "type": "string"
+                },
+                "minimum_count": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "minimum_count_basis": {
+                  "enum": [
+                    "DECLARED"
+                  ],
+                  "type": "string"
+                },
+                "shape_basis": {
+                  "enum": [
+                    "PUBLISHED_API_SHAPE",
+                    "REPOSITORY_BLOB_CONTENT",
+                    "NO_REAL_EXEMPLAR"
+                  ],
+                  "type": "string"
+                },
+                "slot_id": {
+                  "enum": [
+                    "S009_BRANCH_PROTECTION",
+                    "S010_BRANCH_PROTECTION",
+                    "S011_BRANCH_PROTECTION",
+                    "S011_CODEOWNERS_BLOB",
+                    "S012_BRANCH_PROTECTION",
+                    "S013_RULESETS",
+                    "S014_PULL_REQUESTS",
+                    "S015_REPOSITORY_METADATA",
+                    "S017_STANDARD_BLOB",
+                    "S018_REPOSITORY_METADATA",
+                    "S019_VULNERABILITY_ALERTS",
+                    "S020_LICENSE",
+                    "S021_SBOM",
+                    "S022_REPOSITORY_METADATA",
+                    "S022_VULNERABILITY_ALERTS",
+                    "S030_DR_TEST_RECORD",
+                    "S033_WORKFLOW_BLOB",
+                    "S039_ENVIRONMENTS",
+                    "S039_WORKFLOW_BLOB",
+                    "S042_WORKFLOW_BLOB",
+                    "S052_ATTRIBUTION_RECORD",
+                    "S062_SCHEMA_INVENTORY",
+                    "S075_EMS_SCAN_RECORD",
+                    "S079_COMMUNITY_PROFILE"
+                  ],
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "GITHUB_GRAPHQL_PULL_REQUESTS",
+                    "GITHUB_REST_BRANCH_PROTECTION",
+                    "GITHUB_REST_COMMUNITY_PROFILE",
+                    "GITHUB_REST_DEPENDENCY_GRAPH_SBOM",
+                    "GITHUB_REST_ENVIRONMENTS",
+                    "GITHUB_REST_LICENSE",
+                    "GITHUB_REST_REPOSITORY_METADATA",
+                    "GITHUB_REST_RULESETS",
+                    "GITHUB_REST_VULNERABILITY_ALERTS",
+                    "REPOSITORY_BLOB_AT_PINNED_SHA",
+                    "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "evidence_class",
+                "minimum_count",
+                "minimum_count_basis",
+                "shape_basis",
+                "slot_id",
+                "source"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "control_id",
+          "control_name",
+          "disclosures",
+          "ems_facts",
+          "evidence_class",
+          "fork_dependencies",
+          "observation",
+          "proposal",
+          "proposal_label",
+          "slots"
+        ],
+        "type": "object"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "statement": {
+      "const": "Every row is a Hayes proposal. Nothing in this record is a developer ruling or an EMS value.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "defined_terms",
+    "ems_pin",
+    "ems_sources",
+    "fork_ids",
+    "measurement",
+    "profile",
+    "record_kind",
+    "rows",
+    "schema_version",
+    "statement"
+  ],
+  "type": "object"
+}

@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
-  "measured": false,
-  "unsharded_collected": null,
+  "measured": true,
+  "unsharded_collected": 4995,
   "shards": [
     {
       "name": "shard-1",
@@ -66,8 +66,8 @@
         "tests/test_stream_portfolio_envelope_schema.py",
         "tests/test_test_quality_family.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1985,
+      "seconds": 2375.44
     },
     {
       "name": "shard-2",
@@ -133,8 +133,8 @@
         "tests/test_repository_filesystem_family.py",
         "tests/test_stream_adapter_aa4.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1443,
+      "seconds": 2321.62
     },
     {
       "name": "shard-3",
@@ -200,8 +200,8 @@
         "tests/test_suite_shard_partition.py",
         "tests/test_test_quality_ctrl026_ctrl032_ctrl060.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1567,
+      "seconds": 2423.84
     }
   ]
 }

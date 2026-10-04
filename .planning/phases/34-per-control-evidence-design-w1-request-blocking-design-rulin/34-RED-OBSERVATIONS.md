@@ -84,3 +84,72 @@ Gates, run after the new file (each one process at a time):
     tests/test_suite_shard_partition.py: 11 passed in 0.98s
     tests/test_aa4_suite_credential_sweep.py: 29 passed in 12.29s
     tests/test_aa4_run_record_sink.py: 23 passed in 1.21s
+
+## 34-02 Task 3
+
+Each RED selects one node id of `tests/test_demo3_design_record.py`. Backups in the session
+scratchpad; sha256 recorded before and compared after each restore.
+
+### RED 1: test_the_committed_record_equals_the_builder_output
+
+Disarm: in `docs/demo3/PER_CONTROL_DESIGN_RECORD.json` the disclosure note text `disagree was not
+reproduced at the pin` edited to `disagree was reproduced at the pin`. sha256 before
+`275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60`.
+
+    E       assert b'{\n  "defin... value."\n}\n' == b'{\n  "defin... value."\n}\n'
+    E         At index 32299 diff: b'r' != b'n'
+    1 failed in 3.60s
+
+Failure reason: the committed bytes differ from the builder output. Restored: sha256 after equals
+`275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60`; `git diff --quiet` exits 0.
+
+### RED 2: test_fork_tags_follow_the_tagging_rule
+
+Planted control (in the test): a row copy with `SEAM` removed is reported by `_tag_problems` as
+exactly that control id; the assertion sits in the test and passes only while the helper fires.
+
+Disarm: in `tests/demo3_design_builder.py` `required_fork_tags`, `wanted.add("PRESENCE_ONLY")`
+changed to `wanted.discard("PRESENCE_ONLY")`. sha256 before
+`80d8ecee796aca6757ff8fdf0240ba413180352ef7c966c400a7e79a9fb2cdeb`.
+
+    E       AssertionError: assert ['EMS-CTRL-01...TRL-042', ...] == []
+    E         Left contains 7 more items, first extra item: 'EMS-CTRL-011'
+    1 failed in 0.27s
+
+Failure reason: the seven presence-comparison rows no longer match their committed tags. Restored:
+sha256 after equals `80d8ecee796aca6757ff8fdf0240ba413180352ef7c966c400a7e79a9fb2cdeb`.
+
+### RED 3: test_ctrl_052_evidence_authority_is_recorded_as_found_at_the_pin
+
+Disarm: the 052 row `ems_facts.evidence_authority_agreement` flipped from `AGREE` to `DISAGREE` in
+the committed JSON. sha256 while disarmed
+`ef98e4599e6e64f1fda41115f980e1aabc616ad62b70ce04bec804350ab915f0`.
+
+    E       AssertionError: assert 'DISAGREE' == 'AGREE'
+    1 failed in 3.29s
+
+Failure reason: the recorded agreement differs from the equality computed from the registries read
+at the pin. Restored: sha256 after equals
+`275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60`.
+
+### RED 4: test_the_design_schema_caps_are_pinned_by_measured_values
+
+Disarm: `maxLength: 5` added to the `control_id` node of the committed schema (the committed file
+rather than a scratch copy; the test also carries the same cap on an in-memory copy as its own
+control). sha256 before `4fe8e213b828523c6b54af349ec1d9b74e30b60e0fcd5f54ae79ec41621f076a`,
+disarmed `1df902d7c3731debae51c3f77293f841530c7c0f9b79aa861077804e0b636100`.
+
+    E       Left contains one more item: '/properties/rows/items/properties/control_id: maxLength is
+            below the measured maximum length'
+    1 failed in 0.59s
+
+Failure reason: `cap_problems` reports a cap below the measured length 12. Restored: sha256 after
+equals `4fe8e213b828523c6b54af349ec1d9b74e30b60e0fcd5f54ae79ec41621f076a`.
+
+### GREEN
+
+After all restores `git diff --quiet` over the record, schema and builder exits 0.
+
+    tests/test_demo3_design_record.py: 18 passed in 3.35s
+    tests/test_suite_shard_partition.py: 11 passed in 1.14s
+    tests/test_aa4_suite_credential_sweep.py: 29 passed in 1.27s

@@ -1,16 +1,22 @@
 ---
 phase: 32
 slug: demo-1-acceptance-certification
-status: draft
+status: approved
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: 2026-10-02
+audited: 2026-10-03
+audit_authority: "v4.1 close ruling C4 (.planning/v4.1-CLOSE-RULINGS.md) -- retroactive Nyquist audit"
 ---
 
-# Phase 32 — Validation Strategy
+# Phase 32 -- Validation Strategy
 
-> Per-phase validation contract for feedback sampling during execution. Source: 32-RESEARCH.md
-> § Validation Architecture. Test names below are the research's proposals; the planner finalises them.
+> Per-phase validation contract. Seeded as a draft on 2026-10-02; this is a **retroactive** audit
+> written 2026-10-03 after the phase closed, under developer ruling C4 ("Close process gaps first
+> (Recommended)"). It maps each requirement and ROADMAP success criterion to the automated test or
+> recorded human ruling that covers it, and re-runs the phase's own test files. It re-rules nothing:
+> the acceptance ruling is cited from `32-CHECKPOINT-ACCEPTANCE-GATE.md` (committed alone at
+> `fc2ac0c888`), not re-opened or re-verified. No network, no live run, nothing written under `evidence/`.
 
 ---
 
@@ -18,100 +24,92 @@ created: 2026-10-02
 
 | Property | Value |
 |----------|-------|
-| **Framework** | pytest 8.4.2 (configured in `pyproject.toml` `[tool.pytest.ini_options]`) |
-| **Config file** | `pyproject.toml` (`testpaths=["tests"]`, `addopts="--basetemp=.pytest-temp"`) |
-| **Quick run command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock <the one file the task touched>`, run in the background if it may take over ~1 min |
-| **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock`, always in the background, launched by the orchestrator only, never piped |
-| **Estimated runtime** | quick: under 5 min per file; full: 1-8 h (1 h 45 min in Phase 31) |
-
-Never bare `python` (T-1-28). Never two pytest processes at once. Never `--basetemp` on the command line.
-Never judge pass or fail from a piped command's exit code.
+| **Framework** | pytest 8.4.2 (`pyproject.toml` `[tool.pytest.ini_options]`) |
+| **Quick run command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1b_live_package_replay.py tests/test_demo1b_acceptance_packet.py tests/test_demo1b_acceptance_gate_record.py` (background it; about 1.6 min) |
+| **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` (background; 1-8 h; not run by this audit; recorded at phase close: `9 failed, 4974 passed, 1 skipped`, the known nine) |
+| **Measured (audit)** | 105 passed in 98.07 s, one process, 2026-10-03; 0 skipped, so the real-package replay and rebuild tests ran |
 
 ---
 
-## Sampling Rate
+## Requirement Coverage
 
-- **After every task commit:** the one new or edited test file, then `tests/test_demo1b_phase30_governance.py`,
-  `tests/test_demo1b_consumption_record.py` and `tests/test_lint_line_length_regression.py`, one at a time.
-- **After every plan wave:** add `tests/test_demo1a_profile_boundaries.py`, `tests/test_aa4_run_record_sink.py`,
-  `tests/test_aa4_suite_credential_sweep.py`, `tests/test_demo1a_certification.py`, and every
-  `tests/test_demo0_*.py` (backgrounded, sequential).
-- **Phase gate:** the full suite once, backgrounded, against the pre-registered line. The only expected
-  failures are the known nine: the three DEMO-1A certification tests carried under DI-31-SUITE-01, and the six
-  older ones (DI-26-01/02 and DI-28-SUITE-01's four). Expected skipped: 1 on this tree (the package is
-  present, so the new real-package tests run).
-- **Max feedback latency:** 600 s for any foreground agent run. Anything longer runs in the background.
+| Requirement | Verdict | Covering test(s) |
+|-------------|---------|------------------|
+| ACCEPT-01 | COVERED | `tests/test_demo1b_live_package_replay.py`: `test_the_sealed_live_package_replays_byte_identically_from_its_retained_responses` (real package, netblock asserted on), `test_the_replay_reproduces_a_synthetic_run_byte_for_byte` (always-on mechanism), `test_a_tampered_retained_body_fails_the_replay`, `test_a_present_but_wrong_run_directory_fails_and_never_skips`, `test_every_skip_in_this_file_is_guarded_by_the_absence_predicate`, `test_the_sealed_tree_is_byte_identical_before_and_after_a_replay`, `test_the_replay_record_validates_against_its_closed_schema`, `test_the_committed_replay_record_equals_a_fresh_replay_report`, `test_the_head_injection_is_load_bearing_and_named_in_the_report`, `test_the_clock_injection_is_load_bearing_and_named_in_the_report`. |
+| ACCEPT-02 | COVERED | `tests/test_demo1b_acceptance_packet.py`: `test_the_packet_validates_against_its_closed_schema`, `test_the_committed_packet_equals_a_rebuild_from_the_sealed_package`, `test_the_comparison_covers_every_registered_field_and_has_no_summary`, `test_the_three_run_observations_are_rederived_from_the_package`, `test_every_required_disclosure_is_present_and_cited`, `test_every_disclosure_quote_is_verbatim_in_its_cited_source`, `test_every_object_schema_declares_additional_properties_false`, `test_every_object_level_rejects_an_undeclared_key`, `test_no_schema_property_name_is_score_grade_percentage_or_compliance_shaped`, `test_the_schema_admits_integers_only_at_the_pinned_pointers`, `test_no_packet_text_carries_the_pinned_vocabulary_beyond_the_counted_exceptions` with `test_the_vocabulary_sweep_fires_on_a_planted_term`, `test_the_packet_carries_no_retained_body_bytes` with `test_the_body_sweep_fires_on_a_planted_slice`, `test_the_markdown_view_is_generated_from_the_packet`, `test_the_committed_packet_has_no_different_row`. |
+| ACCEPT-03 | COVERED (automated structure) + recorded human ruling | `tests/test_demo1b_acceptance_gate_record.py`: `test_an_accepted_record_without_the_verbatim_ruling_is_refused`, `test_the_acceptance_record_schema_is_closed_at_every_level`, `test_every_acceptance_constraint_is_load_bearing`, `test_the_acceptance_state_is_a_function_of_the_acceptance_item_alone`, `test_the_acceptance_record_binds_to_the_ruling_commit_the_packet_and_the_replay_record`, `test_a_committed_acceptance_record_follows_the_committed_checkpoint_ruling`, `test_every_acceptance_record_follows_the_ruling_and_sits_at_the_canonical_path`, `test_the_acceptance_record_is_judged_against_the_checkpoint_committed_at_head`, `test_an_acceptance_kind_record_anywhere_but_the_canonical_path_is_refused`, `test_the_phase_close_condition_follows_the_acceptance_item`, `test_checkpoint_record_states_it_is_never_auto_approvable`. Manual: ACCOUNTED, TRACEABLE and ACCEPTANCE ruled by the developer through the orchestrator's own AskUserQuestion, record committed alone at `fc2ac0c888`. Cited, never re-ruled. |
+
+## ROADMAP Success Criteria Coverage
+
+| # | Criterion (short) | Verdict | Evidence |
+|---|-------------------|---------|----------|
+| 1 | Named replay test: the live package reproduces from retained responses alone, no network, PACKAGE-03 byte-identity | COVERED | ACCEPT-01 row. Replay is "strict with disclosed injection" (clock and HEAD supplied from the sealed package, D32-19); the record names both injections, pinned by the two `..._injection_is_load_bearing_...` tests. |
+| 2 | Packet: per-state counts, actual vs predicted, every disclosure; no aggregate-score or compliance field anywhere in the schema | COVERED | ACCEPT-02 row |
+| 3 | Structural test: a sealed package is never recorded as accepted without the verbatim ruling | COVERED (automated) + recorded human ruling | ACCEPT-03 row. See caveat W-32-01 below. |
 
 ---
 
 ## Per-Task Verification Map
 
-To be filled per task by the planner (each plan's tasks and `<verify>` fields). By requirement:
+| Plan | Requirement | Automated Command | Status |
+|------|-------------|-------------------|--------|
+| 32-01 / 32-02 | ACCEPT-01 | `... tests/test_demo1b_live_package_replay.py` | green (26) |
+| 32-03 / 32-04 / 32-05 / 32-11 | ACCEPT-02 | `... tests/test_demo1b_acceptance_packet.py` | green (39) |
+| 32-06 / 32-07 / 32-10 | ACCEPT-03 | `... tests/test_demo1b_acceptance_gate_record.py` | green (40) |
+| 32-08 | ACCEPT-03 (manual) | ruling record + gate-record tests | green + human ruling recorded |
+| 32-09 | ACCEPT-03 | `... tests/test_demo1b_acceptance_gate_record.py::test_the_acceptance_record_binds_to_the_ruling_commit_the_packet_and_the_replay_record` | green |
 
-| Requirement | Secure Behavior | Test Type | Automated Command | File Exists | Status |
-|-------------|-----------------|-----------|-------------------|-------------|--------|
-| ACCEPT-01 | The mechanism reproduces a synthetic run byte for byte, package and retained set, with the clock and HEAD injected (D32-03, D32-19) | integration | `... tests/test_demo1b_live_package_replay.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-01 | The real package replays under strict identity: `package.json`, 12 `.json`, 12 `.body`; 12 consumed once; netblock on | integration (skips only if the run directory is absent) | `... tests/test_demo1b_live_package_replay.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-01 | The skip is reachable only on absence; a present-but-wrong directory fails (D32-01) | unit | `... tests/test_demo1b_live_package_replay.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-01 | The replay writes outside the repository and `evidence/` and leaves nothing behind | unit | `... tests/test_demo1b_live_package_replay.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-01 | The replay record is digest-only, closed, pinned to the printed output, and names the injected inputs (D32-02, D32-19) | unit | `... tests/test_demo1b_live_package_replay.py` | added with the record | ⬜ pending |
-| ACCEPT-02 | The packet validates against the closed schema; an undeclared key is refused at every level | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | The committed packet equals a rebuild from the sealed package (skips if absent); digest pin (D32-07) | integration | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | Comparison rows: one per control per registered field, three states (D32-10, D32-18), no summary verdict; "not predicted" separate | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | The three run observations are re-derived from the package (3 + 4 + 5, five records, tree-listing absence) (D32-09) | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | No retained body bytes in the packet; planted control always runs (D32-05) | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | No score and no compliance claim: schema keys, all text with counted exceptions, numeric allowlist (D32-08) | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | The `.md` equals the one renderer's output and the test fires on an edit (D32-06) | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-02 | Every required disclosure is present and cited (W1, W2-W5, four classes, pass criterion, one copy, injected inputs, workflow wording with `1e53ee1c3b`) | unit | `... tests/test_demo1b_acceptance_packet.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-03 | The gate record keeps its shape over unruled and ruled; never auto-approvable; no preference (D32-13, D32-14) | governance | `... tests/test_demo1b_acceptance_gate_record.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-03 | An accepted record without the verbatim ruling is refused by the closed schema (D32-15) | unit | `... tests/test_demo1b_acceptance_gate_record.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-03 | Acceptance is a function of the ACCEPTANCE item alone; a mutant reading the limbs is caught (D32-13) | unit | `... tests/test_demo1b_acceptance_gate_record.py` | ❌ W0 | ⬜ pending |
-| ACCEPT-03 | The acceptance record binds to the ruling commit, packet, replay record, consumption record and package digest when present | integration | `... tests/test_demo1b_acceptance_gate_record.py` | ❌ W0 | ⬜ pending |
-
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+`...` = `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`.
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_demo1b_live_package_replay.py`: mechanism, real-package replay, skip predicate, output location
-- [ ] `tests/test_demo1b_acceptance_packet.py`: schema, builder, comparison, observations, sweeps, renderer, disclosures
-- [ ] `tests/test_demo1b_acceptance_gate_record.py`: gate record shape, acceptance-record schema, derivation
-- [ ] `tests/demo1b_acceptance_builder.py` (or the planner's name): the tests-resident pure builder and renderer
-- [ ] `tests/demo1b_sealed_package.py`: the sealed path, the absence predicate, the pinned skip reason and the
-      leak-scope and skip-site checkers (added by the plans, 32-01)
-- [ ] An additive entry per new file in `tests/test_demo1b_phase30_governance.py::_SANCTIONED_TEST_HELPER_IMPORTS`,
-      in the same commit as the file it admits (18 -> 20 -> 22 -> 23 across 32-01, 32-03, 32-06)
-- [ ] Closed schemas, the pinned disclosure file, the packet, its `.md` and the replay record under `docs/demo1b/`
-- [ ] Gate constants: items ACCOUNTED, TRACEABLE, ACCEPTANCE; options Meets / Does not meet / Not ruling now
-
-**As planned (11 plans, 2026-10-02):** 95 new tests -- `tests/test_demo1b_live_package_replay.py` 25,
-`tests/test_demo1b_acceptance_packet.py` 39, `tests/test_demo1b_acceptance_gate_record.py` 31. Phase-end
-regression sampling (32-07 Task 3) expects 589 passed across the demo1b files (495 measured today by collection,
-plus 94), 590 after 32-09. Pre-registered full-suite line for the close, derived and to be re-counted after
-review fixes: `9 failed, 4964 passed, 1 skipped`, the known nine.
+Existing infrastructure covers all phase requirements. The three test files, `tests/demo1b_acceptance_builder.py`,
+`tests/demo1b_sealed_package.py`, the closed schemas, the disclosures file, the packet, the replay record and the
+acceptance record exist and ran green. This audit added no test.
 
 ---
 
 ## Manual-Only Verifications
 
-| Behavior | Requirement | Why Manual | Test Instructions |
-|----------|-------------|------------|-------------------|
-| The acceptance ruling | ACCEPT-03 | CLAUDE.md § Human checkpoints: never auto-approved, never agent-authored | The orchestrator asks ACCOUNTED, TRACEABLE and ACCEPTANCE through its own AskUserQuestion, one call each, and commits the verbatim rulings alone |
-| A "different" comparison row | ACCEPT-02 | D32-11: only the developer rules how a divergence is presented | The phase stops and shows the rows as measured; none is expected (orchestrator pre-registration, 32-CONTEXT.md § Specific Ideas) |
-| A byte difference under the injected replay | ACCEPT-01 | D32-19: a developer-ruling stop | The phase stops before the replay record is committed |
+| Behavior | Requirement | Why Manual | Record |
+|----------|-------------|------------|--------|
+| The acceptance ruling | ACCEPT-03 | CLAUDE.md § Human checkpoints: never auto-approved, never agent-authored | `32-CHECKPOINT-ACCEPTANCE-GATE.md`, committed alone at `fc2ac0c888`. Performed by the developer; cited, never re-ruled. |
+| A "different" comparison row; a byte difference under replay | ACCEPT-02, ACCEPT-01 | D32-11, D32-19: developer-ruling stops | Neither arose: `test_the_committed_packet_has_no_different_row` and the replay record's `package_bytes_equal: true` show it. |
 
 ---
 
+## Validation Audit 2026-10-03
+
+| Metric | Count |
+|--------|-------|
+| Requirements mapped | 3 (ACCEPT-01 to ACCEPT-03) |
+| ROADMAP criteria mapped | 3 |
+| COVERED | 6 |
+| PARTIAL | 0 |
+| MISSING | 0 |
+| Tests added | 0 |
+
+Re-run (one process, `-p tests.aa4_suite_netblock`, three phase test files): `105 passed in 98.07s (0:01:38)`
+(26 + 39 + 40, the expected counts). No skip.
+
+**Caveat, disclosed and not a gap (W-32-01).** `32-VERIFICATION.md` § Disclosures item 4 carries review debt
+R4-WR-01: the HEAD-bytes judgement silently skips a committed acceptance-kind record that does not decode or
+whose suffix is not lowercase `.json`. It is not a route to an unsupported ACCEPTED record (the consumer's
+`read_text` plus `json.loads` raises on such input, and a fresh checkout's flat sweep reports the canonical file
+unparseable), and the criterion's own wording (a structural test that a package is never recorded accepted
+without the ruling) is met by the tests listed. It is a known edge no test pins; if the developer wants it
+pinned, that is a new test to be chosen, not written by this audit. The other carried review warnings (WR-03 to
+WR-10, R2-WR-01 to R2-WR-05) are likewise disclosed in that report and are hardening of the tests, not unmet
+requirements.
+
 ## Validation Sign-Off
 
-- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] All tasks have automated verify, or a recorded human ruling for the checkpoint task
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify
-- [x] Wave 0 covers all MISSING references
+- [x] Wave 0 covers all MISSING references (none)
 - [x] No watch-mode flags
-- [x] Feedback latency < 600 s (foreground)
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** plan-time compliant 2026-10-02 (plan-checker iteration 3, VERIFICATION PASSED, 0 blockers; its two
-warnings W-1 and W-2 were then addressed by targeted edits to 32-10, 32-01 and 32-04 that the orchestrator diffed
-and audited, with no further checker round). wave_0_complete stays false until the Wave 0 test files exist.
+**Approval:** audited 2026-10-03 (retroactive, under ruling C4). Agent audit; not a developer ruling.

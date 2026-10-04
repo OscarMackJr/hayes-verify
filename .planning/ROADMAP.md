@@ -188,7 +188,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 (Q1). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 `.planning/v5.0-MILESTONE-START-RULINGS.md`.
 
-- [ ] **Phase 33: Governed Suite Runtime (Sharded Full Suite)** - The full suite runs as serial shards
+- [x] **Phase 33: Governed Suite Runtime (Sharded Full Suite)** - The full suite runs as serial shards
   from one committed manifest, each inside the 2-hour in-session limit, proven a true partition and
   equal to the unsharded baseline
 - [ ] **Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling** - Real value shapes
@@ -1715,9 +1715,9 @@ run is proven to be the same suite as the unsharded one.
   3. A written record shows the sharded run and the unsharded baseline measured once each, with the same
      passed count and the same nine known-failure node ids.
 **Plans**: 3 plans
-- [ ] 33-01-PLAN.md -- shard tools script, partition test, provisional manifest, procedure and dispatch template; REDs (wave 1)
-- [ ] 33-02-PLAN.md -- unsharded baseline with durations at A; conditional D33-02 developer checkpoint; manifest-only rebalance at B (wave 2)
-- [ ] 33-03-PLAN.md -- collect-only partition, three serial shards at B, node-id-exact compare, measured manifest and records (wave 3)
+- [x] 33-01-PLAN.md -- shard tools script, partition test, provisional manifest, procedure and dispatch template; REDs (wave 1)
+- [x] 33-02-PLAN.md -- unsharded baseline with durations at A; conditional D33-02 developer checkpoint; manifest-only rebalance at B (wave 2)
+- [x] 33-03-PLAN.md -- collect-only partition, three serial shards at B, node-id-exact compare, measured manifest and records (wave 3)
 
 ### Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling
 **Goal**: Real value shapes are measured before any schema caps a field; a per-control evidence design
@@ -1865,7 +1865,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | Complete | 2026-10-02 |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 11/11 | Complete | 2026-10-03 |
-| 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 0/3 | Planned | - |
+| 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 3/3 | Complete | 2026-10-04 |
 | 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 0/TBD | Not started | - |
 | 35. Acquisition for the Four Classes | v5.0 | 0/TBD | Not started | - |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 0/TBD | Not started | - |

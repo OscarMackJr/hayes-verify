@@ -131,3 +131,25 @@ The list is presented to the developer with the roadmap for approval.
 
 | Requirement | Phase | Status |
 |---|---|---|
+| SUITE-01 | Phase 33 | Pending |
+| SUITE-02 | Phase 33 | Pending |
+| SUITE-03 | Phase 33 | Pending |
+| DESIGN-01 | Phase 34 | Pending |
+| DESIGN-02 | Phase 34 | Pending |
+| DESIGN-03 | Phase 34 | Pending |
+| DESIGN-04 | Phase 34 | Pending |
+| W1-01 | Phase 34 | Pending |
+| W1-02 | Phase 34 | Pending |
+| ACQ-01 | Phase 35 | Pending |
+| ACQ-02 | Phase 35 | Pending |
+| ACQ-03 | Phase 35 | Pending |
+| ACQ-04 | Phase 35 | Pending |
+| ACQ-05 | Phase 35 | Pending |
+| EVAL-01 | Phase 36 | Pending |
+| EVAL-02 | Phase 36 | Pending |
+| EVAL-03 | Phase 36 | Pending |
+| EVAL-04 | Phase 37 | Pending |
+| GATE-01 | Phase 38 | Pending |
+| GATE-02 | Phase 38 | Pending |
+
+**Coverage:** 20/20 mapped, each to exactly one phase (33: 3, 34: 6, 35: 5, 36: 3, 37: 1, 38: 2).

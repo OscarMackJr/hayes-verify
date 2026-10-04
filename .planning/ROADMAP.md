@@ -8,6 +8,7 @@
 - ✅ **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (shipped 2026-09-15)
 - ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
 - ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
+- 🚧 **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–38 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -172,6 +173,39 @@ blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rul
 - [x] **Phase 32: DEMO-1 Acceptance Certification** - The live package replays
   byte-identically offline, the acceptance packet discloses per-state counts with no
   aggregate score, and a blocking checkpoint records the developer's own acceptance ruling
+
+### 🚧 v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution (Phases 33–38, in progress)
+
+**Milestone Goal:** Make the approved 21-control profile machine-evaluable end to end on fixtures,
+extend the reusable acquisition to the four evidence classes v4.1 lacked (service, organizational,
+application, EMS), and end at a blocking gate holding a prepared request for a new one-run
+authorization. Nothing in this milestone runs live: CLAUDE.md § Scope governs unamended, and every
+success criterion is checkable by fixture test, code inspection, or written record. Order is fixed by
+the start rulings and the research build order: a suite-runtime phase first (Q6); then per-control
+evidence design plus the W1 request, ending at a blocking developer checkpoint before any evaluator
+code; then acquisition for the four classes; then collectors and evaluators; then the fixture
+end-to-end package; and finally the closing gate with the run request (Q4). AA4/Bluto recovery is out
+(Q1). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
+`.planning/v5.0-MILESTONE-START-RULINGS.md`.
+
+- [ ] **Phase 33: Governed Suite Runtime (Sharded Full Suite)** - The full suite runs as serial shards
+  from one committed manifest, each inside the 2-hour in-session limit, proven a true partition and
+  equal to the unsharded baseline
+- [ ] **Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling** - Real value shapes
+  are measured, the 21-control design record and state derivation exist, the W1 request to EMS is filed
+  untransmitted, and a blocking checkpoint rules the open design forks before any evaluator code
+- [ ] **Phase 35: Acquisition for the Four Classes** - Service, organizational, application and EMS
+  evidence enter through typed, digest-bound seams proven on recorded fixtures, joined by a six-class
+  orchestrator that keeps unavailable and incomplete distinct from missing
+- [ ] **Phase 36: Collectors & Evaluators (21 Controls)** - Every control has a collector and an
+  evaluator comparing observed content to its ruled criterion, or a recorded unsupported reason, with
+  degraded inputs never yielding a positive outcome
+- [ ] **Phase 37: Fixture End-to-End Package** - All 21 controls run through acquisition, collectors and
+  evaluators into a schema-valid package that replays byte-identically and is compared with the
+  pre-registered counts
+- [ ] **Phase 38: Closing Gate -- Run Request & Blocking Ruling** - A prepared run-authorization request
+  and draft Scope amendment authorize nothing, and a blocking checkpoint records the developer's own
+  ruling on them
 
 ### 📋 Deferred — not yet planned
 
@@ -1664,6 +1698,131 @@ charter's acceptance criterion, structurally provable to never be recorded as ac
 - [x] 32-08-PLAN.md -- BLOCKING acceptance checkpoint: ACCOUNTED, TRACEABLE, ACCEPTANCE, asked by the orchestrator only (wave 10)
 - [x] 32-09-PLAN.md -- after the ruling commit: the JSON acceptance record built by code, with its binding test (wave 11)
 
+### Phase 33: Governed Suite Runtime (Sharded Full Suite)
+**Goal**: The governed full suite fits the 2-hour in-session limit with measured headroom by running as
+serial shards defined in one committed manifest, with no pytest configuration change, and the sharded
+run is proven to be the same suite as the unsharded one.
+**Depends on**: Nothing (first phase of v5.0; follows Phase 32)
+**Requirements**: SUITE-01, SUITE-02, SUITE-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. One committed manifest lists explicit test files per shard, each shard is a separate
+     `./.venv/Scripts/python.exe -m pytest -p tests.aa4_suite_netblock` command, and the recorded
+     wall-clock time of every shard is inside 2 hours with the headroom stated; `git diff --quiet --
+     pyproject.toml` exits 0 and no `conftest.py` exists.
+  2. A named partition test proves shards are disjoint, their union is every `tests/test_*.py` file,
+     nothing is unassigned, and per-shard collected counts sum to the unsharded count; a planted negative
+     control (an unassigned or doubly assigned file) makes it fail.
+  3. A written record shows the sharded run and the unsharded baseline measured once each, with the same
+     passed count and the same nine known-failure node ids.
+**Plans**: TBD
+
+### Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling
+**Goal**: Real value shapes are measured before any schema caps a field; a per-control evidence design
+for exactly the 21 approved-profile controls exists, labelled as Hayes proposals; "fixture-evaluable" and
+"live-reachable" are defined with one derivation; a W1 request to EMS is filed untransmitted; the
+developer's own verbatim ruling settles the open design forks before any evaluator code; and the
+expected counts are pre-registered only after that ruling.
+**Depends on**: Phase 33 (the sharded suite is the regression gate for everything added here)
+**Requirements**: DESIGN-01, DESIGN-02, DESIGN-03, DESIGN-04, W1-01, W1-02
+**Human checkpoint**: DESIGN-03 is a `checkpoint:human-verify` gate, blocking, never auto-approvable and
+never answered by agent text. It is asked only through the orchestrator's own AskUserQuestion, recorded
+verbatim and committed alone. It rules: the test-only applicability seam; developer-ruled versus
+Hayes-proposed criteria and what a control with no ruled criterion emits; the admissible outcome
+vocabulary and whether presence-only controls count; how EMS-class evidence is acquired; and CTRL-033. A
+partial ruling closes only the part ruled on. Order inside the phase: DESIGN-04, the DESIGN-01 rows and
+the derivation first; then the checkpoint; then the pre-registered counts.
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A measurement record shows value lengths and shapes taken from committed sources, and every field
+     cap in a new schema is pinned by a named test against those measured values (the Phase 32
+     31-character lesson).
+  2. The per-control design record has exactly the 21 control ids read from the approved profile, each
+     row marked a Hayes proposal by a schema constant, with evidence class, required slots, observation
+     read, and a proposed criterion or a recorded unsupported reason; one function derives every
+     control's state and reason, the counts sum to 21, and the expected counts are pre-registered in a
+     committed record after the DESIGN-03 ruling and before Phase 36 begins.
+  3. A W1 request for `not_applicable_rule` covering the 21 controls, bound to the v4.1 measurement, is
+     filed in a new file marked not transmitted and states no answer; a named test proves that under real
+     EMS authority all 21 controls still refuse at applicability (`EMS_NOT_APPLICABLE_RULE_ABSENT`) and
+     that no Hayes code or fixture on the live path supplies an EMS value.
+  4. The DESIGN-03 ruling is recorded verbatim in its own commit with the question as asked; if it has
+     not been performed, the record says it has not been performed, and no later phase starts without it.
+**Plans**: TBD
+
+### Phase 35: Acquisition for the Four Classes
+**Goal**: Service (CTRL-030), organizational (CTRL-052), application (CTRL-062) and EMS (CTRL-075)
+evidence each enter through a typed seam that ingests a supplied, digest-bound artifact with provenance,
+proven on recorded fixtures only, and a six-class orchestrator in the new `demo2_*` layer keeps
+unavailable and incomplete distinct from missing, with the demo1a and demo1b orchestrators byte-stable.
+**Depends on**: Phase 34 (DESIGN-03 rules how EMS-class evidence is acquired; DESIGN-04 pins field caps)
+**Requirements**: ACQ-01, ACQ-02, ACQ-03, ACQ-04, ACQ-05
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. For each of the service, organizational and application classes, a recorded fixture is ingested by
+     its seam and a digest mismatch or missing provenance is refused; the organizational seam discloses
+     the catalog/scope evidence-authority disagreement in its output rather than remapping the class.
+  2. The EMS-class seam takes exactly the form DESIGN-03 ruled, and a named test sweeps every fixture and
+     shows no fabricated EMS-issued record exists in any of them.
+  3. The six-class orchestrator returns distinct results for unavailable source, incomplete acquisition
+     and missing evidence, and refuses evidence stamped with the wrong class; each is shown by a named test.
+  4. A named import-closure test proves the new layer imports no network-capable module, and
+     `git diff --quiet` on the demo1a and demo1b orchestrator files exits 0.
+**Plans**: TBD
+
+### Phase 36: Collectors & Evaluators (21 Controls)
+**Goal**: Each of the 21 controls has a per-control collector and an evaluator that compares observed
+content against its criterion as DESIGN-03 ruled, or emits its recorded unsupported reason; no outcome
+comes from artifact presence alone unless a ruling admits it; and no degraded input can produce a
+positive outcome.
+**Depends on**: Phase 35 (acquired observations), Phase 34 (ruled criteria and pre-registered counts)
+**Requirements**: EVAL-01, EVAL-02, EVAL-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. For each of the 21 controls a named test shows its evaluator either compares observed content to the
+     ruled criterion or emits its recorded unsupported reason, and a test fails if any outcome is derived
+     from presence alone where no ruling admits it.
+  2. A named degraded-input test runs every control against missing, malformed, conflicting,
+     insufficient, unsupported and tampered inputs and asserts none yields a positive outcome, with a
+     per-control disarm and restore control proving each check can fire.
+  3. If DESIGN-03 admitted a test-only applicability seam, an import-closure test with a negative control
+     proves it is unreachable from the live path; if it did not, the record states the seam is absent and
+     a test proves its absence.
+**Plans**: TBD
+
+### Phase 37: Fixture End-to-End Package
+**Goal**: One fixture entry runs all 21 controls through acquisition, collectors and evaluators into a
+package valid under a new sibling package schema, replays byte-identically, and yields a support matrix
+compared against the counts pre-registered in Phase 34, any difference being reported and not hidden.
+**Depends on**: Phase 36
+**Requirements**: EVAL-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named end-to-end test runs all 21 controls through acquisition, collectors and evaluators and
+     writes a package that validates under the new sibling schema; the existing demo1a and demo1b package
+     schemas are byte-unchanged.
+  2. A named replay test shows a second run reproduces the package byte for byte.
+  3. The derived support matrix is compared with the pre-registered counts in a committed record that
+     states the actual figures and reports any difference; it contains no aggregate score and no
+     compliance claim.
+**Plans**: TBD
+
+### Phase 38: Closing Gate -- Run Request & Blocking Ruling
+**Goal**: A prepared run-authorization request and a draft Scope amendment name the target, every
+endpoint and evidence class a live run could reach, and the pre-registered live-reachable count, and
+state that they authorize no run; a blocking checkpoint then records the developer's own ruling on the
+request, which is only a decision whether to request a new authorization.
+**Depends on**: Phase 37
+**Requirements**: GATE-01, GATE-02
+**Human checkpoint**: GATE-02 is a `checkpoint:human-verify` gate, blocking, never auto-approvable, never
+answered or recorded by agent text. It is asked only by the orchestrator, recorded verbatim and committed
+alone. A partial ruling closes only what was ruled on, and no run follows from it.
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The request and draft Scope amendment name the target, every endpoint and evidence class a live run
+     could reach, and the pre-registered live-reachable count, and a named test or sweep confirms both
+     state that no run is authorized by them and that the draft is not applied to CLAUDE.md.
+  2. The review packet carries the figures from Phase 37 unchanged and no agent conclusion; a fidelity
+     test compares them with the source records.
+  3. The developer's ruling is recorded verbatim, committed alone, and a structural test proves any record
+     built from it is bound to that ruling commit and cannot exist without it; if not yet performed, the
+     record says it has not been performed.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -1703,6 +1862,12 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 30. Live Transport, Proven Offline | v4.1 | 8/8 | Complete | 2026-09-30 |
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | Complete | 2026-10-02 |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 11/11 | Complete | 2026-10-03 |
+| 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 0/TBD | Not started | - |
+| 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 0/TBD | Not started | - |
+| 35. Acquisition for the Four Classes | v5.0 | 0/TBD | Not started | - |
+| 36. Collectors & Evaluators (21 Controls) | v5.0 | 0/TBD | Not started | - |
+| 37. Fixture End-to-End Package | v5.0 | 0/TBD | Not started | - |
+| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

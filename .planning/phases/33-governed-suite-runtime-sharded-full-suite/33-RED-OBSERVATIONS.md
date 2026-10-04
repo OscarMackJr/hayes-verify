@@ -87,3 +87,49 @@ build_priority2_remaining_backlog.py) were already modified at dispatch (they ar
 status snapshot and in N0). Scoped to the files this plan touches, `git diff --quiet --
 scripts/suite_shard_tools.py tests/test_suite_shard_partition.py tests/suite_shards.json
 .planning/suite-runtime` printed EXIT=0, so nothing is left disarmed.
+
+## 33-01 Task 4
+
+Flag probe (one background process, outputs in the scratchpad, none in the repository):
+files `tests/test_contracts.py` and `tests/test_demo1a_run_entrypoint.py` (the research candidate;
+the other conditional skips were not both small and known to fire). Command flags: `-q -rA
+--no-fold-skipped --durations=0 --junitxml=<scratchpad>/probe.xml -p tests.aa4_suite_netblock`.
+- Final summary line: `62 passed, 1 skipped in 238.40s (0:03:58)`.
+- `suite_shard_tools.py summarize --run probe.txt`: `{"counts": {"failed": 0, "passed": 62,
+  "skipped": 1, "error": 0}, "seconds": 238.4}` (parser accepted the output).
+- SKIPPED line present with a node id: `SKIPPED tests/test_demo1a_run_entrypoint.py::
+  test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed - Skipped: ...is a root
+  commit for src/hayes_verify/cli.py; no parent revision to plant against` (the research candidate,
+  now measured; this is the probe's skip, the baseline states the suite's own skipped id).
+- `file_seconds_from_xml` mapped all 63 testcases of probe.xml to the two files (0.002 s and
+  237.798 s); mapped file count 2. Note: this one file alone takes about 238 s.
+
+Governance regression after the Task 2 and Task 3 commits, one invocation, background, files:
+test_suite_shard_partition, test_lint_line_length_regression, test_aa4_suite_credential_sweep,
+test_aa4_suite_offline, test_aa4_suite_lint, test_demo1a_reconciliation,
+test_demo1a_adoption_manifest, test_demo1a_phase27_governance, test_demo0_suite_baseline_survival,
+test_demo0_phase_governance, test_governance_coverage_phase_seven_security,
+test_portfolio_envelope_boundary_agreement.
+- Final summary line: `1 failed, 367 passed in 344.04s (0:05:44)`.
+- The single failure, by id: `FAILED tests/test_demo1a_reconciliation.py::
+  test_the_committed_record_equals_a_fresh_build` (one of the nine pre-registered ids).
+- test_lint_line_length_regression, test_aa4_suite_credential_sweep, test_aa4_suite_offline,
+  test_aa4_suite_lint and test_suite_shard_partition: no failure.
+
+All DEMO-0 tests (`tests/test_demo0_*.py`, one background process after the commits):
+`1119 passed in 3502.76s (0:58:22)`.
+
+Baseline-ready record:
+A0 = a645f451d4dbea2f63528e2a8e9b76e36ae5ee0d (last commit touching tests/; the last commit
+touching scripts/ is a24069630f1b25b57967ab9f4fe8d248394e6eaa, earlier).
+`git log --oneline -5` before this ledger commit:
+c05d5d3c94 docs(33-01): record the REDs for the comparison, parser, assignment and doc-gate tests
+a645f451d4 test(33-01): add the shard partition test and a provisional manifest
+a24069630f feat(33-01): add shard assignment and comparison script, procedure and dispatch template
+4621a974c2 docs(33): record Phase 33 planning in ROADMAP and STATE by hand
+905032928b docs(33): create phase plans (3 plans, 3 sequential waves; plan-checker passed iteration 2)
+Baseline commands (a)-(c): porcelain count 265; `EXIT=0`; `0`. Process count 0.
+`git diff --name-only 92f3cde3df HEAD` lists: the ROADMAP, the STATE, the three PLAN files and
+33-RESEARCH.md (orchestrator planning commits), this ledger, the two documents under
+.planning/suite-runtime/, scripts/suite_shard_tools.py, tests/suite_shards.json and
+tests/test_suite_shard_partition.py. No fix commit was needed.

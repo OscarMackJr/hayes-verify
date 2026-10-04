@@ -1,143 +1,133 @@
-# Requirements: Hayes Verify — DEMO-1B One-Run Acceptance
+# Requirements: Hayes Verify — DEMO-2+3 Reusable Acquisition and Supported Control Execution
 
-**Defined:** 2026-09-27
-**Milestone:** v4.1 DEMO-1B — One-Run Acceptance
+**Defined:** 2026-10-03
+**Milestone:** v5.0 DEMO-2+3 — Reusable Acquisition and Supported Control Execution
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
+
+The v4.1 requirements are archived at `.planning/milestones/v4.1-REQUIREMENTS.md`.
 
 ## Where these come from
 
 | Source | What is drawn from it |
 |---|---|
-| The DEMO-1 charter, verbatim in `.planning/v4.0-MILESTONE-START-RULINGS.md` | **Governing.** The transaction, the exclusions, and the acceptance criterion, which DEMO-1B is where it is met or not |
-| Phase 27 gate rulings, `.planning/phases/27-certification-the-closing-review-gate/27-CHECKPOINT-DEMO1B-GATE.md` | **Binding, not re-opened.** Target, SHA, owner approval, profile "Full profile: 21 controls", classes "All six classes", AUTHZ and SCOPE "Adopt as drafted" |
-| v4.1 start rulings Q1-Q10, `.planning/v4.1-MILESTONE-START-RULINGS.md` | **Binding.** Diagnose W1 first (Q1); four seamless classes UNSUPPORTED, disclosed (Q2); expiry at v4.1 close (Q3); developer starts the run (Q4); live mirror of the fixture evidence shape (Q6); live platform provider (Q7); the four safeguards (Q8); this list (Q10) |
-| CLAUDE.md § Scope amendment — v4.1 DEMO-1B one-run acceptance | **Binding.** The one permitted run and its bounds |
-| `.planning/research/v4.1/SUMMARY.md` and its four research files | Design input only. Open forks it names are put to the developer, never settled by it |
-| `.planning/v4.0-MILESTONE-AUDIT.md` W1-W5 | Carried, disclosed limitations |
+| v5.0 start rulings Q1-Q9, `.planning/v5.0-MILESTONE-START-RULINGS.md` (78af255e27) | **Binding.** AA4/Bluto recovery out (Q1); the approved 21-control profile (Q2); service, organizational, application and EMS classes (Q3); end at a gate with a run request, no run (Q4); W1 as a request to EMS, applicability left UNRESOLVED (Q5); a suite-runtime phase first (Q6); research first (Q8) |
+| `.planning/research/v5.0/SUMMARY.md` and its four research files (29071660fa) | Design input only. Forks it names are either decided below by the orchestrator (design questions, standing instruction) or routed to a developer checkpoint (DESIGN-03, GATE-02) |
+| CLAUDE.md § Scope (unamended) | **Binding.** No live run, live acquisition, push, merge, dispatch, activation or promotion in any phase |
+| The Phase 23 approved profile `DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json` | **Binding, not re-opened.** The 21 control ids and their evidence classes |
 
-**Authority domain.** Every requirement is satisfied **offline, on fixtures and recorded responses**, except
-ONERUN-04, which is the one live run the Scope amendment permits, started by the developer after the blocking
-go/no-go checkpoint. No agent holds the credential, opens a network connection to GitHub or the target, or starts
-the run.
+**Requirements scoping.** Derived by the orchestrator from the start rulings under the developer's
+in-session instruction "keep going, run unattended to the roadmap"; not re-asked category by category.
+The list is presented to the developer with the roadmap for approval.
 
-**The organising principle.** The likely outcome of the one run is 21 of 21 controls UNSUPPORTED (W1: EMS's schema
-pins `not_applicable_rule` to null; no per-control pass criterion exists). The failure this milestone must prevent
-is not a crash. It is a green pipeline read as acceptance, a spent authorization on a misconfiguration, or a
-partial acquisition read as absence of evidence. Every mitigation names the executable check that enforces it
-(CLAUDE.md § Threat models); a check a requirement names is created by a task in the phase that owns it.
+**Design decisions taken by the orchestrator (not developer rulings; stated so they can be corrected):**
+- **Suite split (research Fork 1):** a committed manifest of explicit test-file lists run as serial shard
+  commands; no `conftest.py`, no `pyproject.toml` change (`tests/test_aa4_suite_lint.py` pins both).
+- **Layering (Forks 5, 10):** new `demo2_*` acquisition and `demo3_*` collector/evaluator modules by
+  pattern-copy; demo1a and demo1b code, schemas and records stay byte-stable; where content lives is
+  designed in its own phase before any provider or evaluator.
+- **Transport and network (Fork 6):** no allowlist growth and no network-capable import in v5.0; any
+  endpoint a future run would need is only named in the run request.
+- **Decomposition (Fork 11):** the W1 request rides with the design phase.
+- **Fixture realism (Fork 12):** degraded-input fixtures for every control; a control whose real
+  evidence shape is unknown is recorded UNSUPPORTED with that reason, never given an invented shape.
 
-## v4.1 Requirements
+## v5.0 Requirements
 
-### W1 Diagnosis — start ruling Q1
+### Suite runtime — start ruling Q6
 
-- [x] **DIAG-01**: A fixture-only diagnosis record traces, for each of the 21 approved controls, the applicability
-      refusal chain a run against the ruled target would take, naming the refusing check (file:function) and its
-      code. It is measured by a test that runs the resolver on the ruled target tuple offline.
-- [x] **DIAG-02**: Every candidate path to resolving applicability is classified as EMS-governance action or
-      Hayes code, and the EMS authority request register records any new or changed request. Hayes sets no EMS
-      value.
-- [x] **DIAG-03**: The predicted per-control outcome of the live run is committed before any transport code exists
-      (pre-registered prediction, Q8).
-- [x] **DIAG-04**: A blocking W1 checkpoint: the developer rules whether v4.1 proceeds to the transport, and
-      whether declaring a per-control pass criterion is within Hayes's authority. Each ruling is recorded
-      verbatim; the checkpoint is never auto-approved.
+- [ ] **SUITE-01**: The governed full suite runs as serial shards defined by one committed manifest of
+      explicit test-file lists, each shard a separate `./.venv/Scripts/python.exe -m pytest -p
+      tests.aa4_suite_netblock` command that finishes inside the 2-hour in-session limit with measured
+      headroom, with no pytest configuration change.
+- [ ] **SUITE-02**: A named test proves the manifest partitions the suite: shards are disjoint, their union
+      is every `tests/test_*.py` file, nothing is unassigned, per-shard collected counts sum to the
+      unsharded count, and a planted negative control makes it fail.
+- [ ] **SUITE-03**: The sharded run reproduces the unsharded baseline once, measured both ways: the same
+      passed count and the same nine known-failure node ids.
 
-### Live Contracts
+### Per-control evidence design — start rulings Q2, Q5
 
-- [x] **LCONTRACT-01**: The assessment-package schema admits a distinct live source marker alongside `fixture:`,
-      with the fixture rules unchanged. Negative controls prove a fixture-marked record in a live package, and a
-      live-marked record in a fixture package, are both refused.
-- [x] **LCONTRACT-02**: The target contract admits exactly the ruled live GitHub target tuple shape (repository,
-      full 40-hex commit SHA, owner-approval reference, authorization reference), keeping
-      `additionalProperties: false`; the fixture constants still refuse a live tuple, proven by a negative control.
+- [ ] **DESIGN-01**: A per-control evidence-design record holds exactly the 21 approved-profile controls
+      (read from the profile), each row labelled a Hayes proposal by a schema constant, naming its
+      evidence class, required evidence slots, the observation it would read, and either a proposed
+      criterion or a recorded unsupported reason.
+- [ ] **DESIGN-02**: "Fixture-evaluable" and "live-reachable" are defined before any evaluator code, and one
+      function derives every control's state and reason from the rows; the counts sum to 21 and the
+      expected counts are pre-registered before the evaluator phase.
+- [ ] **DESIGN-03**: A blocking developer checkpoint, asked only through the orchestrator's own
+      AskUserQuestion and recorded verbatim, rules the open design forks before any evaluator code:
+      whether a test-only applicability seam is admitted; whether criteria are developer-ruled or
+      Hayes-proposed and what a control with no ruled criterion emits; the admissible outcome vocabulary
+      and whether presence-only controls count; how EMS-class evidence is acquired; and CTRL-033.
+- [ ] **DESIGN-04**: Real value shapes are measured from committed sources before any schema caps a field,
+      and every cap is pinned against the measured values (the Phase 32 31-character lesson).
 
-### Live Transport — proven offline; start rulings Q6, Q7
+### W1 — start ruling Q5
 
-- [x] **TRANSPORT-01**: A live repository evidence provider acquires the fixture-shaped repository evidence at the
-      pinned SHA (commit, then its tree, then blobs) and never resolves a branch or ref name.
-- [x] **TRANSPORT-02**: A live platform evidence provider serves EMS-CTRL-022 and EMS-CTRL-042. The endpoint for
-      each is put to the developer at this phase, with the narrowest token permissions unless the developer grants
-      more.
-- [x] **TRANSPORT-03**: The transport issues GET requests only, and only to the ruled repository's API paths; any
-      other verb or host is refused, proven by a named test.
-- [x] **TRANSPORT-04**: The credential is read only in the command the developer runs. No token-shaped string
-      reaches any package, evidence record, log or error message, proven by a named test.
-- [x] **TRANSPORT-05**: Any acquisition failure (403, 404, rate limit, truncated or paginated-away listing) becomes
-      a classified read error and a governed stop. It is never read as absence of evidence, and nothing is retried.
-- [x] **TRANSPORT-06**: Every raw response is retained with its provenance (URL, status, digest, retrieval time)
-      under the run's package directory.
-- [x] **TRANSPORT-07**: The transport is proven entirely against recorded responses; no test opens a network
-      connection, including through a subprocess client. The client shape (stdlib `urllib` or a `gh api`
-      subprocess) is put to the developer at this phase.
+- [ ] **W1-01**: A W1 request to EMS governance for `not_applicable_rule`, covering the 21 controls, bound
+      to the v4.1 measurement and filed in a new file marked not transmitted; transmitting it is the
+      developer's act, and Hayes states no answer.
+- [ ] **W1-02**: A named test proves that under real EMS authority every one of the 21 controls still
+      refuses at applicability (`EMS_NOT_APPLICABLE_RULE_ABSENT`), and that no Hayes code or fixture on the
+      live path supplies an EMS value.
 
-### One Run — start rulings Q3, Q4, Q8
+### Acquisition for the four classes — start ruling Q3
 
-- [x] **ONERUN-01**: A network-free preflight runs the full pipeline on recorded responses for the ruled target
-      tuple and does not consume the authorization.
-- [x] **ONERUN-02**: A go/no-go packet presents the pre-registered prediction, the preflight result, the exact
-      command, the token permissions, and what the run can and cannot conclude. It ends at a blocking checkpoint
-      where the developer also rules what counts as "started" for consumption.
-- [x] **ONERUN-03**: A dated consumption record is written when live acquisition starts, whatever the outcome. A
-      second start is refused, and any start after v4.1 closes is refused, each proven by a named test.
-- [x] **ONERUN-04**: The developer starts the run with the prepared `!` command. It produces exactly one local
-      assessment package under `evidence/demo1a_runs/`, never committed and never promoted.
+- [ ] **ACQ-01**: Service-class evidence (CTRL-030) is acquired through a typed seam that ingests a
+      supplied, digest-bound artifact with provenance, proven on recorded fixtures only.
+- [ ] **ACQ-02**: Organizational-class evidence (CTRL-052) is acquired the same way, with the catalog/scope
+      evidence-authority disagreement disclosed rather than resolved by remapping the class.
+- [ ] **ACQ-03**: Application-class evidence (CTRL-062) is acquired the same way.
+- [ ] **ACQ-04**: EMS-class evidence (CTRL-075) is acquired in the form DESIGN-03 rules, with no fabricated
+      EMS-issued record in any fixture.
+- [ ] **ACQ-05**: A six-class orchestrator in the new layer represents an unavailable source and an
+      incomplete acquisition distinctly from missing evidence, refuses evidence stamped with the wrong
+      class, imports no network-capable module, and leaves the demo1a and demo1b orchestrators byte-stable.
 
-### Acceptance — the charter's acceptance criterion
+### Supported control execution — start ruling Q2
 
-- [x] **ACCEPT-01**: The live package replays from its retained responses with no network access and reproduces
-      the sealed package (live-package replay, Q8).
-- [x] **ACCEPT-02**: The acceptance packet presents per-state counts, actual against predicted per-control outcome,
-      and every disclosure: W1, the four classes without acquisition, the absent per-control evidence design, and
-      W2-W5. It carries no aggregate score and no compliance claim about the target.
-- [x] **ACCEPT-03**: A blocking DEMO-1 acceptance checkpoint records the developer's ruling verbatim. A structural
-      test proves a sealed package is never recorded as accepted without that ruling.
+- [ ] **EVAL-01**: Each of the 21 controls has a per-control collector and an evaluator that compares
+      observed content against its criterion as DESIGN-03 rules, or emits its recorded unsupported reason;
+      no outcome is derived from artifact presence alone unless a ruling admits it.
+- [ ] **EVAL-02**: A named degraded-input test shows that for every control, missing, malformed,
+      conflicting, insufficient, unsupported and tampered inputs never yield a positive outcome.
+- [ ] **EVAL-03**: If DESIGN-03 admits a test-only applicability seam, an import-closure test with a
+      negative control proves it is structurally unreachable from the live path.
+- [ ] **EVAL-04**: A fixture end-to-end entry runs all 21 controls through acquisition, collectors and
+      evaluators into a package valid under a new sibling package schema, replays byte-identically, and
+      its derived support matrix is compared with the pre-registered counts, a difference being reported.
+
+### Closing gate — start ruling Q4
+
+- [ ] **GATE-01**: A prepared run-authorization request and a draft Scope amendment name the target, every
+      endpoint and evidence class a live run could reach, and the pre-registered expected outcome
+      (live-reachable count), and state that no run is authorized by them.
+- [ ] **GATE-02**: A blocking human checkpoint, never auto-approved and never answered by agent text, records
+      the developer's ruling on the request verbatim, committed alone, with a structural test binding any
+      record built from it to its ruling commit.
 
 ## Future Requirements
 
-- **Per-control evidence design** — mapping each repository and platform control to specific GitHub evidence
-  (not v4.1, start ruling Q6). Any such mapping is a Hayes proposal, never EMS authority.
-- **Acquisition for the service, organizational, application and EMS classes** (start ruling Q2).
-- **Applicability resolution for external targets** — depends on EMS governance publishing
-  `not_applicable_rule`; Hayes files requests, never values.
-- **DEMO-2..9** — runtime recovery and reusable acquisition, generalized run service, results and reporting
-  contract, review console, human review and disposition, independent external pilot, release baseline.
-- **D9 Request Package** — still deferred.
+- **A second live run** — only under a new CLAUDE.md Scope amendment, if GATE-02 requests one.
+- **Transport allowlist growth** for the platform endpoints the per-control design names — with a run.
+- **AA4/Bluto runtime recovery** — under its own approved scope (start ruling Q1).
+- **Criterion thresholds** (freshness windows, sample sizes, review counts) not ruled at DESIGN-03.
+- **CTRL-033 rebuild-and-compare**, unless DESIGN-03 rules a narrower claim.
+- **DEMO-4..9** and the **D9 Request Package** — still deferred.
 
 ## Out of Scope
 
 | Excluded | Why |
 |---|---|
-| A second run, or any run after the authorization is consumed or expired | CLAUDE.md § Scope amendment; start ruling Q3 |
-| Push, merge, workflow dispatch, binding activation, evidence promotion, target mutation | Charter exclusions; CLAUDE.md § Scope amendment |
-| Any live network action before the go/no-go checkpoint, or by an agent at any time | Start rulings Q1, Q4; CLAUDE.md § Scope |
-| Setting, inferring or editing any EMS value, or writing anything to `../ems` | `AUTHORITY.md`; v4.0 start ruling Q3 |
-| Unsupported-control inference; PASS or FAIL without evidence and a declared criterion | Core value; charter exclusion |
-| Aggregate score, grade, percentage, or compliance conclusion about the target | v4.0 start ruling Q9; charter exclusion |
-| UI implementation | Charter exclusion |
-| Merging, checking out, fetching or cherry-picking `origin/main` | v4.0 start ruling Q7 |
+| Any live run, live acquisition, push, merge, dispatch, activation or promotion | CLAUDE.md § Scope, unamended (start ruling Q4) |
+| AA4/Bluto runtime recovery | Start ruling Q1 |
+| Hayes setting any EMS value (applicability rules, classification, evidence class, thresholds) | Hayes files requests, never values (start ruling Q5) |
+| Editing certified, digest-pinned or ruled files (demo1a/demo1b code, schemas and records, the approved profile, `.gitignore`, `pyproject.toml`, any `conftest.py`) | Extend by adding files; a forced change is a developer ruling |
+| Adding a dependency | Research found none needed; `pyproject.toml` is byte-pinned |
+| Treating artifact presence as effectiveness, or an aggregate score | DEMO-3 exit criterion; anti-feature in the research |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| DIAG-01 | Phase 28 | Complete |
-| DIAG-02 | Phase 28 | Complete |
-| DIAG-03 | Phase 28 | Complete |
-| DIAG-04 | Phase 28 | Complete |
-| LCONTRACT-01 | Phase 29 | Complete |
-| LCONTRACT-02 | Phase 29 | Complete |
-| TRANSPORT-01 | Phase 30 | Complete |
-| TRANSPORT-02 | Phase 30 | Complete |
-| TRANSPORT-03 | Phase 30 | Complete |
-| TRANSPORT-04 | Phase 30 | Complete |
-| TRANSPORT-05 | Phase 30 | Complete |
-| TRANSPORT-06 | Phase 30 | Complete |
-| TRANSPORT-07 | Phase 30 | Complete |
-| ONERUN-01 | Phase 31 | Complete |
-| ONERUN-02 | Phase 31 | Complete |
-| ONERUN-03 | Phase 31 | Complete |
-| ONERUN-04 | Phase 31 | Complete |
-| ACCEPT-01 | Phase 32 | Complete |
-| ACCEPT-02 | Phase 32 | Complete |
-| ACCEPT-03 | Phase 32 | Complete |

@@ -495,17 +495,17 @@ Serial total stays near 1h54m; only the per-command ceiling is relieved.
 | A4 | `-rA` and junit add under 1 percent to wall time | Pitfall 2 | A cut-off baseline; D33-02 handles it |
 | A5 | No sweep enumerates the tests directory by a route other than the globs and `git ls-files` calls inspected | Pin Matrix | A surprise failure on first full run; mitigated by running the four named governance test files after the commit |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Will the baseline finish under 2 hours with the added flags?** Known: 6843.91 s last time. Unknown:
-   today's machine load. Recommendation: launch with 7,200,000 ms; if cut off, D33-02.
+   today's machine load. Recommendation: launch with 7,200,000 ms; if cut off, D33-02. RESOLVED: D33-02 and the CUT_OFF path of 33-02 (conditional human-action Task 2).
 2. **Should the baseline run use `-v` so a cut-off still leaves a node-id stream?** `-v` streams per test
    and survives a kill, but breaks the single-format parser and departs from D33-11's `-q`. Recommendation:
    keep `-q -rA` for all runs (D33-11 text) and rely on D33-02 for a cut-off; flagged for the developer only
-   if the planner wants the stream.
-3. **Which file hosts the skipped id?** Unrecorded. Recommendation: read it from the baseline.
+   if the planner wants the stream. RESOLVED: `-q -rA` for every run; a cut-off goes to D33-02.
+3. **Which file hosts the skipped id?** Unrecorded. Recommendation: read it from the baseline. RESOLVED: the skipped id is read from the baseline output (33-02 Task 1) and never pre-registered.
 4. **Does `compare` need to accept a junit-only cross-check?** Recommendation: yes, assert
-   `testcase` count equals `passed + failed + skipped` from the summary line, as a second source.
+   `testcase` count equals `passed + failed + skipped` from the summary line, as a second source. RESOLVED: declined: `file_seconds_from_xml` raises on an unmapped testcase and `parse_run_output` checks counts against id sets.
 
 ## Environment Availability
 

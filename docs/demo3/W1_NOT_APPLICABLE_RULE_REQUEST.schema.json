@@ -1,0 +1,213 @@
+{
+  "$id": "https://hayes-verify.example/demo3/w1_request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addressed_to": {
+      "const": "EMS governance",
+      "type": "string"
+    },
+    "applicability_while_open": {
+      "const": "APPLICABILITY_UNRESOLVED",
+      "type": "string"
+    },
+    "cites_register": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "enum": [
+            "docs/demo1a/DEMO_1A_EMS_AUTHORITY_REQUESTS.md"
+          ],
+          "type": "string"
+        },
+        "section": {
+          "const": "EMSREQ-APPLIC-RULES",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "section",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "control_ids": {
+      "items": {
+        "pattern": "^EMS-CTRL-[0-9]{3}$",
+        "type": "string"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "ems_pin": {
+      "const": "62a8955dc28d9458cd1167fad314926e057c31fc",
+      "type": "string"
+    },
+    "hayes_side_note": {
+      "const": "The eight classification prerequisites the EMS applicability document lists, and the target contract's inability to carry them, are a Hayes-side contract fact recorded in EMSREQ-APPLIC-RULES; they are not part of this request.",
+      "type": "string"
+    },
+    "no_answer_statement": {
+      "const": "Hayes states no answer to this request and sets no EMS value.",
+      "type": "string"
+    },
+    "request_id": {
+      "const": "DEMO3-W1-REQ-001",
+      "type": "string"
+    },
+    "request_kind": {
+      "const": "DEMO3_W1_NOT_APPLICABLE_RULE_REQUEST",
+      "type": "string"
+    },
+    "request_statement": {
+      "const": "Hayes asks EMS governance to publish, for each listed control, a not_applicable_rule and its authority in a shape the Phase 22 resolver recognises, or to state that none will be published.",
+      "type": "string"
+    },
+    "requested_authority": {
+      "const": "not_applicable_rule",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "target": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "const": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+          "type": "string"
+        },
+        "repository": {
+          "const": "https://github.com/oscarmackjr-twg/RiskMVP",
+          "type": "string"
+        },
+        "target_id": {
+          "const": "TARGET-riskmvp-live",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "repository",
+        "target_id"
+      ],
+      "type": "object"
+    },
+    "transmission_statement": {
+      "const": "Transmitting this request is the developer's act. Hayes has not transmitted it.",
+      "type": "string"
+    },
+    "transmission_status": {
+      "const": "NOT_TRANSMITTED",
+      "type": "string"
+    },
+    "v41_measurement": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptance_packet": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "enum": [
+                "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json"
+              ],
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "acceptance_record": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "enum": [
+                "docs/demo1b/DEMO_1_ACCEPTANCE_RECORD.json"
+              ],
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "controls_refusing": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refusal_code": {
+          "const": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "type": "string"
+        },
+        "w1_prediction": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "enum": [
+                "docs/demo1b/DEMO_1B_W1_PREDICTION.json"
+              ],
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "acceptance_packet",
+        "acceptance_record",
+        "controls_refusing",
+        "refusal_code",
+        "w1_prediction"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "addressed_to",
+    "applicability_while_open",
+    "cites_register",
+    "control_ids",
+    "ems_pin",
+    "hayes_side_note",
+    "no_answer_statement",
+    "request_id",
+    "request_kind",
+    "request_statement",
+    "requested_authority",
+    "schema_version",
+    "target",
+    "transmission_statement",
+    "transmission_status",
+    "v41_measurement"
+  ],
+  "type": "object"
+}

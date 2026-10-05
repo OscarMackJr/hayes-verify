@@ -262,3 +262,36 @@ string does contain the token, so the check is not vacuous.
 
     tests/test_demo3_support_derivation.py + tests/test_suite_shard_partition.py +
     tests/test_demo1a_profile_boundaries.py: 46 passed in 5.90s
+
+## 34-04 Task 1
+
+### RED 1: test_request_is_not_transmitted_and_states_no_answer, committed status disarmed
+
+Disarm: in docs/demo3/W1_NOT_APPLICABLE_RULE_REQUEST.json, `"transmission_status":
+"NOT_TRANSMITTED"` changed to `"TRANSMITTED"`. Backup sha256 before and after restore:
+3791ab5820bfe833dd25b01fbc91d0f421142370ef11281b112ec2f09262810e (equal).
+
+    E       AssertionError: assert 'TRANSMITTED' == 'NOT_TRANSMITTED'
+    FAILED tests/test_demo3_w1_request.py::test_request_is_not_transmitted_and_states_no_answer
+    1 failed in 0.26s
+
+### RED 2: test_request_digests_equal_committed_files, one cited digest disarmed
+
+Disarm: the W1 prediction digest in the request changed from 33228caa... to 43228caa... (first
+character only); restored, sha256 equal to the backup.
+
+    E           AssertionError: docs/demo1b/DEMO_1B_W1_PREDICTION.json
+    E           assert '43228caa4162...f771bfa293704' == '33228caa4162...f771bfa293704'
+    FAILED tests/test_demo3_w1_request.py::test_request_digests_equal_committed_files
+
+### RED 3: planted answer and EMS-value terms
+
+`answer_text_problems("plain <term> text")` over each of the 13 terms reports exactly
+`['term present: <term>']` for that term (HAYES_HYPOTHETICAL, CLASSIFICATION_MATCH, KNOWN_TRUE,
+KNOWN_FALSE, EMS answered, EMS has answered, EMS replied, the answer is, the rule is, has been
+transmitted, transmitted on, "TRANSMITTED", resolves as APPLICABLE); over the committed view
+`[]`. The same planted-term loop runs inside the named test.
+
+### GREEN
+
+    tests/test_demo3_w1_request.py: 13 passed in 1.71s

@@ -1,0 +1,2059 @@
+{
+  "$defs": {
+    "condition_code": {
+      "$comment": "WR-03 (21-10): minLength/maxLength make the pattern's own {2,63} bound explicit (1 + 63 = 64 characters), matching this file's own stated rigor for every other string $defs entry. They do not by themselves close the CR-01 newline acceptance -- 64 is a range bound, not a pin -- the allOf guard above does.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "description": "A closed condition token, e.g. a human-review trigger reason. Same shape as evidence_source_class, a distinct vocabulary.",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "type": "string"
+    },
+    "evidence_record": {
+      "additionalProperties": false,
+      "properties": {
+        "acquisition_method": {
+          "$ref": "#/$defs/condition_code"
+        },
+        "content_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "evidence_record_id": {
+          "$ref": "#/$defs/evidence_record_id"
+        },
+        "evidence_source_class": {
+          "$ref": "#/$defs/evidence_source_class"
+        },
+        "recorded_at_utc": {
+          "$ref": "#/$defs/utc_timestamp"
+        },
+        "source": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "description": "T-21-24: every v4.0 evidence record's source is marked fixture: so it can never be read as live evidence.",
+          "maxLength": 400,
+          "pattern": "^fixture:[^ \\t\\r\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_record_id",
+        "evidence_source_class",
+        "source",
+        "acquisition_method",
+        "recorded_at_utc",
+        "content_sha256"
+      ],
+      "type": "object"
+    },
+    "evidence_record_id": {
+      "description": "An evidence record identifier local to one assessment package, EV-NNNN.",
+      "maxLength": 7,
+      "minLength": 7,
+      "pattern": "^EV-[0-9]{4}$",
+      "type": "string"
+    },
+    "evidence_source_class": {
+      "$comment": "WR-03 (21-10): minLength/maxLength make the pattern's own {2,63} bound explicit (1 + 63 = 64 characters), matching this file's own stated rigor for every other string $defs entry. They do not by themselves close the CR-01 newline acceptance -- 64 is a range bound, not a pin -- the allOf guard above does.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "description": "One member of a profile's closed, root-declared evidence-source-class vocabulary. The shape is fixed here (Phase 21); the values are Phase 23's.",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "type": "string"
+    },
+    "no_control_characters": {
+      "description": "CR-01 (21-10): closes the acceptance commit_sha's own description above already names as a defect -- a pattern-only string field accepts a value with a trailing newline appended, because Python re's $ anchor matches immediately before a trailing newline even though the surrounding pattern never matches one. An exact minLength/maxLength pin (as commit_sha, sha256_hex, calendar_date, control_id, utc_timestamp, run_id and evidence_record_id already carry) closes the acceptance for a field whose matched length is fixed; this guard closes it for every field whose length is genuinely variable, by rejecting any string containing a C0 control character (U+0000-U+001F) or the delete character (U+007F) anywhere in its value. Referenced through allOf rather than folded into an existing pattern or not, so no field's own pattern is ever rewritten. The inner type: string is load-bearing: without it, a non-string instance (an integer, null, an array) would fail the inner subschema on its type alone, the outer not would then report that failure as clean, and this guard would add a second, spurious error beside the type error the surrounding schema already reports for that instance. Deliberately a character class, never an end-of-string anchor: Python re's backslash-A and backslash-Z anchors would close the same gap, but neither is defined by ECMA-262, and a contract schema is not the place for a non-portable escape. Measured 2026-09-17: zero errors for a clean string, an integer, null and an array; one error for a string carrying a trailing newline, an embedded tab, a NUL or a DEL.",
+      "not": {
+        "pattern": "[\\u0000-\\u001F\\u007F]",
+        "type": "string"
+      }
+    },
+    "sha256_hex": {
+      "description": "Exactly sixty-four lowercase ASCII hex characters, no normalisation.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "utc_timestamp": {
+      "description": "A UTC instant, YYYY-MM-DDTHH:MM:SSZ, no fractional seconds and no other timezone offset form.",
+      "maxLength": 20,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "type": "string"
+    }
+  },
+  "$id": "https://hayes-verify.example/demo3/acquisition_output.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "classes": {
+      "additionalProperties": false,
+      "properties": {
+        "EMS_APPLICATION_EVIDENCE": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "type": "boolean"
+                  },
+                  "code": {
+                    "enum": [
+                      "SOURCE_UNAVAILABLE",
+                      "EVIDENCE_ARTIFACT_REFUSED",
+                      "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                      "EVIDENCE_RECORD_MALFORMED",
+                      "EVIDENCE_WRONG_CLASS",
+                      "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                      "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                      "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                      "ACQUISITION_INCOMPLETE",
+                      "EVIDENCE_MISSING"
+                    ],
+                    "type": "string"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "_class_seam_answered",
+                      "_class_seam_refused_nothing",
+                      "_every_class_record_is_fixture_marked",
+                      "_every_class_record_is_well_formed",
+                      "_every_class_record_carries_this_class",
+                      "_every_class_record_id_is_unique",
+                      "_supplied_metadata_is_well_formed",
+                      "_class_commit_binding_holds",
+                      "_class_acquisition_is_complete",
+                      "_class_has_records"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "code",
+                  "predicate"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "disclosure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "catalog_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "catalog_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "evidence_authority_agreement": {
+                      "enum": [
+                        "AGREE",
+                        "DISAGREE"
+                      ],
+                      "type": "string"
+                    },
+                    "premise_codes": {
+                      "items": {
+                        "pattern": "^[A-Z][A-Z0-9_]*$",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "scope_registry_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "scope_registry_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "catalog_evidence_authority",
+                    "catalog_scope",
+                    "evidence_authority_agreement",
+                    "premise_codes",
+                    "scope_registry_evidence_authority",
+                    "scope_registry_scope"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "evidence_source_class": {
+              "const": "EMS_APPLICATION_EVIDENCE",
+              "type": "string"
+            },
+            "minimum_count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ]
+            },
+            "observations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content_sha256": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_record_id": {
+                    "$ref": "#/$defs/evidence_record_id"
+                  },
+                  "observation_kind": {
+                    "const": "OPAQUE_DIGEST_REFERENCE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content_sha256",
+                  "evidence_record_id",
+                  "observation_kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "primary_reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_UNAVAILABLE",
+                    "EVIDENCE_ARTIFACT_REFUSED",
+                    "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                    "EVIDENCE_RECORD_MALFORMED",
+                    "EVIDENCE_WRONG_CLASS",
+                    "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                    "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                    "ACQUISITION_INCOMPLETE",
+                    "EVIDENCE_MISSING"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "provenance": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "issuer": {
+                      "enum": [
+                        "OWNER",
+                        "EMS",
+                        "FIXTURE_SYNTHETIC"
+                      ],
+                      "type": "string"
+                    },
+                    "original_locator": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "supplied_by": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "issuer",
+                    "original_locator",
+                    "supplied_by"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "reasons": {
+              "items": {
+                "enum": [
+                  "SOURCE_UNAVAILABLE",
+                  "EVIDENCE_ARTIFACT_REFUSED",
+                  "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                  "EVIDENCE_RECORD_MALFORMED",
+                  "EVIDENCE_WRONG_CLASS",
+                  "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                  "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                  "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                  "ACQUISITION_INCOMPLETE",
+                  "EVIDENCE_MISSING"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "records": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/evidence_record"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "acquisition_method": {},
+                      "content_sha256": {},
+                      "evidence_record_id": {},
+                      "evidence_source_class": {
+                        "const": "EMS_APPLICATION_EVIDENCE",
+                        "type": "string"
+                      },
+                      "recorded_at_utc": {},
+                      "source": {}
+                    },
+                    "required": [
+                      "acquisition_method",
+                      "content_sha256",
+                      "evidence_record_id",
+                      "evidence_source_class",
+                      "recorded_at_utc",
+                      "source"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "seam_refusal": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "slot_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "const": "S062_SCHEMA_INVENTORY",
+                  "type": "string"
+                }
+              ]
+            },
+            "source_failure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_FAILURE_SEAM_RAISED",
+                    "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+                    "SOURCE_FAILURE_READ_ERROR",
+                    "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "ACQUIRED",
+                "SOURCE_UNAVAILABLE",
+                "EVIDENCE_ARTIFACT_REFUSED",
+                "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                "EVIDENCE_RECORD_MALFORMED",
+                "EVIDENCE_WRONG_CLASS",
+                "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                "ACQUISITION_INCOMPLETE",
+                "EVIDENCE_MISSING",
+                "CLASS_NOT_WALKED_RUN_REFUSED"
+              ],
+              "type": "string"
+            },
+            "unreadable_items": {
+              "items": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "checks",
+            "disclosure",
+            "evidence_source_class",
+            "minimum_count",
+            "observations",
+            "primary_reason",
+            "provenance",
+            "reasons",
+            "records",
+            "seam_refusal",
+            "slot_id",
+            "source_failure",
+            "status",
+            "unreadable_items"
+          ],
+          "type": "object"
+        },
+        "EMS_EMS_EVIDENCE": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "type": "boolean"
+                  },
+                  "code": {
+                    "enum": [
+                      "SOURCE_UNAVAILABLE",
+                      "EVIDENCE_ARTIFACT_REFUSED",
+                      "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                      "EVIDENCE_RECORD_MALFORMED",
+                      "EVIDENCE_WRONG_CLASS",
+                      "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                      "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                      "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                      "ACQUISITION_INCOMPLETE",
+                      "EVIDENCE_MISSING"
+                    ],
+                    "type": "string"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "_class_seam_answered",
+                      "_class_seam_refused_nothing",
+                      "_every_class_record_is_fixture_marked",
+                      "_every_class_record_is_well_formed",
+                      "_every_class_record_carries_this_class",
+                      "_every_class_record_id_is_unique",
+                      "_supplied_metadata_is_well_formed",
+                      "_class_commit_binding_holds",
+                      "_class_acquisition_is_complete",
+                      "_class_has_records"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "code",
+                  "predicate"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "disclosure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "catalog_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "catalog_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "evidence_authority_agreement": {
+                      "enum": [
+                        "AGREE",
+                        "DISAGREE"
+                      ],
+                      "type": "string"
+                    },
+                    "premise_codes": {
+                      "items": {
+                        "pattern": "^[A-Z][A-Z0-9_]*$",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "scope_registry_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "scope_registry_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "catalog_evidence_authority",
+                    "catalog_scope",
+                    "evidence_authority_agreement",
+                    "premise_codes",
+                    "scope_registry_evidence_authority",
+                    "scope_registry_scope"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "evidence_source_class": {
+              "const": "EMS_EMS_EVIDENCE",
+              "type": "string"
+            },
+            "minimum_count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ]
+            },
+            "observations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content_sha256": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_record_id": {
+                    "$ref": "#/$defs/evidence_record_id"
+                  },
+                  "observation_kind": {
+                    "const": "OPAQUE_DIGEST_REFERENCE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content_sha256",
+                  "evidence_record_id",
+                  "observation_kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "primary_reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_UNAVAILABLE",
+                    "EVIDENCE_ARTIFACT_REFUSED",
+                    "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                    "EVIDENCE_RECORD_MALFORMED",
+                    "EVIDENCE_WRONG_CLASS",
+                    "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                    "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                    "ACQUISITION_INCOMPLETE",
+                    "EVIDENCE_MISSING"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "provenance": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "issuer": {
+                      "enum": [
+                        "OWNER",
+                        "EMS",
+                        "FIXTURE_SYNTHETIC"
+                      ],
+                      "type": "string"
+                    },
+                    "original_locator": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "supplied_by": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "issuer",
+                    "original_locator",
+                    "supplied_by"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "reasons": {
+              "items": {
+                "enum": [
+                  "SOURCE_UNAVAILABLE",
+                  "EVIDENCE_ARTIFACT_REFUSED",
+                  "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                  "EVIDENCE_RECORD_MALFORMED",
+                  "EVIDENCE_WRONG_CLASS",
+                  "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                  "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                  "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                  "ACQUISITION_INCOMPLETE",
+                  "EVIDENCE_MISSING"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "records": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/evidence_record"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "acquisition_method": {},
+                      "content_sha256": {},
+                      "evidence_record_id": {},
+                      "evidence_source_class": {
+                        "const": "EMS_EMS_EVIDENCE",
+                        "type": "string"
+                      },
+                      "recorded_at_utc": {},
+                      "source": {}
+                    },
+                    "required": [
+                      "acquisition_method",
+                      "content_sha256",
+                      "evidence_record_id",
+                      "evidence_source_class",
+                      "recorded_at_utc",
+                      "source"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "seam_refusal": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "slot_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "const": "S075_EMS_SCAN_RECORD",
+                  "type": "string"
+                }
+              ]
+            },
+            "source_failure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_FAILURE_SEAM_RAISED",
+                    "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+                    "SOURCE_FAILURE_READ_ERROR",
+                    "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "ACQUIRED",
+                "SOURCE_UNAVAILABLE",
+                "EVIDENCE_ARTIFACT_REFUSED",
+                "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                "EVIDENCE_RECORD_MALFORMED",
+                "EVIDENCE_WRONG_CLASS",
+                "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                "ACQUISITION_INCOMPLETE",
+                "EVIDENCE_MISSING",
+                "CLASS_NOT_WALKED_RUN_REFUSED"
+              ],
+              "type": "string"
+            },
+            "unreadable_items": {
+              "items": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "checks",
+            "disclosure",
+            "evidence_source_class",
+            "minimum_count",
+            "observations",
+            "primary_reason",
+            "provenance",
+            "reasons",
+            "records",
+            "seam_refusal",
+            "slot_id",
+            "source_failure",
+            "status",
+            "unreadable_items"
+          ],
+          "type": "object"
+        },
+        "EMS_ORGANIZATIONAL_EVIDENCE": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "type": "boolean"
+                  },
+                  "code": {
+                    "enum": [
+                      "SOURCE_UNAVAILABLE",
+                      "EVIDENCE_ARTIFACT_REFUSED",
+                      "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                      "EVIDENCE_RECORD_MALFORMED",
+                      "EVIDENCE_WRONG_CLASS",
+                      "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                      "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                      "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                      "ACQUISITION_INCOMPLETE",
+                      "EVIDENCE_MISSING"
+                    ],
+                    "type": "string"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "_class_seam_answered",
+                      "_class_seam_refused_nothing",
+                      "_every_class_record_is_fixture_marked",
+                      "_every_class_record_is_well_formed",
+                      "_every_class_record_carries_this_class",
+                      "_every_class_record_id_is_unique",
+                      "_supplied_metadata_is_well_formed",
+                      "_class_commit_binding_holds",
+                      "_class_acquisition_is_complete",
+                      "_class_has_records"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "code",
+                  "predicate"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "disclosure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "catalog_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "catalog_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "evidence_authority_agreement": {
+                      "enum": [
+                        "AGREE",
+                        "DISAGREE"
+                      ],
+                      "type": "string"
+                    },
+                    "premise_codes": {
+                      "items": {
+                        "pattern": "^[A-Z][A-Z0-9_]*$",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "scope_registry_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "scope_registry_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "catalog_evidence_authority",
+                    "catalog_scope",
+                    "evidence_authority_agreement",
+                    "premise_codes",
+                    "scope_registry_evidence_authority",
+                    "scope_registry_scope"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "evidence_source_class": {
+              "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+              "type": "string"
+            },
+            "minimum_count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ]
+            },
+            "observations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content_sha256": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_record_id": {
+                    "$ref": "#/$defs/evidence_record_id"
+                  },
+                  "observation_kind": {
+                    "const": "OPAQUE_DIGEST_REFERENCE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content_sha256",
+                  "evidence_record_id",
+                  "observation_kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "primary_reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_UNAVAILABLE",
+                    "EVIDENCE_ARTIFACT_REFUSED",
+                    "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                    "EVIDENCE_RECORD_MALFORMED",
+                    "EVIDENCE_WRONG_CLASS",
+                    "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                    "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                    "ACQUISITION_INCOMPLETE",
+                    "EVIDENCE_MISSING"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "provenance": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "issuer": {
+                      "enum": [
+                        "OWNER",
+                        "EMS",
+                        "FIXTURE_SYNTHETIC"
+                      ],
+                      "type": "string"
+                    },
+                    "original_locator": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "supplied_by": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "issuer",
+                    "original_locator",
+                    "supplied_by"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "reasons": {
+              "items": {
+                "enum": [
+                  "SOURCE_UNAVAILABLE",
+                  "EVIDENCE_ARTIFACT_REFUSED",
+                  "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                  "EVIDENCE_RECORD_MALFORMED",
+                  "EVIDENCE_WRONG_CLASS",
+                  "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                  "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                  "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                  "ACQUISITION_INCOMPLETE",
+                  "EVIDENCE_MISSING"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "records": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/evidence_record"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "acquisition_method": {},
+                      "content_sha256": {},
+                      "evidence_record_id": {},
+                      "evidence_source_class": {
+                        "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+                        "type": "string"
+                      },
+                      "recorded_at_utc": {},
+                      "source": {}
+                    },
+                    "required": [
+                      "acquisition_method",
+                      "content_sha256",
+                      "evidence_record_id",
+                      "evidence_source_class",
+                      "recorded_at_utc",
+                      "source"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "seam_refusal": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "slot_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "const": "S052_ATTRIBUTION_RECORD",
+                  "type": "string"
+                }
+              ]
+            },
+            "source_failure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_FAILURE_SEAM_RAISED",
+                    "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+                    "SOURCE_FAILURE_READ_ERROR",
+                    "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "ACQUIRED",
+                "SOURCE_UNAVAILABLE",
+                "EVIDENCE_ARTIFACT_REFUSED",
+                "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                "EVIDENCE_RECORD_MALFORMED",
+                "EVIDENCE_WRONG_CLASS",
+                "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                "ACQUISITION_INCOMPLETE",
+                "EVIDENCE_MISSING",
+                "CLASS_NOT_WALKED_RUN_REFUSED"
+              ],
+              "type": "string"
+            },
+            "unreadable_items": {
+              "items": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "checks",
+            "disclosure",
+            "evidence_source_class",
+            "minimum_count",
+            "observations",
+            "primary_reason",
+            "provenance",
+            "reasons",
+            "records",
+            "seam_refusal",
+            "slot_id",
+            "source_failure",
+            "status",
+            "unreadable_items"
+          ],
+          "type": "object"
+        },
+        "EMS_PLATFORM_EVIDENCE": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "type": "boolean"
+                  },
+                  "code": {
+                    "enum": [
+                      "SOURCE_UNAVAILABLE",
+                      "EVIDENCE_ARTIFACT_REFUSED",
+                      "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                      "EVIDENCE_RECORD_MALFORMED",
+                      "EVIDENCE_WRONG_CLASS",
+                      "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                      "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                      "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                      "ACQUISITION_INCOMPLETE",
+                      "EVIDENCE_MISSING"
+                    ],
+                    "type": "string"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "_class_seam_answered",
+                      "_class_seam_refused_nothing",
+                      "_every_class_record_is_fixture_marked",
+                      "_every_class_record_is_well_formed",
+                      "_every_class_record_carries_this_class",
+                      "_every_class_record_id_is_unique",
+                      "_supplied_metadata_is_well_formed",
+                      "_class_commit_binding_holds",
+                      "_class_acquisition_is_complete",
+                      "_class_has_records"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "code",
+                  "predicate"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "disclosure": {
+              "type": "null"
+            },
+            "evidence_source_class": {
+              "const": "EMS_PLATFORM_EVIDENCE",
+              "type": "string"
+            },
+            "minimum_count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ]
+            },
+            "observations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content_sha256": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_record_id": {
+                    "$ref": "#/$defs/evidence_record_id"
+                  },
+                  "observation_kind": {
+                    "const": "OPAQUE_DIGEST_REFERENCE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content_sha256",
+                  "evidence_record_id",
+                  "observation_kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "primary_reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_UNAVAILABLE",
+                    "EVIDENCE_ARTIFACT_REFUSED",
+                    "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                    "EVIDENCE_RECORD_MALFORMED",
+                    "EVIDENCE_WRONG_CLASS",
+                    "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                    "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                    "ACQUISITION_INCOMPLETE",
+                    "EVIDENCE_MISSING"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "provenance": {
+              "type": "null"
+            },
+            "reasons": {
+              "items": {
+                "enum": [
+                  "SOURCE_UNAVAILABLE",
+                  "EVIDENCE_ARTIFACT_REFUSED",
+                  "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                  "EVIDENCE_RECORD_MALFORMED",
+                  "EVIDENCE_WRONG_CLASS",
+                  "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                  "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                  "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                  "ACQUISITION_INCOMPLETE",
+                  "EVIDENCE_MISSING"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "records": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/evidence_record"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "acquisition_method": {},
+                      "content_sha256": {},
+                      "evidence_record_id": {},
+                      "evidence_source_class": {
+                        "const": "EMS_PLATFORM_EVIDENCE",
+                        "type": "string"
+                      },
+                      "recorded_at_utc": {},
+                      "source": {}
+                    },
+                    "required": [
+                      "acquisition_method",
+                      "content_sha256",
+                      "evidence_record_id",
+                      "evidence_source_class",
+                      "recorded_at_utc",
+                      "source"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "seam_refusal": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "slot_id": {
+              "type": "null"
+            },
+            "source_failure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_FAILURE_SEAM_RAISED",
+                    "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+                    "SOURCE_FAILURE_READ_ERROR",
+                    "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "ACQUIRED",
+                "SOURCE_UNAVAILABLE",
+                "EVIDENCE_ARTIFACT_REFUSED",
+                "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                "EVIDENCE_RECORD_MALFORMED",
+                "EVIDENCE_WRONG_CLASS",
+                "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                "ACQUISITION_INCOMPLETE",
+                "EVIDENCE_MISSING",
+                "CLASS_NOT_WALKED_RUN_REFUSED"
+              ],
+              "type": "string"
+            },
+            "unreadable_items": {
+              "items": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "checks",
+            "disclosure",
+            "evidence_source_class",
+            "minimum_count",
+            "observations",
+            "primary_reason",
+            "provenance",
+            "reasons",
+            "records",
+            "seam_refusal",
+            "slot_id",
+            "source_failure",
+            "status",
+            "unreadable_items"
+          ],
+          "type": "object"
+        },
+        "EMS_REPOSITORY_EVIDENCE": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "type": "boolean"
+                  },
+                  "code": {
+                    "enum": [
+                      "SOURCE_UNAVAILABLE",
+                      "EVIDENCE_ARTIFACT_REFUSED",
+                      "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                      "EVIDENCE_RECORD_MALFORMED",
+                      "EVIDENCE_WRONG_CLASS",
+                      "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                      "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                      "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                      "ACQUISITION_INCOMPLETE",
+                      "EVIDENCE_MISSING"
+                    ],
+                    "type": "string"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "_class_seam_answered",
+                      "_class_seam_refused_nothing",
+                      "_every_class_record_is_fixture_marked",
+                      "_every_class_record_is_well_formed",
+                      "_every_class_record_carries_this_class",
+                      "_every_class_record_id_is_unique",
+                      "_supplied_metadata_is_well_formed",
+                      "_class_commit_binding_holds",
+                      "_class_acquisition_is_complete",
+                      "_class_has_records"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "code",
+                  "predicate"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "disclosure": {
+              "type": "null"
+            },
+            "evidence_source_class": {
+              "const": "EMS_REPOSITORY_EVIDENCE",
+              "type": "string"
+            },
+            "minimum_count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ]
+            },
+            "observations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content_sha256": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_record_id": {
+                    "$ref": "#/$defs/evidence_record_id"
+                  },
+                  "observation_kind": {
+                    "const": "OPAQUE_DIGEST_REFERENCE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content_sha256",
+                  "evidence_record_id",
+                  "observation_kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "primary_reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_UNAVAILABLE",
+                    "EVIDENCE_ARTIFACT_REFUSED",
+                    "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                    "EVIDENCE_RECORD_MALFORMED",
+                    "EVIDENCE_WRONG_CLASS",
+                    "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                    "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                    "ACQUISITION_INCOMPLETE",
+                    "EVIDENCE_MISSING"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "provenance": {
+              "type": "null"
+            },
+            "reasons": {
+              "items": {
+                "enum": [
+                  "SOURCE_UNAVAILABLE",
+                  "EVIDENCE_ARTIFACT_REFUSED",
+                  "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                  "EVIDENCE_RECORD_MALFORMED",
+                  "EVIDENCE_WRONG_CLASS",
+                  "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                  "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                  "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                  "ACQUISITION_INCOMPLETE",
+                  "EVIDENCE_MISSING"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "records": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/evidence_record"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "acquisition_method": {},
+                      "content_sha256": {},
+                      "evidence_record_id": {},
+                      "evidence_source_class": {
+                        "const": "EMS_REPOSITORY_EVIDENCE",
+                        "type": "string"
+                      },
+                      "recorded_at_utc": {},
+                      "source": {}
+                    },
+                    "required": [
+                      "acquisition_method",
+                      "content_sha256",
+                      "evidence_record_id",
+                      "evidence_source_class",
+                      "recorded_at_utc",
+                      "source"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "seam_refusal": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "slot_id": {
+              "type": "null"
+            },
+            "source_failure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_FAILURE_SEAM_RAISED",
+                    "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+                    "SOURCE_FAILURE_READ_ERROR",
+                    "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "ACQUIRED",
+                "SOURCE_UNAVAILABLE",
+                "EVIDENCE_ARTIFACT_REFUSED",
+                "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                "EVIDENCE_RECORD_MALFORMED",
+                "EVIDENCE_WRONG_CLASS",
+                "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                "ACQUISITION_INCOMPLETE",
+                "EVIDENCE_MISSING",
+                "CLASS_NOT_WALKED_RUN_REFUSED"
+              ],
+              "type": "string"
+            },
+            "unreadable_items": {
+              "items": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "checks",
+            "disclosure",
+            "evidence_source_class",
+            "minimum_count",
+            "observations",
+            "primary_reason",
+            "provenance",
+            "reasons",
+            "records",
+            "seam_refusal",
+            "slot_id",
+            "source_failure",
+            "status",
+            "unreadable_items"
+          ],
+          "type": "object"
+        },
+        "EMS_SERVICE_EVIDENCE": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "type": "boolean"
+                  },
+                  "code": {
+                    "enum": [
+                      "SOURCE_UNAVAILABLE",
+                      "EVIDENCE_ARTIFACT_REFUSED",
+                      "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                      "EVIDENCE_RECORD_MALFORMED",
+                      "EVIDENCE_WRONG_CLASS",
+                      "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                      "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                      "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                      "ACQUISITION_INCOMPLETE",
+                      "EVIDENCE_MISSING"
+                    ],
+                    "type": "string"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "_class_seam_answered",
+                      "_class_seam_refused_nothing",
+                      "_every_class_record_is_fixture_marked",
+                      "_every_class_record_is_well_formed",
+                      "_every_class_record_carries_this_class",
+                      "_every_class_record_id_is_unique",
+                      "_supplied_metadata_is_well_formed",
+                      "_class_commit_binding_holds",
+                      "_class_acquisition_is_complete",
+                      "_class_has_records"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "code",
+                  "predicate"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "disclosure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "catalog_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "catalog_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "evidence_authority_agreement": {
+                      "enum": [
+                        "AGREE",
+                        "DISAGREE"
+                      ],
+                      "type": "string"
+                    },
+                    "premise_codes": {
+                      "items": {
+                        "pattern": "^[A-Z][A-Z0-9_]*$",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "scope_registry_evidence_authority": {
+                      "maxLength": 23,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "scope_registry_scope": {
+                      "maxLength": 12,
+                      "minLength": 1,
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "catalog_evidence_authority",
+                    "catalog_scope",
+                    "evidence_authority_agreement",
+                    "premise_codes",
+                    "scope_registry_evidence_authority",
+                    "scope_registry_scope"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "evidence_source_class": {
+              "const": "EMS_SERVICE_EVIDENCE",
+              "type": "string"
+            },
+            "minimum_count": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ]
+            },
+            "observations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content_sha256": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_record_id": {
+                    "$ref": "#/$defs/evidence_record_id"
+                  },
+                  "observation_kind": {
+                    "const": "OPAQUE_DIGEST_REFERENCE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content_sha256",
+                  "evidence_record_id",
+                  "observation_kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "primary_reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_UNAVAILABLE",
+                    "EVIDENCE_ARTIFACT_REFUSED",
+                    "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                    "EVIDENCE_RECORD_MALFORMED",
+                    "EVIDENCE_WRONG_CLASS",
+                    "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                    "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                    "ACQUISITION_INCOMPLETE",
+                    "EVIDENCE_MISSING"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "provenance": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "issuer": {
+                      "enum": [
+                        "OWNER",
+                        "EMS",
+                        "FIXTURE_SYNTHETIC"
+                      ],
+                      "type": "string"
+                    },
+                    "original_locator": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    },
+                    "supplied_by": {
+                      "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "issuer",
+                    "original_locator",
+                    "supplied_by"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "reasons": {
+              "items": {
+                "enum": [
+                  "SOURCE_UNAVAILABLE",
+                  "EVIDENCE_ARTIFACT_REFUSED",
+                  "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                  "EVIDENCE_RECORD_MALFORMED",
+                  "EVIDENCE_WRONG_CLASS",
+                  "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                  "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                  "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                  "ACQUISITION_INCOMPLETE",
+                  "EVIDENCE_MISSING"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "records": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/evidence_record"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "acquisition_method": {},
+                      "content_sha256": {},
+                      "evidence_record_id": {},
+                      "evidence_source_class": {
+                        "const": "EMS_SERVICE_EVIDENCE",
+                        "type": "string"
+                      },
+                      "recorded_at_utc": {},
+                      "source": {}
+                    },
+                    "required": [
+                      "acquisition_method",
+                      "content_sha256",
+                      "evidence_record_id",
+                      "evidence_source_class",
+                      "recorded_at_utc",
+                      "source"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "seam_refusal": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "type": "string"
+                }
+              ]
+            },
+            "slot_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "const": "S030_DR_TEST_RECORD",
+                  "type": "string"
+                }
+              ]
+            },
+            "source_failure": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "SOURCE_FAILURE_SEAM_RAISED",
+                    "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+                    "SOURCE_FAILURE_READ_ERROR",
+                    "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+                  ],
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "ACQUIRED",
+                "SOURCE_UNAVAILABLE",
+                "EVIDENCE_ARTIFACT_REFUSED",
+                "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+                "EVIDENCE_RECORD_MALFORMED",
+                "EVIDENCE_WRONG_CLASS",
+                "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+                "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+                "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+                "ACQUISITION_INCOMPLETE",
+                "EVIDENCE_MISSING",
+                "CLASS_NOT_WALKED_RUN_REFUSED"
+              ],
+              "type": "string"
+            },
+            "unreadable_items": {
+              "items": {
+                "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "checks",
+            "disclosure",
+            "evidence_source_class",
+            "minimum_count",
+            "observations",
+            "primary_reason",
+            "provenance",
+            "reasons",
+            "records",
+            "seam_refusal",
+            "slot_id",
+            "source_failure",
+            "status",
+            "unreadable_items"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "EMS_APPLICATION_EVIDENCE",
+        "EMS_EMS_EVIDENCE",
+        "EMS_ORGANIZATIONAL_EVIDENCE",
+        "EMS_PLATFORM_EVIDENCE",
+        "EMS_REPOSITORY_EVIDENCE",
+        "EMS_SERVICE_EVIDENCE"
+      ],
+      "type": "object"
+    },
+    "mode": {
+      "const": "FIXTURES_ONLY",
+      "type": "string"
+    },
+    "module": {
+      "const": "demo2_evidence_acquisition",
+      "type": "string"
+    },
+    "run": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "answer": {
+                "type": "boolean"
+              },
+              "code": {
+                "enum": [
+                  "EVIDENCE_TARGET_NOT_RESOLVED",
+                  "EVIDENCE_PROFILE_UNUSABLE",
+                  "EVIDENCE_MINIMUM_COUNTS_UNUSABLE"
+                ],
+                "type": "string"
+              },
+              "predicate": {
+                "enum": [
+                  "_target_resolved",
+                  "_profile_usable",
+                  "_minimum_counts_usable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer",
+              "code",
+              "predicate"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "primary_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "EVIDENCE_TARGET_NOT_RESOLVED",
+                "EVIDENCE_PROFILE_UNUSABLE",
+                "EVIDENCE_MINIMUM_COUNTS_UNUSABLE"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "EVIDENCE_TARGET_NOT_RESOLVED",
+              "EVIDENCE_PROFILE_UNUSABLE",
+              "EVIDENCE_MINIMUM_COUNTS_UNUSABLE"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "RUN_ACCEPTED",
+            "RUN_REFUSED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "checks",
+        "primary_reason",
+        "reasons",
+        "state"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "type": "string"
+    }
+  },
+  "required": [
+    "classes",
+    "mode",
+    "module",
+    "run",
+    "schema_version"
+  ],
+  "type": "object"
+}

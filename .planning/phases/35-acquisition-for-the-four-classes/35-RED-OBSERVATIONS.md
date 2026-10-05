@@ -239,3 +239,23 @@ tests\test_demo2_fixture_sweep.py:136: AssertionError
 GREEN after the restore: `tests/test_demo2_fixture_sweep.py` reads `20 passed in 0.21s`; the measured
 census equals the pre-registered `{"json_files": 34, "ems_class_fixture_files": 2}` (asserted by
 `test_no_fixture_carries_an_ems_issued_record`). Partition gate `11 passed in 0.88s`.
+
+## 35-04 Task 1
+
+Open-object RED (S8). `docs/demo3/ACQUISITION_OUTPUT.schema.json` was backed up to the scratchpad
+first; the `additionalProperties` key was deleted from the `provenance` object of
+`EMS_SERVICE_EVIDENCE` and the file rewritten canonically. sha256 before the disarm and after the
+restore: `b72dce1d8fb7d3df48b4f942d5dcbd93dc12da199b09465c1a56c3e558c42083` (equal to the backup).
+
+Node `tests/test_demo2_acquisition_schema.py::test_the_acquisition_schema_is_closed_and_tightly_constrained`
+fails on `open_object_problems`:
+
+```
+>       assert checks.open_object_problems(schema) == []
+E       assert ["object node...ed', 'type']"] == []
+E         Left contains one more item: "object node without additionalProperties:false: ['properties', 'required', 'type']"
+tests\test_demo2_acquisition_schema.py:69: AssertionError
+1 failed in 0.18s
+```
+
+GREEN after the restore: `tests/test_demo2_acquisition_schema.py` reads `13 passed in 0.22s`.

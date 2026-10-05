@@ -530,3 +530,53 @@ REDs (S8; one node id each; backup in the scratchpad, sha256 compared after rest
 
 After the REDs `git diff --quiet HEAD -- tests/demo3_ruling_builder.py
 docs/demo3/DESIGN_RULING_RECORD.json; echo EXIT=$?` printed EXIT=0.
+
+## 34-08 Task 2
+
+Commits: 6b50204ff37b0c47c40f3851b61ef6ca123b00e1 (builder, counts JSON, schema, view);
+fbb62d04d0f1b41c344e4563a1cadeefa94d6f34 (test module, shard row).
+
+GREEN: tests/test_demo3_expected_counts.py `14 passed in 265.50s (0:04:25)`. A first run read
+`1 failed, 13 passed in 260.41s`: the failure was this plan's own over-assertion that a planted
+all-open record validates against a schema enumerated from the real record; the assertion was
+corrected before the test was committed.
+
+REDs (S8; one node id each; backup in the scratchpad; sha256 compared after restore; script
+`reds.py`, scratchpad). The committed record has no open forks, so RED 3 disarms the builder's
+blocked_work emission; the test's planted all-open ruling makes it a real RED.
+
+1. Value flip, first `"value": false` -> `"value": true` in docs/demo3/EXPECTED_COUNTS.json
+   (sha256 before and after `ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e`).
+   `test_the_committed_counts_equal_derive_over_the_frozen_record_and_the_ruling` ->
+   `1 failed in 65.90s` (bytes inequality). Restored: `1 passed in 65.43s`.
+2. ruling_commit first digit 0 -> 1 in the same file (same sha256 before and after).
+   `test_counts_record_binds_to_the_ruling_commit` -> `1 failed in 0.58s`, reason
+   `AssertionError: assert '11bd6f1720c1...d8592062ff710' == '01bd6f1720c1...d8592062ff710'`.
+   Restored: `1 passed in 1.50s`.
+3. Builder blocked_work emission -> `BLOCKED_DOWNSTREAM["SEAM"]` (tests/demo3_counts_builder.py
+   sha256 before and after `fcf564b2ea956854da5218cf12b2f9d4eeb5ec72e8ba7a823463f0a40d95844e`).
+   `test_open_forks_and_blocked_downstream_follow_the_ruling` -> `1 failed in 64.66s`
+   (blocked_work text mismatch). Restored: `1 passed in 67.56s`.
+
+Regression sample (one background run at a time):
+- all eight tests/test_demo3_*.py: `100 passed in 395.74s (0:06:35)`.
+- governance sample (profile_boundaries, suite_shard_partition, lint_line_length_regression,
+  aa4_suite_credential_sweep, aa4_run_record_sink, demo1a_w1_diagnosis):
+  `107 passed in 153.57s (0:02:33)`.
+- tests/test_demo0_*.py: `2 failed, 1117 passed in 3571.51s (0:59:31)`. Failed ids:
+  `tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist`
+  and
+  `tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`.
+  Reason for both: `subprocess.TimeoutExpired` on `hayes_verify.demo0_summary --output ...`
+  `timed out after 180 seconds`. Neither id is among the known nine, so the run was a rule-14 stop.
+
+Orchestrator's isolated re-run (scratchpad det-alone.txt; tests/test_demo0_terminal_determinism.py
+alone, `-rA --durations=0`): every test PASSED. Durations:
+`346.85s call ...::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist`
+and `174.80s call ...::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`.
+Each summary build is about 170-175 s against `_SUMMARY_BUILD_TIMEOUT = 180`.
+
+Developer ruling on the stop (given at the orchestrator's own AskUserQuestion), option selected,
+verbatim: "Record and continue (Recommended)". That option: record the full-run failure and the
+isolated pass verbatim in the ledger and SUMMARY, carry the 180 s margin as disclosed debt for a
+later phase, finish Phase 34, and edit no test.

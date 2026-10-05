@@ -428,3 +428,19 @@ tests/test_demo3_design_gate.py to flag bare numbers only; no helper or record c
 
     15 passed in 57.71s
     final helper sha256: 4511b4d8ff538223b67651d6d5792a1c8475fdbce0c2ad0b783a622a04146a3e
+
+### Pre-gate regression sample (34-05 Task 2, run one at a time, in the background)
+
+Sample 1, the six demo3 files (field measurement, design record, support derivation, w1 request,
+w1 reach, design gate); the registered figure is 74 passed (11 + 18 + 12 + 13 + 5 + 15):
+
+    74 passed in 137.50s (0:02:17)
+
+Sample 2, the governance files (profile boundaries, shard partition, line-length regression,
+credential sweep, run-record sink, reconciliation); failed ids compared by id to the known nine
+of 32-VERIFICATION.md:
+
+    FAILED tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build
+    1 failed, 227 passed in 211.66s (0:03:31)
+
+The one failed id is a member of the known nine (32-VERIFICATION.md line 86).

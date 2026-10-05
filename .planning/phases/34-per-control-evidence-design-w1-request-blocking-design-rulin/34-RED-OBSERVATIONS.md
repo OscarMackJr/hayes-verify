@@ -444,3 +444,51 @@ of 32-VERIFICATION.md:
     1 failed, 227 passed in 211.66s (0:03:31)
 
 The one failed id is a member of the known nine (32-VERIFICATION.md line 86).
+
+## 34-06 Task 1 -- the gate is reached and not performed
+
+N0 (porcelain count before this task): 265. HEAD before this task: 8b56f7df6079d22a33e56b2047fbff4128443989.
+S2: `./.venv/Scripts/python.exe -c "import hayes_verify; print(hayes_verify.__file__)"` printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+
+Step 1, the gate-readiness test run, no python process alive beforehand:
+
+    68 passed in 75.51s (0:01:15)
+
+It covered tests/test_demo3_design_gate.py, tests/test_demo3_design_record.py,
+tests/test_demo3_support_derivation.py and tests/test_aa4_run_record_sink.py under
+`-p tests.aa4_suite_netblock`. 0 failed. The `-rA` output lists these as PASSED:
+test_checkpoint_record_states_it_is_never_auto_approvable,
+test_checkpoint_record_shape_unruled_and_ruled,
+test_checkpoint_state_is_not_performed_until_a_ruling_exists, test_design_record_digest_is_pinned.
+
+Step 2, the task verify command, printed
+`(7, 'NOT_PERFORMED', [None, None, None, None, None, None, None], [None, None, None, None, None, None, None], False)`
+and exited 0.
+
+Step 3, K = 6e7974d7f93c974bd10740fcc8a56af32984f4d6 (34-05's last commit, per 34-05-SUMMARY.md):
+
+- DISCLOSED SUBSTITUTION. The plan's `git merge-base --is-ancestor "$K" HEAD` was DENIED by the
+  guard hook (`DENIED: Banned git verb (T-1-11). Hand-revert instead.`; the guard regex is
+  `git\s+(clean|reset|stash|push|merge)\b`, which matches `merge-base`). Per rule 13 the executor stopped
+  and reported. The developer ruled in the main session at the orchestrator's own AskUserQuestion
+  (question: how to do the K-is-ancestor-of-HEAD check after the guard denied `git merge-base`;
+  option selected: "Use rev-list"). That ruling covers only this operational check and is not a
+  DESIGN-03 ruling. The check was therefore done as
+  `git rev-list HEAD | grep -cx 6e7974d7f93c974bd10740fcc8a56af32984f4d6`, which printed `1`
+  (K is in HEAD's history). `git merge-base` was not run again.
+- T = `git log -1 --format=%H -- .planning/STATE.md .planning/ROADMAP.md .planning/REQUIREMENTS.md` =
+  b55ca307f00e96432d2b7f62983cc07390e1c58c.
+- `git rev-list --count "$K..$T"` printed `0`.
+
+Step 4: `git diff --quiet "$K" HEAD -- src tests docs/demo3 <34-REVIEW-PACKET.md> <34-CHECKPOINT-DESIGN-GATE.md>; echo EXIT=$?`
+printed `EXIT=0`. S5 printed `EXIT=0`.
+
+Step 5: `test -e docs/demo3/DESIGN_RULING_RECORD.json` printed `EXIT=1`;
+`test -e docs/demo3/EXPECTED_COUNTS.json` printed `EXIT=1`.
+
+Step 6: the ask calls from tests/demo3_design_gate.py `ASK_CALLS` are call 1 = SEAM, CRITERIA_SOURCE,
+NO_CRITERION_OUTCOME; call 2 = VOCABULARY, PRESENCE_ONLY, EMS_ACQUISITION, CTRL_033.
+
+The checkpoint record reads NOT_PERFORMED with all seven items unasked and unruled. Task 2 (the
+blocking human checkpoint) has NOT been performed.

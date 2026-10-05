@@ -218,3 +218,24 @@ tests\test_demo2_recorded_fixtures.py:61: AssertionError
 ```
 
 GREEN after the restore: `tests/test_demo2_recorded_fixtures.py` reads `44 passed in 0.21s`.
+
+## 35-03 Task 2
+
+Issuer-arm RED (S8). `tests/test_demo2_fixture_sweep.py` was backed up to the scratchpad first; the
+`issuer` arm of `_walk_json` was disarmed (compared against a never-matching value). sha256 before the
+disarm and after the restore: `4f59c6adefd2f2fce53c175be5d20c0cf9ec58709d2a9b6669bb58b37928443f`
+(equal to the backup).
+
+Node `tests/test_demo2_fixture_sweep.py::test_the_fixture_sweep_fires_on_a_planted_ems_issued_fixture`
+fails on its planted assertion:
+
+```
+>       assert problems == [f"demo2/service/supplied.json: issuer is {EMS_ISSUER}"]
+E       AssertionError: assert [] == ['demo2/servi...ssuer is EMS']
+tests\test_demo2_fixture_sweep.py:136: AssertionError
+1 failed in 0.17s
+```
+
+GREEN after the restore: `tests/test_demo2_fixture_sweep.py` reads `20 passed in 0.21s`; the measured
+census equals the pre-registered `{"json_files": 34, "ems_class_fixture_files": 2}` (asserted by
+`test_no_fixture_carries_an_ems_issued_record`). Partition gate `11 passed in 0.88s`.

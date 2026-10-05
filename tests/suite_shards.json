@@ -119,6 +119,7 @@
         "tests/test_demo3_design_gate.py",
         "tests/test_demo3_design_record.py",
         "tests/test_demo3_design_ruling_record.py",
+        "tests/test_demo3_expected_counts.py",
         "tests/test_demo3_field_measurement.py",
         "tests/test_demo3_support_derivation.py",
         "tests/test_demo3_w1_reach.py",

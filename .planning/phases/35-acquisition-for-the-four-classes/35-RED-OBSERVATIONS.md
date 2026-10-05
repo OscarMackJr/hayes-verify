@@ -163,3 +163,40 @@ GREEN after the last restore: `git diff --quiet -- src; echo EXIT=$?` printed `E
 35-01 test files with the new leg file read `137 passed in 1.55s`.
 
 Partition gate (`tests/test_suite_shard_partition.py`) after the shard row: `11 passed in 7.37s`.
+
+## 35-02 Task 2
+
+Test file: `tests/test_demo2_seam_contracts.py` (six tests; `_real_seams` is imported from
+`test_demo1a_evidence_acquisition`, never copied). First run, final summary line verbatim:
+
+```
+6 passed in 5.09s
+```
+
+Scanner disarms (S8). The new test file was backed up to the scratchpad first; sha256 before and
+after both restores: `7dfd2fed85b7ba9820ebbeadb9241d388175a578dcc65cd5835f1f9f48b6ff5b` (equal to
+the backup). `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=0` after the restores.
+
+RED 1. `_seam_signature_offenders` made to `return []` first.
+Node `tests/test_demo2_seam_contracts.py::test_the_signature_check_fires_on_a_planted_one_argument_seam`
+fails on its planted assertion:
+
+```
+>       assert _seam_signature_offenders(fake_module) == ["PlantedSeam"]
+E       AssertionError: assert [] == ['PlantedSeam']
+1 failed in 0.23s
+```
+
+RED 2. `_forbidden_imports` made to `return set()` first.
+Node `tests/test_demo2_seam_contracts.py::test_the_import_scan_fires_on_a_planted_provider_import`
+fails on its planted assertion:
+
+```
+>       assert _forbidden_imports(plain, host, _FORBIDDEN_IMPORTS) == {git_reader}
+E       AssertionError: assert set() == {'hayes_verif...a_git_reader'}
+1 failed in 0.26s
+```
+
+GREEN after both restores: see the summary lines below.
+
+Rerun after restores: `6 passed in 4.44s`. Partition gate (`tests/test_suite_shard_partition.py`): `11 passed in 0.93s`.

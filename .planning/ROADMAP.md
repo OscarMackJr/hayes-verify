@@ -1776,7 +1776,7 @@ unavailable and incomplete distinct from missing, with the demo1a and demo1b orc
      and missing evidence, and refuses evidence stamped with the wrong class; each is shown by a named test.
   4. A named import-closure test proves the new layer imports no network-capable module, and
      `git diff --quiet` on the demo1a and demo1b orchestrator files exits 0.
-**Plans**: TBD
+**Plans**: 5 plans, waves 1-5 sequential: 35-01 seam + orchestrator + SEC-23-01 45 to 47 (R35-P1); 35-02 load-bearing legs + D35-12 injection; 35-03 fixtures + SC2 sweep; 35-04 closed output schema; 35-05 D35-15 network sweep + SC4 + phase gate
 
 ### Phase 36: Collectors & Evaluators (21 Controls)
 **Goal**: Each of the 21 controls has a per-control collector and an evaluator that compares observed

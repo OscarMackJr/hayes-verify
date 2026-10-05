@@ -116,6 +116,8 @@
         "tests/test_demo1b_github_transport.py",
         "tests/test_demo1b_live_package_replay.py",
         "tests/test_demo1b_live_platform_evidence_provider.py",
+        "tests/test_demo2_evidence_acquisition.py",
+        "tests/test_demo2_supplied_artifact_seam.py",
         "tests/test_demo3_design_gate.py",
         "tests/test_demo3_design_record.py",
         "tests/test_demo3_design_ruling_record.py",

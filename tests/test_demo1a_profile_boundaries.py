@@ -1072,7 +1072,12 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
 
     Phase 34 (D34-13, developer selection 2026-10-04): the pure derivation module
     demo3_support_derivation.py is pre-registered and lands in the same commit as this bump,
-    taking the count from 44 to 45."""
+    taking the count from 44 to 45.
+
+    Phase 35 (R35-P1, developer selection 2026-10-05, 'Bump 45→47, two modules (Recommended)'):
+    the orchestrator demo2_evidence_acquisition.py and the seam module
+    demo2_supplied_artifact_seam.py are pre-registered and land in the same commit as this
+    bump, taking the count from 45 to 47."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1088,10 +1093,12 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo1b_evidence_acquisition.py",
             "demo1b_run.py",
             "demo3_support_derivation.py",
+            "demo2_evidence_acquisition.py",
+            "demo2_supplied_artifact_seam.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 45
+    assert len(outside) == 47
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

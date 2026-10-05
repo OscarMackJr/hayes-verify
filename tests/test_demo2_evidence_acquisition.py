@@ -1,0 +1,733 @@
+"""ACQ-05 / SC3 tests: the six-class orchestrator.
+
+Every seam here is a zero-argument stub built in the test; a real `SuppliedArtifactSeam` is used
+only where the seam's own refusal is the thing under test. Nothing here is a developer ruling.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+from pathlib import Path
+
+import pytest
+import test_aa4_launcher_purity
+from test_aa4_launcher_purity import ALLOWED_IMPORTS, FIRST_PARTY, assert_pure, import_closure
+
+import hayes_verify.demo1a_contracts as contracts
+import hayes_verify.demo1a_profile_conditions as conditions
+import hayes_verify.demo2_evidence_acquisition as acquisition
+import hayes_verify.demo2_supplied_artifact_seam as seam
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MODULE_PATH = REPO_ROOT / "src" / "hayes_verify" / "demo2_evidence_acquisition.py"
+
+CLASSES = acquisition.SIX_EVIDENCE_SOURCE_CLASSES
+KWARG_BY_CLASS = {
+    "EMS_REPOSITORY_EVIDENCE": "repository_evidence_provider",
+    "EMS_PLATFORM_EVIDENCE": "platform_evidence_provider",
+    "EMS_SERVICE_EVIDENCE": "service_evidence_provider",
+    "EMS_ORGANIZATIONAL_EVIDENCE": "organizational_evidence_provider",
+    "EMS_APPLICATION_EVIDENCE": "application_evidence_provider",
+    "EMS_EMS_EVIDENCE": "ems_evidence_provider",
+}
+SUPPLIED = acquisition.SUPPLIED_EVIDENCE_SOURCE_CLASSES
+COMMIT = "a" * 40
+
+
+def _record(cls: str, n: int, **overrides) -> dict:
+    record = {
+        "evidence_record_id": f"EV-{n:04d}",
+        "evidence_source_class": cls,
+        "source": f"fixture:synthetic/{cls.lower()}/{n}",
+        "acquisition_method": "FIXTURE_SUPPLIED_ARTIFACT",
+        "recorded_at_utc": "2026-10-05T00:00:00Z",
+        "content_sha256": hashlib.sha256(f"{cls}-{n}".encode()).hexdigest(),
+    }
+    record.update(overrides)
+    return record
+
+
+def _supplied_envelope(cls: str, held, **overrides) -> dict:
+    envelope = {
+        "evidence_source_class": cls,
+        "slot_id": "S_SYNTHETIC_SLOT",
+        "acquisition_form": "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+        "records": tuple(held),
+        "unreadable_items": (),
+        "read_error": None,
+        "refused": None,
+        "refusal_reasons": (),
+        "checks": (),
+        "provenance": {
+            "issuer": "FIXTURE_SYNTHETIC",
+            "supplied_by": "fixture author",
+            "original_locator": "tests/fixtures/demo2/x",
+        },
+        "disclosure": {
+            "catalog_evidence_authority": "Alpha evidence",
+            "scope_registry_evidence_authority": "Alpha evidence",
+            "catalog_scope": "ALPHA",
+            "scope_registry_scope": "ALPHA",
+            "evidence_authority_agreement": "AGREE",
+            "premise_codes": (),
+        },
+    }
+    envelope.update(overrides)
+    return envelope
+
+
+def _plain_envelope(held, **overrides) -> dict:
+    envelope = {
+        "records": tuple(held),
+        "missing_paths": (),
+        "read_error": None,
+        "commit_sha": COMMIT,
+    }
+    envelope.update(overrides)
+    return envelope
+
+
+def _stub_seam(value: object):
+    def _seam() -> object:
+        return value
+
+    return _seam
+
+
+def _raising_seam():
+    def _seam() -> dict:
+        raise RuntimeError("the degraded seam could not answer")
+
+    return _seam
+
+
+def _profile() -> dict:
+    return {
+        "controls": [
+            {"control_id": f"EMS-CTRL-{index:03d}", "evidence_source_classes": [cls]}
+            for index, cls in enumerate(CLASSES, start=1)
+        ]
+    }
+
+
+def _target(**overrides) -> dict:
+    target = {"refusal": None, "repository_name": "owner/repo", "commit_sha": COMMIT}
+    target.update(overrides)
+    return target
+
+
+def _minimum_counts(**overrides) -> dict:
+    counts = dict.fromkeys(CLASSES, 1)
+    counts.update(overrides)
+    return counts
+
+
+def _default_envelope(cls: str, index: int) -> dict:
+    record = _record(cls, index * 10 + 1)
+    if cls in SUPPLIED:
+        return _supplied_envelope(cls, (record,))
+    if cls == "EMS_REPOSITORY_EVIDENCE":
+        return _plain_envelope((record,))
+    return {"records": (record,), "read_error": None}
+
+
+def _seams_with(**overrides) -> dict:
+    """The nine keyword arguments with every class ACQUIRED, the named ones replaced. A name that
+    is not an argument is rejected so a typo cannot leave a driver measuring nothing."""
+    arguments: dict = {
+        "profile_provider": _stub_seam(_profile()),
+        "target_provider": _stub_seam(_target()),
+        "minimum_counts": _minimum_counts(),
+    }
+    for index, cls in enumerate(CLASSES, start=1):
+        arguments[KWARG_BY_CLASS[cls]] = _stub_seam(_default_envelope(cls, index))
+    unknown = sorted(set(overrides) - set(arguments))
+    assert not unknown, unknown
+    arguments.update(overrides)
+    return arguments
+
+
+def _with_class_envelope(cls: str, envelope: object) -> dict:
+    return _seams_with(**{KWARG_BY_CLASS[cls]: _stub_seam(envelope)})
+
+
+def _statuses(result: dict) -> dict:
+    return {cls: entry["status"] for cls, entry in result["classes"].items()}
+
+
+BASELINE = _statuses(acquisition.acquire_six_class_evidence(**_seams_with()))
+
+
+def test_the_baseline_acquires_every_class() -> None:
+    assert BASELINE == dict.fromkeys(CLASSES, "ACQUIRED")
+    result = acquisition.acquire_six_class_evidence(**_seams_with())
+    assert result["run"]["state"] == "RUN_ACCEPTED"
+    assert acquisition.observation_binding_problems(result) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Unavailable, incomplete, missing
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cls", CLASSES)
+def test_a_seam_that_raises_is_source_unavailable_not_missing(cls: str) -> None:
+    result = acquisition.acquire_six_class_evidence(
+        **_seams_with(**{KWARG_BY_CLASS[cls]: _raising_seam()})
+    )
+    entry = result["classes"][cls]
+    assert entry["status"] == "SOURCE_UNAVAILABLE"
+    assert entry["status"] != "EVIDENCE_MISSING"
+    assert entry["source_failure"] == "SOURCE_FAILURE_SEAM_RAISED"
+    assert entry["records"] == () and entry["observations"] == ()
+
+
+def test_a_seam_that_answers_with_a_non_mapping_or_a_read_error_is_source_unavailable() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    for bad in ([], None, "text", 3):
+        entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, bad))[
+            "classes"
+        ][cls]
+        assert entry["status"] == "SOURCE_UNAVAILABLE"
+        assert entry["source_failure"] == "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING"
+    errored = _supplied_envelope(cls, (), read_error="could not read")
+    entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, errored))[
+        "classes"
+    ][cls]
+    assert entry["status"] == "SOURCE_UNAVAILABLE"
+    assert entry["source_failure"] == "SOURCE_FAILURE_READ_ERROR"
+    malformed = [
+        _supplied_envelope(cls, (), records=None),
+        _supplied_envelope(cls, (), records="abc"),
+        _supplied_envelope(cls, (), unreadable_items=("",)),
+        _supplied_envelope(cls, (), unreadable_items="abc"),
+        _supplied_envelope(cls, (), unreadable_items=(3,)),
+    ]
+    for envelope in malformed:
+        entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))[
+            "classes"
+        ][cls]
+        assert entry["status"] == "SOURCE_UNAVAILABLE", envelope
+        assert entry["source_failure"] == "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+
+
+def test_an_unreadable_declared_item_is_incomplete_not_missing() -> None:
+    repo = "EMS_REPOSITORY_EVIDENCE"
+    supplied = "EMS_SERVICE_EVIDENCE"
+    cases = [
+        (repo, _plain_envelope((), missing_paths=("docs/a.md",)), 0),
+        (repo, _plain_envelope((_record(repo, 11),), missing_paths=("docs/a.md",)), 1),
+        (supplied, _supplied_envelope(supplied, (), unreadable_items=("slot-a",)), 0),
+        (
+            supplied,
+            _supplied_envelope(supplied, (_record(supplied, 31),), unreadable_items=("slot-a",)),
+            1,
+        ),
+    ]
+    for cls, envelope, kept in cases:
+        entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))[
+            "classes"
+        ][cls]
+        assert entry["status"] == "ACQUISITION_INCOMPLETE", (cls, kept)
+        assert len(entry["records"]) == kept
+        assert len(entry["observations"]) == kept
+        assert entry["unreadable_items"] != ()
+
+
+def test_fewer_records_than_the_minimum_count_is_incomplete() -> None:
+    cls = "EMS_APPLICATION_EVIDENCE"
+    result = acquisition.acquire_six_class_evidence(
+        **_seams_with(minimum_counts=_minimum_counts(**{cls: 2}))
+    )
+    entry = result["classes"][cls]
+    assert entry["status"] == "ACQUISITION_INCOMPLETE"
+    assert len(entry["records"]) == 1
+    assert entry["minimum_count"] == 2
+    assert {c: s for c, s in _statuses(result).items() if c != cls} == {
+        c: s for c, s in BASELINE.items() if c != cls
+    }
+
+
+def test_a_clean_empty_answer_is_evidence_missing() -> None:
+    for cls in CLASSES:
+        envelope = (
+            _supplied_envelope(cls, ())
+            if cls in SUPPLIED
+            else _plain_envelope((), commit_sha=COMMIT)
+        )
+        entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))[
+            "classes"
+        ][cls]
+        assert entry["status"] == "EVIDENCE_MISSING", cls
+        assert entry["source_failure"] is None
+        assert entry["records"] == ()
+
+
+def test_unavailable_incomplete_and_missing_are_pairwise_distinct() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+
+    def status_of(seam_or_envelope: object, *, raises: bool = False) -> str:
+        provider = _raising_seam() if raises else _stub_seam(seam_or_envelope)
+        arguments = _seams_with(**{KWARG_BY_CLASS[cls]: provider})
+        result = acquisition.acquire_six_class_evidence(**arguments)
+        return result["classes"][cls]["status"]
+
+    unavailable = status_of(None, raises=True)
+    incomplete = status_of(_supplied_envelope(cls, (), unreadable_items=("x",)))
+    missing = status_of(_supplied_envelope(cls, ()))
+    assert (unavailable, incomplete, missing) == (
+        "SOURCE_UNAVAILABLE",
+        "ACQUISITION_INCOMPLETE",
+        "EVIDENCE_MISSING",
+    )
+    assert len({unavailable, incomplete, missing}) == 3
+
+
+# ---------------------------------------------------------------------------------------------
+# Class isolation and the run chain
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cls", [c for c in CLASSES if c != "EMS_ORGANIZATIONAL_EVIDENCE"])
+def test_a_wrong_class_record_refuses_only_its_own_class(cls: str) -> None:
+    stamped = "EMS_ORGANIZATIONAL_EVIDENCE"
+    index = CLASSES.index(cls) + 1
+    wrong = _record(stamped, index * 10 + 5)
+    if cls in SUPPLIED:
+        envelope = _supplied_envelope(cls, (wrong,))
+    elif cls == "EMS_REPOSITORY_EVIDENCE":
+        envelope = _plain_envelope((wrong,))
+    else:
+        envelope = {"records": (wrong,), "read_error": None}
+    result = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))
+    entry = result["classes"][cls]
+    assert entry["status"] == "EVIDENCE_WRONG_CLASS"
+    assert entry["records"] == () and entry["observations"] == ()
+    assert {c: s for c, s in _statuses(result).items() if c != cls} == {
+        c: s for c, s in BASELINE.items() if c != cls
+    }
+    # The class is never remapped: no returned record carries the requested class either.
+    for other_cls, other in result["classes"].items():
+        for record in other["records"]:
+            assert record["evidence_source_class"] == other_cls
+
+
+def test_one_unavailable_class_never_hides_another() -> None:
+    for cls in CLASSES:
+        result = acquisition.acquire_six_class_evidence(
+            **_seams_with(**{KWARG_BY_CLASS[cls]: _raising_seam()})
+        )
+        statuses = _statuses(result)
+        assert statuses[cls] == "SOURCE_UNAVAILABLE"
+        assert {c: s for c, s in statuses.items() if c != cls} == dict.fromkeys(
+            [c for c in CLASSES if c != cls], "ACQUIRED"
+        )
+
+
+def test_a_run_structural_failure_refuses_the_whole_run() -> None:
+    cases = [
+        ("EVIDENCE_TARGET_NOT_RESOLVED", {"target_provider": _stub_seam(_target(refusal="X"))}),
+        ("EVIDENCE_TARGET_NOT_RESOLVED", {"target_provider": _raising_seam()}),
+        ("EVIDENCE_TARGET_NOT_RESOLVED", {"target_provider": _stub_seam(_target(commit_sha=""))}),
+        ("EVIDENCE_PROFILE_UNUSABLE", {"profile_provider": _stub_seam({"controls": []})}),
+        ("EVIDENCE_PROFILE_UNUSABLE", {"profile_provider": _raising_seam()}),
+        ("EVIDENCE_PROFILE_UNUSABLE", {"profile_provider": _stub_seam([])}),
+        ("EVIDENCE_MINIMUM_COUNTS_UNUSABLE", {"minimum_counts": None}),
+        ("EVIDENCE_MINIMUM_COUNTS_UNUSABLE", {"minimum_counts": {"EMS_SERVICE_EVIDENCE": 1}}),
+        (
+            "EVIDENCE_MINIMUM_COUNTS_UNUSABLE",
+            {"minimum_counts": _minimum_counts(**{CLASSES[0]: True})},
+        ),
+        (
+            "EVIDENCE_MINIMUM_COUNTS_UNUSABLE",
+            {"minimum_counts": _minimum_counts(**{CLASSES[0]: 0})},
+        ),
+        (
+            "EVIDENCE_MINIMUM_COUNTS_UNUSABLE",
+            {"minimum_counts": _minimum_counts(**{CLASSES[0]: "1"})},
+        ),
+        (
+            "EVIDENCE_MINIMUM_COUNTS_UNUSABLE",
+            {"minimum_counts": {**_minimum_counts(), "EXTRA_CLASS": 1}},
+        ),
+    ]
+    for code, overrides in cases:
+        result = acquisition.acquire_six_class_evidence(**_seams_with(**overrides))
+        assert result["run"]["state"] == "RUN_REFUSED", code
+        assert result["run"]["primary_reason"] == code
+        for cls, entry in result["classes"].items():
+            assert entry["status"] == "CLASS_NOT_WALKED_RUN_REFUSED", (code, cls)
+            assert entry["records"] == () and entry["observations"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# Per-class refusals
+# ---------------------------------------------------------------------------------------------
+
+
+def _real_service_seam(**overrides):
+    data = b"\xff\x00 synthetic service artifact"
+    row = {
+        "catalog_evidence_authority": "Service evidence",
+        "scope_registry_evidence_authority": "Service evidence",
+        "catalog_scope": "SERVICE",
+        "scope_registry_scope": "SERVICE",
+    }
+    arguments = {
+        "evidence_source_class": "EMS_SERVICE_EVIDENCE",
+        "slot_id": "S030_DR_TEST_RECORD",
+        "artifact_bytes": data,
+        "supplied_digest": hashlib.sha256(data).hexdigest(),
+        "provenance": {
+            "issuer": "FIXTURE_SYNTHETIC",
+            "supplied_by": "fixture author",
+            "original_locator": "tests/fixtures/demo2/x",
+        },
+        "evidence_record_id": "EV-0301",
+        "recorded_at_utc": "2026-10-05T00:00:00Z",
+        "source": "fixture:synthetic/service",
+        "ems_facts": row,
+        "premise_codes": (),
+    }
+    arguments.update(overrides)
+    return seam.SuppliedArtifactSeam(**arguments)
+
+
+def test_a_seam_refusal_is_carried_and_not_read_as_missing() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    wrong = hashlib.sha256(b"something else").hexdigest()
+    result = acquisition.acquire_six_class_evidence(
+        **_seams_with(service_evidence_provider=_real_service_seam(supplied_digest=wrong))
+    )
+    entry = result["classes"][cls]
+    assert entry["status"] == "EVIDENCE_ARTIFACT_REFUSED"
+    assert entry["status"] != "EVIDENCE_MISSING"
+    assert entry["seam_refusal"] == "SUPPLIED_ARTIFACT_DIGEST_MISMATCH"
+    assert entry["records"] == ()
+    # A refusal that is not a code is marked, not trusted.
+    odd = _supplied_envelope(cls, (), refused="not a code")
+    entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, odd))["classes"][
+        cls
+    ]
+    assert entry["status"] == "EVIDENCE_ARTIFACT_REFUSED"
+    assert entry["seam_refusal"] == "SEAM_REFUSAL_NOT_A_CODE"
+
+
+def test_a_real_seam_artifact_is_acquired_with_its_metadata() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    result = acquisition.acquire_six_class_evidence(
+        **_seams_with(service_evidence_provider=_real_service_seam())
+    )
+    entry = result["classes"][cls]
+    assert entry["status"] == "ACQUIRED"
+    assert entry["slot_id"] == "S030_DR_TEST_RECORD"
+    assert entry["provenance"]["issuer"] == "FIXTURE_SYNTHETIC"
+    assert entry["disclosure"]["evidence_authority_agreement"] == "AGREE"
+    assert entry["seam_refusal"] is None
+    assert acquisition.observation_binding_problems(result) == []
+
+
+def _malformed_cases() -> list[tuple[str, dict]]:
+    cls = "EMS_SERVICE_EVIDENCE"
+    good = _record(cls, 301)
+    without = {k: v for k, v in good.items() if k != "content_sha256"}
+    return [
+        ("missing field", without),
+        ("extra field", dict(good, note="x")),
+        ("bad id", dict(good, evidence_record_id="EV-30")),
+        ("id letters", dict(good, evidence_record_id="EV-30A1")),
+        ("class lower", dict(good, evidence_source_class="ems_service_evidence")),
+        ("class short", dict(good, evidence_source_class="EM")),
+        ("class digit first", dict(good, evidence_source_class="1MS_SERVICE_EVIDENCE")),
+        ("method lower", dict(good, acquisition_method="fixture_supplied")),
+        ("source space", dict(good, source="fixture:a b")),
+        ("source too long", dict(good, source="fixture:" + "a" * 400)),
+        ("source control", dict(good, source="fixture:a\x01b")),
+        ("source newline", dict(good, source="fixture:ab\n")),
+        ("timestamp", dict(good, recorded_at_utc="2026-10-05T00:00:00+00:00")),
+        ("sha upper", dict(good, content_sha256="A" * 64)),
+        ("sha short", dict(good, content_sha256="a" * 63)),
+        ("not a dict", "record"),
+    ]
+
+
+@pytest.mark.parametrize(("label", "record"), _malformed_cases())
+def test_a_malformed_record_is_refused_in_every_frozen_way(label: str, record: object) -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    envelope = _supplied_envelope(cls, (record,))
+    entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))[
+        "classes"
+    ][cls]
+    assert entry["status"] in ("EVIDENCE_RECORD_MALFORMED", "EVIDENCE_RECORD_NOT_FIXTURE_MARKED")
+    if label != "not a dict":
+        assert entry["status"] == "EVIDENCE_RECORD_MALFORMED", label
+    assert entry["records"] == ()
+
+
+def test_a_non_fixture_source_is_refused_before_the_shape() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    for source in ("https://example.invalid/x", "fixture:", "FIXTURE:abc"):
+        envelope = _supplied_envelope(cls, (_record(cls, 301, source=source),))
+        entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))[
+            "classes"
+        ][cls]
+        assert entry["status"] == "EVIDENCE_RECORD_NOT_FIXTURE_MARKED", source
+
+
+def test_a_cross_class_record_id_collision_refuses_both_classes() -> None:
+    service, organizational = "EMS_SERVICE_EVIDENCE", "EMS_ORGANIZATIONAL_EVIDENCE"
+    result = acquisition.acquire_six_class_evidence(
+        **_seams_with(
+            service_evidence_provider=_stub_seam(
+                _supplied_envelope(service, (_record(service, 777),))
+            ),
+            organizational_evidence_provider=_stub_seam(
+                _supplied_envelope(organizational, (_record(organizational, 777),))
+            ),
+        )
+    )
+    statuses = _statuses(result)
+    assert statuses[service] == statuses[organizational] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+    others = [c for c in CLASSES if c not in (service, organizational)]
+    assert {c: statuses[c] for c in others} == dict.fromkeys(others, "ACQUIRED")
+    # A repeat inside one class is refused as well.
+    twin = _supplied_envelope(service, (_record(service, 41), _record(service, 41)))
+    entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(service, twin))[
+        "classes"
+    ][service]
+    assert entry["status"] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+
+
+def test_supplied_metadata_must_be_well_formed() -> None:
+    cls = "EMS_ORGANIZATIONAL_EVIDENCE"
+    record = _record(cls, 41)
+    good = _supplied_envelope(cls, (record,))
+    broken = [
+        dict(good, slot_id=""),
+        dict(good, slot_id="lower"),
+        dict(good, disclosure=None),
+        dict(good, disclosure={**good["disclosure"], "evidence_authority_agreement": "MAYBE"}),
+        dict(good, disclosure={**good["disclosure"], "premise_codes": "abc"}),
+        dict(good, disclosure={**good["disclosure"], "catalog_scope": None}),
+        dict(good, provenance=None),
+        dict(good, provenance={**good["provenance"], "issuer": "VENDOR"}),
+        dict(good, provenance={**good["provenance"], "supplied_by": " "}),
+        dict(good, provenance={**good["provenance"], "extra": "x"}),
+    ]
+    for envelope in broken:
+        entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))[
+            "classes"
+        ][cls]
+        assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED", envelope
+        assert entry["slot_id"] is None and entry["provenance"] is None
+    # The repository class carries none of the three.
+    repo = "EMS_REPOSITORY_EVIDENCE"
+    stray = _plain_envelope((_record(repo, 11),), slot_id="S_X")
+    entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(repo, stray))["classes"][
+        repo
+    ]
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+
+
+def test_the_repository_commit_must_equal_the_contracted_commit() -> None:
+    repo = "EMS_REPOSITORY_EVIDENCE"
+    records = (_record(repo, 11),)
+    for envelope in (
+        _plain_envelope(records, commit_sha="b" * 40),
+        _plain_envelope(records, commit_sha=None),
+        {"records": records, "read_error": None},
+    ):
+        result = acquisition.acquire_six_class_evidence(**_with_class_envelope(repo, envelope))
+        assert result["classes"][repo]["status"] == "EVIDENCE_REPOSITORY_COMMIT_MISMATCH"
+        assert result["classes"][repo]["records"] == ()
+    # Another class never needs a commit.
+    assert BASELINE["EMS_PLATFORM_EVIDENCE"] == "ACQUIRED"
+
+
+# ---------------------------------------------------------------------------------------------
+# Observations, calls, shape
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_kept_record_has_a_digest_bound_observation_reference() -> None:
+    result = acquisition.acquire_six_class_evidence(**_seams_with())
+    assert acquisition.observation_binding_problems(result) == []
+    for entry in result["classes"].values():
+        assert len(entry["observations"]) == len(entry["records"]) == 1
+        observation = entry["observations"][0]
+        assert observation["observation_kind"] == "OPAQUE_DIGEST_REFERENCE"
+        assert observation["evidence_record_id"] == entry["records"][0]["evidence_record_id"]
+        assert observation["content_sha256"] == entry["records"][0]["content_sha256"]
+    tampered = copy.deepcopy(result)
+    tampered["classes"][CLASSES[2]]["observations"][0]["content_sha256"] = "0" * 64
+    assert acquisition.observation_binding_problems(tampered) != []
+    dropped = copy.deepcopy(result)
+    dropped["classes"][CLASSES[3]]["observations"] = ()
+    assert acquisition.observation_binding_problems(dropped) != []
+    duplicated = copy.deepcopy(result)
+    first, second = CLASSES[2], CLASSES[3]
+    shared = duplicated["classes"][first]["records"][0]["evidence_record_id"]
+    duplicated["classes"][second]["records"][0]["evidence_record_id"] = shared
+    duplicated["classes"][second]["observations"][0]["evidence_record_id"] = shared
+    assert acquisition.observation_binding_problems(duplicated) != []
+    for junk in (None, [], {"classes": None}, {"classes": {"X": 3}}):
+        assert acquisition.observation_binding_problems(junk) != []
+
+
+def test_the_seams_are_each_called_exactly_once() -> None:
+    counts: dict[str, int] = {}
+
+    def counting(name: str, inner):
+        def _seam() -> object:
+            counts[name] = counts.get(name, 0) + 1
+            return inner()
+
+        return _seam
+
+    arguments = _seams_with()
+    wrapped = {
+        name: (counting(name, value) if callable(value) else value)
+        for name, value in arguments.items()
+    }
+    acquisition.acquire_six_class_evidence(**wrapped)
+    assert counts == {name: 1 for name in arguments if name != "minimum_counts"}
+    assert len(counts) == 8
+    # A refused run still calls every seam once.
+    counts.clear()
+    refused = _seams_with(target_provider=_stub_seam(_target(refusal="X")))
+    wrapped = {
+        name: (counting(name, value) if callable(value) else value)
+        for name, value in refused.items()
+    }
+    acquisition.acquire_six_class_evidence(**wrapped)
+    assert counts == {name: 1 for name in refused if name != "minimum_counts"}
+
+
+def test_the_acquisition_never_raises_when_a_seam_raises() -> None:
+    arguments = {name: _raising_seam() for name in _seams_with() if name != "minimum_counts"}
+    result = acquisition.acquire_six_class_evidence(minimum_counts=_minimum_counts(), **arguments)
+    assert result["run"]["state"] == "RUN_REFUSED"
+    assert set(result["classes"]) == set(CLASSES)
+    # A seam returning junk never raises either.
+    junk = {name: _stub_seam(object()) for name in arguments}
+    acquisition.acquire_six_class_evidence(minimum_counts=_minimum_counts(), **junk)
+
+
+def test_the_result_has_exactly_the_contract_keys() -> None:
+    class_keys = {
+        "evidence_source_class",
+        "status",
+        "primary_reason",
+        "reasons",
+        "checks",
+        "records",
+        "observations",
+        "unreadable_items",
+        "source_failure",
+        "seam_refusal",
+        "slot_id",
+        "provenance",
+        "disclosure",
+        "minimum_count",
+    }
+    accepted = acquisition.acquire_six_class_evidence(**_seams_with())
+    refused = acquisition.acquire_six_class_evidence(
+        **_seams_with(target_provider=_stub_seam(_target(refusal="X")))
+    )
+    for result in (accepted, refused):
+        assert set(result) == {"module", "schema_version", "mode", "run", "classes"}
+        assert set(result["run"]) == {"state", "primary_reason", "reasons", "checks"}
+        assert tuple(result["classes"]) == CLASSES
+        for cls, entry in result["classes"].items():
+            assert set(entry) == class_keys
+            assert entry["evidence_source_class"] == cls
+            assert tuple(entry["records"] and entry["records"][0]) in (
+                (),
+                acquisition.EVIDENCE_RECORD_REQUIRED_FIELDS,
+            )
+    assert accepted["module"] == "demo2_evidence_acquisition"
+    assert accepted["mode"] == "FIXTURES_ONLY"
+    entry = refused["classes"][CLASSES[0]]
+    assert entry["minimum_count"] is None and entry["checks"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# Declared vocabulary and purity
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_declared_demo2_codes_are_derived_from_the_enforced_chains() -> None:
+    run_codes = (
+        "EVIDENCE_TARGET_NOT_RESOLVED",
+        "EVIDENCE_PROFILE_UNUSABLE",
+        "EVIDENCE_MINIMUM_COUNTS_UNUSABLE",
+    )
+    class_codes = (
+        "SOURCE_UNAVAILABLE",
+        "EVIDENCE_ARTIFACT_REFUSED",
+        "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+        "EVIDENCE_RECORD_MALFORMED",
+        "EVIDENCE_WRONG_CLASS",
+        "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+        "EVIDENCE_SUPPLIED_METADATA_MALFORMED",
+        "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
+        "ACQUISITION_INCOMPLETE",
+        "EVIDENCE_MISSING",
+    )
+    assert acquisition.RUN_REFUSAL_CODES == tuple(c for c, _p in acquisition._RUN_CHECKS)
+    assert acquisition.RUN_REFUSAL_CODES == run_codes
+    assert acquisition.CLASS_REFUSAL_CODES == tuple(c for c, _p in acquisition._CLASS_CHECKS)
+    assert acquisition.CLASS_REFUSAL_CODES == class_codes
+    for code, predicate in (*acquisition._RUN_CHECKS, *acquisition._CLASS_CHECKS):
+        assert getattr(acquisition, code) == code
+        assert callable(getattr(acquisition, predicate))
+    assert acquisition.CLASS_STATUSES == (
+        ("ACQUIRED",) + class_codes + ("CLASS_NOT_WALKED_RUN_REFUSED",)
+    )
+    for name in (
+        "ACQUIRED",
+        "CLASS_NOT_WALKED_RUN_REFUSED",
+        "RUN_ACCEPTED",
+        "RUN_REFUSED",
+        "SEAM_REFUSAL_NOT_A_CODE",
+        *acquisition.SOURCE_FAILURE_KINDS,
+    ):
+        assert getattr(acquisition, name) == name
+    assert len(acquisition.SOURCE_FAILURE_KINDS) == 4
+
+
+def test_the_six_classes_equal_the_profile_vocabulary() -> None:
+    assert set(acquisition.SIX_EVIDENCE_SOURCE_CLASSES) == set(
+        conditions.EVIDENCE_SOURCE_CLASS_BY_EMS_TEXT.values()
+    )
+    assert len(acquisition.SIX_EVIDENCE_SOURCE_CLASSES) == 6
+    assert acquisition.SUPPLIED_EVIDENCE_SOURCE_CLASSES == seam.SUPPLIED_EVIDENCE_SOURCE_CLASSES
+    assert acquisition.SUPPLIED_ISSUERS == seam.ISSUERS
+    assert acquisition.SUPPLIED_PROVENANCE_FIELDS == seam.PROVENANCE_FIELDS
+    assert acquisition.AGREE == seam.AGREE and acquisition.DISAGREE == seam.DISAGREE
+    assert acquisition.FIXTURE_SOURCE_PREFIX == seam.FIXTURE_SOURCE_PREFIX
+    assert acquisition.EVIDENCE_RECORD_REQUIRED_FIELDS == seam.EVIDENCE_RECORD_FIELDS
+
+
+def test_no_status_or_code_equals_a_control_outcome() -> None:
+    vocabulary = {
+        *acquisition.CLASS_STATUSES,
+        *acquisition.RUN_REFUSAL_CODES,
+        *acquisition.SOURCE_FAILURE_KINDS,
+        acquisition.RUN_ACCEPTED,
+        acquisition.RUN_REFUSED,
+        acquisition.SEAM_REFUSAL_NOT_A_CODE,
+        acquisition.OBSERVATION_KIND_OPAQUE_DIGEST_REFERENCE,
+    }
+    assert not vocabulary & set(contracts.CONTROL_OUTCOMES)
+
+
+def test_the_orchestrator_import_closure_is_allowlisted() -> None:
+    assert ALLOWED_IMPORTS == frozenset({"__future__", "typing"})
+    assert FIRST_PARTY == "hayes_verify"
+    assert_pure(MODULE_PATH, "hayes_verify.demo2_evidence_acquisition")
+    tops, dynamic = import_closure(MODULE_PATH, "hayes_verify.demo2_evidence_acquisition")
+    assert tops == {"__future__", "typing"}
+    assert dynamic == []
+    assert import_closure is test_aa4_launcher_purity.import_closure

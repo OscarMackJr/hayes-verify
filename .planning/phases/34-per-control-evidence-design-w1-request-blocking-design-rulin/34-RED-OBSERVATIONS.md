@@ -333,3 +333,98 @@ Disarm: `LIVE_PATH_GLOBS = ()`, restored byte-equal to the backup.
     tests/test_demo3_w1_reach.py + tests/test_demo3_w1_request.py +
     tests/test_suite_shard_partition.py + tests/test_aa4_suite_credential_sweep.py +
     tests/test_demo1a_w1_diagnosis.py: 71 passed in 224.53s (0:03:44)
+
+## 34-05 Task 2
+
+Each RED disarms one predicate of tests/demo3_design_gate.py (backup in the scratchpad, sha256
+recorded before, compared after restore) and runs one test by node id. The driver is a
+scratchpad script; nothing in the repository carries it. Every restore compared byte-equal.
+
+First full run of the gate file: 14 passed, 1 failed (a defect in the new test itself: its
+count-wording check flagged the digits of `Phase 36` and then of `EMS-CTRL-033`). Repaired in
+tests/test_demo3_design_gate.py to flag bare numbers only; no helper or record changed.
+
+    helper sha256 before: 4511b4d8ff538223b67651d6d5792a1c8475fdbce0c2ad0b783a622a04146a3e
+
+### RED-1 packet_problems disarmed (returns [] before any comparison)
+
+    node: tests/test_demo3_design_gate.py::test_review_packet_figures_are_computed_by_derive
+    E       assert 0 == 1
+    E        +  where 0 = len([])
+    FAILED tests/test_demo3_design_gate.py::test_review_packet_figures_are_computed_by_derive
+    1 failed in 59.95s
+    restored sha256 equals backup: True
+
+### RED-2 moves_no_count disarmed (always True)
+
+    node: tests/test_demo3_design_gate.py::test_forks_that_move_no_count_show_equal_figures
+    E           AssertionError: SEAM
+    E           assert False == True
+    E            +  where True = <function moves_no_count at 0x000002006DD17420>({'fork_id': 'SEAM', 'rows_depending': ['EMS-CTRL-009', 'EMS-CTRL-010', 'EMS-CTRL...
+    E            +    where <function moves_no_count at 0x000002006DD17420> = g.moves_no_count
+    FAILED tests/test_demo3_design_gate.py::test_forks_that_move_no_count_show_equal_figures
+    1 failed in 58.05s
+    restored sha256 equals backup: True
+
+### RED-3a AGENT_CONCLUSION_PATTERN disarmed (never matches)
+
+    node: tests/test_demo3_design_gate.py::test_review_packet_carries_no_agent_conclusion
+    E       AssertionError: assert None
+    E        +  where None = <built-in method search of re.Pattern object at 0x000001C095930930>('# Phase 34 -- DESIGN-03 Blocking Gate Checkpoint Record\n\nWe c...
+    E        +    where <built-in method search of re.Pattern object at 0x000001C095930930> = re.compile('(?!x)x').search
+    E        +      where re.compile('(?!x)x') = g.AGENT_CONCLUSION_PATTERN
+    E        +    and   '# Phase 34 -- DESIGN-03 Blocking Gate Checkpoint Record\n\nWe conclude the seam should be admitted.\n\n**What this re...S_ACQUISITION\n#...
+    E        +      where <function agent_authored_checkpoint_text at 0x000001C095967BA0> = g.agent_authored_checkpoint_text
+    1 failed in 0.22s
+    restored sha256 equals backup: True
+
+### RED-3b agent_authored_checkpoint_text keeps ruling sections (exclusion disarmed)
+
+    node: tests/test_demo3_design_gate.py::test_review_packet_carries_no_agent_conclusion
+    E       assert 'We conclude...be admitted.' not in '# Phase 34 ... YET RULED\n'
+    E         
+    E         'We conclude the seam should be admitted.' is contained here:
+    E           atim):** "We conclude the seam should be admitted."
+    E           **Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-01-01; not relayed through any subagent.
+    E           
+    1 failed in 0.24s
+    restored sha256 equals backup: True
+
+### RED-4 FROZEN_DESIGN_RECORD_SHA256 last hex digit changed
+
+    node: tests/test_demo3_design_gate.py::test_design_record_digest_is_pinned
+    E       AssertionError: assert '275c8f5c6bc4...f76928d8d8d60' == '275c8f5c6bc4...f76928d8d8d61'
+    E         
+    E         Skipping 53 identical leading characters in diff, use -v to show
+    E         - 6928d8d8d61
+    E         ?           ^
+    E         + 6928d8d8d60
+    1 failed in 0.22s
+    restored sha256 equals backup: True
+
+### RED-5a asked-question comparison disarmed
+
+    node: tests/test_demo3_design_gate.py::test_asked_item_check_fires_on_an_altered_question_or_label
+    E       AssertionError: assert [] == ['SEAM: recor...ch QUESTIONS']
+    E         
+    E         Right contains one more item: 'SEAM: recorded question does not match QUESTIONS'
+    E         Use -v to get more diff
+    FAILED tests/test_demo3_design_gate.py::test_asked_item_check_fires_on_an_altered_question_or_label
+    1 failed in 0.60s
+    restored sha256 equals backup: True
+
+### RED-5b unoffered-selection check disarmed
+
+    node: tests/test_demo3_design_gate.py::test_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other
+    E       assert [] == ['SEAM: selec...red or Other']
+    E         
+    E         Right contains one more item: "SEAM: selection 'Maybe' is not offered or Other"
+    E         Use -v to get more diff
+    FAILED tests/test_demo3_design_gate.py::test_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other
+    1 failed in 0.43s
+    restored sha256 equals backup: True
+
+### GREEN full file after all restores
+
+    15 passed in 57.71s
+    final helper sha256: 4511b4d8ff538223b67651d6d5792a1c8475fdbce0c2ad0b783a622a04146a3e

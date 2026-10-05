@@ -282,3 +282,45 @@ GREEN after the restore: `test_the_acquisition_schema_file_equals_its_builder` a
 file read `10 passed in 2.02s`; `git diff --quiet -- docs/demo3/ACQUISITION_OUTPUT.schema.json` EXIT=0.
 Full output file: `9 passed in 3.68s`. Measured: 10 of 10 malformed-record variants refused by the
 orchestrator and rejected by the frozen record, none `ACQUIRED` (as pre-registered).
+
+## 35-05 Task 1
+
+Measured before writing: sha256 over CRLF-normalised bytes equals the pre-registered pins
+(`demo1a_evidence_acquisition.py` `ecfbd3516a067ac288821b75ae3b12d98ddec11642cf38581b7f5351cdb67492`,
+`demo1b_evidence_acquisition.py` `03bc36017d3c64c686d43b9e23ad27c8e1c3bc2ed0c8fe1aef49aeec1fb3e771`);
+`git diff --quiet c5d7a56df4 HEAD -- <both>` EXIT=0. Closure tops of the three pre-registered modules
+equal the pre-registered sets (asserted by the sweep test).
+
+RED 1, transitive arm (S8). `tests/test_demo2_layer_confinement.py` backed up to the scratchpad
+(sha256 `c16e68e59a48b910e141e0466c92b703e312151804f2a8b3367b0dc611eef0cc`); the single
+`import_closure(path, module_name)` call in `network_reach_problems` was replaced by the module's own
+`ast` imports only (no first-party recursion, no dynamic sites). Node
+`tests/test_demo2_layer_confinement.py::test_the_network_sweep_fires_on_a_transitive_first_party_reach`
+fails because the real `demo1a_git_reader` reach is no longer seen:
+
+```
+>       assert problems
+E       assert []
+tests\test_demo2_layer_confinement.py:132: AssertionError
+1 failed in 0.35s
+```
+
+Restored; sha256 after restore equal (`c16e68e5...eef0cc`).
+
+RED 2, planted `socket` (S8). `src/hayes_verify/demo2_evidence_acquisition.py` backed up (sha256
+`3c3576f6230b165ef07ece45bc7e08c395920bed4ee8f539c0c223fb5379726d`); a function-local `import socket`
+was appended (not committed). Node
+`tests/test_demo2_layer_confinement.py::test_every_demo2_and_demo3_module_closure_is_network_free`
+fails naming `socket`:
+
+```
+E       assert ["hayes_verif...s ['socket']"] == []
+E         Left contains one more item: "hayes_verify.demo2_evidence_acquisition: forbidden imports ['socket']"
+1 failed in 0.42s
+```
+
+Restored; sha256 after restore equal (`3c3576f6...79726d`); `git diff --quiet -- src; echo EXIT=$?`
+prints `EXIT=0`.
+
+GREEN after both restores: `tests/test_demo2_layer_confinement.py` reads `13 passed in 0.40s`;
+`tests/test_suite_shard_partition.py` reads `11 passed in 1.19s`.

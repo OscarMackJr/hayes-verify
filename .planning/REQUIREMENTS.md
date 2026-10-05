@@ -48,27 +48,27 @@ The list is presented to the developer with the roadmap for approval.
 
 ### Per-control evidence design — start rulings Q2, Q5
 
-- [ ] **DESIGN-01**: A per-control evidence-design record holds exactly the 21 approved-profile controls
+- [x] **DESIGN-01**: A per-control evidence-design record holds exactly the 21 approved-profile controls
       (read from the profile), each row labelled a Hayes proposal by a schema constant, naming its
       evidence class, required evidence slots, the observation it would read, and either a proposed
       criterion or a recorded unsupported reason.
-- [ ] **DESIGN-02**: "Fixture-evaluable" and "live-reachable" are defined before any evaluator code, and one
+- [x] **DESIGN-02**: "Fixture-evaluable" and "live-reachable" are defined before any evaluator code, and one
       function derives every control's state and reason from the rows; the counts sum to 21 and the
       expected counts are pre-registered before the evaluator phase.
-- [ ] **DESIGN-03**: A blocking developer checkpoint, asked only through the orchestrator's own
+- [x] **DESIGN-03**: A blocking developer checkpoint, asked only through the orchestrator's own
       AskUserQuestion and recorded verbatim, rules the open design forks before any evaluator code:
       whether a test-only applicability seam is admitted; whether criteria are developer-ruled or
       Hayes-proposed and what a control with no ruled criterion emits; the admissible outcome vocabulary
       and whether presence-only controls count; how EMS-class evidence is acquired; and CTRL-033.
-- [ ] **DESIGN-04**: Real value shapes are measured from committed sources before any schema caps a field,
+- [x] **DESIGN-04**: Real value shapes are measured from committed sources before any schema caps a field,
       and every cap is pinned against the measured values (the Phase 32 31-character lesson).
 
 ### W1 — start ruling Q5
 
-- [ ] **W1-01**: A W1 request to EMS governance for `not_applicable_rule`, covering the 21 controls, bound
+- [x] **W1-01**: A W1 request to EMS governance for `not_applicable_rule`, covering the 21 controls, bound
       to the v4.1 measurement and filed in a new file marked not transmitted; transmitting it is the
       developer's act, and Hayes states no answer.
-- [ ] **W1-02**: A named test proves that under real EMS authority every one of the 21 controls still
+- [x] **W1-02**: A named test proves that under real EMS authority every one of the 21 controls still
       refuses at applicability (`EMS_NOT_APPLICABLE_RULE_ABSENT`), and that no Hayes code or fixture on the
       live path supplies an EMS value.
 
@@ -134,12 +134,12 @@ The list is presented to the developer with the roadmap for approval.
 | SUITE-01 | Phase 33 | Complete |
 | SUITE-02 | Phase 33 | Complete |
 | SUITE-03 | Phase 33 | Complete |
-| DESIGN-01 | Phase 34 | Pending |
-| DESIGN-02 | Phase 34 | Pending |
-| DESIGN-03 | Phase 34 | Pending |
-| DESIGN-04 | Phase 34 | Pending |
-| W1-01 | Phase 34 | Pending |
-| W1-02 | Phase 34 | Pending |
+| DESIGN-01 | Phase 34 | Complete |
+| DESIGN-02 | Phase 34 | Complete |
+| DESIGN-03 | Phase 34 | Complete |
+| DESIGN-04 | Phase 34 | Complete |
+| W1-01 | Phase 34 | Complete |
+| W1-02 | Phase 34 | Complete |
 | ACQ-01 | Phase 35 | Pending |
 | ACQ-02 | Phase 35 | Pending |
 | ACQ-03 | Phase 35 | Pending |

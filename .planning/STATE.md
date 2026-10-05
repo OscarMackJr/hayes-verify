@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
-status: executing
-stopped_at: PHASE 34 IN PROGRESS 2026-10-04 (/gsd-execute-phase 34; developer: "continue to the gate"). 34-01..34-05 by sequential gsd-executors; K 6e7974d7f9. 34-06 Task 1 291cbc3890 (guard denied git merge-base; developer ruled "Use rev-list"). DESIGN-03 PERFORMED: seven items asked by the orchestrator's own AskUserQuestion, recorded verbatim, ruling-record commit R 01bd6f1720c168d2c11f70d1167d8592062ff710. Next: 34-07 (ruling record by code), 34-08 (expected counts).
+status: phase_complete
+stopped_at: PHASE 34 COMPLETE 2026-10-05 (/gsd-execute-phase 34; developer: "continue to the gate", "finish the phase"). 34-01..34-08 by sequential gsd-executors; K 6e7974d7f9; DESIGN-03 performed at the orchestrator's own AskUserQuestion, R 01bd6f1720c168d2c11f70d1167d8592062ff710 (SEAM Admit the seam; CRITERIA_SOURCE Developer-ruled; NO_CRITERION_OUTCOME Emit UNSUPPORTED; VOCABULARY Six-token set; PRESENCE_ONLY Count them; EMS_ACQUISITION Supplied artifact; CTRL_033 By design). Expected counts pre-registered by the orchestrator and matched by 34-08: fixture_evaluable 0/21 (17 CRITERION_NOT_DEVELOPER_RULED), live_reachable 0/21 (EMS_NOT_APPLICABLE_RULE_ABSENT). Developer rulings: "Use rev-list" (guard denies git merge-base); "Record and continue (Recommended)" (two test_demo0_terminal_determinism 180 s timeouts, debt); "carry them as debt and finish" (review 0 Critical / 7 Warning / 6 Info, 34-REVIEW-DISPOSITION.md). Shards 5/1980/0 5007 s, 2/1540/1 3054 s, 4/1563/0 2678 s = nine known + two ruled timeouts (34-SUITE-RUN.md); shard 1 over the 3600 s re-sharding threshold, a developer decision, open. Verification passed 4/4, 6/6. W1 request filed NOT_TRANSMITTED; transmitting it is the developer's act.
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-10-04
-last_activity_desc: DESIGN-03 ruled (R 01bd6f1720); 34-01..34-06 complete; next 34-07, 34-08
+last_activity: 2026-10-05
+last_activity_desc: Phase 34 complete (8/8, verified); next /gsd-discuss-phase 35
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 11
-  completed_plans: 9
-  percent: 17
+  completed_plans: 11
+  percent: 33
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.
 # 2026-10-04: Phase 33 planned, 3 plans (33-01..03) -> plans 0/3; percent unchanged (phases).
@@ -21,6 +21,7 @@ progress:
 # percent 1/6 = 16.7 -> 17.
 # 2026-10-04: Phase 34 planned, 8 plans (34-01..08) -> plans 3/11; percent unchanged (phases).
 # 2026-10-04: 34-01..34-06 complete (SUMMARYs committed; tracking deferred past R by plan) -> plans 9/11; percent unchanged (phases).
+# 2026-10-05: Phase 34 Complete (8/8, ROADMAP Progress row) -> completed_phases 2 of 6, plans 11/11, percent 2/6 = 33.3 -> 33.
 # The v4.1 derivation below is history (shipped 5/5, 35/35).
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.

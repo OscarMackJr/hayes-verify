@@ -191,7 +191,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 33: Governed Suite Runtime (Sharded Full Suite)** - The full suite runs as serial shards
   from one committed manifest, each inside the 2-hour in-session limit, proven a true partition and
   equal to the unsharded baseline
-- [ ] **Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling** - Real value shapes
+- [x] **Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling** - Real value shapes
   are measured, the 21-control design record and state derivation exist, the W1 request to EMS is filed
   untransmitted, and a blocking checkpoint rules the open design forks before any evaluator code
 - [ ] **Phase 35: Acquisition for the Four Classes** - Service, organizational, application and EMS
@@ -1756,8 +1756,8 @@ the derivation first; then the checkpoint; then the pre-registered counts.
 - [x] 34-04-PLAN.md -- W1 request NOT_TRANSMITTED; 21/21 refuse under real EMS authority (W1-01, W1-02) (wave 4)
 - [x] 34-05-PLAN.md -- Freeze the design record; review packet built by code; questions pinned; K (DESIGN-03) (wave 5)
 - [x] 34-06-PLAN.md -- BLOCKING DESIGN-03 checkpoint, asked only by the orchestrator; ruling committed alone as R (wave 6)
-- [ ] 34-07-PLAN.md -- Ruling record built by code and bound to R (DESIGN-03) (wave 7)
-- [ ] 34-08-PLAN.md -- Pre-registered expected counts built by derive, bound to R (DESIGN-02, DESIGN-04) (wave 8)
+- [x] 34-07-PLAN.md -- Ruling record built by code and bound to R (DESIGN-03) (wave 7)
+- [x] 34-08-PLAN.md -- Pre-registered expected counts built by derive, bound to R (DESIGN-02, DESIGN-04) (wave 8)
 
 ### Phase 35: Acquisition for the Four Classes
 **Goal**: Service (CTRL-030), organizational (CTRL-052), application (CTRL-062) and EMS (CTRL-075)
@@ -1874,7 +1874,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 31. One Run -- Go/No-Go Checkpoint & The Authorized Run | v4.1 | 6/6 | Complete | 2026-10-02 |
 | 32. DEMO-1 Acceptance Certification | v4.1 | 11/11 | Complete | 2026-10-03 |
 | 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 3/3 | Complete | 2026-10-04 |
-| 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 0/8 | Planned | - |
+| 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 8/8 | Complete | 2026-10-05 |
 | 35. Acquisition for the Four Classes | v5.0 | 0/TBD | Not started | - |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 0/TBD | Not started | - |
 | 37. Fixture End-to-End Package | v5.0 | 0/TBD | Not started | - |

@@ -20,82 +20,96 @@
 
 **Presented in:** 34-REVIEW-PACKET.md § SEAM
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** SEAM (DESIGN-03): May Phase 36 evaluators be exercised on fixtures with applicability supplied through a test-only seam (EVAL-03)? Under real EMS authority at pin 62a8955d all 21 controls refuse at applicability (W1-02). 34-REVIEW-PACKET.md § SEAM shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Admit the seam`; `Do not admit`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Admit the seam"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.
 
 ## CRITERIA_SOURCE — Whether criteria are developer-ruled or Hayes-proposed
 
 **Presented in:** 34-REVIEW-PACKET.md § CRITERIA_SOURCE
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** CRITERIA_SOURCE (DESIGN-03): Are per-control criteria to be developer-ruled, or are the criteria the design record proposes admitted as Hayes proposals? At pin 62a8955d the EMS catalog carries no description for any of the 21 controls. Thresholds the record lists as unruled stay unruled under either option. 34-REVIEW-PACKET.md § CRITERIA_SOURCE shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Developer-ruled`; `Hayes proposals`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Developer-ruled"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.
 
 ## NO_CRITERION_OUTCOME — What a control with no admitted criterion emits
 
 **Presented in:** 34-REVIEW-PACKET.md § NO_CRITERION_OUTCOME
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** NO_CRITERION_OUTCOME (DESIGN-03): What does a control with no admitted criterion emit? Every approved-profile row carries when_authority_absent UNSUPPORTED, and the existing demo1a evaluators fall back to UNSUPPORTED with EVALUATION_CRITERION_UNDECLARED. This fork does not change either count in this phase; it determines what Phase 36 emits for such a control. 34-REVIEW-PACKET.md § NO_CRITERION_OUTCOME shows the computed figures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Emit UNSUPPORTED`; `Emit AUTHORITY_GAP`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Emit UNSUPPORTED"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.
 
 ## VOCABULARY — The admissible outcome vocabulary
 
 **Presented in:** 34-REVIEW-PACKET.md § VOCABULARY
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** VOCABULARY (DESIGN-03, topic four, first of its two questions): Which outcome vocabulary may Phase 36 evaluators emit? Every approved-profile row has human_review_triggers []. Whether presence-only controls count is the next question, PRESENCE_ONLY, recorded separately. 34-REVIEW-PACKET.md § VOCABULARY shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Six-token set`; `No-PASS set`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Six-token set"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.
 
 ## PRESENCE_ONLY — Whether presence-only controls count
 
 **Presented in:** 34-REVIEW-PACKET.md § PRESENCE_ONLY
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** PRESENCE_ONLY (DESIGN-03, topic four, second of its two questions): Do controls whose proposed criterion observes artifact or text presence only count as fixture-evaluable? The design record tags those rows PRESENCE_ONLY by rule (comparison kind ARTIFACT_PRESENT or TEXT_PATTERN_PRESENT). Presence is not treated as effectiveness under either option. 34-REVIEW-PACKET.md § PRESENCE_ONLY lists the rows and shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Count them`; `Do not count`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Count them"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.
 
 ## EMS_ACQUISITION — How EMS-class evidence is acquired
 
 **Presented in:** 34-REVIEW-PACKET.md § EMS_ACQUISITION
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** EMS_ACQUISITION (DESIGN-03): How is EMS-class evidence (EMS-CTRL-075) to be acquired in Phase 35? No fixture may carry a fabricated EMS-issued record (ACQ-04). This fork does not change either count in this phase; it determines the form of the Phase 35 EMS-class seam. 34-REVIEW-PACKET.md § EMS_ACQUISITION shows the computed figures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Supplied artifact`; `Service call`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Supplied artifact"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.
 
 ## CTRL_033 — CTRL-033: by design or a narrower claim
 
 **Presented in:** 34-REVIEW-PACKET.md § CTRL_033
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** CTRL_033 (DESIGN-03): Is EMS-CTRL-033 UNSUPPORTED by design in this milestone, or is it assessed on a narrower claim? Rebuild-and-compare is outside the read-only, fixture-only scope (REQUIREMENTS.md § Future Requirements). 34-REVIEW-PACKET.md § CTRL_033 shows the design record's row for EMS-CTRL-033 and the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `By design`; `Narrower claim`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "By design"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-04; not relayed through any subagent.

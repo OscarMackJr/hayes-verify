@@ -514,9 +514,9 @@ Keep each pin on a line of at most 100 columns and not a lone single-token line 
 | A5 | EMS-record-like key list for the D35-08 sweep (below) | Validation Architecture | The list is Claude's discretion; a thinner list weakens SC2 |
 | A6 | Putting new tests in shard-2 without bumping `collected` passes the partition test | Gates | Verified by arithmetic on current slack and by the Phase 34 precedent; `test_the_recorded_collected_counts_sum_and_clear_the_ast_floor` is the check |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Observations for the repository class (D35-13 gap)**
+1. **Observations for the repository class (D35-13 gap)** — RESOLVED by R35-P2 (`35-PLANNING-RULINGS.md`): digest reference for all six classes.
    - What we know: D35-13 says observations are "populated where content is actually read (the repository and platform providers)". Both providers are certified and unchanged
      (D35-12); neither returns content. The repository provider's reads go through `demo1a_git_reader` (subprocess), which D35-15 forbids in any `demo2_*`/`demo3_*` closure.
      The platform provider reads a fixture JSON with `pathlib`/`json` and discards `response` after hashing.
@@ -527,7 +527,7 @@ Keep each pin on a line of at most 100 columns and not a lone single-token line 
      without editing certified code). This honours "digest-bound, consumed unchanged" and does not require editing a certified provider. If the developer wants real repository/platform
      facts in Phase 35, that needs a ruling (an edit to a certified provider, or a non-`demo2_*`/`demo3_*` extraction module outside D35-15's namespace).
 
-2. **SEC-23-01 count bump versus D35-16**
+2. **SEC-23-01 count bump versus D35-16** — RESOLVED by R35-P1 (`35-PLANNING-RULINGS.md`): 45→47, exactly two modules.
    - What we know: the bump is a literal edit of an existing assertion (45 to N) plus an added name in `new_since_phase_23`. Phases 29, 30, 31 and 34 each recorded a developer selection before doing it;
      CONTEXT lists "the SEC-23-01 outside-glob list. Additive only" under integration points and says a pre-registration is required, but D35-16 also says a forced assertion change is a stop.
    - What's unclear: whether the pre-registration in CONTEXT's established patterns counts as already authorised.
@@ -535,7 +535,7 @@ Keep each pin on a line of at most 100 columns and not a lone single-token line 
      reads D35-16 strictly, surface it as a single developer question before execution rather than mid-phase.
 
 3. **Where does the demo2 result shape get its run-level provenance?** The fixture-only orchestrator has no `contracted_commit` comparison for the four new classes. Recommend the run-level block carry
-   `mode: "FIXTURES_ONLY"`, `schema_version`, `module`, and a class-ordered status map; nothing about commits except the repository class.
+   `mode: "FIXTURES_ONLY"`, `schema_version`, `module`, and a class-ordered status map; nothing about commits except the repository class. RESOLVED: adopted as recommended in `35-01-PLAN.md` § Module contract (Claude's discretion).
 
 ## Environment Availability
 

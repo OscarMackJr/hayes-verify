@@ -198,3 +198,67 @@ node). The module introduces no DEMO-0 discovery collision.
 Baseline checks after the module commit: porcelain count 265 (N0 265); S5 pinned-file
 `git diff --quiet` EXIT=0; `git diff --quiet -- pyproject.toml src schemas contracts .gitignore`
 EXIT=0; `ls conftest.py tests/conftest.py tests/__init__.py | grep -vc "No such file"` 0.
+
+## 34-03 Task 2
+
+Each RED selects one node id of `tests/test_demo3_support_derivation.py`. Disarms of
+`src/hayes_verify/demo3_support_derivation.py` use a backup in the scratchpad; sha256 before
+`65e807d9aa34cc571679fd66022b9511c7756ac6855e2db6bba036f6541c2bad`, and after each restore the
+sha256 is identical and `git diff --quiet` on the module exits 0.
+
+First GREEN of the whole file before any disarm: `12 passed in 2.20s`.
+
+### RED 1: test_not_ruled_resolves_conservatively, planted mutant
+
+`conservatism_problems` over the planted mutant (NOT_RULED treated as ADMIT_TEST_ONLY_SEAM):
+`problems 1962 ['SEAM:fixture_evaluable']`; over `d.derive`: `[]`.
+
+### RED 2: test_not_ruled_resolves_conservatively, module disarm
+
+Disarm: in `_blocking_reason`, a NOT_RULED SEAM is skipped (`continue`) instead of blocking.
+
+    E         Left contains 1962 more items, first extra item: 'SEAM:fixture_evaluable'
+    FAILED tests/test_demo3_support_derivation.py::test_not_ruled_resolves_conservatively
+    1 failed in 0.81s
+
+### RED 3: test_live_reachable_moves_with_the_applicability_input, constant False
+
+Disarm: `live = _state(False, live_block or LIVE_REACHABLE_REASON)`.
+
+    E       assert 0 == 1
+    FAILED tests/test_demo3_support_derivation.py::test_live_reachable_moves_with_the_applicability_input
+    1 failed in 0.37s
+
+### RED 4: test_demo3_derivation_imports_only_allowlist
+
+Disarm: one extra `import socket` line in the module.
+
+    E       AssertionError: assert ['socket'] == []
+    FAILED tests/test_demo3_support_derivation.py::test_demo3_derivation_imports_only_allowlist
+    1 failed in 0.22s
+
+Planted sources, reported by the same helpers: `import socket` -> `['socket']`, `from pathlib import
+Path` -> `['pathlib']`, `import subprocess` -> `['subprocess']`, `import importlib` ->
+`['importlib']`, `from hayes_verify import demo1a_git_reader` -> `['hayes_verify']`;
+`open("x")` -> `['open']`; a profile path constant is reported; a `"PASS"` constant is reported
+as `['PASS']`.
+
+### RED 5: test_fork_consequences_are_computed_by_derive
+
+Disarm: `_figures` adds 1 to `live_reachable_count`.
+
+    E                     {'live_reachable_count': 1} != {'live_reachable_count': 0}
+    AssertionError: the figures differ from the independent recomputation through derive
+    (the final summary line was filtered out of the capture; the node failed)
+
+### Token check
+
+The two discovery tokens are held in the test as split literals ("applicability" + "_state",
+"live_" + "evaluat"), the precedent at `tests/test_demo1b_contracts.py` line 75, because the
+write-time sweep hook bans whole tokens in any Python file. The test asserts a joined planted
+string does contain the token, so the check is not vacuous.
+
+### GREEN after all restores
+
+    tests/test_demo3_support_derivation.py + tests/test_suite_shard_partition.py +
+    tests/test_demo1a_profile_boundaries.py: 46 passed in 5.90s

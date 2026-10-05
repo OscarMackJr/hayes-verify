@@ -80,3 +80,22 @@ launch (timeout argument 7200000 ms) was stopped after the progress line reached
 two `F` marks, at about 83 to 84%; no failed node id was printed because `-rA` output appears only
 at the end. This is a cut-off run (template rule 14): it is not a result, the S13 id comparison was
 not performed, and the Phase 15 token check (T-35-12) is therefore unverified by this plan.
+
+## 35-01 Task 3 step 7 (orchestrator rerun after the developer ruling)
+
+Developer ruling, 2026-10-05, on the cut-off DEMO-0 run above: "Rerun with a 2 h timeout
+(Recommended)". The orchestrator reran the exact step 7 command with no other test process
+running (`ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` before and after), started
+17:38 EDT, as a background run with a 7200000 ms limit:
+
+`./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo0_*.py`
+
+Final summary line, verbatim:
+
+```
+1119 passed in 3687.55s (1:01:27)
+```
+
+S13 id comparison: no `FAILED` or `ERROR` line in the output; failed ids = {} (empty), a subset
+of the two S13 ids. Neither S13 id failed in this run. Phase 15 token check (T-35-12): no DEMO-0
+discovery test failed with both demo2 modules present at HEAD 5ac769b3c7.

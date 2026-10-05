@@ -99,3 +99,67 @@ Final summary line, verbatim:
 S13 id comparison: no `FAILED` or `ERROR` line in the output; failed ids = {} (empty), a subset
 of the two S13 ids. Neither S13 id failed in this run. Phase 15 token check (T-35-12): no DEMO-0
 discovery test failed with both demo2 modules present at HEAD 5ac769b3c7.
+
+## 35-02 Task 1
+
+Leg file: `tests/test_demo2_chain_load_bearing.py`. 20 parametrised legs
+(`test_the_check_is_load_bearing`, ids equal to the codes) plus four chain-integrity tests. Each leg:
+refused with its own code and its check answering False; the one predicate rebound to a neutral
+`True`; the pre-registered follow-on; `monkeypatch.undo()`; refused again. Every measured follow-on
+equals the pre-registered table (no leg differed). Class legs also assert the other five classes
+stay `ACQUIRED` through the disarm.
+
+Leg run, final summary line verbatim:
+
+```
+24 passed in 0.58s
+```
+
+Out-of-test file disarms (S8). Each disarm backed the module up to the scratchpad first; sha256 of
+`demo2_evidence_acquisition.py` before and after every restore:
+`3c3576f6230b165ef07ece45bc7e08c395920bed4ee8f539c0c223fb5379726d` (equal);
+`demo2_supplied_artifact_seam.py`:
+`d418ce7279ad6abe71ccd0bd8a258c81597b2d0dd6eb793cbfee610e4624a741` (equal).
+
+RED 1. `_class_seam_answered` made to `return True` first.
+Node `tests/test_demo2_evidence_acquisition.py::test_a_seam_that_raises_is_source_unavailable_not_missing`
+(all six parametrised cases) fails on its own status assertion:
+
+```
+>       assert entry["status"] == "SOURCE_UNAVAILABLE"
+E       AssertionError: assert 'EVIDENCE_SUP...ATA_MALFORMED' == 'SOURCE_UNAVAILABLE'
+6 failed in 0.28s
+```
+
+RED 2. `_every_class_record_carries_this_class` made to `return True` first.
+Node `tests/test_demo2_evidence_acquisition.py::test_a_wrong_class_record_refuses_only_its_own_class`:
+
+```
+>       assert entry["status"] == "EVIDENCE_WRONG_CLASS"
+E       AssertionError: assert 'ACQUIRED' == 'EVIDENCE_WRONG_CLASS'
+5 failed in 0.25s
+```
+
+RED 3. `_class_acquisition_is_complete` made to `return True` first.
+Node `tests/test_demo2_evidence_acquisition.py::test_an_unreadable_declared_item_is_incomplete_not_missing`:
+
+```
+>           assert entry["status"] == "ACQUISITION_INCOMPLETE", (cls, kept)
+E           AssertionError: ('EMS_REPOSITORY_EVIDENCE', 0)
+E           assert 'EVIDENCE_MISSING' == 'ACQUISITION_INCOMPLETE'
+1 failed in 0.24s
+```
+
+RED 4. `_recomputed_digest_matches` (in `demo2_supplied_artifact_seam.py`) made to `return True` first.
+Node `tests/test_demo2_supplied_artifact_seam.py::test_a_digest_mismatch_is_refused_for_every_supplied_class[EMS_SERVICE_EVIDENCE]`:
+
+```
+>       assert result["refused"] == "SUPPLIED_ARTIFACT_DIGEST_MISMATCH"
+E       AssertionError: assert None == 'SUPPLIED_ARTIFACT_DIGEST_MISMATCH'
+1 failed in 0.19s
+```
+
+GREEN after the last restore: `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=0`, and the two
+35-01 test files with the new leg file read `137 passed in 1.55s`.
+
+Partition gate (`tests/test_suite_shard_partition.py`) after the shard row: `11 passed in 7.37s`.

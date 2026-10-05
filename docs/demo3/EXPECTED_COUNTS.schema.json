@@ -1,0 +1,355 @@
+{
+  "$id": "https://hayes-verify.example/demo3/expected_counts.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "applicability_basis": {
+      "additionalProperties": false,
+      "properties": {
+        "authority_blob": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "authority_path": {
+          "const": "registry/archive_assessment_applicability_authority.json",
+          "type": "string"
+        },
+        "ems_pin": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "resolver": {
+          "const": "resolve_control_applicability",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authority_blob",
+        "authority_path",
+        "ems_pin",
+        "resolver"
+      ],
+      "type": "object"
+    },
+    "control_total": {
+      "const": 21,
+      "type": "integer"
+    },
+    "controls": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {
+            "pattern": "^EMS-CTRL-[0-9]{3}$",
+            "type": "string"
+          },
+          "fixture_evaluable": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "CRITERION_NOT_DEVELOPER_RULED",
+                  "EMS_ISSUED_RECORD_ONLY",
+                  "OWNER_ISSUED_RECORD_ONLY",
+                  "SHAPE_UNKNOWN"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "value"
+            ],
+            "type": "object"
+          },
+          "live_reachable": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "EMS_NOT_APPLICABLE_RULE_ABSENT"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "value"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "control_id",
+          "fixture_evaluable",
+          "live_reachable"
+        ],
+        "type": "object"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array"
+    },
+    "defined_terms": {
+      "additionalProperties": false,
+      "properties": {
+        "fixture_evaluable": {
+          "const": "A control is fixture-evaluable when, under the recorded design ruling, a Phase 36 evaluator could compare fixture-supplied observed content against an admitted criterion for it: its design row proposes a criterion rather than recording an unsupported reason, and every gating design fork the row depends on is ruled to a value that admits it. A fork that is not ruled never admits it.",
+          "type": "string"
+        },
+        "live_reachable": {
+          "const": "A control is live-reachable when real EMS applicability authority at the confirmed pin resolves it as applicable, its design row proposes a criterion, and every gating design fork the row depends on, other than the test-only applicability seam, is ruled to a value that admits it. A fork that is not ruled never admits it. Live-reachable states what a live run could reach; it authorizes no run.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fixture_evaluable",
+        "live_reachable"
+      ],
+      "type": "object"
+    },
+    "design_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "fixture_evaluable_complement": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "fixture_evaluable_count": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "fixture_evaluable_reason_counts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 21,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "CRITERION_NOT_DEVELOPER_RULED",
+              "EMS_ISSUED_RECORD_ONLY",
+              "OWNER_ISSUED_RECORD_ONLY",
+              "SHAPE_UNKNOWN"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "live_reachable_complement": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "live_reachable_count": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "live_reachable_reason_counts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 21,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "EMS_NOT_APPLICABLE_RULE_ABSENT"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "open_forks": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "blocked_work": {
+            "enum": [
+              "Phase 35 builds no EMS-class seam form (ACQ-04) until this is ruled.",
+              "Phase 36 builds no EMS-CTRL-033 evaluator beyond its recorded reason until this is ruled.",
+              "Phase 36 builds no test-only applicability seam, and EVAL-03 records the seam absent, until this is ruled.",
+              "Phase 36 evaluators and the Phase 37 package schema fix no outcome vocabulary until this is ruled.",
+              "Phase 36 evaluators compare against no criterion until the criteria source is ruled.",
+              "Phase 36 fixes no outcome for a control with no admitted criterion until this is ruled.",
+              "Presence-only controls are not counted, and Phase 36 gives them no outcome beyond their recorded reason, until this is ruled."
+            ],
+            "type": "string"
+          },
+          "fork_id": {
+            "enum": [
+              "SEAM",
+              "CRITERIA_SOURCE",
+              "NO_CRITERION_OUTCOME",
+              "VOCABULARY",
+              "PRESENCE_ONLY",
+              "EMS_ACQUISITION",
+              "CTRL_033"
+            ],
+            "type": "string"
+          },
+          "moves_counts": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blocked_work",
+          "fork_id",
+          "moves_counts"
+        ],
+        "type": "object"
+      },
+      "maxItems": 7,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "record_kind": {
+      "const": "DEMO3_EXPECTED_COUNTS",
+      "type": "string"
+    },
+    "ruled_forks": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "fork_id": {
+            "enum": [
+              "SEAM",
+              "CRITERIA_SOURCE",
+              "NO_CRITERION_OUTCOME",
+              "VOCABULARY",
+              "PRESENCE_ONLY",
+              "EMS_ACQUISITION",
+              "CTRL_033"
+            ],
+            "type": "string"
+          },
+          "fork_value": {
+            "enum": [
+              "ADMIT_TEST_ONLY_SEAM",
+              "CTRL_033_NARROWER_CLAIM",
+              "CTRL_033_UNSUPPORTED_BY_DESIGN",
+              "DEVELOPER_RULED_CRITERIA",
+              "DO_NOT_ADMIT_SEAM",
+              "EMIT_AUTHORITY_GAP_OUTCOME",
+              "EMIT_UNSUPPORTED_OUTCOME",
+              "EMS_SERVICE_CALL",
+              "HAYES_PROPOSED_CRITERIA",
+              "NO_PASS_EVIDENCE_VOCABULARY",
+              "PRESENCE_ONLY_COUNTED_AS_HUMAN_REVIEW",
+              "PRESENCE_ONLY_NOT_COUNTED",
+              "SIX_TOKEN_CONTROL_OUTCOMES",
+              "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+            ],
+            "type": "string"
+          },
+          "moves_counts": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fork_id",
+          "fork_value",
+          "moves_counts"
+        ],
+        "type": "object"
+      },
+      "maxItems": 7,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "ruling_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/DESIGN_RULING_RECORD.json",
+          "type": "string"
+        },
+        "ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "ruling_commit",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "statement": {
+      "const": "These figures are an expectation pre-registered before Phase 36, computed by the derivation from the frozen design record, the ruling record and real EMS applicability at the confirmed pin. They are not a measurement.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "applicability_basis",
+    "control_total",
+    "controls",
+    "defined_terms",
+    "design_record",
+    "fixture_evaluable_complement",
+    "fixture_evaluable_count",
+    "fixture_evaluable_reason_counts",
+    "live_reachable_complement",
+    "live_reachable_count",
+    "live_reachable_reason_counts",
+    "open_forks",
+    "record_kind",
+    "ruled_forks",
+    "ruling_record",
+    "schema_version",
+    "statement"
+  ],
+  "type": "object"
+}

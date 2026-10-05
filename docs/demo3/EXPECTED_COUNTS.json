@@ -1,0 +1,324 @@
+{
+  "applicability_basis": {
+    "authority_blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+    "authority_path": "registry/archive_assessment_applicability_authority.json",
+    "ems_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+    "resolver": "resolve_control_applicability"
+  },
+  "control_total": 21,
+  "controls": [
+    {
+      "control_id": "EMS-CTRL-009",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-010",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-011",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-012",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-013",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-014",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-015",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-017",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-018",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-019",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-020",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-021",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-022",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-030",
+      "fixture_evaluable": {
+        "reason": "OWNER_ISSUED_RECORD_ONLY",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-033",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-039",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-042",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-052",
+      "fixture_evaluable": {
+        "reason": "OWNER_ISSUED_RECORD_ONLY",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-062",
+      "fixture_evaluable": {
+        "reason": "SHAPE_UNKNOWN",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-075",
+      "fixture_evaluable": {
+        "reason": "EMS_ISSUED_RECORD_ONLY",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-079",
+      "fixture_evaluable": {
+        "reason": "CRITERION_NOT_DEVELOPER_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    }
+  ],
+  "defined_terms": {
+    "fixture_evaluable": "A control is fixture-evaluable when, under the recorded design ruling, a Phase 36 evaluator could compare fixture-supplied observed content against an admitted criterion for it: its design row proposes a criterion rather than recording an unsupported reason, and every gating design fork the row depends on is ruled to a value that admits it. A fork that is not ruled never admits it.",
+    "live_reachable": "A control is live-reachable when real EMS applicability authority at the confirmed pin resolves it as applicable, its design row proposes a criterion, and every gating design fork the row depends on, other than the test-only applicability seam, is ruled to a value that admits it. A fork that is not ruled never admits it. Live-reachable states what a live run could reach; it authorizes no run."
+  },
+  "design_record": {
+    "path": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+    "sha256": "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+  },
+  "fixture_evaluable_complement": 21,
+  "fixture_evaluable_count": 0,
+  "fixture_evaluable_reason_counts": [
+    {
+      "count": 17,
+      "reason": "CRITERION_NOT_DEVELOPER_RULED"
+    },
+    {
+      "count": 1,
+      "reason": "EMS_ISSUED_RECORD_ONLY"
+    },
+    {
+      "count": 2,
+      "reason": "OWNER_ISSUED_RECORD_ONLY"
+    },
+    {
+      "count": 1,
+      "reason": "SHAPE_UNKNOWN"
+    }
+  ],
+  "live_reachable_complement": 21,
+  "live_reachable_count": 0,
+  "live_reachable_reason_counts": [
+    {
+      "count": 21,
+      "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT"
+    }
+  ],
+  "open_forks": [],
+  "record_kind": "DEMO3_EXPECTED_COUNTS",
+  "ruled_forks": [
+    {
+      "fork_id": "SEAM",
+      "fork_value": "ADMIT_TEST_ONLY_SEAM",
+      "moves_counts": true
+    },
+    {
+      "fork_id": "CRITERIA_SOURCE",
+      "fork_value": "DEVELOPER_RULED_CRITERIA",
+      "moves_counts": true
+    },
+    {
+      "fork_id": "NO_CRITERION_OUTCOME",
+      "fork_value": "EMIT_UNSUPPORTED_OUTCOME",
+      "moves_counts": false
+    },
+    {
+      "fork_id": "VOCABULARY",
+      "fork_value": "SIX_TOKEN_CONTROL_OUTCOMES",
+      "moves_counts": true
+    },
+    {
+      "fork_id": "PRESENCE_ONLY",
+      "fork_value": "PRESENCE_ONLY_COUNTED_AS_HUMAN_REVIEW",
+      "moves_counts": true
+    },
+    {
+      "fork_id": "EMS_ACQUISITION",
+      "fork_value": "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+      "moves_counts": false
+    },
+    {
+      "fork_id": "CTRL_033",
+      "fork_value": "CTRL_033_UNSUPPORTED_BY_DESIGN",
+      "moves_counts": true
+    }
+  ],
+  "ruling_record": {
+    "path": "docs/demo3/DESIGN_RULING_RECORD.json",
+    "ruling_commit": "01bd6f1720c168d2c11f70d1167d8592062ff710",
+    "sha256": "b18c3250c5ed63e061e198d4914c62478d94b2f667302e2227e99bf5f1ca54e9"
+  },
+  "schema_version": "1",
+  "statement": "These figures are an expectation pre-registered before Phase 36, computed by the derivation from the frozen design record, the ruling record and real EMS applicability at the confirmed pin. They are not a measurement."
+}

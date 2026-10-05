@@ -492,3 +492,41 @@ NO_CRITERION_OUTCOME; call 2 = VOCABULARY, PRESENCE_ONLY, EMS_ACQUISITION, CTRL_
 
 The checkpoint record reads NOT_PERFORMED with all seven items unasked and unruled. Task 2 (the
 blocking human checkpoint) has NOT been performed.
+
+## 34-07 Task 2
+
+Baseline: HEAD b2ccd78c09 at start; N0 = 265. Task 1 commit 43e4dd28703c87d3417a44e5361eece21188b950
+built the ruling record by code from the checkpoint blob at R
+(01bd6f1720c168d2c11f70d1167d8592062ff710); pre-flight printed PERFORMED, R matched
+34-06-SUMMARY.md, `git show --name-status --format= R` listed only the checkpoint record, and
+`git diff --quiet R HEAD -- <checkpoint path>` printed EXIT=0.
+
+DISCLOSED SUBSTITUTION. The plan's `git merge-base --is-ancestor "$K" "$R"` matches the guard
+hook's banned-verb regex. As ruled by the developer on 2026-10-04 at the orchestrator's own
+AskUserQuestion ("Use rev-list"; an operational ruling, not a DESIGN-03 ruling), the check was
+`git rev-list R | grep -cx 6e7974d7f93c974bd10740fcc8a56af32984f4d6`, which printed 1.
+`git merge-base` was not run from Bash. (The test module's `is_ancestor` calls run inside Python
+through the pure-Python git reader, as the existing demo1b binding tests do.)
+
+GREEN first run: `12 passed in 1.75s`
+(tests/test_demo3_design_ruling_record.py, -p tests.aa4_suite_netblock).
+
+REDs (S8; one node id each; backup in the scratchpad, sha256 compared after restore; script
+`reds.py`, scratchpad):
+
+1. Disarm of the record's `sha256_at_ruling_commit` (first hex digit flipped; file sha256 before and
+   after `b18c3250c5ed63e061e198d4914c62478d94b2f667302e2227e99bf5f1ca54e9`).
+   `test_ruling_record_binds_to_the_ruling_commit` -> `1 failed in 0.62s`, reason
+   `AssertionError: assert '864d4a2ba965...86948f3b4bedd' == '064d4a2ba965...86948f3b4bedd'`.
+   Restored: `1 passed in 0.83s`.
+2. Disarm of the builder's label map (an `Other` selection mapped to an admitted value; file sha256
+   before and after `ff80566e16d3d99421a80cdc50584a1fe3d9b489c43a4b2afbb303d22090abcc`).
+   `test_ruling_input_follows_the_label_map_and_never_maps_free_text` -> `1 failed in 0.22s`, reason
+   `AssertionError: assert 'DEVELOPER_RULED_CRITERIA' == 'NOT_RULED'`. Restored: `1 passed in 0.20s`.
+3. Disarm of the builder's NOT_PERFORMED refusal (same builder sha256 before and after).
+   `test_the_ruling_builder_refuses_an_unperformed_checkpoint` -> `1 failed in 0.51s`, reason
+   `Failed: DID NOT RAISE <class 'demo3_ruling_builder.CheckpointNotPerformedError'>`.
+   Restored: `1 passed in 0.33s`.
+
+After the REDs `git diff --quiet HEAD -- tests/demo3_ruling_builder.py
+docs/demo3/DESIGN_RULING_RECORD.json; echo EXIT=$?` printed EXIT=0.

@@ -183,3 +183,18 @@ docstring paragraph appended. `git diff --numstat` on the boundaries file before
     ::test_the_module_scope_figures_are_the_measured_set and
     ::test_the_outside_glob_routing_exemptions_are_the_measured_set: 2 passed in 0.56s
     tests/test_demo1a_profile_boundaries.py (whole file, background): 23 passed in 3.31s
+
+### Phase 15 token check after the module landed (D34-13, T-34-11)
+
+`./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo0_*.py`,
+background, output to the scratchpad. A first attempt was cut off at 77 percent by the 30 minute
+default background limit and is not a result. The re-run with the 7200000 ms limit:
+
+    1119 passed in 3591.27s (0:59:51)
+
+No failed node id, so none is outside STATE.md's known nine (none of the nine is a `test_demo0_*`
+node). The module introduces no DEMO-0 discovery collision.
+
+Baseline checks after the module commit: porcelain count 265 (N0 265); S5 pinned-file
+`git diff --quiet` EXIT=0; `git diff --quiet -- pyproject.toml src schemas contracts .gitignore`
+EXIT=0; `ls conftest.py tests/conftest.py tests/__init__.py | grep -vc "No such file"` 0.

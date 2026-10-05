@@ -118,6 +118,7 @@
         "tests/test_demo1b_live_platform_evidence_provider.py",
         "tests/test_demo2_chain_load_bearing.py",
         "tests/test_demo2_evidence_acquisition.py",
+        "tests/test_demo2_recorded_fixtures.py",
         "tests/test_demo2_seam_contracts.py",
         "tests/test_demo2_supplied_artifact_seam.py",
         "tests/test_demo3_design_gate.py",

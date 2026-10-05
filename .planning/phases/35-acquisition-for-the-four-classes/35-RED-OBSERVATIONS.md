@@ -200,3 +200,21 @@ E       AssertionError: assert set() == {'hayes_verif...a_git_reader'}
 GREEN after both restores: see the summary lines below.
 
 Rerun after restores: `6 passed in 4.44s`. Partition gate (`tests/test_suite_shard_partition.py`): `11 passed in 0.93s`.
+
+## 35-03 Task 1
+
+Fixture-tamper RED (S8). `tests/fixtures/demo2/service/artifact.txt` was backed up to the scratchpad
+first; one byte (`x`) was appended; the sidecar digest was kept. sha256 before the disarm and after
+the restore: `9362419e2348a310d360540e111a92ede9e47a7cf575c1cc6352c9faac089092` (equal to the backup).
+
+Node `tests/test_demo2_recorded_fixtures.py::test_each_recorded_fixture_is_ingested_by_its_class_seam[EMS_SERVICE_EVIDENCE]`
+fails on its own assertion (digest mismatch, zero records):
+
+```
+>       assert envelope["refused"] is None
+E       AssertionError: assert 'SUPPLIED_ARTIFACT_DIGEST_MISMATCH' is None
+tests\test_demo2_recorded_fixtures.py:61: AssertionError
+1 failed in 0.22s
+```
+
+GREEN after the restore: `tests/test_demo2_recorded_fixtures.py` reads `44 passed in 0.21s`.

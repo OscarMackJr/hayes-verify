@@ -1,0 +1,1 @@
+synthetic fixture, not an issued record; EMS-CTRL-062; EMS_APPLICATION_EVIDENCE; S062_SCHEMA_INVENTORY

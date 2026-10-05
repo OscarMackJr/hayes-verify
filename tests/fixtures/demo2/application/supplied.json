@@ -1,0 +1,15 @@
+{
+  "control_id": "EMS-CTRL-062",
+  "evidence_record_id": "EV-4001",
+  "evidence_source_class": "EMS_APPLICATION_EVIDENCE",
+  "fixture_marker": "synthetic fixture, not an issued record",
+  "provenance": {
+    "issuer": "FIXTURE_SYNTHETIC",
+    "original_locator": "tests/fixtures/demo2/application/artifact.txt",
+    "supplied_by": "hayes-verify synthetic test corpus"
+  },
+  "recorded_at_utc": "2026-10-05T00:00:00Z",
+  "slot_id": "S062_SCHEMA_INVENTORY",
+  "source": "fixture:tests/fixtures/demo2/application/artifact.txt",
+  "supplied_digest": "127c697d185c766d8284a94b0fc56c9722f5bacb65f7aac82bef261896e6497e"
+}

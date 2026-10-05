@@ -259,3 +259,26 @@ tests\test_demo2_acquisition_schema.py:69: AssertionError
 ```
 
 GREEN after the restore: `tests/test_demo2_acquisition_schema.py` reads `13 passed in 0.22s`.
+
+## 35-04 Task 2
+
+Issuer-enum RED (S8). `docs/demo3/ACQUISITION_OUTPUT.schema.json` was backed up to the scratchpad
+first; `"VENDOR"` was appended to the `EMS_SERVICE_EVIDENCE` issuer enum and the file rewritten
+canonically. sha256 before the disarm and after the restore:
+`b72dce1d8fb7d3df48b4f942d5dcbd93dc12da199b09465c1a56c3e558c42083` (equal to the backup).
+
+Node `tests/test_demo2_acquisition_output.py::test_an_issuer_outside_the_enum_is_rejected` fails
+because the widened enum accepts the foreign issuer (no error):
+
+```
+>           assert _errors(mutated) != [], cls
+E           AssertionError: EMS_SERVICE_EVIDENCE
+E           assert [] != []
+tests\test_demo2_acquisition_output.py:145: AssertionError
+1 failed in 0.26s
+```
+
+GREEN after the restore: `test_the_acquisition_schema_file_equals_its_builder` and the whole output
+file read `10 passed in 2.02s`; `git diff --quiet -- docs/demo3/ACQUISITION_OUTPUT.schema.json` EXIT=0.
+Full output file: `9 passed in 3.68s`. Measured: 10 of 10 malformed-record variants refused by the
+orchestrator and rejected by the frozen record, none `ACQUIRED` (as pre-registered).

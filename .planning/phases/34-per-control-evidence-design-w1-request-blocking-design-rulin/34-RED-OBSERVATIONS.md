@@ -295,3 +295,41 @@ transmitted, transmitted on, "TRANSMITTED", resolves as APPLICABLE); over the co
 ### GREEN
 
     tests/test_demo3_w1_request.py: 13 passed in 1.71s
+
+## 34-04 Task 2
+
+### RED 1: test_the_live_path_sweep_fires_on_planted_files, first run (genuine defect)
+
+The first run of the test, against the Task 1 pattern `"not_applicable_rule"\s*:\s*(?!null)`:
+
+    E       AssertionError: g.json
+    E       assert ['C:/temp/sta...\\s*(?!null)'] == []
+    1 failed, 4 passed in 69.50s (0:01:09)
+
+The plain `: null` control file was reported, because the greedy `\s*` backtracks to zero spaces
+and the lookahead then sees a space, not `null`. Fixed by possessive `\s*+` in both patterns of
+`HAYES_EMS_VALUE_PATTERNS` (tests/demo3_w1_builder.py); the planted `null` control then reads `[]`.
+
+### RED 2: test_the_live_path_sweep_fires_on_planted_files, hayes_ems_value_problems disarmed
+
+Disarm: `return problems` (an empty list) added before the loop of `hayes_ems_value_problems`.
+Backup sha256 3f316be872efa503aafda6174ea9d1a7a969751f5df6307ed680d514cf521825; after restore the
+file is byte-equal to the backup (cmp, sha256 equal).
+
+    E           AssertionError: a.txt
+    E           assert [] == ['C:/temp/sta...YPOTHETICAL_']
+    FAILED tests/test_demo3_w1_reach.py::test_the_live_path_sweep_fires_on_planted_files
+
+### RED 3: test_no_hayes_ems_value_on_the_live_path, LIVE_PATH_GLOBS disarmed to an empty tuple
+
+Disarm: `LIVE_PATH_GLOBS = ()`, restored byte-equal to the backup.
+
+    E       assert []
+    FAILED tests/test_demo3_w1_reach.py::test_no_hayes_ems_value_on_the_live_path
+    1 failed in 0.23s
+
+### GREEN
+
+    tests/test_demo3_w1_reach.py + tests/test_demo3_w1_request.py +
+    tests/test_suite_shard_partition.py + tests/test_aa4_suite_credential_sweep.py +
+    tests/test_demo1a_w1_diagnosis.py: 71 passed in 224.53s (0:03:44)

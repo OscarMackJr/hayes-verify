@@ -94,8 +94,8 @@ LIVE_PATH_GLOBS: Final[tuple[str, ...]] = (
 HAYES_EMS_VALUE_PATTERNS: Final[tuple[str, ...]] = (
     r"HAYES_HYPOTHETICAL_",
     r"RECOGNISED_NOT_APPLICABLE_RULE_KIND",
-    r'"not_applicable_rule"\s*:\s*(?!null)',
-    r'"not_applicable_authority"\s*:\s*(?!null)',
+    r'"not_applicable_rule"\s*:\s*+(?!null)',
+    r'"not_applicable_authority"\s*:\s*+(?!null)',
     r"\bKNOWN_TRUE\b",
     r"\bKNOWN_FALSE\b",
 )

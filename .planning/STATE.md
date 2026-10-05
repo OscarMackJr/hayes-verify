@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
 status: phase_complete
-stopped_at: PHASE 35 CONTEXT GATHERED 2026-10-05 (/gsd-discuss-phase 35; 35-CONTEXT.md at 9fec0fb17c; D35-01..16 selected by the developer at the orchestrator's own AskUserQuestion; run mode D35-16 "Unattended to close (Recommended)"). Resume file .planning/phases/35-acquisition-for-the-four-classes/35-CONTEXT.md; next /gsd-plan-phase 35. Prior -- PHASE 34 COMPLETE 2026-10-05 (/gsd-execute-phase 34; developer: "continue to the gate", "finish the phase"). 34-01..34-08 by sequential gsd-executors; K 6e7974d7f9; DESIGN-03 performed at the orchestrator's own AskUserQuestion, R 01bd6f1720c168d2c11f70d1167d8592062ff710 (SEAM Admit the seam; CRITERIA_SOURCE Developer-ruled; NO_CRITERION_OUTCOME Emit UNSUPPORTED; VOCABULARY Six-token set; PRESENCE_ONLY Count them; EMS_ACQUISITION Supplied artifact; CTRL_033 By design). Expected counts pre-registered by the orchestrator and matched by 34-08: fixture_evaluable 0/21 (17 CRITERION_NOT_DEVELOPER_RULED), live_reachable 0/21 (EMS_NOT_APPLICABLE_RULE_ABSENT). Developer rulings: "Use rev-list" (guard denies git merge-base); "Record and continue (Recommended)" (two test_demo0_terminal_determinism 180 s timeouts, debt); "carry them as debt and finish" (review 0 Critical / 7 Warning / 6 Info, 34-REVIEW-DISPOSITION.md). Shards 5/1980/0 5007 s, 2/1540/1 3054 s, 4/1563/0 2678 s = nine known + two ruled timeouts (34-SUITE-RUN.md); shard 1 over the 3600 s re-sharding threshold, a developer decision, open. Verification passed 4/4, 6/6. W1 request filed NOT_TRANSMITTED; transmitting it is the developer's act.
+stopped_at: PHASE 35 PLANNED 2026-10-05 (/gsd-plan-phase 35; 5 plans, 5 sequential waves, b8dec8e9ca + 5a1420c699; research/validation/rulings c5d7a56df4; developer rulings at the orchestrator's own AskUserQuestion: R35-P1 "Bump 45→47, two modules (Recommended)", R35-P2 "Digest reference for all six (Recommended)", 35-PLANNING-RULINGS.md; plan-checker 1 blocker fixed (research open questions marked RESOLVED), threat rows 51 audited, 0 problems). Next /gsd-execute-phase 35. Prior -- PHASE 35 CONTEXT GATHERED 2026-10-05 (/gsd-discuss-phase 35; 35-CONTEXT.md at 9fec0fb17c; D35-01..16 selected by the developer at the orchestrator's own AskUserQuestion; run mode D35-16 "Unattended to close (Recommended)"). Resume file .planning/phases/35-acquisition-for-the-four-classes/35-CONTEXT.md; next /gsd-plan-phase 35. Prior -- PHASE 34 COMPLETE 2026-10-05 (/gsd-execute-phase 34; developer: "continue to the gate", "finish the phase"). 34-01..34-08 by sequential gsd-executors; K 6e7974d7f9; DESIGN-03 performed at the orchestrator's own AskUserQuestion, R 01bd6f1720c168d2c11f70d1167d8592062ff710 (SEAM Admit the seam; CRITERIA_SOURCE Developer-ruled; NO_CRITERION_OUTCOME Emit UNSUPPORTED; VOCABULARY Six-token set; PRESENCE_ONLY Count them; EMS_ACQUISITION Supplied artifact; CTRL_033 By design). Expected counts pre-registered by the orchestrator and matched by 34-08: fixture_evaluable 0/21 (17 CRITERION_NOT_DEVELOPER_RULED), live_reachable 0/21 (EMS_NOT_APPLICABLE_RULE_ABSENT). Developer rulings: "Use rev-list" (guard denies git merge-base); "Record and continue (Recommended)" (two test_demo0_terminal_determinism 180 s timeouts, debt); "carry them as debt and finish" (review 0 Critical / 7 Warning / 6 Info, 34-REVIEW-DISPOSITION.md). Shards 5/1980/0 5007 s, 2/1540/1 3054 s, 4/1563/0 2678 s = nine known + two ruled timeouts (34-SUITE-RUN.md); shard 1 over the 3600 s re-sharding threshold, a developer decision, open. Verification passed 4/4, 6/6. W1 request filed NOT_TRANSMITTED; transmitting it is the developer's act.
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-10-05
-last_activity_desc: Phase 35 context gathered (35-CONTEXT.md, D35-01..16); next /gsd-plan-phase 35
+last_activity_desc: Phase 35 planned (5 plans, 5 waves; R35-P1/P2 ruled); next /gsd-execute-phase 35
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 6
@@ -92,10 +92,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 35 of 33-38 (Acquisition for the Four Classes) — context gathered; Phases 33 and 34 complete
-Plan: — (not yet planned)
-Status: Ready to plan (/gsd-plan-phase 35)
-Last activity: 2026-10-05 — Phase 35 context gathered (35-CONTEXT.md, 9fec0fb17c)
+Phase: 35 of 33-38 (Acquisition for the Four Classes) — planned; Phases 33 and 34 complete
+Plan: 0 of 5 executed (35-01..35-05, waves 1-5 sequential)
+Status: Ready to execute (/gsd-execute-phase 35)
+Last activity: 2026-10-05 — Phase 35 planned (b8dec8e9ca, 5a1420c699; rulings R35-P1/P2)
 
 *Prior position (v4.1), retained as written:*
 

@@ -1750,12 +1750,12 @@ the derivation first; then the checkpoint; then the pre-registered counts.
   4. The DESIGN-03 ruling is recorded verbatim in its own commit with the question as asked; if it has
      not been performed, the record says it has not been performed, and no later phase starts without it.
 **Plans**: 8 plans (8 sequential waves)
-- [ ] 34-01-PLAN.md -- Field-length measurement before any cap; shared cap and closed-schema helpers (DESIGN-04) (wave 1)
-- [ ] 34-02-PLAN.md -- The 21-row design record, Hayes proposals, closed schema and rendered view (DESIGN-01) (wave 2)
-- [ ] 34-03-PLAN.md -- Pure derivation module demo3_support_derivation.py; SEC-23-01 44 to 45 (DESIGN-02) (wave 3)
-- [ ] 34-04-PLAN.md -- W1 request NOT_TRANSMITTED; 21/21 refuse under real EMS authority (W1-01, W1-02) (wave 4)
-- [ ] 34-05-PLAN.md -- Freeze the design record; review packet built by code; questions pinned; K (DESIGN-03) (wave 5)
-- [ ] 34-06-PLAN.md -- BLOCKING DESIGN-03 checkpoint, asked only by the orchestrator; ruling committed alone as R (wave 6)
+- [x] 34-01-PLAN.md -- Field-length measurement before any cap; shared cap and closed-schema helpers (DESIGN-04) (wave 1)
+- [x] 34-02-PLAN.md -- The 21-row design record, Hayes proposals, closed schema and rendered view (DESIGN-01) (wave 2)
+- [x] 34-03-PLAN.md -- Pure derivation module demo3_support_derivation.py; SEC-23-01 44 to 45 (DESIGN-02) (wave 3)
+- [x] 34-04-PLAN.md -- W1 request NOT_TRANSMITTED; 21/21 refuse under real EMS authority (W1-01, W1-02) (wave 4)
+- [x] 34-05-PLAN.md -- Freeze the design record; review packet built by code; questions pinned; K (DESIGN-03) (wave 5)
+- [x] 34-06-PLAN.md -- BLOCKING DESIGN-03 checkpoint, asked only by the orchestrator; ruling committed alone as R (wave 6)
 - [ ] 34-07-PLAN.md -- Ruling record built by code and bound to R (DESIGN-03) (wave 7)
 - [ ] 34-08-PLAN.md -- Pre-registered expected counts built by derive, bound to R (DESIGN-02, DESIGN-04) (wave 8)
 

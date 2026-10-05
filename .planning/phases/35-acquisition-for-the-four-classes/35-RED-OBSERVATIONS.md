@@ -50,3 +50,33 @@ Restore: file copied back from the backup; sha256 after restore
 
 GREEN, `tests/test_demo2_evidence_acquisition.py`: `49 passed in 0.53s`. Both test files together:
 `113 passed in 1.06s`.
+
+## 35-01 Task 3
+
+Tripwire RED (both new modules on disk, `tests/test_demo1a_profile_boundaries.py` unedited), node
+`tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set`,
+pre-registered as `assert len(outside) == 45` with 47:
+
+```
+>       assert len(outside) == 45
+E       AssertionError: assert 47 == 45
+FAILED tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set
+1 failed in 0.65s
+```
+
+GREEN after the R35-P1 edit (landing commit 7ce67c2e2e), summary lines verbatim:
+
+- `tests/test_demo1a_profile_boundaries.py`: `23 passed in 7.13s`
+- `tests/test_suite_shard_partition.py`: `11 passed in 1.99s`
+- `tests/test_demo3_w1_reach.py`: `5 passed in 84.81s (0:01:24)`
+- `tests/test_lint_line_length_regression.py` (after the landing commit): `8 passed in 7.58s`
+- S5 command after the landing commit: `EXIT=0`; porcelain count 265 equals N0.
+- `git diff --numstat HEAD~1 HEAD -- tests/test_demo1a_profile_boundaries.py`: `9 2` (the two
+  removed lines are the `== 45` assertion and the docstring closing line).
+
+DEMO-0 run (`tests/test_demo0_*.py`, step 7): NOT COMPLETED. Two background launches were stopped
+by the harness at its background time limit before pytest printed a final summary line. The second
+launch (timeout argument 7200000 ms) was stopped after the progress line reached 90% and showed
+two `F` marks, at about 83 to 84%; no failed node id was printed because `-rA` output appears only
+at the end. This is a cut-off run (template rule 14): it is not a result, the S13 id comparison was
+not performed, and the Phase 15 token check (T-35-12) is therefore unverified by this plan.

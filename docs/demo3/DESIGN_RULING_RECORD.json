@@ -1,0 +1,131 @@
+{
+  "checkpoint": {
+    "path": ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/34-CHECKPOINT-DESIGN-GATE.md",
+    "ruling_commit": "01bd6f1720c168d2c11f70d1167d8592062ff710",
+    "sha256_at_ruling_commit": "864d4a2ba9654befb3062ff3e47668f467b5d4007c9ee7f22b086948f3b4bedd"
+  },
+  "design_record": {
+    "path": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+    "sha256": "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+  },
+  "items": [
+    {
+      "fork_id": "SEAM",
+      "fork_value": "ADMIT_TEST_ONLY_SEAM",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "Admit the seam",
+      "options_offered": [
+        "Admit the seam",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "SEAM (DESIGN-03): May Phase 36 evaluators be exercised on fixtures with applicability supplied through a test-only seam (EVAL-03)? Under real EMS authority at pin 62a8955d all 21 controls refuse at applicability (W1-02). 34-REVIEW-PACKET.md \u00a7 SEAM shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "fork_id": "CRITERIA_SOURCE",
+      "fork_value": "DEVELOPER_RULED_CRITERIA",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "Developer-ruled",
+      "options_offered": [
+        "Developer-ruled",
+        "Hayes proposals",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERIA_SOURCE (DESIGN-03): Are per-control criteria to be developer-ruled, or are the criteria the design record proposes admitted as Hayes proposals? At pin 62a8955d the EMS catalog carries no description for any of the 21 controls. Thresholds the record lists as unruled stay unruled under either option. 34-REVIEW-PACKET.md \u00a7 CRITERIA_SOURCE shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "fork_id": "NO_CRITERION_OUTCOME",
+      "fork_value": "EMIT_UNSUPPORTED_OUTCOME",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "Emit UNSUPPORTED",
+      "options_offered": [
+        "Emit UNSUPPORTED",
+        "Emit AUTHORITY_GAP",
+        "Not ruling now"
+      ],
+      "question_as_asked": "NO_CRITERION_OUTCOME (DESIGN-03): What does a control with no admitted criterion emit? Every approved-profile row carries when_authority_absent UNSUPPORTED, and the existing demo1a evaluators fall back to UNSUPPORTED with EVALUATION_CRITERION_UNDECLARED. This fork does not change either count in this phase; it determines what Phase 36 emits for such a control. 34-REVIEW-PACKET.md \u00a7 NO_CRITERION_OUTCOME shows the computed figures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "fork_id": "VOCABULARY",
+      "fork_value": "SIX_TOKEN_CONTROL_OUTCOMES",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "Six-token set",
+      "options_offered": [
+        "Six-token set",
+        "No-PASS set",
+        "Not ruling now"
+      ],
+      "question_as_asked": "VOCABULARY (DESIGN-03, topic four, first of its two questions): Which outcome vocabulary may Phase 36 evaluators emit? Every approved-profile row has human_review_triggers []. Whether presence-only controls count is the next question, PRESENCE_ONLY, recorded separately. 34-REVIEW-PACKET.md \u00a7 VOCABULARY shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "fork_id": "PRESENCE_ONLY",
+      "fork_value": "PRESENCE_ONLY_COUNTED_AS_HUMAN_REVIEW",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "Count them",
+      "options_offered": [
+        "Count them",
+        "Do not count",
+        "Not ruling now"
+      ],
+      "question_as_asked": "PRESENCE_ONLY (DESIGN-03, topic four, second of its two questions): Do controls whose proposed criterion observes artifact or text presence only count as fixture-evaluable? The design record tags those rows PRESENCE_ONLY by rule (comparison kind ARTIFACT_PRESENT or TEXT_PATTERN_PRESENT). Presence is not treated as effectiveness under either option. 34-REVIEW-PACKET.md \u00a7 PRESENCE_ONLY lists the rows and shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "fork_id": "EMS_ACQUISITION",
+      "fork_value": "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "Supplied artifact",
+      "options_offered": [
+        "Supplied artifact",
+        "Service call",
+        "Not ruling now"
+      ],
+      "question_as_asked": "EMS_ACQUISITION (DESIGN-03): How is EMS-class evidence (EMS-CTRL-075) to be acquired in Phase 35? No fixture may carry a fabricated EMS-issued record (ACQ-04). This fork does not change either count in this phase; it determines the form of the Phase 35 EMS-class seam. 34-REVIEW-PACKET.md \u00a7 EMS_ACQUISITION shows the computed figures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "fork_id": "CTRL_033",
+      "fork_value": "CTRL_033_UNSUPPORTED_BY_DESIGN",
+      "free_text_notes_verbatim": "none",
+      "option_selected_verbatim": "By design",
+      "options_offered": [
+        "By design",
+        "Narrower claim",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CTRL_033 (DESIGN-03): Is EMS-CTRL-033 UNSUPPORTED by design in this milestone, or is it assessed on a narrower claim? Rebuild-and-compare is outside the read-only, fixture-only scope (REQUIREMENTS.md \u00a7 Future Requirements). 34-REVIEW-PACKET.md \u00a7 CTRL_033 shows the design record's row for EMS-CTRL-033 and the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled.",
+      "selection_kind": "OFFERED_OPTION"
+    }
+  ],
+  "open_forks": [],
+  "record_kind": "DEMO3_DESIGN_RULING_RECORD",
+  "review_packet": {
+    "commit": "6e7974d7f93c974bd10740fcc8a56af32984f4d6",
+    "path": ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/34-REVIEW-PACKET.md",
+    "sha256": "bde84c1d9a4d07da9f38937e4aae6c7de91fdfb3b0f154286bc7297664f5294a"
+  },
+  "ruled_forks": [
+    "SEAM",
+    "CRITERIA_SOURCE",
+    "NO_CRITERION_OUTCOME",
+    "VOCABULARY",
+    "PRESENCE_ONLY",
+    "EMS_ACQUISITION",
+    "CTRL_033"
+  ],
+  "ruling": {
+    "CRITERIA_SOURCE": "DEVELOPER_RULED_CRITERIA",
+    "CTRL_033": "CTRL_033_UNSUPPORTED_BY_DESIGN",
+    "EMS_ACQUISITION": "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+    "NO_CRITERION_OUTCOME": "EMIT_UNSUPPORTED_OUTCOME",
+    "PRESENCE_ONLY": "PRESENCE_ONLY_COUNTED_AS_HUMAN_REVIEW",
+    "SEAM": "ADMIT_TEST_ONLY_SEAM",
+    "VOCABULARY": "SIX_TOKEN_CONTROL_OUTCOMES"
+  },
+  "schema_version": "1",
+  "statement": "Built by code from the checkpoint record at its ruling commit. Every question, label and note is transcribed verbatim; nothing is inferred, and free text is never mapped onto an option."
+}

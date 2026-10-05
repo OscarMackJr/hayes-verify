@@ -1,0 +1,690 @@
+{
+  "$id": "https://hayes-verify.example/demo3/design_ruling.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "checkpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/34-CHECKPOINT-DESIGN-GATE.md",
+          "type": "string"
+        },
+        "ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "sha256_at_ruling_commit": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "ruling_commit",
+        "sha256_at_ruling_commit"
+      ],
+      "type": "object"
+    },
+    "design_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "items": {
+      "items": false,
+      "maxItems": 7,
+      "minItems": 7,
+      "prefixItems": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "SEAM",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "ADMIT_TEST_ONLY_SEAM",
+                "DO_NOT_ADMIT_SEAM",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit the seam",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit the seam",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "SEAM (DESIGN-03): May Phase 36 evaluators be exercised on fixtures with applicability supplied through a test-only seam (EVAL-03)? Under real EMS authority at pin 62a8955d all 21 controls refuse at applicability (W1-02). 34-REVIEW-PACKET.md \u00a7 SEAM shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "CRITERIA_SOURCE",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "DEVELOPER_RULED_CRITERIA",
+                "HAYES_PROPOSED_CRITERIA",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Developer-ruled",
+                "Hayes proposals",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Developer-ruled",
+                  "Hayes proposals",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERIA_SOURCE (DESIGN-03): Are per-control criteria to be developer-ruled, or are the criteria the design record proposes admitted as Hayes proposals? At pin 62a8955d the EMS catalog carries no description for any of the 21 controls. Thresholds the record lists as unruled stay unruled under either option. 34-REVIEW-PACKET.md \u00a7 CRITERIA_SOURCE shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "NO_CRITERION_OUTCOME",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "EMIT_UNSUPPORTED_OUTCOME",
+                "EMIT_AUTHORITY_GAP_OUTCOME",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Emit UNSUPPORTED",
+                "Emit AUTHORITY_GAP",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Emit UNSUPPORTED",
+                  "Emit AUTHORITY_GAP",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "NO_CRITERION_OUTCOME (DESIGN-03): What does a control with no admitted criterion emit? Every approved-profile row carries when_authority_absent UNSUPPORTED, and the existing demo1a evaluators fall back to UNSUPPORTED with EVALUATION_CRITERION_UNDECLARED. This fork does not change either count in this phase; it determines what Phase 36 emits for such a control. 34-REVIEW-PACKET.md \u00a7 NO_CRITERION_OUTCOME shows the computed figures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "VOCABULARY",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "SIX_TOKEN_CONTROL_OUTCOMES",
+                "NO_PASS_EVIDENCE_VOCABULARY",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Six-token set",
+                "No-PASS set",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Six-token set",
+                  "No-PASS set",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "VOCABULARY (DESIGN-03, topic four, first of its two questions): Which outcome vocabulary may Phase 36 evaluators emit? Every approved-profile row has human_review_triggers []. Whether presence-only controls count is the next question, PRESENCE_ONLY, recorded separately. 34-REVIEW-PACKET.md \u00a7 VOCABULARY shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "PRESENCE_ONLY",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "PRESENCE_ONLY_COUNTED_AS_HUMAN_REVIEW",
+                "PRESENCE_ONLY_NOT_COUNTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Count them",
+                "Do not count",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Count them",
+                  "Do not count",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "PRESENCE_ONLY (DESIGN-03, topic four, second of its two questions): Do controls whose proposed criterion observes artifact or text presence only count as fixture-evaluable? The design record tags those rows PRESENCE_ONLY by rule (comparison kind ARTIFACT_PRESENT or TEXT_PATTERN_PRESENT). Presence is not treated as effectiveness under either option. 34-REVIEW-PACKET.md \u00a7 PRESENCE_ONLY lists the rows and shows the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "EMS_ACQUISITION",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+                "EMS_SERVICE_CALL",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Supplied artifact",
+                "Service call",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Supplied artifact",
+                  "Service call",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "EMS_ACQUISITION (DESIGN-03): How is EMS-class evidence (EMS-CTRL-075) to be acquired in Phase 35? No fixture may carry a fabricated EMS-issued record (ACQ-04). This fork does not change either count in this phase; it determines the form of the Phase 35 EMS-class seam. 34-REVIEW-PACKET.md \u00a7 EMS_ACQUISITION shows the computed figures. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fork_id": {
+              "const": "CTRL_033",
+              "type": "string"
+            },
+            "fork_value": {
+              "enum": [
+                "CTRL_033_UNSUPPORTED_BY_DESIGN",
+                "CTRL_033_NARROWER_CLAIM",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "By design",
+                "Narrower claim",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "By design",
+                  "Narrower claim",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CTRL_033 (DESIGN-03): Is EMS-CTRL-033 UNSUPPORTED by design in this milestone, or is it assessed on a narrower claim? Rebuild-and-compare is outside the read-only, fixture-only scope (REQUIREMENTS.md \u00a7 Future Requirements). 34-REVIEW-PACKET.md \u00a7 CTRL_033 shows the design record's row for EMS-CTRL-033 and the counts the derivation computes for each option. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the fork stays not ruled."
+              ],
+              "type": "string"
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fork_id",
+            "fork_value",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "selection_kind"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "array"
+    },
+    "open_forks": {
+      "items": {
+        "enum": [
+          "SEAM",
+          "CRITERIA_SOURCE",
+          "NO_CRITERION_OUTCOME",
+          "VOCABULARY",
+          "PRESENCE_ONLY",
+          "EMS_ACQUISITION",
+          "CTRL_033"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "record_kind": {
+      "const": "DEMO3_DESIGN_RULING_RECORD",
+      "type": "string"
+    },
+    "review_packet": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "path": {
+          "const": ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/34-REVIEW-PACKET.md",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ruled_forks": {
+      "items": {
+        "enum": [
+          "SEAM",
+          "CRITERIA_SOURCE",
+          "NO_CRITERION_OUTCOME",
+          "VOCABULARY",
+          "PRESENCE_ONLY",
+          "EMS_ACQUISITION",
+          "CTRL_033"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "ruling": {
+      "additionalProperties": false,
+      "properties": {
+        "CRITERIA_SOURCE": {
+          "enum": [
+            "DEVELOPER_RULED_CRITERIA",
+            "HAYES_PROPOSED_CRITERIA",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        },
+        "CTRL_033": {
+          "enum": [
+            "CTRL_033_UNSUPPORTED_BY_DESIGN",
+            "CTRL_033_NARROWER_CLAIM",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        },
+        "EMS_ACQUISITION": {
+          "enum": [
+            "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+            "EMS_SERVICE_CALL",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        },
+        "NO_CRITERION_OUTCOME": {
+          "enum": [
+            "EMIT_UNSUPPORTED_OUTCOME",
+            "EMIT_AUTHORITY_GAP_OUTCOME",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        },
+        "PRESENCE_ONLY": {
+          "enum": [
+            "PRESENCE_ONLY_COUNTED_AS_HUMAN_REVIEW",
+            "PRESENCE_ONLY_NOT_COUNTED",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        },
+        "SEAM": {
+          "enum": [
+            "ADMIT_TEST_ONLY_SEAM",
+            "DO_NOT_ADMIT_SEAM",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        },
+        "VOCABULARY": {
+          "enum": [
+            "SIX_TOKEN_CONTROL_OUTCOMES",
+            "NO_PASS_EVIDENCE_VOCABULARY",
+            "NOT_RULED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "CRITERIA_SOURCE",
+        "CTRL_033",
+        "EMS_ACQUISITION",
+        "NO_CRITERION_OUTCOME",
+        "PRESENCE_ONLY",
+        "SEAM",
+        "VOCABULARY"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "statement": {
+      "const": "Built by code from the checkpoint record at its ruling commit. Every question, label and note is transcribed verbatim; nothing is inferred, and free text is never mapped onto an option.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "checkpoint",
+    "design_record",
+    "items",
+    "open_forks",
+    "record_kind",
+    "review_packet",
+    "ruled_forks",
+    "ruling",
+    "schema_version",
+    "statement"
+  ],
+  "type": "object"
+}

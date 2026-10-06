@@ -10,6 +10,7 @@ other five classes' statuses unchanged by the disarm (D35-09). Nothing here is a
 from __future__ import annotations
 
 import hashlib
+import inspect
 
 import pytest
 from test_demo2_evidence_acquisition import (
@@ -590,6 +591,26 @@ def _drive_class_agreement_that_contradicts_its_values() -> dict:
     return _in_service_with(disclosure)
 
 
+def _drive_class_unavailable_beside_a_shared_record_id() -> dict:
+    envelope = {"records": (_good(PLATFORM, 11),), "read_error": "READ_FAILED"}
+    return _in_class(PLATFORM, envelope)
+
+
+def _repository_unique_while_platform_is_unavailable(result: dict) -> None:
+    _class_status(PLATFORM, "SOURCE_UNAVAILABLE")(result)
+    assert result["classes"][REPOSITORY]["status"] == "ACQUIRED"
+
+
+def _repository_counts_the_unavailable_platform(result: dict) -> None:
+    statuses = _statuses(result)
+    assert statuses[REPOSITORY] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+    assert statuses[PLATFORM] == "SOURCE_UNAVAILABLE"
+    named = {REPOSITORY, PLATFORM}
+    assert {c: s for c, s in statuses.items() if c not in named} == dict.fromkeys(
+        [c for c in CLASSES if c not in named], "ACQUIRED"
+    )
+
+
 _MALFORMED = "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
 _EMS = "EMS_EMS_EVIDENCE"
 
@@ -624,6 +645,9 @@ CONDITION_LEGS = (
      _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
     ("class", "_agreement_matches_the_values", _drive_class_agreement_that_contradicts_its_values,
      _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_keeps_records_apart_from_uniqueness",
+     _drive_class_unavailable_beside_a_shared_record_id,
+     _repository_unique_while_platform_is_unavailable, _repository_counts_the_unavailable_platform),
 )
 
 
@@ -645,4 +669,37 @@ def test_each_condition_inside_a_position_is_load_bearing(
     monkeypatch.undo()
 
     before(driver())
+
+
+_CONDITION_HELPERS = {
+    ("seam", "_value_is_structural"): ("_provenance_is_complete",),
+    ("seam", "_slot_is_bound_to_the_class"): ("_record_fields_are_well_formed",),
+    ("class", "_value_is_structural"): (
+        "_provenance_is_sound",
+        "_declared_items_well_formed",
+        "_disclosure_values_are_in_contract",
+    ),
+    ("class", "_slot_is_the_design_slot"): ("_supplied_metadata_is_well_formed",),
+    ("class", "_envelope_is_the_supplied_form"): ("_supplied_metadata_is_well_formed",),
+    ("class", "_envelope_names_its_own_class"): ("_supplied_metadata_is_well_formed",),
+    ("class", "_disclosure_values_are_in_contract"): ("_disclosure_is_sound",),
+    ("class", "_premise_codes_are_codes"): ("_disclosure_is_sound",),
+    ("class", "_agreement_matches_the_values"): ("_disclosure_is_sound",),
+    ("class", "_provenance_is_absent_or_sound"): ("_supplied_metadata_is_well_formed",),
+    ("class", "_refusal_reasons_are_empty"): ("_class_seam_refused_nothing",),
+    ("class", "_keeps_records_apart_from_uniqueness"): ("_walk_classes",),
+}
+
+
+def test_every_condition_helper_is_legged_and_called_by_its_position() -> None:
+    assert len(CONDITION_LEGS) == 14
+    legged = {(leg[0], leg[1]) for leg in CONDITION_LEGS}
+    assert legged == set(_CONDITION_HELPERS)
+    assert len(legged) == 12
+    for (module_key, helper_name), callers in _CONDITION_HELPERS.items():
+        module = _MODULE_OF[module_key]
+        assert callable(getattr(module, helper_name)), helper_name
+        for caller in callers:
+            source = inspect.getsource(getattr(module, caller))
+            assert f"{helper_name}(" in source, (module_key, helper_name, caller)
 

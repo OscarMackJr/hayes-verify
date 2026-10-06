@@ -1064,3 +1064,90 @@ def test_the_restated_slot_and_form_bindings_equal_their_sources() -> None:
     assert set(acquisition.SUPPLIED_SLOT_ID_BY_CLASS) == set(
         acquisition.SUPPLIED_EVIDENCE_SOURCE_CLASSES
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-06 Task 3 (R35-G2): record-id uniqueness counts only record-keeping classes
+# ---------------------------------------------------------------------------------------------
+
+_PLATFORM = "EMS_PLATFORM_EVIDENCE"
+_REPOSITORY = "EMS_REPOSITORY_EVIDENCE"
+_SERVICE = "EMS_SERVICE_EVIDENCE"
+
+
+def _platform_with_the_repository_id(**fields) -> dict:
+    envelope = {"records": (_record(_PLATFORM, 11),), "read_error": None}
+    envelope.update(fields)
+    return envelope
+
+
+def _dropping_cases() -> list:
+    reason = "SUPPLIED_ARTIFACT_DIGEST_MISMATCH"
+    return [
+        pytest.param(
+            _PLATFORM,
+            _platform_with_the_repository_id(read_error="X"),
+            "SOURCE_UNAVAILABLE",
+            "ACQUIRED",
+            id="unavailable",
+        ),
+        pytest.param(
+            _PLATFORM,
+            {"records": (_record(_PLATFORM, 11, source="live:x"),), "read_error": None},
+            "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
+            "ACQUIRED",
+            id="not-fixture-marked",
+        ),
+        pytest.param(
+            _PLATFORM,
+            {"records": (_record(_PLATFORM, 11, content_sha256="XYZ"),), "read_error": None},
+            "EVIDENCE_RECORD_MALFORMED",
+            "ACQUIRED",
+            id="malformed",
+        ),
+        pytest.param(
+            _PLATFORM,
+            {"records": (_record(_SERVICE, 11),), "read_error": None},
+            "EVIDENCE_WRONG_CLASS",
+            "ACQUIRED",
+            id="wrong-class",
+        ),
+        pytest.param(
+            _SERVICE,
+            _supplied_envelope(_SERVICE, (_record(_SERVICE, 11),), refused=reason),
+            "EVIDENCE_ARTIFACT_REFUSED",
+            "ACQUIRED",
+            id="artifact-refused",
+        ),
+        pytest.param(
+            _PLATFORM,
+            _platform_with_the_repository_id(slot_id="S_X"),
+            "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+            "ACQUIRED",
+            id="metadata-malformed",
+        ),
+        pytest.param(
+            _PLATFORM,
+            _platform_with_the_repository_id(unreadable_items=("x",)),
+            "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+            "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+            id="incomplete-keeper",
+        ),
+    ]
+
+
+@pytest.mark.parametrize(("affected", "envelope", "status", "repository"), _dropping_cases())
+def test_a_class_that_drops_its_records_never_refuses_another_by_record_id(
+    affected: str, envelope: dict, status: str, repository: str
+) -> None:
+    result = acquisition.acquire_six_class_evidence(**_with_class_envelope(affected, envelope))
+    statuses = _statuses(result)
+    assert statuses[affected] == status
+    assert statuses[_REPOSITORY] == repository
+    named = {affected, _REPOSITORY}
+    assert {c: s for c, s in statuses.items() if c not in named} == dict.fromkeys(
+        [c for c in CLASSES if c not in named], "ACQUIRED"
+    )
+    # A class that dropped its records never leaks them into the output.
+    if status != "ACQUIRED":
+        assert result["classes"][affected]["records"] == ()

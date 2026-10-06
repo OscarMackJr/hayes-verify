@@ -38,6 +38,16 @@ the commit the target contract names.
 holding its record id, its `content_sha256` and the kind `OPAQUE_DIGEST_REFERENCE`. No fact is
 extracted from any artifact. `observation_binding_problems` checks the correspondence.
 
+**Record-id uniqueness counts only record-keeping classes (R35-G2, CR35-08).** The class chain is
+walked in two passes (`_walk_classes`): every predicate but uniqueness first, then uniqueness over
+the record ids of the other classes that keep their records (status `ACQUIRED` or
+`ACQUISITION_INCOMPLETE` once uniqueness is set aside). An unavailable, refused, unmarked,
+malformed or wrong-class class therefore never changes another class's status (D35-09, D35-11).
+A class that does not keep its records but whose own records collide with a keeper's can itself
+read `EVIDENCE_RECORD_ID_NOT_UNIQUE`, because position 6 precedes positions 7 and 8; the keeper is
+never changed. Each predicate is still called exactly once per class. The enforcing check is
+`test_a_class_that_drops_its_records_never_refuses_another_by_record_id`.
+
 **Structural values (R35-G1, CR35-02, CR35-05, CR35-06).** A provenance value or a declared item
 is structural when it is a non-empty string with no edge whitespace and no control character;
 `_value_is_structural` restates the seam's predicate. A class that is empty carries provenance
@@ -526,7 +536,8 @@ def _every_class_record_carries_this_class(state: dict) -> bool:
 
 
 def _every_class_record_id_is_unique(state: dict) -> bool:
-    """No record id repeats within the class or against any other class's seam's records."""
+    """No record id repeats within the class or against the record ids in `other_record_ids`,
+    which `_walk_classes` fills with the ids of the other classes that keep their records."""
     records = _records_of(state.get("envelope"))
     identifiers = [
         record.get("evidence_record_id") for record in records if isinstance(record, dict)
@@ -706,6 +717,60 @@ def _walk(
     return tuple(checks), primary, reasons
 
 
+def _keeps_records_apart_from_uniqueness(first_failing: str | None) -> bool:
+    """A class keeps its records when no check other than uniqueness failed, or the first one that
+    failed is a record-keeping status (R35-G2). Enforced by
+    `test_a_class_that_drops_its_records_never_refuses_another_by_record_id`."""
+    return first_failing is None or first_failing in _RECORD_KEEPING_STATUSES
+
+
+def _walk_classes(
+    states: dict[str, dict],
+) -> dict[str, tuple[tuple[dict, ...], str | None, tuple]]:
+    """Walk the class chain over every class in two passes, through `globals()` (R35-G2).
+
+    Pass A calls every predicate but uniqueness, once per class, in class order. A class keeps its
+    records when its first failing pass-A code is `None` or a record-keeping status. Pass B calls
+    the uniqueness predicate once per class over a state that names only the record ids of the
+    other classes that keep their records, so a class that dropped its records can never change
+    another class's status (D35-09, D35-11). The checks are assembled in chain order, so the
+    primary reason stays the first failing position of the chain. Returns, per class, the checks,
+    the first failing code and every failing code."""
+    namespace = globals()
+    answers: dict[str, dict[str, bool]] = {}
+    keeping: dict[str, bool] = {}
+    for name, state in states.items():
+        answers[name] = {}
+        first_failing: str | None = None
+        for code, predicate in _CLASS_CHECKS:
+            if code == EVIDENCE_RECORD_ID_NOT_UNIQUE:
+                continue
+            answers[name][code] = bool(namespace[predicate](state))
+            if not answers[name][code] and first_failing is None:
+                first_failing = code
+        keeping[name] = bool(_keeps_records_apart_from_uniqueness(first_failing))
+    walked: dict[str, tuple[tuple[dict, ...], str | None, tuple]] = {}
+    for name, state in states.items():
+        other_ids = tuple(
+            identifier
+            for other, other_state in states.items()
+            if other != name and keeping[other]
+            for identifier in _record_ids_of(other_state.get("envelope"))
+        )
+        for code, predicate in _CLASS_CHECKS:
+            if code == EVIDENCE_RECORD_ID_NOT_UNIQUE:
+                answers[name][code] = bool(
+                    namespace[predicate](dict(state, other_record_ids=other_ids))
+                )
+        checks = tuple(
+            {"code": code, "predicate": predicate, "answer": answers[name][code]}
+            for code, predicate in _CLASS_CHECKS
+        )
+        reasons = tuple(entry["code"] for entry in checks if not entry["answer"])
+        walked[name] = (checks, reasons[0] if reasons else None, reasons)
+    return walked
+
+
 def _seam_refusal_of(envelope: object) -> str | None:
     """The envelope's own `refused`, when it is a code; a marker for any other non-None value."""
     if not isinstance(envelope, dict):
@@ -749,8 +814,8 @@ def _not_walked(evidence_source_class: str) -> dict:
     }
 
 
-def _class_entry(state: dict) -> dict:
-    checks, primary, reasons = _walk(_CLASS_CHECKS, state)
+def _class_entry(state: dict, walked: tuple[tuple[dict, ...], str | None, tuple]) -> dict:
+    checks, primary, reasons = walked
     status = primary if primary is not None else ACQUIRED
     envelope = state["envelope"]
     answered = checks[0]["answer"]
@@ -841,27 +906,25 @@ def acquire_six_class_evidence(
     }
 
     classes: dict[str, dict] = {}
-    for evidence_source_class in SIX_EVIDENCE_SOURCE_CLASSES:
-        if run_primary is not None:
+    if run_primary is not None:
+        for evidence_source_class in SIX_EVIDENCE_SOURCE_CLASSES:
             classes[evidence_source_class] = _not_walked(evidence_source_class)
-            continue
-        envelope, failure = envelopes[evidence_source_class]
-        other_ids = tuple(
-            identifier
-            for other, (other_envelope, _failure) in envelopes.items()
-            if other != evidence_source_class
-            for identifier in _record_ids_of(other_envelope)
-        )
-        classes[evidence_source_class] = _class_entry(
-            {
+    else:
+        states: dict[str, dict] = {}
+        for evidence_source_class in SIX_EVIDENCE_SOURCE_CLASSES:
+            envelope, failure = envelopes[evidence_source_class]
+            states[evidence_source_class] = {
                 "evidence_source_class": evidence_source_class,
                 "envelope": envelope,
                 "failure": failure,
                 "contracted_commit": target.get("commit_sha") if isinstance(target, dict) else None,
-                "other_record_ids": other_ids,
                 "minimum_count": minimum_counts[evidence_source_class],
             }
-        )
+        walked = _walk_classes(states)
+        for evidence_source_class in SIX_EVIDENCE_SOURCE_CLASSES:
+            classes[evidence_source_class] = _class_entry(
+                states[evidence_source_class], walked[evidence_source_class]
+            )
 
     return {
         "module": MODULE_NAME,

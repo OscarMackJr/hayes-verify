@@ -442,3 +442,24 @@ original bytes in a `finally`; sha256 before = after for each):
 
 GREEN after every restore: the three files read `218 passed in 0.46s`; the nine
 `tests/test_demo2_*.py` files read `323 passed in 7.28s`.
+
+## 35-06 Task 3
+
+Gap closure (R35-G2): two-pass record-id uniqueness (CR35-08) and the condition-leg integrity test.
+`ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` before the runs. Before the new tests the
+three files still read `218 passed` with the restructured walk (the spy test and the two-keeper
+collision test unchanged).
+
+- R12 `_keeps_records_apart_from_uniqueness` -> `return True` (every class counted), node
+  `tests/test_demo2_evidence_acquisition.py::test_a_class_that_drops_its_records_never_refuses_another_by_record_id[unavailable]`
+  fails on its own assertion: `assert 'EVIDENCE_RECORD_ID_NOT_UNIQUE' == 'ACQUIRED'` (the repository
+  is refused by the unavailable platform's record id), `1 failed in 0.23s`. sha256 before = after =
+  `c44a9e7f35caf06141aab2e68f48d56f8d0f164575c1b759caf98efabcc601a7`. Same harness as Tasks 1-2.
+
+GREEN after the restore: `tests/test_demo2_chain_load_bearing.py` alone reads `39 passed in 0.24s`
+(its 24 pre-existing tests, including the spy test, unchanged); the three files read
+`227 passed in 0.47s`; the nine `tests/test_demo2_*.py` files read `332 passed in 8.64s`.
+
+Removed-line audit, `git diff fa57181963 HEAD --numstat` over the three test files (added, removed):
+`244 0` chain, `421 1` evidence (the one removed line is the authorised
+`"slot_id": "S_SYNTHETIC_SLOT",` default), `56 0` seam.

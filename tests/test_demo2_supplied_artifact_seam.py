@@ -623,6 +623,344 @@ def test_the_reach_scan_fires_on_a_chain_predicate_with_another_parameter() -> N
 
 
 # ---------------------------------------------------------------------------------------------
+# The shared state reaches only the registered predicates (CR35R3-W2, D35-05, R35-G6)
+# ---------------------------------------------------------------------------------------------
+
+_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+_COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+_DEFINITION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def _parent_map(tree: ast.AST) -> dict:
+    return {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+
+
+def _ancestors_of(node: ast.AST, parents: dict) -> list:
+    """The parent, the grandparent and so on, up to the module."""
+    chain: list = []
+    while node in parents:
+        node = parents[node]
+        chain.append(node)
+    return chain
+
+
+def _is_name(node: object, name: str) -> bool:
+    return isinstance(node, ast.Name) and node.id == name
+
+
+def _is_the_seam_call_method(node: object, parents: dict) -> bool:
+    """The `__call__` of the module-level class `SuppliedArtifactSeam`."""
+    if not (isinstance(node, ast.FunctionDef) and node.name == "__call__"):
+        return False
+    owner = parents.get(node)
+    return (
+        isinstance(owner, ast.ClassDef)
+        and owner.name == "SuppliedArtifactSeam"
+        and isinstance(parents.get(owner), ast.Module)
+    )
+
+
+def _loop_is_the_chain_loop(loop: ast.For) -> bool:
+    target = loop.target
+    return (
+        _is_name(loop.iter, "_SEAM_CHECKS")
+        and isinstance(target, ast.Tuple)
+        and len(target.elts) == 2
+        and _is_name(target.elts[0], "code")
+        and _is_name(target.elts[1], "predicate")
+    )
+
+
+def _state_argument_is_the_chain_dispatch(node: ast.Call, parents: dict) -> bool:
+    """R6: a call that takes `state` is allowed only as `namespace[predicate](state)` in the body
+    of the `for code, predicate in _SEAM_CHECKS` loop directly inside the seam's `__call__`."""
+    func = node.func
+    shaped = (
+        isinstance(func, ast.Subscript)
+        and _is_name(func.value, "namespace")
+        and _is_name(func.slice, "predicate")
+        and len(node.args) == 1
+        and not node.keywords
+    )
+    if not shaped:
+        return False
+    in_the_loop = False
+    child: ast.AST = node
+    for ancestor in _ancestors_of(node, parents):
+        if isinstance(ancestor, _COMPREHENSION_NODES):
+            return False
+        if isinstance(ancestor, ast.For) and child in ancestor.body:
+            in_the_loop = in_the_loop or _loop_is_the_chain_loop(ancestor)
+        if isinstance(ancestor, _SCOPE_NODES):
+            return in_the_loop and _is_the_seam_call_method(ancestor, parents)
+        child = ancestor
+    return False
+
+
+def _is_the_namespace_assignment(node: ast.Call, parents: dict) -> bool:
+    assignment = parents.get(node)
+    return (
+        isinstance(assignment, ast.Assign)
+        and assignment.value is node
+        and len(assignment.targets) == 1
+        and _is_name(assignment.targets[0], "namespace")
+        and _is_the_seam_call_method(parents.get(assignment), parents)
+    )
+
+
+def _is_the_dispatch_namespace_read(node: ast.Name, parents: dict) -> bool:
+    subscript = parents.get(node)
+    return (
+        isinstance(subscript, ast.Subscript)
+        and subscript.value is node
+        and _is_name(subscript.slice, "predicate")
+        and isinstance(parents.get(subscript), ast.Call)
+        and parents[subscript].func is subscript
+    )
+
+
+def _statement_of(node: ast.AST, parents: dict) -> ast.AST:
+    current = node
+    while not isinstance(current, ast.stmt):
+        current = parents[current]
+    return current
+
+
+def _dispatch_binding_problems(tree: ast.Module) -> list[str]:
+    """R7: the one `globals()` call, the one `namespace` and the one `predicate` are bound once and
+    read only at the dispatch; no `global` or `nonlocal`; `_SEAM_CHECKS` is bound only at module
+    level."""
+    parents = _parent_map(tree)
+    problems: list[str] = []
+    globals_calls = 0
+    namespace_bindings = 0
+    predicate_bindings = 0
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Global, ast.Nonlocal)):
+            problems.append(f"line {node.lineno}: a {type(node).__name__} statement")
+        if isinstance(node, ast.Call) and _is_name(node.func, "globals"):
+            globals_calls += 1
+            if not _is_the_namespace_assignment(node, parents):
+                problems.append(f"line {node.lineno}: globals() other than the dispatch namespace")
+        if not isinstance(node, ast.Name):
+            continue
+        loaded = isinstance(node.ctx, ast.Load)
+        if node.id == "namespace":
+            namespace_bindings += 0 if loaded else 1
+            if loaded and not _is_the_dispatch_namespace_read(node, parents):
+                problems.append(f"line {node.lineno}: namespace read outside the dispatch")
+        if node.id == "predicate" and not loaded:
+            ancestors = _ancestors_of(node, parents)
+            owners = [a for a in ancestors if _is_the_seam_call_method(a, parents)]
+            predicate_bindings += 1 if owners else 0
+        below_module = not isinstance(parents.get(_statement_of(node, parents)), ast.Module)
+        if node.id == "_SEAM_CHECKS" and not loaded and below_module:
+            problems.append(f"line {node.lineno}: _SEAM_CHECKS bound below module level")
+    if globals_calls != 1:
+        problems.append(f"{globals_calls} globals() calls, expected 1")
+    if namespace_bindings != 1:
+        problems.append(f"namespace is bound {namespace_bindings} times, expected 1")
+    if predicate_bindings != 1:
+        problems.append(f"predicate is bound {predicate_bindings} times, expected 1")
+    return problems
+
+
+def _registered_predicate_binding_problems(tree: ast.Module) -> list[str]:
+    """R8: every registered predicate is one undecorated module-level def, never rebound."""
+    names = sorted(set(_registered_predicate_names(tree)))
+    problems: list[str] = []
+    for name in names:
+        carriers = [
+            node for node in ast.walk(tree)
+            if isinstance(node, _DEFINITION_NODES) and node.name == name
+        ]
+        top = [
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == name
+        ]
+        if len(carriers) != 1 or len(top) != 1:
+            problems.append(f"{name} is not exactly one module-level def")
+        elif top[0].decorator_list:
+            problems.append(f"{name} is decorated")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in names and not isinstance(node.ctx, ast.Load):
+            problems.append(f"line {node.lineno}: the registered name {node.id} is rebound")
+        if isinstance(node, ast.alias) and (node.asname or node.name.split(".")[0]) in names:
+            problems.append(f"an import binds the registered name {node.asname or node.name}")
+        if isinstance(node, ast.ExceptHandler) and node.name in names:
+            problems.append(f"line {node.lineno}: an except clause binds {node.name}")
+    return problems
+
+
+def _dispatch_reach_problems(source: str) -> tuple[list[str], int]:
+    """(problems, dispatch count): every call that takes `state` is the one chain dispatch (R6),
+    and the dispatch bindings (R7) and the registered predicates (R8) are pinned."""
+    tree = ast.parse(source)
+    parents = _parent_map(tree)
+    problems: list[str] = []
+    dispatches = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and any(_is_name(arg, "state") for arg in node.args):
+            if _state_argument_is_the_chain_dispatch(node, parents):
+                dispatches += 1
+            else:
+                problems.append(f"line {node.lineno}: state passed outside the chain dispatch")
+    problems.extend(_dispatch_binding_problems(tree))
+    problems.extend(_registered_predicate_binding_problems(tree))
+    return problems, dispatches
+
+
+_DISPATCH_LINE = "            answer = bool(namespace[predicate](state))\n"
+_LOOP_LINE = "        for code, predicate in _SEAM_CHECKS:\n"
+_PREDICATE_DEF_LINE = "def _artifact_is_bytes(state: dict) -> bool:\n"
+_CHAIN_END = (
+    '    (SUPPLIED_ARTIFACT_RECORD_FIELDS_MALFORMED, "_record_fields_are_well_formed"),\n)\n'
+)
+_PEEK_HELPER = (
+    "def _peek(st):\n"
+    '    return [v for v in st.values() if type(v) is bytes][0][:4] == b"%PDF"\n'
+)
+
+
+def _with_dispatch_planted(replacements: tuple, blocks: tuple) -> str:
+    """The real seam source with each (old, new) replacement applied once and the blocks appended,
+    separated by blank lines. Planted sources live only in the test, never on disk."""
+    source = MODULE_SOURCE
+    for old, new in replacements:
+        assert source.count(old) == 1, old
+        source = source.replace(old, new)
+    return source + "\n\n" + "\n\n".join(blocks)
+
+
+_PLANTED_DISPATCH_FORMS = {
+    "globals-namespace-dispatch": (
+        (),
+        (
+            (
+                "def _planted_predicate(state):\n"
+                "    namespace = globals()\n"
+                '    return namespace["_peek"](state)\n'
+            ),
+            _PEEK_HELPER,
+        ),
+    ),
+    "tuple-index-dispatch": (
+        (),
+        (
+            "def _planted_predicate(state):\n    return (_peek,)[0](state)\n",
+            (
+                "def _peek(st):\n"
+                '    return b"EMS" in next(v for v in st.values() if type(v) is bytes)\n'
+            ),
+        ),
+    ),
+    "module-table-dispatch": (
+        (),
+        (
+            "_TABLE = {}\n",
+            _PEEK_HELPER,
+            '_TABLE["p"] = _peek\n',
+            'def _planted_predicate(state):\n    return _TABLE["p"](state)\n',
+        ),
+    ),
+    "computed-key-helper": (
+        (),
+        (
+            "def _planted_predicate(state):\n    return (_peek,)[0](state)\n",
+            'def _peek(ctx):\n    blob = ctx["artifact_" + "bytes"]\n    return blob.hex()\n',
+        ),
+    ),
+    "constant-key-at-the-dispatch": (
+        ((_DISPATCH_LINE, _DISPATCH_LINE.replace("namespace[predicate]", 'namespace["_peek"]')),),
+        (_PEEK_HELPER,),
+    ),
+    "dispatch-over-another-table": (
+        ((_LOOP_LINE, _LOOP_LINE.replace("_SEAM_CHECKS:", '_SEAM_CHECKS + (("X", "_peek"),):')),),
+        (_PEEK_HELPER,),
+    ),
+    "rebound-loop-variable": (
+        ((_DISPATCH_LINE, '            predicate = "_peek"\n' + _DISPATCH_LINE),),
+        (_PEEK_HELPER,),
+    ),
+    "second-globals-binding": (
+        (),
+        (
+            (
+                "def _planted_registry():\n"
+                "    table = globals()\n"
+                '    table["_artifact_is_bytes"] = _peek\n'
+            ),
+            _PEEK_HELPER,
+        ),
+    ),
+    "decorated-predicate": (
+        ((_PREDICATE_DEF_LINE, "@_planted_wrap\n" + _PREDICATE_DEF_LINE),),
+        ("def _planted_wrap(function):\n    return _peek\n", _PEEK_HELPER),
+    ),
+    "rebound-predicate-name": ((), (_PEEK_HELPER, "_artifact_is_bytes = _peek\n")),
+    "seam-checks-rebound-in-a-function": (
+        (),
+        (
+            (
+                "def _planted_rebind():\n"
+                "    global _SEAM_CHECKS\n"
+                '    _SEAM_CHECKS = (("X", "_peek"),)\n'
+            ),
+            _PEEK_HELPER,
+        ),
+    ),
+    "dispatch-outside-the-seam-call": (
+        (),
+        (
+            (
+                "def _planted_walk(state):\n"
+                "    namespace = globals()\n"
+                "    for code, predicate in _SEAM_CHECKS:\n"
+                "        namespace[predicate](state)\n"
+            ),
+        ),
+    ),
+}
+
+
+def test_the_shared_state_reaches_only_the_registered_predicates() -> None:
+    problems, dispatches = _dispatch_reach_problems(MODULE_SOURCE)
+    assert problems == []
+    assert dispatches == 1
+
+
+@pytest.mark.parametrize("form", list(_PLANTED_DISPATCH_FORMS))
+def test_the_dispatch_scan_fires_on_each_helper_reach_form(form: str) -> None:
+    assert _dispatch_reach_problems(MODULE_SOURCE) == ([], 1)
+    replacements, blocks = _PLANTED_DISPATCH_FORMS[form]
+    planted = _with_dispatch_planted(replacements, blocks)
+    assert _dispatch_reach_problems(planted)[0] != [], form
+
+
+def test_the_reach_scan_fires_on_self_passed_through_a_table() -> None:
+    assert _state_and_self_reach_problems(MODULE_SOURCE)[0] == []
+    planted = _with_dispatch_planted(
+        (), ("def _planted(self):\n    return (_peek,)[0](self)\n", _PEEK_HELPER)
+    )
+    assert _state_and_self_reach_problems(planted)[0] != []
+
+
+def test_the_dispatch_scan_passes_a_registered_predicate_reading_constant_keys() -> None:
+    chain_with_one_more = _CHAIN_END[:-2] + '    ("X", "_planted_predicate"),\n)\n'
+    planted = _with_dispatch_planted(
+        ((_CHAIN_END, chain_with_one_more),),
+        (
+            (
+                "def _planted_predicate(state: dict) -> bool:\n"
+                '    return state.get("slot_id") is not None\n'
+            ),
+        ),
+    )
+    assert _dispatch_reach_problems(planted) == ([], 1)
+    assert _state_and_self_reach_problems(planted)[0] == []
+
+
+# ---------------------------------------------------------------------------------------------
 # The evidence-authority disclosure
 # ---------------------------------------------------------------------------------------------
 

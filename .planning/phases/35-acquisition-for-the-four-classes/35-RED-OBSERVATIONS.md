@@ -919,3 +919,58 @@ as registered. The test file was restored to its B10 sha256
 Corrected registration, developer ruling R35-G7 (`35-GAP-RULINGS.md`):
 - The `[tuple-index-dispatch]` test-first RED uses a `([], 1)` stub and fails on `!= []`.
 - The count-node RED uses a `([], 0)` stub and fails on `0 == 1`.
+
+## 35-10 Task 2
+
+CR35R3-W2 (D35-05, R35-G6, R35-G7). Resumed after R35-G7; N0 = 265. Seam file alone before the edit:
+`120 passed`. The draft helpers and rules R6-R8 were written first; only `_dispatch_reach_problems`
+was a stub, per R35-G7's two stubs.
+
+Test-first REDs (each a stub in the test file, never an ImportError):
+
+- Stub `([], 1)`:
+  `tests/test_demo2_supplied_artifact_seam.py::test_the_dispatch_scan_fires_on_each_helper_reach_form[tuple-index-dispatch]`:
+  `E  AssertionError: tuple-index-dispatch`, `E  assert [] != []`, `1 failed`.
+- Stub `([], 0)`:
+  `...::test_the_shared_state_reaches_only_the_registered_predicates`:
+  `>  assert dispatches == 1`, `E  assert 0 == 1`, `1 failed`.
+
+Then the real body of `_dispatch_reach_problems`. GREEN:
+
+- seam file alone: `135 passed in 1.05s`.
+- nine files: `490 passed in 14.67s`.
+
+Observation (`$SP/w2_observation.py`, the review's four forms; planted sources only in memory):
+
+- `globals-namespace-dispatch`, `tuple-index-dispatch`, `module-table-dispatch`,
+  `computed-key-helper`: `_artifact_byte_use_problems` `[]`, `_state_and_self_reach_problems(...)[0]`
+  `[]`, the `test_the_seam_never_parses_artifact_content` attribute intersection `set()`, and
+  `_dispatch_reach_problems(...)[0]` non-empty for all four. CR35R3-W2 reproduced and closed.
+- Rule matrix measured in scratch before the resume (equal to the planner's): R6 alone on
+  `tuple-index-dispatch`, `module-table-dispatch`, `computed-key-helper`,
+  `dispatch-over-another-table`; R6 and R7 on `globals-namespace-dispatch`,
+  `constant-key-at-the-dispatch`, `dispatch-outside-the-seam-call`; R7 alone on
+  `rebound-loop-variable`, `second-globals-binding`, `seam-checks-rebound-in-a-function`; R8 alone on
+  `decorated-predicate`, `rebound-predicate-name`. The real source reads `([], 1)`.
+
+File disarms (test file backed up to `$SP`, distinct mtime, hand-restored with Edit; sha256 after each
+restore equal to the post-GREEN
+`fe8e1d2f541d2f4a7e983d0aa05ef8b9d994ffe40725d13d80f828b83abf9416`). During each, the node
+`...::test_the_shared_state_reaches_only_the_registered_predicates` passed (`1 passed`).
+
+- R10-W2a (`_state_argument_is_the_chain_dispatch` returns `True`):
+  `...[tuple-index-dispatch]`: `E  AssertionError: tuple-index-dispatch`, `E  assert [] != []`.
+- R10-W2b (`_dispatch_binding_problems` returns `[]`): `...[rebound-loop-variable]`:
+  `E  AssertionError: rebound-loop-variable`, `E  assert [] != []`.
+- R10-W2c (`_registered_predicate_binding_problems` returns `[]`): `...[decorated-predicate]`:
+  `E  AssertionError: decorated-predicate`, `E  assert [] != []`.
+
+## 35-10 — T-35-104 citation correction
+
+35-09 T-35-104 (JSON-shaped or YAML block-form EMS issuer outside a `.json` file) cited disarm R-W4a.
+R-W4a fails no T-35-104 node: the `[uppercase-json-suffix]` issuer case passes under it through the
+text-path issuer rule (R35-G5; CR35R3-I4). T-35-104's enforcing checks are
+`tests/test_demo2_fixture_sweep.py::test_the_fixture_sweep_fires_on_a_json_shaped_issuer_outside_a_json_file`
+(6 cases) with disarm R-W4b. R-W4a stays cited under T-35-103 only, where
+`...::test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file[uppercase-json-suffix]`
+kills it. The issuer case itself is unchanged (CR35R3-I4 is recorded debt under R35-G6).

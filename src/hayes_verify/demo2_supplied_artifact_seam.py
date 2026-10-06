@@ -17,9 +17,11 @@ a later phase, and a seam that interpreted bytes would invent a shape no real ex
 artifacts supports. `test_the_seam_never_parses_artifact_content`,
 `test_artifact_bytes_reach_only_the_digest_and_the_type_check` and
 `test_the_artifact_bytes_are_unreachable_through_state_or_self` are the enforcing checks, and
-non-UTF-8 bytes are ingested cleanly as the proof that nothing decodes them. Predicates receive
-the shared state only through constant keys, so no predicate can reach the bytes except by naming
-them.
+non-UTF-8 bytes are ingested cleanly as the proof that nothing decodes them. The shared state is
+passed to a predicate only at the one `_SEAM_CHECKS` dispatch in `SuppliedArtifactSeam.__call__`,
+and every registered predicate reads it only through constant keys, so no predicate can reach the
+bytes except by naming them; `test_the_shared_state_reaches_only_the_registered_predicates`
+enforces this sentence.
 
 **The EMS class takes this form and no other.** DESIGN-03 ruled the acquisition form of the EMS
 class as the digest-bound supplied artifact, recorded as `SUPPLIED_ARTIFACT_FORM`.

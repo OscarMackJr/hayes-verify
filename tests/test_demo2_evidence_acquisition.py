@@ -1133,6 +1133,16 @@ def _dropping_cases() -> list:
             "EVIDENCE_RECORD_ID_NOT_UNIQUE",
             id="incomplete-keeper",
         ),
+        pytest.param(
+            _PLATFORM,
+            {
+                "records": (_record(_PLATFORM, 21), _record(_PLATFORM, 21), _record(_PLATFORM, 11)),
+                "read_error": None,
+            },
+            "EVIDENCE_RECORD_ID_NOT_UNIQUE",
+            "ACQUIRED",
+            id="internal-duplicate",
+        ),
     ]
 
 
@@ -1151,3 +1161,34 @@ def test_a_class_that_drops_its_records_never_refuses_another_by_record_id(
     # A class that dropped its records never leaks them into the output.
     if status != "ACQUIRED":
         assert result["classes"][affected]["records"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-08 Task 1 (R35-G4, CR35R2-W1): a class whose only defect is an internal duplicate id
+# ---------------------------------------------------------------------------------------------
+
+
+def _internal_duplicate_envelope(cls: str) -> dict:
+    """`cls` answers its own default record twice and a record carrying another class's default
+    id (11, or 21 when `cls` is the repository)."""
+    index = CLASSES.index(cls) + 1
+    own = index * 10 + 1
+    colliding = 21 if cls == _REPOSITORY else 11
+    held = (_record(cls, own), _record(cls, own), _record(cls, colliding))
+    if cls in SUPPLIED:
+        return _supplied_envelope(cls, held)
+    if cls == _REPOSITORY:
+        return _plain_envelope(held)
+    return {"records": held, "read_error": None}
+
+
+@pytest.mark.parametrize("cls", CLASSES)
+def test_an_internal_duplicate_never_refuses_another_class(cls: str) -> None:
+    result = acquisition.acquire_six_class_evidence(
+        **_with_class_envelope(cls, _internal_duplicate_envelope(cls))
+    )
+    statuses = _statuses(result)
+    assert statuses[cls] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+    assert result["classes"][cls]["records"] == ()
+    others = {c: s for c, s in statuses.items() if c != cls}
+    assert others == dict.fromkeys(others, "ACQUIRED")

@@ -604,3 +604,46 @@ evidence, 15 output, 6 sweep helper lines) and the builder's 30 are the multi-li
 when wrapped in `_guarded(` (the builder is a Phase 35 file, not in the test-only audit's list of
 zero-removal files; `schema_guard_diff.py` proved the output differs from the base by only the 40
 guards).
+
+## 35-08 Task 1
+
+Intra-class uniqueness decided in pass A (R35-G4, CR35R2-W1, R35-G2). N0 = 265 at HEAD
+`c245ad58c3`. Interpreter check printed this repository's `src/hayes_verify/__init__.py`. Starting
+sha256 of the orchestrator `c44a9e7f35caf06141aab2e68f48d56f8d0f164575c1b759caf98efabcc601a7`;
+schema `fbd90ebeee8136c457bd3c3ee6a9dc47d2ac60a0037af530a347301a5714babc` (untouched). Pre-run
+collection of the three files read `240 passed` as registered.
+
+Test-first RED (committed module is the defect), run with `-B`, two node ids:
+
+- `tests/test_demo2_evidence_acquisition.py::test_a_class_that_drops_its_records_never_refuses_another_by_record_id[internal-duplicate]`
+  failed on `assert statuses[_REPOSITORY] == repository`:
+  `AssertionError: assert 'EVIDENCE_RECORD_ID_NOT_UNIQUE' == 'ACQUIRED'`.
+- `tests/test_demo2_evidence_acquisition.py::test_an_internal_duplicate_never_refuses_another_class[EMS_PLATFORM_EVIDENCE]`
+  failed on `assert others == dict.fromkeys(others, "ACQUIRED")`: differing item
+  `{'EMS_REPOSITORY_EVIDENCE': 'EVIDENCE_RECORD_ID_NOT_UNIQUE'} != {'EMS_REPOSITORY_EVIDENCE': 'ACQUIRED'}`.
+  Final line `2 failed in 0.67s`.
+
+GREEN: three files `250 passed in 0.70s`; nine `tests/test_demo2_*.py` files `395 passed in 20.03s`.
+Post-GREEN sha256 of the orchestrator
+`95e1ee2a43ffd238ce2a1aac3d4935ec9e26edc9d5beb76954b524126d41dc2b`.
+
+File disarms (each run with `-B`, a distinct mtime, restored by hand and sha256 re-measured equal to
+the post-GREEN backup `95e1ee2a...dc2b` before the next):
+
+- R-W1a, `_record_ids_are_unique_within` returns `True`: the `[internal-duplicate]` node failed with
+  `assert 'EVIDENCE_RECORD_ID_NOT_UNIQUE' == 'ACQUIRED'` (`1 failed`), and the
+  `test_an_internal_duplicate_never_refuses_another_class[EMS_PLATFORM_EVIDENCE]` node failed
+  (`1 failed`). sha256 after restore equal.
+- R-W1b, pass A only: `_record_ids_are_unique_within(state)` replaced with `True`: the same
+  `[internal-duplicate]` node failed (`assert 'EVIDENCE_RECORD_ID_NOT_UNIQUE' == 'ACQUIRED'`), and
+  `test_a_cross_class_record_id_collision_refuses_both_classes` passed (`1 passed`) on the same
+  disarm: the pass-A clause is what closes W1; the predicate alone still refuses the twin. sha256
+  after restore equal.
+- R-K1 (kill-regression check of 35-06 R12), `_keeps_records_apart_from_uniqueness` returns `True`:
+  `...[unavailable]` still failed (`assert 'EVIDENCE_RECORD_ID_NOT_UNIQUE' == 'ACQUIRED'`,
+  `1 failed`). sha256 after restore equal.
+
+After the series `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=1` (the GREEN edit is
+uncommitted) and the module sha256 equalled the post-GREEN backup. The chain-file legs
+`test_each_35_08_condition_is_load_bearing` (2) and the AST-based
+`test_every_35_08_condition_helper_is_legged_and_called_by_its_position` are inside the 250.

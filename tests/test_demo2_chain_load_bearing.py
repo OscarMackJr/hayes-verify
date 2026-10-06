@@ -9,8 +9,10 @@ other five classes' statuses unchanged by the disarm (D35-09). Nothing here is a
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import inspect
+import textwrap
 
 import pytest
 from test_demo2_evidence_acquisition import (
@@ -702,4 +704,89 @@ def test_every_condition_helper_is_legged_and_called_by_its_position() -> None:
         for caller in callers:
             source = inspect.getsource(getattr(module, caller))
             assert f"{helper_name}(" in source, (module_key, helper_name, caller)
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-08 Task 1 (R35-G4, CR35R2-W1): intra-class uniqueness is decided in pass A. The helper has
+# its own tuple because CONDITION_LEGS and _CONDITION_HELPERS are pinned by existing assertions.
+# ---------------------------------------------------------------------------------------------
+
+
+def _drive_class_internal_duplicate_sharing_the_repository_id() -> dict:
+    held = (_good(PLATFORM, 21), _good(PLATFORM, 21), _good(PLATFORM, 11))
+    return _in_class(PLATFORM, {"records": held, "read_error": None})
+
+
+def _repository_kept_while_platform_repeats_an_id(result: dict) -> None:
+    statuses = _statuses(result)
+    assert statuses[PLATFORM] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+    assert statuses[REPOSITORY] == "ACQUIRED"
+    named = {REPOSITORY, PLATFORM}
+    assert {c: s for c, s in statuses.items() if c not in named} == dict.fromkeys(
+        [c for c in CLASSES if c not in named], "ACQUIRED"
+    )
+
+
+def _repository_counts_the_repeating_platform(result: dict) -> None:
+    statuses = _statuses(result)
+    assert statuses[REPOSITORY] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+    assert statuses[PLATFORM] == "EVIDENCE_RECORD_ID_NOT_UNIQUE"
+    named = {REPOSITORY, PLATFORM}
+    assert {c: s for c, s in statuses.items() if c not in named} == dict.fromkeys(
+        [c for c in CLASSES if c not in named], "ACQUIRED"
+    )
+
+
+CONDITION_LEGS_35_08 = (
+    ("class", "_record_ids_are_unique_within",
+     _drive_class_internal_duplicate_sharing_the_repository_id,
+     _repository_kept_while_platform_repeats_an_id,
+     _repository_counts_the_repeating_platform),
+    ("class", "_record_ids_are_unique_within", _drive_evidence_record_id_not_unique,
+     _class_status(PLATFORM, "EVIDENCE_RECORD_ID_NOT_UNIQUE"),
+     _class_status(PLATFORM, "ACQUIRED")),
+)
+
+
+@pytest.mark.parametrize(
+    ("module_key", "helper_name", "driver", "before", "after"),
+    CONDITION_LEGS_35_08,
+    ids=[f"{leg[0]}-{leg[1]}-{n}" for n, leg in enumerate(CONDITION_LEGS_35_08)],
+)
+def test_each_35_08_condition_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, module_key: str, helper_name: str, driver, before, after
+) -> None:
+    module = _MODULE_OF[module_key]
+    assert callable(getattr(module, helper_name)), helper_name
+
+    before(driver())
+
+    monkeypatch.setattr(module, helper_name, _always_true)
+    after(driver())
+    monkeypatch.undo()
+
+    before(driver())
+
+
+def _source_calls_by_name(source: str, name: str) -> bool:
+    """`source` holds a real call to the bare name `name`; a docstring mention does not count."""
+    return any(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
+        for node in ast.walk(ast.parse(textwrap.dedent(source)))
+    )
+
+
+def test_every_35_08_condition_helper_is_legged_and_called_by_its_position() -> None:
+    helper = "_record_ids_are_unique_within"
+    assert len(CONDITION_LEGS_35_08) == 2
+    legged = {(leg[0], leg[1]) for leg in CONDITION_LEGS_35_08}
+    assert legged == {("class", helper)}
+    assert legged.isdisjoint(set(_CONDITION_HELPERS))
+    docstring_only = 'def f():\n    """_record_ids_are_unique_within(state)"""\n'
+    real_call = "def f(state):\n    return _record_ids_are_unique_within(state)\n"
+    assert not _source_calls_by_name(docstring_only, helper)
+    assert _source_calls_by_name(real_call, helper)
+    for caller in ("_walk_classes", "_every_class_record_id_is_unique"):
+        source = inspect.getsource(getattr(acquisition, caller))
+        assert _source_calls_by_name(source, helper), caller
 

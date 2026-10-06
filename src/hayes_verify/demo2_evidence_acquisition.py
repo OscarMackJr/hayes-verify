@@ -45,8 +45,13 @@ the record ids of the other classes that keep their records (status `ACQUIRED` o
 malformed or wrong-class class therefore never changes another class's status (D35-09, D35-11).
 A class that does not keep its records but whose own records collide with a keeper's can itself
 read `EVIDENCE_RECORD_ID_NOT_UNIQUE`, because position 6 precedes positions 7 and 8; the keeper is
-never changed. Each predicate is still called exactly once per class. The enforcing check is
-`test_a_class_that_drops_its_records_never_refuses_another_by_record_id`.
+never changed. Each predicate is still called exactly once per class. Intra-class repeats are
+judged in pass A (R35-G4, CR35R2-W1), so a class whose own records repeat an id is not a keeper
+and its ids never reach another class; keepers that share an id both read
+`EVIDENCE_RECORD_ID_NOT_UNIQUE`. The enforcing checks are
+`test_a_class_that_drops_its_records_never_refuses_another_by_record_id`,
+`test_an_internal_duplicate_never_refuses_another_class` and
+`test_each_35_08_condition_is_load_bearing`.
 
 **Structural values (R35-G1, CR35-02, CR35-05, CR35-06).** A provenance value or a declared item
 is structural when it is a non-empty string with no edge whitespace and no control character;
@@ -538,6 +543,18 @@ def _every_class_record_carries_this_class(state: dict) -> bool:
 def _every_class_record_id_is_unique(state: dict) -> bool:
     """No record id repeats within the class or against the record ids in `other_record_ids`,
     which `_walk_classes` fills with the ids of the other classes that keep their records."""
+    if not _record_ids_are_unique_within(state):
+        return False
+    identifiers = _record_ids_of(state.get("envelope"))
+    return not (set(identifiers) & set(state.get("other_record_ids", ())))
+
+
+def _record_ids_are_unique_within(state: dict) -> bool:
+    """Every record is a dict, every record id a string, and no id repeats inside this class. This
+    is the intra-class half of uniqueness; `_walk_classes` calls it in pass A so that a class whose
+    own records repeat an id is not a keeper and its ids never reach another class (CR35R2-W1).
+    Enforced by `test_an_internal_duplicate_never_refuses_another_class` and
+    `test_each_35_08_condition_is_load_bearing`."""
     records = _records_of(state.get("envelope"))
     identifiers = [
         record.get("evidence_record_id") for record in records if isinstance(record, dict)
@@ -546,9 +563,7 @@ def _every_class_record_id_is_unique(state: dict) -> bool:
         return False
     if not all(isinstance(identifier, str) for identifier in identifiers):
         return False
-    if len(identifiers) != len(set(identifiers)):
-        return False
-    return not (set(identifiers) & set(state.get("other_record_ids", ())))
+    return len(identifiers) == len(set(identifiers))
 
 
 def _provenance_is_sound(provenance: object) -> bool:
@@ -718,8 +733,9 @@ def _walk(
 
 
 def _keeps_records_apart_from_uniqueness(first_failing: str | None) -> bool:
-    """A class keeps its records when no check other than uniqueness failed, or the first one that
-    failed is a record-keeping status (R35-G2). Enforced by
+    """A class keeps its records when no check other than cross-class uniqueness failed (an
+    intra-class repeat is judged in pass A), or the first one that failed is a record-keeping
+    status (R35-G2). Enforced by
     `test_a_class_that_drops_its_records_never_refuses_another_by_record_id`."""
     return first_failing is None or first_failing in _RECORD_KEEPING_STATUSES
 
@@ -729,8 +745,11 @@ def _walk_classes(
 ) -> dict[str, tuple[tuple[dict, ...], str | None, tuple]]:
     """Walk the class chain over every class in two passes, through `globals()` (R35-G2).
 
-    Pass A calls every predicate but uniqueness, once per class, in class order. A class keeps its
-    records when its first failing pass-A code is `None` or a record-keeping status. Pass B calls
+    Pass A calls every predicate but uniqueness, once per class, in class order, and judges
+    intra-class uniqueness through `_record_ids_are_unique_within` (CR35R2-W1): a repeat inside
+    one class sets that class's first failing code to the uniqueness code, so it is not a keeper.
+    A class keeps its records when its first failing pass-A code is `None` or a record-keeping
+    status. Pass B calls
     the uniqueness predicate once per class over a state that names only the record ids of the
     other classes that keep their records, so a class that dropped its records can never change
     another class's status (D35-09, D35-11). The checks are assembled in chain order, so the
@@ -744,6 +763,8 @@ def _walk_classes(
         first_failing: str | None = None
         for code, predicate in _CLASS_CHECKS:
             if code == EVIDENCE_RECORD_ID_NOT_UNIQUE:
+                if not _record_ids_are_unique_within(state) and first_failing is None:
+                    first_failing = code
                 continue
             answers[name][code] = bool(namespace[predicate](state))
             if not answers[name][code] and first_failing is None:

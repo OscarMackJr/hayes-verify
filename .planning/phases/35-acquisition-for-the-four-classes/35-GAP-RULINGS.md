@@ -124,3 +124,24 @@ fails on its own `!= []` assertion, and a `([], 0)` stub for the count node, whi
 R35-G7 in the rulings and the ledger, then resume Task 2."
 
 Developer selection, verbatim: **"Two stubs (Recommended)"**
+
+## R35-G8 — round-4 review (`35-REVIEW-R4.md`, CR35R4-*)
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion, after the round-4
+review found 0 Critical, 2 Warning and 4 Info. In the question's summary, the Warnings were:
+- CR35R4-W1: the 35-10 `_plain` memo is keyed by id only, so verdicts depend on dict key order
+  (fails closed; fix by keying on `(id, depth)`).
+- CR35R4-W2: the byte scan allows an `{"artifact_bytes": ...}` dict literal anywhere, which
+  falsifies the D35-05 "hashed and nothing else" mitigation claim.
+
+Option text as offered: "One small gap plan (35-12): (id, depth) memo key with the key-order cases
+as tests; restrict the artifact_bytes dict literal to the single `state = {...}` in __call__, with
+the review's two bypasses planted. Then a narrow verification of just those two fixes (not a full
+round-5 review), the shards and goal verification. Info I1-I4 recorded as debt."
+
+Developer selection, verbatim: **"Close W1+W2, targeted re-check (Recommended)"**
+
+Scope boundary: CR35R4-W1 and W2 only. CR35R4-I1 through I4 are recorded debt. Any change to an
+existing assertion is a new developer stop, as is any file outside the two demo2 modules and the
+Phase 35 test files. After 35-12, a narrow verification of the two fixes replaces a full round-5
+review.

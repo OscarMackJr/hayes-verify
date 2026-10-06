@@ -85,3 +85,24 @@ issuer [uppercase-json-suffix] case is redundant, not a gap. Record the ruling (
 corrected kill node in the ledger; the round-3 review also assesses it."
 
 Developer selection, verbatim: **"Record and continue (Recommended)"**
+
+## R35-G6 — round-3 review (`35-REVIEW-R3.md`, CR35R3-*)
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion, after the round-3
+review found 0 Critical, 3 Warning and 5 Info. In the question's summary, the Warnings were:
+- CR35R3-W1: a 35-08 regression. `_plain` has a depth limit but no work limit, so shared
+  references blow up as 2^n, and a hang or a MemoryError escapes the never-raise contract.
+- CR35R3-W2: the reach scan lets `state` into a table-dispatched helper, so the seam docstring's
+  claim is unenforced.
+- CR35R3-W3: a list-valued EMS issuer or class declaration slips past the fixture sweep.
+
+Option text as offered: "One more gap plan (35-10): memoise/budget `_plain` and wrap it (with a
+shared-DAG hostile case); close W2 by checking dispatched helpers or by narrowing the docstring
+to what is enforced; catch list-valued declarations; fix the T-35-104 citation. Then a round-4
+review, the shards and verification. I1-I5 recorded as debt."
+
+Developer selection, verbatim: **"Gap-close W1-W3 (Recommended)"**
+
+Scope boundary: CR35R3-W1 through W3 and the T-35-104 citation correction only. CR35R3-I1 through
+I5 are recorded debt. Any change to an existing assertion is a new developer stop, as is any
+file outside the two demo2 modules, the Phase 35 test files, the schema builder and the schema.

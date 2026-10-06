@@ -811,3 +811,37 @@ equal every time; `test_no_fixture_carries_an_ems_issued_record` passed during e
 - R-W4d, the record-like key loop removed: `...record_like_key_outside_a_json_file[yaml]` failed with
   `Right contains one more item: 'demo2/service/x.yaml: EMS-record-like key findings'`
   (`1 failed`).
+
+## 35-09 Task 3 — phase gate after round-2 closure
+
+No source edit. Each run was one at a time, with `ps -W | grep -i venv | grep -ic "pytho[n]"` printing
+`0` before it, output to a file in `$SP`, judged from pytest's own final summary line.
+
+- (a) the nine `tests/test_demo2_*.py` files: `447 passed in 11.18s` (equals the pre-registered 447).
+- (b) every `tests/test_demo3_*.py` file: `100 passed in 444.77s (0:07:24)` (equals 100).
+- (c) `tests/test_demo1a_profile_boundaries.py`, `tests/test_suite_shard_partition.py`,
+  `tests/test_lint_line_length_regression.py`, `tests/test_aa4_suite_credential_sweep.py`,
+  `tests/test_demo1a_evidence_acquisition.py`, `tests/test_demo1a_reconciliation.py`:
+  `1 failed, 249 passed in 472.46s (0:07:52)`; the one failed id is exactly
+  `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build` (the
+  pre-registered id).
+- (d) `./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock tests/test_demo0_*.py`:
+  `2 failed, 1117 passed in 3798.59s (1:03:18)` (1119 tests); the failed ids are exactly S13's two:
+  `tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist`
+  and
+  `tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`.
+
+Commands:
+
+- S5 `git diff --quiet c5d7a56df4 HEAD -- ...; echo EXIT=$?` printed `EXIT=0`.
+- `git diff --quiet d945bebbca HEAD -- tests/demo2_schema_builder.py docs/demo3/ACQUISITION_OUTPUT.schema.json; echo EXIT=$?`
+  printed `EXIT=0`.
+- `sha256sum docs/demo3/ACQUISITION_OUTPUT.schema.json`:
+  `fbd90ebeee8136c457bd3c3ee6a9dc47d2ac60a0037af530a347301a5714babc` (the registered value).
+- `git ls-files src/hayes_verify | grep -c "demo2_"` printed `2`.
+- `git diff d945bebbca HEAD --numstat -- 'tests/test_demo2_*.py'` (added, removed): acquisition_output
+  `9 0`, chain_load_bearing `87 0`, evidence_acquisition `269 0`, fixture_sweep `144 7`,
+  supplied_artifact_seam `214 0`. Removed lines are 0 in every file but the sweep, 7 there (the cap).
+- The seam module diff against `d945bebbca` is one hunk, `@@ -17,3 +17,6 @@`, inside the module
+  docstring.
+- Line-length gate after Task 1 and after Task 2: `8 passed` each time.

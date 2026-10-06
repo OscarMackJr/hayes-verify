@@ -854,3 +854,55 @@ R-W4a (35-09 Task 2) is killed by
 `...::test_the_fixture_sweep_fires_on_a_json_shaped_issuer_outside_a_json_file[uppercase-json-suffix]`,
 which still passes under the disarm through the text-path issuer rule. Recorded as measured under
 developer ruling R35-G5 (`35-GAP-RULINGS.md`). No test or figure was changed.
+
+## 35-10 Task 1
+
+CR35R3-W1 (D35-10, R35-G2, R35-G4, R35-G6). Base B10 `b36682b273`. Interpreter
+`./.venv/Scripts/python.exe -B`, one process at a time (`ps -W | grep -i venv | grep -ic "pytho[n]"`
+printed `0` before each run). N0 = 265. Before any edit: nine files `447 passed in 20.87s`; the nine
+sha256 values equal the B10 registered values.
+
+Test-first REDs (tests appended, the module still the committed one, sha256 `b85c9469...f5707`),
+each failing at its registered node for its registered reason:
+
+- `tests/test_demo2_evidence_acquisition.py::test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work[shared-dag-ignored-key]`:
+  `1 failed`; `src\hayes_verify\demo2_evidence_acquisition.py:364: in _call_seam`;
+  `E  test_demo2_evidence_acquisition._CopyWorkExceeded: 5001` (propagates out of
+  `acquire_six_class_evidence`).
+- `...[cyclic-list-twice]`: `1 failed`; same frame `_call_seam` at `:364`;
+  `E  test_demo2_evidence_acquisition._CopyWorkExceeded: 5001`.
+- `tests/test_demo2_evidence_acquisition.py::test_a_failure_inside_the_boundary_copy_never_makes_the_acquisition_raise[memory-error-service]`:
+  `1 failed`; frame `_call_seam` at `:364`; `E  MemoryError: the boundary copy failed`.
+
+Pre-registered non-REDs at B10 (both `1 passed`):
+`...test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work[cyclic-envelope]` and
+`...test_a_plain_seam_answer_is_copied_unchanged[real-seam-envelope]`.
+
+GREEN (module rewritten per decision 1; sha256
+`3bef8ad1af621aecdf1344e51bc7201f044f878149db78d0d61f69ca4b8ba4c7`):
+
+- evidence file alone: `151 passed in 0.59s`.
+- output file alone: `36 passed in 5.00s`.
+- seam, evidence, chain: `313 passed in 0.98s`.
+- nine files: `475 passed in 11.81s`.
+
+Count observation (`$SP/w1_counts.py`, `_plain` calls of the whole acquisition, equal to the
+pre-registered figures): baseline 164; `shared-dag-ignored-key` 286; `shared-dag-declared-item` 286;
+`shared-dag-records` 278; `shared-dict-dag` 286; `cyclic-list-twice` 291; `cyclic-envelope` 921;
+`shared-dag-target` 286; `shared-dag-profile` 286.
+
+File disarms (module backed up to `$SP`; each restored by hand with Edit; sha256 after every restore
+equal to the post-GREEN `3bef8ad1...a4c7`; each disarmed file given a distinct mtime):
+
+- R10-W1a (`if identity in copied:` -> `if False:`):
+  `...test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work[shared-dag-ignored-key]`:
+  `E  assert 5004 <= 5000`, `1 failed`; `...[cyclic-list-twice]`: `E  assert 5004 <= 5000`,
+  `1 failed`.
+- R10-W1b (the `try`/`except` removed, leaving `return _plain(result, 0, {}), None`):
+  `...test_a_failure_inside_the_boundary_copy_never_makes_the_acquisition_raise[memory-error-service]`:
+  `E  MemoryError: the boundary copy failed`, `1 failed`.
+- R-K3 (`_PLAIN_DEPTH_LIMIT` -> `10**9`; kill-regression check of 35-08 R-W2e under the new code):
+  `...test_a_hostile_declared_item_never_makes_the_acquisition_raise[deep-nesting]`:
+  `E  AssertionError: assert () == ('<list>',)`, `1 failed`. The `RecursionError` is now caught by the
+  guard, so the kill node reads the `unreadable_items` assertion, by design (35-08 R-W2e read the
+  `RecursionError`).

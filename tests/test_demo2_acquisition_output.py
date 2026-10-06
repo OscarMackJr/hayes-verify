@@ -430,3 +430,12 @@ def test_a_hostile_seam_answer_yields_a_contract_valid_output() -> None:
         assert _errors(_as_json(stubs._hostile_item_result(name))) == [], name
     for name in stubs._HOSTILE_SEAM_ANSWERS:
         assert _errors(_as_json(stubs._hostile_answer_result(name))) == [], name
+
+
+def test_a_shared_cyclic_or_failing_copy_yields_a_contract_valid_output() -> None:
+    """35-10 (R35-G6, CR35R3-W1, T-35-117): the eight shared or cyclic answers and the five copy
+    failures each yield an output the committed contract accepts."""
+    for name in stubs._SHARED_SEAM_ANSWERS:
+        assert _errors(_as_json(stubs._shared_answer_result(name)[0])) == [], name
+    for name in stubs._COPY_FAILURES:
+        assert _errors(_as_json(stubs._copy_failure_result(name))) == [], name

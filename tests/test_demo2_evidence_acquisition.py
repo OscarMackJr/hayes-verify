@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import enum
 import hashlib
 import json
 import re
@@ -1420,3 +1421,271 @@ def test_the_orchestrator_never_calls_a_method_of_a_raw_seam_answer() -> None:
     assert _raw_value_call_problems(text) == []
     planted = text + "\n\ndef _planted(item):\n    return repr(item)\n"
     assert _raw_value_call_problems(planted) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-10 (R35-G6, CR35R3-W1, D35-10): the boundary copy is bounded in work and inside the guard
+# ---------------------------------------------------------------------------------------------
+
+
+def _shared_list_dag(levels: int) -> list:
+    """`["v"]` wrapped `levels` times as `[x, x]`: `levels + 1` containers, 2**levels paths."""
+    node: list = ["v"]
+    for _ in range(levels):
+        node = [node, node]
+    return node
+
+
+def _shared_dict_dag(levels: int) -> dict:
+    node: dict = {"leaf": "v"}
+    for _ in range(levels):
+        node = {"a": node, "b": node}
+    return node
+
+
+def _list_holding_itself_twice() -> list:
+    looped: list = []
+    looped.append(looped)
+    looped.append(looped)
+    return looped
+
+
+def _envelope_holding_itself() -> dict:
+    envelope = _service_envelope_with()
+    envelope["annex"] = envelope
+    return envelope
+
+
+def _nested_value(depth: int) -> object:
+    value: object = "v"
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+class _CopyWorkExceeded(Exception):
+    """Raised by the counting wrapper once the boundary copy exceeds its work ceiling."""
+
+
+_COPY_CALL_CEILING = 5_000
+
+
+def _counted_acquisition(arguments: dict) -> tuple[dict, int]:
+    """Run the acquisition with `acquisition._plain` replaced by a counting wrapper that sees every
+    recursive call, and return the result and the number of `_plain` calls."""
+    saved = acquisition._plain
+    calls = [0]
+
+    def _counting(value, *rest):
+        calls[0] += 1
+        if calls[0] > _COPY_CALL_CEILING:
+            raise _CopyWorkExceeded(calls[0])
+        return saved(value, *rest)
+
+    acquisition._plain = _counting
+    try:
+        result = acquisition.acquire_six_class_evidence(**arguments)
+    finally:
+        acquisition._plain = saved
+    return result, calls[0]
+
+
+# id -> (arguments builder, affected class or None, expected status, expected source_failure,
+# expected unreadable_items or None). Every class not named is expected ACQUIRED.
+_SHARED_SEAM_ANSWERS = {
+    "shared-dag-ignored-key": (
+        lambda: _with_class_envelope(
+            _SERVICE, _service_envelope_with(annex=_shared_list_dag(60))
+        ),
+        None, "ACQUIRED", None, None,
+    ),
+    "shared-dag-declared-item": (
+        lambda: _with_class_envelope(
+            _SERVICE, _service_envelope_with(unreadable_items=(_shared_list_dag(60),))
+        ),
+        _SERVICE, "SOURCE_UNAVAILABLE", "SOURCE_FAILURE_ENVELOPE_MALFORMED", ("<list>",),
+    ),
+    "shared-dag-records": (
+        lambda: _with_class_envelope(
+            _PLATFORM, {"records": _shared_list_dag(60), "read_error": None}
+        ),
+        _PLATFORM, "EVIDENCE_RECORD_NOT_FIXTURE_MARKED", None, (),
+    ),
+    "shared-dict-dag": (
+        lambda: _with_class_envelope(
+            _SERVICE, _service_envelope_with(annex=_shared_dict_dag(60))
+        ),
+        None, "ACQUIRED", None, None,
+    ),
+    "cyclic-list-twice": (
+        lambda: _with_class_envelope(
+            _SERVICE, _service_envelope_with(annex=_list_holding_itself_twice())
+        ),
+        None, "ACQUIRED", None, None,
+    ),
+    "cyclic-envelope": (
+        lambda: _with_class_envelope(_SERVICE, _envelope_holding_itself()),
+        None, "ACQUIRED", None, None,
+    ),
+    "shared-dag-target": (
+        lambda: _seams_with(
+            target_provider=_stub_seam(dict(_target(), annex=_shared_list_dag(60)))
+        ),
+        None, "ACQUIRED", None, None,
+    ),
+    "shared-dag-profile": (
+        lambda: _seams_with(
+            profile_provider=_stub_seam(dict(_profile(), annex=_shared_list_dag(60)))
+        ),
+        None, "ACQUIRED", None, None,
+    ),
+}
+
+
+def _shared_answer_result(name: str) -> tuple[dict, int]:
+    return _counted_acquisition(_SHARED_SEAM_ANSWERS[name][0]())
+
+
+@pytest.mark.parametrize("name", list(_SHARED_SEAM_ANSWERS))
+def test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work(name: str) -> None:
+    _builder, affected, status, failure, items = _SHARED_SEAM_ANSWERS[name]
+    result, count = _shared_answer_result(name)
+    # The lower bound proves the wrapper sees the recursion: the DAGs alone hold 61 containers.
+    assert 61 <= count <= _COPY_CALL_CEILING
+    assert result["run"]["state"] == "RUN_ACCEPTED"
+    statuses = _statuses(result)
+    if affected is None:
+        assert statuses == dict.fromkeys(CLASSES, "ACQUIRED")
+    else:
+        assert statuses[affected] == status
+        assert result["classes"][affected]["source_failure"] == failure
+        if items is not None:
+            assert result["classes"][affected]["unreadable_items"] == items
+        others = {c: s for c, s in statuses.items() if c != affected}
+        assert others == dict.fromkeys(others, "ACQUIRED")
+    assert json.dumps(result)
+
+
+# id -> (seam keyword, answer builder, exception type, expected run primary or None, affected
+# class or None).
+_COPY_FAILURES = {
+    "memory-error-service": (
+        KWARG_BY_CLASS[_SERVICE], lambda: _default_envelope(_SERVICE, 3),
+        MemoryError, None, _SERVICE,
+    ),
+    "recursion-error-service": (
+        KWARG_BY_CLASS[_SERVICE], lambda: _default_envelope(_SERVICE, 3),
+        RecursionError, None, _SERVICE,
+    ),
+    "memory-error-repository": (
+        KWARG_BY_CLASS[_REPOSITORY], lambda: _default_envelope(_REPOSITORY, 1),
+        MemoryError, None, _REPOSITORY,
+    ),
+    "memory-error-profile": (
+        "profile_provider", _profile, MemoryError, "EVIDENCE_PROFILE_UNUSABLE", None,
+    ),
+    "memory-error-target": (
+        "target_provider", _target, MemoryError, "EVIDENCE_TARGET_NOT_RESOLVED", None,
+    ),
+}
+
+
+def _copy_failure_result(name: str) -> dict:
+    """Run the acquisition with the one seam's answer making the boundary copy raise."""
+    keyword, builder, exception_type, _primary, _affected = _COPY_FAILURES[name]
+    answer = builder()
+    saved = acquisition._plain
+
+    def _failing(value, *rest):
+        if value is answer:
+            raise exception_type("the boundary copy failed")
+        return saved(value, *rest)
+
+    acquisition._plain = _failing
+    try:
+        arguments = _seams_with(**{keyword: _stub_seam(answer)})
+        return acquisition.acquire_six_class_evidence(**arguments)
+    finally:
+        acquisition._plain = saved
+
+
+@pytest.mark.parametrize("name", list(_COPY_FAILURES))
+def test_a_failure_inside_the_boundary_copy_never_makes_the_acquisition_raise(name: str) -> None:
+    _keyword, _builder, _exception_type, primary, affected = _COPY_FAILURES[name]
+    result = _copy_failure_result(name)
+    if primary is not None:
+        assert result["run"]["state"] == "RUN_REFUSED"
+        assert result["run"]["primary_reason"] == primary
+        assert _statuses(result) == dict.fromkeys(CLASSES, "CLASS_NOT_WALKED_RUN_REFUSED")
+    else:
+        assert result["run"]["state"] == "RUN_ACCEPTED"
+        entry = result["classes"][affected]
+        assert entry["status"] == "SOURCE_UNAVAILABLE"
+        assert entry["source_failure"] == "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+        assert entry["unreadable_items"] == ()
+        others = {c: s for c, s in _statuses(result).items() if c != affected}
+        assert others == dict.fromkeys(others, "ACQUIRED")
+    assert json.dumps(result)
+
+
+def _same_plain_value(left: object, right: object) -> bool:
+    """Equal values of identical builtin types, compared structurally and in key order."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        if list(left) != list(right):
+            return False
+        return all(_same_plain_value(left[key], right[key]) for key in left)
+    if isinstance(left, (list, tuple)):
+        if len(left) != len(right):
+            return False
+        return all(_same_plain_value(a, b) for a, b in zip(left, right, strict=True))
+    return left == right
+
+
+_PLAIN_ANSWERS = {
+    **{
+        f"default-{cls}": (lambda cls=cls, index=index: _default_envelope(cls, index))
+        for index, cls in enumerate(CLASSES, start=1)
+    },
+    "target": _target,
+    "profile": _profile,
+    "real-seam-envelope": lambda: _real_service_seam()(),
+}
+
+
+@pytest.mark.parametrize("name", list(_PLAIN_ANSWERS))
+def test_a_plain_seam_answer_is_copied_unchanged(name: str) -> None:
+    answer = _PLAIN_ANSWERS[name]()
+    copied, failure = acquisition._call_seam(_stub_seam(answer))
+    assert failure is None
+    assert _same_plain_value(copied, answer)
+
+
+def _str_enum_issuer_envelope() -> dict:
+    class _Issuer(enum.StrEnum):
+        OWNER = "OWNER"
+
+    provenance = dict(_service_envelope_with()["provenance"], issuer=_Issuer.OWNER)
+    return _service_envelope_with(provenance=provenance)
+
+
+_LEGITIMATE_STATUS_ANSWERS = {
+    "ignored-key-depth-60": lambda: _service_envelope_with(annex=_nested_value(60)),
+    "ignored-key-depth-63": lambda: _service_envelope_with(annex=_nested_value(63)),
+    "ignored-key-depth-64": lambda: _service_envelope_with(annex=_nested_value(64)),
+    "ignored-key-depth-70": lambda: _service_envelope_with(annex=_nested_value(70)),
+    "str-enum-issuer": _str_enum_issuer_envelope,
+}
+
+
+@pytest.mark.parametrize("name", list(_LEGITIMATE_STATUS_ANSWERS))
+def test_a_legitimately_deep_or_enum_valued_answer_keeps_its_status(name: str) -> None:
+    envelope = _LEGITIMATE_STATUS_ANSWERS[name]()
+    result = acquisition.acquire_six_class_evidence(**_with_class_envelope(_SERVICE, envelope))
+    assert result["run"]["state"] == "RUN_ACCEPTED"
+    assert _statuses(result) == dict.fromkeys(CLASSES, "ACQUIRED")
+    if name == "str-enum-issuer":
+        carried = result["classes"][_SERVICE]["provenance"]["issuer"]
+        assert carried == "OWNER"
+        assert type(carried) is str

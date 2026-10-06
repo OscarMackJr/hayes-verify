@@ -76,7 +76,12 @@ shape, and its agreement equals the one its four values recompute to. The enforc
 **Totality (R35-G4, CR35R2-W2).** Every seam answer is copied once at `_call_seam` into plain
 values without calling any of its methods. Nesting deeper than 64 levels, and any value that is
 not a plain `None`, `bool`, `int`, `float`, `str`, `dict`, `list` or `tuple`, becomes an
-`_Unrepresentable` that fails every check closed. The enforcing checks are
+`_Unrepresentable` that fails every check closed. Each container is copied fresh at most once per
+nesting level and reused afterwards, so a shared or cyclic answer costs work linear in its size;
+any exception raised while copying makes the class `SOURCE_UNAVAILABLE` with
+`SOURCE_FAILURE_ENVELOPE_MALFORMED` (R35-G6, CR35R3-W1). The enforcing checks are
+`test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work`,
+`test_a_failure_inside_the_boundary_copy_never_makes_the_acquisition_raise`,
 `test_a_hostile_declared_item_never_makes_the_acquisition_raise`,
 `test_a_hostile_seam_answer_never_makes_the_acquisition_raise`,
 `test_the_orchestrator_never_calls_a_method_of_a_raw_seam_answer` and
@@ -327,11 +332,15 @@ def _plain_key(key: object) -> object:
     return _Unrepresentable(_type_name_of(key))
 
 
-def _plain(value: object, depth: int) -> object:
+def _plain(value: object, depth: int, copied: dict[int, object]) -> object:
     """Copy a seam answer into exact builtin values without calling any method of it (R35-G4,
     CR35R2-W2). Containers are read through the builtin base-class slots, so an overridden method
     never runs; nesting past `_PLAIN_DEPTH_LIMIT` and any value that is not a plain `None`, `bool`,
-    `int`, `float`, `str`, `dict`, `list` or `tuple` becomes an `_Unrepresentable`. Enforced by
+    `int`, `float`, `str`, `dict`, `list` or `tuple` becomes an `_Unrepresentable`. The copy is
+    memoised by identity in `copied` (R35-G6, CR35R3-W1): a container is copied fresh only while it
+    is absent from `copied`, so each is copied at most once per nesting level and reused after
+    that, and a shared or cyclic answer costs work linear in its size. Enforced by
+    `test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work`,
     `test_a_hostile_seam_answer_never_makes_the_acquisition_raise` and
     `test_a_hostile_declared_item_never_makes_the_acquisition_raise`."""
     kind = type(value)
@@ -341,27 +350,44 @@ def _plain(value: object, depth: int) -> object:
         return str.__str__(value)
     if depth >= _PLAIN_DEPTH_LIMIT:
         return _Unrepresentable(_type_name_of(value))
+    if not (issubclass(kind, dict) or issubclass(kind, list) or issubclass(kind, tuple)):
+        return _Unrepresentable(_type_name_of(value))
+    identity = id(value)
+    if identity in copied:
+        return copied[identity]
+    result: object
     if issubclass(kind, dict):
-        return {_plain_key(key): _plain(item, depth + 1) for key, item in dict.items(value)}
-    if issubclass(kind, list):
-        return [_plain(item, depth + 1) for item in list.__iter__(value)]
-    if issubclass(kind, tuple):
-        return tuple(_plain(item, depth + 1) for item in tuple.__iter__(value))
-    return _Unrepresentable(_type_name_of(value))
+        result = {
+            _plain_key(key): _plain(item, depth + 1, copied)
+            for key, item in dict.items(value)
+        }
+    elif issubclass(kind, list):
+        result = [_plain(item, depth + 1, copied) for item in list.__iter__(value)]
+    else:
+        result = tuple(_plain(item, depth + 1, copied) for item in tuple.__iter__(value))
+    copied[identity] = result
+    return result
 
 
 def _call_seam(seam: object) -> tuple[object, str | None]:
     """Call `seam` and never let anything it raises escape. The second member is the source
-    failure kind: `SOURCE_FAILURE_SEAM_RAISED` for any `Exception`, and
-    `SOURCE_FAILURE_ANSWER_NOT_A_MAPPING` for a non-dict answer. A dict answer is copied once into
-    plain values by `_plain` (the boundary copy), so no later step calls a method of the answer."""
+    failure kind: `SOURCE_FAILURE_SEAM_RAISED` for any `Exception`,
+    `SOURCE_FAILURE_ANSWER_NOT_A_MAPPING` for a non-dict answer, and
+    `SOURCE_FAILURE_ENVELOPE_MALFORMED` when copying the answer raises any `Exception`
+    (`MemoryError` and `RecursionError` included). A dict answer is copied once into plain values
+    by `_plain` (the boundary copy, inside this guard), so no later step calls a method of the
+    answer. Enforced by
+    `test_a_failure_inside_the_boundary_copy_never_makes_the_acquisition_raise`."""
     try:
         result = seam()  # type: ignore[operator]
     except Exception as exc:  # noqa: BLE001 -- a seam exception must never propagate
         return {"seam_exception_type": _type_name_of(exc)}, SOURCE_FAILURE_SEAM_RAISED
     if not issubclass(type(result), dict):
         return {"seam_result_type": _type_name_of(result)}, SOURCE_FAILURE_ANSWER_NOT_A_MAPPING
-    return _plain(result, 0), None
+    try:
+        return _plain(result, 0, {}), None
+    except Exception:  # noqa: BLE001 -- a failure while copying must never propagate
+        return {"seam_result_type": _type_name_of(result)}, SOURCE_FAILURE_ENVELOPE_MALFORMED
 
 
 # ---------------------------------------------------------------------------------------------

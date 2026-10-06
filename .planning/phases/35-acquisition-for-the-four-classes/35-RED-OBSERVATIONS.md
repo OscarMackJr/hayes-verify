@@ -324,3 +324,25 @@ prints `EXIT=0`.
 
 GREEN after both restores: `tests/test_demo2_layer_confinement.py` reads `13 passed in 0.40s`;
 `tests/test_suite_shard_partition.py` reads `11 passed in 1.19s`.
+
+Post-commit line-length gate: `tests/test_lint_line_length_regression.py` reads `8 passed in 2.33s`.
+
+## 35-05 Task 2 — phase gate
+
+Preconditions: `ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` before the runs; each run was
+serial in the background; judged from pytest's own final summary line only.
+
+- (a) all nine `tests/test_demo2_*.py` files: `242 passed in 8.23s` (0 failed).
+- (b) every `tests/test_demo3_*.py` file: `100 passed in 413.97s (0:06:53)` (0 failed).
+- (c) `test_demo1a_profile_boundaries`, `test_suite_shard_partition`,
+  `test_lint_line_length_regression`, `test_aa4_suite_credential_sweep`,
+  `test_demo1a_evidence_acquisition`, `test_demo1a_reconciliation`:
+  `1 failed, 249 passed in 360.36s (0:06:00)`; the one failed id is
+  `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build`, the
+  pre-registered known failure of `34-SUITE-RUN.md` (compared by id: equal).
+- (d) `tests/test_demo0_*.py` with `-rA`: `1119 passed in 3700.82s (1:01:40)` (0 failed; within S13).
+
+`git diff --quiet c5d7a56df4 HEAD -- "src/hayes_verify/demo1a_*.py" "src/hayes_verify/demo1b_*.py"
+schemas .gitignore pyproject.toml docs/demo1a docs/demo1b; echo EXIT=$?` printed `EXIT=0`.
+`git ls-files src/hayes_verify | grep -c "demo2_"` printed `2` (R35-P1).
+The three-shard full suite is the orchestrator's phase-close step.

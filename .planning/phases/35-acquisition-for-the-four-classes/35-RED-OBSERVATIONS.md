@@ -758,3 +758,56 @@ every time):
 
 The real source reads: problems `[]`, `counts["state"] >= 14`, `counts["self"] >= 29`, registered
 names equal to `seam._SEAM_CHECKS`.
+
+## 35-09 Task 2
+
+CR35R2-W4 (D35-08, SC2), the sweep outside a `.json` file, under R35-G4. Baseline: sweep file alone
+`34 passed` (pre-registered; consistent with the 49 collected below less the 15 new cases).
+
+Test-first REDs (the four constants and the 15 new cases added, helpers unchanged; each `-B`, by
+node id; the full file read `14 failed, 35 passed in 0.96s`, the fifteenth new case being the clean
+non-JSON tree, which already passes):
+
+- `tests/test_demo2_fixture_sweep.py::test_the_fixture_sweep_fires_on_a_json_shaped_issuer_outside_a_json_file[jsonl]`:
+  `assert [] == ['demo2/servi...ssuer is EMS']`, `Right contains one more item:
+  'demo2/service/supplied.jsonl: issuer is EMS'` (`1 failed in 0.17s`).
+- `...[uppercase-json-suffix]` of the same test: `assert [] == [...]`, `Right contains one more
+  item: 'demo2/service/SUPPLIED.JSON: issuer is EMS'` (`1 failed in 0.14s`).
+- `...::test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file[yaml]`:
+  `assert [] == ['other/x.yam...s the marker']`, `Right contains one more item:
+  'other/x.yaml: EMS-class fixture lacks the marker'` (`1 failed in 0.12s`).
+- `...::test_the_fixture_sweep_fires_on_a_record_like_key_outside_a_json_file[yaml]`:
+  `assert [] == ['demo2/servi...key findings']`, `Right contains one more item:
+  'demo2/service/x.yaml: EMS-record-like key findings'` (`1 failed in 0.13s`).
+
+GREEN after the helper edits: sweep file alone `49 passed in 0.50s`; nine `tests/test_demo2_*.py`
+files `447 passed in 11.42s` (background run). `git diff -U0 d945bebbca -- tests/test_demo2_fixture_sweep.py
+| grep -c '^-[^-]'` printed `7` (the cap). The removed lines are: the `def _is_ems_class_fixture`
+line and its `return` line; in `fixture_sweep_problems` the `.json` suffix line, the issuer
+condition line and the `_is_ems_class_fixture(...)` call line; in `fixture_sweep_census` the suffix
+line and the `_is_ems_class_fixture(...)` call line. Hunk headers: git names the preceding function for
+a hunk that removes the `def` line itself, so the hunk at old line 104 is headed `_parsed`
+although its one removed line is the `def _is_ems_class_fixture` line.
+
+Disarm legs (each `-B`, a distinct backdated mtime, restored by hand from a `$SP` backup; sweep test
+file sha256 before and after `7c05608207abea741ae7f8488768d3e4b1416415927fbadfa783618cb39aba68`,
+equal every time; `test_no_fixture_carries_an_ems_issued_record` passed during every leg,
+`1 passed`):
+
+- R-W4a, both suffix tests back to `path.suffix == ".json"`: the plan's predicted node,
+  `...issuer_outside_a_json_file[uppercase-json-suffix]`, PASSED (`1 passed in 0.22s`): with the suffix
+  disarmed the file is read as text and `_ISSUER_TEXT_ANY_FORM` reports the same message, so the
+  issuer case is covered twice over. The disarm is killed by
+  `...::test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file[uppercase-json-suffix]`
+  on its census assertion: `{'json_files': 0} != {'json_files': 1}` (`1 failed in 0.15s`). No test
+  or figure was changed; the divergence from the plan's prediction is recorded here and in the
+  SUMMARY.
+- R-W4b, the issuer condition back to `_ISSUER_TEXT` alone: `...issuer_outside_a_json_file[jsonl]`
+  failed with `Right contains one more item: 'demo2/service/supplied.jsonl: issuer is EMS'`
+  (`1 failed`).
+- R-W4c, the text clause removed from `_is_ems_class_fixture`: `...declared_outside_a_json_file[yaml]`
+  failed with `Right contains one more item: 'other/x.yaml: EMS-class fixture lacks the marker'`
+  (`1 failed`).
+- R-W4d, the record-like key loop removed: `...record_like_key_outside_a_json_file[yaml]` failed with
+  `Right contains one more item: 'demo2/service/x.yaml: EMS-record-like key findings'`
+  (`1 failed`).

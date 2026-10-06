@@ -51,6 +51,17 @@ _ISSUER_TEXT: Final[re.Pattern[str]] = re.compile(
     r"issuer\s*[:=]\s*[\"']?" + re.escape(EMS_ISSUER), re.IGNORECASE
 )
 
+# 35-09 (R35-G4, CR35R2-W4): in a file that is not a `.json` file, a JSON-shaped or YAML block-form
+# issuer, an EMS-class declaration and a record-like key are all read as text.
+_VALUE_LEAD: Final[str] = r"[\"']?\s*[:=]\s*(?:[>|][-+]?\s*|-\s+)?[\"']?"
+_ISSUER_TEXT_ANY_FORM: Final[re.Pattern[str]] = re.compile(
+    r"issuer" + _VALUE_LEAD + re.escape(EMS_ISSUER), re.IGNORECASE
+)
+_EMS_CLASS_TEXT: Final[re.Pattern[str]] = re.compile(
+    r"evidence_?source_?class" + _VALUE_LEAD + re.escape(EMS_CLASS), re.IGNORECASE
+)
+_TEXT_KEY: Final[re.Pattern[str]] = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)[\"']?\s*[:=]")
+
 
 def _declares_ems_class(node: object) -> bool:
     if isinstance(node, dict):
@@ -101,10 +112,11 @@ def _parsed(path: Path) -> tuple[object, bool]:
         return None, False
 
 
-def _is_ems_class_fixture(relative: Path, document: object) -> bool:
+def _is_ems_class_fixture(relative: Path, document: object, text: str | None = None) -> bool:
     parts = relative.parts
     in_ems_directory = any(a == "demo2" and b == "ems" for a, b in pairwise(parts))
-    return in_ems_directory or _declares_ems_class(document)
+    in_text = text is not None and _EMS_CLASS_TEXT.search(text) is not None
+    return in_ems_directory or _declares_ems_class(document) or in_text
 
 
 def fixture_sweep_problems(root: Path) -> list[str]:
@@ -113,7 +125,8 @@ def fixture_sweep_problems(root: Path) -> list[str]:
     for path in _files(root):
         relative = path.relative_to(root)
         document = None
-        if path.suffix == ".json":
+        text = None
+        if path.suffix.lower() == ".json":
             document, parsed = _parsed(path)
             if not parsed:
                 problems.append(f"{relative.as_posix()}: unparseable JSON")
@@ -121,9 +134,12 @@ def fixture_sweep_problems(root: Path) -> list[str]:
                 _walk_json(document, relative.as_posix(), problems)
         else:
             text = path.read_bytes().decode("utf-8", errors="replace")
-            if _ISSUER_TEXT.search(text):
+            for token in _TEXT_KEY.findall(text):
+                if token.replace("_", "").lower() in _NORMALISED_RECORD_LIKE_KEYS:
+                    problems.append(f"{relative.as_posix()}: EMS-record-like key {token}")
+            if _ISSUER_TEXT.search(text) or _ISSUER_TEXT_ANY_FORM.search(text):
                 problems.append(f"{relative.as_posix()}: issuer is {EMS_ISSUER}")
-        is_ems_class = _is_ems_class_fixture(relative, document)
+        is_ems_class = _is_ems_class_fixture(relative, document, text)
         if is_ems_class and not _carries_the_marker(document, path.read_bytes()):
             problems.append(f"{relative.as_posix()}: EMS-class fixture lacks the marker")
     return problems
@@ -134,10 +150,13 @@ def fixture_sweep_census(root: Path) -> dict:
     ems_files = 0
     for path in _files(root):
         document = None
-        if path.suffix == ".json":
+        text = None
+        if path.suffix.lower() == ".json":
             json_files += 1
             document, _parsed_ok = _parsed(path)
-        if _is_ems_class_fixture(path.relative_to(root), document):
+        else:
+            text = path.read_bytes().decode("utf-8", errors="replace")
+        if _is_ems_class_fixture(path.relative_to(root), document, text):
             ems_files += 1
     return {"json_files": json_files, "ems_class_fixture_files": ems_files}
 
@@ -272,3 +291,121 @@ def test_the_fixture_sweep_recognises_a_nested_ems_class_declaration(tmp_path: P
         "other/nested.json: EMS-class fixture lacks the marker"
     ]
     assert fixture_sweep_census(tmp_path) == {"json_files": 1, "ems_class_fixture_files": 1}
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-09 (R35-G4, CR35R2-W4): what the sweep missed outside a `.json` file
+# ---------------------------------------------------------------------------------------------
+
+
+def _ems_sidecar_text() -> str:
+    planted = _clean_sidecar()
+    planted["provenance"]["issuer"] = EMS_ISSUER
+    return json.dumps(planted, indent=2) + "\n"
+
+
+@pytest.mark.parametrize(
+    ("relative", "text"),
+    [
+        pytest.param(
+            "demo2/service/supplied.jsonl", '{"issuer": "' + EMS_ISSUER + '"}\n', id="jsonl"
+        ),
+        pytest.param(
+            "demo2/service/supplied.ndjson",
+            '{"issuer" : "' + EMS_ISSUER.lower() + '"}\n',
+            id="ndjson-spaced",
+        ),
+        pytest.param("demo2/service/supplied.txt", _ems_sidecar_text(), id="txt-sidecar-copy"),
+        pytest.param(
+            "demo2/service/SUPPLIED.JSON", _ems_sidecar_text(), id="uppercase-json-suffix"
+        ),
+        pytest.param(
+            "demo2/service/supplied.yaml", "issuer: >-\n  " + EMS_ISSUER + "\n", id="yaml-folded"
+        ),
+        pytest.param(
+            "demo2/service/supplied.yaml", "issuer:\n  - " + EMS_ISSUER + "\n", id="yaml-sequence"
+        ),
+    ],
+)
+def test_the_fixture_sweep_fires_on_a_json_shaped_issuer_outside_a_json_file(
+    tmp_path: Path, relative: str, text: str
+) -> None:
+    _write(tmp_path, relative, text)
+    assert fixture_sweep_problems(tmp_path) == [f"{relative}: issuer is {EMS_ISSUER}"]
+
+
+_CLASS_JSON_TEXT = json.dumps({"evidence_source_class": EMS_CLASS}) + "\n"
+_CLASS_JSON_MARKED_TEXT = (
+    json.dumps({"evidence_source_class": EMS_CLASS, "fixture_marker": FIXTURE_MARKER}) + "\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("relative", "text", "marked_text"),
+    [
+        pytest.param(
+            "other/x.yaml",
+            f"evidence_source_class: {EMS_CLASS}\n",
+            FIXTURE_MARKER + f"\nevidence_source_class: {EMS_CLASS}\n",
+            id="yaml",
+        ),
+        pytest.param(
+            "other/x.jsonl",
+            '{"evidence_source_class": "' + EMS_CLASS + '"}\n',
+            FIXTURE_MARKER + '\n{"evidence_source_class": "' + EMS_CLASS + '"}\n',
+            id="jsonl",
+        ),
+        pytest.param(
+            "other/x.toml",
+            'evidenceSourceClass = "' + EMS_CLASS.lower() + '"\n',
+            FIXTURE_MARKER + '\nevidenceSourceClass = "' + EMS_CLASS.lower() + '"\n',
+            id="camel-case-toml",
+        ),
+        pytest.param(
+            "other/X.JSON", _CLASS_JSON_TEXT, _CLASS_JSON_MARKED_TEXT, id="uppercase-json-suffix"
+        ),
+    ],
+)
+def test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file(
+    tmp_path: Path, relative: str, text: str, marked_text: str
+) -> None:
+    census = {
+        "json_files": 1 if relative.lower().endswith(".json") else 0,
+        "ems_class_fixture_files": 1,
+    }
+    _write(tmp_path, relative, text)
+    assert fixture_sweep_problems(tmp_path) == [f"{relative}: EMS-class fixture lacks the marker"]
+    assert fixture_sweep_census(tmp_path) == census
+    _write(tmp_path, relative, marked_text)
+    assert fixture_sweep_problems(tmp_path) == []
+    assert fixture_sweep_census(tmp_path) == census
+
+
+@pytest.mark.parametrize(
+    ("relative", "text", "token"),
+    [
+        pytest.param("demo2/service/x.yaml", "findings:\n  - x\n", "findings", id="yaml"),
+        pytest.param("demo2/service/x.toml", 'scan_id = "x"\n', "scan_id", id="toml"),
+        pytest.param(
+            "demo2/service/x.jsonl", '{"emsSignature": "x"}\n', "emsSignature", id="jsonl"
+        ),
+        pytest.param("demo2/service/x.txt", "Issued_By: x\n", "Issued_By", id="txt"),
+    ],
+)
+def test_the_fixture_sweep_fires_on_a_record_like_key_outside_a_json_file(
+    tmp_path: Path, relative: str, text: str, token: str
+) -> None:
+    _write(tmp_path, relative, text)
+    assert fixture_sweep_problems(tmp_path) == [f"{relative}: EMS-record-like key {token}"]
+
+
+def test_the_fixture_sweep_passes_a_clean_non_json_planted_tree(tmp_path: Path) -> None:
+    _write(tmp_path, "demo2/ems/artifact.txt", FIXTURE_MARKER + "; planted")
+    notes = (
+        "issuer: FIXTURE_SYNTHETIC\n"
+        "evidence_source_class: EMS_SERVICE_EVIDENCE\n"
+        "note: a signed-off scan is not a record\n"
+    )
+    _write(tmp_path, "other/notes.yaml", notes)
+    assert fixture_sweep_problems(tmp_path) == []
+    assert fixture_sweep_census(tmp_path) == {"json_files": 0, "ems_class_fixture_files": 1}

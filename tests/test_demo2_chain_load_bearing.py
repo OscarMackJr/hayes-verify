@@ -459,3 +459,114 @@ def test_every_check_entry_records_its_predicate_answer(monkeypatch: pytest.Monk
         assert recorded == [bool(answer) for _state, answer in log] == recomputed, (chain, code)
         monkeypatch.undo()
 
+
+# ---------------------------------------------------------------------------------------------
+# 35-06: conditions inside a position (R35-G1, R35-G2). Each helper below is one condition of an
+# existing chain position; neutralising it must change the pre-registered outcome, and restoring
+# it must bring the refusal back. No new chain position and no new refusal code.
+# ---------------------------------------------------------------------------------------------
+
+
+def _always_true(*_args, **_kwargs) -> bool:
+    """The neutral form a condition leg rebinds its helper to: `True` for any arguments. Named, so
+    a traceback names the substitution."""
+    return True
+
+
+def _class_status(cls: str, status: str, **extra):
+    """A before/after check: `cls` reads `status`, any `extra` entry fields hold, and the other
+    five classes are `ACQUIRED`."""
+
+    def _check(result: dict) -> None:
+        assert result["run"]["state"] == "RUN_ACCEPTED", result["run"]["reasons"]
+        entry = result["classes"][cls]
+        assert entry["status"] == status, (entry["status"], entry["reasons"])
+        for field, value in extra.items():
+            assert entry[field] == value, field
+        assert _others(result, cls) == dict.fromkeys(_others(result, cls), "ACQUIRED")
+
+    return _check
+
+
+def _seam_refused(code: str | None):
+    def _check(envelope: dict) -> None:
+        assert envelope["refused"] == code, envelope["refusal_reasons"]
+        if code is None:
+            assert envelope["refusal_reasons"] == ()
+
+    return _check
+
+
+def _drive_seam_provenance_with_edge_space() -> dict:
+    provenance = {
+        "issuer": "FIXTURE_SYNTHETIC",
+        "supplied_by": " fixture author",
+        "original_locator": "x",
+    }
+    return _real_service_seam(provenance=provenance)()
+
+
+def _drive_class_provenance_with_edge_space() -> dict:
+    provenance = dict(_supplied_envelope(SERVICE, ())["provenance"], supplied_by=" x")
+    held = (_good(SERVICE, 31),)
+    return _in_class(SERVICE, _supplied_envelope(SERVICE, held, provenance=provenance))
+
+
+def _drive_class_declared_item_with_edge_space() -> dict:
+    envelope = {
+        "records": (_good(PLATFORM, 21),),
+        "read_error": None,
+        "unreadable_items": (" x",),
+    }
+    return _in_class(PLATFORM, envelope)
+
+
+def _drive_class_empty_with_junk_provenance() -> dict:
+    junk = {"issuer": "VENDOR", "x": 1}
+    return _in_class(SERVICE, _supplied_envelope(SERVICE, (), provenance=junk))
+
+
+def _drive_class_reasons_without_a_refusal() -> dict:
+    envelope = _supplied_envelope(
+        SERVICE, (_good(SERVICE, 31),), refusal_reasons=("SUPPLIED_ARTIFACT_DIGEST_MISMATCH",)
+    )
+    return _in_class(SERVICE, envelope)
+
+
+CONDITION_LEGS = (
+    ("seam", "_value_is_structural", _drive_seam_provenance_with_edge_space,
+     _seam_refused("SUPPLIED_ARTIFACT_PROVENANCE_INCOMPLETE"), _seam_refused(None)),
+    ("class", "_value_is_structural", _drive_class_provenance_with_edge_space,
+     _class_status(SERVICE, "EVIDENCE_SUPPLIED_METADATA_MALFORMED"),
+     _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_value_is_structural", _drive_class_declared_item_with_edge_space,
+     _class_status(PLATFORM, "SOURCE_UNAVAILABLE"),
+     _class_status(PLATFORM, "ACQUISITION_INCOMPLETE", unreadable_items=(" x",))),
+    ("class", "_provenance_is_absent_or_sound", _drive_class_empty_with_junk_provenance,
+     _class_status(SERVICE, "EVIDENCE_SUPPLIED_METADATA_MALFORMED"),
+     _class_status(SERVICE, "EVIDENCE_MISSING")),
+    ("class", "_refusal_reasons_are_empty", _drive_class_reasons_without_a_refusal,
+     _class_status(SERVICE, "EVIDENCE_ARTIFACT_REFUSED"),
+     _class_status(SERVICE, "ACQUIRED")),
+)
+
+
+@pytest.mark.parametrize(
+    ("module_key", "helper_name", "driver", "before", "after"),
+    CONDITION_LEGS,
+    ids=[f"{leg[0]}-{leg[1]}-{n}" for n, leg in enumerate(CONDITION_LEGS)],
+)
+def test_each_condition_inside_a_position_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, module_key: str, helper_name: str, driver, before, after
+) -> None:
+    module = _MODULE_OF[module_key]
+    assert callable(getattr(module, helper_name)), helper_name
+
+    before(driver())
+
+    monkeypatch.setattr(module, helper_name, _always_true)
+    after(driver())
+    monkeypatch.undo()
+
+    before(driver())
+

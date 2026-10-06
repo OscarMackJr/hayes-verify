@@ -346,3 +346,39 @@ serial in the background; judged from pytest's own final summary line only.
 schemas .gitignore pyproject.toml docs/demo1a docs/demo1b; echo EXIT=$?` printed `EXIT=0`.
 `git ls-files src/hayes_verify | grep -c "demo2_"` printed `2` (R35-P1).
 The three-shard full suite is the orchestrator's phase-close step.
+
+## 35-06 Task 1
+
+Gap closure (R35-G1): structural values, empty-class provenance, refusal reasons (CR35-02, 05, 06,
+07). Preconditions: N0 = 265 (`git status --porcelain | wc -l`); `ps -W | grep -i venv | grep -ic
+"pytho[n]"` printed `0` before every run. Before: the three files read `137 passed`.
+
+Harness note (recorded, not a deviation of the plan). The first R2-R4 pass was discarded: R3 and R4
+insert the same number of bytes and ran within one second, so R4's disarm picked up R3's cached
+bytecode and R4's node read `1 passed` (it measured R3's disarm, not R4's). The harness was then
+changed to give each disarmed file a unique mtime and to run with `-B` and
+`PYTHONDONTWRITEBYTECODE=1`; R1-R4 below are the re-run, all four. Each disarm inserts `return True`
+as the first body statement of the named helper (file backup in the scratchpad before disarm; the
+file is rewritten from the original bytes in a `finally`).
+
+- R1 (seam `_value_is_structural` -> `return True`), node
+  `tests/test_demo2_supplied_artifact_seam.py::test_provenance_with_edge_whitespace_or_a_control_character_is_refused[supplied_by-edge-leading]`
+  fails on its own assertion: `AssertionError: assert None == 'SUPPLIED_ARTIFACT_PROVENANCE_INCOMPLETE'`
+  (`1 failed in 0.13s`). sha256 before = after =
+  `4f51da103462383cc28caf8c39e00a7f74346d1bc4399e51da88aad921aa180b`.
+- R2 (orchestrator `_value_is_structural` -> `return True`), nodes
+  `tests/test_demo2_evidence_acquisition.py::test_provenance_that_is_not_structural_is_refused[supplied_by-edge-leading]`
+  fails `assert 'ACQUIRED' == 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'` (`1 failed in 0.22s`) and
+  `...::test_a_declared_item_that_is_not_structural_is_source_unavailable` fails
+  `assert 'ACQUISITION_INCOMPLETE' == 'SOURCE_UNAVAILABLE'` (`1 failed in 0.20s`).
+- R3 (`_provenance_is_absent_or_sound` -> `return True`), node
+  `...::test_provenance_on_an_empty_class_is_none_or_sound` fails
+  `assert 'EVIDENCE_MISSING' == 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'` (`1 failed in 0.26s`).
+- R4 (`_refusal_reasons_are_empty` -> `return True`), node
+  `...::test_refusal_reasons_without_a_refusal_are_refused` fails
+  `assert 'ACQUIRED' == 'EVIDENCE_ARTIFACT_REFUSED'` (`1 failed in 0.44s`).
+- R2, R3, R4 on `src/hayes_verify/demo2_evidence_acquisition.py`: sha256 before = after =
+  `d44894c31416b5d959ca4aed936396e58ccb4d5d0970118dd75d3e5d2a0d68e2` for each.
+
+GREEN after every restore: the three files read `176 passed in 0.45s`; the nine
+`tests/test_demo2_*.py` files read `281 passed in 16.73s`.

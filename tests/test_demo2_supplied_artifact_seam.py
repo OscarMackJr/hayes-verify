@@ -378,3 +378,34 @@ def test_the_supplied_form_is_the_ruled_design_03_value() -> None:
     for cls in CLASSES:
         for slot in _row(cls)["slots"]:
             assert slot["source"] == seam.SUPPLIED_ARTIFACT_FORM
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-06 (R35-G1): structural provenance values
+# ---------------------------------------------------------------------------------------------
+
+_STRUCTURAL_REFUSALS = (
+    ("edge-leading", " x"),
+    ("edge-trailing", "x "),
+    ("embedded-newline", "a\nb"),
+    ("embedded-tab", "a\tb"),
+    ("trailing-newline", "x\n"),
+    ("nul", "a\x00b"),
+)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param(field, value, id=f"{field}-{label}")
+        for field in seam.PROVENANCE_FIELDS
+        for label, value in _STRUCTURAL_REFUSALS
+    ],
+)
+def test_provenance_with_edge_whitespace_or_a_control_character_is_refused(
+    field: str, value: str
+) -> None:
+    provenance = dict(GOOD_PROVENANCE, **{field: value})
+    envelope = _run("EMS_ORGANIZATIONAL_EVIDENCE", provenance=provenance)
+    assert envelope["refused"] == "SUPPLIED_ARTIFACT_PROVENANCE_INCOMPLETE"
+    assert envelope["records"] == ()

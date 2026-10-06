@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
+import re
 from pathlib import Path
 
+import demo3_schema_checks
 import pytest
 import test_aa4_launcher_purity
 from test_aa4_launcher_purity import ALLOWED_IMPORTS, FIRST_PARTY, assert_pure, import_closure
@@ -731,3 +734,146 @@ def test_the_orchestrator_import_closure_is_allowlisted() -> None:
     assert tops == {"__future__", "typing"}
     assert dynamic == []
     assert import_closure is test_aa4_launcher_purity.import_closure
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-06 Task 1 (R35-G1): structural values, empty-class provenance, refusal reasons
+# ---------------------------------------------------------------------------------------------
+
+_STRUCTURAL_LABELS = (
+    ("edge-leading", " x"),
+    ("edge-trailing", "x "),
+    ("embedded-newline", "a\nb"),
+    ("embedded-tab", "a\tb"),
+    ("trailing-newline", "x\n"),
+    ("nul", "a\x00b"),
+)
+
+
+def _service_entry(envelope: object) -> dict:
+    cls = "EMS_SERVICE_EVIDENCE"
+    result = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))
+    return result["classes"][cls]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param(field, value, id=f"{field}-{label}")
+        for field in ("supplied_by", "original_locator")
+        for label, value in _STRUCTURAL_LABELS
+    ],
+)
+def test_provenance_that_is_not_structural_is_refused(field: str, value: str) -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    provenance = dict(_supplied_envelope(cls, ())["provenance"], **{field: value})
+    entry = _service_entry(_supplied_envelope(cls, (_record(cls, 31),), provenance=provenance))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    assert entry["provenance"] is None
+    assert entry["records"] == ()
+
+
+def test_provenance_on_an_empty_class_is_none_or_sound() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    junk = {"issuer": "VENDOR", "x": 1}
+    entry = _service_entry(_supplied_envelope(cls, (), provenance=junk))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    assert entry["provenance"] is None
+    entry = _service_entry(_supplied_envelope(cls, (), provenance=None))
+    assert entry["status"] == "EVIDENCE_MISSING"
+    errored = _supplied_envelope(cls, (), provenance=junk, read_error="X")
+    entry = _service_entry(errored)
+    assert entry["status"] == "SOURCE_UNAVAILABLE"
+    assert entry["provenance"] is None
+    sound = _supplied_envelope(cls, ())["provenance"]
+    entry = _service_entry(_supplied_envelope(cls, (), provenance=dict(sound, supplied_by=" x")))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+
+
+def test_a_declared_item_that_is_not_structural_is_source_unavailable() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    for item in (" x", "x ", "a\nb", "x\n", "a\x00b"):
+        entry = _service_entry(_supplied_envelope(cls, (), unreadable_items=(item,)))
+        assert entry["status"] == "SOURCE_UNAVAILABLE", repr(item)
+        assert entry["source_failure"] == "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+        assert entry["unreadable_items"] != ()
+        assert all(acquisition._value_is_structural(x) for x in entry["unreadable_items"])
+    repo = "EMS_REPOSITORY_EVIDENCE"
+    envelope = _plain_envelope((), missing_paths=(" docs/a.md",))
+    entry = acquisition.acquire_six_class_evidence(**_with_class_envelope(repo, envelope))[
+        "classes"
+    ][repo]
+    assert entry["status"] == "SOURCE_UNAVAILABLE"
+    assert entry["source_failure"] == "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+    assert entry["unreadable_items"] == ("' docs/a.md'",)
+    assert _service_entry(_supplied_envelope(cls, (), unreadable_items=(" x",)))[
+        "unreadable_items"
+    ] == ("' x'",)
+    errored = _supplied_envelope(cls, (), read_error="X", unreadable_items=("",))
+    entry = _service_entry(errored)
+    assert entry["source_failure"] == "SOURCE_FAILURE_READ_ERROR"
+    assert entry["unreadable_items"] == ("''",)
+
+
+def test_refusal_reasons_without_a_refusal_are_refused() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    reasons = ("SUPPLIED_ARTIFACT_DIGEST_MISMATCH",)
+    held = (_record(cls, 31),)
+    entry = _service_entry(_supplied_envelope(cls, held, refusal_reasons=reasons))
+    assert entry["status"] == "EVIDENCE_ARTIFACT_REFUSED"
+    assert entry["records"] == ()
+    entry = _service_entry(_supplied_envelope(cls, (), refusal_reasons=reasons))
+    assert entry["status"] == "EVIDENCE_ARTIFACT_REFUSED"
+    assert entry["status"] != "EVIDENCE_MISSING"
+    for bad in ("x", None):
+        entry = _service_entry(_supplied_envelope(cls, held, refusal_reasons=bad))
+        assert entry["status"] == "EVIDENCE_ARTIFACT_REFUSED", repr(bad)
+    entry = _service_entry(_supplied_envelope(cls, held, refusal_reasons=()))
+    assert entry["status"] == "ACQUIRED"
+    assert BASELINE["EMS_PLATFORM_EVIDENCE"] == "ACQUIRED"
+
+
+_STRUCTURAL_CORPUS = (
+    "x",
+    "a b",
+    "ok-value",
+    "a\u2028b",
+    "Organizational evidence",
+    "tests/fixtures/demo2/x",
+    "",
+    " ",
+    "\t",
+    " x",
+    "x ",
+    "a\tb",
+    "a\nb",
+    "x\n",
+    "a\rb",
+    "a\x00b",
+    "a\x1cb",
+    "x\x7f",
+    "\u00a0x",
+    "x\u00a0",
+    "\u0085",
+    "\x1c",
+    "x\x0b",
+)
+
+
+def test_the_structural_predicates_equal_the_contract_pattern() -> None:
+    schema_path = REPO_ROOT / "docs" / "demo3" / "ACQUISITION_OUTPUT.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    control_pattern = schema["$defs"]["no_control_characters"]["not"]["pattern"]
+
+    def contract(text: str) -> bool:
+        structural = re.search(demo3_schema_checks.STRUCTURAL_PATTERN, text) is not None
+        return structural and re.search(control_pattern, text) is None
+
+    assert len(_STRUCTURAL_CORPUS) == 23
+    for text in _STRUCTURAL_CORPUS:
+        answer = contract(text)
+        assert seam._value_is_structural(text) is answer, repr(text)
+        assert acquisition._value_is_structural(text) is answer, repr(text)
+    accepted = [text for text in _STRUCTURAL_CORPUS if contract(text)]
+    assert accepted == list(_STRUCTURAL_CORPUS[:6])
+    assert re.search(demo3_schema_checks.STRUCTURAL_PATTERN, "x\n")

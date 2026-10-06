@@ -162,9 +162,26 @@ def _recomputed_digest_matches(state: dict) -> bool:
     return hashlib.sha256(artifact).hexdigest() == digest
 
 
+def _value_is_structural(value: object) -> bool:
+    """`value` is a non-empty string whose first and last characters are not whitespace and which
+    holds no carriage return, line feed, tab, C0 control character or DEL. The orchestrator
+    restates this predicate; `test_the_structural_predicates_equal_the_contract_pattern` pins
+    both to the closed output contract."""
+    if not isinstance(value, str) or not value:
+        return False
+    if value[0].isspace() or value[-1].isspace():
+        return False
+    return all(
+        character not in "\r\n\t" and ord(character) >= 32 and ord(character) != 127
+        for character in value
+    )
+
+
 def _provenance_is_complete(state: dict) -> bool:
-    """The provenance is a Mapping whose key set is exactly the three fields, each value a string
-    holding at least one non-whitespace character."""
+    """The provenance is a Mapping whose key set is exactly the three fields, each value a
+    structural string (no edge whitespace, no control character). Enforced by
+    `test_provenance_with_edge_whitespace_or_a_control_character_is_refused` and the
+    `_value_is_structural` condition leg."""
     provenance = state.get("provenance")
     if not isinstance(provenance, Mapping):
         return False
@@ -174,7 +191,7 @@ def _provenance_is_complete(state: dict) -> bool:
         value = provenance[field]
         if not isinstance(value, str):
             return False
-        if all(character.isspace() for character in value):
+        if not _value_is_structural(value):
             return False
     return True
 

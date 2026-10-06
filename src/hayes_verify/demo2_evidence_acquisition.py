@@ -38,6 +38,16 @@ the commit the target contract names.
 holding its record id, its `content_sha256` and the kind `OPAQUE_DIGEST_REFERENCE`. No fact is
 extracted from any artifact. `observation_binding_problems` checks the correspondence.
 
+**Structural values (R35-G1, CR35-02, CR35-05, CR35-06).** A provenance value or a declared item
+is structural when it is a non-empty string with no edge whitespace and no control character;
+`_value_is_structural` restates the seam's predicate. A class that is empty carries provenance
+only when it is `None` or sound, and a seam whose `refusal_reasons` are not empty while `refused`
+is `None` is refused at position 2, never read as missing. The enforcing checks are
+`test_provenance_that_is_not_structural_is_refused`,
+`test_provenance_on_an_empty_class_is_none_or_sound`,
+`test_a_declared_item_that_is_not_structural_is_source_unavailable` and
+`test_refusal_reasons_without_a_refusal_are_refused`.
+
 **Purity.** The import closure is `__future__` and `typing`. This module imports no provider and
 neither of the two earlier orchestrators: providers reach it only by injection, as zero-argument
 seams, from the test layer (R35-P2, D35-12). The constants it shares with the supplied-artifact
@@ -250,11 +260,19 @@ def _is_non_empty_str(value: object) -> bool:
     return isinstance(value, str) and bool(value)
 
 
-def _is_blank(value: object) -> bool:
-    """`value` is not a string holding a non-whitespace character."""
-    if not isinstance(value, str):
-        return True
-    return all(character.isspace() for character in value)
+def _value_is_structural(value: object) -> bool:
+    """`value` is a non-empty string whose first and last characters are not whitespace and which
+    holds no carriage return, line feed, tab, C0 control character or DEL. The seam module
+    restates this predicate; `test_the_structural_predicates_equal_the_contract_pattern` pins both
+    to the closed output contract."""
+    if not isinstance(value, str) or not value:
+        return False
+    if value[0].isspace() or value[-1].isspace():
+        return False
+    return all(
+        character not in "\r\n\t" and ord(character) >= 32 and ord(character) != 127
+        for character in value
+    )
 
 
 def _records_of(envelope: object) -> tuple:
@@ -268,28 +286,38 @@ def _records_of(envelope: object) -> tuple:
 
 
 def _declared_items_of(envelope: object) -> tuple[str, ...]:
-    """Every declared-unreadable or declared-missing item, as strings. A member that is not a
-    string is carried as its `repr` rather than dropped: this is a disclosure about dropped
-    items, and dropping an entry from it would be the same defect one level down."""
+    """Every declared-unreadable or declared-missing item, as structural strings. A member that
+    is not a structural string is carried as its `repr` (and that `repr` again when it is still not
+    structural) rather than dropped: this is a disclosure about dropped items, and dropping an
+    entry from it would be the same defect one level down. Every carried item is structural
+    (`test_a_declared_item_that_is_not_structural_is_source_unavailable`)."""
     if not isinstance(envelope, dict):
         return ()
     items: list[str] = []
     for key in ("unreadable_items", "missing_paths"):
         value = envelope.get(key)
         if isinstance(value, (tuple, list)):
-            items.extend(item if isinstance(item, str) else repr(item) for item in value)
+            items.extend(_carried_item(item) for item in value)
     return tuple(items)
 
 
+def _carried_item(item: object) -> str:
+    """One declared item as a structural string."""
+    if isinstance(item, str) and _value_is_structural(item):
+        return item
+    shown = repr(item)
+    return shown if _value_is_structural(shown) else repr(shown)
+
+
 def _declared_items_well_formed(envelope: dict) -> bool:
-    """A present `missing_paths` or `unreadable_items` is a tuple or list of non-empty strings."""
+    """A present `missing_paths` or `unreadable_items` is a tuple or list of structural strings."""
     for key in ("unreadable_items", "missing_paths"):
         if key not in envelope:
             continue
         value = envelope[key]
         if not isinstance(value, (tuple, list)):
             return False
-        if not all(_is_non_empty_str(item) for item in value):
+        if not all(_value_is_structural(item) for item in value):
             return False
     return True
 
@@ -426,9 +454,23 @@ def _class_seam_answered(state: dict) -> bool:
 
 
 def _class_seam_refused_nothing(state: dict) -> bool:
-    """The envelope's own `refused` is absent or `None`. Fails closed on a non-dict envelope."""
+    """The envelope's own `refused` is absent or `None`, and its `refusal_reasons` are absent or
+    empty, so a seam that lists reasons without a refusal reads as refused and never as missing.
+    Fails closed on a non-dict envelope. Enforced by
+    `test_refusal_reasons_without_a_refusal_are_refused`."""
     envelope = state.get("envelope")
-    return isinstance(envelope, dict) and envelope.get("refused") is None
+    if not isinstance(envelope, dict) or envelope.get("refused") is not None:
+        return False
+    return _refusal_reasons_are_empty(envelope)
+
+
+def _refusal_reasons_are_empty(envelope: dict) -> bool:
+    """The `refusal_reasons` key is absent, or a tuple or list of length zero. `None` or a string
+    fails closed."""
+    if "refusal_reasons" not in envelope:
+        return True
+    reasons = envelope["refusal_reasons"]
+    return isinstance(reasons, (tuple, list)) and len(reasons) == 0
 
 
 def _every_class_record_is_fixture_marked(state: dict) -> bool:
@@ -478,9 +520,14 @@ def _provenance_is_sound(provenance: object) -> bool:
         return False
     if set(provenance) != set(SUPPLIED_PROVENANCE_FIELDS):
         return False
-    if any(_is_blank(provenance[field]) for field in SUPPLIED_PROVENANCE_FIELDS):
+    if not all(_value_is_structural(provenance[field]) for field in SUPPLIED_PROVENANCE_FIELDS):
         return False
     return provenance["issuer"] in SUPPLIED_ISSUERS
+
+
+def _provenance_is_absent_or_sound(provenance: object) -> bool:
+    """`None`, or a sound provenance block: an empty class carries no junk provenance."""
+    return provenance is None or _provenance_is_sound(provenance)
 
 
 def _disclosure_is_sound(disclosure: object) -> bool:
@@ -508,7 +555,9 @@ def _supplied_metadata_is_well_formed(state: dict) -> bool:
             return False
         if not _disclosure_is_sound(envelope.get("disclosure")):
             return False
-        return not _records_of(envelope) or _provenance_is_sound(envelope.get("provenance"))
+        if _records_of(envelope):
+            return _provenance_is_sound(envelope.get("provenance"))
+        return _provenance_is_absent_or_sound(envelope.get("provenance"))
     return all(envelope.get(key) is None for key in ("slot_id", "provenance", "disclosure"))
 
 

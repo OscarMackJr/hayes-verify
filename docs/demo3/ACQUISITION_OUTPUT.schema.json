@@ -161,12 +161,22 @@
                   "additionalProperties": false,
                   "properties": {
                     "catalog_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "catalog_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -181,18 +191,33 @@
                     },
                     "premise_codes": {
                       "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/$defs/no_control_characters"
+                          }
+                        ],
                         "pattern": "^[A-Z][A-Z0-9_]*$",
                         "type": "string"
                       },
                       "type": "array"
                     },
                     "scope_registry_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "scope_registry_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -292,10 +317,20 @@
                       "type": "string"
                     },
                     "original_locator": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "supplied_by": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     }
@@ -366,6 +401,11 @@
                   "type": "null"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/no_control_characters"
+                    }
+                  ],
                   "pattern": "^[A-Z][A-Z0-9_]*$",
                   "type": "string"
                 }
@@ -417,6 +457,11 @@
             },
             "unreadable_items": {
               "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/no_control_characters"
+                  }
+                ],
                 "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                 "type": "string"
               },
@@ -500,12 +545,22 @@
                   "additionalProperties": false,
                   "properties": {
                     "catalog_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "catalog_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -520,18 +575,33 @@
                     },
                     "premise_codes": {
                       "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/$defs/no_control_characters"
+                          }
+                        ],
                         "pattern": "^[A-Z][A-Z0-9_]*$",
                         "type": "string"
                       },
                       "type": "array"
                     },
                     "scope_registry_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "scope_registry_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -631,10 +701,20 @@
                       "type": "string"
                     },
                     "original_locator": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "supplied_by": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     }
@@ -705,6 +785,11 @@
                   "type": "null"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/no_control_characters"
+                    }
+                  ],
                   "pattern": "^[A-Z][A-Z0-9_]*$",
                   "type": "string"
                 }
@@ -756,6 +841,11 @@
             },
             "unreadable_items": {
               "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/no_control_characters"
+                  }
+                ],
                 "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                 "type": "string"
               },
@@ -839,12 +929,22 @@
                   "additionalProperties": false,
                   "properties": {
                     "catalog_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "catalog_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -859,18 +959,33 @@
                     },
                     "premise_codes": {
                       "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/$defs/no_control_characters"
+                          }
+                        ],
                         "pattern": "^[A-Z][A-Z0-9_]*$",
                         "type": "string"
                       },
                       "type": "array"
                     },
                     "scope_registry_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "scope_registry_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -970,10 +1085,20 @@
                       "type": "string"
                     },
                     "original_locator": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "supplied_by": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     }
@@ -1044,6 +1169,11 @@
                   "type": "null"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/no_control_characters"
+                    }
+                  ],
                   "pattern": "^[A-Z][A-Z0-9_]*$",
                   "type": "string"
                 }
@@ -1095,6 +1225,11 @@
             },
             "unreadable_items": {
               "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/no_control_characters"
+                  }
+                ],
                 "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                 "type": "string"
               },
@@ -1296,6 +1431,11 @@
                   "type": "null"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/no_control_characters"
+                    }
+                  ],
                   "pattern": "^[A-Z][A-Z0-9_]*$",
                   "type": "string"
                 }
@@ -1339,6 +1479,11 @@
             },
             "unreadable_items": {
               "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/no_control_characters"
+                  }
+                ],
                 "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                 "type": "string"
               },
@@ -1540,6 +1685,11 @@
                   "type": "null"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/no_control_characters"
+                    }
+                  ],
                   "pattern": "^[A-Z][A-Z0-9_]*$",
                   "type": "string"
                 }
@@ -1583,6 +1733,11 @@
             },
             "unreadable_items": {
               "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/no_control_characters"
+                  }
+                ],
                 "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                 "type": "string"
               },
@@ -1666,12 +1821,22 @@
                   "additionalProperties": false,
                   "properties": {
                     "catalog_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "catalog_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -1686,18 +1851,33 @@
                     },
                     "premise_codes": {
                       "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/$defs/no_control_characters"
+                          }
+                        ],
                         "pattern": "^[A-Z][A-Z0-9_]*$",
                         "type": "string"
                       },
                       "type": "array"
                     },
                     "scope_registry_evidence_authority": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 23,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "scope_registry_scope": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "maxLength": 12,
                       "minLength": 1,
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
@@ -1797,10 +1977,20 @@
                       "type": "string"
                     },
                     "original_locator": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     },
                     "supplied_by": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/no_control_characters"
+                        }
+                      ],
                       "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                       "type": "string"
                     }
@@ -1871,6 +2061,11 @@
                   "type": "null"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/no_control_characters"
+                    }
+                  ],
                   "pattern": "^[A-Z][A-Z0-9_]*$",
                   "type": "string"
                 }
@@ -1922,6 +2117,11 @@
             },
             "unreadable_items": {
               "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/no_control_characters"
+                  }
+                ],
                 "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
                 "type": "string"
               },

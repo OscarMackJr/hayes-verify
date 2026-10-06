@@ -463,3 +463,62 @@ GREEN after the restore: `tests/test_demo2_chain_load_bearing.py` alone reads `3
 Removed-line audit, `git diff fa57181963 HEAD --numstat` over the three test files (added, removed):
 `244 0` chain, `421 1` evidence (the one removed line is the authorised
 `"slot_id": "S_SYNTHETIC_SLOT",` default), `56 0` seam.
+
+## 35-07 Task 1
+
+Control-character guard in the contract (CR35-09, D35-14), masking fixture removed (CR35-01, test
+layer), acceptance implies schema for supplied metadata (CR35-12). `ps -W | grep -i venv | grep -ic
+"pytho[n]"` printed `0` before each run. Interpreter check printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. N0 = 265. Disarm harness: backup to
+the scratchpad, sha256 recorded, exactly one replacement, a unique mtime, `-B` and
+`PYTHONDONTWRITEBYTECODE=1`, restore in a `finally`, sha256 compared (the 35-06 staleness lesson).
+
+### Test-first REDs (against the committed contract, which is the defect)
+
+- `tests/test_demo2_acquisition_output.py::test_a_control_character_in_a_structural_field_is_rejected[supplied_by]`
+  fails on its own assertion: `AssertionError: ('supplied_by', "'x\n'")`, `assert [] != []` (the
+  contract accepts "x\n").
+- `tests/test_demo2_acquisition_schema.py::test_every_structural_and_code_node_carries_the_control_character_guard`
+  fails on its own assertion: `AssertionError: ('committed', {'maxLength': 23, ... 'type': 'string'})`,
+  `assert None == [{'$ref': '#/$defs/no_control_characters'}]` (no node is guarded).
+- Both nodes together: `2 failed in 0.37s`.
+
+### Regeneration
+
+`write_acquisition_schema.py` (scratchpad; asserts the package resolves under this repository's
+`src/hayes_verify`) called `write_acquisition_schema()`. Measured against the pre-registered figures:
+sha256 `fbd90ebeee8136c457bd3c3ee6a9dc47d2ac60a0037af530a347301a5714babc` (equal), 76521 bytes
+(equal), `grep -c '"\$ref": "#/\$defs/no_control_characters"'` prints `43` (equal), `grep -c
+'"additionalProperties": false'` prints `37` (equal), `grep -c $'\r'` prints `0`.
+`schema_guard_diff.py` (base `fa57181963:docs/demo3/ACQUISITION_OUTPUT.schema.json`) printed
+`ONLY_GUARDS_ADDED 40`.
+
+GREEN after regeneration: schema and output files `48 passed in 3.23s`.
+
+### Disarm REDs (sha256 before equal to after in every case)
+
+- R-H builder: `"supplied_by": _guarded(...)` back to the bare node. Nodes
+  `tests/test_demo2_acquisition_schema.py::test_every_structural_and_code_node_carries_the_control_character_guard`
+  (`AssertionError: ('builder', {'pattern': ...` on the builder-side sweep) and
+  `tests/test_demo2_acquisition_schema.py::test_the_acquisition_schema_file_equals_its_builder` both
+  fail, `2 failed in 0.28s`. `tests/demo2_schema_builder.py` sha256 before = after =
+  `d1f104a8b05a65aaa94539b3eed886e1076d135429d6547e72a6ef0734ab1384`.
+- R-I orchestrator `_slot_is_the_design_slot` -> `return True`. Node
+  `tests/test_demo2_acquisition_output.py::test_the_stub_envelopes_carry_the_design_slot_without_repair`
+  fails: `assert 'ACQUIRED' == 'EVIDENCE_SUP...ATA_MALFORMED'` (the synthetic-slot stub is ACQUIRED),
+  `1 failed in 0.27s`.
+- R-J orchestrator `_value_is_structural` -> `return True`. Node
+  `tests/test_demo2_acquisition_output.py::test_supplied_metadata_acceptance_implies_schema_acceptance[provenance-edge-space]`
+  fails on its status assertion: `AssertionError: ('provenance-edge-space', 'ACQUIRED')`,
+  `1 failed in 0.29s`.
+- After R-I and R-J, `src/hayes_verify/demo2_evidence_acquisition.py` sha256 =
+  `c44a9e7f35caf06141aab2e68f48d56f8d0f164575c1b759caf98efabcc601a7`, equal to both backups, and
+  `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=0`.
+
+### GREEN and audits
+
+Schema and output files `48 passed in 3.23s`; the nine `tests/test_demo2_*.py` files
+`358 passed in 8.65s` (schema 14, output 34, as pre-registered). Lint of the three edited `.py`
+files: `All checks passed!`. `git diff fa57181963 --numstat`: output test `219 15`, schema test
+`30 0`; the 15 removed lines are the authorised fixture (all lines of the deleted autouse fixture and
+its two trailing blank lines).

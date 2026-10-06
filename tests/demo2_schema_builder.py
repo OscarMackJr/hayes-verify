@@ -5,7 +5,9 @@ own constants. Every enum and const is read from `hayes_verify.demo2_evidence_ac
 `hayes_verify.demo2_supplied_artifact_seam` and the design record, never retyped. The embedded
 six-field evidence record is the frozen `$defs/evidence_record`, copied with one reference-prefix
 rewrite and never amended. Every string cap cites the frozen Phase 34 measurement through
-`CAP_BASIS`; a field with no real exemplar carries a structural bound only (D34-02).
+`CAP_BASIS`; a field with no real exemplar carries a structural bound only (D34-02). Every
+structural and code node reuses the frozen `no_control_characters` guard, because `re.search` lets
+`$` match before a trailing newline (CR35-09, the CR-01 21-10 precedent).
 
 Writer (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe <scratch script calling write_acquisition_schema>
@@ -44,6 +46,12 @@ _DEFS_REFERENCE_PREFIX: Final[str] = "demo1a_contract_defs.schema.json#/$defs/"
 _CODE_PATTERN: Final[str] = r"^[A-Z][A-Z0-9_]*$"
 _DIGEST_PATTERN: Final[str] = r"^[0-9a-f]{64}$"
 _CLASS_POINTER: Final[str] = "/properties/classes/properties/"
+_CONTROL_GUARD_REF: Final[str] = "#/$defs/no_control_characters"
+
+
+def _guarded(node: dict) -> dict:
+    """A copy of `node` that also reuses the frozen control-character guard (CR35-09)."""
+    return {**node, "allOf": [{"$ref": _CONTROL_GUARD_REF}]}
 
 # The control whose design-record row holds each supplied class's slot id, and the measurement
 # kind that stands in for the class's real evidence (no real exemplar exists for any of them).
@@ -184,8 +192,8 @@ def _provenance_schema() -> dict:
         _closed(
             {
                 "issuer": _enum(seam.ISSUERS),
-                "supplied_by": {"type": "string", "pattern": STRUCTURAL_PATTERN},
-                "original_locator": {"type": "string", "pattern": STRUCTURAL_PATTERN},
+                "supplied_by": _guarded({"type": "string", "pattern": STRUCTURAL_PATTERN}),
+                "original_locator": _guarded({"type": "string", "pattern": STRUCTURAL_PATTERN}),
             }
         )
     )
@@ -195,34 +203,42 @@ def _disclosure_schema() -> dict:
     return _nullable(
         _closed(
             {
-                "catalog_evidence_authority": {
-                    "type": "string",
-                    "pattern": STRUCTURAL_PATTERN,
-                    "minLength": 1,
-                    "maxLength": 23,
-                },
-                "scope_registry_evidence_authority": {
-                    "type": "string",
-                    "pattern": STRUCTURAL_PATTERN,
-                    "minLength": 1,
-                    "maxLength": 23,
-                },
-                "catalog_scope": {
-                    "type": "string",
-                    "pattern": STRUCTURAL_PATTERN,
-                    "minLength": 1,
-                    "maxLength": 12,
-                },
-                "scope_registry_scope": {
-                    "type": "string",
-                    "pattern": STRUCTURAL_PATTERN,
-                    "minLength": 1,
-                    "maxLength": 12,
-                },
+                "catalog_evidence_authority": _guarded(
+                    {
+                        "type": "string",
+                        "pattern": STRUCTURAL_PATTERN,
+                        "minLength": 1,
+                        "maxLength": 23,
+                    }
+                ),
+                "scope_registry_evidence_authority": _guarded(
+                    {
+                        "type": "string",
+                        "pattern": STRUCTURAL_PATTERN,
+                        "minLength": 1,
+                        "maxLength": 23,
+                    }
+                ),
+                "catalog_scope": _guarded(
+                    {
+                        "type": "string",
+                        "pattern": STRUCTURAL_PATTERN,
+                        "minLength": 1,
+                        "maxLength": 12,
+                    }
+                ),
+                "scope_registry_scope": _guarded(
+                    {
+                        "type": "string",
+                        "pattern": STRUCTURAL_PATTERN,
+                        "minLength": 1,
+                        "maxLength": 12,
+                    }
+                ),
                 "evidence_authority_agreement": _enum((acquisition.AGREE, acquisition.DISAGREE)),
                 "premise_codes": {
                     "type": "array",
-                    "items": {"type": "string", "pattern": _CODE_PATTERN},
+                    "items": _guarded({"type": "string", "pattern": _CODE_PATTERN}),
                 },
             }
         )
@@ -265,10 +281,10 @@ def _class_entry_schema(class_name: str) -> dict:
             "observations": {"type": "array", "items": _observation_schema()},
             "unreadable_items": {
                 "type": "array",
-                "items": {"type": "string", "pattern": STRUCTURAL_PATTERN},
+                "items": _guarded({"type": "string", "pattern": STRUCTURAL_PATTERN}),
             },
             "source_failure": _nullable(_enum(acquisition.SOURCE_FAILURE_KINDS)),
-            "seam_refusal": _nullable({"type": "string", "pattern": _CODE_PATTERN}),
+            "seam_refusal": _nullable(_guarded({"type": "string", "pattern": _CODE_PATTERN})),
             "slot_id": _nullable(_const(_slot_id_of(class_name))) if supplied else null_only,
             "provenance": _provenance_schema() if supplied else null_only,
             "disclosure": _disclosure_schema() if supplied else null_only,

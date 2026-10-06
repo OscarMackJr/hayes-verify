@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import demo2_schema_builder as builder
@@ -57,21 +58,6 @@ def _slot_of(cls: str) -> str:
     rows = json.loads(builder.DESIGN_RECORD_PATH.read_bytes().decode("utf-8"))["rows"]
     wanted = builder._CONTROL_OF_CLASS[cls]
     return next(row["slots"][0]["slot_id"] for row in rows if row["control_id"] == wanted)
-
-
-@pytest.fixture(autouse=True)
-def _design_slot_for_stub_envelopes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The stub supplied envelopes of the shared test helpers carry a synthetic slot id; the
-    contract pins each class's design-record slot id, so the stubs are given that slot id by
-    default. Only the default changes; an explicit override still wins."""
-    original = stubs._supplied_envelope
-
-    def _with_design_slot(cls: str, held, **overrides) -> dict:
-        overrides.setdefault("slot_id", _slot_of(cls))
-        return original(cls, held, **overrides)
-
-    monkeypatch.setattr(stubs, "_supplied_envelope", _with_design_slot)
-    monkeypatch.setattr(chain_tests, "_supplied_envelope", _with_design_slot)
 
 
 def _fixture_result() -> dict:
@@ -217,3 +203,221 @@ def test_observation_binding_is_checked_beside_the_schema() -> None:
     assert _errors(mutated) == []
     problems = acquisition.observation_binding_problems(mutated)
     assert problems != [] and any("does not bind" in problem for problem in problems)
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-07 (R35-G1): the control-character guard, the no-repair stubs, metadata implies schema
+# ---------------------------------------------------------------------------------------------
+
+_CODE_SHAPE = r"^[A-Z][A-Z0-9_]*$"
+_DISCLOSURE = ("disclosure",)
+# id -> (path under the service class entry, wrapped in a list, code-shaped)
+_CONTROL_FIELDS = {
+    "supplied_by": (("provenance", "supplied_by"), False, False),
+    "original_locator": (("provenance", "original_locator"), False, False),
+    "catalog_evidence_authority": (_DISCLOSURE + ("catalog_evidence_authority",), False, False),
+    "scope_registry_evidence_authority": (
+        _DISCLOSURE + ("scope_registry_evidence_authority",),
+        False,
+        False,
+    ),
+    "catalog_scope": (_DISCLOSURE + ("catalog_scope",), False, False),
+    "scope_registry_scope": (_DISCLOSURE + ("scope_registry_scope",), False, False),
+    "premise_code": (_DISCLOSURE + ("premise_codes",), True, True),
+    "unreadable_item": (("unreadable_items",), True, False),
+    "seam_refusal": (("seam_refusal",), False, True),
+}
+
+
+def _place(instance: dict, path: tuple[str, ...], value: object) -> dict:
+    """A deep copy of the instance with `value` written at `path` of the service class entry."""
+    mutated = copy.deepcopy(instance)
+    node = mutated["classes"][SERVICE]
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = value
+    return mutated
+
+
+@pytest.mark.parametrize("field", list(_CONTROL_FIELDS))
+def test_a_control_character_in_a_structural_field_is_rejected(field: str) -> None:
+    path, wrapped, is_code = _CONTROL_FIELDS[field]
+    pattern = _CODE_SHAPE if is_code else checks.STRUCTURAL_PATTERN
+    instance = _as_json(_fixture_result())
+    assert _errors(instance) == []
+
+    def shaped(value: str) -> object:
+        return [value] if wrapped else value
+
+    assert _errors(_place(instance, path, shaped("ABC" if is_code else "x"))) == []
+    dirty = ("ABC\n",) if is_code else ("x\n", "a\x00b")
+    for value in dirty:
+        assert re.search(pattern, value) is not None, repr(value)
+        assert _errors(_place(instance, path, shaped(value))) != [], (field, repr(value))
+
+
+def test_the_stub_envelopes_carry_the_design_slot_without_repair() -> None:
+    repair_name = "_design_slot" + "_for_stub_envelopes"
+    assert repair_name not in globals()
+    source = Path(__file__).read_text(encoding="utf-8")
+    assert "@pytest.fixture(" + "autouse=True)" not in source
+    for cls in SUPPLIED:
+        assert stubs._supplied_envelope(cls, ())["slot_id"] == _slot_of(cls)
+
+    synthetic = "S_SYNTHETIC" + "_SLOT"
+    envelope = stubs._supplied_envelope(SERVICE, (stubs._record(SERVICE, 91),), slot_id=synthetic)
+    result = acquisition.acquire_six_class_evidence(**stubs._with_class_envelope(SERVICE, envelope))
+    entry = result["classes"][SERVICE]
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    assert entry["slot_id"] is None
+    assert _errors(_as_json(result)) == []
+
+    instance = _as_json(_fixture_result())
+    assert _errors(instance) == []
+    for wrong in ("S075_EMS_SCAN_RECORD", synthetic):
+        assert _errors(_place(instance, ("slot_id",), wrong)) != [], wrong
+
+
+_EMS = "EMS_EMS_EVIDENCE"
+
+
+def _metadata_envelope(cls: str, **overrides) -> dict:
+    return stubs._supplied_envelope(cls, (stubs._record(cls, 91),), **overrides)
+
+
+def _provenance_with(**changes):
+    def _build(cls: str) -> dict:
+        base = stubs._supplied_envelope(cls, ())["provenance"]
+        return _metadata_envelope(cls, provenance=base | changes)
+
+    return _build
+
+
+def _disclosure_with(**changes):
+    def _build(cls: str) -> dict:
+        base = stubs._supplied_envelope(cls, ())["disclosure"]
+        return _metadata_envelope(cls, disclosure=base | changes)
+
+    return _build
+
+
+def _other_slot(cls: str) -> str:
+    return "S075_EMS_SCAN_RECORD" if cls != _EMS else "S030_DR_TEST_RECORD"
+
+
+def _other_class(cls: str) -> str:
+    return _EMS if cls != _EMS else SERVICE
+
+
+_MALFORMED = "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+# id -> (builder taking a class, expected status, optional (output path, defective value))
+_METADATA_MUTATIONS = {
+    "wrong-slot": (
+        lambda cls: _metadata_envelope(cls, slot_id=_other_slot(cls)),
+        _MALFORMED,
+        (("slot_id",), "S075_EMS_SCAN_RECORD"),
+    ),
+    "provenance-edge-space": (
+        _provenance_with(supplied_by=" x"),
+        _MALFORMED,
+        (("provenance", "supplied_by"), " x"),
+    ),
+    "provenance-embedded-newline": (
+        _provenance_with(original_locator="a\nb"),
+        _MALFORMED,
+        (("provenance", "original_locator"), "a\nb"),
+    ),
+    "provenance-trailing-newline": (
+        _provenance_with(supplied_by="x\n"),
+        _MALFORMED,
+        (("provenance", "supplied_by"), "x\n"),
+    ),
+    "provenance-nul": (
+        _provenance_with(supplied_by="a\x00b"),
+        _MALFORMED,
+        (("provenance", "supplied_by"), "a\x00b"),
+    ),
+    "disclosure-over-cap": (
+        _disclosure_with(catalog_scope="A" * 13, scope_registry_scope="A" * 13),
+        _MALFORMED,
+        (("disclosure", "catalog_scope"), "A" * 13),
+    ),
+    "premise-lowercase": (
+        _disclosure_with(premise_codes=("lower",)),
+        _MALFORMED,
+        (("disclosure", "premise_codes"), ["lower"]),
+    ),
+    "agreement-mismatch": (
+        _disclosure_with(
+            catalog_evidence_authority="Organizational evidence",
+            scope_registry_evidence_authority="Service evidence",
+            evidence_authority_agreement="AGREE",
+        ),
+        _MALFORMED,
+        None,
+    ),
+    "junk-provenance-empty-records": (
+        lambda cls: stubs._supplied_envelope(cls, (), provenance={"issuer": "VENDOR", "x": 1}),
+        _MALFORMED,
+        (("provenance",), {"issuer": "VENDOR", "x": 1}),
+    ),
+    "unreadable-edge-space": (
+        lambda cls: _metadata_envelope(cls, unreadable_items=(" x",)),
+        _UNAVAILABLE,
+        (("unreadable_items",), [" x"]),
+    ),
+    "unreadable-empty-on-read-error": (
+        lambda cls: _metadata_envelope(cls, read_error="X", unreadable_items=("",)),
+        _UNAVAILABLE,
+        (("unreadable_items",), [""]),
+    ),
+    "ems-live-api-pull-form": (
+        lambda cls: _metadata_envelope(cls, acquisition_form="LIVE_API_PULL"),
+        _MALFORMED,
+        None,
+    ),
+    "envelope-class-mismatch": (
+        lambda cls: _metadata_envelope(cls, evidence_source_class=_other_class(cls)),
+        _MALFORMED,
+        None,
+    ),
+    "refusal-reasons-without-refusal": (
+        lambda cls: _metadata_envelope(
+            cls, refusal_reasons=("SUPPLIED_ARTIFACT_DIGEST_MISMATCH",), refused=None
+        ),
+        "EVIDENCE_ARTIFACT_REFUSED",
+        None,
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(_METADATA_MUTATIONS))
+def test_supplied_metadata_acceptance_implies_schema_acceptance(name: str) -> None:
+    build, expected, injection = _METADATA_MUTATIONS[name]
+    cls = _EMS if name == "ems-live-api-pull-form" else SERVICE
+    result = acquisition.acquire_six_class_evidence(**stubs._with_class_envelope(cls, build(cls)))
+    status = result["classes"][cls]["status"]
+    assert status == expected, (name, status)
+    assert status != acquisition.ACQUIRED, name
+    assert _errors(_as_json(result)) == [], name
+    if injection is not None:
+        path, value = injection
+        valid = _as_json(_fixture_result())
+        assert _errors(valid) == []
+        assert _errors(_place(valid, path, value)) != [], f"the contract accepts: {name}"
+
+
+def test_no_supplied_metadata_mutation_reaches_an_invalid_output() -> None:
+    assert len(_METADATA_MUTATIONS) == 14
+    acquisitions = 0
+    for name, (build, expected, _injection) in _METADATA_MUTATIONS.items():
+        for cls in SUPPLIED:
+            result = acquisition.acquire_six_class_evidence(
+                **stubs._with_class_envelope(cls, build(cls))
+            )
+            status = result["classes"][cls]["status"]
+            assert status == expected, (name, cls, status)
+            assert _errors(_as_json(result)) == [], (name, cls)
+            acquisitions += 1
+    assert acquisitions == 56

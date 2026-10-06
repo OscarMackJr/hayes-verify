@@ -199,6 +199,36 @@ def test_no_bare_supported_word_in_the_schema_or_builder() -> None:
     assert _BARE_WORD.search(planted) is not None
 
 
+def _pattern_nodes(node: object, pattern: str) -> list[dict]:
+    found: list[dict] = []
+    if isinstance(node, dict):
+        if node.get("pattern") == pattern:
+            found.append(node)
+        for value in node.values():
+            found.extend(_pattern_nodes(value, pattern))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(_pattern_nodes(item, pattern))
+    return found
+
+
+def test_every_structural_and_code_node_carries_the_control_character_guard() -> None:
+    guard = [{"$ref": "#/$defs/no_control_characters"}]
+    frozen = json.loads(builder.DEFS_SCHEMA_PATH.read_bytes().decode("utf-8"))["$defs"]
+    committed = _schema()
+    assert committed["$defs"]["no_control_characters"] == frozen["no_control_characters"]
+    for label, document in (
+        ("committed", committed),
+        ("builder", builder.build_acquisition_schema()),
+    ):
+        stripped = builder.schema_without_frozen_copies(document)
+        structural = _pattern_nodes(stripped, checks.STRUCTURAL_PATTERN)
+        code = _pattern_nodes(stripped, r"^[A-Z][A-Z0-9_]*$")
+        assert (len(structural), len(code)) == (30, 10), label
+        for node in structural + code:
+            assert node.get("allOf") == guard, (label, node)
+
+
 @pytest.mark.parametrize("name", acquisition.SIX_EVIDENCE_SOURCE_CLASSES)
 def test_each_class_entry_is_closed_with_the_fourteen_contract_keys(name: str) -> None:
     entry = _schema()["properties"]["classes"]["properties"][name]

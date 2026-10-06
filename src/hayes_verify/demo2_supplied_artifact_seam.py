@@ -14,9 +14,12 @@ enforcing check.
 **It never parses content (D35-05).** The bytes are hashed and nothing else: they are not decoded,
 split, loaded or read for any field. Deciding what an artifact *means* is a collector's concern in
 a later phase, and a seam that interpreted bytes would invent a shape no real exemplar of these
-artifacts supports. `test_the_seam_never_parses_artifact_content` and
-`test_artifact_bytes_reach_only_the_digest_and_the_type_check` are the enforcing checks, and
-non-UTF-8 bytes are ingested cleanly as the proof that nothing decodes them.
+artifacts supports. `test_the_seam_never_parses_artifact_content`,
+`test_artifact_bytes_reach_only_the_digest_and_the_type_check` and
+`test_the_artifact_bytes_are_unreachable_through_state_or_self` are the enforcing checks, and
+non-UTF-8 bytes are ingested cleanly as the proof that nothing decodes them. Predicates receive
+the shared state only through constant keys, so no predicate can reach the bytes except by naming
+them.
 
 **The EMS class takes this form and no other.** DESIGN-03 ruled the acquisition form of the EMS
 class as the digest-bound supplied artifact, recorded as `SUPPLIED_ARTIFACT_FORM`.

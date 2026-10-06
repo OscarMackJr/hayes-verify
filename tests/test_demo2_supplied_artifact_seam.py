@@ -409,6 +409,220 @@ def test_the_artifact_byte_scan_passes_a_digest_only_planted_use() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# The artifact bytes are unreachable through the shared state or through self (CR35R2-W3)
+# ---------------------------------------------------------------------------------------------
+
+_REACH_FORBIDDEN_CALLS = frozenset(
+    {"vars", "getattr", "locals", "dir", "eval", "exec", "compile", "__import__"}
+)
+
+
+def _is_str_constant(node: object) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def _state_use_is_allowed(node: ast.Name, parent: ast.AST, grand: ast.AST | None) -> bool:
+    """R1: the name `state` appears only as a constant-key `.get` or subscript, as the one
+    dict-literal assignment, or as the one argument of the chain dispatch."""
+    if isinstance(parent, ast.Attribute):
+        return (
+            parent.value is node
+            and parent.attr == "get"
+            and isinstance(grand, ast.Call)
+            and grand.func is parent
+            and bool(grand.args)
+            and _is_str_constant(grand.args[0])
+        )
+    if isinstance(parent, ast.Subscript):
+        return parent.value is node and _is_str_constant(parent.slice)
+    if isinstance(parent, ast.Assign):
+        return (
+            len(parent.targets) == 1
+            and parent.targets[0] is node
+            and isinstance(parent.value, ast.Dict)
+            and all(_is_str_constant(key) for key in parent.value.keys)
+        )
+    if isinstance(parent, ast.Call):
+        return (
+            isinstance(parent.func, ast.Subscript)
+            and len(parent.args) == 1
+            and parent.args[0] is node
+            and not parent.keywords
+        )
+    return False
+
+
+def _is_dunder_attribute(node: ast.Attribute) -> bool:
+    """R3: a dunder attribute, anywhere in the module."""
+    return node.attr.startswith("__") and node.attr.endswith("__") and len(node.attr) > 4
+
+
+def _self_use_is_allowed(node: ast.Name, parent: ast.AST) -> bool:
+    """R2: the name `self` appears only as the value of a non-dunder attribute."""
+    return (
+        isinstance(parent, ast.Attribute)
+        and parent.value is node
+        and not _is_dunder_attribute(parent)
+    )
+
+
+def _is_forbidden_reach_call(node: ast.Call, parent: ast.AST) -> bool:
+    """R4: a call that can reach an object's contents by name, or `globals()` other than as a
+    plain single-name assignment."""
+    if not isinstance(node.func, ast.Name):
+        return False
+    if node.func.id in _REACH_FORBIDDEN_CALLS:
+        return True
+    if node.func.id != "globals":
+        return False
+    return not (
+        isinstance(parent, ast.Assign)
+        and parent.value is node
+        and len(parent.targets) == 1
+        and isinstance(parent.targets[0], ast.Name)
+    )
+
+
+def _seam_check_tuples(tree: ast.Module) -> list[ast.Tuple]:
+    found: list[ast.Tuple] = []
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign):
+            names = [target.id for target in statement.targets if isinstance(target, ast.Name)]
+            value = statement.value
+        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
+            names = [statement.target.id]
+            value = statement.value
+        else:
+            continue
+        if "_SEAM_CHECKS" in names and isinstance(value, ast.Tuple):
+            found.append(value)
+    return found
+
+
+def _registered_predicate_names(tree: ast.Module) -> list[str]:
+    names: list[str] = []
+    for chain in _seam_check_tuples(tree):
+        for pair in chain.elts:
+            if not isinstance(pair, ast.Tuple) or len(pair.elts) != 2:
+                continue
+            if _is_str_constant(pair.elts[1]):
+                names.append(pair.elts[1].value)
+    return names
+
+
+def _chain_predicate_parameter_problems(tree: ast.Module) -> list[str]:
+    """R5: every registered chain predicate is a module-level function taking exactly `state`."""
+    functions = {
+        statement.name: statement
+        for statement in tree.body
+        if isinstance(statement, ast.FunctionDef)
+    }
+    problems: list[str] = []
+    for name in _registered_predicate_names(tree):
+        function = functions.get(name)
+        if function is None:
+            problems.append(f"_SEAM_CHECKS registers {name}, which is not a module-level function")
+            continue
+        arguments = function.args
+        parameters = [argument.arg for argument in arguments.args]
+        extras = (
+            arguments.posonlyargs or arguments.kwonlyargs or arguments.vararg or arguments.kwarg
+        )
+        if parameters != ["state"] or extras:
+            problems.append(f"_SEAM_CHECKS registers {name}, whose parameters are not state")
+    return problems
+
+
+def _state_and_self_reach_problems(
+    source: str,
+) -> tuple[list[str], dict[str, int], list[str]]:
+    """(problems, allowed uses of `state` and of `self`, registered predicate names)."""
+    tree = ast.parse(source)
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    problems: list[str] = []
+    counts = {"state": 0, "self": 0}
+    for node in ast.walk(tree):
+        parent = parents.get(node)
+        if parent is None:
+            continue
+        if isinstance(node, ast.Name) and node.id == "state":
+            if _state_use_is_allowed(node, parent, parents.get(parent)):
+                counts["state"] += 1
+            else:
+                problems.append(f"line {node.lineno}: state is used by a {type(parent).__name__}")
+        elif isinstance(node, ast.Name) and node.id == "self":
+            if _self_use_is_allowed(node, parent):
+                counts["self"] += 1
+            else:
+                problems.append(f"line {node.lineno}: self is used by a {type(parent).__name__}")
+        elif isinstance(node, ast.Attribute) and _is_dunder_attribute(node):
+            problems.append(f"line {node.lineno}: the dunder attribute {node.attr}")
+        elif isinstance(node, ast.Call) and _is_forbidden_reach_call(node, parent):
+            problems.append(f"line {node.lineno}: a forbidden reach call {node.func.id}")
+    problems.extend(_chain_predicate_parameter_problems(tree))
+    return problems, counts, _registered_predicate_names(tree)
+
+
+_PLANTED_REACH_FORMS = {
+    "values-iteration": (
+        "for v in state.values():",
+        "    if type(v) is bytes:",
+        "        return v[:4] == b'%PDF'",
+    ),
+    "vars-of-self": ("return vars(self)['_artifact' + '_bytes'].decode()",),
+    "self-dunder-dict": (
+        "d = self.__dict__",
+        "return [x for x in d.values() if type(x) is bytes][0].hex()",
+    ),
+    "computed-subscript-key": ("k = 'artifact_' + 'bytes'", "return state[k].decode('latin-1')"),
+    "f-string-get-key": ("return state.get(f\"artifact_{'bytes'}\").split(b',')",),
+    "str-of-state": ("return 'PDF' in str(state)",),
+    "getattr-computed": ("name = '_artifact' + '_bytes'", "return getattr(self, name)"),
+    "state-alias": ("s = state", "return s"),
+    "iterate-state": ("for key in state:", "    return key"),
+    "locals-call": ("return locals()",),
+    "type-of-self-dict": ("return type(self).__dict__",),
+    "state-passed-on": ("return _helper(state)",),
+    "fstring-of-state": ("return f'{state}'",),
+    "star-star-state": ("return dict(**state)",),
+    "self-alias": ("alias = self", "return alias"),
+    "function-globals": ('return _planted.__globals__["SuppliedArtifactSeam"]',),
+    "globals-call": ('return globals()["SuppliedArtifactSeam"]',),
+}
+
+
+def test_the_artifact_bytes_are_unreachable_through_state_or_self() -> None:
+    problems, counts, registered = _state_and_self_reach_problems(MODULE_SOURCE)
+    assert problems == []
+    assert counts["state"] >= 14, counts
+    assert counts["self"] >= 29, counts
+    assert registered == [name for _code, name in seam._SEAM_CHECKS]
+
+
+@pytest.mark.parametrize("form", list(_PLANTED_REACH_FORMS))
+def test_the_reach_scan_fires_on_each_indirect_form(form: str) -> None:
+    assert _state_and_self_reach_problems(MODULE_SOURCE)[0] == []
+    planted = _with_planted(*_PLANTED_REACH_FORMS[form])
+    assert _state_and_self_reach_problems(planted)[0] != [], form
+
+
+def test_the_reach_scan_passes_a_constant_key_planted_use() -> None:
+    planted = _with_planted('return (state.get("slot_id"), state["source"], self._slot_id)')
+    assert _state_and_self_reach_problems(planted)[0] == []
+
+
+def test_the_reach_scan_fires_on_a_chain_predicate_with_another_parameter() -> None:
+    assert _chain_predicate_parameter_problems(ast.parse(MODULE_SOURCE)) == []
+    planted = (
+        MODULE_SOURCE
+        + '\n\n_SEAM_CHECKS = (("X", "_planted_predicate"),)\n\n\n'
+        + "def _planted_predicate(st):\n    return st\n"
+    )
+    problems = _state_and_self_reach_problems(planted)[0]
+    assert any("_planted_predicate" in problem for problem in problems), problems
+
+
+# ---------------------------------------------------------------------------------------------
 # The evidence-authority disclosure
 # ---------------------------------------------------------------------------------------------
 

@@ -707,3 +707,54 @@ After the series `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=1` (the G
 uncommitted) and the module sha256 equalled the post-GREEN backup. `grep -cE
 "(^|[^._a-zA-Z])(repr|str)\(" src/hayes_verify/demo2_evidence_acquisition.py` printed `0`; the
 import lines of the module are those of `d945bebbca`.
+
+## 35-09 Task 1
+
+CR35R2-W3 (D35-05), the state/self reach scan, under R35-G4. N0 = 265. Baseline: seam file alone
+`100 passed in 0.32s`.
+
+Test-first REDs (the scan function stubbed in the test file to return `([], {"state": 0, "self":
+0}, [])`; not an ImportError; each `-B`, by node id):
+
+- `tests/test_demo2_supplied_artifact_seam.py::test_the_reach_scan_fires_on_each_indirect_form[str-of-state]`:
+  `AssertionError: str-of-state` / `assert [] != []` (`1 failed in 0.14s`).
+- `...::test_the_artifact_bytes_are_unreachable_through_state_or_self`:
+  `AssertionError: {'self': 0, 'state': 0}` / `assert 0 >= 14` (`1 failed in 0.14s`).
+
+Observation, CR35R2-W3 reproduced (`$SP/w3_observation.py`; printed seam module file
+`C:\temp\standars\hayes-verify\src\hayes_verify\demo2_supplied_artifact_seam.py`, T-1-28 holds). For
+each of the review's six forms the 35-07 `_artifact_byte_use_problems` reads `[]` and the new reach
+scan reports problems:
+
+- values-iteration: 35-07 scan `[]`; reach scan 1 problem
+- vars-of-self: 35-07 scan `[]`; reach scan 2 problems
+- self-dunder-dict: 35-07 scan `[]`; reach scan 2 problems
+- computed-subscript-key: 35-07 scan `[]`; reach scan 1 problem
+- f-string-get-key: 35-07 scan `[]`; reach scan 1 problem
+- str-of-state: 35-07 scan `[]`; reach scan 1 problem
+
+GREEN: seam file alone `120 passed in 0.47s` (and `120 passed in 0.44s` after the docstring edit);
+nine `tests/test_demo2_*.py` files `432 passed in 10.08s`. The seam module changed only inside its
+module docstring (the D35-05 paragraph names three enforcing tests and adds the constant-key
+sentence); `grep -c "test_the_artifact_bytes_are_unreachable_through_state_or_self"` on it prints `1`.
+
+Disarm legs (each `-B`, a distinct backdated mtime, restored by hand from a `$SP` backup; test file
+sha256 before and after `e51bc79fb2992051c81956afaec03b6c2473ce83a43819e7f139a420797700da`, equal
+every time):
+
+- R-W3a, `_state_use_is_allowed` body `return True`: `[str-of-state]` failed on
+  `AssertionError: str-of-state` / `assert [] != []` (`1 failed`).
+- R-W3b, `_self_use_is_allowed` body `return True`: `[self-alias]` failed on `assert [] != []`
+  (`1 failed`).
+- R-W3c, `_is_dunder_attribute` body `return False`: `[function-globals]` failed on `assert [] != []`
+  (`1 failed`).
+- R-W3d, `_is_forbidden_reach_call` body `return False`: `[locals-call]` and `[globals-call]` each
+  failed on `assert [] != []` (`1 failed` each).
+- R-W3e, `_chain_predicate_parameter_problems` body `return []`:
+  `test_the_reach_scan_fires_on_a_chain_predicate_with_another_parameter` failed on its own
+  assertion `assert any("_planted_predicate" in problem ...)` with `AssertionError: []`
+  (`1 failed`; the plan's wording named a `!= []` assertion, this test asserts the problem names the
+  predicate, which is the stronger form of the same check).
+
+The real source reads: problems `[]`, `counts["state"] >= 14`, `counts["self"] >= 29`, registered
+names equal to `seam._SEAM_CHECKS`.

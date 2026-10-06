@@ -568,3 +568,39 @@ lines in four hunks headed `_walk_json` (2), `_is_ems_class_fixture` (2) and
 `fixture_sweep_problems` (2) (`git diff -U0`); `EXPECTED_CENSUS`, `EMS_RECORD_LIKE_KEYS` and every
 existing test body are untouched. `git diff -U0 13de3398d9 -- src/hayes_verify/demo2_supplied_artifact_seam.py`
 shows only the docstring paragraph.
+
+## 35-07 Task 3 — phase gate after closure
+
+No source edit. Porcelain count 265 (= N0) before every run; `ps -W | grep -i venv | grep -ic
+"pytho[n]"` printed `0` before every run; one run at a time. Each line below is pytest's own final
+summary line, read from the output file.
+
+- (a) the nine `tests/test_demo2_*.py` files: `385 passed in 7.90s` (pre-registered 385).
+- (b) `tests/test_demo3_*.py` (8 files): `100 passed in 420.58s (0:07:00)` (pre-registered 100).
+- (c) the six governance files (`tests/test_demo1a_profile_boundaries.py`,
+  `tests/test_suite_shard_partition.py`, `tests/test_lint_line_length_regression.py`,
+  `tests/test_aa4_suite_credential_sweep.py`, `tests/test_demo1a_evidence_acquisition.py`,
+  `tests/test_demo1a_reconciliation.py`): `1 failed, 249 passed in 355.62s (0:05:55)`; the one failed
+  id is `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build`, the
+  pre-registered id exactly.
+- (d) `tests/test_demo0_*.py`, `-rA`: `2 failed, 1117 passed in 3857.98s (1:04:17)` (1119 tests).
+  Failed ids by id: `tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist`
+  and `tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`
+  (each `subprocess.TimeoutExpired` from the `hayes_verify.demo0_summary` subprocess). These are
+  exactly S13's two ids, so the failed ids are a subset of S13's two; 35-05 had measured
+  `1119 passed` (the two 180 s timeouts did not fire in that run).
+
+Command outputs: `git diff --quiet c5d7a56df4 HEAD -- "src/hayes_verify/demo1a_*.py"
+"src/hayes_verify/demo1b_*.py" src/hayes_verify/demo3_support_derivation.py schemas contracts
+.gitignore .gitattributes pyproject.toml docs/demo1a docs/demo1b
+docs/demo3/PER_CONTROL_DESIGN_RECORD.json docs/demo3/FIELD_LENGTH_MEASUREMENT.json
+docs/demo3/DESIGN_RULING_RECORD.json; echo EXIT=$?` printed `EXIT=0`;
+`git ls-files src/hayes_verify | grep -c "demo2_"` printed `2`.
+
+Plan-wide removed-line audit, `git diff fa57181963 HEAD --numstat --` over the test files and the
+builder (added, removed): output test `219 15`, schema test `30 0`, chain `244 0`, evidence `421 1`,
+sweep `115 6`, seam `230 0`, builder `46 30`. The removals match the pre-registered figures (1
+evidence, 15 output, 6 sweep helper lines) and the builder's 30 are the multi-line nodes re-indented
+when wrapped in `_guarded(` (the builder is a Phase 35 file, not in the test-only audit's list of
+zero-removal files; `schema_guard_diff.py` proved the output differs from the base by only the 40
+guards).

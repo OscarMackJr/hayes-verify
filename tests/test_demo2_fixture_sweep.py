@@ -53,7 +53,12 @@ _ISSUER_TEXT: Final[re.Pattern[str]] = re.compile(
 
 # 35-09 (R35-G4, CR35R2-W4): in a file that is not a `.json` file, a JSON-shaped or YAML block-form
 # issuer, an EMS-class declaration and a record-like key are all read as text.
-_VALUE_LEAD: Final[str] = r"[\"']?\s*[:=]\s*(?:[>|][-+]?\s*|-\s+)?[\"']?"
+# 35-11 (R35-G6, CR35R3-W3): a flow sequence and a later sequence member are read too.
+_VALUE_LEAD: Final[str] = (
+    r"[\"']?\s*[:=]\s*"
+    r"(?:[>|][-+]?\s*|(?:-[ \t]+\S[^\n]*\n[ \t]*)*-\s+|\[(?:[^\]]*?,\s*)?)?"
+    r"[\"']?"
+)
 _ISSUER_TEXT_ANY_FORM: Final[re.Pattern[str]] = re.compile(
     r"issuer" + _VALUE_LEAD + re.escape(EMS_ISSUER), re.IGNORECASE
 )
@@ -63,11 +68,17 @@ _EMS_CLASS_TEXT: Final[re.Pattern[str]] = re.compile(
 _TEXT_KEY: Final[re.Pattern[str]] = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)[\"']?\s*[:=]")
 
 
+# 35-11 (R35-G6, CR35R3-W3): a list value is read member by member.
+def _names_the_value(value: object, wanted: str) -> bool:
+    members = value if isinstance(value, list) else [value]
+    return any(str(member).strip().upper() == wanted for member in members)
+
+
 def _declares_ems_class(node: object) -> bool:
     if isinstance(node, dict):
         for key, value in node.items():
             declared = str(key).replace("_", "").lower() == "evidencesourceclass"
-            if declared and str(value).strip().upper() == EMS_CLASS:
+            if declared and _names_the_value(value, EMS_CLASS):
                 return True
             if _declares_ems_class(value):
                 return True
@@ -89,7 +100,7 @@ def _walk_json(node: object, relative: str, problems: list[str]) -> None:
         for key, value in node.items():
             if str(key).replace("_", "").lower() in _NORMALISED_RECORD_LIKE_KEYS:
                 problems.append(f"{relative}: EMS-record-like key {key}")
-            if str(key).lower() == "issuer" and str(value).strip().upper() == EMS_ISSUER:
+            if str(key).lower() == "issuer" and _names_the_value(value, EMS_ISSUER):
                 problems.append(f"{relative}: issuer is {EMS_ISSUER}")
             _walk_json(value, relative, problems)
     elif isinstance(node, list):
@@ -409,3 +420,103 @@ def test_the_fixture_sweep_passes_a_clean_non_json_planted_tree(tmp_path: Path) 
     _write(tmp_path, "other/notes.yaml", notes)
     assert fixture_sweep_problems(tmp_path) == []
     assert fixture_sweep_census(tmp_path) == {"json_files": 0, "ems_class_fixture_files": 1}
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-11 (R35-G6, CR35R3-W3): a list-valued issuer or class declaration
+# ---------------------------------------------------------------------------------------------
+
+_LIST_ISSUER_CASES = [
+    pytest.param(
+        "demo2/service/a.json",
+        json.dumps({"provenance": {"issuer": [EMS_ISSUER]}}) + "\n",
+        id="json-list",
+    ),
+    pytest.param(
+        "demo2/service/a.json",
+        json.dumps({"provenance": {"issuer": ["OWNER", EMS_ISSUER]}}) + "\n",
+        id="json-list-later-member",
+    ),
+    pytest.param("demo2/service/a.yaml", f"issuer: [{EMS_ISSUER}]\n", id="yaml-flow"),
+    pytest.param("demo2/service/a.yaml", f'issuer: ["{EMS_ISSUER}"]\n', id="yaml-flow-quoted"),
+    pytest.param(
+        "demo2/service/a.yaml", f"issuer: [OWNER, {EMS_ISSUER}]\n", id="yaml-flow-later-member"
+    ),
+    pytest.param(
+        "demo2/service/a.yaml",
+        f"issuer:\n  - OWNER\n  - {EMS_ISSUER}\n",
+        id="yaml-block-later-member",
+    ),
+    pytest.param(
+        "demo2/service/a.jsonl", json.dumps({"issuer": [EMS_ISSUER]}) + "\n", id="jsonl-list"
+    ),
+]
+
+_LIST_CLASS_CASES = [
+    pytest.param(
+        "other/a.json", json.dumps({"evidence_source_class": [EMS_CLASS]}) + "\n", id="json-list"
+    ),
+    pytest.param(
+        "other/a.json",
+        json.dumps({"evidence_source_class": ["EMS_SERVICE_EVIDENCE", EMS_CLASS]}) + "\n",
+        id="json-list-later-member",
+    ),
+    pytest.param("other/a.yaml", f"evidence_source_class: [{EMS_CLASS}]\n", id="yaml-flow"),
+    pytest.param(
+        "other/a.yaml", f'evidence_source_class: ["{EMS_CLASS}"]\n', id="yaml-flow-quoted"
+    ),
+    pytest.param(
+        "other/a.yaml",
+        f"evidence_source_class: [EMS_SERVICE_EVIDENCE, {EMS_CLASS}]\n",
+        id="yaml-flow-later-member",
+    ),
+    pytest.param("other/a.yaml", f"evidence_source_class:\n  - {EMS_CLASS}\n", id="yaml-block"),
+    pytest.param(
+        "other/a.yaml",
+        f"evidence_source_class:\n  - EMS_SERVICE_EVIDENCE\n  - {EMS_CLASS}\n",
+        id="yaml-block-later-member",
+    ),
+]
+
+
+def _marked_class_text(relative: str, text: str) -> str:
+    if relative.endswith(".json"):
+        return json.dumps(dict(json.loads(text), fixture_marker=FIXTURE_MARKER)) + "\n"
+    return FIXTURE_MARKER + "\n" + text
+
+
+@pytest.mark.parametrize(("relative", "text"), _LIST_ISSUER_CASES)
+def test_the_fixture_sweep_fires_on_a_list_valued_ems_issuer(
+    tmp_path: Path, relative: str, text: str
+) -> None:
+    _write(tmp_path, relative, text)
+    assert fixture_sweep_problems(tmp_path) == [f"{relative}: issuer is {EMS_ISSUER}"]
+
+
+@pytest.mark.parametrize(("relative", "text"), _LIST_CLASS_CASES)
+def test_the_fixture_sweep_recognises_a_list_valued_ems_class_declaration(
+    tmp_path: Path, relative: str, text: str
+) -> None:
+    census = {
+        "json_files": 1 if relative.endswith(".json") else 0,
+        "ems_class_fixture_files": 1,
+    }
+    _write(tmp_path, relative, text)
+    assert fixture_sweep_problems(tmp_path) == [f"{relative}: EMS-class fixture lacks the marker"]
+    assert fixture_sweep_census(tmp_path) == census
+    _write(tmp_path, relative, _marked_class_text(relative, text))
+    assert fixture_sweep_problems(tmp_path) == []
+    assert fixture_sweep_census(tmp_path) == census
+
+
+def test_the_fixture_sweep_passes_a_clean_list_valued_tree(tmp_path: Path) -> None:
+    clean_yaml = (
+        "issuer: [OWNER, FIXTURE_SYNTHETIC]\nevidence_source_class: [EMS_SERVICE_EVIDENCE]\n"
+    )
+    _write(tmp_path, "other/a.yaml", clean_yaml)
+    clean_json = {"issuer": ["OWNER"], "evidence_source_class": ["EMS_SERVICE_EVIDENCE"]}
+    _write(tmp_path, "other/b.json", clean_json)
+    clean_block = "issuer:\n  - OWNER\n  - FIXTURE_SYNTHETIC\nnote: [a, b]\n"
+    _write(tmp_path, "other/c.yaml", clean_block)
+    assert fixture_sweep_problems(tmp_path) == []
+    assert fixture_sweep_census(tmp_path) == {"json_files": 1, "ems_class_fixture_files": 0}

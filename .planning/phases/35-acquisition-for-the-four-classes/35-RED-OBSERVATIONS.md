@@ -974,3 +974,32 @@ text-path issuer rule (R35-G5; CR35R3-I4). T-35-104's enforcing checks are
 (6 cases) with disarm R-W4b. R-W4a stays cited under T-35-103 only, where
 `...::test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file[uppercase-json-suffix]`
 kills it. The issuer case itself is unchanged (CR35R3-I4 is recorded debt under R35-G6).
+
+## 35-11 Task 1
+
+Base B10 `b36682b273`; sweep file sha256 before `7c05608207abea741ae7f8488768d3e4b1416415927fbadfa783618cb39aba68`
+(pre-registered, equal); precondition `EXIT=0`; N0 265; sweep file alone `49 passed` before edits.
+
+Test-first REDs (`-B`, node ids, constants and tests appended before any helper change):
+- `test_the_fixture_sweep_fires_on_a_list_valued_ems_issuer[json-list]`: `assert [] == ['demo2/servi...ssuer is EMS']`, "Right contains one more item: 'demo2/service/a.json: issuer is EMS'".
+- `...fires_on_a_list_valued_ems_issuer[yaml-flow]`: `assert [] == ['demo2/servi...ssuer is EMS']`, "'demo2/service/a.yaml: issuer is EMS'".
+- `test_the_fixture_sweep_recognises_a_list_valued_ems_class_declaration[json-list]`: `assert [] == ['other/a.jso...s the marker']`, "'other/a.json: EMS-class fixture lacks the marker'".
+- `...recognises_a_list_valued_ems_class_declaration[yaml-flow]`: `assert [] == ['other/a.yam...s the marker']`, "'other/a.yaml: EMS-class fixture lacks the marker'".
+- Same run: `...recognises_a_list_valued_ems_class_declaration[yaml-block]` PASSED (pre-registered). Summary line `4 failed, 1 passed in 0.37s`.
+
+GREEN: sweep file alone `64 passed in 0.66s`; nine files `505 passed in 11.17s`.
+Sha256 of the edited file `4ebe5816912877aa83a0197cf1861dbb90f2e7eb3df3f1914c950a1d9ae8baf8` (backup equal).
+
+Disarm REDs (backup, distinct mtime, `-B`, node id; real-tree node run during each):
+- R11-W3a `_VALUE_LEAD` back to its B10 single line (mutated sha `40899560c809ae5187b277a62249492b6c279fc56b170a0bc37154c95ff19dc4`): `...fires_on_a_list_valued_ems_issuer[yaml-flow]` `1 failed` (`[] == [...issuer is EMS]`); `test_no_fixture_carries_an_ems_issued_record` `1 passed`; restored sha equal `4ebe5816...baf8`.
+- R11-W3b `_walk_json` line back to B10 (mutated sha `a4fef20435a17f0d2bad1907c5a46b3f115713d7a4e9c9dbb3c4e9c2cca405e6`): `...fires_on_a_list_valued_ems_issuer[json-list]` `1 failed`; real-tree node `1 passed`; restored sha equal.
+- R11-W3c `_declares_ems_class` line back to B10 (mutated sha `2af673ae134799c92d03f9c5187c8637bf107c7c2a515df34f9624691ec6e8f5`): `...recognises_a_list_valued_ems_class_declaration[json-list]` `1 failed` (`[] == [...lacks the marker]`); real-tree node `1 passed`; restored sha equal.
+
+`git diff -U0 b36682b273 -- tests/test_demo2_fixture_sweep.py | grep '^-[^-]'` prints exactly:
+```
+-_VALUE_LEAD: Final[str] = r"[\"']?\s*[:=]\s*(?:[>|][-+]?\s*|-\s+)?[\"']?"
+-            if declared and str(value).strip().upper() == EMS_CLASS:
+-            if str(key).lower() == "issuer" and str(value).strip().upper() == EMS_ISSUER:
+```
+`grep -c "_names_the_value(value, EMS_"` prints `2`. Ruff check clean; lines over 100 columns: 0.
+(`ruff format --check` flags a pre-existing B10 wrap at the `notes.txt` param, not touched here.)

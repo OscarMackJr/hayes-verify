@@ -522,3 +522,49 @@ Schema and output files `48 passed in 3.23s`; the nine `tests/test_demo2_*.py` f
 files: `All checks passed!`. `git diff fa57181963 --numstat`: output test `219 15`, schema test
 `30 0`; the 15 removed lines are the authorised fixture (all lines of the deleted autouse fixture and
 its two trailing blank lines).
+
+## 35-07 Task 2
+
+Artifact-byte AST scan (CR35-10, D35-05) and the tightened fixture sweep (CR35-11, D35-08).
+`ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` before each run. Same disarm harness as
+Task 1 (backup, sha256, one replacement, unique mtime, `-B`, restore in a `finally`, sha256
+compared). The seam docstring edit changed only the D35-05 paragraph (two lines).
+
+GREEN before the disarms: the two files `134 passed in 1.75s` (seam 100, sweep 34), real-tree sweep
+and census `{"json_files": 34, "ems_class_fixture_files": 2}` unchanged.
+
+- R-A (CR35-10's gap, recorded as evidence): in the seam module,
+  `_recomputed_digest_matches` gained `if artifact[:4] == b"%PDF": return False`. Node
+  `tests/test_demo2_supplied_artifact_seam.py::test_artifact_bytes_reach_only_the_digest_and_the_type_check`
+  fails on its own assertion: `AssertionError: assert ['line 172: N... a Subscript'] == []` (the
+  name bound to the artifact bytes is used by a Subscript), while
+  `tests/test_demo2_supplied_artifact_seam.py::test_the_seam_never_parses_artifact_content` passes
+  on the same plant: `1 failed, 1 passed in 0.16s`. sha256 before = after =
+  `5c5670c5d8337fd3ff507eee8d707c026e9e7d3abb2694fb574086f81c7285bd`.
+- R-B issuer comparison back to exact (`value == EMS_ISSUER`): node
+  `tests/test_demo2_fixture_sweep.py::test_the_fixture_sweep_fires_on_a_case_or_whitespace_variant_issuer[ems]`
+  fails: `assert [] == ['demo2/servi...ssuer is EMS']`, `1 failed in 0.17s`.
+- R-C key comparison back to exact (`key in EMS_RECORD_LIKE_KEYS`): node
+  `...::test_the_fixture_sweep_fires_on_a_case_variant_record_like_key[Findings]` fails:
+  `assert [] == ['demo2/servi...key Findings']`, `1 failed in 0.14s`.
+- R-D non-JSON text scan skipped (`if False and ...`): node
+  `...::test_the_fixture_sweep_fires_on_an_ems_issuer_in_a_non_json_file[yaml]` fails:
+  `assert [] == ['demo2/servi...ssuer is EMS']`, `1 failed in 0.16s`.
+- R-E prefix rule back to "marker anywhere": node
+  `...::test_the_fixture_sweep_requires_the_marker_as_a_prefix` fails:
+  `assert [] == ['demo2/ems/a...s the marker']`, `1 failed in 0.20s`.
+- R-F nested recognition back to top-level only: node
+  `...::test_the_fixture_sweep_recognises_a_nested_ems_class_declaration` fails:
+  `assert [] == ['other/neste...s the marker']`, `1 failed in 0.21s`.
+- R-B..R-F: `tests/test_demo2_fixture_sweep.py` sha256 before = after =
+  `414be21155f1b6ab48aac954b9c6a503f7a77e66a96ddfdd086a3da18735d38b` in each case.
+  `git diff --quiet -- src/hayes_verify/demo2_evidence_acquisition.py; echo EXIT=$?` printed `EXIT=0`.
+
+GREEN after the restores: the two files `134 passed in 1.06s`; the nine `tests/test_demo2_*.py`
+files `385 passed in 9.25s`. Lint of the three edited `.py` files: `All checks passed!`.
+
+Audits (`git diff fa57181963 --numstat`): seam tests `230 0`; sweep tests `115 6`, the six removed
+lines in four hunks headed `_walk_json` (2), `_is_ems_class_fixture` (2) and
+`fixture_sweep_problems` (2) (`git diff -U0`); `EXPECTED_CENSUS`, `EMS_RECORD_LIKE_KEYS` and every
+existing test body are untouched. `git diff -U0 13de3398d9 -- src/hayes_verify/demo2_supplied_artifact_seam.py`
+shows only the docstring paragraph.

@@ -234,6 +234,180 @@ def test_the_seam_never_parses_artifact_content() -> None:
     assert result["records"][0]["content_sha256"] == hashlib.sha256(undecodable).hexdigest()
 
 
+# 35-07 (R35-G1, CR35-10, D35-05): the artifact bytes reach only the digest and the type check.
+_ARTIFACT_KEY = "artifact_bytes"
+_ARTIFACT_ATTRIBUTE = "_artifact_bytes"
+
+
+def _is_artifact_get(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "get"
+        and bool(node.args)
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == _ARTIFACT_KEY
+    )
+
+
+def _is_direct_carrier(node: ast.AST) -> bool:
+    if isinstance(node, ast.Attribute):
+        return node.attr == _ARTIFACT_ATTRIBUTE
+    if isinstance(node, ast.Subscript):
+        return isinstance(node.slice, ast.Constant) and node.slice.value == _ARTIFACT_KEY
+    if isinstance(node, ast.Name):
+        return node.id == _ARTIFACT_KEY
+    return _is_artifact_get(node)
+
+
+def _is_carrier(node: ast.AST, names: set[str]) -> bool:
+    return _is_direct_carrier(node) or (isinstance(node, ast.Name) and node.id in names)
+
+
+def _tainted_names(tree: ast.AST) -> set[str]:
+    """Names assigned (single target) from a carrier, to a fixed point."""
+    names: set[str] = set()
+    while True:
+        before = len(names)
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and _is_carrier(node.value, names)
+            ):
+                names.add(node.targets[0].id)
+        if len(names) == before:
+            return names
+
+
+def _is_digest_call(parent: ast.AST, node: ast.AST) -> bool:
+    func = parent.func  # type: ignore[attr-defined]
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "sha256"
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "hashlib"
+        and parent.args[0] is node  # type: ignore[attr-defined]
+    )
+
+
+def _is_exact_bytes_type_check(parent: ast.AST, grand: ast.AST | None) -> bool:
+    func = parent.func  # type: ignore[attr-defined]
+    return (
+        isinstance(func, ast.Name)
+        and func.id == "type"
+        and isinstance(grand, ast.Compare)
+        and grand.left is parent
+        and all(isinstance(op, (ast.Is, ast.IsNot)) for op in grand.ops)
+        and len(grand.comparators) == 1
+        and isinstance(grand.comparators[0], ast.Name)
+        and grand.comparators[0].id == "bytes"
+    )
+
+
+def _carrier_use_is_allowed(node: ast.AST, parent: ast.AST, grand: ast.AST | None) -> bool:
+    if isinstance(parent, ast.Call):
+        if len(parent.args) != 1 or parent.keywords or parent.args[0] is not node:
+            return False
+        return _is_digest_call(parent, node) or _is_exact_bytes_type_check(parent, grand)
+    if isinstance(parent, ast.Assign):
+        return len(parent.targets) == 1 and (node is parent.value or node is parent.targets[0])
+    if isinstance(parent, ast.Dict):
+        return any(
+            value is node and isinstance(key, ast.Constant) and key.value == _ARTIFACT_KEY
+            for key, value in zip(parent.keys, parent.values, strict=True)
+        )
+    return False
+
+
+def _key_constant_is_allowed(node: ast.Constant, parent: ast.AST) -> bool:
+    if isinstance(parent, ast.Dict):
+        return any(key is node for key in parent.keys)
+    if isinstance(parent, ast.Call):
+        return (
+            isinstance(parent.func, ast.Attribute)
+            and parent.func.attr == "get"
+            and bool(parent.args)
+            and parent.args[0] is node
+        )
+    return isinstance(parent, ast.Subscript) and parent.slice is node
+
+
+def _scan_artifact_bytes(source: str) -> tuple[list[str], int]:
+    """(problems, allowed carrier occurrences): every use of the artifact bytes other than the
+    digest, the exact-type check and plain hand-over is a problem, and so is a string that names
+    the bytes attribute or the state key anywhere else."""
+    tree = ast.parse(source)
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    names = _tainted_names(tree)
+    problems: list[str] = []
+    allowed = 0
+    for node in ast.walk(tree):
+        parent = parents.get(node)
+        if parent is None:
+            continue
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if node.value == _ARTIFACT_ATTRIBUTE or (
+                node.value == _ARTIFACT_KEY and not _key_constant_is_allowed(node, parent)
+            ):
+                problems.append(f"line {node.lineno}: the string {node.value!r} outside its keys")
+            continue
+        if not _is_carrier(node, names):
+            continue
+        if _carrier_use_is_allowed(node, parent, parents.get(parent)):
+            allowed += 1
+        else:
+            problems.append(
+                f"line {node.lineno}: {type(node).__name__} of the artifact bytes is used "
+                f"by a {type(parent).__name__}"
+            )
+    return problems, allowed
+
+
+def _artifact_byte_use_problems(source: str) -> list[str]:
+    return _scan_artifact_bytes(source)[0]
+
+
+def test_artifact_bytes_reach_only_the_digest_and_the_type_check() -> None:
+    problems, allowed = _scan_artifact_bytes(MODULE_SOURCE)
+    assert problems == []
+    assert allowed >= 6, allowed
+
+
+_BIND = 'artifact = state.get("artifact_bytes")'
+_PLANTED_ARTIFACT_FORMS = {
+    "str-call": (_BIND, 'return str(artifact, "utf-8", "ignore")'),
+    "subscript-compare": (_BIND, 'return artifact[:4] == b"%PDF"'),
+    "in-compare": (_BIND, 'return b"EMS" in artifact'),
+    "find": (_BIND, 'return artifact.find(b"x")'),
+    "startswith": (_BIND, 'return artifact.startswith(b"x")'),
+    "hex": (_BIND, "return artifact.hex()"),
+    "int-from-bytes": (_BIND, 'return int.from_bytes(artifact[:2], "big")'),
+    "decode-attribute": ("pass", 'return self._artifact_bytes.decode("utf-8")'),
+    "len": (_BIND, "return len(artifact)"),
+    "alias-split": ("data = self._artifact_bytes", 'return data.split(b",")'),
+    "getattr-string": ("pass", 'return getattr(self, "_artifact_bytes")'),
+}
+
+
+def _with_planted(*lines: str) -> str:
+    body = "".join(f"    {line}\n" for line in lines)
+    return MODULE_SOURCE + "\n\ndef _planted(self, state):\n" + body
+
+
+@pytest.mark.parametrize("form", list(_PLANTED_ARTIFACT_FORMS))
+def test_the_artifact_byte_scan_fires_on_each_parsing_form(form: str) -> None:
+    assert _artifact_byte_use_problems(MODULE_SOURCE) == []
+    planted = _with_planted(*_PLANTED_ARTIFACT_FORMS[form])
+    assert _artifact_byte_use_problems(planted) != [], form
+
+
+def test_the_artifact_byte_scan_passes_a_digest_only_planted_use() -> None:
+    planted = _with_planted(_BIND, "return hashlib.sha256(artifact).hexdigest()")
+    assert _artifact_byte_use_problems(planted) == []
+
+
 # ---------------------------------------------------------------------------------------------
 # The evidence-authority disclosure
 # ---------------------------------------------------------------------------------------------

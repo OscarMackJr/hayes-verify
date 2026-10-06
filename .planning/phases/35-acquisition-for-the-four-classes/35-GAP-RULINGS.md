@@ -68,3 +68,20 @@ Developer selection, verbatim: **"Gap-close all 4 Warnings (Recommended)"**
 Scope boundary: CR35R2-W1 through CR35R2-W4 only. CR35R2-I1 through I4 and CR35-13 through 17
 are recorded debt. Any change to an existing assertion is a new developer stop, as is any
 file outside the two demo2 modules, the Phase 35 test files, the schema builder and the schema.
+
+## R35-G5 — 35-09 disarm R-W4a was killed by a different node than registered
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion. The question in
+summary: 35-09 registered that disarm R-W4a (both case-insensitive `.json` suffix checks reverted)
+would be killed by
+`tests/test_demo2_fixture_sweep.py::test_the_fixture_sweep_fires_on_a_json_shaped_issuer_outside_a_json_file[uppercase-json-suffix]`.
+That node still passed, because the text-path rule reports the same issuer. The disarm was killed
+by `...::test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file[uppercase-json-suffix]`
+instead (census `json_files` 0 != 1). No test or figure was changed. Rule 14 makes a differing
+registered figure a developer stop.
+
+Option text as offered: "Accept as measured: the mutant is killed, just by a different node. The
+issuer [uppercase-json-suffix] case is redundant, not a gap. Record the ruling (R35-G5) and the
+corrected kill node in the ledger; the round-3 review also assesses it."
+
+Developer selection, verbatim: **"Record and continue (Recommended)"**

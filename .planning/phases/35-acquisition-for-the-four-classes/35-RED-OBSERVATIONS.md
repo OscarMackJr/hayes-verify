@@ -845,3 +845,12 @@ Commands:
 - The seam module diff against `d945bebbca` is one hunk, `@@ -17,3 +17,6 @@`, inside the module
   docstring.
 - Line-length gate after Task 1 and after Task 2: `8 passed` each time.
+
+## R35-G5 correction (orchestrator, 2026-10-06)
+
+R-W4a (35-09 Task 2) is killed by
+`tests/test_demo2_fixture_sweep.py::test_the_fixture_sweep_recognises_an_ems_class_declared_outside_a_json_file[uppercase-json-suffix]`
+(census `{'json_files': 0} != {'json_files': 1}`), not by the registered
+`...::test_the_fixture_sweep_fires_on_a_json_shaped_issuer_outside_a_json_file[uppercase-json-suffix]`,
+which still passes under the disarm through the text-path issuer rule. Recorded as measured under
+developer ruling R35-G5 (`35-GAP-RULINGS.md`). No test or figure was changed.

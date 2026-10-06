@@ -1003,3 +1003,27 @@ Disarm REDs (backup, distinct mtime, `-B`, node id; real-tree node run during ea
 ```
 `grep -c "_names_the_value(value, EMS_"` prints `2`. Ruff check clean; lines over 100 columns: 0.
 (`ruff format --check` flags a pre-existing B10 wrap at the `notes.txt` param, not touched here.)
+
+## 35-11 Task 2 — phase gate after round-3 closure
+
+No source edits. Process check printed `0` before each run; each run `-B`, `-p tests.aa4_suite_netblock`.
+
+- (a) the nine `tests/test_demo2_*.py` files: `505 passed in 10.08s` (pre-registered 505).
+- (b) the eight `tests/test_demo3_*.py` files: `100 passed in 439.67s (0:07:19)` (pre-registered 100).
+- (c) the six governance files: `1 failed, 249 passed in 445.50s (0:07:25)`; failed id exactly
+  `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build` (pre-registered).
+- (d) `tests/test_demo0_*.py` with `-rA`: `2 failed, 1117 passed in 4189.28s (1:09:49)` (1119 tests); failed ids, by node id:
+  `tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist` and
+  `tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`,
+  exactly S13's two; 1117 `PASSED` lines.
+
+Command outputs:
+- S5 `git diff --quiet c5d7a56df4 HEAD -- <S5 path list>; echo EXIT=$?` printed `EXIT=0`.
+- `git diff --quiet b36682b273 HEAD -- tests/demo2_schema_builder.py docs/demo3/ACQUISITION_OUTPUT.schema.json; echo EXIT=$?` printed `EXIT=0`.
+- `sha256sum docs/demo3/ACQUISITION_OUTPUT.schema.json`: `fbd90ebeee8136c457bd3c3ee6a9dc47d2ac60a0037af530a347301a5714babc` (pre-registered).
+- `git ls-files src/hayes_verify | grep -c "demo2_"`: `2`.
+- `git diff b36682b273 HEAD --numstat -- tests/test_demo2_*.py`:
+  output 9/0, evidence 269/0, sweep 114/3, seam 338/0 (no other file appears).
+- `git diff -U0 b36682b273 HEAD -- tests/test_demo2_fixture_sweep.py | grep '^-[^-]'` prints exactly the three authorised B10 lines.
+- Seam module hunk: `@@ -20,3 +20,5 @@` (inside lines 1-39). Evidence module hunks (old side): 79, 330, 334, 343, 345, 355, 364 (inside 1-99 or 330-364).
+- Final process check `0`; porcelain count 265 = N0.

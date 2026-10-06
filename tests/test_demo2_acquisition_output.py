@@ -421,3 +421,12 @@ def test_no_supplied_metadata_mutation_reaches_an_invalid_output() -> None:
             assert _errors(_as_json(result)) == [], (name, cls)
             acquisitions += 1
     assert acquisitions == 56
+
+
+def test_a_hostile_seam_answer_yields_a_contract_valid_output() -> None:
+    """35-08 (R35-G4, CR35R2-W2, T-35-87): the fifteen hostile inputs each yield an output the
+    committed contract accepts."""
+    for name in stubs._HOSTILE_DECLARED_ITEMS:
+        assert _errors(_as_json(stubs._hostile_item_result(name))) == [], name
+    for name in stubs._HOSTILE_SEAM_ANSWERS:
+        assert _errors(_as_json(stubs._hostile_answer_result(name))) == [], name

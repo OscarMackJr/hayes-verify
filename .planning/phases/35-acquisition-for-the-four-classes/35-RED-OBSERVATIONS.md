@@ -647,3 +647,63 @@ After the series `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=1` (the G
 uncommitted) and the module sha256 equalled the post-GREEN backup. The chain-file legs
 `test_each_35_08_condition_is_load_bearing` (2) and the AST-based
 `test_every_35_08_condition_helper_is_legged_and_called_by_its_position` are inside the 250.
+
+## 35-08 Task 2
+
+Seam answers copied at the boundary, never a raise (R35-G4, CR35R2-W2, D35-10). Task 1 committed as
+`c5838bf8fa`; line-length gate after it `8 passed in 7.97s` (0 failed). Starting orchestrator sha256
+`95e1ee2a43ffd238ce2a1aac3d4935ec9e26edc9d5beb76954b524126d41dc2b`.
+
+Test-first RED (the committed Task 1 module put back for the run, then the Task 2 module restored;
+each run with `-B`):
+
+- `...test_demo2_evidence_acquisition.py::test_a_hostile_declared_item_never_makes_the_acquisition_raise[raising-repr]`
+  raised `RuntimeError: a hostile seam value was asked for something` from `_carried_item`
+  (`demo2_evidence_acquisition.py:348`, reached through `_declared_items_of`,
+  `_class_acquisition_is_complete`, `_walk_classes`, `acquire_six_class_evidence`).
+- `...::test_a_hostile_declared_item_never_makes_the_acquisition_raise[deep-nesting]` raised
+  `RecursionError: maximum recursion depth exceeded while getting the repr of an object` from the
+  same `_carried_item` path.
+- `...::test_a_hostile_seam_answer_never_makes_the_acquisition_raise[dict-subclass-envelope]` raised
+  `RuntimeError: a hostile seam value was asked for something` from `_class_seam_answered`
+  (`demo2_evidence_acquisition.py:489`, the subclass's `get`).
+
+GREEN: three files `266 passed in 1.03s` (the first run read `266 passed in 1.51s`); output file
+alone `35 passed in 3.96s`; nine `tests/test_demo2_*.py` files `412 passed in 8.19s`. Post-GREEN
+orchestrator sha256 `b85c94696551d88dee644a23b874579186e4e01db3d61a3e6d35d193569f5707`; evidence
+test file `f6a531de80345b5de148cab07c8b90cc16e9c45630e1c422e73d68433fa8610e`. The schema and the
+seam module sha256 equal their registered values (`fbd90ebe...babc`, `5c5670c5...85bd`).
+
+Observation, CR35R2-I2 (debt, not claimed): `$SP/i2_probe.py` (this repository's `src` first on
+`sys.path`; printed module file
+`C:\temp\standars\hayes-verify\src\hayes_verify\demo2_evidence_acquisition.py`, T-1-28 holds). The
+review's probe 3 (an always-true `__eq__` object as `evidence_authority_agreement`) reads the
+service status `EVIDENCE_SUPPLIED_METADATA_MALFORMED`; probe 3b (that object as both
+`acquisition_form` and the envelope class) reads `EVIDENCE_SUPPLIED_METADATA_MALFORMED`. No I2 test
+was added and I2 is not reported closed.
+
+File disarms (each `-B`, distinct mtime, restored by hand, sha256 re-measured equal to
+`b85c9469...5707` before the next):
+
+- R-W2a, `_plain` returns `value`: `[dict-subclass-envelope]` failed with
+  `RuntimeError: a hostile seam value was asked for something` (`1 failed`).
+- R-W2b, `_carried_item` returns `repr(item)`: `[raising-repr]` failed on the carried-tuple assertion
+  (`assert ('<hayes_verify.demo2_evidence_acquisition._Unrepresentable object at 0x...>',) ==
+  ('<_RaisingRepr>',)`), and
+  `test_the_orchestrator_never_calls_a_method_of_a_raw_seam_answer` failed with
+  `Left contains one more item: 'line 423: repr called by name'` (each `1 failed`).
+- R-W2c, `_call_seam` mapping test `issubclass(type(result), dict)` -> `isinstance(result, dict)`:
+  `[raising-class-answer]` failed with
+  `RuntimeError: a hostile seam value was asked for its class` (`1 failed`).
+- R-W2d, `_type_name_of` returns `type(value).__name__`: `[hostile-metaclass-answer]` failed with
+  `RuntimeError: a hostile metaclass was asked for its name` (`1 failed`).
+- R-W2e, `_PLAIN_DEPTH_LIMIT` -> `10**9`: `[deep-nesting]` failed with
+  `RecursionError: maximum recursion depth exceeded` (`1 failed`).
+- R-K2 (kill-regression check of 35-06 R2), orchestrator `_value_is_structural` returns `True`:
+  `test_a_declared_item_that_is_not_structural_is_source_unavailable` still failed on
+  `assert 'ACQUISITION_INCOMPLETE' == 'SOURCE_UNAVAILABLE'` (`1 failed`).
+
+After the series `git diff --quiet -- src; echo EXIT=$?` printed `EXIT=1` (the GREEN edit is
+uncommitted) and the module sha256 equalled the post-GREEN backup. `grep -cE
+"(^|[^._a-zA-Z])(repr|str)\(" src/hayes_verify/demo2_evidence_acquisition.py` printed `0`; the
+import lines of the module are those of `d945bebbca`.

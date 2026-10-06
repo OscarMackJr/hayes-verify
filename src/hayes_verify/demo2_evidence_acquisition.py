@@ -73,6 +73,15 @@ shape, and its agreement equals the one its four values recompute to. The enforc
 `test_an_agreement_that_contradicts_its_values_is_refused` and
 `test_an_envelope_that_is_not_the_supplied_form_is_refused`.
 
+**Totality (R35-G4, CR35R2-W2).** Every seam answer is copied once at `_call_seam` into plain
+values without calling any of its methods. Nesting deeper than 64 levels, and any value that is
+not a plain `None`, `bool`, `int`, `float`, `str`, `dict`, `list` or `tuple`, becomes an
+`_Unrepresentable` that fails every check closed. The enforcing checks are
+`test_a_hostile_declared_item_never_makes_the_acquisition_raise`,
+`test_a_hostile_seam_answer_never_makes_the_acquisition_raise`,
+`test_the_orchestrator_never_calls_a_method_of_a_raw_seam_answer` and
+`test_a_hostile_seam_answer_yields_a_contract_valid_output`.
+
 **Purity.** The import closure is `__future__` and `typing`. This module imports no provider and
 neither of the two earlier orchestrators: providers reach it only by injection, as zero-argument
 seams, from the test layer (R35-P2, D35-12). The constants it shares with the supplied-artifact
@@ -277,17 +286,82 @@ class SuppliedEvidenceProvider(Protocol):
         ...
 
 
+_PLAIN_DEPTH_LIMIT: Final[int] = 64
+
+
+class _Unrepresentable:
+    """What a seam value that is not a plain value becomes at the boundary. It has no method but
+    `__init__`, so equality and hash are identity and it fails every check closed. Exercised by
+    `test_a_hostile_seam_answer_never_makes_the_acquisition_raise` and
+    `test_a_hostile_declared_item_never_makes_the_acquisition_raise`."""
+
+    __slots__ = ("type_name",)
+
+    def __init__(self, type_name: str) -> None:
+        self.type_name = type_name
+
+
+def _type_name_of(value: object) -> str:
+    """The name of `value`'s type as a structural exact string, or `unnamed` when reading it
+    raises or it is not a structural string. A metaclass may make `__name__` raise. Enforced by
+    `test_a_hostile_seam_answer_never_makes_the_acquisition_raise`."""
+    try:
+        name = type(value).__name__
+    except Exception:  # noqa: BLE001 -- a hostile metaclass must never propagate
+        return "unnamed"
+    if issubclass(type(name), str):
+        copied = str.__str__(name)
+        if _value_is_structural(copied):
+            return copied
+    return "unnamed"
+
+
+def _plain_key(key: object) -> object:
+    """A mapping key as a plain value: `None` and exact `bool`, `int`, `float` are kept, a string
+    becomes an exact copy, anything else an `_Unrepresentable`. No method of `key` is called."""
+    kind = type(key)
+    if key is None or kind is bool or kind is int or kind is float:
+        return key
+    if issubclass(kind, str):
+        return str.__str__(key)
+    return _Unrepresentable(_type_name_of(key))
+
+
+def _plain(value: object, depth: int) -> object:
+    """Copy a seam answer into exact builtin values without calling any method of it (R35-G4,
+    CR35R2-W2). Containers are read through the builtin base-class slots, so an overridden method
+    never runs; nesting past `_PLAIN_DEPTH_LIMIT` and any value that is not a plain `None`, `bool`,
+    `int`, `float`, `str`, `dict`, `list` or `tuple` becomes an `_Unrepresentable`. Enforced by
+    `test_a_hostile_seam_answer_never_makes_the_acquisition_raise` and
+    `test_a_hostile_declared_item_never_makes_the_acquisition_raise`."""
+    kind = type(value)
+    if value is None or kind is bool or kind is int or kind is float:
+        return value
+    if issubclass(kind, str):
+        return str.__str__(value)
+    if depth >= _PLAIN_DEPTH_LIMIT:
+        return _Unrepresentable(_type_name_of(value))
+    if issubclass(kind, dict):
+        return {_plain_key(key): _plain(item, depth + 1) for key, item in dict.items(value)}
+    if issubclass(kind, list):
+        return [_plain(item, depth + 1) for item in list.__iter__(value)]
+    if issubclass(kind, tuple):
+        return tuple(_plain(item, depth + 1) for item in tuple.__iter__(value))
+    return _Unrepresentable(_type_name_of(value))
+
+
 def _call_seam(seam: object) -> tuple[object, str | None]:
     """Call `seam` and never let anything it raises escape. The second member is the source
     failure kind: `SOURCE_FAILURE_SEAM_RAISED` for any `Exception`, and
-    `SOURCE_FAILURE_ANSWER_NOT_A_MAPPING` for a non-dict answer."""
+    `SOURCE_FAILURE_ANSWER_NOT_A_MAPPING` for a non-dict answer. A dict answer is copied once into
+    plain values by `_plain` (the boundary copy), so no later step calls a method of the answer."""
     try:
         result = seam()  # type: ignore[operator]
     except Exception as exc:  # noqa: BLE001 -- a seam exception must never propagate
-        return {"seam_exception_type": type(exc).__name__}, SOURCE_FAILURE_SEAM_RAISED
-    if not isinstance(result, dict):
-        return {"seam_result_type": type(result).__name__}, SOURCE_FAILURE_ANSWER_NOT_A_MAPPING
-    return result, None
+        return {"seam_exception_type": _type_name_of(exc)}, SOURCE_FAILURE_SEAM_RAISED
+    if not issubclass(type(result), dict):
+        return {"seam_result_type": _type_name_of(result)}, SOURCE_FAILURE_ANSWER_NOT_A_MAPPING
+    return _plain(result, 0), None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -326,11 +400,13 @@ def _records_of(envelope: object) -> tuple:
 
 
 def _declared_items_of(envelope: object) -> tuple[str, ...]:
-    """Every declared-unreadable or declared-missing item, as structural strings. A member that
-    is not a structural string is carried as its `repr` (and that `repr` again when it is still not
-    structural) rather than dropped: this is a disclosure about dropped items, and dropping an
-    entry from it would be the same defect one level down. Every carried item is structural
-    (`test_a_declared_item_that_is_not_structural_is_source_unavailable`)."""
+    """Every declared-unreadable or declared-missing item, as structural strings. A string member
+    that is not structural is carried quoted (and quoted again when it is still not structural),
+    and a member that is not a string is carried as `<type name>`, rather than dropped: this is a
+    disclosure about dropped items, and dropping an entry from it would be the same defect one
+    level down. No text of a seam value is rendered through its own methods. Every carried item
+    is structural (`test_a_declared_item_that_is_not_structural_is_source_unavailable`,
+    `test_a_hostile_declared_item_never_makes_the_acquisition_raise`)."""
     if not isinstance(envelope, dict):
         return ()
     items: list[str] = []
@@ -342,11 +418,18 @@ def _declared_items_of(envelope: object) -> tuple[str, ...]:
 
 
 def _carried_item(item: object) -> str:
-    """One declared item as a structural string."""
-    if isinstance(item, str) and _value_is_structural(item):
-        return item
-    shown = repr(item)
-    return shown if _value_is_structural(shown) else repr(shown)
+    """One declared item as a structural string. After the boundary copy an item is a plain value
+    or an `_Unrepresentable`; no method of a seam value is called."""
+    kind = type(item)
+    if issubclass(kind, str):
+        text = str.__str__(item)
+        if _value_is_structural(text):
+            return text
+        shown = str.__repr__(text)
+        return shown if _value_is_structural(shown) else str.__repr__(shown)
+    if kind is _Unrepresentable:
+        return "<" + item.type_name + ">"  # type: ignore[attr-defined]
+    return "<" + _type_name_of(item) + ">"
 
 
 def _declared_items_well_formed(envelope: dict) -> bool:
@@ -889,7 +972,8 @@ def acquire_six_class_evidence(
     minimum_counts: Mapping[str, int],
 ) -> dict:
     """This module's single entry point. Keyword-only, eight zero-argument seams, one dict return,
-    and never a raise.
+    and never a raise, for any seam answer (each is copied at `_call_seam`). `minimum_counts` is
+    the caller's own `Mapping` and is checked by `_minimum_counts_usable`.
 
     Each seam is called exactly once, in the order of the parameters, before any check. The run
     chain is walked first; when it refuses, every class is `CLASS_NOT_WALKED_RUN_REFUSED`.

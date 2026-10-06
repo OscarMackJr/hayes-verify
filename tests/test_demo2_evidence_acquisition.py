@@ -6,6 +6,7 @@ only where the seam's own refusal is the thing under test. Nothing here is a dev
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -1192,3 +1193,230 @@ def test_an_internal_duplicate_never_refuses_another_class(cls: str) -> None:
     assert result["classes"][cls]["records"] == ()
     others = {c: s for c, s in statuses.items() if c != cls}
     assert others == dict.fromkeys(others, "ACQUIRED")
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-08 Task 2 (R35-G4, CR35R2-W2, D35-10): no seam answer makes the acquisition raise
+# ---------------------------------------------------------------------------------------------
+
+
+def _boom(*_args, **_kwargs):
+    raise RuntimeError("a hostile seam value was asked for something")
+
+
+class _RaisingRepr:
+    __repr__ = _boom
+
+
+class _HostileStr(str):
+    __getitem__ = __iter__ = __len__ = __eq__ = __ne__ = __hash__ = __repr__ = __str__ = _boom
+
+
+class _RaisingClassAttribute:
+    @property
+    def __class__(self):
+        raise RuntimeError("a hostile seam value was asked for its class")
+
+    __repr__ = _boom
+
+
+class _RaisingEq:
+    __eq__ = __ne__ = __hash__ = __repr__ = _boom
+
+
+class _HostileDict(dict):
+    get = __getitem__ = __iter__ = keys = items = values = __contains__ = __len__ = _boom
+
+
+class _HostileList(list):
+    __iter__ = __len__ = __getitem__ = _boom
+
+
+def _hostile_metaclass_instance() -> object:
+    """An instance of a class whose metaclass makes `__name__` and `__eq__` raise. Built inside the
+    function: a module-level class with a hostile metaclass is left out of pytest's collection walk
+    on purpose."""
+
+    class _Meta(type):
+        @property
+        def __name__(cls):
+            raise RuntimeError("a hostile metaclass was asked for its name")
+
+        __eq__ = _boom
+        __hash__ = type.__hash__
+
+    class _Victim(metaclass=_Meta):
+        pass
+
+    return _Victim()
+
+
+def _deeply_nested_list(depth: int) -> list:
+    nested: list = []
+    for _ in range(depth):
+        nested = [nested]
+    return nested
+
+
+def _self_referential_list() -> list:
+    looped: list = []
+    looped.append(looped)
+    return looped
+
+
+# id -> (item builder, expected carried tuple). Every hostile value is built by a zero-argument
+# builder, never at import time.
+_HOSTILE_DECLARED_ITEMS = {
+    "raising-repr": (_RaisingRepr, ("<_RaisingRepr>",)),
+    "hostile-str-subclass": (lambda: _HostileStr(" x"), ("' x'",)),
+    "deep-nesting": (lambda: _deeply_nested_list(100_000), ("<list>",)),
+    "self-referential": (_self_referential_list, ("<list>",)),
+    "raising-class-attribute": (_RaisingClassAttribute, ("<_RaisingClassAttribute>",)),
+    "hostile-metaclass": (_hostile_metaclass_instance, ("<unnamed>",)),
+}
+
+
+def _service_envelope_with(**fields) -> dict:
+    return _supplied_envelope(_SERVICE, (_record(_SERVICE, 31),), **fields)
+
+
+def _provenance_supplied_by_hostile_str() -> dict:
+    provenance = dict(_service_envelope_with()["provenance"])
+    provenance["supplied_by"] = _HostileStr("fixture author")
+    return _service_envelope_with(provenance=provenance)
+
+
+def _disclosure_with(**fields) -> dict:
+    return dict(_service_envelope_with()["disclosure"], **fields)
+
+
+# id -> (seam keyword, answer builder, affected class or None, expected status, expected
+# source_failure). `None` as the affected class means every class is expected ACQUIRED.
+_HOSTILE_SEAM_ANSWERS = {
+    "dict-subclass-envelope": (
+        KWARG_BY_CLASS[_SERVICE],
+        lambda: _HostileDict(_default_envelope(_SERVICE, 3)),
+        _SERVICE, "ACQUIRED", None,
+    ),
+    "list-subclass-records": (
+        KWARG_BY_CLASS[_SERVICE],
+        lambda: _supplied_envelope(
+            _SERVICE, (), records=_HostileList([_record(_SERVICE, 31)])
+        ),
+        _SERVICE, "ACQUIRED", None,
+    ),
+    "str-subclass-provenance": (
+        KWARG_BY_CLASS[_SERVICE], _provenance_supplied_by_hostile_str,
+        _SERVICE, "ACQUIRED", None,
+    ),
+    "raising-eq-form": (
+        KWARG_BY_CLASS[_SERVICE],
+        lambda: _service_envelope_with(acquisition_form=_RaisingEq()),
+        _SERVICE, "EVIDENCE_SUPPLIED_METADATA_MALFORMED", None,
+    ),
+    "raising-eq-agreement": (
+        KWARG_BY_CLASS[_SERVICE],
+        lambda: _service_envelope_with(
+            disclosure=_disclosure_with(evidence_authority_agreement=_RaisingEq())
+        ),
+        _SERVICE, "EVIDENCE_SUPPLIED_METADATA_MALFORMED", None,
+    ),
+    "raising-eq-record-field": (
+        KWARG_BY_CLASS[_PLATFORM],
+        lambda: {
+            "records": (_record(_PLATFORM, 21, evidence_source_class=_RaisingEq()),),
+            "read_error": None,
+        },
+        _PLATFORM, "EVIDENCE_RECORD_MALFORMED", None,
+    ),
+    "raising-class-answer": (
+        KWARG_BY_CLASS[_SERVICE], _RaisingClassAttribute,
+        _SERVICE, "SOURCE_UNAVAILABLE", "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+    ),
+    "hostile-metaclass-answer": (
+        KWARG_BY_CLASS[_SERVICE], _hostile_metaclass_instance,
+        _SERVICE, "SOURCE_UNAVAILABLE", "SOURCE_FAILURE_ANSWER_NOT_A_MAPPING",
+    ),
+    "hostile-target-answer": (
+        "target_provider", lambda: _HostileDict(_target()), None, "ACQUIRED", None,
+    ),
+}
+
+
+def _hostile_item_result(name: str) -> dict:
+    item = _HOSTILE_DECLARED_ITEMS[name][0]()
+    envelope = _service_envelope_with(unreadable_items=(item,))
+    return acquisition.acquire_six_class_evidence(**_with_class_envelope(_SERVICE, envelope))
+
+
+def _hostile_answer_result(name: str) -> dict:
+    keyword, builder, _affected, _status, _failure = _HOSTILE_SEAM_ANSWERS[name]
+    return acquisition.acquire_six_class_evidence(**_seams_with(**{keyword: _stub_seam(builder())}))
+
+
+@pytest.mark.parametrize("name", list(_HOSTILE_DECLARED_ITEMS))
+def test_a_hostile_declared_item_never_makes_the_acquisition_raise(name: str) -> None:
+    result = _hostile_item_result(name)
+    entry = result["classes"][_SERVICE]
+    assert entry["status"] == "SOURCE_UNAVAILABLE"
+    assert entry["source_failure"] == "SOURCE_FAILURE_ENVELOPE_MALFORMED"
+    assert entry["unreadable_items"] == _HOSTILE_DECLARED_ITEMS[name][1]
+    others = {c: s for c, s in _statuses(result).items() if c != _SERVICE}
+    assert others == dict.fromkeys(others, "ACQUIRED")
+    assert json.dumps(result)
+
+
+@pytest.mark.parametrize("name", list(_HOSTILE_SEAM_ANSWERS))
+def test_a_hostile_seam_answer_never_makes_the_acquisition_raise(name: str) -> None:
+    _keyword, _builder, affected, status, failure = _HOSTILE_SEAM_ANSWERS[name]
+    result = _hostile_answer_result(name)
+    assert result["run"]["state"] == "RUN_ACCEPTED"
+    statuses = _statuses(result)
+    if affected is None:
+        assert statuses == dict.fromkeys(CLASSES, "ACQUIRED")
+    else:
+        assert statuses[affected] == status
+        assert result["classes"][affected]["source_failure"] == failure
+        others = {c: s for c, s in statuses.items() if c != affected}
+        assert others == dict.fromkeys(others, "ACQUIRED")
+    if name == "str-subclass-provenance":
+        carried = result["classes"][_SERVICE]["provenance"]["supplied_by"]
+        assert carried == "fixture author"
+        assert type(carried) is str
+    assert json.dumps(result)
+
+
+_RAW_VALUE_RENDERERS = {"repr", "str", "ascii", "format"}
+_BOUNDARY_FUNCTIONS = {"_call_seam", "_plain", "_plain_key", "_carried_item", "_type_name_of"}
+
+
+def _raw_value_call_problems(source: str) -> list[str]:
+    """Calls that would run a method of a raw seam value: a renderer called by name anywhere, an
+    `isinstance` inside a boundary function, and a `_call_seam` that never calls `_plain`."""
+    problems: list[str] = []
+    calls_plain = False
+    for node in ast.walk(ast.parse(source)):
+        renderer = (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in _RAW_VALUE_RENDERERS
+        )
+        if renderer:
+            problems.append(f"line {node.lineno}: {node.func.id} called by name")
+        if isinstance(node, ast.FunctionDef) and node.name in _BOUNDARY_FUNCTIONS:
+            for inner in ast.walk(node):
+                if isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name):
+                    if inner.func.id == "isinstance":
+                        problems.append(f"line {inner.lineno}: isinstance in {node.name}")
+                    if node.name == "_call_seam" and inner.func.id == "_plain":
+                        calls_plain = True
+    if not calls_plain:
+        problems.append("_call_seam holds no call to _plain")
+    return problems
+
+
+def test_the_orchestrator_never_calls_a_method_of_a_raw_seam_answer() -> None:
+    text = MODULE_PATH.read_text(encoding="utf-8")
+    assert _raw_value_call_problems(text) == []
+    planted = text + "\n\ndef _planted(item):\n    return repr(item)\n"
+    assert _raw_value_call_problems(planted) != []

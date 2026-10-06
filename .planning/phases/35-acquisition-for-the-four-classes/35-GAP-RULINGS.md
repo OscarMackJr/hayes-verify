@@ -47,3 +47,24 @@ demo2, don't start shards 2/3, and run all three shards fresh after gap closure.
 executors wait for shard 1 (no concurrent pytest)."
 
 Developer selection, verbatim: **"Let shard 1 finish (Recommended)"**
+
+## R35-G4 — round-2 review (`35-REVIEW-R2.md`, CR35R2-*)
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion, after the round-2
+review found 0 Critical, 4 Warning and 4 Info. In the question's summary, the Warnings were:
+- CR35R2-W1: two-pass uniqueness still lets a class whose only defect is an internal duplicate id
+  knock out another class, which contradicts R35-G2.
+- CR35R2-W2: `acquire_six_class_evidence` can raise (`repr()` on a hostile or deeply nested
+  unreadable item).
+- CR35R2-W3: the D35-05 artifact-byte AST scan can be bypassed by six planted forms.
+- CR35R2-W4: the fixture sweep has gaps in non-JSON files.
+
+Option text as offered: "One more gap plan (35-08) closing W1-W4, with a third review round
+after. Shards rerun at the end anyway, since src changes. The Info items (I1-I4) are recorded as
+debt."
+
+Developer selection, verbatim: **"Gap-close all 4 Warnings (Recommended)"**
+
+Scope boundary: CR35R2-W1 through CR35R2-W4 only. CR35R2-I1 through I4 and CR35-13 through 17
+are recorded debt. Any change to an existing assertion is a new developer stop, as is any
+file outside the two demo2 modules, the Phase 35 test files, the schema builder and the schema.

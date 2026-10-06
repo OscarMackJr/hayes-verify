@@ -906,3 +906,16 @@ equal to the post-GREEN `3bef8ad1...a4c7`; each disarmed file given a distinct m
   `E  AssertionError: assert () == ('<list>',)`, `1 failed`. The `RecursionError` is now caught by the
   guard, so the kill node reads the `unreadable_items` assertion, by design (35-08 R-W2e read the
   `RecursionError`).
+
+## 35-10 Task 2 halt and R35-G7 (orchestrator, 2026-10-06)
+
+The 35-10 executor halted Task 2 before any repository edit. Measured with the registered
+`([], 0)` stub, `...::test_the_dispatch_scan_fires_on_each_helper_reach_form[tuple-index-dispatch]`
+failed on its precondition `assert ([], 0) == ([], 1)` and not on `!= []`.
+`...::test_the_shared_state_reaches_only_the_registered_predicates` failed on `assert 0 == 1`,
+as registered. The test file was restored to its B10 sha256
+`e51bc79fb2992051c81956afaec03b6c2473ce83a43819e7f139a420797700da`.
+
+Corrected registration, developer ruling R35-G7 (`35-GAP-RULINGS.md`):
+- The `[tuple-index-dispatch]` test-first RED uses a `([], 1)` stub and fails on `!= []`.
+- The count-node RED uses a `([], 0)` stub and fails on `0 == 1`.

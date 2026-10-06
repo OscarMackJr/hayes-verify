@@ -106,3 +106,21 @@ Developer selection, verbatim: **"Gap-close W1-W3 (Recommended)"**
 Scope boundary: CR35R3-W1 through W3 and the T-35-104 citation correction only. CR35R3-I1 through
 I5 are recorded debt. Any change to an existing assertion is a new developer stop, as is any
 file outside the two demo2 modules, the Phase 35 test files, the schema builder and the schema.
+
+## R35-G7 — the 35-10 Task 2 test-first RED registration
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion, after the 35-10
+executor halted at a rule-14 stop with Task 2 unedited. The question in summary: 35-10 registered
+a test-first RED in which `_dispatch_reach_problems` is stubbed to `([], 0)` and
+`tests/test_demo2_supplied_artifact_seam.py::test_the_dispatch_scan_fires_on_each_helper_reach_form[tuple-index-dispatch]`
+fails on its `!= []` assertion. That node first asserts that the real seam source reads `([], 1)`,
+so a `([], 0)` stub fails on that precondition (`assert ([], 0) == ([], 1)`) and never reaches
+`!= []`. The count node `test_the_shared_state_reaches_only_the_registered_predicates` fails as
+registered (`assert 0 == 1`).
+
+Option text as offered: "Use a `([], 1)` stub for the `[tuple-index-dispatch]` RED, which then
+fails on its own `!= []` assertion, and a `([], 0)` stub for the count node, which fails on
+`0 == 1`. Each RED proves its own named assertion fires. Record the corrected registration as
+R35-G7 in the rulings and the ledger, then resume Task 2."
+
+Developer selection, verbatim: **"Two stubs (Recommended)"**

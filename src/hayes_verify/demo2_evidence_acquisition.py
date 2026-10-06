@@ -48,6 +48,16 @@ is `None` is refused at position 2, never read as missing. The enforcing checks 
 `test_a_declared_item_that_is_not_structural_is_source_unavailable` and
 `test_refusal_reasons_without_a_refusal_are_refused`.
 
+**Supplied metadata at position 7 (R35-G1, CR35-01, 03, 04, 07).** A supplied class's envelope
+carries its class's one design slot, the ruled acquisition form and its own class; its disclosure
+values are structural and within the contract caps (23 and 12), its premise codes match the code
+shape, and its agreement equals the one its four values recompute to. The enforcing checks are
+`test_a_slot_other_than_the_design_slot_is_refused`,
+`test_a_disclosure_value_outside_the_contract_is_refused`,
+`test_a_premise_code_outside_the_code_shape_is_refused`,
+`test_an_agreement_that_contradicts_its_values_is_refused` and
+`test_an_envelope_that_is_not_the_supplied_form_is_refused`.
+
 **Purity.** The import closure is `__future__` and `typing`. This module imports no provider and
 neither of the two earlier orchestrators: providers reach it only by injection, as zero-argument
 seams, from the test layer (R35-P2, D35-12). The constants it shares with the supplied-artifact
@@ -116,6 +126,21 @@ _DISCLOSURE_VALUE_FIELDS: Final[tuple[str, ...]] = (
 )
 AGREE: Final[str] = "AGREE"
 DISAGREE: Final[str] = "DISAGREE"
+
+# The DESIGN-03 acquisition form and each supplied class's one design-record slot, restated here
+# (this module never imports the seam or the design record) and pinned to both by
+# `test_the_restated_slot_and_form_bindings_equal_their_sources`.
+SUPPLIED_ARTIFACT_FORM: Final[str] = "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+SUPPLIED_SLOT_ID_BY_CLASS: Final[dict[str, str]] = {
+    "EMS_SERVICE_EVIDENCE": "S030_DR_TEST_RECORD",
+    "EMS_ORGANIZATIONAL_EVIDENCE": "S052_ATTRIBUTION_RECORD",
+    "EMS_APPLICATION_EVIDENCE": "S062_SCHEMA_INVENTORY",
+    "EMS_EMS_EVIDENCE": "S075_EMS_SCAN_RECORD",
+}
+# The closed output contract's caps on a disclosure value (D35-14);
+# `test_the_disclosure_caps_are_the_contract_caps` reads them from the committed schema.
+_AUTHORITY_VALUE_MAX_LENGTH: Final[int] = 23
+_SCOPE_VALUE_MAX_LENGTH: Final[int] = 12
 
 ACQUIRED: Final[str] = "ACQUIRED"
 CLASS_NOT_WALKED_RUN_REFUSED: Final[str] = "CLASS_NOT_WALKED_RUN_REFUSED"
@@ -541,17 +566,84 @@ def _disclosure_is_sound(disclosure: object) -> bool:
     if disclosure["evidence_authority_agreement"] not in (AGREE, DISAGREE):
         return False
     codes = disclosure["premise_codes"]
-    return isinstance(codes, (tuple, list)) and all(isinstance(code, str) for code in codes)
+    if not (isinstance(codes, (tuple, list)) and all(isinstance(code, str) for code in codes)):
+        return False
+    return (
+        _disclosure_values_are_in_contract(disclosure)
+        and _premise_codes_are_codes(codes)
+        and _agreement_matches_the_values(disclosure)
+    )
+
+
+def _disclosure_values_are_in_contract(disclosure: dict) -> bool:
+    """The four disclosure values are structural strings within the contract caps: 23 characters
+    for the two authorities, 12 for the two scopes (CR35-03). Enforced by
+    `test_a_disclosure_value_outside_the_contract_is_refused`."""
+    for field in _DISCLOSURE_VALUE_FIELDS:
+        value = disclosure.get(field)
+        if not _value_is_structural(value):
+            return False
+        cap = _SCOPE_VALUE_MAX_LENGTH if field.endswith("scope") else _AUTHORITY_VALUE_MAX_LENGTH
+        if len(value) > cap:
+            return False
+    return True
+
+
+def _premise_codes_are_codes(codes: object) -> bool:
+    """Every premise code is a string of the code alphabet starting with an upper-case letter
+    (CR35-03). Enforced by `test_a_premise_code_outside_the_code_shape_is_refused`."""
+    if not isinstance(codes, (tuple, list)):
+        return False
+    for code in codes:
+        if not _shaped(code, _CODE_ALPHABET, 1, 10_000) or code[0] not in _UPPER:
+            return False
+    return True
+
+
+def _agreement_matches_the_values(disclosure: dict) -> bool:
+    """`evidence_authority_agreement` is the one the four values recompute to: `AGREE` exactly
+    when both pairs are equal (CR35-04). Enforced by
+    `test_an_agreement_that_contradicts_its_values_is_refused`."""
+    pairs_equal = disclosure.get("catalog_evidence_authority") == disclosure.get(
+        "scope_registry_evidence_authority"
+    ) and disclosure.get("catalog_scope") == disclosure.get("scope_registry_scope")
+    wanted = AGREE if pairs_equal else DISAGREE
+    return disclosure.get("evidence_authority_agreement") == wanted
+
+
+def _slot_is_the_design_slot(envelope: dict, evidence_source_class: str) -> bool:
+    """The envelope's slot id is the class's one design-record slot (CR35-01). Enforced by
+    `test_a_slot_other_than_the_design_slot_is_refused`."""
+    slot_id = envelope.get("slot_id")
+    return isinstance(slot_id, str) and slot_id == SUPPLIED_SLOT_ID_BY_CLASS.get(
+        evidence_source_class
+    )
+
+
+def _envelope_is_the_supplied_form(envelope: dict) -> bool:
+    """The envelope's `acquisition_form` is the DESIGN-03 ruled form (CR35-07). Enforced by
+    `test_an_envelope_that_is_not_the_supplied_form_is_refused`."""
+    return envelope.get("acquisition_form") == SUPPLIED_ARTIFACT_FORM
+
+
+def _envelope_names_its_own_class(envelope: dict, evidence_source_class: str) -> bool:
+    """The envelope's own `evidence_source_class` is the class whose seam answered (CR35-07)."""
+    return envelope.get("evidence_source_class") == evidence_source_class
 
 
 def _supplied_metadata_is_well_formed(state: dict) -> bool:
-    """A supplied class carries a slot id, a sound disclosure and, when it holds records, a sound
-    provenance block. The repository and platform classes carry none of the three."""
+    """A supplied class carries its design slot, the supplied form, its own class, a sound
+    disclosure and a sound provenance block (when it holds records) or none-or-sound provenance
+    (when it does not). The repository and platform classes carry none of the three."""
     envelope = state.get("envelope")
     if not isinstance(envelope, dict):
         return False
     if state.get("evidence_source_class") in SUPPLIED_EVIDENCE_SOURCE_CLASSES:
-        if not _shaped(envelope.get("slot_id"), _CODE_ALPHABET, 1, 10_000):
+        if not _slot_is_the_design_slot(envelope, state["evidence_source_class"]):
+            return False
+        if not _envelope_is_the_supplied_form(envelope):
+            return False
+        if not _envelope_names_its_own_class(envelope, state["evidence_source_class"]):
             return False
         if not _disclosure_is_sound(envelope.get("disclosure")):
             return False

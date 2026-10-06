@@ -51,10 +51,18 @@ def _record(cls: str, n: int, **overrides) -> dict:
     return record
 
 
+_DESIGN_SLOT_BY_CLASS = {
+    "EMS_SERVICE_EVIDENCE": "S030_DR_TEST_RECORD",
+    "EMS_ORGANIZATIONAL_EVIDENCE": "S052_ATTRIBUTION_RECORD",
+    "EMS_APPLICATION_EVIDENCE": "S062_SCHEMA_INVENTORY",
+    "EMS_EMS_EVIDENCE": "S075_EMS_SCAN_RECORD",
+}
+
+
 def _supplied_envelope(cls: str, held, **overrides) -> dict:
     envelope = {
         "evidence_source_class": cls,
-        "slot_id": "S_SYNTHETIC_SLOT",
+        "slot_id": _DESIGN_SLOT_BY_CLASS[cls],
         "acquisition_form": "SUPPLIED_DIGEST_BOUND_ARTIFACT",
         "records": tuple(held),
         "unreadable_items": (),
@@ -877,3 +885,182 @@ def test_the_structural_predicates_equal_the_contract_pattern() -> None:
     accepted = [text for text in _STRUCTURAL_CORPUS if contract(text)]
     assert accepted == list(_STRUCTURAL_CORPUS[:6])
     assert re.search(demo3_schema_checks.STRUCTURAL_PATTERN, "x\n")
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-06 Task 2 (R35-G1): slot, disclosure, premise, agreement and supplied form
+# ---------------------------------------------------------------------------------------------
+
+_DESIGN_RECORD_ROW_BY_CLASS = {
+    "EMS_SERVICE_EVIDENCE": "EMS-CTRL-030",
+    "EMS_ORGANIZATIONAL_EVIDENCE": "EMS-CTRL-052",
+    "EMS_APPLICATION_EVIDENCE": "EMS-CTRL-062",
+    "EMS_EMS_EVIDENCE": "EMS-CTRL-075",
+}
+
+
+def _supplied_entry(cls: str, envelope: object) -> dict:
+    result = acquisition.acquire_six_class_evidence(**_with_class_envelope(cls, envelope))
+    return result["classes"][cls]
+
+
+def _good_supplied(cls: str, **overrides) -> dict:
+    own_default = (CLASSES.index(cls) + 1) * 10 + 1
+    return _supplied_envelope(cls, (_record(cls, own_default),), **overrides)
+
+
+@pytest.mark.parametrize("cls", SUPPLIED)
+def test_a_slot_other_than_the_design_slot_is_refused(cls: str) -> None:
+    own = _DESIGN_SLOT_BY_CLASS[cls]
+    others = [slot for other, slot in _DESIGN_SLOT_BY_CLASS.items() if other != cls]
+    assert len(others) == 3 and own not in others
+    for wrong in (*others, "S_SYNTHETIC_SLOT"):
+        entry = _supplied_entry(cls, _good_supplied(cls, slot_id=wrong))
+        assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED", wrong
+        assert entry["slot_id"] is None
+    assert _supplied_entry(cls, _good_supplied(cls))["status"] == "ACQUIRED"
+    if cls == "EMS_SERVICE_EVIDENCE":
+        refusing = _real_service_seam(slot_id="S075_EMS_SCAN_RECORD")
+        entry = _supplied_entry(cls, refusing())
+        assert entry["status"] == "EVIDENCE_ARTIFACT_REFUSED"
+        assert entry["seam_refusal"] == "SUPPLIED_ARTIFACT_RECORD_FIELDS_MALFORMED"
+
+
+_DISCLOSURE_PAIRS = {
+    "authority": ("catalog_evidence_authority", "scope_registry_evidence_authority"),
+    "scope": ("catalog_scope", "scope_registry_scope"),
+}
+_DISCLOSURE_VALUES = (
+    ("over-cap", {"authority": "A" * 24, "scope": "A" * 13}),
+    ("empty", {"authority": "", "scope": ""}),
+    ("edge-space", {"authority": " A", "scope": " A"}),
+    ("embedded-newline", {"authority": "A\nB", "scope": "A\nB"}),
+    ("trailing-newline", {"authority": "A\n", "scope": "A\n"}),
+    ("nul", {"authority": "A\x00B", "scope": "A\x00B"}),
+)
+
+
+@pytest.mark.parametrize(
+    ("pair", "value"),
+    [
+        pytest.param(pair, values[pair], id=f"{pair}-{label}")
+        for pair in _DISCLOSURE_PAIRS
+        for label, values in _DISCLOSURE_VALUES
+    ],
+)
+def test_a_disclosure_value_outside_the_contract_is_refused(pair: str, value: str) -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    left, right = _DISCLOSURE_PAIRS[pair]
+    disclosure = dict(_good_supplied(cls)["disclosure"], **{left: value, right: value})
+    entry = _supplied_entry(cls, _good_supplied(cls, disclosure=disclosure))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    assert entry["disclosure"] is None
+
+
+def test_the_disclosure_caps_are_the_contract_caps() -> None:
+    schema_path = REPO_ROOT / "docs" / "demo3" / "ACQUISITION_OUTPUT.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    for cls in SUPPLIED:
+        node = schema["properties"]["classes"]["properties"][cls]["properties"]["disclosure"]
+        fields = node["anyOf"][1]["properties"]
+        for name in ("catalog_evidence_authority", "scope_registry_evidence_authority"):
+            assert fields[name]["maxLength"] == acquisition._AUTHORITY_VALUE_MAX_LENGTH == 23
+            assert fields[name]["minLength"] == 1
+        for name in ("catalog_scope", "scope_registry_scope"):
+            assert fields[name]["maxLength"] == acquisition._SCOPE_VALUE_MAX_LENGTH == 12
+            assert fields[name]["minLength"] == 1
+    cls = "EMS_SERVICE_EVIDENCE"
+    at_cap = {
+        "catalog_evidence_authority": "Organizational evidence",
+        "scope_registry_evidence_authority": "Organizational evidence",
+        "catalog_scope": "ORGANIZATION",
+        "scope_registry_scope": "ORGANIZATION",
+    }
+    disclosure = dict(_good_supplied(cls)["disclosure"], **at_cap)
+    assert _supplied_entry(cls, _good_supplied(cls, disclosure=disclosure))["status"] == "ACQUIRED"
+    over_cap = {
+        "catalog_evidence_authority": "Service evidence",
+        "scope_registry_evidence_authority": "Service evidence",
+        "catalog_scope": "ORGANIZATIONAL_UNIT",
+        "scope_registry_scope": "ORGANIZATIONAL_UNIT",
+    }
+    real = _real_service_seam(ems_facts=over_cap)
+    envelope = real()
+    assert envelope["refused"] is None
+    assert _supplied_entry(cls, envelope)["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    lower = _real_service_seam(premise_codes=("lower",))()
+    assert lower["refused"] is None
+    assert _supplied_entry(cls, lower)["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param("lower", id="lower"),
+        pytest.param("", id="empty"),
+        pytest.param("A B", id="space"),
+        pytest.param("A\n", id="trailing-newline"),
+        pytest.param("1ABC", id="digit-first"),
+        pytest.param(3, id="non-string"),
+    ],
+)
+def test_a_premise_code_outside_the_code_shape_is_refused(code: object) -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    disclosure = dict(_good_supplied(cls)["disclosure"], premise_codes=(code,))
+    entry = _supplied_entry(cls, _good_supplied(cls, disclosure=disclosure))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    ok = dict(_good_supplied(cls)["disclosure"], premise_codes=("A_1", "B"))
+    assert _supplied_entry(cls, _good_supplied(cls, disclosure=ok))["status"] == "ACQUIRED"
+
+
+def test_an_agreement_that_contradicts_its_values_is_refused() -> None:
+    cls = "EMS_SERVICE_EVIDENCE"
+    base = _good_supplied(cls)["disclosure"]
+    differing = dict(
+        base,
+        catalog_evidence_authority="Organizational evidence",
+        scope_registry_evidence_authority="Service evidence",
+    )
+    assert differing["evidence_authority_agreement"] == "AGREE"
+    entry = _supplied_entry(cls, _good_supplied(cls, disclosure=differing))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    equal_but_disagree = dict(base, evidence_authority_agreement="DISAGREE")
+    entry = _supplied_entry(cls, _good_supplied(cls, disclosure=equal_but_disagree))
+    assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+    honest = dict(differing, evidence_authority_agreement="DISAGREE")
+    assert _supplied_entry(cls, _good_supplied(cls, disclosure=honest))["status"] == "ACQUIRED"
+    assert _supplied_entry(cls, _good_supplied(cls))["status"] == "ACQUIRED"
+
+
+@pytest.mark.parametrize("cls", SUPPLIED)
+def test_an_envelope_that_is_not_the_supplied_form_is_refused(cls: str) -> None:
+    other = next(candidate for candidate in SUPPLIED if candidate != cls)
+    broken = [_good_supplied(cls, acquisition_form="LIVE_API_PULL")]
+    missing_form = _good_supplied(cls)
+    del missing_form["acquisition_form"]
+    broken.append(missing_form)
+    broken.append(_good_supplied(cls, evidence_source_class=other))
+    for envelope in broken:
+        entry = _supplied_entry(cls, envelope)
+        assert entry["status"] == "EVIDENCE_SUPPLIED_METADATA_MALFORMED", envelope.keys()
+        assert entry["slot_id"] is None
+        assert entry["provenance"] is None
+        assert entry["disclosure"] is None
+    assert _supplied_entry(cls, _good_supplied(cls))["status"] == "ACQUIRED"
+
+
+def test_the_restated_slot_and_form_bindings_equal_their_sources() -> None:
+    record_path = REPO_ROOT / "docs" / "demo3" / "PER_CONTROL_DESIGN_RECORD.json"
+    rows = {row["control_id"]: row for row in json.loads(record_path.read_text("utf-8"))["rows"]}
+    from_record = {
+        cls: rows[row_id]["slots"][0]["slot_id"]
+        for cls, row_id in _DESIGN_RECORD_ROW_BY_CLASS.items()
+    }
+    assert all(len(rows[row_id]["slots"]) == 1 for row_id in _DESIGN_RECORD_ROW_BY_CLASS.values())
+    assert acquisition.SUPPLIED_SLOT_ID_BY_CLASS == seam.SLOT_ID_BY_CLASS
+    assert seam.SLOT_ID_BY_CLASS == _DESIGN_SLOT_BY_CLASS == from_record
+    assert acquisition.SUPPLIED_ARTIFACT_FORM == seam.SUPPLIED_ARTIFACT_FORM
+    assert len(acquisition.SUPPLIED_SLOT_ID_BY_CLASS) == 4
+    assert set(acquisition.SUPPLIED_SLOT_ID_BY_CLASS) == set(
+        acquisition.SUPPLIED_EVIDENCE_SOURCE_CLASSES
+    )

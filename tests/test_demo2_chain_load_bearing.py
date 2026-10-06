@@ -533,6 +533,66 @@ def _drive_class_reasons_without_a_refusal() -> dict:
     return _in_class(SERVICE, envelope)
 
 
+def _in_service_with(disclosure: dict) -> dict:
+    held = (_good(SERVICE, 31),)
+    return _in_class(SERVICE, _supplied_envelope(SERVICE, held, disclosure=disclosure))
+
+
+def _drive_seam_slot_of_another_class() -> dict:
+    return _real_service_seam(slot_id="S075_EMS_SCAN_RECORD")()
+
+
+def _drive_class_authority_with_edge_space() -> dict:
+    base = _supplied_envelope(SERVICE, ())["disclosure"]
+    disclosure = dict(base, catalog_evidence_authority=" A", scope_registry_evidence_authority=" A")
+    return _in_service_with(disclosure)
+
+
+def _drive_class_slot_of_another_class() -> dict:
+    envelope = _supplied_envelope(
+        SERVICE, (_good(SERVICE, 31),), slot_id="S075_EMS_SCAN_RECORD"
+    )
+    return _in_class(SERVICE, envelope)
+
+
+def _drive_class_form_that_is_not_supplied() -> dict:
+    ems = "EMS_EMS_EVIDENCE"
+    envelope = _supplied_envelope(ems, (_good(ems, 61),), acquisition_form="LIVE_API_PULL")
+    return _in_class(ems, envelope)
+
+
+def _drive_class_envelope_naming_another_class() -> dict:
+    envelope = _supplied_envelope(
+        SERVICE, (_good(SERVICE, 31),), evidence_source_class="EMS_EMS_EVIDENCE"
+    )
+    return _in_class(SERVICE, envelope)
+
+
+def _drive_class_scope_over_the_cap() -> dict:
+    base = _supplied_envelope(SERVICE, ())["disclosure"]
+    disclosure = dict(base, catalog_scope="A" * 13, scope_registry_scope="A" * 13)
+    return _in_service_with(disclosure)
+
+
+def _drive_class_premise_code_in_lower_case() -> dict:
+    base = _supplied_envelope(SERVICE, ())["disclosure"]
+    disclosure = dict(base, premise_codes=("lower",))
+    return _in_service_with(disclosure)
+
+
+def _drive_class_agreement_that_contradicts_its_values() -> dict:
+    base = _supplied_envelope(SERVICE, ())["disclosure"]
+    disclosure = dict(
+        base,
+        catalog_evidence_authority="Organizational evidence",
+        scope_registry_evidence_authority="Service evidence",
+    )
+    return _in_service_with(disclosure)
+
+
+_MALFORMED = "EVIDENCE_SUPPLIED_METADATA_MALFORMED"
+_EMS = "EMS_EMS_EVIDENCE"
+
 CONDITION_LEGS = (
     ("seam", "_value_is_structural", _drive_seam_provenance_with_edge_space,
      _seam_refused("SUPPLIED_ARTIFACT_PROVENANCE_INCOMPLETE"), _seam_refused(None)),
@@ -548,6 +608,22 @@ CONDITION_LEGS = (
     ("class", "_refusal_reasons_are_empty", _drive_class_reasons_without_a_refusal,
      _class_status(SERVICE, "EVIDENCE_ARTIFACT_REFUSED"),
      _class_status(SERVICE, "ACQUIRED")),
+    ("seam", "_slot_is_bound_to_the_class", _drive_seam_slot_of_another_class,
+     _seam_refused("SUPPLIED_ARTIFACT_RECORD_FIELDS_MALFORMED"), _seam_refused(None)),
+    ("class", "_value_is_structural", _drive_class_authority_with_edge_space,
+     _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_slot_is_the_design_slot", _drive_class_slot_of_another_class,
+     _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_envelope_is_the_supplied_form", _drive_class_form_that_is_not_supplied,
+     _class_status(_EMS, _MALFORMED), _class_status(_EMS, "ACQUIRED")),
+    ("class", "_envelope_names_its_own_class", _drive_class_envelope_naming_another_class,
+     _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_disclosure_values_are_in_contract", _drive_class_scope_over_the_cap,
+     _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_premise_codes_are_codes", _drive_class_premise_code_in_lower_case,
+     _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
+    ("class", "_agreement_matches_the_values", _drive_class_agreement_that_contradicts_its_values,
+     _class_status(SERVICE, _MALFORMED), _class_status(SERVICE, "ACQUIRED")),
 )
 
 

@@ -51,6 +51,15 @@ SUPPLIED_EVIDENCE_SOURCE_CLASSES: Final[tuple[str, ...]] = (
     "EMS_EMS_EVIDENCE",
 )
 
+# The one design-record slot of each class (`slots[0].slot_id` of its control row).
+# `test_the_seam_slot_binding_equals_the_design_record` pins this to the record.
+SLOT_ID_BY_CLASS: Final[dict[str, str]] = {
+    "EMS_SERVICE_EVIDENCE": "S030_DR_TEST_RECORD",
+    "EMS_ORGANIZATIONAL_EVIDENCE": "S052_ATTRIBUTION_RECORD",
+    "EMS_APPLICATION_EVIDENCE": "S062_SCHEMA_INVENTORY",
+    "EMS_EMS_EVIDENCE": "S075_EMS_SCAN_RECORD",
+}
+
 ACQUISITION_METHOD: Final[str] = "FIXTURE_SUPPLIED_ARTIFACT"
 FIXTURE_SOURCE_PREFIX: Final[str] = "fixture:"
 
@@ -242,7 +251,17 @@ def _record_fields_are_well_formed(state: dict) -> bool:
         return False
     if not _source_is_a_fixture_locator(state.get("source")):
         return False
-    return _all_in(state.get("slot_id"), _SLOT_ALPHABET)
+    return _slot_is_bound_to_the_class(state.get("slot_id"), state.get("evidence_source_class"))
+
+
+def _slot_is_bound_to_the_class(slot_id: object, evidence_source_class: object) -> bool:
+    """For one of the four classes, the slot id is that class's design-record slot, so an
+    artifact can never be filed under another class's slot (CR35-01). For any other class the old
+    shape check stands, so position 1 alone refuses that class. Total: an unhashable class is
+    never looked up. Enforced by `test_a_slot_other_than_the_class_design_slot_is_refused`."""
+    if isinstance(evidence_source_class, str) and evidence_source_class in SLOT_ID_BY_CLASS:
+        return slot_id == SLOT_ID_BY_CLASS[evidence_source_class]
+    return _all_in(slot_id, _SLOT_ALPHABET)
 
 
 # ---------------------------------------------------------------------------------------------

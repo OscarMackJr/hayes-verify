@@ -382,3 +382,63 @@ file is rewritten from the original bytes in a `finally`).
 
 GREEN after every restore: the three files read `176 passed in 0.45s`; the nine
 `tests/test_demo2_*.py` files read `281 passed in 16.73s`.
+
+## 35-06 Task 2
+
+Gap closure (R35-G1): slot binding (CR35-01), disclosure and premise contract (CR35-03), agreement
+recomputed (CR35-04), supplied form and class (CR35-07), and R35-G1's authorised BASELINE change.
+`ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0` before every run.
+
+BASELINE RED (the forced change, recorded before it was made). With the source changed and the test
+file not yet edited, node `tests/test_demo2_evidence_acquisition.py::test_the_baseline_acquires_every_class`
+failed as pre-registered:
+
+```
+E       AssertionError: assert {'EMS_APPLICA...CQUIRED', ...} == {'EMS_APPLICA...CQUIRED', ...}
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'EMS_SERVICE_EVIDENCE': 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'} != {'EMS_SERVICE_EVIDENCE': 'ACQUIRED'}
+E         {'EMS_ORGANIZATIONAL_EVIDENCE': 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'} != {'EMS_ORGANIZATIONAL_EVIDENCE': 'ACQUIRED'}
+E         {'EMS_APPLICATION_EVIDENCE': 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'} != {'EMS_APPLICATION_EVIDENCE': 'ACQUIRED'}
+E         {'EMS_EMS_EVIDENCE': 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'} != {'EMS_EMS_EVIDENCE': 'ACQUIRED'}
+1 failed in 0.33s
+```
+
+(The three files at that moment read `27 failed, 149 passed`: every failure is a consequence of the
+one default slot line, the new Task 1 condition legs and the 20 existing legs driving the shared
+`_seams_with` baseline; no existing assertion is edited by the one change below.) The one authorised
+edit was then made: a module-level `_DESIGN_SLOT_BY_CLASS` literal above `_supplied_envelope`, and
+the default line `"slot_id": "S_SYNTHETIC_SLOT",` became `"slot_id": _DESIGN_SLOT_BY_CLASS[cls],`.
+GREEN: the same node reads `1 passed in 0.17s`; the three files read `176 passed in 0.51s` (no
+existing test went red beyond the pre-registered node).
+
+Disarm REDs (same harness as Task 1: unique mtime, `-B`, bytecode off; file rewritten from the
+original bytes in a `finally`; sha256 before = after for each):
+
+- R5 seam `_slot_is_bound_to_the_class` -> `return True`, node
+  `tests/test_demo2_supplied_artifact_seam.py::test_a_slot_other_than_the_class_design_slot_is_refused[EMS_SERVICE_EVIDENCE]`
+  fails `assert None == 'SUPPLIED_ARTIFACT_RECORD_FIELDS_MALFORMED'` (wrong slot `S052_ATTRIBUTION_RECORD`),
+  `1 failed in 0.16s`; sha256 `ccab0d4c38abe0e6252d3e21b47ac6acda9a84db4a3acc0e6880abaa3091ef04`.
+- R6 `_slot_is_the_design_slot` -> `return True`, node
+  `tests/test_demo2_evidence_acquisition.py::test_a_slot_other_than_the_design_slot_is_refused[EMS_SERVICE_EVIDENCE]`
+  fails `assert 'ACQUIRED' == 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'`, `1 failed in 0.23s`.
+- R7 `_envelope_is_the_supplied_form` -> `return True`, node
+  `...::test_an_envelope_that_is_not_the_supplied_form_is_refused[EMS_EMS_EVIDENCE]` fails
+  `assert 'ACQUIRED' == 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'`, `1 failed in 0.25s`.
+- R8 `_envelope_names_its_own_class` -> `return True`, the same node fails the same assertion,
+  `1 failed in 0.22s` (a separate disarm; the form variant is the first broken envelope in R7 and the
+  class variant is the third in R8).
+- R9 `_disclosure_values_are_in_contract` -> `return True`, node
+  `...::test_a_disclosure_value_outside_the_contract_is_refused[scope-over-cap]` fails
+  `assert 'ACQUIRED' == 'EVIDENCE_SUPPLIED_METADATA_MALFORMED'`, `1 failed in 0.34s`.
+- R10 `_premise_codes_are_codes` -> `return True`, node
+  `...::test_a_premise_code_outside_the_code_shape_is_refused[lower]` fails the same assertion,
+  `1 failed in 0.44s`.
+- R11 `_agreement_matches_the_values` -> `return True`, node
+  `...::test_an_agreement_that_contradicts_its_values_is_refused` fails the same assertion,
+  `1 failed in 0.44s`.
+- R6-R11 on `src/hayes_verify/demo2_evidence_acquisition.py`: sha256 before = after =
+  `89b3768ba19153cf0811c7c3670e4e6cd73af5a5aecd680e7ca7025671a1f335` for each.
+
+GREEN after every restore: the three files read `218 passed in 0.46s`; the nine
+`tests/test_demo2_*.py` files read `323 passed in 7.28s`.

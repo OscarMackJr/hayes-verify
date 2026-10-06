@@ -409,3 +409,28 @@ def test_provenance_with_edge_whitespace_or_a_control_character_is_refused(
     envelope = _run("EMS_ORGANIZATIONAL_EVIDENCE", provenance=provenance)
     assert envelope["refused"] == "SUPPLIED_ARTIFACT_PROVENANCE_INCOMPLETE"
     assert envelope["records"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-06 Task 2 (R35-G1): the slot is the class's own design slot
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cls", CLASSES)
+def test_a_slot_other_than_the_class_design_slot_is_refused(cls: str) -> None:
+    own = _row(cls)["slots"][0]["slot_id"]
+    others = [_row(other)["slots"][0]["slot_id"] for other in CLASSES if other != cls]
+    assert len(others) == 3 and own not in others
+    for wrong in (*others, "S_SYNTHETIC_SLOT"):
+        envelope = _run(cls, slot_id=wrong)
+        assert envelope["refused"] == "SUPPLIED_ARTIFACT_RECORD_FIELDS_MALFORMED", wrong
+        assert envelope["records"] == ()
+    assert _run(cls, slot_id=own)["refused"] is None
+
+
+def test_the_seam_slot_binding_equals_the_design_record() -> None:
+    assert tuple(seam.SLOT_ID_BY_CLASS) == CLASSES
+    for cls in CLASSES:
+        slots = _row(cls)["slots"]
+        assert len(slots) == 1
+        assert seam.SLOT_ID_BY_CLASS[cls] == slots[0]["slot_id"]

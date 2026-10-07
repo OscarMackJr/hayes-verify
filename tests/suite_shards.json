@@ -200,6 +200,7 @@
         "tests/test_demo1b_phase30_governance.py",
         "tests/test_demo1b_retained_response_replay_provider.py",
         "tests/test_demo3_fixture_content.py",
+        "tests/test_demo3_module_surface.py",
         "tests/test_documentation_governance_family.py",
         "tests/test_evaluator_registry.py",
         "tests/test_github_workflow_ci_ctrl030_ctrl039.py",

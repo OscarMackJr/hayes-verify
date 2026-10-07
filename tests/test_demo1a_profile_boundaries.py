@@ -537,6 +537,13 @@ def _outside_glob_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]
 # `tests/test_demo1b_live_assessment_run.py::test_the_run_assigns_no_outcome_of_its_own`, which
 # spies on `evaluate_every_control` and proves every outcome the run's package carries passes
 # through unchanged from the evaluator's own answer, never assigned by this module.
+#
+# Phase 36 (R36-P2, developer selection 2026-10-07, '3 modules: 47→50, 9→10 (Recommended)'):
+# demo3_control_evaluators.py is the only Phase 36 module that spells an outcome token and is
+# admitted here on an earned basis: tests/test_demo3_module_surface.py::
+# test_every_emitted_outcome_is_a_chain_stop_or_the_verdict_mapping proves every outcome it emits
+# is the chain's single stop outcome under a declared code or the verdict mapping's answer for the
+# verdict the pure comparison returned. The comparison and collector modules take no exemption.
 _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
     {
         "aa4_github_app_launcher.py",
@@ -547,6 +554,7 @@ _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
         "demo0_control_support_matrix.py",
         "demo0_report.py",
         "demo1b_evidence_acquisition.py",
+        "demo3_control_evaluators.py",
         "evaluators.py",
     }
 )
@@ -1042,7 +1050,7 @@ def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
     assigner is red."""
     outside = _outside_glob_module_names()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
-    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 9
+    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 10
 
 
 def test_the_module_scope_figures_are_the_measured_set() -> None:
@@ -1077,7 +1085,12 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     Phase 35 (R35-P1, developer selection 2026-10-05, 'Bump 45→47, two modules (Recommended)'):
     the orchestrator demo2_evidence_acquisition.py and the seam module
     demo2_supplied_artifact_seam.py are pre-registered and land in the same commit as this
-    bump, taking the count from 45 to 47."""
+    bump, taking the count from 45 to 47.
+
+    Phase 36 (R36-P2, developer selection 2026-10-07, '3 modules: 47→50, 9→10 (Recommended)'):
+    the comparison engine demo3_comparison_kinds.py, the collectors demo3_control_collectors.py and
+    the evaluators demo3_control_evaluators.py are pre-registered and land in the same commit as
+    this bump, taking the count from 47 to 50."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1095,10 +1108,13 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo3_support_derivation.py",
             "demo2_evidence_acquisition.py",
             "demo2_supplied_artifact_seam.py",
+            "demo3_comparison_kinds.py",
+            "demo3_control_collectors.py",
+            "demo3_control_evaluators.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 47
+    assert len(outside) == 50
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

@@ -145,3 +145,34 @@ Scope boundary: CR35R4-W1 and W2 only. CR35R4-I1 through I4 are recorded debt. A
 existing assertion is a new developer stop, as is any file outside the two demo2 modules and the
 Phase 35 test files. After 35-12, a narrow verification of the two fixes replaces a full round-5
 review.
+
+## R35-G9 — how D35-05 is enforced, and the 35-12 planner's two readings
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion, after the 35-12
+planner's probes found two more D35-05 bypasses that pass every gate before and after the planned
+W2 fix:
+- PF-1: `self._copy = self._artifact_bytes; return self._copy[:4] == b"%PDF"`
+- PF-2: `box["artifact_bytes"] = self._artifact_bytes; return _peek(box)`
+
+### Q1 — enforcing D35-05
+
+Option text as offered: "Change the seam so it computes the sha256 and the is-bytes check once,
+in __call__, and never stores or passes the bytes anywhere (not in `state`, not on `self`).
+Parsing then becomes impossible by construction, and a test asserts the bytes are not reachable
+from `state`/`self`. This needs a seam-module edit and changes existing scan-count assertions
+(e.g. `allowed >= 6`); this answer authorizes exactly those count changes. Folded into 35-12
+alongside W1."
+
+Developer selection, verbatim: **"Structural: drop the bytes (Recommended)"**
+
+Scope boundary: this authorizes a seam-module edit and changes to existing scan-count
+assertions only. Any other existing assertion that the structural change forces is a new
+developer stop, to be listed before execution.
+
+### Q2 — the planner's readings of R35-G8
+
+The two readings: (1) the W2 fix may be two lines inserted into the existing
+`_scan_artifact_bytes`, with no line removed and no assertion changed; (2) all three of the
+review's forms across the two routes are planted.
+
+Developer selection, verbatim: **"Confirm both (Recommended)"**

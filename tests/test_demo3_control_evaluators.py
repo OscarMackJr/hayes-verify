@@ -14,10 +14,14 @@ from __future__ import annotations
 import copy
 import functools
 
+import demo3_applicability_seam as seam
+import demo3_design_gate as gate
+import demo3_field_measurement as m
 import demo3_fixture_content as fx
 import demo3_synthetic_criteria as sc
 import pytest
 
+import hayes_verify.demo1a_contracts as contracts
 import hayes_verify.demo3_comparison_kinds as kinds
 import hayes_verify.demo3_control_collectors as collectors
 import hayes_verify.demo3_control_evaluators as evaluators
@@ -417,3 +421,276 @@ def test_criterion_availability_code_agrees_with_the_full_evaluation(
     assert ran == len(ASKED)
     for control_id, reason in RECORDED.items():
         assert evaluators.criterion_availability_code(control_id, None) == reason
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: applicability first, real authority, the frozen shape and totality
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def real_records() -> list[dict]:
+    profile = m.approved_profile(repository_root=m.REPO_ROOT)
+    return gate.real_applicability_records(profile)
+
+
+@pytest.fixture(scope="module")
+def stamped_records(real_records: list[dict]) -> dict:
+    return seam.ems_authority_records(real_records)
+
+
+def _bundles(case: dict) -> dict:
+    return collectors.collect_every_control(case["acquisition_output"], case["observed_content"])
+
+
+def _spy_every_evaluator(patch: pytest.MonkeyPatch) -> list[str]:
+    calls: list[str] = []
+    for _control, _collector, evaluator_id in collectors.CONTROL_BINDINGS:
+        name = "evaluator_" + evaluator_id[len("hayes.evaluator.") :]
+        real = getattr(evaluators, name)
+
+        def spied(bundle, criterion, _real=real, _name=name):
+            calls.append(_name)
+            return _real(bundle, criterion)
+
+        patch.setattr(evaluators, name, spied)
+    return calls
+
+
+def test_real_ems_authority_refuses_every_control_at_applicability(
+    monkeypatch: pytest.MonkeyPatch, stamped_records: dict
+) -> None:
+    assert len(stamped_records) == 21
+    clean = _clean()
+    calls = _spy_every_evaluator(monkeypatch)
+    results = evaluators.evaluate_every_control(_bundles(clean), stamped_records, clean["criteria"])
+    assert [w["control_id"] for w in results] == list(fx.CONTROL_IDS)
+    for wrapper in results:
+        assert (_outcome(wrapper), _codes(wrapper)) == ("UNSUPPORTED", REFUSAL_CODES)
+        assert wrapper["applicability_source"] == "EMS_AUTHORITY"
+        assert wrapper["input_problem"] is None
+    assert calls == []
+    # The spy is live: the same bundles under the stamped seam records reach all 21 evaluators.
+    evaluators.evaluate_every_control(_bundles(clean), clean["applicability"], clean["criteria"])
+    assert len(calls) == 21
+
+
+def test_an_unstamped_or_unknown_stamped_record_is_refused(
+    monkeypatch: pytest.MonkeyPatch, real_records: list[dict]
+) -> None:
+    clean = _clean()
+    calls = _spy_every_evaluator(monkeypatch)
+    unstamped_real = {record["control_id"]: record for record in real_records}
+    assert all("applicability_source" not in record for record in unstamped_real.values())
+    results = evaluators.evaluate_every_control(_bundles(clean), unstamped_real, clean["criteria"])
+    assert len(results) == 21
+    for wrapper in results:
+        assert (_outcome(wrapper), _codes(wrapper)) == (
+            "UNSUPPORTED",
+            ["APPLICABILITY_SOURCE_UNSTAMPED"],
+        )
+        assert wrapper["applicability_source"] is None
+    seam_record = clean["applicability"]["EMS-CTRL-009"]
+    variants = {"no stamp": {k: v for k, v in seam_record.items() if k != "applicability_source"}}
+    for label, stamp in (
+        ("unknown", "SOMEWHERE_ELSE"),
+        ("none", None),
+        ("lower", "test_only_seam"),
+    ):
+        variants[label] = dict(seam_record, applicability_source=stamp)
+    for label, record in variants.items():
+        wrapper = _run(clean, "EMS-CTRL-009", applicability=record)
+        assert (_outcome(wrapper), _codes(wrapper)) == (
+            "UNSUPPORTED",
+            ["APPLICABILITY_SOURCE_UNSTAMPED"],
+        ), label
+        assert wrapper["applicability_source"] is None, label
+    assert calls == []
+    recognised = _run(clean, "EMS-CTRL-009")
+    assert _outcome(recognised) == "PASS"
+    assert recognised["applicability_source"] == "TEST_ONLY_SEAM"
+
+
+def test_applicability_precedes_evidence_quality_and_criterion(stamped_records: dict) -> None:
+    real = stamped_records["EMS-CTRL-009"]
+    seam_record = seam.seam_applicability_records(["EMS-CTRL-009"])["EMS-CTRL-009"]
+    evidence_codes = set(evaluators.EVIDENCE_QUALITY_CODES)
+    for kind in fx.DEGRADED_KINDS:
+        case = fx.degraded_case("EMS-CTRL-009", kind)
+        control = _run(case, "EMS-CTRL-009", applicability=seam_record)
+        assert set(_codes(control)) & evidence_codes, kind
+        refused = _run(case, "EMS-CTRL-009", applicability=real)
+        assert (_outcome(refused), _codes(refused)) == ("UNSUPPORTED", REFUSAL_CODES), kind
+    clean = _clean()
+    for criterion in (_entry("EMS-CTRL-009", decision="NOT_RULED"), None, "not an entry"):
+        control = _run(clean, "EMS-CTRL-009", criterion, applicability=seam_record)
+        assert set(_codes(control)) & set(CRITERION_STOP_CODES)
+        refused = _run(clean, "EMS-CTRL-009", criterion, applicability=real)
+        assert (_outcome(refused), _codes(refused)) == ("UNSUPPORTED", REFUSAL_CODES)
+    unruled = _run(clean, "EMS-CTRL-010", _with_value("EMS-CTRL-010", REVIEW_COUNT="NOT_RULED"))
+    assert _codes(unruled) == ["THRESHOLD_NOT_DEVELOPER_RULED"]
+    refused = _run(
+        clean,
+        "EMS-CTRL-010",
+        _with_value("EMS-CTRL-010", REVIEW_COUNT="NOT_RULED"),
+        applicability=stamped_records["EMS-CTRL-010"],
+    )
+    assert _codes(refused) == REFUSAL_CODES
+
+
+def _pool(stamped_records: dict) -> list[dict]:
+    """Wrappers from the clean, mismatch, unruled, degraded and real-authority runs."""
+    clean = _clean()
+    pool = evaluators.evaluate_every_control(
+        _bundles(clean), clean["applicability"], clean["criteria"]
+    )
+    for control_id in ASKED:
+        pool.append(_run(fx.mismatch_case(control_id), control_id))
+    for control_id in ("EMS-CTRL-010", "EMS-CTRL-013", "EMS-CTRL-042"):
+        value_id = next(iter(clean["criteria"][control_id]["ruled_values"]))
+        pool.append(_run(clean, control_id, _with_value(control_id, **{value_id: "NOT_RULED"})))
+    for kind in fx.DEGRADED_KINDS:
+        pool.append(_run(fx.degraded_case("EMS-CTRL-009", kind), "EMS-CTRL-009"))
+    pool.extend(
+        evaluators.evaluate_every_control(_bundles(clean), stamped_records, clean["criteria"])
+    )
+    return pool
+
+
+def _shape_problems(wrapper: dict) -> list[str]:
+    result = wrapper["control_result"]
+    problems = [
+        f"schema: {error}"
+        for error in contracts.definition_errors(
+            contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME, "control_result", result
+        )
+    ]
+    if result["outcome"] in ("PASS", "FAIL") and not result["evidence_citations"]:
+        problems.append("a pass or fail result cites no evidence")
+    if wrapper["unresolved_condition"] is not None:
+        problems.extend(
+            f"condition: {error}"
+            for error in contracts.definition_errors(
+                contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME,
+                "condition",
+                wrapper["unresolved_condition"],
+            )
+        )
+    return problems
+
+
+def test_every_result_satisfies_the_frozen_control_result_shape(stamped_records: dict) -> None:
+    pool = _pool(stamped_records)
+    assert {_outcome(w) for w in pool} >= {"PASS", "FAIL", "HUMAN_REVIEW_REQUIRED", "UNSUPPORTED"}
+    for wrapper in pool:
+        assert _shape_problems(wrapper) == [], (wrapper["control_id"], _outcome(wrapper))
+    planted = copy.deepcopy(next(w for w in pool if _outcome(w) == "PASS"))
+    planted["control_result"]["evidence_citations"] = []
+    assert _shape_problems(planted) != []
+
+
+def _condition_problems(wrapper: dict) -> list[str]:
+    outcome = _outcome(wrapper)
+    unresolved = wrapper["unresolved_condition"]
+    if outcome in ("UNSUPPORTED", "HUMAN_REVIEW_REQUIRED"):
+        if not isinstance(unresolved, dict):
+            return ["no unresolved condition"]
+        problems = []
+        if unresolved.get("control_id") != wrapper["control_id"]:
+            problems.append("wrong control id")
+        if unresolved.get("condition_code") != _codes(wrapper)[0]:
+            problems.append("wrong code")
+        if not unresolved.get("detail"):
+            problems.append("empty detail")
+        return problems
+    return [] if unresolved is None else ["unexpected unresolved condition"]
+
+
+def test_every_human_review_and_unsupported_result_carries_an_unresolved_condition(
+    stamped_records: dict,
+) -> None:
+    pool = _pool(stamped_records)
+    seen = {_outcome(w) for w in pool}
+    assert {"UNSUPPORTED", "HUMAN_REVIEW_REQUIRED", "PASS", "FAIL"} <= seen
+    for wrapper in pool:
+        assert _condition_problems(wrapper) == [], (wrapper["control_id"], _outcome(wrapper))
+    planted = copy.deepcopy(next(w for w in pool if _outcome(w) == "HUMAN_REVIEW_REQUIRED"))
+    planted["unresolved_condition"] = None
+    assert _condition_problems(planted) != []
+
+
+def test_evaluators_never_raise_on_hostile_input() -> None:
+    clean = _clean()
+    seam_record = clean["applicability"]["EMS-CTRL-009"]
+    bundle = _bundle(clean, "EMS-CTRL-009")
+    for hostile in (None, [], "text", 7, {}, {"control_id": "EMS-CTRL-009", "problems": "x"}):
+        wrapper = evaluators.evaluate_control(
+            hostile, seam_record, clean["criteria"]["EMS-CTRL-009"]
+        )
+        assert isinstance(wrapper, dict)
+    for hostile in (None, [], "text", 7):
+        wrapper = evaluators.evaluate_control(hostile, seam_record, None)
+        assert wrapper["input_problem"] == "EVIDENCE_BUNDLE_MALFORMED"
+        assert wrapper["control_result"] is None
+    # A bundle filed under one control but naming another is refused by the every-control entry.
+    filed = dict(_bundles(clean), **{"EMS-CTRL-009": dict(bundle, control_id="EMS-CTRL-010")})
+    results = evaluators.evaluate_every_control(filed, clean["applicability"], clean["criteria"])
+    assert results[0]["control_id"] == "EMS-CTRL-009"
+    assert results[0]["input_problem"] == "EVIDENCE_BUNDLE_MALFORMED"
+    assert results[0]["control_result"] is None
+    wrong = dict(bundle, control_id="EMS-CTRL-999")
+    assert evaluators.evaluate_control(wrong, seam_record, None)["input_problem"] == (
+        "EVIDENCE_BUNDLE_MALFORMED"
+    )
+    for hostile, code in (
+        (None, "CRITERION_NOT_DEVELOPER_RULED"),
+        ([], "CRITERION_NOT_DEVELOPER_RULED"),
+        ("text", "CRITERION_NOT_DEVELOPER_RULED"),
+        (7, "CRITERION_NOT_DEVELOPER_RULED"),
+        ({"EMS-CTRL-009": 3}, "CRITERIA_MALFORMED"),
+    ):
+        results = evaluators.evaluate_every_control(
+            _bundles(clean), clean["applicability"], hostile
+        )
+        assert [w["control_id"] for w in results] == list(fx.CONTROL_IDS)
+        by_control = {w["control_id"]: w for w in results}
+        assert _codes(by_control["EMS-CTRL-009"]) == [code]
+    for hostile in (None, "text", 7, [], {"EMS-CTRL-009": "x"}):
+        results = evaluators.evaluate_every_control(_bundles(clean), hostile, clean["criteria"])
+        assert len(results) == 21
+        assert all(_outcome(w) == "UNSUPPORTED" for w in results)
+    for hostile in (None, [], "text", 7, ["EMS-CTRL-009"]):
+        results = evaluators.evaluate_every_control(
+            hostile, clean["applicability"], clean["criteria"]
+        )
+        assert len(results) == 21
+    for hostile in (None, "text", 7, [], {"applicability": 1}):
+        wrapper = evaluators.evaluate_control(bundle, hostile, None)
+        assert _outcome(wrapper) == "UNSUPPORTED"
+        assert wrapper["applicability_source"] is None
+
+
+def test_every_evaluator_is_resolved_through_module_globals() -> None:
+    clean = _clean()
+    real = _run(clean, "EMS-CTRL-009")
+    assert (_outcome(real), _codes(real)) == ("PASS", ["CRITERION_MATCHED"])
+
+    def marker(bundle, criterion):
+        return {
+            "outcome": "HUMAN_REVIEW_REQUIRED",
+            "condition_codes": ("REBOUND_MARKER",),
+            "mismatch_detail": None,
+        }
+
+    def raising(bundle, criterion):
+        raise ValueError("an evaluator that raises")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(evaluators, "evaluator_ems_ctrl_009", marker)
+        rebound = _run(clean, "EMS-CTRL-009")
+        assert (_outcome(rebound), _codes(rebound)) == ("HUMAN_REVIEW_REQUIRED", ["REBOUND_MARKER"])
+        patch.setattr(evaluators, "evaluator_ems_ctrl_009", raising)
+        failed = _run(clean, "EMS-CTRL-009")
+        assert (_outcome(failed), _codes(failed)) == ("UNSUPPORTED", ["EVALUATOR_BINDING_ABSENT"])
+    restored = _run(clean, "EMS-CTRL-009")
+    assert (_outcome(restored), _codes(restored)) == ("PASS", ["CRITERION_MATCHED"])

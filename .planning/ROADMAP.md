@@ -1795,7 +1795,7 @@ positive outcome.
   3. If DESIGN-03 admitted a test-only applicability seam, an import-closure test with a negative control
      proves it is unreachable from the live path; if it did not, the record states the seam is absent and
      a test proves its absence.
-**Plans**: TBD
+**Plans**: 11 plans, waves 1-11 sequential: 36-01 helpers + contracts; 36-02 three demo3 modules + R36-P2 (47 to 50, 9 to 10); 36-03 kinds/sweep/collector tests; 36-04 per-control evaluator tests; 36-05 EVAL-02 matrix + chain legs; 36-06 EVAL-03 seam isolation + evaluator-output schema + hygiene; 36-07 freeze + packet + unruled record (K); 36-08 BLOCKING D36-01 checkpoint (25 items, 7 calls); 36-09 ruled-criteria record bound to R; 36-10 ruled-record regime; 36-11 post-criteria pre-registration
 
 ### Phase 37: Fixture End-to-End Package
 **Goal**: One fixture entry runs all 21 controls through acquisition, collectors and evaluators into a

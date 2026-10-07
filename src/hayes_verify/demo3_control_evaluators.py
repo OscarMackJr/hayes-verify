@@ -540,7 +540,10 @@ def _kind_criterion(control_id: object, criterion: object) -> dict:
     """The criterion the pure comparison takes, built from the ruled entry. Total: a value the
     entry does not carry reads None and the comparison answers NOT_COMPARABLE."""
     kind = _design_kind(control_id)
-    values = _ruled_values(criterion)
+    values = {
+        value_id: (None if isinstance(value, str) and value == NOT_RULED else value)
+        for value_id, value in _ruled_values(criterion).items()
+    }
     expected = criterion.get("expected") if isinstance(criterion, dict) else None
     if kind == kinds.FIELD_AT_LEAST:
         key = LINK_MINIMUM if control_id == _SAMPLE_CONTROL else REVIEW_COUNT

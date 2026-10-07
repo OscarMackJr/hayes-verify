@@ -201,3 +201,48 @@ names (`demo3_applicability_seam`, `demo3_synthetic_criteria`, `demo3_fixture_co
 the `src/hayes_verify/demo3_*` modules. Planted controls prove each half fires. No `src` file is edited.
 It does not change `TEST_ONLY_TOPS` as the closure-walk test uses it, and it does not change any other
 expectation in 36-06.
+
+## R36-E6 — Observed text in mismatch_detail (2026-10-07)
+
+**Trigger.** 36-06's executor stopped with Task 1 committed (`da0316cc5e`) and Task 2 unstarted (one
+untracked draft `tests/demo3_evaluator_output_builder.py`; `src` unchanged). The plan's Task 2 types
+`mismatch_detail` as closed `read`, `expected` and `observed` strings behind the control-character
+guard and requires every wrapper from the clean, mismatch, degraded, unruled and real-authority runs to
+validate against the fixture variant. Measured over 3024 wrappers: one fails, the control 042 mismatch
+FAIL, whose `observed` is the workflow file text itself with four newline characters.
+`_mismatch_detail` in `src/hayes_verify/demo3_control_evaluators.py` passes
+`kinds.canonical_text(observed)` through a length clip only, and `canonical_text` returns a string
+unchanged. The orchestrator reproduced the 042 value over the 16 mismatch cases; the other 15 carry a
+short extracted fact.
+
+**Question:** For control 042 a clean mismatch puts the raw workflow file text into
+mismatch_detail.observed, which 36-06's schema (single-line, control-character guarded) rejects. How
+should observed text be carried in the evaluator output?
+
+**Options as offered, in order:**
+1. "Digest, not text (Recommended)": Minimal edit to _mismatch_detail in
+   src/hayes_verify/demo3_control_evaluators.py: when the observed fact is file text (a
+   TEXT_PATTERN_PRESENT read), observed becomes the text's sha256 digest reference instead of the text;
+   any other observed or expected string carrying a control character is rendered JSON-escaped. No
+   repository content enters the output, and the schema stays as planned. RED first, then GREEN; surface
+   test, full Phase 36 set, boundaries and line-length re-run; DEMO-0 left to the phase-close suite.
+2. "Escape the text": Minimal src edit that JSON-escapes any observed or expected string carrying a
+   control character, so the 042 text validates as one escaped line. The schema stays as planned, but
+   the clipped workflow text is still copied into the evaluator output. Same re-runs.
+3. "Loosen the schema": No src edit. mismatch_detail.observed and expected drop the single-line pattern
+   and control-character guard in the new schema, so raw multi-line text validates. The output keeps raw
+   repository text and the guard no longer covers those two fields.
+4. "Stop here": Leave 36-06 with Task 1 committed and Task 2 unstarted (one untracked draft builder in
+   the tree) and end execution so you can look at it yourself.
+
+**Selected (verbatim):** "Digest, not text (Recommended)"
+
+**Scope of this ruling:** one minimal edit to `_mismatch_detail` (and a private helper beside it if one
+is needed) in `src/hayes_verify/demo3_control_evaluators.py`. When the observed fact is file text, the
+read of a TEXT_PATTERN_PRESENT control, `observed` is the sha256 digest reference of that text and never
+the text. Any other `observed` or `expected` string carrying a control character is rendered
+JSON-escaped. The schema stays as 36-06 plans it. The failing case is shown before the edit and passing
+after it; the module-surface test, the full Phase 36 test set, `tests/test_demo1a_profile_boundaries.py`
+and the line-length gate are re-run in 36-06; the DEMO-0 regression is left to the phase-close suite. It
+does not authorise any change to the comparison engine, the collectors, the comparison's own inputs or
+verdicts, any other `src` edit, or any change to an existing assertion. Each of those is a new stop.

@@ -377,3 +377,104 @@ cases of the first, 10 of the second, 16 of the fifth). The setup of the real-au
 (the git reader over the EMS pin). The Phase 36 set (fixture_content, module_surface, comparison_kinds,
 synthetic_criteria_sweep, control_collectors, control_evaluators), `tests/test_demo3_w1_reach.py` and
 `tests/test_suite_shard_partition.py`: `154 passed in 235.19s (0:03:55)`. Task 2 commit `4a7cbf69be`.
+
+## 36-05 R36-E3
+
+Ruling record: `36-EXECUTION-RULINGS.md`, R36-E3, committed alone at `3a72e7d429`; selected verbatim
+"Fix the module (Recommended)". The plan pre-registers that each value code, disarmed, falls to
+`COMPARISON_NOT_COMPARABLE`.
+
+Probe figures (scratchpad probe, the pre-edit file against the edited one, each value's check rebound
+in memory to never apply, the value set to `NOT_RULED`):
+
+    before  013 TAG_PATTERN   FAIL         FIELD_VALUE_MISMATCH
+    before  042 PATTERN       FAIL         ARTIFACT_NOT_OBSERVED
+    before  010 REVIEW_COUNT  UNSUPPORTED  COMPARISON_NOT_COMPARABLE
+    before  013 AGGREGATION   UNSUPPORTED  COMPARISON_NOT_COMPARABLE
+    after   013 TAG_PATTERN   UNSUPPORTED  COMPARISON_NOT_COMPARABLE
+    after   042 PATTERN       UNSUPPORTED  COMPARISON_NOT_COMPARABLE
+    after   010 REVIEW_COUNT  UNSUPPORTED  COMPARISON_NOT_COMPARABLE
+    after   013 AGGREGATION   UNSUPPORTED  COMPARISON_NOT_COMPARABLE
+
+RED, with the plan's follow-on unchanged and the module as committed at `f2353ba4e8` (sha256
+`18b23e23bb5e4a7f1287e488fa703431580a4c029a0e8178a4b0919c9b9d3b4f`). Node
+`tests/test_demo3_chain_load_bearing.py::test_the_check_is_load_bearing[PATTERN_NOT_DEVELOPER_RULED]`:
+`1 failed in 0.37s`;
+`AssertionError: ('FAIL', ('ARTIFACT_NOT_OBSERVED',), 'UNSUPPORTED', ('COMPARISON_NOT_COMPARABLE',))`.
+The whole file read `1 failed, 19 passed in 0.37s` at that point.
+
+The edit (one statement in `_kind_criterion`, `src/hayes_verify/demo3_control_evaluators.py`):
+
+    -    values = _ruled_values(criterion)
+    +    values = {
+    +        value_id: (None if isinstance(value, str) and value == NOT_RULED else value)
+    +        for value_id, value in _ruled_values(criterion).items()
+    +    }
+
+New sha256 `3b996a485464ecb9db37a9003f33a61282042a1fcfe1ffb237121dc9450f5a4d`.
+
+GREEN: the same node `1 passed in 0.15s`; the file `20 passed in 0.36s`. After the edit,
+`tests/test_demo3_module_surface.py` with `tests/test_demo1a_profile_boundaries.py`: `35 passed in 4.13s`;
+ruff on the edited src file: `All checks passed!`. The edit is its own commit, `823b041a6b`
+(`fix(36-05)`), listing exactly that one file.
+
+## 36-05 R36-E4
+
+Ruling record: `36-EXECUTION-RULINGS.md`, R36-E4, committed alone at `3a72e7d429`; selected verbatim
+"Drive it on 033 (Recommended)". Probe figures: control 030 with `_recorded_reason` rebound in memory to
+never apply gives `CRITERION_NOT_DEVELOPER_RULED` with the clean case's criteria and `CRITERIA_MALFORMED`
+with a test entry; control 033 with a test entry for its design kind gives `UNSUPPORTED`,
+`COMPARISON_NOT_COMPARABLE`. The leg as committed in `tests/demo3_degraded_matrix.py`:
+
+    ("criterion", evaluators.RECORDED_REASON, "_recorded_reason",
+     _drive_recorded_reason, _follows(*_NOT_COMPARABLE)),
+
+with `_drive_recorded_reason` driving control 033 with the entry
+`{decision ADMITTED, comparison_kind and expected from CRITERION_DESIGN, ruled_values {}}`. Leg result in
+the 20-item file run: passed (`20 passed in 0.32s`). No forced comparison.
+
+## 36-05 Task 1
+
+Method: working-tree disarm of `src/hayes_verify/demo3_control_evaluators.py` (post-R36-E3 file, sha256
+`3b996a48...0f5a4d` backed up in the scratchpad before each), one chain position removed from
+`_EVIDENCE_QUALITY_CHECKS`, one node id run, position restored by hand with the Edit tool, sha256 compared
+equal to the backup and `git diff --quiet HEAD -- src` printed `EXIT=0` before the next disarm. Node
+`tests/test_demo3_degraded_inputs.py::test_degraded_input_never_yields_a_positive_outcome[<id>]`.
+
+- `[EMS-CTRL-009-missing]`: `1 failed in 0.13s`;
+  `('UNSUPPORTED', ('COMPARISON_NOT_COMPARABLE',), 'EVIDENCE_MISSING')`.
+- `[EMS-CTRL-013-malformed]`: `1 failed in 0.30s`;
+  `('UNSUPPORTED', ('COMPARISON_NOT_COMPARABLE',), 'EVIDENCE_MALFORMED')`.
+- `[EMS-CTRL-022-conflicting]`: `1 failed in 0.32s`;
+  `('UNSUPPORTED', ('COMPARISON_NOT_COMPARABLE',), 'EVIDENCE_CONFLICTING')`.
+- `[EMS-CTRL-039-insufficient]`: `1 failed in 0.31s`; the outcome is positive:
+  `('PASS', ('CRITERION_MATCHED',), 'EVIDENCE_INSUFFICIENT')`.
+- `[EMS-CTRL-052-unsupported]`: `1 failed in 0.14s`; the recorded reason is kept:
+  `('UNSUPPORTED', ('OWNER_ISSUED_RECORD_ONLY',), 'EVIDENCE_UNSUPPORTED')`.
+- `[EMS-CTRL-075-tampered]`: `1 failed in 0.36s`; the recorded reason is kept:
+  `('UNSUPPORTED', ('EMS_ISSUED_RECORD_ONLY',), 'EVIDENCE_TAMPERED')`.
+
+GREEN: `tests/test_demo3_degraded_inputs.py` with `tests/test_suite_shard_partition.py`:
+`287 passed in 5.24s`. Collected: 126, 126 and 21 items for the three parametrised tests, 276 in the file.
+Probe tallies over the 126 cases: 21 of each of the six codes; 126 legs: 105 CODE_CHANGED, 21 CLEAN, 0
+mismatches. Task 1 commit `6ebd91f2f4`.
+
+## 36-05 Task 2
+
+- Planted extra leg row (one position duplicated, scratchpad plugin, node
+  `tests/test_demo3_chain_load_bearing.py::test_every_chain_position_has_exactly_one_load_bearing_leg`):
+  `1 failed in 0.21s`; the helper reports
+  `'duplicated': [('EVALUATOR_NOT_INVOKED', '_applicability_not_resolved')]`.
+- Planted leg missing one position (same node): `1 failed in 0.13s`; the helper reports
+  `'unlegged': [('EVALUATOR_NOT_INVOKED', '_applicability_not_resolved')]`.
+- Working-tree disarm, `_applicability_unstamped` removed from `_APPLICABILITY_CHECKS` (sha256 compared
+  equal after the hand restore, `EXIT=0`); node
+  `tests/test_demo3_chain_load_bearing.py::test_the_check_is_load_bearing[APPLICABILITY_SOURCE_UNSTAMPED]`:
+  `1 failed in 0.12s`; the leg fails at its declared-position check,
+  `('APPLICABILITY_SOURCE_UNSTAMPED', '_applicability_unstamped') not in` the three remaining positions.
+
+GREEN: `tests/test_demo3_chain_load_bearing.py` `20 passed in 0.32s` (17 load-bearing items). Phase 36 set
+(fixture_content, module_surface, comparison_kinds, synthetic_criteria_sweep, control_collectors,
+control_evaluators, degraded_inputs, chain_load_bearing, w1_reach, shard partition): `450 passed in
+266.97s (0:04:26)`. `tests/test_lint_line_length_regression.py`: `8 passed in 4.43s`. Surface and
+boundaries after the commits: `35 passed in 4.57s`. Task 2 commit `d3402d6d8f`.

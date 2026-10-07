@@ -206,6 +206,7 @@
         "tests/test_demo3_degraded_inputs.py",
         "tests/test_demo3_fixture_content.py",
         "tests/test_demo3_module_surface.py",
+        "tests/test_demo3_seam_isolation.py",
         "tests/test_demo3_synthetic_criteria_sweep.py",
         "tests/test_documentation_governance_family.py",
         "tests/test_evaluator_registry.py",

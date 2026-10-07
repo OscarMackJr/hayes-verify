@@ -246,3 +246,46 @@ after it; the module-surface test, the full Phase 36 test set, `tests/test_demo1
 and the line-length gate are re-run in 36-06; the DEMO-0 regression is left to the phase-close suite. It
 does not authorise any change to the comparison engine, the collectors, the comparison's own inputs or
 verdicts, any other `src` edit, or any change to an existing assertion. Each of those is a new stop.
+
+## R36-E7 — The two on-disk schema REDs of 36-06 Task 2 (2026-10-07)
+
+**Trigger.** 36-06's executor stopped on a runtime denial (HEAD `360cff3b4e`; the Task 2 files
+`docs/demo3/EVALUATOR_OUTPUT.schema.json`, `tests/demo3_evaluator_output_builder.py` and
+`tests/test_demo3_evaluator_output.py` written and uncommitted). The plan's Task 2 REDs include two made
+by a temporary edit of the new schema file on disk: widening the live variant's
+`"const": "EMS_AUTHORITY"` to admit `TEST_ONLY_SEAM`, and changing one byte of the committed schema. The
+first edit was refused; the denial text as the executor reported it: `Permission for this action was
+denied by the Claude Code auto mode classifier. Reason: [Security Weaken].` The executor did not retry
+and did not substitute another form. The schema file's sha256 is
+`5320c2d82f2c2a431499d6b7a58a43e390435ad3a4ea5d4b417b5605e8f72776`, equal to the executor's backup. The
+second edit was not attempted.
+
+**Question:** The auto-mode classifier denied the on-disk edit that temporarily widens the new schema's
+live-variant const (a planned RED for the stamped-result rejection test). How should the two schema REDs
+in 36-06 Task 2 be handled?
+
+**Options as offered, in order:**
+1. "In-memory REDs": The executor shows both REDs without touching the schema file: a scratchpad plugin
+   hands the tests a weakened copy of the loaded schema (const widened; one byte changed) in memory only.
+   The file on disk and in git is never weakened. This departs from the plan's 'edited working tree'
+   wording for these two REDs, and it is the alternative form the classifier's message cautioned
+   against, so it needs your say-so.
+2. "I'll make the edits myself": Execution pauses. You make each temporary schema edit by hand, the
+   executor runs the one named test and reports the failure, and you restore the file; the executor then
+   confirms the sha256 equals 5320c2d8… and continues. Keeps the plan's on-disk form without any agent
+   weakening the file.
+3. "Record as not performed": The two on-disk schema REDs are recorded in the ledger and SUMMARY as not
+   performed, with the denial text. The tests themselves still run green, but their power to fail is
+   unproven for these two checks, and the plan's acceptance criterion for them is recorded as unmet for
+   the verifier and code review to weigh.
+4. "Stop here": Leave 36-06 as it is (two commits, three untracked Task 2 files) and end execution so
+   you can look at it yourself.
+
+**Selected (verbatim):** "In-memory REDs"
+
+**Scope of this ruling:** the two schema REDs of 36-06 Task 2 only. Each is shown through a scratchpad
+plugin that hands the tests a weakened copy of the loaded schema in memory: the live variant's const
+widened, and one byte changed. `docs/demo3/EVALUATOR_OUTPUT.schema.json` is never edited to weaken it,
+on disk or in git. The ledger records that these two REDs are in-memory and why. It does not authorise
+any on-disk weakening of the schema by an agent, any change to the schema's content, or an in-memory
+form for a RED the plan can still perform as written.

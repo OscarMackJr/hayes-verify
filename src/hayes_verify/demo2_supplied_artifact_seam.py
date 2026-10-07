@@ -14,14 +14,17 @@ enforcing check.
 **It never parses content (D35-05).** The bytes are hashed and nothing else: they are not decoded,
 split, loaded or read for any field. Deciding what an artifact *means* is a collector's concern in
 a later phase, and a seam that interpreted bytes would invent a shape no real exemplar of these
-artifacts supports. `test_the_seam_never_parses_artifact_content`,
+artifacts supports. Construction reads the bytes exactly twice, for the exact-`bytes` type check
+and for the sha256, and keeps only those two facts: the bytes are never stored on the instance
+and never placed in the shared state, so no predicate or method can reach them (R35-G9).
+`test_the_seam_holds_no_bytes_after_construction_or_call` enforces that at run time;
+`test_the_seam_never_parses_artifact_content`,
 `test_artifact_bytes_reach_only_the_digest_and_the_type_check` and
-`test_the_artifact_bytes_are_unreachable_through_state_or_self` are the enforcing checks, and
+`test_the_artifact_bytes_are_unreachable_through_state_or_self` are the static checks, and
 non-UTF-8 bytes are ingested cleanly as the proof that nothing decodes them. The shared state is
 passed to a predicate only at the one `_SEAM_CHECKS` dispatch in `SuppliedArtifactSeam.__call__`,
-and every registered predicate reads it only through constant keys, so no predicate can reach the
-bytes except by naming them; `test_the_shared_state_reaches_only_the_registered_predicates`
-enforces this sentence.
+and every registered predicate reads it only through constant keys;
+`test_the_shared_state_reaches_only_the_registered_predicates` enforces this sentence.
 
 **The EMS class takes this form and no other.** DESIGN-03 ruled the acquisition form of the EMS
 class as the digest-bound supplied artifact, recorded as `SUPPLIED_ARTIFACT_FORM`.
@@ -155,8 +158,9 @@ def _class_is_a_supplied_class(state: dict) -> bool:
 
 def _artifact_is_bytes(state: dict) -> bool:
     """The artifact is `bytes` exactly: a `bytearray` or a `str` is refused, because a mutable or
-    text value is not the immutable byte string a digest binds."""
-    return type(state.get("artifact_bytes")) is bytes
+    text value is not the immutable byte string a digest binds. The fact is taken once at
+    construction; the bytes themselves never reach the state (R35-G9)."""
+    return state.get("artifact_is_bytes") is True
 
 
 def _supplied_digest_is_well_formed(state: dict) -> bool:
@@ -168,13 +172,13 @@ def _supplied_digest_is_well_formed(state: dict) -> bool:
 
 
 def _recomputed_digest_matches(state: dict) -> bool:
-    """The sha256 recomputed over the supplied bytes equals the supplied digest. Fails closed:
-    when the bytes are not `bytes` hashlib is never called."""
-    artifact = state.get("artifact_bytes")
+    """The sha256 recomputed over the supplied bytes at construction equals the supplied digest.
+    Fails closed: when the bytes are not `bytes` no digest was recomputed (R35-G9)."""
+    recomputed = state.get("recomputed_digest")
     digest = state.get("supplied_digest")
-    if type(artifact) is not bytes or not isinstance(digest, str):
+    if not isinstance(recomputed, str) or not isinstance(digest, str):
         return False
-    return hashlib.sha256(artifact).hexdigest() == digest
+    return recomputed == digest
 
 
 def _value_is_structural(value: object) -> bool:
@@ -324,9 +328,10 @@ def evidence_authority_disclosure(
 class SuppliedArtifactSeam:
     """A zero-argument-callable seam over one supplied artifact.
 
-    Construction stores its arguments and performs no check; the call performs every check and
-    never raises. The returned envelope carries the evidence-authority disclosure on every path,
-    refused or not (D35-04).
+    Construction stores its arguments except the artifact bytes, of which it keeps only two
+    facts: whether they are exactly `bytes` and, if so, their sha256 (R35-G9, D35-05). It
+    performs no check; the call performs every check and never raises. The returned envelope
+    carries the evidence-authority disclosure on every path, refused or not (D35-04).
     """
 
     def __init__(
@@ -345,7 +350,11 @@ class SuppliedArtifactSeam:
     ) -> None:
         self._evidence_source_class = evidence_source_class
         self._slot_id = slot_id
-        self._artifact_bytes = artifact_bytes
+        is_exact_bytes = type(artifact_bytes) is bytes
+        self._artifact_is_exact_bytes = is_exact_bytes
+        self._recomputed_digest = (
+            hashlib.sha256(artifact_bytes).hexdigest() if is_exact_bytes else None
+        )
         self._supplied_digest = supplied_digest
         self._provenance = dict(provenance) if isinstance(provenance, Mapping) else provenance
         self._evidence_record_id = evidence_record_id
@@ -366,7 +375,8 @@ class SuppliedArtifactSeam:
         state = {
             "evidence_source_class": self._evidence_source_class,
             "slot_id": self._slot_id,
-            "artifact_bytes": self._artifact_bytes,
+            "artifact_is_bytes": self._artifact_is_exact_bytes,
+            "recomputed_digest": self._recomputed_digest,
             "supplied_digest": self._supplied_digest,
             "provenance": self._provenance,
             "evidence_record_id": self._evidence_record_id,
@@ -384,7 +394,7 @@ class SuppliedArtifactSeam:
         records: tuple = ()
         provenance: dict | None = None
         if refused is None:
-            # The digest is recomputed here, never copied from the supplied one.
+            # The digest recomputed at construction, never copied from the supplied one.
             records = (
                 {
                     "evidence_record_id": self._evidence_record_id,
@@ -392,7 +402,7 @@ class SuppliedArtifactSeam:
                     "source": self._source,
                     "acquisition_method": ACQUISITION_METHOD,
                     "recorded_at_utc": self._recorded_at_utc,
-                    "content_sha256": hashlib.sha256(self._artifact_bytes).hexdigest(),
+                    "content_sha256": self._recomputed_digest,
                 },
             )
             provenance = {field: self._provenance[field] for field in PROVENANCE_FIELDS}

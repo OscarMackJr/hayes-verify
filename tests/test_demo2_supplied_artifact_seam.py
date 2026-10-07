@@ -11,6 +11,7 @@ import copy
 import hashlib
 import inspect
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -362,6 +363,8 @@ def _scan_artifact_bytes(source: str) -> tuple[list[str], int]:
                 f"line {node.lineno}: {type(node).__name__} of the artifact bytes is used "
                 f"by a {type(parent).__name__}"
             )
+    problems.extend(_artifact_dict_handover_problems(tree))
+    problems.extend(_carrier_assignment_target_problems(tree, names))
     return problems, allowed
 
 
@@ -372,7 +375,7 @@ def _artifact_byte_use_problems(source: str) -> list[str]:
 def test_artifact_bytes_reach_only_the_digest_and_the_type_check() -> None:
     problems, allowed = _scan_artifact_bytes(MODULE_SOURCE)
     assert problems == []
-    assert allowed >= 6, allowed
+    assert allowed == 2, allowed
 
 
 _BIND = 'artifact = state.get("artifact_bytes")'
@@ -958,6 +961,189 @@ def test_the_dispatch_scan_passes_a_registered_predicate_reading_constant_keys()
     )
     assert _dispatch_reach_problems(planted) == ([], 1)
     assert _state_and_self_reach_problems(planted)[0] == []
+
+
+# 35-12 (R35-G9, D35-05): the seam never holds the artifact bytes
+_BYTES_TYPES = (bytes, bytearray, memoryview)
+
+
+def _holds_bytes(value: object) -> bool:
+    """`value` is, or holds inside a dict, list or tuple, a bytes-like object."""
+    if isinstance(value, _BYTES_TYPES):
+        return True
+    if isinstance(value, dict):
+        return any(_holds_bytes(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_holds_bytes(item) for item in value)
+    return False
+
+
+@pytest.mark.parametrize("cls", CLASSES)
+def test_the_seam_holds_no_bytes_after_construction_or_call(
+    monkeypatch: pytest.MonkeyPatch, cls: str
+) -> None:
+    artifact = bytes(bytearray(GOOD_BYTES))
+    arguments = _kwargs(
+        cls, artifact_bytes=artifact, supplied_digest=hashlib.sha256(artifact).hexdigest()
+    )
+    seen: list = []
+    first = seam._class_is_a_supplied_class
+
+    def _recording(state: dict) -> bool:
+        seen.append(state)
+        return first(state)
+
+    monkeypatch.setattr(seam, "_class_is_a_supplied_class", _recording)
+    before = sys.getrefcount(artifact)
+    instance = seam.SuppliedArtifactSeam(**arguments)
+    envelope = instance()
+    assert len(seen) == 1
+    assert [key for key, value in seen[0].items() if _holds_bytes(value)] == []
+    assert [name for name, value in vars(instance).items() if _holds_bytes(value)] == []
+    assert not _holds_bytes(envelope)
+    assert envelope["refused"] is None
+    assert envelope["records"][0]["content_sha256"] == hashlib.sha256(artifact).hexdigest()
+    assert sys.getrefcount(artifact) == before
+
+
+def _names_the_artifact_key(node: ast.Dict) -> bool:
+    return any(isinstance(key, ast.Constant) and key.value == _ARTIFACT_KEY for key in node.keys)
+
+
+def _artifact_dict_handover_problems(tree: ast.AST) -> list[str]:
+    """W2 (R35-G8, R35-G9): no dict literal names the artifact key; the seam builds none."""
+    return [
+        f"line {node.lineno}: a dict literal names the artifact key"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Dict) and _names_the_artifact_key(node)
+    ]
+
+
+def _carrier_assignment_target_problems(tree: ast.AST, names: set[str]) -> list[str]:
+    """PF-1/PF-2 (R35-G9): the bytes are never assigned to or through an attribute or subscript."""
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Assign) and len(node.targets) == 1):
+            continue
+        target = node.targets[0]
+        carried = _is_carrier(node.value, names) or _is_carrier(target, names)
+        if carried and not isinstance(target, ast.Name):
+            problems.append(
+                f"line {node.lineno}: an assignment to a {type(target).__name__} target "
+                "carries the artifact bytes"
+            )
+    return problems
+
+
+_INIT_FACT_LINE = "        self._artifact_is_exact_bytes = is_exact_bytes\n"
+_CHAIN_WITH_PLANTED = _CHAIN_END[:-2] + '    ("X", "_planted_predicate"),\n)\n'
+_HANDOVER = "a dict literal names the artifact key"
+_TARGET = "carries the artifact bytes"
+_PLANTED_BYTE_ROUTE_FORMS = {
+    "registered-predicate-dict-rewrap": (
+        ((_CHAIN_END, _CHAIN_WITH_PLANTED),),
+        (
+            (
+                "def _planted_predicate(state: dict) -> bool:\n"
+                '    return _peek({"artifact_bytes": state.get("artifact_bytes")})\n'
+            ),
+            _PEEK_HELPER,
+        ),
+        _HANDOVER,
+    ),
+    "registered-predicate-alias-then-rewrap": (
+        ((_CHAIN_END, _CHAIN_WITH_PLANTED),),
+        (
+            (
+                "def _planted_predicate(state: dict) -> bool:\n"
+                '    blob = state.get("artifact_bytes")\n'
+                '    return _peek({"artifact_bytes": blob})\n'
+            ),
+            _PEEK_HELPER,
+        ),
+        _HANDOVER,
+    ),
+    "self-attribute-dict-rewrap": (
+        (),
+        (
+            (
+                "def _planted(self):\n"
+                '    return _peek({"artifact_bytes": self._artifact_bytes})\n'
+            ),
+            _PEEK_HELPER,
+        ),
+        _HANDOVER,
+    ),
+    "pf-1-attribute-target-alias": (
+        (),
+        (
+            (
+                "def _planted(self):\n"
+                "    self._copy = self._artifact_bytes\n"
+                '    return self._copy[:4] == b"%PDF"\n'
+            ),
+        ),
+        _TARGET,
+    ),
+    "pf-2-subscript-target-rewrap": (
+        (),
+        (
+            (
+                "def _planted(self):\n"
+                "    box = {}\n"
+                '    box["artifact_bytes"] = self._artifact_bytes\n'
+                "    return _peek(box)\n"
+            ),
+            _PEEK_HELPER,
+        ),
+        _TARGET,
+    ),
+    "construction-time-dict-handover": (
+        (
+            (
+                _INIT_FACT_LINE,
+                _INIT_FACT_LINE + '        _peek({"artifact_bytes": artifact_bytes})\n',
+            ),
+        ),
+        (_PEEK_HELPER,),
+        _HANDOVER,
+    ),
+    "construction-time-attribute-stash": (
+        ((_INIT_FACT_LINE, _INIT_FACT_LINE + "        self._kept = artifact_bytes\n"),),
+        (),
+        _TARGET,
+    ),
+}
+
+
+@pytest.mark.parametrize("form", list(_PLANTED_BYTE_ROUTE_FORMS))
+def test_the_artifact_byte_scan_fires_on_each_byte_route_form(form: str) -> None:
+    assert _artifact_byte_use_problems(MODULE_SOURCE) == []
+    replacements, blocks, expected = _PLANTED_BYTE_ROUTE_FORMS[form]
+    problems = _artifact_byte_use_problems(_with_dispatch_planted(replacements, blocks))
+    assert problems != [], form
+    assert any(expected in problem for problem in problems), problems
+
+
+def test_no_dict_or_assignment_target_carries_the_artifact_bytes() -> None:
+    tree = ast.parse(MODULE_SOURCE)
+    assert _artifact_dict_handover_problems(tree) == []
+    assert _carrier_assignment_target_problems(tree, _tainted_names(tree)) == []
+    assert _scan_artifact_bytes(MODULE_SOURCE) == ([], 2)
+
+
+def test_the_artifact_byte_scan_passes_a_dict_and_an_attribute_without_the_bytes() -> None:
+    planted = _with_dispatch_planted(
+        (),
+        (
+            (
+                "def _planted(self):\n"
+                "    self._note = self._slot_id\n"
+                '    return {"slot_id": self._slot_id, "source": self._source}\n'
+            ),
+        ),
+    )
+    assert _scan_artifact_bytes(planted) == ([], 2)
 
 
 # ---------------------------------------------------------------------------------------------

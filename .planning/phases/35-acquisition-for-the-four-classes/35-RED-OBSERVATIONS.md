@@ -1076,3 +1076,100 @@ Disarm REDs (backup in `$SP`, distinct mtime, `-B`, node id; restored by copying
   `test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work[shared-dag-ignored-key]` failed at
   `assert 61 <= count <= _COPY_CALL_CEILING` with `assert 5004 <= 5000`; `1 failed in 0.28s`. Restored
   sha256 equal to the post-GREEN backup (`bfa0f849...2314f`).
+
+## 35-12 Task 2
+
+Seam module B12 sha256 `7f7c1dfa4ba4c7b0f98ea8869de4aed74d4a409e406fbb28098cec123459abba`, seam test
+file B12 sha256 `fe8e1d2f541d2f4a7e983d0aa05ef8b9d994ffe40725d13d80f828b83abf9416` (both equal the
+pre-registered values); the seam file alone read `135 passed` before the task. Process check `0`
+before each run; every run `-B`, `-p tests.aa4_suite_netblock`.
+
+Step 1, runtime test first (the stored bytes are the defect; seam module unchanged B12). The four node
+ids `tests/test_demo2_supplied_artifact_seam.py::test_the_seam_holds_no_bytes_after_construction_or_call[<class>]`
+for `EMS_SERVICE_EVIDENCE`, `EMS_ORGANIZATIONAL_EVIDENCE`, `EMS_APPLICATION_EVIDENCE` and
+`EMS_EMS_EVIDENCE`: `4 failed in 0.22s`, each
+`>       assert [key for key, value in seen[0].items() if _holds_bytes(value)] == []` with
+`AssertionError: assert ['artifact_bytes'] == []`.
+
+Step 2, the seam edit (the eight replacements of design decision 5, applied by `$SP/p12_apply_seam.py`
+from the planner's `p12s_common.py`, each asserting an exactly-once match) and the one authorised
+line `    assert allowed >= 6, allowed` -> `    assert allowed == 2, allowed`. Seam file alone
+`139 passed in 0.75s` (135 + 4); no other existing test went red.
+
+Step 3, static rules test-first. The two helpers carried `    return []  # 35-12 RED stub` as their first
+statement and the two lines were inserted into `_scan_artifact_bytes`. Two nodes, one command,
+`2 failed in 0.27s`:
+- `test_the_artifact_byte_scan_fires_on_each_byte_route_form[registered-predicate-dict-rewrap]`: the
+  precondition `_artifact_byte_use_problems(MODULE_SOURCE) == []` passed;
+  `>       assert problems != [], form` with `assert [] != []`.
+- `test_the_artifact_byte_scan_fires_on_each_byte_route_form[pf-1-attribute-target-alias]`: the same.
+- Stub-state passes (`2 passed in 0.18s`):
+  `test_no_dict_or_assignment_target_carries_the_artifact_bytes` and
+  `test_the_artifact_byte_scan_passes_a_dict_and_an_attribute_without_the_bytes`.
+The two stub lines were then deleted (`grep -c "RED stub"` prints `0`).
+
+Ruff reported ISC004 for six planted-form tuples (unparenthesised implicit concatenation inside a
+collection); each was wrapped in its own parentheses, a formatting-only change inside the new section.
+Ruff check clean on both files.
+
+GREEN: seam file alone `148 passed in 0.92s`; the four-file verify (seam, chain, recorded fixtures,
+seam contracts) `240 passed in 6.27s`; nine files `525 passed in 11.82s`.
+Post-GREEN sha256: seam module `2b7b31b35dca98814221834a981a7079a92d3cf3e8b10a5c5ef49b03f688ac37`,
+seam test file `834847f02157fb3ab671ebfa0e4c01f8032113a799ba50afa2792029406166e8`.
+
+Observation (i), `$SP/p12_status_compare.py` (B12 seam from `git show a20802c832:...`, sha256 checked,
+vs the working seam, two in-memory modules): `inputs 73 x settings 8 = compared 584`,
+`differences 0` (identical raise/no-raise outcomes included). Six-class acquisition over the recorded
+fixtures equal before and after: all `ACQUIRED`, records equal; each class tampered with `+ b"x"`
+reads `EVIDENCE_ARTIFACT_REFUSED` in both.
+
+Observation (ii), `$SP/p12_byte_routes.py` (five named forms planted into the B12 and the new source):
+- B12 source: the four static gates (`_dispatch_reach_problems(...)[0]`,
+  `_state_and_self_reach_problems(...)[0]`, the parse-attribute intersection,
+  `_artifact_byte_use_problems` with the committed rules only) read `([], [], [], [])` for all five
+  forms; at run time `registered-predicate-dict-rewrap` and `...-alias-then-rewrap` read
+  `b'%PDF-'->None`, `b'plain'->'X'`; `self-attribute-dict-rewrap`, `pf-1-attribute-target-alias`,
+  `pf-2-subscript-target-rewrap` read `True` / `False`.
+- New source: the two predicate forms raise `IndexError` on both artifacts, the three method forms
+  raise `AttributeError` on both.
+- New scan on the new source: `registered-predicate-dict-rewrap` line 426, `...-alias-then-rewrap`
+  line 427 and `self-attribute-dict-rewrap` line 425 `a dict literal names the artifact key`;
+  `pf-1-attribute-target-alias` `an assignment to a Attribute target carries the artifact bytes`
+  (line 425); `pf-2-subscript-target-rewrap` `an assignment to a Subscript target carries the artifact
+  bytes` (line 426); the other three gates read `[]`.
+- `_scan_artifact_bytes(MODULE_SOURCE)` `([], 2)`; `_state_and_self_reach_problems(MODULE_SOURCE)[1]`
+  `{'state': 14, 'self': 31}`; `_dispatch_reach_problems(MODULE_SOURCE)` `([], 1)`.
+
+Disarm REDs (backup in `$SP`, distinct mtime, `-B`, node id; restored by copying the backup back,
+sha256 equal each time). Seam module disarms against
+`...::test_the_seam_holds_no_bytes_after_construction_or_call[EMS_SERVICE_EVIDENCE]`:
+- R12-S1 `        self._artifact_bytes = artifact_bytes` after the fact line (mutated sha
+  `8ae9d564f62f8118031f8188decb2fd5bde253519291af3d9786fbf8bc18b2fd`): failed at
+  `>       assert [name for name, value in vars(instance).items() if _holds_bytes(value)] == []`,
+  `assert ['_artifact_bytes'] == []`, `1 failed in 0.41s`. During it
+  `...::test_no_dict_or_assignment_target_carries_the_artifact_bytes` failed at
+  `assert _carrier_assignment_target_problems(tree, _tainted_names(tree)) == []` (line 355 problem),
+  `1 failed in 0.15s`.
+- R12-S2 `        self._kept = lambda: artifact_bytes` (mutated sha
+  `a6a6cb5c042f0225abf3bcb0993de2d0341717fb16846ac9cce6cf3c0c009afe`): failed at
+  `>       assert sys.getrefcount(artifact) == before`, `assert 4 == 3`, `1 failed in 0.16s`.
+- R12-S3 state value `self._recomputed_digest.encode("ascii")` (mutated sha
+  `fa3928a4781065ba3560af0ebee76e4ccdaa201403fdf22eb02f37c91fb319b2`): failed at the `seen[0]` state
+  assertion, `assert ['recomputed_digest'] == []`, `1 failed in 0.15s`.
+- After the series the seam module sha256 equals the post-GREEN `2b7b31b3...ac37`.
+Test-file disarms (early `return []` as the first body statement):
+- R12-W2a `_artifact_dict_handover_problems` (mutated sha
+  `66424bebcdea9ebc0725c0e7ea66c94c8c28dbe3d5848f165962a994652528a1`):
+  `...fires_on_each_byte_route_form[registered-predicate-dict-rewrap]` failed at
+  `assert problems != [], form` (`assert [] != []`); the runtime node passed in the same run
+  (`1 failed, 1 passed in 0.19s`).
+- R12-W2b `_carrier_assignment_target_problems` (mutated sha
+  `547ca8980441e62b0a9c88b9242a1ebb6034db1ca36841bd89d6a60cba81655f`):
+  `...fires_on_each_byte_route_form[pf-1-attribute-target-alias]` failed at the same assertion; the
+  runtime node passed (`1 failed, 1 passed in 0.19s`).
+- After both, the seam test file sha256 equals the post-GREEN `834847f0...66e8`.
+
+Audits: `git diff a20802c832 --numstat -- tests/test_demo2_supplied_artifact_seam.py` `187 1`; the one
+removed line `-    assert allowed >= 6, allowed`; seam module `-U0` hunks (old side) at 17, 19, 22, 158, 171,
+175, 177, 327, 348, 369, 387, 395 (inside 14-24, 156-177, 324-400); import lines unchanged;
+`grep -c "self._artifact_bytes"` `0`, `grep -c '"artifact_bytes"'` `0`, `grep -c "hashlib.sha256("` `1`.

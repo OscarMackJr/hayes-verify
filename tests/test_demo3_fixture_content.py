@@ -22,6 +22,7 @@ import demo3_w1_builder as w
 import jsonschema
 
 import hayes_verify.demo2_evidence_acquisition as acquisition
+import hayes_verify.demo3_comparison_kinds as kinds
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = REPO_ROOT / "tests"
@@ -209,7 +210,9 @@ def test_every_synthetic_string_carries_the_sentinel_prefix() -> None:
     for kind, observed, criterion, _verdict in sc.KIND_CASES:
         if isinstance(observed, str) and kind != "TEXT_PATTERN_PRESENT":
             strings.append(observed)
-        for value in criterion.values():
+        for key, value in criterion.items():
+            if kind == "ARTIFACT_PRESENT" and key == "expected" and value == kinds.PRESENT:
+                continue  # R36-E1: the engine's own fixed token, not a synthetic value
             strings.extend(value if isinstance(value, list) else [value])
     for entry in sc.all_admitted_test_criteria().values():
         for value_id, value in entry["ruled_values"].items():

@@ -53,8 +53,8 @@ NOT_COMPARABLE = "NOT_COMPARABLE"
 
 # (kind, observed, criterion, expected_verdict). Criterion keys are the ones the 36-02 module
 # contract names: expected, threshold, members, patterns. Only sentinel strings and test integers
-# appear. The ARTIFACT_PRESENT NOT_COMPARABLE row (a non-scalar observation) is the one row whose
-# reading belongs to 36-02's contract and may be repaired there under S4.
+# appear. The ARTIFACT_PRESENT rows carry the design record's own `expected` value, `present`.
+# The last ARTIFACT_PRESENT row is NOT_COMPARABLE because its criterion lacks that value.
 KIND_CASES = (
     ("FIELD_EQUALS", SYNTHETIC_ONLY_VALUE_A, {"expected": SYNTHETIC_ONLY_VALUE_A}, MATCH),
     ("FIELD_EQUALS", SYNTHETIC_ONLY_VALUE_B, {"expected": SYNTHETIC_ONLY_VALUE_A}, MISMATCH),
@@ -80,8 +80,8 @@ KIND_CASES = (
         {"members": [SYNTHETIC_ONLY_VALUE_A, SYNTHETIC_ONLY_VALUE_B]},
         NOT_COMPARABLE,
     ),
-    ("ARTIFACT_PRESENT", SYNTHETIC_ONLY_VALUE_A, {}, MATCH),
-    ("ARTIFACT_PRESENT", None, {}, MISMATCH),
+    ("ARTIFACT_PRESENT", SYNTHETIC_ONLY_VALUE_A, {"expected": "present"}, MATCH),
+    ("ARTIFACT_PRESENT", None, {"expected": "present"}, MISMATCH),
     ("ARTIFACT_PRESENT", {"unreadable": SYNTHETIC_ONLY_VALUE_A}, {}, NOT_COMPARABLE),
     (
         "TEXT_PATTERN_PRESENT",

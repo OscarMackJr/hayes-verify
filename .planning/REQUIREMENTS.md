@@ -74,14 +74,14 @@ The list is presented to the developer with the roadmap for approval.
 
 ### Acquisition for the four classes — start ruling Q3
 
-- [ ] **ACQ-01**: Service-class evidence (CTRL-030) is acquired through a typed seam that ingests a
+- [x] **ACQ-01**: Service-class evidence (CTRL-030) is acquired through a typed seam that ingests a
       supplied, digest-bound artifact with provenance, proven on recorded fixtures only.
-- [ ] **ACQ-02**: Organizational-class evidence (CTRL-052) is acquired the same way, with the catalog/scope
+- [x] **ACQ-02**: Organizational-class evidence (CTRL-052) is acquired the same way, with the catalog/scope
       evidence-authority disagreement disclosed rather than resolved by remapping the class.
-- [ ] **ACQ-03**: Application-class evidence (CTRL-062) is acquired the same way.
-- [ ] **ACQ-04**: EMS-class evidence (CTRL-075) is acquired in the form DESIGN-03 rules, with no fabricated
+- [x] **ACQ-03**: Application-class evidence (CTRL-062) is acquired the same way.
+- [x] **ACQ-04**: EMS-class evidence (CTRL-075) is acquired in the form DESIGN-03 rules, with no fabricated
       EMS-issued record in any fixture.
-- [ ] **ACQ-05**: A six-class orchestrator in the new layer represents an unavailable source and an
+- [x] **ACQ-05**: A six-class orchestrator in the new layer represents an unavailable source and an
       incomplete acquisition distinctly from missing evidence, refuses evidence stamped with the wrong
       class, imports no network-capable module, and leaves the demo1a and demo1b orchestrators byte-stable.
 
@@ -140,11 +140,11 @@ The list is presented to the developer with the roadmap for approval.
 | DESIGN-04 | Phase 34 | Complete |
 | W1-01 | Phase 34 | Complete |
 | W1-02 | Phase 34 | Complete |
-| ACQ-01 | Phase 35 | Pending |
-| ACQ-02 | Phase 35 | Pending |
-| ACQ-03 | Phase 35 | Pending |
-| ACQ-04 | Phase 35 | Pending |
-| ACQ-05 | Phase 35 | Pending |
+| ACQ-01 | Phase 35 | Complete |
+| ACQ-02 | Phase 35 | Complete |
+| ACQ-03 | Phase 35 | Complete |
+| ACQ-04 | Phase 35 | Complete |
+| ACQ-05 | Phase 35 | Complete |
 | EVAL-01 | Phase 36 | Pending |
 | EVAL-02 | Phase 36 | Pending |
 | EVAL-03 | Phase 36 | Pending |

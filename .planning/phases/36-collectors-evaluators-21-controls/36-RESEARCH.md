@@ -823,9 +823,9 @@ in certified code; demo3 uses its own reason codes.
 | A7 | `../ems` is present and readable by the tests (not probed: a hook forbids touching it from commands) | Environment | Pre-registration builder and W1-02-style tests need it; Phase 35's suite run passed with it |
 | A8 | 042 needs a literal pattern question or stays UNSUPPORTED | Pitfall 5 | An unresolved 042 makes the "admit as proposed" ruling unexecutable |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Where does observed content come from?** (Blocks Wave 1.)
+1. **Where does observed content come from?** (Blocks Wave 1.) RESOLVED: R36-P1 (developer, `36-PLANNING-RULINGS.md`).
    - Known: observations are digest references (R35-P2); D36-16 forbids re-acquisition and raw fixture
      reads; R35-P2 deferred fact extraction to Phase 36 collectors.
    - Unclear: whether an injected content map is "Phase 35 output only".
@@ -834,12 +834,12 @@ in certified code; demo3 uses its own reason codes.
 2. **Forced assertion edits (developer stop).** SEC-23-01 `47 -> 50` plus three names in
    `new_since_phase_23`; routing exemptions `9 -> 10` with the earning test. Ask once, before Wave 1,
    through the orchestrator's AskUserQuestion, scoped to the named modules. If the developer prefers a
-   single module the figures become `47 -> 48` and `9 -> 10`.
+   single module the figures become `47 -> 48` and `9 -> 10`. RESOLVED: R36-P2 (3 modules, 47->50, 9->10).
 3. **Pattern for 042 and aggregation readings for 013/014/039.** Ask as value questions (a 6th call) or
-   record these controls UNSUPPORTED with distinct codes when admitted but under-specified.
-4. **Per-control meaning of INSUFFICIENT for single-slot, min-1 controls.** Plan must pre-register it.
-5. **Typed comparison of the recorded string `expected`** (`'true'`, `'204'`) against JSON values.
-6. **Which shard** carries the new files and whether to record a new measured time.
+   record these controls UNSUPPORTED with distinct codes when admitted but under-specified. RESOLVED: 36-07 adds five value items to the D36-01 checkpoint.
+4. **Per-control meaning of INSUFFICIENT for single-slot, min-1 controls.** Plan must pre-register it. RESOLVED: 36-01 construction table.
+5. **Typed comparison of the recorded string `expected`** (`'true'`, `'204'`) against JSON values. RESOLVED: 36-02/36-03 typed JSON-scalar reading.
+6. **Which shard** carries the new files and whether to record a new measured time. RESOLVED: 36-01 S14 (shard-3).
 
 ## Environment Availability
 

@@ -204,6 +204,7 @@
         "tests/test_demo3_control_collectors.py",
         "tests/test_demo3_control_evaluators.py",
         "tests/test_demo3_degraded_inputs.py",
+        "tests/test_demo3_evaluator_output.py",
         "tests/test_demo3_fixture_content.py",
         "tests/test_demo3_module_surface.py",
         "tests/test_demo3_seam_isolation.py",

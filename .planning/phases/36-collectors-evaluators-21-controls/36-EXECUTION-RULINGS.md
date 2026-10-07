@@ -85,3 +85,78 @@ MISMATCH gives FAIL, and the plan's subset assertion stands as written over thos
 unforced result, UNSUPPORTED with `COMPARISON_NOT_COMPARABLE`, is asserted as well. No `src` file is
 edited. It does not authorise a spied comparison in any other test or for any other control, and it
 does not change any other expectation in 36-04.
+
+## R36-E3 and R36-E4 — Two chain legs of 36-05 (2026-10-07)
+
+**Trigger.** 36-05's executor stopped with nothing committed (HEAD `f2353ba4e8`, `src` clean, one
+untracked draft helper `tests/demo3_degraded_matrix.py`). An in-memory probe matched the plan on all
+126 degraded cases, all 126 follow-ons (105 CODE_CHANGED, 21 CLEAN) and 15 of the 17 chain-position
+legs. Two legs diverged from the plan's pre-registration. Both questions were asked in one
+AskUserQuestion call.
+
+### R36-E3 — The PATTERN_NOT_DEVELOPER_RULED leg
+
+The plan (Task 2) pre-registers that each value code, disarmed, falls to `COMPARISON_NOT_COMPARABLE`
+(the kind criterion lacks its value). Measured on control 042 with `PATTERN` set to `NOT_RULED` and
+`_pattern_not_ruled` rebound in memory to never apply: FAIL with `ARTIFACT_NOT_OBSERVED`.
+`_kind_criterion` in `src/hayes_verify/demo3_control_evaluators.py` hands the string `NOT_RULED` to the
+comparison as a literal pattern; its docstring says a value the entry does not carry reads None and the
+comparison answers NOT_COMPARABLE.
+
+**Question:** With the PATTERN_NOT_DEVELOPER_RULED check disarmed, the evaluators hand the marker string
+NOT_RULED to the comparison as a literal pattern (measured: FAIL / ARTIFACT_NOT_OBSERVED) where 36-05
+pre-registers COMPARISON_NOT_COMPARABLE. How should this be resolved?
+
+**Options as offered, in order:**
+1. "Fix the module (Recommended)": Minimal edit to _kind_criterion in
+   src/hayes_verify/demo3_control_evaluators.py so a ruled value equal to NOT_RULED reads None for every
+   value id, as its docstring already states; the plan's COMPARISON_NOT_COMPARABLE follow-on then holds
+   unchanged. RED first (the 042 leg failing as measured), then GREEN. Re-run the module-surface test,
+   the full Phase 36 set, the boundaries test and the line-length gate now; the DEMO-0 regression is
+   covered by the phase-close suite rather than re-run here.
+2. "Fix it and re-run DEMO-0 now": Same module fix, and additionally re-run every tests/test_demo0_*.py
+   in this plan (about 75 minutes last time) before continuing, instead of leaving it to the phase-close
+   suite.
+3. "Keep the module, correct the plan": No src edit. The leg's pre-registered follow-on for
+   PATTERN_NOT_DEVELOPER_RULED becomes FAIL / ARTIFACT_NOT_OBSERVED, as measured. The marker string
+   stays usable as a literal pattern if that check is ever bypassed.
+4. "Stop here": Leave 36-05 unexecuted (one untracked draft helper in the tree) and end execution so you
+   can look at it yourself.
+
+**Selected (verbatim):** "Fix the module (Recommended)"
+
+**Scope of this ruling:** one minimal edit to `_kind_criterion` in
+`src/hayes_verify/demo3_control_evaluators.py`, so that a ruled value equal to `NOT_RULED` reads None
+for every value id. The 042 leg is shown failing as measured before the edit and passing after it. The
+module-surface test, the full Phase 36 test set, `tests/test_demo1a_profile_boundaries.py` and the
+line-length gate are re-run in 36-05; the DEMO-0 regression is left to the phase-close suite. It does
+not authorise any other `src` edit, any change to the comparison engine or the collectors, or any
+change to an existing assertion. Each of those is a new stop.
+
+### R36-E4 — The RECORDED_REASON leg
+
+The plan puts this leg's driver on control 030 and pre-registers that, disarmed with a test criterion,
+it gives the control's comparison result. Measured for 030 with `_recorded_reason` rebound in memory to
+never apply: `CRITERION_NOT_DEVELOPER_RULED` with the clean case's own criteria (no entry for 030), and
+`CRITERIA_MALFORMED` with a test criterion entry, because 030 has no design criterion row. Control 033
+with a test entry for its design kind gives UNSUPPORTED with `COMPARISON_NOT_COMPARABLE`.
+
+**Question:** The RECORDED_REASON chain leg is planned on control 030 with the follow-on 'the control's
+comparison result', but 030 can never reach a comparison. Which driver and follow-on should the leg use?
+
+**Options as offered, in order:**
+1. "Drive it on 033 (Recommended)": Move the leg's driver to control 033 with a test criterion entry for
+   its design kind. Disarmed, it reaches the comparison and gives UNSUPPORTED /
+   COMPARISON_NOT_COMPARABLE, which keeps the plan's follow-on wording ('the comparison result'). No src
+   edit, no forced comparison.
+2. "Keep 030, next code": Keep the driver on 030 as planned and pre-register the follow-on as
+   CRITERION_NOT_DEVELOPER_RULED (the clean case carries no criteria entry for 030). The leg then shows
+   the recorded reason is load-bearing, but never shows a comparison being reached. No src edit.
+3. "Stop here": Leave 36-05 unexecuted and end execution so you can look at it yourself.
+
+**Selected (verbatim):** "Drive it on 033 (Recommended)"
+
+**Scope of this ruling:** the `RECORDED_REASON` leg of 36-05's chain table only. Its driver is control
+033 with a test criterion entry for its design kind, and its follow-on is UNSUPPORTED with
+`COMPARISON_NOT_COMPARABLE`. No `src` edit and no forced comparison. It does not move any other leg's
+driver or change any other pre-registered follow-on.

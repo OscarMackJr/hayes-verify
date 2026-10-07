@@ -284,3 +284,96 @@ seam's digest is of those bytes; the seam refuses a `bytes` subclass, so the rec
 replaces the plain bytes in `observed_content` only after acquisition.
 
 GREENs: `tests/test_demo3_control_collectors.py` `32 passed in 1.73s` (12 test functions, 21 parametrised extraction cases); the five Phase 36 test files with `tests/test_suite_shard_partition.py` `90 passed in 84.57s (0:01:24)`. Task 2 commit recorded in the plan summary.
+
+## 36-04 R36-E2
+
+The first 36-04 executor stopped before writing or committing anything (HEAD `660412b249`). The plan's
+Task 1 says `test_no_presence_only_control_emits_pass` drives control 033 with a hypothetical test
+criterion, after rebinding `_recorded_reason` to never apply, and that the outcome set is a subset of
+{HUMAN_REVIEW_REQUIRED, FAIL}. A read-only probe (`probe1.py`, scratchpad) measured, for 033 under the
+hypothetical entry (kind `TEXT_PATTERN_PRESENT`, expected `lockfile-pinned install command`,
+`ruled_values` `{}`, ADMITTED): clean case UNSUPPORTED / `COMPARISON_NOT_COMPARABLE`; mismatch case
+UNSUPPORTED / `COMPARISON_NOT_COMPARABLE`. The same probe measured the clean table as the plan states it
+(PASS for 009, 010, 012, 013, 014, 015, 018, 019, 022, 039; HUMAN_REVIEW_REQUIRED for 011, 017, 020, 021,
+042, 079; UNSUPPORTED with the recorded reason for 030, 033, 052, 062, 075), the 16 mismatch cases (ten
+FIELD controls FAIL / `FIELD_VALUE_MISMATCH` with a detail, six presence controls FAIL /
+`ARTIFACT_NOT_OBSERVED`), and the presence-only set {011, 017, 020, 021, 033, 042, 079}.
+
+The developer ruled R36-E2, committed alone at `478fb7cfc8` in `36-EXECUTION-RULINGS.md`; selected
+verbatim "Spy the comparison (Recommended)". Its recorded scope: only the 033 leg of
+`test_no_presence_only_control_emits_pass`; in addition to the plan's rebinding of `_recorded_reason`,
+the comparison is rebound in memory to return MATCH and then MISMATCH; a forced MATCH gives
+HUMAN_REVIEW_REQUIRED and never PASS, a forced MISMATCH gives FAIL, the plan's subset assertion stands
+over those forced results, and the unforced result, UNSUPPORTED with `COMPARISON_NOT_COMPARABLE`, is
+asserted as well. No `src` file is edited. The test as committed rebinds `kinds.compare` through a
+`pytest.MonkeyPatch.context()` inside the 033 leg only.
+
+## 36-04 Task 1
+
+Method: each RED selects one node id of `tests/test_demo3_control_evaluators.py` and runs it with the
+scratch plugin (`-p red_plugin`, `RED_CASE`, `PYTHONPATH` the scratchpad); the plugin rebinds one
+attribute in memory after collection and edits no repository file, so no `src` file was disarmed, no
+backup or restore was needed, and `git diff --quiet HEAD -- src` printed `EXIT=0` after the REDs. The
+REDs ran against the file holding all fifteen tests; the Task 1 commit holds the first eight, whose
+code is identical.
+
+RED 1 - `_is_presence_only` disarmed for the six asked presence controls. Node
+`tests/test_demo3_control_evaluators.py::test_no_presence_only_control_emits_pass`. `1 failed in 0.47s`;
+`assert {'FAIL', 'HUMAN_REVIEW_REQUIRED', 'PASS'} <= {'FAIL', 'HUMAN_REVIEW_REQUIRED'}` (the subset
+assertion, line 246), extra item `'PASS'`. The test's own in-test leg (predicate always False, then
+`pass_emitters` reports the six, then undone and it reports none) is green in the GREEN run.
+
+RED 2 (R36-E2 second RED) - `_is_presence_only` disarmed for control 033 only, with the comparison
+forced to MATCH by the test's 033 leg. Same node. `1 failed in 0.40s`;
+`assert ('PASS', ['CRITERION_MATCHED']) == ('HUMAN_REVIEW_REQUIRED', ['PRESENCE_OBSERVED_HUMAN_REVIEW'])`
+(line 235): 033 emits PASS.
+
+RED 3 - `_threshold_not_ruled` never applies. Node
+`tests/test_demo3_control_evaluators.py::test_an_unruled_value_emits_its_distinct_reason`.
+`1 failed in 0.66s`; 010 reaches the comparison:
+`('UNSUPPORTED', ['COMPARISON_NOT_COMPARABLE']) == ('UNSUPPORTED', ['THRESHOLD_NOT_DEVELOPER_RULED'])`
+(line 326).
+
+RED 4 - `_outcome_for_verdict` maps MISMATCH to PASS. Node
+`tests/test_demo3_control_evaluators.py::test_a_clean_field_mismatch_is_fail_with_its_field_expected_and_observed[EMS-CTRL-009]`.
+`1 failed in 0.27s`; `('PASS', ['CRITERION_MATCHED']) == ('FAIL', ['FIELD_VALUE_MISMATCH'])` (line 190).
+
+GREEN: the same nodes unplugged inside the file runs below. `tests/test_demo3_control_evaluators.py` with
+`tests/test_suite_shard_partition.py` for the Task 1 slice: `63 passed in 1.60s`. Task 1 commit
+`af34d7e1d3` (the test file and `tests/suite_shards.json`).
+
+## 36-04 Task 2
+
+Same method. The plan names the predicate `_not_resolved_applicable`; the module's predicate is
+`_applicability_not_resolved`, and that is the one disarmed.
+
+RED 5 - `_applicability_unstamped` never applies. Node
+`tests/test_demo3_control_evaluators.py::test_an_unstamped_or_unknown_stamped_record_is_refused`.
+`1 failed in 76.31s`; the real records, unstamped, fall through to the next check:
+`['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] != ['APPLICABILITY_SOURCE_UNSTAMPED']`
+(line 488).
+
+RED 6 - `_applicability_not_resolved` never applies. Node
+`tests/test_demo3_control_evaluators.py::test_real_ems_authority_refuses_every_control_at_applicability`.
+`1 failed in 78.34s`; `('PASS', ['CRITERION_MATCHED']) == ('UNSUPPORTED', [... 'RULE_ABSENT'])`: the
+evaluators are called under real authority and the outcome is not the refusal.
+
+RED 7 - the evaluator rebinding leg: `_evaluator_answer` rebound to a version that resolved the 21
+evaluator functions once, before the test. Node
+`tests/test_demo3_control_evaluators.py::test_every_evaluator_is_resolved_through_module_globals`.
+`1 failed in 0.23s`; the rebound marker is not observed:
+`('PASS', ['CRITERION_MATCHED']) == ('HUMAN_REVIEW_REQUIRED', ['REBOUND_MARKER'])` (line 691).
+
+Test-side corrections before the GREEN (no src or earlier-test change): two assertions in
+`test_evaluators_never_raise_on_hostile_input` were mine and wrong for the code's contract as 36-02
+states it, and were corrected in the new file before its first commit: (a) a bundle naming another
+control is refused by `evaluate_every_control` (filed under a different key), while `evaluate_control`
+takes the control from the bundle itself; (b) a mapping entry that is a non-dict reads as
+`CRITERIA_MALFORMED`, not as an absent entry. Runs before the fix: `1 failed, 58 passed in 81.90s` and
+`1 failed, 58 passed in 79.57s`.
+
+GREENs: `tests/test_demo3_control_evaluators.py` `59 passed in 79.92s (0:01:19)` (15 test functions; 21
+cases of the first, 10 of the second, 16 of the fifth). The setup of the real-authority fixture is 78.87s
+(the git reader over the EMS pin). The Phase 36 set (fixture_content, module_surface, comparison_kinds,
+synthetic_criteria_sweep, control_collectors, control_evaluators), `tests/test_demo3_w1_reach.py` and
+`tests/test_suite_shard_partition.py`: `154 passed in 235.19s (0:03:55)`. Task 2 commit `4a7cbf69be`.

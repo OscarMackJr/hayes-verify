@@ -1173,3 +1173,29 @@ Audits: `git diff a20802c832 --numstat -- tests/test_demo2_supplied_artifact_sea
 removed line `-    assert allowed >= 6, allowed`; seam module `-U0` hunks (old side) at 17, 19, 22, 158, 171,
 175, 177, 327, 348, 369, 387, 395 (inside 14-24, 156-177, 324-400); import lines unchanged;
 `grep -c "self._artifact_bytes"` `0`, `grep -c '"artifact_bytes"'` `0`, `grep -c "hashlib.sha256("` `1`.
+
+## 35-12 Task 3 — phase gate after round-4 closure
+
+No source edits. Process check printed `0` before each run; each run `-B`, `-p tests.aa4_suite_netblock`.
+
+- (a) the nine `tests/test_demo2_*.py` files: `525 passed in 10.69s` (pre-registered 525).
+- (b) the eight `tests/test_demo3_*.py` files: `100 passed in 457.83s (0:07:37)` (pre-registered 100).
+- (c) the six governance files: `1 failed, 249 passed in 377.17s (0:06:17)`; failed id exactly
+  `tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build` (pre-registered).
+- (d) `tests/test_demo0_*.py` with `-rA`: `2 failed, 1117 passed in 3849.56s (1:04:09)` (1119 tests);
+  failed ids, by node id:
+  `tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist` and
+  `tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`,
+  exactly S13's two; 1117 `PASSED` lines.
+
+Command outputs:
+- S5 `git diff --quiet c5d7a56df4 HEAD -- <S5 path list>; echo EXIT=$?` printed `EXIT=0`.
+- `git diff --quiet a20802c832 HEAD -- tests/demo2_schema_builder.py docs/demo3/ACQUISITION_OUTPUT.schema.json tests/demo2_fixture_corpus.py <the six unchanged test_demo2 files>; echo EXIT=$?` printed `EXIT=0`.
+- `sha256sum docs/demo3/ACQUISITION_OUTPUT.schema.json`: `fbd90ebeee8136c457bd3c3ee6a9dc47d2ac60a0037af530a347301a5714babc` (pre-registered).
+- `git ls-files src/hayes_verify | grep -c "demo2_"`: `2`.
+- `git diff a20802c832 HEAD --numstat -- tests/test_demo2_*.py`: output 9/0, evidence 72/0, seam 187/1
+  (no other file appears); the seam file's one removed line is `-    assert allowed >= 6, allowed`.
+- Evidence module `-U0` hunks (old side): 79, 84, 335, 340, 343, 355, 368 (inside 76-88 or 335-369).
+  Seam module hunks (old side): 17, 19, 22, 158, 171, 175, 177, 327, 348, 369, 387, 395 (inside 14-24,
+  156-177 or 324-400).
+- Final process check `0`; porcelain count 265 = N0.

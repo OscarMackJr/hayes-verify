@@ -154,3 +154,95 @@ tests/test_demo1a_run_entrypoint.py` - `92 passed, 1 skipped in 540.41s (0:09:00
 every `tests/test_demo0_*.py` (31 files) - `2 failed, 1117 passed in 4400.40s (1:13:20)`, and the
 known-failure check on that output: `failed=2 parsed=2 unknown=[] errors=0`, exit 0 (the two failed
 ids are the two `tests/test_demo0_terminal_determinism.py` ids of the eleven-id known set).
+
+## 36-03 Task 1
+
+Method: each RED selects one node id and runs it with a scratch pytest plugin that lives outside the
+repository (`red_plugin.py` in the scratchpad, loaded with `-p red_plugin`, case chosen by the
+`RED_CASE` environment variable). The plugin rebinds one attribute in memory after collection and
+edits no repository file, so no `src` file was disarmed and there is nothing to back up or restore;
+`git diff --quiet HEAD -- src` printed `EXIT=0` after the REDs.
+
+Known defect, first run before any repair (`tests/test_demo3_comparison_kinds.py` and
+`tests/test_demo3_synthetic_criteria_sweep.py`): `3 failed, 22 passed in 3.27s`. Failing node ids:
+`tests/test_demo3_comparison_kinds.py::test_each_kind_returns_its_verdict_on_synthetic_criteria[ARTIFACT_PRESENT-MATCH-9]`
+(`assert 'NOT_COMPARABLE' == 'MATCH'`, line 110);
+`tests/test_demo3_comparison_kinds.py::test_each_kind_returns_its_verdict_on_synthetic_criteria[ARTIFACT_PRESENT-MISMATCH-10]`
+(`assert 'NOT_COMPARABLE' == 'MISMATCH'`, line 110);
+`tests/test_demo3_comparison_kinds.py::test_the_kinds_are_pure` (`assert 'NOT_COMPARABLE' == 'MATCH'`,
+line 232, the same row). Reason: the two `KIND_CASES` rows carry criterion `{}` and
+`demo3_comparison_kinds.artifact_present` requires `criterion["expected"] == "present"`.
+
+Helper repair under S4 (`tests/demo3_synthetic_criteria.py`, backup sha256
+`eae26ef9e17f58018d5d7fe10045aff0d858f1cc656cba94f592a307b1c0688e`):
+removed `("ARTIFACT_PRESENT", SYNTHETIC_ONLY_VALUE_A, {}, MATCH),` and
+`("ARTIFACT_PRESENT", None, {}, MISMATCH),`; added
+`("ARTIFACT_PRESENT", SYNTHETIC_ONLY_VALUE_A, {"expected": "present"}, MATCH),` and
+`("ARTIFACT_PRESENT", None, {"expected": "present"}, MISMATCH),`. The two-line comment above
+`KIND_CASES` was rewritten (it said the non-scalar row "may be repaired there under S4"; it now says
+the ARTIFACT_PRESENT rows carry the design record's own `expected` value `present` and that the last
+ARTIFACT_PRESENT row is NOT_COMPARABLE because its criterion lacks that value). The third row
+(`{"unreadable": ...}`, criterion `{}`, NOT_COMPARABLE) is unchanged: on the contract's terms its
+NOT_COMPARABLE comes from the criterion lacking `expected`, which is correct.
+After the repair: the two files `25 passed in 0.31s`.
+
+Stop and ruling. The repair made `tests/test_demo3_fixture_content.py::test_every_synthetic_string_carries_the_sentinel_prefix`
+fail (`['present', 'present']` unprefixed, line 219; set run `1 failed, 57 passed in 81.52s (0:01:21)`).
+That is a forced change to an existing assertion, so execution stopped (D36-17). The developer ruled
+R36-E1 in `36-EXECUTION-RULINGS.md`, committed alone at `202d2794c7`; selected (verbatim):
+"Narrow the assertion (Recommended)".
+
+R36-E1 edit, `tests/test_demo3_fixture_content.py` (before, then after):
+
+    before:  for value in criterion.values():
+                 strings.extend(value if isinstance(value, list) else [value])
+    after:   for key, value in criterion.items():
+                 if kind == "ARTIFACT_PRESENT" and key == "expected" and value == kinds.PRESENT:
+                     continue  # R36-E1: the engine's own fixed token, not a synthetic value
+                 strings.extend(value if isinstance(value, list) else [value])
+
+plus one import line `import hayes_verify.demo3_comparison_kinds as kinds`. Nothing else in that file
+changed; `len(sc.SYNTHETIC_VALUES) == 5` and the other assertion lines are as they were.
+
+RED observations (node id, what was rebound, result, reason):
+
+RED 1 - dispatch. Node
+`tests/test_demo3_comparison_kinds.py::test_compare_dispatches_through_module_globals`; `kinds.compare`
+rebound to a version that resolved every kind function once, before the test. `1 failed in 0.42s`;
+`assert 'MATCH' == 'MISMATCH'` (line 207): the stubbed `field_equals` was not observed.
+
+RED 2 - bool guard. Node
+`tests/test_demo3_comparison_kinds.py::test_the_typed_reading_of_a_recorded_expected_string_is_pinned`;
+`kinds.field_equals` rebound to a copy comparing `observed == value` without the type check.
+`1 failed in 0.30s`; `assert 'MATCH' == 'MISMATCH'` (line 149, the integer 1 against `"true"`).
+
+RED 3 - empty collection. Node
+`tests/test_demo3_comparison_kinds.py::test_aggregation_over_an_empty_collection_never_matches`;
+`kinds.aggregate` rebound to return MATCH for an empty EVERY. `1 failed in 0.24s`;
+`assert 'MATCH' == 'MISMATCH'` (line 182).
+
+RED 4 - totality. Node `tests/test_demo3_comparison_kinds.py::test_every_kind_is_total_on_hostile_input`;
+`kinds.text_pattern_present` rebound to raise on None. `1 failed in 0.16s`; `ValueError: planted: a
+kind that raises on None`.
+
+RED 5 - planted sentinel. Node
+`tests/test_demo3_synthetic_criteria_sweep.py::test_the_synthetic_sweep_fires_on_a_planted_file`;
+`synthetic_value_problems` rebound to return `[]`. `1 failed in 0.13s`; `'.../planted_0.txt:SYNTHETIC_ONLY_VALUE_A' in []`
+(line 56).
+
+R36-E1 REDs (the narrowed node, `tests/test_demo3_fixture_content.py::test_every_synthetic_string_carries_the_sentinel_prefix`,
+with `sc.KIND_CASES` replaced in memory by the scratch plugin):
+
+RED 6 - a different unprefixed `expected` on an ARTIFACT_PRESENT row (`present_but_different`).
+`1 failed`; `AssertionError ... ['present_but_different'] == []`, "Left contains one more item:
+'present_but_different'".
+
+RED 7 - the token `present` planted as `expected` on a FIELD_EQUALS row. `1 failed`;
+`AssertionError ... ['present'] == []`, "Left contains one more item: 'present'".
+
+GREEN for both: the same node, unplugged: `1 passed in 0.27s`.
+
+GREENs: `tests/test_demo3_comparison_kinds.py tests/test_demo3_synthetic_criteria_sweep.py` `25 passed in 0.31s`.
+Full Phase 36 set after the R36-E1 edit (fixture_content, module_surface, comparison_kinds, sweep) with
+`tests/test_suite_shard_partition.py`: `58 passed in 123.51s (0:02:03)`. Task 1 commit `9f042dcba5`;
+`tests/test_lint_line_length_regression.py` after it: `8 passed in 2.95s`.

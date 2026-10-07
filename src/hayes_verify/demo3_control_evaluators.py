@@ -608,6 +608,22 @@ def _expected_of(kind: object, kind_criterion: dict) -> object:
     return kind_criterion.get("expected")
 
 
+def _single_line(text: str) -> str:
+    """The text unchanged, or its JSON-escaped form when it carries a control character."""
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in text):
+        return kinds.json.dumps(text)
+    return text
+
+
+def _observed_text(control_id: object, observed: object) -> str:
+    """The observed fact as text. File text (the read of a text-pattern control) is carried as its
+    sha256 digest reference and never as the text (R36-E6)."""
+    if _design_kind(control_id) == kinds.TEXT_PATTERN_PRESENT and isinstance(observed, str):
+        data = observed.encode("utf-8", errors="surrogatepass")
+        return "sha256:" + collectors.hashlib.sha256(data).hexdigest()
+    return _single_line(kinds.canonical_text(observed))
+
+
 def _mismatch_detail(control_id: object, observed: object, criterion: object) -> dict:
     """What a failure compared: the read, the expected value and the observed value, as text."""
     kind = _design_kind(control_id)
@@ -615,8 +631,8 @@ def _mismatch_detail(control_id: object, observed: object, criterion: object) ->
     read = collectors.READ_DESCRIPTIONS.get(control_id, "") if isinstance(control_id, str) else ""
     return {
         "read": _clip(read),
-        "expected": _clip(kinds.canonical_text(expected)),
-        "observed": _clip(kinds.canonical_text(observed)),
+        "expected": _clip(_single_line(kinds.canonical_text(expected))),
+        "observed": _clip(_observed_text(control_id, observed)),
     }
 
 

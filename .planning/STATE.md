@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
 status: phase_complete
-stopped_at: PHASE 35 PLANNED 2026-10-05 (/gsd-plan-phase 35; 5 plans, 5 sequential waves, b8dec8e9ca + 5a1420c699; research/validation/rulings c5d7a56df4; developer rulings at the orchestrator's own AskUserQuestion: R35-P1 "Bump 45→47, two modules (Recommended)", R35-P2 "Digest reference for all six (Recommended)", 35-PLANNING-RULINGS.md; plan-checker 1 blocker fixed (research open questions marked RESOLVED), threat rows 51 audited, 0 problems). Next /gsd-execute-phase 35. Prior -- PHASE 35 CONTEXT GATHERED 2026-10-05 (/gsd-discuss-phase 35; 35-CONTEXT.md at 9fec0fb17c; D35-01..16 selected by the developer at the orchestrator's own AskUserQuestion; run mode D35-16 "Unattended to close (Recommended)"). Resume file .planning/phases/35-acquisition-for-the-four-classes/35-CONTEXT.md; next /gsd-plan-phase 35. Prior -- PHASE 34 COMPLETE 2026-10-05 (/gsd-execute-phase 34; developer: "continue to the gate", "finish the phase"). 34-01..34-08 by sequential gsd-executors; K 6e7974d7f9; DESIGN-03 performed at the orchestrator's own AskUserQuestion, R 01bd6f1720c168d2c11f70d1167d8592062ff710 (SEAM Admit the seam; CRITERIA_SOURCE Developer-ruled; NO_CRITERION_OUTCOME Emit UNSUPPORTED; VOCABULARY Six-token set; PRESENCE_ONLY Count them; EMS_ACQUISITION Supplied artifact; CTRL_033 By design). Expected counts pre-registered by the orchestrator and matched by 34-08: fixture_evaluable 0/21 (17 CRITERION_NOT_DEVELOPER_RULED), live_reachable 0/21 (EMS_NOT_APPLICABLE_RULE_ABSENT). Developer rulings: "Use rev-list" (guard denies git merge-base); "Record and continue (Recommended)" (two test_demo0_terminal_determinism 180 s timeouts, debt); "carry them as debt and finish" (review 0 Critical / 7 Warning / 6 Info, 34-REVIEW-DISPOSITION.md). Shards 5/1980/0 5007 s, 2/1540/1 3054 s, 4/1563/0 2678 s = nine known + two ruled timeouts (34-SUITE-RUN.md); shard 1 over the 3600 s re-sharding threshold, a developer decision, open. Verification passed 4/4, 6/6. W1 request filed NOT_TRANSMITTED; transmitting it is the developer's act.
+stopped_at: PHASE 35 COMPLETE 2026-10-07 (/gsd-execute-phase 35; 12 plans: 35-01..05 plus gap closure 35-06..12 after four review rounds, 2C/10W -> 0C/4W -> 0C/3W -> 0C/2W, then a targeted re-check of the round-4 fixes, 0C/0W/2I; developer rulings R35-G1..G10 verbatim in 35-GAP-RULINGS.md, each given at the orchestrator's own AskUserQuestion; the 35-01 DEMO-0 cut-off rerun ruled "Rerun with a 2 h timeout (Recommended)" read 1119 passed; phase-close shards at b90f4db89a 5/1980/0, 2/2065/1, 4/1563/0 = nine known + two S13, 35-SUITE-RUN.md; verification passed 4/4, 71f7416565; ACQ-01..05 ticked by hand at 6e9d647fbc). Info findings carried as debt: CR35-13..17, CR35R2-I1..I4, CR35R3-I1..I5, CR35R4-I1..I4, CR35V-I1..I2. Next /gsd-discuss-phase 36. Prior -- PHASE 35 PLANNED 2026-10-05 (/gsd-plan-phase 35; 5 plans, 5 sequential waves, b8dec8e9ca + 5a1420c699; research/validation/rulings c5d7a56df4; developer rulings at the orchestrator's own AskUserQuestion: R35-P1 "Bump 45→47, two modules (Recommended)", R35-P2 "Digest reference for all six (Recommended)", 35-PLANNING-RULINGS.md; plan-checker 1 blocker fixed (research open questions marked RESOLVED), threat rows 51 audited, 0 problems). Next /gsd-execute-phase 35. Prior -- PHASE 35 CONTEXT GATHERED 2026-10-05 (/gsd-discuss-phase 35; 35-CONTEXT.md at 9fec0fb17c; D35-01..16 selected by the developer at the orchestrator's own AskUserQuestion; run mode D35-16 "Unattended to close (Recommended)"). Resume file .planning/phases/35-acquisition-for-the-four-classes/35-CONTEXT.md; next /gsd-plan-phase 35. Prior -- PHASE 34 COMPLETE 2026-10-05 (/gsd-execute-phase 34; developer: "continue to the gate", "finish the phase"). 34-01..34-08 by sequential gsd-executors; K 6e7974d7f9; DESIGN-03 performed at the orchestrator's own AskUserQuestion, R 01bd6f1720c168d2c11f70d1167d8592062ff710 (SEAM Admit the seam; CRITERIA_SOURCE Developer-ruled; NO_CRITERION_OUTCOME Emit UNSUPPORTED; VOCABULARY Six-token set; PRESENCE_ONLY Count them; EMS_ACQUISITION Supplied artifact; CTRL_033 By design). Expected counts pre-registered by the orchestrator and matched by 34-08: fixture_evaluable 0/21 (17 CRITERION_NOT_DEVELOPER_RULED), live_reachable 0/21 (EMS_NOT_APPLICABLE_RULE_ABSENT). Developer rulings: "Use rev-list" (guard denies git merge-base); "Record and continue (Recommended)" (two test_demo0_terminal_determinism 180 s timeouts, debt); "carry them as debt and finish" (review 0 Critical / 7 Warning / 6 Info, 34-REVIEW-DISPOSITION.md). Shards 5/1980/0 5007 s, 2/1540/1 3054 s, 4/1563/0 2678 s = nine known + two ruled timeouts (34-SUITE-RUN.md); shard 1 over the 3600 s re-sharding threshold, a developer decision, open. Verification passed 4/4, 6/6. W1 request filed NOT_TRANSMITTED; transmitting it is the developer's act.
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-10-05
-last_activity_desc: Phase 35 planned (5 plans, 5 waves; R35-P1/P2 ruled); next /gsd-execute-phase 35
+last_activity: 2026-10-07
+last_activity_desc: Phase 35 complete (12/12, verification passed 4/4); next /gsd-discuss-phase 36
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 6
-  completed_phases: 2
-  total_plans: 11
-  completed_plans: 11
-  percent: 33
+  completed_phases: 3
+  total_plans: 23
+  completed_plans: 23
+  percent: 50
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.
 # 2026-10-04: Phase 33 planned, 3 plans (33-01..03) -> plans 0/3; percent unchanged (phases).
@@ -22,6 +22,7 @@ progress:
 # 2026-10-04: Phase 34 planned, 8 plans (34-01..08) -> plans 3/11; percent unchanged (phases).
 # 2026-10-04: 34-01..34-06 complete (SUMMARYs committed; tracking deferred past R by plan) -> plans 9/11; percent unchanged (phases).
 # 2026-10-05: Phase 34 Complete (8/8, ROADMAP Progress row) -> completed_phases 2 of 6, plans 11/11, percent 2/6 = 33.3 -> 33.
+# 2026-10-07: Phase 35 Complete (12/12 incl. 7 gap plans, ROADMAP Progress row) -> completed_phases 3 of 6, plans 23/23, percent 3/6 = 50.
 # The v4.1 derivation below is history (shipped 5/5, 35/35).
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
@@ -92,10 +93,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 35 of 33-38 (Acquisition for the Four Classes) — planned; Phases 33 and 34 complete
-Plan: 0 of 5 executed (35-01..35-05, waves 1-5 sequential)
-Status: Ready to execute (/gsd-execute-phase 35)
-Last activity: 2026-10-05 — Phase 35 planned (b8dec8e9ca, 5a1420c699; rulings R35-P1/P2)
+Phase: 35 of 33-38 (Acquisition for the Four Classes) — complete; Phases 33, 34 and 35 complete; Phase 36 next
+Plan: 12 of 12 executed (35-01..35-05, gap closure 35-06..35-12)
+Status: Phase 35 complete (verified 4/4; phase-close suite: the nine known + two S13 only); next /gsd-discuss-phase 36
+Last activity: 2026-10-07 — Phase 35 complete (71f7416565 verification; 1d2fe01473 suite run)
 
 *Prior position (v4.1), retained as written:*
 

@@ -194,7 +194,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 34: Per-Control Evidence Design, W1 Request & Blocking Design Ruling** - Real value shapes
   are measured, the 21-control design record and state derivation exist, the W1 request to EMS is filed
   untransmitted, and a blocking checkpoint rules the open design forks before any evaluator code
-- [ ] **Phase 35: Acquisition for the Four Classes** - Service, organizational, application and EMS
+- [x] **Phase 35: Acquisition for the Four Classes** - Service, organizational, application and EMS
   evidence enter through typed, digest-bound seams proven on recorded fixtures, joined by a six-class
   orchestrator that keeps unavailable and incomplete distinct from missing
 - [ ] **Phase 36: Collectors & Evaluators (21 Controls)** - Every control has a collector and an
@@ -1776,7 +1776,7 @@ unavailable and incomplete distinct from missing, with the demo1a and demo1b orc
      and missing evidence, and refuses evidence stamped with the wrong class; each is shown by a named test.
   4. A named import-closure test proves the new layer imports no network-capable module, and
      `git diff --quiet` on the demo1a and demo1b orchestrator files exits 0.
-**Plans**: 5 plans, waves 1-5 sequential: 35-01 seam + orchestrator + SEC-23-01 45 to 47 (R35-P1); 35-02 load-bearing legs + D35-12 injection; 35-03 fixtures + SC2 sweep; 35-04 closed output schema; 35-05 D35-15 network sweep + SC4 + phase gate
+**Plans**: 12 plans, waves 1-12 sequential: 35-01 seam + orchestrator + SEC-23-01 45 to 47 (R35-P1); 35-02 load-bearing legs + D35-12 injection; 35-03 fixtures + SC2 sweep; 35-04 closed output schema; 35-05 D35-15 network sweep + SC4 + phase gate; gap closure of review rounds 1-4 under R35-G1..G10: 35-06/07 (CR35-01..12), 35-08/09 (CR35R2-W1..W4), 35-10/11 (CR35R3-W1..W3), 35-12 (CR35R4-W1, structural D35-05)
 
 ### Phase 36: Collectors & Evaluators (21 Controls)
 **Goal**: Each of the 21 controls has a per-control collector and an evaluator that compares observed
@@ -1875,7 +1875,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 32. DEMO-1 Acceptance Certification | v4.1 | 11/11 | Complete | 2026-10-03 |
 | 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 3/3 | Complete | 2026-10-04 |
 | 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 8/8 | Complete | 2026-10-05 |
-| 35. Acquisition for the Four Classes | v5.0 | 0/TBD | Not started | - |
+| 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 0/TBD | Not started | - |
 | 37. Fixture End-to-End Package | v5.0 | 0/TBD | Not started | - |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/TBD | Not started | - |

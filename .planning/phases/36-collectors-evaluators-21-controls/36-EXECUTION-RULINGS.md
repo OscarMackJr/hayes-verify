@@ -160,3 +160,44 @@ comparison result', but 030 can never reach a comparison. Which driver and follo
 033 with a test criterion entry for its design kind, and its follow-on is UNSUPPORTED with
 `COMPARISON_NOT_COMPARABLE`. No `src` edit and no forced comparison. It does not move any other leg's
 driver or change any other pre-registered follow-on.
+
+## R36-E5 — The word "tests" in test_no_src_file_spells_a_test_only_module_name (2026-10-07)
+
+**Trigger.** 36-06's executor stopped before writing or committing anything (HEAD `f5460cdd54`). The
+plan's Task 1 states that `test_no_src_file_spells_a_test_only_module_name` walks every
+`src/hayes_verify/**/*.py` and that no `Constant`, `Name`, `Attribute` or import alias equals a
+`TEST_ONLY_TOPS` member, and `TEST_ONLY_TOPS` includes `tests`. A read-only probe over 84 src files
+found six sites where a string constant equals `"tests"`, all path segments in modules that predate
+this phase (`aa4_fixture_evidence_provider.py` line 53, `aa4_run_record_sink.py` line 57,
+`demo0_control_support_matrix.py` line 725, `demo0_runtime_gap_matrix.py` line 1461,
+`demo1a_platform_evidence_provider.py` line 65, `demo1b_run.py` line 110), none an import. The four
+seam-module names have 0 hits. The test is not yet written; no existing assertion and no `src` file is
+involved.
+
+**Question:** 36-06's test_no_src_file_spells_a_test_only_module_name forbids the bare word "tests" in
+every position across all of src, but six existing certified modules use "tests" as a path segment. How
+should the check treat "tests"?
+
+**Options as offered, in order:**
+1. "Split by position (Recommended)": The four seam-module names stay forbidden in every position across
+   all of src, as planned. The word "tests" is forbidden in import positions across all of src, and in
+   every position inside the src/hayes_verify/demo3_* modules. Path-segment strings in the six older
+   modules are then outside the check. Planted controls prove each half fires. No src edit.
+2. "Scope to demo3 modules": Run the whole walk, all five names in every position, over the
+   src/hayes_verify/demo3_* modules only. Simpler, but the four seam-module names are then no longer
+   swept across the rest of src. No src edit.
+3. "Drop "tests" from the set": Keep the walk over all of src in every position but with the four
+   seam-module names only. A src module importing the tests package by its top-level name would be left
+   to the closure-walk test alone. No src edit.
+4. "Stop here": Leave 36-06 unexecuted (clean tree, nothing to unwind) and end execution so you can look
+   at it yourself.
+
+**Selected (verbatim):** "Split by position (Recommended)"
+
+**Scope of this ruling:** `test_no_src_file_spells_a_test_only_module_name` only. The four seam-module
+names (`demo3_applicability_seam`, `demo3_synthetic_criteria`, `demo3_fixture_content`,
+`demo3_degraded_matrix`) stay forbidden in every position across all of `src/hayes_verify`. The word
+`tests` is forbidden in import positions across all of `src/hayes_verify`, and in every position inside
+the `src/hayes_verify/demo3_*` modules. Planted controls prove each half fires. No `src` file is edited.
+It does not change `TEST_ONLY_TOPS` as the closure-walk test uses it, and it does not change any other
+expectation in 36-06.

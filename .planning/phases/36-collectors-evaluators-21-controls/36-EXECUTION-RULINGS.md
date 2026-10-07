@@ -43,3 +43,45 @@ engine's own fixed token `present`. Every other string that test collects must s
 `SYNTHETIC_ONLY_`; `SYNTHETIC_VALUES` stays at five; no `src` file is edited; a new RED shows that a
 different unprefixed value on those rows still fails. It does not authorise any other assertion edit,
 any other exemption, or any edit to another existing test. Each of those is a new stop.
+
+## R36-E2 — The control 033 leg of test_no_presence_only_control_emits_pass (2026-10-07)
+
+**Trigger.** 36-04's executor stopped before writing or committing anything (HEAD `660412b249`). The
+plan's Task 1 states that `test_no_presence_only_control_emits_pass` drives control 033 with a
+hypothetical test criterion, after rebinding `_recorded_reason` in memory to never apply, and that the
+outcome set is a subset of {HUMAN_REVIEW_REQUIRED, FAIL}. A read-only probe measured UNSUPPORTED with
+`COMPARISON_NOT_COMPARABLE` for 033 on both the clean and the mismatch case: the 033 collector returns
+`observed` None, the criteria contract gives 033 no required value ids, and the comparison is therefore
+NOT_COMPARABLE whatever the evidence is. The test is not yet written; no existing assertion and no
+`src` file is involved.
+
+**Question:** 36-04 expects control 033, driven with a hypothetical criterion, to land in
+{HUMAN_REVIEW_REQUIRED, FAIL}; the committed evaluators give UNSUPPORTED / COMPARISON_NOT_COMPARABLE
+because 033 reads no fact. How should the 033 leg of test_no_presence_only_control_emits_pass be
+written?
+
+**Options as offered, in order:**
+1. "Spy the comparison (Recommended)": Keep the plan's assertion as written. In the 033 leg only, also
+   rebind the comparison in memory to return MATCH, then MISMATCH: a forced MATCH must give
+   HUMAN_REVIEW_REQUIRED (not PASS) and a forced MISMATCH must give FAIL. This proves the presence-only
+   guard is what blocks PASS for 033 'were it admitted'. The unforced UNSUPPORTED /
+   COMPARISON_NOT_COMPARABLE result is asserted too. No src edit.
+2. "Assert what it does": For 033 assert the outcome is not PASS and equals UNSUPPORTED with
+   COMPARISON_NOT_COMPARABLE; keep the {HUMAN_REVIEW_REQUIRED, FAIL} subset for the six asked controls
+   only. Simpler, but the 033 leg then never exercises the presence-only guard. No src edit. This is the
+   executor's proposal.
+3. "Change the modules": Edit the 36-02 collector and criteria contract so 033 reads its workflow text
+   and takes a pattern value, making the plan's outcome reachable through the real comparison. This
+   edits committed src and moves 033 toward being evaluable, against its 'By design' ruling; surface
+   tests and the DEMO-0 regression would be re-run.
+4. "Stop here": Leave 36-04 unexecuted and end execution so you can look at it yourself.
+
+**Selected (verbatim):** "Spy the comparison (Recommended)"
+
+**Scope of this ruling:** only the 033 leg of `test_no_presence_only_control_emits_pass`. In that leg,
+in addition to the plan's in-memory rebinding of `_recorded_reason`, the comparison is rebound in memory
+to return MATCH and then MISMATCH; a forced MATCH gives HUMAN_REVIEW_REQUIRED and never PASS, a forced
+MISMATCH gives FAIL, and the plan's subset assertion stands as written over those forced results. The
+unforced result, UNSUPPORTED with `COMPARISON_NOT_COMPARABLE`, is asserted as well. No `src` file is
+edited. It does not authorise a spied comparison in any other test or for any other control, and it
+does not change any other expectation in 36-04.

@@ -246,3 +246,41 @@ GREENs: `tests/test_demo3_comparison_kinds.py tests/test_demo3_synthetic_criteri
 Full Phase 36 set after the R36-E1 edit (fixture_content, module_surface, comparison_kinds, sweep) with
 `tests/test_suite_shard_partition.py`: `58 passed in 123.51s (0:02:03)`. Task 1 commit `9f042dcba5`;
 `tests/test_lint_line_length_regression.py` after it: `8 passed in 2.95s`.
+
+## 36-03 Task 2
+
+Method: as in Task 1, each RED selects one node id of `tests/test_demo3_control_collectors.py` and runs
+it with the scratch plugin (`-p red_plugin`, `RED_CASE`); the plugin rebinds one attribute in memory
+and edits no repository file, so no `src` file was disarmed, nothing needed a backup, and
+`git diff --quiet HEAD -- src tests/demo3_fixture_content.py` printed `EXIT=0` after the REDs.
+
+RED 1 - collector rebinding leg. Node
+`tests/test_demo3_control_collectors.py::test_every_collector_is_resolved_through_module_globals`;
+`collectors.collect_every_control` rebound to a version that resolved the 21 collector functions once,
+before the test. `1 failed in 0.15s`; the stubbed `collector_ems_ctrl_009` was not observed (the real
+bundle came back where the marker bundle was expected), line 525.
+
+RED 2 - digest check bypassed. Node
+`tests/test_demo3_control_collectors.py::test_the_injected_content_is_verified_against_the_phase_35_digest`;
+`collectors.hashlib` replaced by a stub whose `sha256(data).hexdigest()` returns the observation digest
+of the clean bytes that differ from `data` in at most one byte. `1 failed in 0.19s`; the repository
+class case reports `set()` where `{('EMS-CTRL-009', 'S009_BRANCH_PROTECTION')}` was expected (the
+changed byte passed verification), line 220.
+
+RED 3 - planted extra key read. Node
+`tests/test_demo3_control_collectors.py::test_collectors_read_only_phase_35_schema_fields`;
+`undeclared_reads` rebound to return `[]`. `1 failed in 1.20s`; the planted reads of
+`not_a_phase_35_field`, `not_a_record_field` and `not_a_top_level_field` through the recording mapping
+were not reported (`assert [] == [('class', 'not_a_phase_35_field'), ...]`), line 426.
+
+RED 4 - one changed expected fact. Node
+`tests/test_demo3_control_collectors.py::test_each_collector_extracts_its_read_fact[EMS-CTRL-010]`;
+the table entry for EMS-CTRL-010 changed from 2 to 3 in memory. `1 failed in 0.30s`; `assert 2 == 3`,
+line 339.
+
+Supplied-bytes note: the opaque bytes are non-JSON and non-UTF-8 (`\xff\xfe` prefix), built through
+`build_case` with `demo2_fixture_corpus.artifact_bytes` and `sidecar` patched for the call so the
+seam's digest is of those bytes; the seam refuses a `bytes` subclass, so the recording subclass
+replaces the plain bytes in `observed_content` only after acquisition.
+
+GREENs: `tests/test_demo3_control_collectors.py` `32 passed in 1.73s` (12 test functions, 21 parametrised extraction cases); the five Phase 36 test files with `tests/test_suite_shard_partition.py` `90 passed in 84.57s (0:01:24)`. Task 2 commit recorded in the plan summary.

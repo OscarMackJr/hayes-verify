@@ -200,6 +200,7 @@
         "tests/test_demo1b_phase30_governance.py",
         "tests/test_demo1b_retained_response_replay_provider.py",
         "tests/test_demo3_comparison_kinds.py",
+        "tests/test_demo3_control_collectors.py",
         "tests/test_demo3_fixture_content.py",
         "tests/test_demo3_module_surface.py",
         "tests/test_demo3_synthetic_criteria_sweep.py",

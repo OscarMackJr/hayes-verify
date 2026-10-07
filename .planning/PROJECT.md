@@ -362,7 +362,20 @@ All four target features shipped. See
 
 ## Current State
 
-**v5.0 in progress: Phase 34 (Per-Control Evidence Design, W1 Request & Blocking Design Ruling) complete,
+**v5.0 in progress: Phase 35 (Acquisition for the Four Classes) complete, 2026-10-07.** Two pure
+modules, `src/hayes_verify/demo2_supplied_artifact_seam.py` and `demo2_evidence_acquisition.py`, add
+the supplied-artifact seam for the service, organizational, application and EMS classes.
+- The seam ingests a digest-bound artifact with closed provenance. It keeps only two facts about the
+  bytes, never the bytes themselves (R35-G9). It discloses the evidence-authority comparison rather
+  than remapping the class.
+- A six-class orchestrator keeps SOURCE_UNAVAILABLE, ACQUISITION_INCOMPLETE and EVIDENCE_MISSING
+  distinct. It never raises for any seam answer, and its output is bound to the closed schema
+  `docs/demo3/ACQUISITION_OUTPUT.schema.json` that Phase 36 consumes.
+- Proven on recorded fixtures only. The demo1a and demo1b orchestrators are byte-stable.
+- Four review rounds and seven gap plans, under developer rulings R35-G1..G10 (`35-GAP-RULINGS.md`).
+- ACQ-01..05 validated in Phase 35. Next: Phase 36.
+
+**Phase 34 (Per-Control Evidence Design, W1 Request & Blocking Design Ruling) complete,
 2026-10-05.** The 21-row Hayes-proposal design record (`docs/demo3/PER_CONTROL_DESIGN_RECORD.json`,
 frozen at sha256 `275c8f5c…`), the pure derivation `src/hayes_verify/demo3_support_derivation.py`, the
 W1 request to EMS for `not_applicable_rule` (filed NOT_TRANSMITTED; transmitting it is the developer's

@@ -176,3 +176,22 @@ The two readings: (1) the W2 fix may be two lines inserted into the existing
 review's forms across the two routes are planted.
 
 Developer selection, verbatim: **"Confirm both (Recommended)"**
+
+## R35-G10 — where the two facts are computed (refines R35-G9 Q1)
+
+Given by the developer on 2026-10-06, at the orchestrator's own AskUserQuestion. The question in
+summary: R35-G9 said the facts are computed "once, in __call__" and that the bytes are never
+stored on `self`. Both cannot hold, because the bytes arrive only as an `__init__` keyword and
+`__call__` takes only `self` (two existing tests pin that signature).
+
+The revised 35-12 computes the two facts in `__init__`: whether the artifact is exactly `bytes`,
+and its sha256 when it is. It keeps only those two facts and never the bytes. Every check and
+refusal still runs in `__call__`.
+
+The only forced change to an existing line is the scan count that R35-G9 authorized,
+`tests/test_demo2_supplied_artifact_seam.py:375`, from `assert allowed >= 6, allowed` to
+`assert allowed == 2, allowed`.
+
+Option text as offered: "Record as R35-G10 and dispatch 35-12 as revised."
+
+Developer selection, verbatim: **"Accept __init__ split (Recommended)"**

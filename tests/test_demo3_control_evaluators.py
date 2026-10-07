@@ -1,0 +1,419 @@
+"""Phase 36 plan 04: the 21 evaluators, per control (EVAL-01 SC1, EVAL-03).
+
+Each control either compares the observed content to its criterion (a comparison spy records the
+control's own kind and observed fact) or emits its recorded reason without consulting a criterion.
+A presence-only control never passes (D36-08), a clean mismatch is a failure that names the read,
+the expected and the observed value (D36-09), an unruled value has its own reason (D36-03), and
+applicability is the first gate under real authority (D36-14). The criteria used here are the
+test-only all-admitted set or synthetic values; nothing here is a developer ruling and no value
+here is a proposal for the D36-01 checkpoint.
+"""
+
+from __future__ import annotations
+
+import copy
+import functools
+
+import demo3_fixture_content as fx
+import demo3_synthetic_criteria as sc
+import pytest
+
+import hayes_verify.demo3_comparison_kinds as kinds
+import hayes_verify.demo3_control_collectors as collectors
+import hayes_verify.demo3_control_evaluators as evaluators
+
+ROWS = {row["control_id"]: row for row in fx.DESIGN_ROWS}
+ASKED = sc.ASKED_CONTROL_IDS
+FIELD_CONTROLS = (
+    "EMS-CTRL-009",
+    "EMS-CTRL-010",
+    "EMS-CTRL-012",
+    "EMS-CTRL-013",
+    "EMS-CTRL-014",
+    "EMS-CTRL-015",
+    "EMS-CTRL-018",
+    "EMS-CTRL-019",
+    "EMS-CTRL-022",
+    "EMS-CTRL-039",
+)
+PRESENCE_ASKED = (
+    "EMS-CTRL-011",
+    "EMS-CTRL-017",
+    "EMS-CTRL-020",
+    "EMS-CTRL-021",
+    "EMS-CTRL-042",
+    "EMS-CTRL-079",
+)
+D36_08_SET = frozenset(PRESENCE_ASKED) | {"EMS-CTRL-033"}
+RECORDED = {
+    "EMS-CTRL-030": "OWNER_ISSUED_RECORD_ONLY",
+    "EMS-CTRL-033": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+    "EMS-CTRL-052": "OWNER_ISSUED_RECORD_ONLY",
+    "EMS-CTRL-062": "SHAPE_UNKNOWN",
+    "EMS-CTRL-075": "EMS_ISSUED_RECORD_ONLY",
+}
+REFUSAL_CODES = ["EVALUATOR_NOT_INVOKED", "EMS_NOT_APPLICABLE_RULE_ABSENT"]
+CRITERION_STOP_CODES = (
+    "CRITERIA_MALFORMED",
+    "CRITERION_NOT_ADMITTED",
+    "CRITERION_NOT_DEVELOPER_RULED",
+    "THRESHOLD_NOT_DEVELOPER_RULED",
+    "PATTERN_NOT_DEVELOPER_RULED",
+    "READING_NOT_DEVELOPER_RULED",
+)
+# The value each clean-case FIELD control is compared against, and the well-formed mismatching
+# value its mismatch case carries (36-01 contract and test-only all-admitted criteria).
+FIELD_FACTS = {
+    "EMS-CTRL-009": (True, False),
+    "EMS-CTRL-010": (sc.TEST_REVIEW_COUNT, 1),
+    "EMS-CTRL-012": (True, False),
+    "EMS-CTRL-013": ([sc.SYNTHETIC_ONLY_TAG_PATTERN], [sc.SYNTHETIC_ONLY_OTHER_PATTERN]),
+    "EMS-CTRL-014": (sc.TEST_LINK_MINIMUM, [0] + [1] * 24),
+    "EMS-CTRL-015": (True, False),
+    "EMS-CTRL-018": ("enabled", "disabled"),
+    "EMS-CTRL-019": (204, 404),
+    "EMS-CTRL-022": ("enabled", "disabled"),
+    "EMS-CTRL-039": (sc.TEST_REVIEW_COUNT, [1]),
+}
+LIST_CONTROLS = ("EMS-CTRL-013", "EMS-CTRL-014", "EMS-CTRL-039", "EMS-CTRL-079")
+_CASE = object()
+
+
+def _expected_clean(control_id: str) -> tuple[str, str]:
+    if control_id in RECORDED:
+        return ("UNSUPPORTED", RECORDED[control_id])
+    if control_id in PRESENCE_ASKED:
+        return ("HUMAN_REVIEW_REQUIRED", "PRESENCE_OBSERVED_HUMAN_REVIEW")
+    return ("PASS", "CRITERION_MATCHED")
+
+
+@functools.cache
+def _clean() -> dict:
+    """The clean case. Shared and read-only: a test that changes anything copies it first."""
+    return fx.clean_case()
+
+
+def _bundle(case: dict, control_id: str) -> dict:
+    return collectors.collect_control_evidence(
+        control_id, case["acquisition_output"], case["observed_content"]
+    )
+
+
+def _run(case: dict, control_id: str, criterion: object = _CASE, applicability: object = _CASE):
+    bundle = _bundle(case, control_id)
+    if criterion is _CASE:
+        criterion = case["criteria"].get(control_id)
+    if applicability is _CASE:
+        applicability = case["applicability"][control_id]
+    return evaluators.evaluate_control(bundle, applicability, criterion)
+
+
+def _outcome(wrapper: dict) -> str:
+    return wrapper["control_result"]["outcome"]
+
+
+def _codes(wrapper: dict) -> list[str]:
+    return wrapper["control_result"]["rationale"]["condition_codes"]
+
+
+def _entry(control_id: str, **changes: object) -> dict:
+    entry = copy.deepcopy(sc.all_admitted_test_criteria()[control_id])
+    entry.update(changes)
+    return entry
+
+
+def _with_value(control_id: str, **values: object) -> dict:
+    entry = _entry(control_id)
+    entry["ruled_values"].update(values)
+    return entry
+
+
+class _Spy:
+    """Records every `kinds.compare` call as `(kind, observed)` and forwards to the real one."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[object, object]] = []
+        self._real = kinds.compare
+
+    def __call__(self, kind: object, observed: object, criterion: object) -> str:
+        self.calls.append((kind, observed))
+        return self._real(kind, observed, criterion)
+
+
+def _members_of(control_id: str, observed: object) -> list:
+    if control_id == "EMS-CTRL-014":
+        return list(observed[: sc.TEST_SAMPLE_SIZE])
+    if control_id in LIST_CONTROLS:
+        return list(observed)
+    return [observed]
+
+
+def pass_emitters(results: dict) -> list[str]:
+    """The control ids whose wrapper reports the pass outcome."""
+    return sorted(cid for cid, w in results.items() if _outcome(w) == "PASS")
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 1: per-control comparison, presence-only, mismatch and criterion availability
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("control_id", fx.CONTROL_IDS)
+def test_each_control_compares_or_emits_its_recorded_reason(
+    control_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spy = _Spy()
+    monkeypatch.setattr(kinds, "compare", spy)
+    case = _clean()
+    wrapper = _run(case, control_id)
+    outcome, code = _expected_clean(control_id)
+    assert (_outcome(wrapper), _codes(wrapper)) == (outcome, [code])
+    assert wrapper["input_problem"] is None
+    if control_id in RECORDED:
+        assert spy.calls == []
+        return
+    design_kind = ROWS[control_id]["proposal"]["comparison_kind"]
+    members = _members_of(control_id, _bundle(case, control_id)["observed"])
+    assert members
+    assert spy.calls == [(design_kind, member) for member in members]
+
+
+@pytest.mark.parametrize("control_id", FIELD_CONTROLS)
+def test_a_clean_field_mismatch_is_fail_with_its_field_expected_and_observed(
+    control_id: str,
+) -> None:
+    wrapper = _run(fx.mismatch_case(control_id), control_id)
+    assert (_outcome(wrapper), _codes(wrapper)) == ("FAIL", ["FIELD_VALUE_MISMATCH"])
+    expected, observed = FIELD_FACTS[control_id]
+    detail = wrapper["mismatch_detail"]
+    assert detail == {
+        "read": ROWS[control_id]["observation"]["reads"],
+        "expected": kinds.canonical_text(expected),
+        "observed": kinds.canonical_text(observed),
+    }
+    assert wrapper["control_result"]["rationale"]["summary"].count(detail["expected"]) >= 1
+    assert detail["observed"] in wrapper["control_result"]["rationale"]["summary"]
+    assert detail["read"] in wrapper["control_result"]["rationale"]["summary"]
+    assert wrapper["control_result"]["evidence_citations"] != []
+
+
+def test_no_presence_only_control_emits_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    derived = {
+        cid
+        for cid, row in ROWS.items()
+        if row["proposal"].get("comparison_kind") in kinds.PRESENCE_KINDS
+    }
+    assert derived == D36_08_SET
+    clean = _clean()
+    clean_results = {cid: _run(clean, cid) for cid in PRESENCE_ASKED}
+    mismatch_results = {cid: _run(fx.mismatch_case(cid), cid) for cid in PRESENCE_ASKED}
+    outcomes = {_outcome(w) for w in clean_results.values()}
+    outcomes |= {_outcome(w) for w in mismatch_results.values()}
+
+    # Control 033 were it admitted (R36-E2): the plan's rebinding of `_recorded_reason`, then the
+    # comparison forced in memory, because 033 reads no fact and the real comparison cannot run.
+    row = ROWS["EMS-CTRL-033"]["proposal"]
+    hypothetical = {
+        "decision": "ADMITTED",
+        "comparison_kind": row["comparison_kind"],
+        "expected": row["expected"],
+        "ruled_values": {},
+    }
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(evaluators, "_recorded_reason", lambda control_id, criterion: False)
+        unforced = _run(clean, "EMS-CTRL-033", hypothetical)
+        assert (_outcome(unforced), _codes(unforced)) == (
+            "UNSUPPORTED",
+            ["COMPARISON_NOT_COMPARABLE"],
+        )
+        patch.setattr(kinds, "compare", lambda kind, observed, criterion: kinds.MATCH)
+        forced_match = _run(clean, "EMS-CTRL-033", hypothetical)
+        assert (_outcome(forced_match), _codes(forced_match)) == (
+            "HUMAN_REVIEW_REQUIRED",
+            ["PRESENCE_OBSERVED_HUMAN_REVIEW"],
+        )
+        patch.setattr(kinds, "compare", lambda kind, observed, criterion: kinds.MISMATCH)
+        forced_mismatch = _run(clean, "EMS-CTRL-033", hypothetical)
+        assert (_outcome(forced_mismatch), _codes(forced_mismatch)) == (
+            "FAIL",
+            ["ARTIFACT_NOT_OBSERVED"],
+        )
+        outcomes |= {_outcome(forced_match), _outcome(forced_mismatch)}
+    assert outcomes <= {"HUMAN_REVIEW_REQUIRED", "FAIL"}
+    assert "PASS" not in outcomes
+    assert pass_emitters(clean_results) == []
+    assert pass_emitters(mismatch_results) == []
+
+    # The disarm leg: with the presence-only predicate always False, the six pass.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(evaluators, "_is_presence_only", lambda control_id: False)
+        disarmed = {cid: _run(clean, cid) for cid in PRESENCE_ASKED}
+        assert pass_emitters(disarmed) == sorted(PRESENCE_ASKED)
+    restored = {cid: _run(clean, cid) for cid in PRESENCE_ASKED}
+    assert pass_emitters(restored) == []
+
+
+def test_presence_alone_never_passes_without_an_admitting_ruling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = _Spy()
+    monkeypatch.setattr(kinds, "compare", spy)
+    clean = _clean()
+    for control_id in PRESENCE_ASKED:
+        for decision, code in (
+            ("NOT_ADMITTED", "CRITERION_NOT_ADMITTED"),
+            ("NOT_RULED", "CRITERION_NOT_DEVELOPER_RULED"),
+        ):
+            wrapper = _run(clean, control_id, _entry(control_id, decision=decision))
+            assert (_outcome(wrapper), _codes(wrapper)) == ("UNSUPPORTED", [code])
+        absent = _run(clean, control_id, None)
+        assert (_outcome(absent), _codes(absent)) == (
+            "UNSUPPORTED",
+            ["CRITERION_NOT_DEVELOPER_RULED"],
+        )
+    assert spy.calls == []
+
+
+@pytest.mark.parametrize("control_id", ASKED)
+def test_a_criterion_not_admitted_or_not_ruled_emits_its_reason(
+    control_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spy = _Spy()
+    monkeypatch.setattr(kinds, "compare", spy)
+    clean = _clean()
+    cases = (
+        (_entry(control_id, decision="NOT_ADMITTED"), "CRITERION_NOT_ADMITTED"),
+        (_entry(control_id, decision="NOT_RULED"), "CRITERION_NOT_DEVELOPER_RULED"),
+        (None, "CRITERION_NOT_DEVELOPER_RULED"),
+    )
+    for criterion, code in cases:
+        wrapper = _run(clean, control_id, criterion)
+        assert (_outcome(wrapper), _codes(wrapper)) == ("UNSUPPORTED", [code])
+    assert spy.calls == []
+    bare = collectors.collect_control_evidence(
+        control_id, clean["acquisition_output"], clean["observed_content"]
+    )
+    by_mapping = evaluators.evaluate_every_control({control_id: bare}, clean["applicability"], {})[
+        fx.CONTROL_IDS.index(control_id)
+    ]
+    assert _codes(by_mapping) == ["CRITERION_NOT_DEVELOPER_RULED"]
+
+
+def test_an_unruled_value_emits_its_distinct_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    spy = _Spy()
+    monkeypatch.setattr(kinds, "compare", spy)
+    threshold = "THRESHOLD_NOT_DEVELOPER_RULED"
+    pattern = "PATTERN_NOT_DEVELOPER_RULED"
+    reading = "READING_NOT_DEVELOPER_RULED"
+    single = (
+        ("EMS-CTRL-010", "REVIEW_COUNT", threshold),
+        ("EMS-CTRL-013", "TAG_PATTERN", threshold),
+        ("EMS-CTRL-014", "SAMPLE_SIZE", threshold),
+        ("EMS-CTRL-014", "LINK_MINIMUM", threshold),
+        ("EMS-CTRL-039", "REVIEW_COUNT", threshold),
+        ("EMS-CTRL-042", "PATTERN", pattern),
+        ("EMS-CTRL-013", "AGGREGATION", reading),
+        ("EMS-CTRL-014", "AGGREGATION", reading),
+        ("EMS-CTRL-039", "AGGREGATION", reading),
+    )
+    clean = _clean()
+    for control_id, value_id, code in single:
+        wrapper = _run(clean, control_id, _with_value(control_id, **{value_id: "NOT_RULED"}))
+        assert (_outcome(wrapper), _codes(wrapper)) == ("UNSUPPORTED", [code])
+    both = (
+        ("EMS-CTRL-013", {"TAG_PATTERN": "NOT_RULED", "AGGREGATION": "NOT_RULED"}),
+        ("EMS-CTRL-014", {"SAMPLE_SIZE": "NOT_RULED", "AGGREGATION": "NOT_RULED"}),
+        ("EMS-CTRL-039", {"REVIEW_COUNT": "NOT_RULED", "AGGREGATION": "NOT_RULED"}),
+    )
+    for control_id, values in both:
+        wrapper = _run(clean, control_id, _with_value(control_id, **values))
+        assert (_outcome(wrapper), _codes(wrapper)) == ("UNSUPPORTED", [threshold])
+    order = evaluators.CRITERION_CODES
+    assert order.index(threshold) < order.index(pattern) < order.index(reading)
+    assert spy.calls == []
+
+
+def _malformed_variants() -> list[tuple[str, str, object]]:
+    variants: list[tuple[str, str, object]] = [
+        ("EMS-CTRL-009", "wrong kind", _entry("EMS-CTRL-009", comparison_kind="FIELD_AT_LEAST")),
+        ("EMS-CTRL-009", "wrong expected", _entry("EMS-CTRL-009", expected="false")),
+        ("EMS-CTRL-009", "extra key", _entry("EMS-CTRL-009", extra_key=1)),
+        ("EMS-CTRL-009", "unknown decision", _entry("EMS-CTRL-009", decision="MAYBE")),
+        ("EMS-CTRL-009", "extra value id", _with_value("EMS-CTRL-009", REVIEW_COUNT=2)),
+        ("EMS-CTRL-010", "missing value id", _entry("EMS-CTRL-010", ruled_values={})),
+        ("EMS-CTRL-010", "bool REVIEW_COUNT", _with_value("EMS-CTRL-010", REVIEW_COUNT=True)),
+        ("EMS-CTRL-010", "zero REVIEW_COUNT", _with_value("EMS-CTRL-010", REVIEW_COUNT=0)),
+        ("EMS-CTRL-014", "zero SAMPLE_SIZE", _with_value("EMS-CTRL-014", SAMPLE_SIZE=0)),
+        ("EMS-CTRL-013", "unknown AGGREGATION", _with_value("EMS-CTRL-013", AGGREGATION="SOME")),
+        ("EMS-CTRL-042", "empty PATTERN", _with_value("EMS-CTRL-042", PATTERN="")),
+        ("EMS-CTRL-009", "string entry", "ADMITTED"),
+        ("EMS-CTRL-009", "list entry", ["ADMITTED"]),
+        ("EMS-CTRL-009", "int entry", 7),
+        ("EMS-CTRL-009", "empty list entry", []),
+        ("EMS-CTRL-011", "wrong kind", _entry("EMS-CTRL-011", comparison_kind="FIELD_EQUALS")),
+    ]
+    return variants
+
+
+def test_a_malformed_criteria_entry_is_refused_never_raised() -> None:
+    clean = _clean()
+    variants = _malformed_variants()
+    assert len(variants) >= 16
+    for control_id, label, entry in variants:
+        wrapper = _run(clean, control_id, entry)
+        assert (_outcome(wrapper), _codes(wrapper)) == (
+            "UNSUPPORTED",
+            ["CRITERIA_MALFORMED"],
+        ), label
+        assert wrapper["input_problem"] is None, label
+
+
+def _availability_variants() -> list[tuple[str, str, object]]:
+    variants = list(_malformed_variants())
+    for control_id in ASKED:
+        variants.append((control_id, "admitted", _entry(control_id)))
+        variants.append((control_id, "not admitted", _entry(control_id, decision="NOT_ADMITTED")))
+        variants.append((control_id, "not ruled", _entry(control_id, decision="NOT_RULED")))
+        variants.append((control_id, "absent", None))
+    for control_id, value_id in (
+        ("EMS-CTRL-010", "REVIEW_COUNT"),
+        ("EMS-CTRL-013", "TAG_PATTERN"),
+        ("EMS-CTRL-013", "AGGREGATION"),
+        ("EMS-CTRL-014", "SAMPLE_SIZE"),
+        ("EMS-CTRL-014", "LINK_MINIMUM"),
+        ("EMS-CTRL-039", "AGGREGATION"),
+        ("EMS-CTRL-042", "PATTERN"),
+    ):
+        variants.append(
+            (control_id, "unruled " + value_id, _with_value(control_id, **{value_id: "NOT_RULED"}))
+        )
+    for control_id in RECORDED:
+        variants.append((control_id, "recorded, absent", None))
+    return variants
+
+
+def test_criterion_availability_code_agrees_with_the_full_evaluation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = _Spy()
+    monkeypatch.setattr(kinds, "compare", spy)
+    clean = _clean()
+    ran = 0
+    for control_id, label, entry in _availability_variants():
+        before = len(spy.calls)
+        code = evaluators.criterion_availability_code(control_id, entry)
+        wrapper = _run(clean, control_id, entry)
+        if code is None:
+            ran += 1
+            assert len(spy.calls) > before, (control_id, label)
+            assert not set(_codes(wrapper)) & set(CRITERION_STOP_CODES), (control_id, label)
+            assert not set(_codes(wrapper)) & set(RECORDED.values()), (control_id, label)
+        else:
+            assert len(spy.calls) == before, (control_id, label)
+            assert (_outcome(wrapper), _codes(wrapper)) == ("UNSUPPORTED", [code]), (
+                control_id,
+                label,
+            )
+    assert ran == len(ASKED)
+    for control_id, reason in RECORDED.items():
+        assert evaluators.criterion_availability_code(control_id, None) == reason

@@ -1027,3 +1027,52 @@ Command outputs:
 - `git diff -U0 b36682b273 HEAD -- tests/test_demo2_fixture_sweep.py | grep '^-[^-]'` prints exactly the three authorised B10 lines.
 - Seam module hunk: `@@ -20,3 +20,5 @@` (inside lines 1-39). Evidence module hunks (old side): 79, 330, 334, 343, 345, 355, 364 (inside 1-99 or 330-364).
 - Final process check `0`; porcelain count 265 = N0.
+
+## 35-12 Task 1
+
+Base B12 `a20802c832`. Interpreter `./.venv/Scripts/python.exe`, import path checked under this
+repository; process check `0` before each run; every run `-B`, `-p tests.aa4_suite_netblock`.
+N0 = 265. Before any edit the nine demo2 files read `505 passed in 22.60s`, and the sha256 values of
+the five edited files and the unchanged files equalled the B12 figures of 35-12 § Pre-registered.
+
+Test-first RED (the tests were appended first; the module was the committed B12 module, sha256
+`3bef8ad1af621aecdf1344e51bc7201f044f878149db78d0d61f69ca4b8ba4c7`). The six node ids, one command:
+`6 failed in 0.42s`.
+- `test_a_shared_container_keeps_its_status_whatever_its_first_depth[annex-first-self-holding-envelope]`:
+  `>       assert _statuses(result) == dict.fromkeys(CLASSES, "ACQUIRED")`, differing item
+  `{'EMS_SERVICE_EVIDENCE': 'EVIDENCE_RECORD_NOT_FIXTURE_MARKED'} != {'EMS_SERVICE_EVIDENCE': 'ACQUIRED'}`
+- `...[records-aliased-62-deep-under-an-earlier-key]`: the same line, service
+  `EVIDENCE_RECORD_NOT_FIXTURE_MARKED`
+- `...[disclosure-aliased-62-deep-under-an-earlier-key]`: the same line, service
+  `EVIDENCE_SUPPLIED_METADATA_MALFORMED`
+  (the count and run-state assertions before it passed in each)
+- `test_the_boundary_copy_is_independent_of_key_order[annex-first-self-holding-envelope]` and its two
+  siblings: each `>       assert forward == backward` with
+  `AssertionError: assert {'classes': {...CEPTED'}, ...} == {'classes': {...CEPTED'}, ...}`
+- Pre-registered non-RED at B12: `tests/test_demo2_acquisition_output.py::test_a_key_order_case_yields_a_contract_valid_output`
+  `1 passed in 0.32s` (a guard).
+
+Source edited (memo key, annotation, two docstring passages). GREEN: evidence and output files
+`194 passed in 5.25s`; nine files `512 passed in 11.03s`. Ruff check clean on the three files.
+
+Count observation (`$SP/p12_counts.py`, `-B`, `_plain` calls through the counting wrapper), equal to
+35-12 § Pre-registered: baseline 164; shared-dag-ignored-key 286, shared-dag-declared-item 286,
+shared-dag-records 278, shared-dict-dag 286, cyclic-list-twice 291, cyclic-envelope 1907,
+shared-dag-target 286, shared-dag-profile 286; key order forward / reversed: annex-first 1907 / 1907,
+records 228 / 228, disclosure 233 / 233.
+
+Post-GREEN module sha256 `bfa0f849226ba25522020f8e387da667d281c16ee47abaca65b930ec75b2314f`.
+
+Disarm REDs (backup in `$SP`, distinct mtime, `-B`, node id; restored by copying the backup back):
+- R12-W1a `memo_key = (id(value), depth)` -> `memo_key = id(value)` (mutated sha
+  `16731d10dd94bef56e52d8cfbe631cc56249cacd18095ff27b4d4433a3bec772`):
+  `test_a_shared_container_keeps_its_status_whatever_its_first_depth[annex-first-self-holding-envelope]`
+  failed at `assert _statuses(result) == dict.fromkeys(CLASSES, "ACQUIRED")` (service
+  `EVIDENCE_RECORD_NOT_FIXTURE_MARKED`), and
+  `test_the_boundary_copy_is_independent_of_key_order[annex-first-self-holding-envelope]` failed at
+  `assert forward == backward`; `2 failed in 0.34s`. Restored sha256 equal to the post-GREEN backup.
+- R12-K1 `if memo_key in copied:` -> `if False:` (mutated sha
+  `ceeca9c846a1705e0e8545debaf4b7fb245e13fce98135228551043aafe23310`):
+  `test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work[shared-dag-ignored-key]` failed at
+  `assert 61 <= count <= _COPY_CALL_CEILING` with `assert 5004 <= 5000`; `1 failed in 0.28s`. Restored
+  sha256 equal to the post-GREEN backup (`bfa0f849...2314f`).

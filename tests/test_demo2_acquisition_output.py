@@ -439,3 +439,12 @@ def test_a_shared_cyclic_or_failing_copy_yields_a_contract_valid_output() -> Non
         assert _errors(_as_json(stubs._shared_answer_result(name)[0])) == [], name
     for name in stubs._COPY_FAILURES:
         assert _errors(_as_json(stubs._copy_failure_result(name))) == [], name
+
+
+def test_a_key_order_case_yields_a_contract_valid_output() -> None:
+    """35-12 (R35-G8, CR35R4-W1): the three key-order answers, in both key orders, each yield an
+    output the committed contract accepts."""
+    for name in stubs._KEY_ORDER_ANSWERS:
+        for reverse in (False, True):
+            result = stubs._key_order_result(name, reverse)[0]
+            assert _errors(_as_json(result)) == [], (name, reverse)

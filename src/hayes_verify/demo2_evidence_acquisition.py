@@ -76,12 +76,17 @@ shape, and its agreement equals the one its four values recompute to. The enforc
 **Totality (R35-G4, CR35R2-W2).** Every seam answer is copied once at `_call_seam` into plain
 values without calling any of its methods. Nesting deeper than 64 levels, and any value that is
 not a plain `None`, `bool`, `int`, `float`, `str`, `dict`, `list` or `tuple`, becomes an
-`_Unrepresentable` that fails every check closed. Each container is copied fresh at most once per
-nesting level and reused afterwards, so a shared or cyclic answer costs work linear in its size;
+`_Unrepresentable` that fails every check closed. The copy is memoised by identity and depth
+together (R35-G8, CR35R4-W1), so a memo hit returns exactly what a fresh copy at that depth
+would: each container is copied at most once per nesting level, the copy never depends on key
+order or on where a shared container is first reached, and a shared or cyclic answer costs at
+most 64 copies of each container;
 any exception raised while copying makes the class `SOURCE_UNAVAILABLE` with
 `SOURCE_FAILURE_ENVELOPE_MALFORMED` (R35-G6, CR35R3-W1). The enforcing checks are
 `test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work`,
 `test_a_failure_inside_the_boundary_copy_never_makes_the_acquisition_raise`,
+`test_a_shared_container_keeps_its_status_whatever_its_first_depth`,
+`test_the_boundary_copy_is_independent_of_key_order`,
 `test_a_hostile_declared_item_never_makes_the_acquisition_raise`,
 `test_a_hostile_seam_answer_never_makes_the_acquisition_raise`,
 `test_the_orchestrator_never_calls_a_method_of_a_raw_seam_answer` and
@@ -332,15 +337,19 @@ def _plain_key(key: object) -> object:
     return _Unrepresentable(_type_name_of(key))
 
 
-def _plain(value: object, depth: int, copied: dict[int, object]) -> object:
+def _plain(value: object, depth: int, copied: dict[tuple[int, int], object]) -> object:
     """Copy a seam answer into exact builtin values without calling any method of it (R35-G4,
     CR35R2-W2). Containers are read through the builtin base-class slots, so an overridden method
     never runs; nesting past `_PLAIN_DEPTH_LIMIT` and any value that is not a plain `None`, `bool`,
     `int`, `float`, `str`, `dict`, `list` or `tuple` becomes an `_Unrepresentable`. The copy is
-    memoised by identity in `copied` (R35-G6, CR35R3-W1): a container is copied fresh only while it
-    is absent from `copied`, so each is copied at most once per nesting level and reused after
-    that, and a shared or cyclic answer costs work linear in its size. Enforced by
+    memoised in `copied` by identity and depth together (R35-G6, CR35R3-W1; R35-G8, CR35R4-W1).
+    The result depends only on the value and the depth, so a memo hit returns exactly what a fresh
+    copy at that depth would: each container is copied at most once per nesting level, the copy
+    never depends on key order, and a shared or cyclic answer costs at most `_PLAIN_DEPTH_LIMIT`
+    copies of each container. Enforced by
     `test_a_shared_or_cyclic_seam_answer_is_copied_in_bounded_work`,
+    `test_a_shared_container_keeps_its_status_whatever_its_first_depth`,
+    `test_the_boundary_copy_is_independent_of_key_order`,
     `test_a_hostile_seam_answer_never_makes_the_acquisition_raise` and
     `test_a_hostile_declared_item_never_makes_the_acquisition_raise`."""
     kind = type(value)
@@ -352,9 +361,9 @@ def _plain(value: object, depth: int, copied: dict[int, object]) -> object:
         return _Unrepresentable(_type_name_of(value))
     if not (issubclass(kind, dict) or issubclass(kind, list) or issubclass(kind, tuple)):
         return _Unrepresentable(_type_name_of(value))
-    identity = id(value)
-    if identity in copied:
-        return copied[identity]
+    memo_key = (id(value), depth)
+    if memo_key in copied:
+        return copied[memo_key]
     result: object
     if issubclass(kind, dict):
         result = {
@@ -365,7 +374,7 @@ def _plain(value: object, depth: int, copied: dict[int, object]) -> object:
         result = [_plain(item, depth + 1, copied) for item in list.__iter__(value)]
     else:
         result = tuple(_plain(item, depth + 1, copied) for item in tuple.__iter__(value))
-    copied[identity] = result
+    copied[memo_key] = result
     return result
 
 

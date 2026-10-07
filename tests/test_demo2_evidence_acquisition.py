@@ -1689,3 +1689,75 @@ def test_a_legitimately_deep_or_enum_valued_answer_keeps_its_status(name: str) -
         carried = result["classes"][_SERVICE]["provenance"]["issuer"]
         assert carried == "OWNER"
         assert type(carried) is str
+
+
+# ---------------------------------------------------------------------------------------------
+# 35-12 (R35-G8, CR35R4-W1, D35-10): the copy never depends on key order or first depth
+# ---------------------------------------------------------------------------------------------
+
+
+def _wrapped_in_lists(value: object, depth: int) -> object:
+    """`value` wrapped in `depth` single-member lists."""
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+def _service_envelope_led_by(base: dict, key: str, value: object, reverse: bool) -> dict:
+    """`base` with `key` placed first in insertion order, the whole order reversed on request."""
+    items = [(key, value), *base.items()]
+    if reverse:
+        items.reverse()
+    return dict(items)
+
+
+def _self_holding_envelope_led_by_annex(reverse: bool) -> dict:
+    envelope = _service_envelope_led_by(_service_envelope_with(), "annex", None, reverse)
+    envelope["annex"] = envelope
+    return envelope
+
+
+def _records_aliased_deep_under_an_earlier_key(reverse: bool) -> dict:
+    base = _service_envelope_with()
+    return _service_envelope_led_by(
+        base, "aaa_note", _wrapped_in_lists(base["records"], 62), reverse
+    )
+
+
+def _disclosure_aliased_deep_under_an_earlier_key(reverse: bool) -> dict:
+    base = _service_envelope_with()
+    return _service_envelope_led_by(
+        base, "aaa_note", _wrapped_in_lists(base["disclosure"], 62), reverse
+    )
+
+
+_KEY_ORDER_ANSWERS = {
+    "annex-first-self-holding-envelope": _self_holding_envelope_led_by_annex,
+    "records-aliased-62-deep-under-an-earlier-key": _records_aliased_deep_under_an_earlier_key,
+    "disclosure-aliased-62-deep-under-an-earlier-key": (
+        _disclosure_aliased_deep_under_an_earlier_key
+    ),
+}
+
+
+def _key_order_result(name: str, reverse: bool) -> tuple[dict, int]:
+    return _counted_acquisition(_with_class_envelope(_SERVICE, _KEY_ORDER_ANSWERS[name](reverse)))
+
+
+# b36682b273, which had no memo, reads all three ACQUIRED (35-REVIEW-R4 § CR35R4-W1).
+@pytest.mark.parametrize("name", list(_KEY_ORDER_ANSWERS))
+def test_a_shared_container_keeps_its_status_whatever_its_first_depth(name: str) -> None:
+    result, count = _key_order_result(name, False)
+    baseline = _counted_acquisition(_seams_with())[1]
+    assert baseline < count <= _COPY_CALL_CEILING
+    assert result["run"]["state"] == "RUN_ACCEPTED"
+    assert _statuses(result) == dict.fromkeys(CLASSES, "ACQUIRED")
+    assert json.dumps(result)
+
+
+@pytest.mark.parametrize("name", list(_KEY_ORDER_ANSWERS))
+def test_the_boundary_copy_is_independent_of_key_order(name: str) -> None:
+    forward, forward_count = _key_order_result(name, False)
+    backward, backward_count = _key_order_result(name, True)
+    assert max(forward_count, backward_count) <= _COPY_CALL_CEILING
+    assert forward == backward

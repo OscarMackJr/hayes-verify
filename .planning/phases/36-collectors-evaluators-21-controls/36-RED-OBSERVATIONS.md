@@ -49,3 +49,8 @@ predicate `_unprefixed` disarmed. Result: `1 failed in 0.20s`; reason
 Shard partition after the shard-3 row was added (`tests/suite_shards.json`, one added line, no
 change to `collected`, `seconds`, `measured`, `manifest_version` or `unsharded_collected`):
 `tests/test_suite_shard_partition.py` - `11 passed in 0.99s`.
+
+Regression runs after commit 5d6d217159 (final summary lines, read from the output files):
+`tests/test_lint_line_length_regression.py` - `8 passed in 2.32s`;
+`tests/test_demo2_layer_confinement.py tests/test_demo3_w1_reach.py` -
+`18 passed in 79.69s (0:01:19)`.

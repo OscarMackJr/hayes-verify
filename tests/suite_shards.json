@@ -199,6 +199,7 @@
         "tests/test_demo1b_live_target_contract_schema.py",
         "tests/test_demo1b_phase30_governance.py",
         "tests/test_demo1b_retained_response_replay_provider.py",
+        "tests/test_demo3_chain_load_bearing.py",
         "tests/test_demo3_comparison_kinds.py",
         "tests/test_demo3_control_collectors.py",
         "tests/test_demo3_control_evaluators.py",

@@ -956,3 +956,31 @@ Final runs, no plugin: the whole new file `179 passed in 88.51s (0:01:28)`; `tes
 Tests commits: Task 2 `49c03eeecf` (line-length gate after it `8 passed in 2.04s`), Task 3 `d09081aa3f` (the test file and
 this ledger; S5 `EXIT=0`, conftest check `0`, porcelain 266 = N0, `git diff --quiet HEAD -- src` `EXIT=0`).
 Line-length gate after the Task 3 tests commit: `8 passed in 2.14s`.
+
+## 36-15 Task 1
+
+PG-WR-04 (R36-E8): a FAIL's `mismatch_detail` always validates against its own schema. Test node
+`tests/test_demo3_pregate_refusals.py::test_a_fail_detail_always_validates_against_its_own_schema`: seven control 018
+rows in the order `empty`, `leading_space`, `trailing_space`, `no_break_space`, `clip_leaves_edge_space`, `plain`,
+`control_character`; per row the assertion order is outcome and codes, validity under the fixture variant, then the
+exact `mismatch_detail`.
+
+RED-A on the unfixed tree (src at K plus 36-12..36-14), no plugin:
+- `1 failed in 0.36s`: `AssertionError: ('empty', 'the wrapper does not validate', {...})` at the schema-validity
+  assertion of the first row `""` (its outcome and codes already held: FAIL / FIELD_VALUE_MISMATCH).
+
+Fix: `_needs_escape` (empty, first or last character whitespace by `str.isspace()`, or a character below U+0020 or
+U+007F), `_single_line` resolves it through `globals()`, `_observed_text` no longer normalises, `_mismatch_detail`
+clips `read`, `expected` and `observed` first and normalises second. Evaluators module only; ruff on it and the test
+file `All checks passed!`.
+
+GREEN: the node `1 passed in 0.22s`. Phase 36 set including the new node, before the src commit (G7 1):
+`654 passed in 465.67s (0:07:45)`. Src commit `cbde0126a6` (`M src/hayes_verify/demo3_control_evaluators.py` only).
+G7 after the commit: `tests/test_demo1a_profile_boundaries.py` `23 passed in 3.09s`;
+`tests/test_lint_line_length_regression.py` `8 passed in 3.82s`. `git diff --quiet "$K" HEAD -- docs/demo3
+src/hayes_verify/demo3_comparison_kinds.py` `EXIT=0`; S5 `EXIT=0`; conftest check `0`.
+
+RED-B, in memory, plugin `red_plugin.py`, case `needs_escape` (`evaluators._needs_escape` rebound to K's rule, True only
+for a control character): same node, `1 failed in 0.23s`,
+`AssertionError: ('empty', 'the wrapper does not validate', {...})` at the first row on the validity assertion.
+GREEN without the plugin: `1 passed in 0.23s`. `git diff --quiet HEAD -- src` `EXIT=0` after the disarm.

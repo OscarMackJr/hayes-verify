@@ -836,6 +836,36 @@ def test_an_applicability_code_or_citation_is_validated_before_it_is_echoed() ->
         assert refused == (not citation_validator.is_valid(value)), ("citation", value, refused)
 
 
+_FIELD_OUTPUT_CONTROL = "EMS-CTRL-018"
+_FIELD_READ = "security_and_analysis.secret_scanning.status"
+_NO_BREAK_SPACE = chr(0xA0)
+_PADDED_LONG = "a" * 1999 + " " + "b" * 10
+# (label, the secret_scanning.status value, the observed text the detail must carry)
+DETAIL_ROWS = (
+    ("empty", "", json.dumps("")),
+    ("leading_space", " enabled", json.dumps(" enabled")),
+    ("trailing_space", "enabled ", json.dumps("enabled ")),
+    ("no_break_space", _NO_BREAK_SPACE, json.dumps(_NO_BREAK_SPACE)),
+    ("clip_leaves_edge_space", _PADDED_LONG, json.dumps(_PADDED_LONG[:2000])),
+    ("plain", "disabled", "disabled"),
+    ("control_character", "ena\nbled", json.dumps("ena\nbled")),
+)
+
+
+def test_a_fail_detail_always_validates_against_its_own_schema() -> None:
+    validator = _fixture_variant_validator()
+    assert DETAIL_ROWS[0][0] == "empty"
+    for label, value, text in DETAIL_ROWS:
+        document = {"security_and_analysis": {"secret_scanning": {"status": value}}}
+        case = fx.build_case(content_overrides={"S018_REPOSITORY_METADATA": _canonical(document)})
+        wrapper = _evaluate(_bundle_of(case, _FIELD_OUTPUT_CONTROL), case, _FIELD_OUTPUT_CONTROL)
+        got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+        assert got == MISMATCHED, (label, got, MISMATCHED)
+        assert validator.is_valid(wrapper), (label, "the wrapper does not validate", wrapper)
+        want = {"read": _FIELD_READ, "expected": "enabled", "observed": text}
+        assert wrapper["mismatch_detail"] == want, (label, wrapper["mismatch_detail"], want)
+
+
 def test_the_real_resolver_records_carry_only_the_admitted_keys() -> None:
     real = _real_records()
     assert len(real) == 21

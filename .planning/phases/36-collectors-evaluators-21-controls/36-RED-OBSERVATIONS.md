@@ -1752,3 +1752,7 @@ CR36-W1: the criteria builder refuses notes beside an offered selection. N0 = 26
 - RED-B `no_root_coupling`: `1 failed in 0.31s`, `AssertionError: criteria_decision_contradicts_item`.
 - RED-B `no_ask_coupling`: `1 failed in 0.46s`,
   `AssertionError: unasked_kind_with_a_recorded_question`.
+- Commit 05b4132c1d (builder, schema, test file, ledger).
+- `tests/test_lint_line_length_regression.py`, `tests/test_demo3_w1_reach.py`,
+  `tests/test_demo3_layer_hygiene.py`: `17 passed in 95.62s (0:01:35)`.
+- Seventeen-file Phase 36 set: `973 passed in 953.42s (0:15:53)`.

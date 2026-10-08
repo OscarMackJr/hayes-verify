@@ -17,6 +17,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import demo3_applicability_seam as seam
@@ -227,3 +228,76 @@ def test_the_record_sweep_fires_on_a_planted_copy(tmp_path: Path) -> None:
         planted.write_bytes(raw.replace(b"{", b'{"' + pattern.encode("utf-8") + b'": 1,', 1))
         assert f"{planted.as_posix()}:{pattern}" in record_sweep_problems([planted]), pattern
     assert record_sweep_problems([]) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the second D36-11 regime, 126 refusals and 126 legs under the ruled record
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("control_id", "kind"), dm.CONTROL_KIND_PAIRS, ids=dm.PAIR_IDS)
+def test_degraded_input_never_yields_a_positive_outcome_under_the_ruled_record(
+    control_id: str, kind: str
+) -> None:
+    result = dm.drive(control_id, kind, RULED_REGIME[1]())
+    dm.assert_refused_with(result, dm.KIND_CODE[kind])
+    assert not dm.is_positive(result), (control_id, kind, dm.outcome_of(result))
+
+
+@pytest.mark.parametrize(("control_id", "kind"), dm.CONTROL_KIND_PAIRS, ids=dm.PAIR_IDS)
+def test_each_control_each_kind_is_load_bearing_under_the_ruled_record(
+    monkeypatch: pytest.MonkeyPatch, control_id: str, kind: str
+) -> None:
+    regime = RULED_REGIME[1]
+    predicate_name = dm.PREDICATE_OF_KIND[kind]
+    module = sys.modules[evaluators.evaluate_control.__module__]
+    assert module is evaluators
+    assert callable(getattr(module, predicate_name, None)), predicate_name
+
+    clean = dm.clean_result(control_id, regime())
+    before = dm.drive(control_id, kind, regime())
+    dm.assert_refused_with(before, dm.KIND_CODE[kind])
+
+    monkeypatch.setattr(module, predicate_name, dm.neutralised)
+    after = dm.drive(control_id, kind, regime())
+    dm.assert_follow_on(after, control_id, kind, regime(), clean)
+
+    monkeypatch.undo()
+    restored = dm.drive(control_id, kind, regime())
+    dm.assert_refused_with(restored, dm.KIND_CODE[kind])
+
+
+def test_the_ruled_regime_covers_the_full_matrix() -> None:
+    criteria = ruled_criteria()
+    assert dm.CONTROL_KIND_PAIRS == tuple(
+        (control_id, kind) for control_id in dm.CONTROL_IDS for kind in fx.DEGRADED_KINDS
+    )
+    assert len(dm.CONTROL_IDS) == 21
+    assert len(dm.CONTROL_KIND_PAIRS) == 126
+    assert len(set(dm.PAIR_IDS)) == 126
+    follow = [
+        fx.FOLLOW_ON(control_id, kind, criteria) for control_id, kind in dm.CONTROL_KIND_PAIRS
+    ]
+    assert follow.count(fx.CLEAN) == 21
+    assert follow.count(fx.CODE_CHANGED) == 105
+    # Control 014's insufficient construction follows the record's SAMPLE_SIZE state.
+    slot = "S014_PULL_REQUESTS"
+    record_id = fx.RECORD_ID_BY_SLOT[slot]
+    size = criteria[fx.SAMPLE_CONTROL]["ruled_values"]["SAMPLE_SIZE"]
+    assert isinstance(size, int) and not isinstance(size, bool) and size > 0
+    assert fx._ruled_sample_size(criteria) == size
+    built = fx.degraded_case(fx.SAMPLE_CONTROL, "insufficient", criteria)
+    assert built["observed_content"][record_id]["content"] == fx._sample_bytes(size - 1)
+    unruled = {
+        **criteria,
+        fx.SAMPLE_CONTROL: {
+            **criteria[fx.SAMPLE_CONTROL],
+            "ruled_values": {
+                **criteria[fx.SAMPLE_CONTROL]["ruled_values"],
+                "SAMPLE_SIZE": evaluators.NOT_RULED,
+            },
+        },
+    }
+    assert fx._ruled_sample_size(unruled) is None
+    fallback = fx.degraded_case(fx.SAMPLE_CONTROL, "insufficient", unruled)
+    assert fallback["observed_content"][record_id]["content"] == fx._base_content(slot)

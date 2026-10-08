@@ -447,3 +447,52 @@ the working tree. A new row asserts that the record at R reads `PERFORMED`, with
 selections, and the sha256 of the blob at R. Nothing the test asserted before is dropped. The checkpoint
 record is not edited. It does not authorise any other assertion change; any other pre-ruling test found
 to fail over the ruled record is reported to the developer before it is repaired.
+
+## R36-E12 — How Phase 36 closes: two open threat rows and four carried Warnings (2026-10-08)
+
+**Trigger.** All eighteen plans are executed and the D36-01 checkpoint is performed (R
+`268fca792c965df699d1f0ba7608faec8b421757`). The phase-close code review (`36-REVIEW.md`, commit
+70fd0743e7) found 0 Critical, 4 Warning (CR36-W1..W4) and 4 Info, all in test-side builders, schemas
+and the hygiene sweep. The security audit (`36-SECURITY.md`, first audit) found 161 threat rows, 159
+closed, 18 of them accepted, and 2 OPEN, both Low: T-36-33 (`_problem_tokens` in
+`src/hayes_verify/demo3_control_evaluators.py` reads a non-list `problems` as none, so a hand-built
+bundle evaluates as clean; not reachable from the collectors; PG2-IN-04) and T-36-145 (a misplaced
+ruling line that is indented, prefixed or lower-cased is neither read nor reported by the record
+parser; fails safe; PG3-IN-01). Suite shard 1 at the phase-close tree read `5 failed, 1980 passed in
+2302.29s`, the same five ids as Phase 35's phase-close shard 1.
+
+**Question:** The security audit left 2 Low threat rows open (T-36-33: a non-list `problems` value in a
+hand-built bundle reads as clean; T-36-145: an indented misplaced ruling line is ignored), and the
+phase-close review carries 4 Warnings (CR36-W1..W4) in test-side builders, schemas and the hygiene
+sweep. How should Phase 36 close?
+
+**Options as offered, in order:**
+1. "Fix all six, then close (Recommended)": One final gap plan: the small src edit for T-36-33, the
+   parser fix for T-36-145, and CR36-W1..W4 (builder refuses notes on an offered option; cross-field
+   coupling in the two schemas; the 12 files added to the hygiene sweeps). Plan-check, execute, re-audit
+   to 0 open rows, then the full suite on the fixed tree. The shard now running would be discarded.
+   Roughly three more hours; this session's context is about three-quarters used, so it may need a fresh
+   session to finish.
+2. "Fix the two open rows only": A final gap plan for T-36-33 and T-36-145 only, re-audit to 0 open rows,
+   then the suite. CR36-W1..W4 stay carried as disclosed debt for Phase 37 to close before it uses those
+   builders. Shorter, but still needs the src edit and a suite re-run.
+3. "Accept both rows as Low": You accept T-36-33 and T-36-145 as Low risks: both are unreachable from
+   real acquisition output or fail safe. The audit is re-recorded with those two rows as accepted by your
+   ruling, no code changes, the running suite stands, and the four Warnings are carried as debt. Fastest
+   route to close.
+4. "Stop here": End execution with all 18 plans executed, the checkpoint performed, and the phase not
+   closed: 2 open threat rows, 4 carried Warnings, suite shard 1 in progress. You decide later.
+
+**Selected (verbatim):** "Fix all six, then close (Recommended)"
+
+**Scope of this ruling:** one final gap plan closing T-36-33, T-36-145 and CR36-W1..CR36-W4. It
+authorises the one `src` edit T-36-33 needs in `src/hayes_verify/demo3_control_evaluators.py`, the
+parser change in `tests/demo3_criteria_gate.py`, the builder and schema changes in
+`tests/demo3_criteria_builder.py` and `tests/demo3_post_criteria_builder.py` with the two schemas
+rebuilt by code, the hygiene-list changes in `tests/test_demo3_layer_hygiene.py`, the one-line change
+in `tests/test_demo3_expected_counts_post_criteria.py`, and the pre-registered assertion changes those
+force in Phase 36's own tests. The checkpoint record at R is not edited, and the two committed records
+(`CRITERIA_RULING_RECORD.json`, `EXPECTED_COUNTS_POST_CRITERIA.json`) must rebuild byte-identical. A
+re-audit and the full suite on the fixed tree follow. It does not authorise any other `src` edit, a
+fourth module, an edit to a certified file, or any change to a ruling; each is a new stop. The Info
+findings are not in scope.

@@ -204,6 +204,8 @@ def build_post_criteria_schema(record: dict) -> dict:
     fixture_reasons = sorted({c["fixture_evaluable"]["reason"] for c in record["controls"]})
     live_reasons = sorted({c["live_reachable"]["reason"] for c in record["controls"]})
 
+    open_controls = sorted({""} | {c["control_id"] for c in record["controls"]})
+
     def _path(value: str) -> dict:
         return {"const": value, "type": "string"}
 
@@ -255,7 +257,7 @@ def build_post_criteria_schema(record: dict) -> dict:
         "open_items": {
             "items": _object(
                 {
-                    "control_id": {"pattern": r"^(EMS-CTRL-[0-9]{3})?$", "type": "string"},
+                    "control_id": {"enum": open_controls, "type": "string"},
                     "item_id": {"enum": sorted(g.ITEM_IDS), "type": "string"},
                 }
             ),

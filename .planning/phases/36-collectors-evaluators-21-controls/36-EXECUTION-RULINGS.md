@@ -289,3 +289,73 @@ widened, and one byte changed. `docs/demo3/EVALUATOR_OUTPUT.schema.json` is neve
 on disk or in git. The ledger records that these two REDs are in-memory and why. It does not authorise
 any on-disk weakening of the schema by an agent, any change to the schema's content, or an in-memory
 form for a RED the plan can still perform as written.
+
+## R36-E8 and R36-E9 — The pre-gate review findings (2026-10-07)
+
+**Trigger.** 36-07 froze the stage-1 machinery at K `b75c7036e8bd8bd96aedc9259a4b30613b75fca9`. 36-08's
+objective says that plan does not start until the orchestrator has finished any review and fix rounds
+for 36-01..36-07. Before starting 36-08 the orchestrator ran a deep, read-only code review of the frozen
+tree (`36-REVIEW-PREGATE.md`, reviewed commit K, finding ids prefixed `PG-`): 2 Critical, 10 Warning,
+6 Info. The orchestrator reproduced both Criticals independently before asking: PG-CR-01 (a class status
+that is absent, non-string or unknown passes the evidence-quality chain, and controls 011, 017, 020 and
+021 emit FAIL) and PG-CR-02 (control 013 drops a tag-target ruleset with no usable include, so one good
+ruleset plus a bare one gives PASS under EVERY and ANY). The ten Warnings were reproduced by the reviewer
+and not re-run by the orchestrator. The D36-01 checkpoint had not been started; no item had been asked.
+Both questions were asked in one AskUserQuestion call.
+
+### R36-E8 — When the findings are fixed relative to the D36-01 checkpoint
+
+**Question:** The pre-gate review found 2 Critical and 10 Warning findings in the machinery frozen at K
+(b75c7036e8). When should they be fixed relative to the D36-01 criteria checkpoint?
+
+**Options as offered, in order:**
+1. "Fix all, then re-freeze (Recommended)": Gap-closure plans for both Criticals and the ten Warnings are
+   written, plan-checked and executed now. The packet is rebuilt by code, a new freeze commit K2 replaces
+   K for 36-08 and 36-09, a confirmation review runs, and only then do I bring you the 25 questions. You
+   rule once, on corrected machinery and corrected packet wording. Slowest route to the checkpoint.
+2. "Fix Criticals, then re-freeze": Gap-closure now for PG-CR-01 and PG-CR-02 and the packet wording they
+   affect only; new freeze commit K2; then the checkpoint. The other Warnings are gap-closed after your
+   ruling, before the phase closes. Faster, but you rule while the presence-control, reviewer-count,
+   slot-ownership and record-parser warnings are still open.
+3. "Rule now, fix after": The checkpoint proceeds on the tree frozen at K as it is. All findings are
+   gap-closed after the ruling commit and before the phase closes. Fastest, but you rule on a packet with
+   two inexact statements and on control 013's reading while its dropped-ruleset behaviour is unfixed.
+4. "Stop here": End execution with the tree frozen at K, 7 of 11 plans done, and the review report
+   uncommitted, so you can read 36-REVIEW-PREGATE.md yourself first.
+
+**Selected (verbatim):** "Fix all, then re-freeze (Recommended)"
+
+**Scope of this ruling:** gap-closure plans for PG-CR-01, PG-CR-02 and PG-WR-01..PG-WR-10 are written,
+plan-checked and executed before the D36-01 checkpoint. This authorises the `src` edits to the three
+`src/hayes_verify/demo3_*` modules that closing those twelve findings needs, the corresponding changes
+to Phase 36 test-side helpers and tests, and a packet and unruled record rebuilt by code. The freeze at
+K is lifted for that work; a new freeze commit K2 replaces K wherever 36-08 and 36-09 name K. A
+confirmation review runs before the checkpoint. It does not rule on any D36-01 item, does not authorise
+a fourth `src/hayes_verify` module, any edit to a certified demo1a/demo1b/demo2 file or to an assertion
+outside Phase 36's own files, or any change to the 25 questions' pinned options beyond wording that a
+finding shows to be inexact; each of those is a new stop. The six Info findings are not in scope.
+
+### R36-E9 — Repository-derived values in the output for 013 and 079 (PG-WR-05)
+
+**Question:** PG-WR-05: for controls 013 and 079 a FAIL's mismatch detail and summary carry
+repository-derived values (013's ruleset include list; 079's readme and security file objects). R36-E6
+replaced file text with a digest but did not cover these. How should they be carried?
+
+**Options as offered, in order:**
+1. "Digest these too": For 013 and 079 the observed value in the output becomes a sha256 digest reference
+   of its canonical form, like file text under R36-E6. No repository-derived structure or string enters
+   the output for these two controls; a reader must go to the evidence to see what differed.
+2. "Keep extracted facts": No change. The include list and the file objects are the extracted facts the
+   comparison used, and D36-09 asks a FAIL to name the expected and observed values. Only whole file text
+   is digested, as R36-E6 ruled.
+3. "Keep, but reduce 079": 013 keeps its include list as the compared fact. 079's observed value is
+   reduced to which of the two files is present or absent, instead of the file objects themselves.
+4. "Not ruling now": Leave PG-WR-05 open as a recorded Warning; it is not fixed in this gap closure and
+   is raised again at phase close.
+
+**Selected (verbatim):** "Digest these too"
+
+**Scope of this ruling:** controls 013 and 079 only. In the evaluator output, the observed value of a
+FAIL for those two controls is the sha256 digest reference of its canonical form, in `mismatch_detail`
+and therefore in the rationale summary. It does not change what the comparison reads or its verdict, and
+it does not extend to any other control's observed value.

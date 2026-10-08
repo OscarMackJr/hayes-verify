@@ -13,8 +13,9 @@ comparison returned.
    criterion is looked at. Under real authority every control stops at
    `EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT`.
 2. Evidence quality, over the collector's bundle: nothing acquired, then integrity, then missing,
-   conflicting, malformed and insufficient. The chain is copied from `demo1a_control_evaluators`
-   in shape and never imported from it (D36-15).
+   conflicting, malformed and insufficient. A class status that is not ACQUIRED or
+   ACQUISITION_INCOMPLETE (absent, not a string, or unknown) is malformed. The chain is copied
+   from `demo1a_control_evaluators` in shape and never imported from it (D36-15).
 3. Criterion availability. Five controls emit their recorded reason and never consult a
    criterion; an admitted criterion whose value is unruled emits its own distinct reason, never a
    default (D36-03, D36-04).
@@ -377,7 +378,16 @@ def _conflicting_evidence(bundle: object, criterion: object) -> bool:
     return bool(_problem_tokens(bundle) & set(_CONFLICT_PROBLEMS))
 
 
+def _status_outside_allow_list(bundle: object) -> bool:
+    """True unless the bundle's class status is a string that carries content: ACQUIRED or
+    ACQUISITION_INCOMPLETE. Every other Phase 35 status is refused by an earlier position."""
+    status = _bundle_get(bundle, "class_status")
+    return not (isinstance(status, str) and status in collectors.CONTENT_BEARING_STATUSES)
+
+
 def _malformed_evidence(bundle: object, criterion: object) -> bool:
+    if globals()["_status_outside_allow_list"](bundle):
+        return True
     if _bundle_get(bundle, "class_status") in _MALFORMED_STATUSES:
         return True
     return bool(_problem_tokens(bundle) & set(_MALFORMED_PROBLEMS))

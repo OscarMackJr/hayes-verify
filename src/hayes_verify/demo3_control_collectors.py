@@ -336,6 +336,11 @@ def _class_entry_of(output: object, evidence_class: object) -> tuple[dict | None
     return (entry, set())
 
 
+def _status_in_contract(status: object) -> bool:
+    """True only for a string that is one of the twelve Phase 35 class statuses."""
+    return isinstance(status, str) and status in PHASE_35_STATUSES
+
+
 def _ids_in_other_classes(output: object, evidence_class: object) -> set[str]:
     ids: set[str] = set()
     classes = output.get("classes") if isinstance(output, dict) else None
@@ -480,6 +485,8 @@ def _collect(control_id: object, acquisition_output: object, observed_content: o
     entry, class_problems = _class_entry_of(acquisition_output, evidence_class)
     status = entry.get("status") if entry is not None else None
     class_status = status if isinstance(status, str) else None
+    if entry is not None and not _status_in_contract(status):
+        class_problems.add(ACQUISITION_OUTPUT_MALFORMED)
     records = _by_record_id(entry.get("records")) if entry is not None else {}
     observations = _by_record_id(entry.get("observations")) if entry is not None else {}
     elsewhere = _ids_in_other_classes(acquisition_output, evidence_class)

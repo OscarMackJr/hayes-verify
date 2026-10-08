@@ -1,12 +1,12 @@
 ---
 phase: 36
 phase_name: collectors-evaluators-21-controls
-audited_commit: 70fd0743e7 (code identical to ecb91f5a74)
-threats_total: 161
-threats_closed: 159
-threats_open: 2
-accepted: 18
-status: open_threats
+audited_commit: 4eaf7123bf (first pass at 70fd0743e7; see Re-audit)
+threats_total: 182
+threats_closed: 182
+threats_open: 0
+accepted: 21
+status: verified
 asvs_level: not configured (register audit per CLAUDE.md threat-model rule)
 ---
 
@@ -163,7 +163,7 @@ Accept rows: CLOSED (accepted). Command rows are marked cmd.
 | T-36-30 | 4 | mitigate | Spoofing | test_an_unstamped_or_unknown_stamped_record_is_refused @ test_demo3_control_evaluators.py | CLOSED |
 | T-36-31 | 4 | mitigate | Tampering | test_every_result_satisfies_the_frozen_control_result_shape @ test_demo3_control_evaluators.py; test_every_human_review_and_unsupported_result_carries_an_unresolved_condition @ test_demo3_control_evaluators.py | CLOSED |
 | T-36-32 | 4 | mitigate | Tampering | test_a_malformed_criteria_entry_is_refused_never_raised @ test_demo3_control_evaluators.py; test_evaluators_never_raise_on_hostile_input @ test_demo3_control_evaluators.py | CLOSED |
-| T-36-33 | 5 | mitigate | Tampering | test_degraded_input_never_yields_a_positive_outcome @ test_demo3_degraded_inputs.py | OPEN-Low (SEC-36-01) * |
+| T-36-33 | 5 | mitigate | Tampering | test_degraded_input_never_yields_a_positive_outcome @ test_demo3_degraded_inputs.py | CLOSED at re-audit (was OPEN-Low SEC-36-01; superseded by T-36-162) * |
 | T-36-34 | 5 | mitigate | Repudiation | test_each_control_each_kind_is_load_bearing @ test_demo3_degraded_inputs.py; test_clean_input_can_reach_a_positive_outcome @ test_demo3_degraded_inputs.py | CLOSED |
 | T-36-35 | 5 | mitigate | Tampering | test_a_digest_mismatch_is_tampered_for_every_class @ test_demo3_degraded_inputs.py | CLOSED |
 | T-36-36 | 5 | mitigate | Repudiation | test_every_chain_position_has_exactly_one_load_bearing_leg @ test_demo2_chain_load_bearing.py,test_demo3_chain_load_bearing.py; test_each_declared_condition_code_is_individually_reachable @ test_demo3_chain_load_bearing.py ; files: test_demo3_chain_load_bea... | CLOSED |
@@ -274,7 +274,7 @@ Accept rows: CLOSED (accepted). Command rows are marked cmd.
 | T-36-142 | 17 | mitigate | Tampering | test_control_014_reads_and_shows_only_the_ruled_sample @ test_demo3_pregate_refusals.py ; files: test_demo3_pregate_refusals | CLOSED |
 | T-36-143 | 17 | mitigate | Tampering | files: test_demo3_chain_load_bearing,test_demo3_degraded_inputs | CLOSED |
 | T-36-144 | 17 | mitigate | Denial of Service | test_every_emitted_wrapper_can_be_encoded_as_utf8 @ test_demo3_pregate_refusals.py ; files: test_demo3_pregate_refusals | CLOSED |
-| T-36-145 | 17 | mitigate | Repudiation | test_a_ruling_line_outside_its_ruling_body_is_reported @ test_demo3_pregate_refusals.py ; files: test_demo3_pregate_refusals | OPEN-Low (SEC-36-02) * |
+| T-36-145 | 17 | mitigate | Repudiation | test_a_ruling_line_outside_its_ruling_body_is_reported @ test_demo3_pregate_refusals.py ; files: test_demo3_pregate_refusals | CLOSED at re-audit (was OPEN-Low SEC-36-02; superseded by T-36-165) * |
 | T-36-146 | 17 | mitigate | Spoofing | test_checkpoint_state_is_not_performed_until_a_ruling_exists @ test_demo3_criteria_gate.py,test_demo3_design_gate.py; test_checkpoint_record_shape_unruled_and_ruled @ test_demo3_criteria_gate.py,test_demo3_design_gate.py ; files: test_demo3_criteria_gate | CLOSED |
 | T-36-147 | 17 | mitigate | Tampering | test_review_packet_is_the_renderers_output @ test_demo3_criteria_gate.py ; files: test_demo3_criteria_gate | CLOSED |
 | T-36-148 | 17 | mitigate | Tampering | files: test_demo3_control_evaluators,test_demo3_criteria_gate,test_demo3_pregate_refusals | CLOSED |
@@ -291,3 +291,95 @@ Accept rows: CLOSED (accepted). Command rows are marked cmd.
 | T-36-159 | 18 | mitigate | Tampering | cmd: git diff --quiet / verify command (SUMMARY/ledger) | CLOSED |
 | T-36-160 | 18 | accept | Repudiation | cmd: git diff --quiet / verify command (SUMMARY/ledger) | CLOSED (accepted) |
 | T-36-161 | 18 | accept | Denial of Service | cmd: git diff --quiet / verify command (SUMMARY/ledger) | CLOSED (accepted) |
+
+## Re-audit 2026-10-08 at 4eaf7123bf (after R36-E12 and gap plan 36-19)
+
+The first-pass text above is kept as history. Register now 182 rows: 161 + 21 (T-36-162..T-36-182, parsed from the
+last `<threat_model>` block of `36-19-PLAN.md`: 21 rows, 18 mitigate, 3 accept). Totals: 182 total, 182 closed
+(161 mitigate-or-accept as first pass less the 2 reopened, plus 21), 0 open, 21 accepted (18 + T-36-180/181/182).
+Nothing was run under pytest; read-only `-c` probes only.
+
+### Formerly open rows
+- **T-36-33 / SEC-36-01: CLOSED.** `_problems_outside_contract` (`src/hayes_verify/demo3_control_evaluators.py:487-497`)
+  returns True unless `problems` is a list/tuple whose every member is a str in `collectors.COLLECTOR_PROBLEMS`;
+  `_malformed_evidence` calls it first (line 501). I read
+  `test_a_bundle_whose_problems_is_not_a_list_is_refused` (`tests/test_demo3_close_refusals.py:90`): for all 21
+  controls it asserts UNSUPPORTED/EVIDENCE_MALFORMED for nine `problems` shapes (string, object, None, number, True,
+  deleted field, non-string member, nested member, unknown token), same-as-clean for empty list/tuple, refusal for
+  list/tuple tokens, EVIDENCE_MISSING for seven bad `slots` shapes (T-36-163), and shape assertions over clean,
+  degraded and hostile bundles. I ran a probe: 4 `problems` values including the reviewer's
+  `"READ_PATH_ABSENT"` across all 21 controls = 84 evaluations, 0 deviating from ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)).
+  Note the recorded planner decision: refusal sits at the malformed chain position, not EVIDENCE_BUNDLE_MALFORMED.
+- **T-36-145 / SEC-36-02: CLOSED, with accepted residual.** `_is_ruling_line` (`tests/demo3_criteria_gate.py:1476-1484`)
+  lower-cases the line and reports a label with no letter before its first occurrence. I read
+  `test_a_ruling_line_is_reported_whatever_precedes_its_label` and `_ruling_line_rows`: two spaces, tab, `> `, `- `,
+  `1. `, U+FEFF, U+00A0, lower-case and upper-case label, indented body, indented notes in the header, tab-prefixed
+  provenance, lower-case provenance are each asserted reported with PERFORMED/selection results; the skeleton, the
+  record at K3 (NOT_PERFORMED, sha256 pinned) and the record at R (25 selections, sha pinned) are asserted unchanged.
+  The residual placements (letter-bearing prefixes such as `- [x] `, `a) `, `Ruling: `, HTML; altered labels) are NOT
+  reported; they are ACCEPTED under T-36-182 (fail-safe: no selection is read; it is the same rule that keeps
+  `inline_mention` unreported) and pinned by `task_list_marker`. Recorded as accepted risk, not closed.
+
+### Residuals of rows kept CLOSED in the first pass
+- **T-36-69 (CR36-W1, W2): residual gone.** `test_notes_beside_an_offered_selection_are_refused` (read) asserts
+  CheckpointMalformedError with the message for an offered option, "Do not admit", NOT_RULING_NOW, a value item and
+  the literal note "none" with notes, and that the record at R still builds (`_refusal_of(at_r) is None`).
+  `test_the_criteria_schema_rejects_an_incoherent_item` (read) asserts the committed record and an Other/NOT_RULING_NOW
+  variant validate and all 10 `_incoherent_rows` fail. Coherence is now in the schema as well as in the rebuild.
+- **T-36-88 (CR36-W3): residual gone.** `test_the_counts_schema_rejects_an_incoherent_record` (read) asserts
+  duplicated id, swapped order, count 5, off complement, false-with-true-reason, true-with-blocking-reason and
+  live-true-with-blocking-reason all fail the schema, with the committed record validating.
+- **T-36-46 and T-36-137 (CR36-W4): residual gone.** `tests/test_demo3_layer_hygiene.py` asserts `len(files) == 34`
+  (token, bare word) and `== 9` (Hayes value); the 12 late files, `test_demo3_close_refusals` and both record docs
+  appear in it. I ran a probe: `_token_hits` and `_word_hits` over the 34 files and `hayes_ems_value_problems` over the 9
+  returned empty. `test_no_synthetic_criterion_value_under_docs_demo3` sweeps every file under `docs/demo3` and
+  requires schema and record docs present; `test_the_docs_sweep_fires_on_a_planted_file` plants each pattern into a copy
+  of the record and asserts it is found (negative control).
+
+### Invariants checked
+- `git diff --quiet 268fca792c HEAD -- 36-CHECKPOINT-CRITERIA-GATE.md` EXIT=0 (record byte-identical to R).
+- `git diff --stat 298025a83e HEAD -- src`: only `demo3_control_evaluators.py`, 15 insertions, 0 deletions; no added
+  `import`/`from` line. `git diff --name-only 298025a83e HEAD -- src tests docs`: exactly 11 paths (T-36-178).
+- sha256 of `CRITERIA_RULING_RECORD.json` = 91659faecbc2c177...22b6 and `EXPECTED_COUNTS_POST_CRITERIA.json` =
+  8c42d50442c14665...3229 (both match).
+- Scope: no `subprocess/socket/urllib/requests/http` import in the 36-19 files or the edited src module;
+  `git diff --stat f6595dff89 HEAD -- evidence generated` empty.
+
+### Tally of the 21 new rows
+18 mitigate CLOSED, 3 accept CLOSED (accepted). Every named test function exists (script). Bodies read: T-36-162/163/165
+(close_refusals), 169, 170, 173, 176/177 (hygiene). Others (164, 166, 167, 168, 171, 172, 174, 175, 178, 179) are
+existence-verified plus acceptance commands I partly re-ran (11-path diff, src stat, shas); the in-memory REDs
+(`1 failed` lines under `## 36-19 Task 1..6` in the ledger) and `sha256` before/after comparisons were not re-checked.
+T-36-166's two PG-named tests and T-36-164's matrix tests were not re-read.
+
+### Could not verify without running tests
+That any named test passes at HEAD (including the `15 7 6 17 126` chain-count command), the full-suite state after
+the TOKEN_ROWS refusal (a collector token in a list now refuses as EVIDENCE_MALFORMED at the malformed position;
+the test pins it, the interaction with the 126-case matrix is asserted by T-36-164 only by name), and the 69 removed
+test/doc lines against the pre-registered 4 and 3 counts.
+
+### Additional rows (T-36-162..T-36-182)
+
+| Id | Plan | Disp | Category | Named check and where found | Status |
+|----|------|------|----------|-----------------------------|--------|
+| T-36-162 | 19 | mitigate | Tampering | test_a_bundle_whose_problems_is_not_a_list_is_refused @ test_demo3_close_refusals.py; test_degraded_input_never_yields_a_positive_outcome @ test_demo3_degraded_inputs.py | CLOSED * |
+| T-36-163 | 19 | mitigate | Tampering | test_a_bundle_whose_problems_is_not_a_list_is_refused @ test_demo3_close_refusals.py | CLOSED * |
+| T-36-164 | 19 | mitigate | Tampering | test_every_chain_position_has_exactly_one_load_bearing_leg @ test_demo2_chain_load_bearing.py,test_demo3_chain_load_bearing.py; test_each_control_each_kind_is_load_bearing @ test_demo3_degraded_inputs.py; test_the_three_modules_import_on... | CLOSED |
+| T-36-165 | 19 | mitigate | Repudiation | test_a_ruling_line_is_reported_whatever_precedes_its_label @ test_demo3_close_refusals.py | CLOSED * |
+| T-36-166 | 19 | mitigate | Spoofing | test_a_ruling_line_outside_its_ruling_body_is_reported @ test_demo3_pregate_refusals.py; test_free_text_notes_cannot_displace_or_erase_a_selection @ test_demo3_pregate_refusals.py | CLOSED |
+| T-36-167 | 19 | mitigate | Tampering | test_the_criteria_record_is_judged_against_the_checkpoint_at_head @ test_demo3_criteria_ruling_record.py; test_the_record_cites_the_frozen_design_record_and_the_packet_at_k @ test_demo3_criteria_ruling_record.py | CLOSED |
+| T-36-168 | 19 | mitigate | Tampering | test_review_packet_is_the_renderers_output @ test_demo3_criteria_gate.py | CLOSED |
+| T-36-169 | 19 | mitigate | Tampering | test_notes_beside_an_offered_selection_are_refused @ test_demo3_criteria_ruling_record.py | CLOSED * |
+| T-36-170 | 19 | mitigate | Tampering | test_the_criteria_schema_rejects_an_incoherent_item @ test_demo3_criteria_ruling_record.py | CLOSED * |
+| T-36-171 | 19 | mitigate | Tampering | test_criteria_record_binds_to_the_ruling_commit @ test_demo3_criteria_ruling_record.py; test_the_built_record_transcribes_the_checkpoint_verbatim @ test_demo1b_acceptance_gate_record.py,test_demo3_criteria_ruling_record.py,test_demo3_des... | CLOSED |
+| T-36-172 | 19 | mitigate | Tampering | test_the_criteria_record_validates_against_its_closed_schema @ test_demo3_criteria_ruling_record.py; test_the_counts_validate_against_their_closed_schema @ test_demo3_expected_counts.py,test_demo3_expected_counts_post_criteria.py | CLOSED |
+| T-36-173 | 19 | mitigate | Tampering | test_the_counts_schema_rejects_an_incoherent_record @ test_demo3_expected_counts_post_criteria.py | CLOSED * |
+| T-36-174 | 19 | mitigate | Tampering | test_reason_enums_are_exactly_this_records_values @ test_demo3_expected_counts.py,test_demo3_expected_counts_post_criteria.py | CLOSED |
+| T-36-175 | 19 | mitigate | Tampering | test_post_criteria_counts_bind_to_the_criteria_ruling_commit @ test_demo3_expected_counts_post_criteria.py; test_each_count_and_complement_sum_to_21 @ test_demo3_expected_counts.py,test_demo3_expected_counts_post_criteria.py,test_demo3_s... | CLOSED |
+| T-36-176 | 19 | mitigate | Spoofing | test_no_discovery_token_in_phase_36_files @ test_demo3_layer_hygiene.py; test_no_bare_supported_word_in_phase_36_files @ test_demo3_layer_hygiene.py; test_no_phase_36_file_spells_a_hayes_ems_value @ test_demo3_layer_hygiene.py | CLOSED * |
+| T-36-177 | 19 | mitigate | Tampering | test_no_synthetic_criterion_value_under_docs_demo3 @ test_demo3_layer_hygiene.py; test_the_docs_sweep_fires_on_a_planted_file @ test_demo3_layer_hygiene.py | CLOSED * |
+| T-36-178 | 19 | mitigate | Tampering | cmd/acceptance (SUMMARY, ledger, re-audit git checks) | CLOSED |
+| T-36-179 | 19 | mitigate | Repudiation | cmd/acceptance (SUMMARY, ledger, re-audit git checks) | CLOSED |
+| T-36-180 | 19 | accept | Tampering | test_no_discovery_token_in_phase_36_files @ test_demo3_layer_hygiene.py | CLOSED (accepted) |
+| T-36-181 | 19 | accept | Denial of Service | cmd/acceptance (SUMMARY, ledger, re-audit git checks) | CLOSED (accepted) |
+| T-36-182 | 19 | accept | Tampering | cmd/acceptance (SUMMARY, ledger, re-audit git checks) | CLOSED (accepted; residual stays open by design) * |

@@ -871,3 +871,32 @@ edited (`git diff --quiet HEAD -- src` `EXIT=0` after). Node
 `test_content_is_bound_to_the_slot_its_phase_35_record_names`, `1 failed in 0.15s`,
 `AssertionError: ('rekey_published_shape', 'json.loads got the bytes')`. GREEN without the plugin: `45 passed in 4.26s`
 (above).
+Tests commit `9a7b5ac6eb` (the test file and this section; S5 `EXIT=0`, conftest check `0`, porcelain 266 = N0).
+Line-length gate after it: `8 passed in 2.32s`.
+
+## 36-14 Task 2
+
+Gap closure PG-WR-07 (repeated evidence record id) under R36-E8. New test
+`test_a_repeated_record_id_in_a_class_entry_is_refused`: three rows on the `EMS_REPOSITORY_EVIDENCE` entry of the clean
+case (a copy of the S009 record with the digest of `b"other"`, an exact copy of it, an exact copy of the S009
+observation); the 15 repository-class controls (derived from `fx.CLASS_BY_CONTROL`, asserted to be 15) each asserted
+for wrapper outcome and codes, then bundle `problems` and `observed`; the six others equal their clean wrapper.
+
+RED-A, on the unfixed tree (HEAD `9a7b5ac6eb`, test uncommitted), one node id, `1 failed in 0.15s`:
+`AssertionError: ('repeated_record_other_digest', 'EMS-CTRL-009', ('PASS', ('CRITERION_MATCHED',)),
+('UNSUPPORTED', ('EVIDENCE_CONFLICTING',)))`.
+
+GREEN after the fix (`RECORD_ID_NOT_UNIQUE`, `_repeated_record_id`, the class-level problem in `_collect`, the token in
+the evaluators' `_CONFLICT_PROBLEMS`, and the pre-registered count edit `== 14` to `== 15`): the new node,
+`tests/test_demo3_module_surface.py` and `tests/test_demo3_degraded_inputs.py` together `289 passed in 6.03s`; ruff on
+the four edited files `All checks passed!`; the import-time counts print `15 7`. Phase 36 set including the new file,
+before the src commit: `650 passed in 373.12s (0:06:13)`. Src commit `d9e92b53d6` (`demo3_control_collectors.py`,
+`demo3_control_evaluators.py`, `tests/test_demo3_module_surface.py`, all `M`; the module-surface diff removes exactly the
+`== 14` line). G7 after the commit: boundaries `23 passed in 2.55s`; line-length gate `8 passed in 2.03s`. S5
+`EXIT=0`, conftest check `0`, porcelain 267 (N0 plus the one uncommitted test file).
+
+RED-B, in memory, plugin `red_plugin.py`, case `repeated_id` (`collectors._repeated_record_id` rebound to a stub that
+always answers False), no tracked file edited (`git diff --quiet HEAD -- src` `EXIT=0` after). Node
+`test_a_repeated_record_id_in_a_class_entry_is_refused`, `1 failed in 0.13s`,
+`AssertionError: ('repeated_record_other_digest', 'EMS-CTRL-009', ('PASS', ('CRITERION_MATCHED',)),
+('UNSUPPORTED', ('EVIDENCE_CONFLICTING',)))`. GREEN without the plugin: `289 passed in 6.03s` (above).

@@ -12,6 +12,7 @@ ruling, and nothing here is a proposal for any checkpoint item.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 
 import demo3_degraded_matrix as dm
@@ -540,3 +541,63 @@ def test_content_is_bound_to_the_slot_its_phase_35_record_names(
         case = copy.deepcopy(clean)
         _class_entry_of(case, "EMS-CTRL-030")["slot_id"] = replacement
         _check_binding_row(label, case, [], named, clean_wrappers, monkeypatch)
+
+
+REPEATED = "RECORD_ID_NOT_UNIQUE"
+
+
+def _entry_item(case: dict, field: str, slot_id: str) -> dict:
+    wanted = fx.RECORD_ID_BY_SLOT[slot_id]
+    entry = case["acquisition_output"]["classes"][fx.CLASS_BY_SLOT[slot_id]]
+    return next(item for item in entry[field] if item["evidence_record_id"] == wanted)
+
+
+def _repeat_other_digest(case: dict) -> None:
+    entry = _class_entry_of(case, "EMS-CTRL-009")
+    other = hashlib.sha256(b"other").hexdigest()
+    twin = dict(_entry_item(case, "records", _S009), content_sha256=other)
+    entry["records"] = [*entry["records"], twin]
+
+
+def _repeat_same_body(case: dict) -> None:
+    entry = _class_entry_of(case, "EMS-CTRL-009")
+    entry["records"] = [*entry["records"], copy.deepcopy(_entry_item(case, "records", _S009))]
+
+
+def _repeat_observation(case: dict) -> None:
+    entry = _class_entry_of(case, "EMS-CTRL-009")
+    entry["observations"] = [
+        *entry["observations"],
+        copy.deepcopy(_entry_item(case, "observations", _S009)),
+    ]
+
+
+def test_a_repeated_record_id_in_a_class_entry_is_refused() -> None:
+    repository = tuple(
+        control_id
+        for control_id in fx.CONTROL_IDS
+        if fx.CLASS_BY_CONTROL[control_id] == fx.REPOSITORY_CLASS
+    )
+    assert len(repository) == 15
+    clean = _clean()
+    clean_wrappers = {
+        control_id: _evaluate(_bundle_of(clean, control_id), clean, control_id)
+        for control_id in fx.CONTROL_IDS
+    }
+    for label, repeat in (
+        ("repeated_record_other_digest", _repeat_other_digest),
+        ("repeated_record_same_body", _repeat_same_body),
+        ("repeated_observation", _repeat_observation),
+    ):
+        case = copy.deepcopy(clean)
+        repeat(case)
+        for control_id in fx.CONTROL_IDS:
+            bundle = _bundle_of(case, control_id)
+            wrapper = _evaluate(bundle, case, control_id)
+            if control_id in repository:
+                got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+                assert got == CONFLICTING, (label, control_id, got, CONFLICTING)
+                assert bundle["problems"] == [REPEATED], (label, control_id, bundle["problems"])
+                assert bundle["observed"] is None, (label, control_id, bundle["observed"])
+            else:
+                assert wrapper == clean_wrappers[control_id], (label, control_id)

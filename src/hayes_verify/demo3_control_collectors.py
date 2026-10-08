@@ -435,6 +435,63 @@ def _tag_includes_of(document: object) -> tuple[object, bool]:
     return (included, False)
 
 
+def _file_presence(value: object) -> bool | None:
+    """True for a non-empty object, False for an explicit null, and None (read-path absent) for
+    every other value, the empty object included."""
+    if value is None:
+        return False
+    if isinstance(value, dict) and value:
+        return True
+    return None
+
+
+def _presence_of(control_id: str, document: object) -> tuple[object, bool]:
+    """The presence fact of control 020 or 021 (a boolean) or 079 (a two-item list of booleans),
+    and whether the read path was absent. Only a reply of the published shape is read: a root that
+    is not an object, a missing key and a value of the wrong type are read-path absent. The only
+    readings of "not observed" are an explicit null at `license`, `spdx_id`, `files.readme` or
+    `files.security`, and an empty `sbom.packages` list. Total."""
+    if not isinstance(document, dict):
+        return (None, True)
+    if control_id == "EMS-CTRL-020":
+        if "license" not in document:
+            return (None, True)
+        license_object = document["license"]
+        if license_object is None:
+            return (False, False)
+        if not isinstance(license_object, dict) or "spdx_id" not in license_object:
+            return (None, True)
+        spdx_id = license_object["spdx_id"]
+        if spdx_id is None:
+            return (False, False)
+        if isinstance(spdx_id, str) and spdx_id:
+            return (True, False)
+        return (None, True)
+    if control_id == "EMS-CTRL-021":
+        found, sbom = _walk(document, ("sbom",))
+        if not found or not isinstance(sbom, dict) or "packages" not in sbom:
+            return (None, True)
+        packages = sbom["packages"]
+        if not isinstance(packages, list):
+            return (None, True)
+        if not packages:
+            return (False, False)
+        if all(isinstance(package, dict) for package in packages):
+            return (True, False)
+        return (None, True)
+    if control_id == "EMS-CTRL-079":
+        found, files = _walk(document, ("files",))
+        if not found or not isinstance(files, dict):
+            return (None, True)
+        if "readme" not in files or "security" not in files:
+            return (None, True)
+        pair = [_file_presence(files["readme"]), _file_presence(files["security"])]
+        if None in pair:
+            return (None, True)
+        return (pair, False)
+    return (None, True)
+
+
 def _read_fact(
     control_id: str, documents: dict[str, object], verified: dict[str, bytes], text: str | None
 ) -> tuple[object, bool]:
@@ -452,16 +509,8 @@ def _read_fact(
     if control_id in _SCALAR_PATHS:
         found, value = _walk(document, _SCALAR_PATHS[control_id])
         return (value, False) if found else (None, True)
-    if control_id == "EMS-CTRL-020":
-        found, value = _walk(document, ("license", "spdx_id"))
-        return (value if found else None, False)
-    if control_id == "EMS-CTRL-021":
-        found, value = _walk(document, ("sbom", "packages"))
-        return (value if found else None, False)
-    if control_id == "EMS-CTRL-079":
-        found_readme, readme = _walk(document, ("files", "readme"))
-        found_security, security = _walk(document, ("files", "security"))
-        return ([readme if found_readme else None, security if found_security else None], False)
+    if control_id in ("EMS-CTRL-020", "EMS-CTRL-021", "EMS-CTRL-079"):
+        return _presence_of(control_id, document)
     if control_id == "EMS-CTRL-013":
         return _tag_includes_of(document)
     if control_id == "EMS-CTRL-014":

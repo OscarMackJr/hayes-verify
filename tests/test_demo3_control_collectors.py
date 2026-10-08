@@ -40,8 +40,8 @@ EXPECTED_FACTS = {
     "EMS-CTRL-017": True,
     "EMS-CTRL-018": "enabled",
     "EMS-CTRL-019": 204,
-    "EMS-CTRL-020": "MIT",
-    "EMS-CTRL-021": [{"name": "fixture-package"}],
+    "EMS-CTRL-020": True,
+    "EMS-CTRL-021": True,
     "EMS-CTRL-022": "enabled",
     "EMS-CTRL-030": None,
     "EMS-CTRL-033": None,
@@ -50,7 +50,7 @@ EXPECTED_FACTS = {
     "EMS-CTRL-052": None,
     "EMS-CTRL-062": None,
     "EMS-CTRL-075": None,
-    "EMS-CTRL-079": [{"name": "README"}, {"name": "SECURITY"}],
+    "EMS-CTRL-079": [True, True],
 }
 FIELD_READ_CONTROLS = (
     "EMS-CTRL-009",
@@ -372,7 +372,7 @@ def test_an_absent_read_path_is_reported_for_field_reads_and_none_for_presence_r
         slot_id = fx.SLOTS_BY_CONTROL[control_id][0]
         bundle = _bundle(fx.build_case(content_overrides={slot_id: b"{}"}), control_id)
         assert bundle["observed"] is None, control_id
-        assert bundle["problems"] == [], control_id
+        assert _slot_problems(bundle)[slot_id] == ["READ_PATH_ABSENT"], control_id
 
 
 def test_the_class_status_passes_through_unchanged() -> None:

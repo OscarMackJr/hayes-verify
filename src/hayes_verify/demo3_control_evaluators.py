@@ -72,6 +72,27 @@ RESOLVER_APPLICABLE: Final[str] = "APPLICABLE"
 RESOLVER_RESOLVED_APPLICABLE: Final[str] = "RESOLVED_APPLICABLE"
 RESOLVER_RESOLVED_NOT_APPLICABLE: Final[str] = "RESOLVED_NOT_APPLICABLE"
 _APPLICABILITY_CITATION_KEYS: Final[frozenset[str]] = frozenset({"ems_commit", "path", "blob"})
+# The resolver's seven record keys and the stamp; any other key makes the record malformed.
+_APPLICABILITY_RECORD_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "control_id",
+        "applicability",
+        "code",
+        "applicability_rule_citations",
+        "ems_unresolved_reason",
+        "ems_required_non_repository_authority",
+        "resolution_basis",
+        "applicability_source",
+    }
+)
+# ASCII-only character sets, so the frozen shapes are restated without `re` and without the
+# Unicode-aware `str` predicates (`isdigit` accepts U+0663).
+_UPPER_CASE_LETTERS: Final[str] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_LOWER_CASE_LETTERS: Final[str] = "abcdefghijklmnopqrstuvwxyz"
+_DIGITS: Final[str] = "0123456789"
+_CODE_CHARACTERS: Final[str] = _UPPER_CASE_LETTERS + _DIGITS + "_"
+_LOWER_HEX_CHARACTERS: Final[str] = _DIGITS + "abcdef"
+_PATH_CHARACTERS: Final[str] = _UPPER_CASE_LETTERS + _LOWER_CASE_LETTERS + _DIGITS + "._-"
 
 # Gate 1 codes.
 APPLICABILITY_RECORD_ABSENT: Final[str] = "APPLICABILITY_RECORD_ABSENT"
@@ -234,24 +255,65 @@ def _applicability_absent(record: object) -> bool:
     return record is None
 
 
+def _code_is_well_formed(code: object) -> bool:
+    """The frozen `condition_code` shape: a string of 3 to 64 characters, the first `A-Z`, the
+    rest `A-Z`, `0-9` or `_`. Total."""
+    if not isinstance(code, str) or not 3 <= len(code) <= 64:
+        return False
+    return code[0] in _UPPER_CASE_LETTERS and all(
+        character in _CODE_CHARACTERS for character in code[1:]
+    )
+
+
+def _citation_is_well_formed(citation: object) -> bool:
+    """The frozen `applicability_rule_citation` shape: exactly `ems_commit`, `path` and `blob`;
+    the two ids are 40 lower-case hexadecimal characters; the path is 1 to 400 characters of
+    non-empty `/`-separated segments of `A-Z a-z 0-9 . _ -`, none equal to `.` or `..`. Total."""
+    if not isinstance(citation, dict) or set(citation) != _APPLICABILITY_CITATION_KEYS:
+        return False
+    for key in ("ems_commit", "blob"):
+        value = citation[key]
+        if not isinstance(value, str) or len(value) != 40:
+            return False
+        if not all(character in _LOWER_HEX_CHARACTERS for character in value):
+            return False
+    path = citation["path"]
+    if not isinstance(path, str) or not 1 <= len(path) <= 400:
+        return False
+    return all(
+        segment not in ("", ".", "..")
+        and all(character in _PATH_CHARACTERS for character in segment)
+        for segment in path.split("/")
+    )
+
+
 def _applicability_malformed(record: object) -> bool:
-    """True unless `record` is a mapping with a non-empty `applicability` and `code` and a
-    sequence of citations, each carrying exactly the three citation keys. Total."""
+    """True unless `record` is a mapping that carries only the resolver's keys and the stamp, a
+    non-empty `applicability`, a `code` of the frozen condition-code shape, and a sequence of
+    citations each of the frozen citation shape. Total."""
     if not isinstance(record, dict):
         return True
+    if not set(record) <= _APPLICABILITY_RECORD_KEYS:
+        return True
     applicability = record.get("applicability")
-    code = record.get("code")
     if not isinstance(applicability, str) or applicability == "":
         return True
-    if not isinstance(code, str) or code == "":
+    if not _code_is_well_formed(record.get("code")):
         return True
     citations = record.get("applicability_rule_citations")
     if not isinstance(citations, (tuple, list)):
         return True
-    return any(
-        not isinstance(citation, dict) or set(citation) != _APPLICABILITY_CITATION_KEYS
-        for citation in citations
-    )
+    return any(not _citation_is_well_formed(citation) for citation in citations)
+
+
+def _applicability_misbound(record: object, control_id: str) -> bool:
+    """True for a mapping that names a control other than the one under evaluation, and for a
+    mapping stamped `EMS_AUTHORITY` that names none. Total."""
+    if not isinstance(record, dict):
+        return False
+    if "control_id" in record:
+        return record["control_id"] != control_id
+    return record.get("applicability_source") == EMS_AUTHORITY
 
 
 def _applicability_unstamped(record: object) -> bool:
@@ -881,6 +943,12 @@ def _evaluate(
         or bundle_id != control_id
     ):
         return _wrapper_of(control_id, None, source, None, EVIDENCE_BUNDLE_MALFORMED)
+
+    if globals()["_applicability_misbound"](applicability, control_id):
+        result = _control_result_of(
+            control_id, STOP_OUTCOME, (APPLICABILITY_RECORD_MALFORMED,), [], [], None
+        )
+        return _wrapper_of(control_id, result, source, None, None)
 
     stop = globals()["_applicability_stop_of"](applicability)
     if stop is not None:

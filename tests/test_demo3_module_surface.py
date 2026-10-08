@@ -590,7 +590,7 @@ def test_every_emitted_outcome_is_a_chain_stop_or_the_verdict_mapping(
     bundles = collectors.collect_every_control(
         clean["acquisition_output"], clean["observed_content"]
     )
-    records = dict.fromkeys(fx.CONTROL_IDS, unresolved)
+    records = {c: dict(unresolved, control_id=c) for c in fx.CONTROL_IDS}
     for wrapper in evaluators.evaluate_every_control(bundles, records, clean["criteria"]):
         result = wrapper["control_result"]
         assert result["outcome"] == evaluators.STOP_OUTCOME

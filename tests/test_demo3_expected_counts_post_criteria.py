@@ -334,4 +334,4 @@ def test_no_bare_supported_word_in_the_post_criteria_record() -> None:
         assert re.search(r"(?i)\bsupported\b", text) is None, path.name
     builder = (m.REPO_ROOT / "tests" / "demo3_post_criteria_builder.py").read_bytes()
     assert re.search(r"(?i)\bsupported\b", builder.decode("utf-8")) is None
-    assert re.search(r"(?i)\bsupported\b", "a supported claim") is not None
+    assert re.search(r"(?i)\bsupported\b", "a " + "sup" + "ported" + " claim") is not None

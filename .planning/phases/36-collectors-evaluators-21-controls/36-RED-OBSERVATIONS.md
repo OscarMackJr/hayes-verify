@@ -1784,3 +1784,26 @@ f90fd559b4.
 - Commit 2911ef2171. Seventeen-file Phase 36 set plus `tests/test_demo3_w1_reach.py`,
   `tests/test_demo3_layer_hygiene.py` (already in the set) and
   `tests/test_lint_line_length_regression.py`: `987 passed in 1080.77s (0:18:00)`.
+
+## 36-19 Task 6
+
+CR36-W4. N0 = 266, HEAD at start 8b6a0dd430. Tree diff digest before the first RED-B
+(`git diff HEAD -- src tests docs/demo3 | sha256sum`):
+`7d5cfe36e905ae387db7cf60b041752ef8359ef73723cd3d239d9444070df313`.
+
+- RED-A `tests/test_demo3_layer_hygiene.py::test_no_bare_supported_word_in_phase_36_files`, line
+  290 of the post-criteria test unrepaired: count assertion (34) passed, hits assertion failed with
+  exactly `['test_demo3_expected_counts_post_criteria.py: bare word']` (pytest: "Left contains one
+  more item: 'test_demo3_expected_counts_post_criteria.py: bare word'"); `1 failed in 0.49s`.
+- Pre-registered edits made: hygiene `_HELPER_STEMS` +3, `_TEST_STEMS` +5, `_RECORD_DOCS`, line
+  57, the two `== 21` to `== 34`, `== 4` to `== 9`; post-criteria test line 290 from fragments.
+  Removed lines vs H0: hygiene 4, post-criteria test 3.
+- GREEN `tests/test_demo3_layer_hygiene.py`: `6 passed in 1.10s`.
+- RED-B `stems_k` (`_TEST_STEMS` rebound to its twelve H0 entries):
+  `test_no_bare_supported_word_in_phase_36_files` `AssertionError: assert (29 == 34)`;
+  `1 failed in 0.47s`; tree digest after `7d5cfe36e905ae387db7cf60b041752ef8359ef73723cd3d239d9444070df313`.
+- RED-B `docs_sweep` (`synthetic_value_problems` stubbed to return an empty list):
+  `test_the_docs_sweep_fires_on_a_planted_file` fails on its first planted assertion,
+  `AssertionError: SYNTHETIC_ONLY_VALUE_A`; `1 failed in 0.74s`; tree digest after
+  `7d5cfe36e905ae387db7cf60b041752ef8359ef73723cd3d239d9444070df313`.
+- Ruff: both edited files `All checks passed!`.

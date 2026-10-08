@@ -628,6 +628,8 @@ def test_evaluators_never_raise_on_hostile_input() -> None:
             hostile, seam_record, clean["criteria"]["EMS-CTRL-009"]
         )
         assert isinstance(wrapper, dict)
+        body = wrapper["control_result"]
+        assert body is None or body["outcome"] == "UNSUPPORTED", hostile
     for hostile in (None, [], "text", 7):
         wrapper = evaluators.evaluate_control(hostile, seam_record, None)
         assert wrapper["input_problem"] == "EVIDENCE_BUNDLE_MALFORMED"

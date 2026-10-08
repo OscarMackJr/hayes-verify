@@ -182,6 +182,49 @@ def tampered_variants(control_id: str, criteria: dict | None = None) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Class statuses outside the Phase 35 contract (a post-acquisition mutation of a deep copy)
+# ---------------------------------------------------------------------------------------------
+
+OUT_OF_CONTRACT_STATUS_VARIANTS = (
+    "absent",
+    "none",
+    "int",
+    "empty",
+    "unknown",
+    "lower",
+    "padded",
+    "entry_emptied",
+)
+_OUT_OF_CONTRACT_STATUS_VALUE = {
+    "none": None,
+    "int": 7,
+    "empty": "",
+    "unknown": "BOGUS",
+    "lower": "acquired",
+    "padded": "ACQUIRED ",
+}
+
+
+def out_of_contract_status_case(
+    control_id: str, variant: str, criteria: dict | None = None
+) -> dict:
+    """The clean case with the control's own class entry carrying a status outside Phase 35's
+    twelve tokens. These outputs are out of contract on purpose; they are not constructions."""
+    if variant not in OUT_OF_CONTRACT_STATUS_VARIANTS:
+        raise ValueError(f"unknown out-of-contract status variant {variant!r}")
+    case = copy.deepcopy(fc.clean_case(_criteria_of(criteria)))
+    classes = case["acquisition_output"]["classes"]
+    name = fc.CLASS_BY_CONTROL[control_id]
+    if variant == "entry_emptied":
+        classes[name] = {}
+    elif variant == "absent":
+        del classes[name]["status"]
+    else:
+        classes[name]["status"] = _OUT_OF_CONTRACT_STATUS_VALUE[variant]
+    return case
+
+
+# ---------------------------------------------------------------------------------------------
 # Every non-ACQUIRED Phase 35 status, produced through acquisition seams
 # ---------------------------------------------------------------------------------------------
 

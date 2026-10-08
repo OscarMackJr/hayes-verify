@@ -709,3 +709,54 @@ session script run over each output file.
   `tests/test_lint_line_length_regression.py`: `95 passed in 451.03s (0:07:31)`; check
   `failed=0 parsed=0 unknown=[] errors=0` exit 0, so the failed ids (none) are a subset of the known set.
 `git diff --quiet c8f82276c4 HEAD -- src docs/demo3` printed `EXIT=0`; the porcelain count is 266 (N0).
+
+## 36-12 Task 1 and Task 2
+
+Gap closure PG-CR-01 and PG-WR-10 under R36-E8. N0 = 266. `git diff --quiet K HEAD -- src tests docs/demo3`
+(K `b75c7036e8`) printed `EXIT=0` at the start. New file `tests/test_demo3_pregate_refusals.py`: four top-level test
+functions, 171 items (168 in the first). The Task 1 verify command printed
+`([('UNSUPPORTED', ('EVIDENCE_MALFORMED',))], 8, 6, 13, 17)` and exited 0.
+
+RED-A, on the unfixed tree (HEAD `fadc034287`, test file and helper uncommitted), one node id each, each `1 failed`:
+- `test_a_class_status_outside_the_contract_is_refused_for_every_control[EMS-CTRL-011-unknown]`,
+  `1 failed in 0.17s`, `AssertionError: ('FAIL', ('ARTIFACT_NOT_OBSERVED',), 'EVIDENCE_MALFORMED')`.
+- `test_the_collector_reports_a_class_status_outside_the_contract`, `1 failed in 0.14s`,
+  `AssertionError: ('EMS-CTRL-009', 'absent', [])` and `assert 'ACQUISITION_OUTPUT_MALFORMED' in []`.
+- `test_the_evaluators_require_an_admitted_class_status`, `1 failed in 0.19s`,
+  `AssertionError: ('EMS-CTRL-009', 'deleted', (('PASS', ('CRITERION_MATCHED',), 'EVIDENCE_MALFORMED'),))`
+  (the clean result).
+- `test_hostile_acquisition_output_never_yields_a_finding`, `1 failed in 0.16s`, pass one, control
+  `EMS-CTRL-011`, output `{'classes': {'EMS_REPOSITORY_EVIDENCE': {'observations': 5, 'records': 'x', 'status': 7}}}`
+  with the clean content, `assert 'FAIL' == 'UNSUPPORTED'` (009 and 010 passed pass one at K).
+
+GREEN after the fix: the new file `171 passed in 1.54s`.
+
+Src commit `76aea3dbad` (`demo3_control_collectors.py`, `demo3_control_evaluators.py`, both `M`). Before commit the
+Phase 36 set including the new file read `645 passed in 389.46s (0:06:29)`. G7 after the commit: boundaries
+`23 passed in 3.60s`; line-length gate `8 passed in 3.07s`; ruff on the two modules `All checks passed!`. S5
+`EXIT=0`, conftest check `0`, porcelain 268 (N0 plus the two uncommitted test-side files).
+
+RED-B, in memory, plugin `red_plugin.py` in the session scratchpad loaded with `-p red_plugin`, case by `RED_CASE`,
+`PYTHONPATH` the scratchpad; no tracked file edited (`git diff --quiet HEAD -- src` `EXIT=0`):
+- `collector_status` (`collectors._status_in_contract` always True). Node
+  `test_the_collector_reports_a_class_status_outside_the_contract`, `1 failed in 0.16s`,
+  `AssertionError: ('EMS-CTRL-009', 'absent', [])`.
+- `evaluator_status` (`evaluators._status_outside_allow_list` always False). Node
+  `test_the_evaluators_require_an_admitted_class_status`, `1 failed in 0.15s`,
+  `AssertionError: ('EMS-CTRL-009', 'deleted', (('PASS', ('CRITERION_MATCHED',), 'EVIDENCE_MALFORMED'),))`.
+- `both_status` (both rebinds). Node
+  `test_a_class_status_outside_the_contract_is_refused_for_every_control[EMS-CTRL-011-unknown]`,
+  `1 failed in 0.30s`, `AssertionError: ('FAIL', ('ARTIFACT_NOT_OBSERVED',), 'EVIDENCE_MALFORMED')`; node
+  `test_hostile_acquisition_output_never_yields_a_finding`, `1 failed in 0.17s`, pass one at `EMS-CTRL-011`,
+  `assert 'FAIL' == 'UNSUPPORTED'`.
+- Each layer holds without the other: with `collector_status` alone the 011 end-to-end node `1 passed in 0.18s`;
+  with `evaluator_status` alone `1 passed in 0.12s`.
+- `evaluator_009_pass` (`evaluators.evaluator_ems_ctrl_009` returns the pass outcome with `CRITERION_MATCHED`), after
+  the pre-registered edit. Node `tests/test_demo3_control_evaluators.py::test_evaluators_never_raise_on_hostile_input`,
+  `1 failed in 0.37s`, `AssertionError: {'control_id': 'EMS-CTRL-009', 'problems': 'x'}` at
+  `assert body is None or body["outcome"] == "UNSUPPORTED", hostile` (`'PASS' == 'UNSUPPORTED'`).
+
+GREEN, no plugin: the new file `171 passed in 2.25s`; `tests/test_demo3_control_evaluators.py`,
+`tests/test_demo3_layer_hygiene.py` and `tests/test_suite_shard_partition.py` together `74 passed in 105.16s (0:01:45)`.
+Pre-registered edits only: one additive two-line edit in the hostile evaluator test, the layer-hygiene stem line and
+`== 21` at both sites, and the shard row `tests/test_demo3_pregate_refusals.py` in `shards[2].files`.

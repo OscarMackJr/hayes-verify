@@ -46,6 +46,7 @@ _TEST_STEMS: Final[tuple[str, ...]] = (
     "test_demo3_fixture_content",
     "test_demo3_layer_hygiene",
     "test_demo3_module_surface",
+    "test_demo3_pregate_refusals",
     "test_demo3_seam_isolation",
     "test_demo3_synthetic_criteria_sweep",
 )
@@ -77,13 +78,13 @@ def _word_hits(paths: list[Path]) -> list[str]:
 
 def test_no_discovery_token_in_phase_36_files() -> None:
     files = _phase_36_files()
-    assert len(files) == 20 and all(path.is_file() for path in files)
+    assert len(files) == 21 and all(path.is_file() for path in files)
     assert _token_hits(files) == []
 
 
 def test_no_bare_supported_word_in_phase_36_files() -> None:
     files = _phase_36_files()
-    assert len(files) == 20 and all(path.is_file() for path in files)
+    assert len(files) == 21 and all(path.is_file() for path in files)
     assert _word_hits(files) == []
 
 

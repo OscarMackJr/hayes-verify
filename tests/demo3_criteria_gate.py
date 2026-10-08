@@ -321,7 +321,7 @@ _OPTIONS_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Options offered, in
 _PRESENTED_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Presented in:\*\*")
 _RULING_HEADING_RE: Final[re.Pattern[str]] = re.compile(RULING_SECTION_HEADING_PATTERN)
 _NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
-# A ruling line starts with one of these three labels; a mention that does not start a line is not.
+# A ruling line holds one of these labels with no letter before it; a mention after a word is not.
 _RULING_LINE_PREFIXES: Final[tuple[str, ...]] = (
     "**Option selected (verbatim):**",
     "**Free-text notes (verbatim):**",
@@ -1473,8 +1473,19 @@ def free_text_notes(text: str, item: str) -> str | None:
     return found[0][1:-1]
 
 
+def _is_ruling_line(line: str) -> bool:
+    """True when the lower-cased line holds one of the three ruling labels, lower-cased, with no
+    letter before its first occurrence, whatever else (space, tab, marker, BOM) precedes it."""
+    lowered = line.lower()
+    for label in _RULING_LINE_PREFIXES:
+        at = lowered.find(label.lower())
+        if at >= 0 and not any(char.isalpha() for char in lowered[:at]):
+            return True
+    return False
+
+
 def _misplaced_ruling_problems(lines: list[str]) -> list[str]:
-    """A ruling line is a line that starts with the option, notes or provenance label. It is inside
+    """A ruling line holds an option, notes or provenance label, no letter before it. It is inside
     a ruling body when it lies after its item's ruling heading and before the item's block ends.
     Returns, in this order, one record-level problem when a ruling line lies in no item's block
     (the header, or a region after a duplicated heading), then one problem per item, in ITEM_IDS
@@ -1484,7 +1495,7 @@ def _misplaced_ruling_problems(lines: list[str]) -> list[str]:
     outside_every_block = False
     misplaced: set[str] = set()
     for index, line in enumerate(lines):
-        if not line.startswith(_RULING_LINE_PREFIXES):
+        if not _is_ruling_line(line):
             continue
         owner = next((item for item, (s, e) in blocks.items() if s <= index < e), None)
         if owner is None:

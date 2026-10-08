@@ -1688,3 +1688,25 @@ ruff clean; `tests/test_suite_shard_partition.py` `11 passed in 7.83s`):
 - GREEN without the plugin: `2 passed in 1.28s`.
 - `tests/test_demo1a_profile_boundaries.py`: `23 passed in 3.54s`; `git diff --quiet HEAD -- src`
   EXIT=0.
+
+## 36-19 Task 2
+
+T-36-145: a ruling line is reported outside its ruling body whatever precedes its label. N0 = 266,
+HEAD de0e3e44f2. New test
+`tests/test_demo3_close_refusals.py::test_a_ruling_line_is_reported_whatever_precedes_its_label`.
+
+- RED-A (unfixed `tests/demo3_criteria_gate.py`), that node: `1 failed in 0.79s`; row `two_spaces`,
+  problems assertion, `assert [] == ['CRITERION_009: ruling line outside its ruling body']` (the
+  seven rows before it, including `task_list_marker`, held).
+- Fix: `_is_ruling_line` added, used in `_misplaced_ruling_problems`; the comment, the first
+  docstring line and the `startswith` line changed (3 removed lines); ruff clean.
+- GREEN, that node: `1 passed in 0.73s`.
+- Four files (`test_demo3_criteria_gate.py`, `test_demo3_pregate_refusals.py`,
+  `test_demo3_criteria_ruling_record.py`, `test_demo3_close_refusals.py`): `220 passed in 187.33s
+  (0:03:07)`.
+- A8 digest before RED-B: `git diff HEAD -- src tests docs/demo3 | sha256sum` =
+  bf9fded24efcc6103af28ec380e9504a4631529768622fb7deba4d92cdac3927 (no untracked file created).
+- RED-B `ruling_line_k3` (`g._is_ruling_line` rebound in memory to
+  `line.startswith(g._RULING_LINE_PREFIXES)` via a scratchpad plugin), that node:
+  `1 failed in 0.62s`; row `two_spaces`, problems assertion, `assert [] ==
+  ['CRITERION_009: ruling line outside its ruling body']`. Digest after: identical to the above.

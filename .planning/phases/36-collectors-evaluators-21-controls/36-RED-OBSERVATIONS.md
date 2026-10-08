@@ -984,3 +984,42 @@ RED-B, in memory, plugin `red_plugin.py`, case `needs_escape` (`evaluators._need
 for a control character): same node, `1 failed in 0.23s`,
 `AssertionError: ('empty', 'the wrapper does not validate', {...})` at the first row on the validity assertion.
 GREEN without the plugin: `1 passed in 0.23s`. `git diff --quiet HEAD -- src` `EXIT=0` after the disarm.
+Tests commit `c863f7e444` (the test file and this ledger; porcelain 266 = N0); line-length gate after it
+`8 passed in 2.83s`.
+
+## 36-15 Task 2
+
+PG-WR-05 under R36-E9 ("Digest these too"): for controls 013 and 079 only, a FAIL's observed value in
+`mismatch_detail` (and so in the rationale summary) is the sha256 digest reference of its canonical form. Test node
+`tests/test_demo3_pregate_refusals.py::test_controls_013_and_079_carry_a_digest_reference_for_the_observed_value`:
+five rows in the plan's order: `fx.mismatch_case("EMS-CTRL-013")` first, 013 with a tag include of
+`[SYNTHETIC_ONLY_VALUE_A, SYNTHETIC_ONLY_VALUE_B]`, `fx.mismatch_case("EMS-CTRL-079")`, the 009, 010, 014, 039 and 018
+mismatch cases (canonical text unchanged), and the 042 mismatch case (the R36-E6 file-text digest, unchanged).
+Assertion order within a row: outcome and codes, the exact `observed` text, no observed string in the detail or the
+summary, `read` and `expected` unchanged.
+
+RED-A on the tree as it stood (after `cbde0126a6`), no plugin: `1 failed in 0.48s`,
+`AssertionError: ('013_mismatch_case', 'sha256:36935aef57d6df5dcc80b698c0434c72dba4bd2000e39f1e5f4067ed36691eac')` /
+`assert '["SYNTHETIC_...HER_PATTERN"]' == 'sha256:36935...067ed36691eac'` at the first 013 row on the exact `observed`
+assertion (canonical text where the digest reference is expected; its outcome and codes already held).
+
+Fix: `_DIGEST_REFERENCE_CONTROLS = ("EMS-CTRL-013", "EMS-CTRL-079")`, and `_observed_text` returns `"sha256:"` plus the
+sha256 hex of the UTF-8 bytes of `kinds.canonical_text(observed)` for a control in it, through `collectors.hashlib`.
+Pre-registered change to `tests/test_demo3_control_evaluators.py` (the `import hashlib` line, the helper
+`_detail_observed(control_id, observed)` and the line `"observed": kinds.canonical_text(observed),` becoming
+`"observed": _detail_observed(control_id, observed),`): one removed line. Ruff on the three edited files
+`All checks passed!`.
+
+GREEN: the node and `tests/test_demo3_control_evaluators.py` together `60 passed in 91.29s (0:01:31)`; every
+pre-registered After value was reproduced at the first run. Phase 36 set, before the src commit (G7 1):
+`655 passed in 465.94s (0:07:45)`. Src commit `1da69493c1` (`M src/hayes_verify/demo3_control_evaluators.py`,
+`M tests/test_demo3_control_evaluators.py`; `git show -U0` of the test file shows exactly 1 removed line). G7 after the
+commit: boundaries `23 passed in 3.22s`; line-length gate `8 passed in 2.97s`; `git diff --quiet "$K" HEAD -- docs/demo3
+src/hayes_verify/demo3_comparison_kinds.py` `EXIT=0`; S5 `EXIT=0`; conftest check `0`. The 013 detail after the fix
+(`fx.mismatch_case`): `observed` `sha256:36935aef57d6df5dcc80b698c0434c72dba4bd2000e39f1e5f4067ed36691eac`; the 079
+mismatch case digests `[true,false]`.
+
+RED-B, in memory, plugin `red_plugin.py`, case `digest_controls` (`evaluators._DIGEST_REFERENCE_CONTROLS` rebound to the
+empty tuple): same node, `1 failed in 0.23s`, the same `AssertionError: ('013_mismatch_case', 'sha256:36935...')` at the
+first 013 row on the `observed` assertion. GREEN without the plugin: `1 passed in 0.30s`.
+`git diff --quiet HEAD -- src` `EXIT=0` after the disarm. The new file defines fourteen test functions (AST).

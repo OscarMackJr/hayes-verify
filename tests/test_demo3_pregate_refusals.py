@@ -866,6 +866,80 @@ def test_a_fail_detail_always_validates_against_its_own_schema() -> None:
         assert wrapper["mismatch_detail"] == want, (label, wrapper["mismatch_detail"], want)
 
 
+_TAG_OFFERED = [sc.SYNTHETIC_ONLY_VALUE_A, sc.SYNTHETIC_ONLY_VALUE_B]
+_READ_013 = "rulesets[].target and rulesets[].conditions.ref_name.include"
+_EXPECTED_013 = json.dumps([sc.SYNTHETIC_ONLY_TAG_PATTERN], separators=(",", ":"))
+_READ_079 = "files.readme and files.security"
+_PACKED_14 = "[0," + ",".join(["1"] * 24) + "]"
+# (control, expected text, observed text), the cases whose observed value does not change
+UNCHANGED_ROWS = (
+    ("EMS-CTRL-009", "true", "false"),
+    ("EMS-CTRL-010", "2", "1"),
+    ("EMS-CTRL-014", "1", _PACKED_14),
+    ("EMS-CTRL-039", "2", "[1]"),
+    ("EMS-CTRL-018", "enabled", "disabled"),
+)
+
+
+def _digest_reference(text: str) -> str:
+    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _failed_with(case: dict, control_id: str, code: str) -> dict:
+    wrapper = _evaluate(_bundle_of(case, control_id), case, control_id)
+    got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+    assert got == ("FAIL", (code,)), (control_id, got)
+    return wrapper
+
+
+def _no_observed_text_in_output(wrapper: dict, forbidden: list[str], where: object) -> None:
+    summary = wrapper["control_result"]["rationale"]["summary"]
+    for text in forbidden:
+        assert text not in json.dumps(wrapper["mismatch_detail"]), (where, text, "detail")
+        assert text not in summary, (where, text, "summary")
+
+
+def test_controls_013_and_079_carry_a_digest_reference_for_the_observed_value() -> None:
+    other = sc.SYNTHETIC_ONLY_OTHER_PATTERN
+    wrapper = _failed_with(fx.mismatch_case("EMS-CTRL-013"), "EMS-CTRL-013", "FIELD_VALUE_MISMATCH")
+    want = _digest_reference(json.dumps([other], separators=(",", ":")))
+    assert wrapper["mismatch_detail"]["observed"] == want, ("013_mismatch_case", want)
+    _no_observed_text_in_output(wrapper, [other], "013_mismatch_case")
+    detail = wrapper["mismatch_detail"]
+    assert (detail["read"], detail["expected"]) == (_READ_013, _EXPECTED_013), "013_mismatch_case"
+
+    reply = [_ruleset("tag", list(_TAG_OFFERED))]
+    case = fx.build_case(content_overrides={"S013_RULESETS": _canonical(reply)})
+    wrapper = _failed_with(case, "EMS-CTRL-013", "FIELD_VALUE_MISMATCH")
+    want = _digest_reference(json.dumps(_TAG_OFFERED, separators=(",", ":")))
+    assert wrapper["mismatch_detail"]["observed"] == want, ("013_two_includes", want)
+    _no_observed_text_in_output(wrapper, _TAG_OFFERED, "013_two_includes")
+    detail = wrapper["mismatch_detail"]
+    assert (detail["read"], detail["expected"]) == (_READ_013, _EXPECTED_013), "013_two_includes"
+
+    case = fx.mismatch_case("EMS-CTRL-079")
+    wrapper = _failed_with(case, "EMS-CTRL-079", "ARTIFACT_NOT_OBSERVED")
+    want = _digest_reference("[true,false]")
+    assert wrapper["mismatch_detail"]["observed"] == want, ("079_mismatch_case", want)
+    _no_observed_text_in_output(wrapper, ["[true,false]"], "079_mismatch_case")
+    detail = wrapper["mismatch_detail"]
+    assert (detail["read"], detail["expected"]) == (_READ_079, "present"), "079_mismatch_case"
+
+    for control_id, expected, observed in UNCHANGED_ROWS:
+        wrapper = _failed_with(fx.mismatch_case(control_id), control_id, "FIELD_VALUE_MISMATCH")
+        detail = wrapper["mismatch_detail"]
+        assert detail["observed"] == observed, (control_id, detail["observed"], observed)
+        assert (detail["read"], detail["expected"]) == (
+            collectors.READ_DESCRIPTIONS[control_id],
+            expected,
+        ), control_id
+
+    case = fx.mismatch_case("EMS-CTRL-042")
+    wrapper = _failed_with(case, "EMS-CTRL-042", "ARTIFACT_NOT_OBSERVED")
+    text = _bundle_of(case, "EMS-CTRL-042")["observed"]
+    assert wrapper["mismatch_detail"]["observed"] == _digest_reference(text), "042_mismatch_case"
+
+
 def test_the_real_resolver_records_carry_only_the_admitted_keys() -> None:
     real = _real_records()
     assert len(real) == 21

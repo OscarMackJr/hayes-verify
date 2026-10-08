@@ -207,6 +207,7 @@
         "tests/test_demo3_criteria_ruling_record.py",
         "tests/test_demo3_degraded_inputs.py",
         "tests/test_demo3_evaluator_output.py",
+        "tests/test_demo3_expected_counts_post_criteria.py",
         "tests/test_demo3_fixture_content.py",
         "tests/test_demo3_layer_hygiene.py",
         "tests/test_demo3_module_surface.py",

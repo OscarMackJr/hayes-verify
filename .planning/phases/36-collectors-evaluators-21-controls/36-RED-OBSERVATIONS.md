@@ -1390,3 +1390,15 @@ Packet 67114 bytes, sha256 `7e525da83542a01cc5bcd10280b22eacfb6a49003c7cebe61c01
 tests/test_demo3_criteria_gate.py` `EXIT=0`; `git diff --stat 470b60ad0bdbe79ea32f957066b3ea4436407db2 HEAD -- src` lists exactly
 `src/hayes_verify/demo3_control_collectors.py` and `src/hayes_verify/demo3_control_evaluators.py` (2 files changed, 106
 insertions(+), 20 deletions(-)).
+Task 4 commit `1b503c0a5a` (`tests/demo3_criteria_gate.py`, `tests/test_demo3_pregate_refusals.py`, the packet, this
+ledger; the removed line in `tests/test_demo3_pregate_refusals.py` is the one `36-16-SUMMARY.md` assertion line; porcelain
+266 = N0; S5 `EXIT=0`; conftest check `0`).
+
+G7 after Task 4 (no src changed in this task), run after the commit: (1) the Phase 36 set, thirteen files:
+`664 passed in 463.13s (0:07:43)`; (3) `tests/test_lint_line_length_regression.py`: `8 passed in 2.17s`. Final sha256:
+collectors `40f4c063730370014c0d2cf8923c66ac943ce9c244ce36a3973e3719900c361e`, evaluators
+`465509324e39fa79b08399c5b622195ec07f4e93330b7e2c3530effa100da072`, `tests/demo3_criteria_gate.py`
+`c1d2c019ceed43b9abc7a3d29cebab0f10761beb197fdb617c36235b3638805f`, `tests/test_demo3_pregate_refusals.py`
+`c181a1f06712fd1d6c659953267f5177e1056289f2ffea42d2f57180808558d5`, packet
+`7e525da83542a01cc5bcd10280b22eacfb6a49003c7cebe61c01344488f69020`. `git diff --quiet HEAD -- src tests docs/demo3`
+`EXIT=0`. Checkpoint stays NOT_PERFORMED; nothing was asked or ruled.

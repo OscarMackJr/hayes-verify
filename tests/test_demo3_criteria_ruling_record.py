@@ -203,6 +203,89 @@ def test_the_criteria_builder_refuses_an_unperformed_checkpoint() -> None:
     assert issubclass(cb.CheckpointMalformedError, ValueError)
 
 
+def _refusal_of(text: str) -> str | None:
+    try:
+        _build(text)
+    except Exception as error:  # noqa: BLE001 - the class name is the thing under test
+        return type(error).__name__
+    return None
+
+
+def _refusal_message(text: str) -> str:
+    try:
+        _build(text)
+    except Exception as error:  # noqa: BLE001
+        return str(error)
+    return ""
+
+
+def _with_raw_notes(text: str, item: str, raw: str) -> str:
+    lines = g._normalise(text).split("\n")
+    start, end = g._item_blocks(lines)[item]
+    for index in range(start, end):
+        if lines[index].startswith(g._NOTES_LABEL):
+            lines[index] = g._NOTES_LABEL + raw
+            return "\n".join(lines)
+    raise AssertionError(f"{item}: no notes line to replace")
+
+
+def test_notes_beside_an_offered_selection_are_refused() -> None:
+    at_r = _checkpoint_text_at(_record()["checkpoint"]["ruling_commit"])
+    note = "only if X"
+    beside = "free-text notes beside a selection other than Other"
+    admit = "Admit as proposed"
+    item = "CRITERION_010"
+
+    assert _refusal_of(at_r) is None
+    assert _build(at_r)["checkpoint"]["ruling_commit"] == _PLACEHOLDER_COMMIT
+
+    refused = {
+        "offered_option_with_notes": (item, admit),
+        "do_not_admit_with_notes": (item, "Do not admit"),
+        "not_ruling_now_with_notes": (item, g.NOT_RULING_NOW),
+        "value_item_with_notes": ("REVIEW_COUNT_010", g.OFFERED_OPTIONS["REVIEW_COUNT_010"][1]),
+    }
+    for row, (name, label) in refused.items():
+        variant = g.ruled_variant(at_r, {name: label}, {name: note})
+        assert _refusal_of(variant) == "CheckpointMalformedError", row
+        assert f"{name}: {beside}" in _refusal_message(variant), row
+
+    quoted_none = g.ruled_variant(at_r, {item: admit}, {item: "none"})
+    assert _refusal_of(quoted_none) == "CheckpointMalformedError", "quoted_none"
+    assert f"{item}: {beside}" in _refusal_message(quoted_none), "quoted_none"
+
+    raw_texts = {
+        "unquoted_note": "only if X",
+        "inner_quote": '"only "if" X"',
+        "quote_then_trailing_space": '"only if X" ',
+        "single_quotes": "'only if X'",
+        "none_then_text": "none, but only if X",
+    }
+    for row, raw in raw_texts.items():
+        variant = _with_raw_notes(g.ruled_variant(at_r, {item: admit}), item, raw)
+        assert _refusal_of(variant) == "CheckpointMalformedError", row
+        assert f"{item}: {beside}" in _refusal_message(variant), row
+        other = _with_raw_notes(g.ruled_variant(at_r, {item: cb.OTHER_LABEL}), item, raw)
+        assert _refusal_of(other) == "CheckpointMalformedError", "other_" + row
+        assert f"{item}: selection 'Other' without free-text notes" in _refusal_message(other)
+
+    other_noted = g.ruled_variant(at_r, {item: cb.OTHER_LABEL}, {item: note})
+    assert _refusal_of(other_noted) is None
+    entry = {e["item_id"]: e for e in _build(other_noted)["items"]}[item]
+    assert entry["selection_kind"] == "OTHER_FREE_TEXT"
+    assert entry["free_text_notes_verbatim"] == note
+    assert entry["ruled_value"] == ev.NOT_RULED
+    assert item in _build(other_noted)["open_items"]
+
+    plain = g.ruled_variant(at_r, {item: "Do not admit"})
+    assert _refusal_of(plain) is None
+    assert {e["item_id"]: e for e in _build(plain)["items"]}[item]["ruled_value"] == (
+        g.LABEL_TO_VALUE[item]["Do not admit"]
+    )
+
+    assert _refusal_of(g.render_checkpoint_skeleton()) == "CheckpointNotPerformedError"
+
+
 def test_the_criteria_object_is_a_well_formed_evaluator_input() -> None:
     criteria = _record()["criteria"]
     assert list(criteria) == list(g.ASKED_CONTROLS)

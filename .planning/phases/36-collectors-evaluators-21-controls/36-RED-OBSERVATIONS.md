@@ -1712,3 +1712,21 @@ HEAD de0e3e44f2. New test
   ['CRITERION_009: ruling line outside its ruling body']`. Digest after: identical to the above.
 - The seventeen Phase 36 files after the commit 94dc1cf456: `971 passed in 1002.17s (0:16:42)`.
 - `tests/test_lint_line_length_regression.py`: `8 passed in 2.39s`.
+
+## 36-19 Task 3
+
+CR36-W1: the criteria builder refuses notes beside an offered selection. N0 = 266, HEAD 6a68b7d8c2.
+
+- RED-A (unfixed builder), node
+  `tests/test_demo3_criteria_ruling_record.py::test_notes_beside_an_offered_selection_are_refused`:
+  `1 failed in 0.60s`; row `offered_option_with_notes`, class-name assertion,
+  `assert None == 'CheckpointMalformedError'`.
+- Fix: `_notes_beside_selection_problems` and its use in `build_criteria_record`. Ruff on the two
+  files: `All checks passed!`.
+- GREEN, `tests/test_demo3_criteria_ruling_record.py`: `13 passed in 4.62s`.
+- A8 digest of `git diff HEAD -- src tests docs/demo3 | sha256sum` before RED-B:
+  `90ca540a6824866f17dfafeed10e20103b92c492b71039fad26b70fa94b7e8c3`; plugin sha256
+  `44007f241476624e27b2fe0ab0e06a804e63903ba17af465cc9d4032c05685b9`.
+- RED-B case `notes_check` (`cb._notes_beside_selection_problems` rebound to return an empty list
+  via a scratchpad plugin), that node: `1 failed in 1.15s`; row `offered_option_with_notes`,
+  `assert None == 'CheckpointMalformedError'`. Digest after: identical to the above.

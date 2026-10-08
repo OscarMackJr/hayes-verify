@@ -96,6 +96,20 @@ def _item_entry(text: str, item: str, selected: str | None) -> dict:
     }
 
 
+def _notes_beside_selection_problems(text: str, selections: dict) -> list[str]:
+    """Items whose selection is not Other yet whose notes line is not exactly the no-notes line."""
+    no_notes = g._NOTES_LABEL + NOTES_NONE
+    bodies = g._item_bodies(text)
+    problems: list[str] = []
+    for item in g.ITEM_IDS:
+        selected = selections[item]
+        if selected is None or selected == OTHER_LABEL:
+            continue
+        if g._body_lines(bodies[item])[1] != no_notes:
+            problems.append(f"{item}: free-text notes beside a selection other than Other")
+    return problems
+
+
 def build_criteria_record(
     checkpoint_text: str,
     *,
@@ -112,6 +126,9 @@ def build_criteria_record(
     if problems:
         raise CheckpointMalformedError("; ".join(problems))
     selections = g.ruled_selection(checkpoint_text)
+    beside = _notes_beside_selection_problems(checkpoint_text, selections)
+    if beside:
+        raise CheckpointMalformedError("; ".join(beside))
     items = [_item_entry(checkpoint_text, item, selections[item]) for item in g.ITEM_IDS]
     values = {entry["item_id"]: entry["ruled_value"] for entry in items}
     return {

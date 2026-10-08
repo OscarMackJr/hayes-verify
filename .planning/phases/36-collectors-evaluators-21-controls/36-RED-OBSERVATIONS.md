@@ -1781,3 +1781,6 @@ f90fd559b4.
 - RED-B `no_value_coupling` (`if`/`then`/`else` deleted from both states):
   `AssertionError: false_with_the_true_reason`; `1 failed in 0.30s`; digest after
   `bce9458bae75b19a3a793417c2b62277dee6ffcdc3aef601a14ac15551a9febb`.
+- Commit 2911ef2171. Seventeen-file Phase 36 set plus `tests/test_demo3_w1_reach.py`,
+  `tests/test_demo3_layer_hygiene.py` (already in the set) and
+  `tests/test_lint_line_length_regression.py`: `987 passed in 1080.77s (0:18:00)`.

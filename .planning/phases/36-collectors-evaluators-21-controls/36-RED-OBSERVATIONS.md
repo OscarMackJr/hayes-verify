@@ -1132,3 +1132,15 @@ RED-B, in memory, plugin `red_plugin.py`, no tracked file edited:
   `AssertionError: (5, 'EVERY', 0, ('FAIL', ('FIELD_VALUE_MISMATCH',)))`, the empty-sample assertion.
 GREEN without the plugin: `201 passed in 184.13s (0:03:04)` for the two files above (the two nodes alone `2 passed in 0.92s`).
 `git diff --quiet HEAD -- src` `EXIT=0` after the disarms.
+Task 4 commit `67893975e7` (`tests/demo3_criteria_gate.py`, `36-REVIEW-PACKET.md`, `tests/test_demo3_pregate_refusals.py`,
+this ledger; porcelain 266 = N0).
+
+G7 after Task 4 (no src changed in this task), run after the commit: the full Phase 36 set including the new file
+`659 passed in 529.31s (0:08:49)`; `tests/test_lint_line_length_regression.py` `8 passed in 2.56s`. Also this plan's
+earlier line-length lines: after the Task 3 commit `5e048935fb` `8 passed in 3.06s`. `$SP/packet_sync.py` prints `[]`;
+`git diff --quiet HEAD -- src tests` `EXIT=0`; `git diff --quiet "$K" HEAD -- docs/demo3
+.planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md tests/test_demo3_criteria_gate.py`
+`EXIT=0`; S5 `EXIT=0`; conftest check `0`; `git diff --stat 51eb562f5f HEAD -- src` lists only
+`src/hayes_verify/demo3_control_evaluators.py` (27 insertions, 8 deletions); that module's sha256
+`cc5dec0a418f712d3c525590529c519ba0e18723472fe94f45d92332ae7e55de`; `docs/demo3/EVALUATOR_OUTPUT.schema.json` sha256
+`5320c2d82f2c2a431499d6b7a58a43e390435ad3a4ea5d4b417b5605e8f72776` (unchanged).

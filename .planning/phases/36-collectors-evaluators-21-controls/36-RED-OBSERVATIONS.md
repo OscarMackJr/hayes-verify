@@ -1437,3 +1437,35 @@ tests/demo3_degraded_matrix.py tests/test_demo3_module_surface.py
 .planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md`: `EXIT=0`. S5: `S5_EXIT=0`;
 conftest check `0`. `git diff --quiet HEAD -- src tests docs/demo3`: `EXIT=0`. Neither the packet nor the record joined this
 commit. The checkpoint stays NOT_PERFORMED; nothing was asked or ruled.
+
+## 36-18 Task 2 -- re-freeze regression sample
+
+Known-failure check negative controls, run by the executor before any run: planted-unknown file
+`failed=1 parsed=1 unknown=['tests/test_planted.py::test_not_known'] errors=0` EXIT=1; planted-known file
+`failed=2 parsed=2 unknown=[] errors=0` EXIT=0. The orchestrator re-ran both after run 3b with the same outputs and exits.
+
+Run 1 (thirteen Phase 36 files), observed by the executor: `664 passed in 498.61s (0:08:18)` (0 failed, 0 errors,
+0 skipped; the pre-registered count 664).
+
+Run 2 (boundaries, shard partition, line length, confinement, W1 reach, credential sweep, phase 30 governance,
+run-record sink, run entrypoint, four demo3 design files), observed by the executor:
+`234 passed, 1 skipped in 959.11s (0:15:59)`; known-failure check `failed=0 parsed=0 unknown=[] errors=0` EXIT=0
+(run by the orchestrator; the executor confirmed the same output on the file). The skip is the one already recorded for
+`tests/test_demo1a_run_entrypoint.py`.
+
+Run 3 (every `tests/test_demo0_*.py`, 31 files), first attempt: CUT OFF at 77 percent with no final summary line
+(the file ends in a progress row showing one `F`). It is not a result and nothing is concluded from it. Cause: the
+executor was stopped by the harness 600 second stall watchdog while polling, and the test process died with it.
+
+Run 3b, ORCHESTRATOR DEVIATION: the orchestrator, not the executor, launched the same command once as a harness
+background run, with no other test process alive: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock
+tests/test_demo0_*.py`, output to `run-3b.txt`. Precedent: Phase 27 plan 27-06. The final summary line, read by the
+executor from the file: `1119 passed in 3247.43s (0:54:07)`. Known-failure check (the executor also ran it on the file):
+`failed=0 parsed=0 unknown=[] errors=0` EXIT=0. The two known `tests/test_demo0_terminal_determinism.py` ids passed
+in this run; 1119 equals 1117 + 2.
+
+Questions digest `2c948647815a6758ba49a54e8f0f3360d70155ef041c2250d94978f6190edf5a`; packet and record unchanged from
+Task 1 (7e525da835... and 348d77cf3d...).
+
+K3 is the commit that adds this section, the last commit of plan 36-18. The ledger cannot hold its own hash; the hash
+is recorded in 36-18-SUMMARY.md.

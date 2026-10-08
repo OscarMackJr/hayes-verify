@@ -809,3 +809,32 @@ behaviour: the value at the path, or None when absent, never a problem), no trac
 `test_presence_reads_refuse_a_reply_of_the_wrong_shape`, `1 failed in 0.28s`,
 `AssertionError: (('EMS-CTRL-020', {}), ('FAIL', ('ARTIFACT_NOT_OBSERVED',)), ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`
 in pass one. GREEN without the plugin: `33 passed in 1.48s` (above).
+Tests commit `1153c64a65` (the test file and this ledger; S5 `EXIT=0`, conftest check `0`, porcelain 266 = N0,
+`git diff --quiet HEAD -- src` `EXIT=0`). Line-length gate after it: `8 passed in 2.24s`.
+
+## 36-13 Task 3
+
+Gap closure PG-WR-02 (control 039) under R36-E8. New test `test_control_039_counts_only_published_shape_reviewers`:
+twelve labelled replies; per row the wrapper's outcome and codes first, then the observed fact, then the
+`S039_ENVIRONMENTS` slot problems (outcome first so that RED-A shows the PASS the plan pre-registers).
+
+RED-A, on the unfixed tree (HEAD `1153c64a65`, test uncommitted), one node id, `1 failed in 0.17s`:
+`AssertionError: ('reviewers_null_members', ('PASS', ('CRITERION_MATCHED',)), ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`
+(the six rows before it kept their outcome, observed fact and problems at K).
+
+GREEN after the fix (`_reviewer_totals_of` behind `_read_fact`): the whole new file `174 passed in 3.20s`; ruff on the two
+files `All checks passed!`. Phase 36 set including the new file, before the src commit:
+`648 passed in 351.74s (0:05:51)`. Src commit `5ce315ca5a` (`demo3_control_collectors.py`, `M`). G7 after the
+commit: boundaries `23 passed in 2.40s`; line-length gate `8 passed in 2.26s`. S5 `EXIT=0`, conftest check `0`,
+porcelain 267 (N0 plus the one uncommitted test file).
+
+RED-B, in memory, plugin `red_plugin.py`, case `reviewer_totals` (`collectors._reviewer_totals_of` rebound to a stub
+with K's behaviour: the length of any `reviewers` list, 0 for anything else), no tracked file edited. Node
+`test_control_039_counts_only_published_shape_reviewers`, `1 failed in 0.18s`,
+`AssertionError: ('reviewers_null_members', ('PASS', ('CRITERION_MATCHED',)), ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`.
+`git diff --quiet HEAD -- src` `EXIT=0` after the disarm.
+
+Final runs, no plugin: the whole new file `174 passed in 2.73s`; `tests/test_suite_shard_partition.py`
+`11 passed in 1.03s`. The new file defines seven test functions (AST): the four of 36-12 and
+`test_control_013_never_drops_a_tag_ruleset`, `test_presence_reads_refuse_a_reply_of_the_wrong_shape`,
+`test_control_039_counts_only_published_shape_reviewers`.

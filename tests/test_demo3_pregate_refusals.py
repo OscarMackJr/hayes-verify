@@ -314,3 +314,77 @@ def test_presence_reads_refuse_a_reply_of_the_wrong_shape() -> None:
         assert (dm.outcome_of(clean), dm.codes_of(clean)) == HUMAN_REVIEW, control_id
         mismatch = dm.evaluate_case(fx.mismatch_case(control_id), control_id)
         assert (dm.outcome_of(mismatch), dm.codes_of(mismatch)) == NOT_OBSERVED, control_id
+
+
+def _reviewer(number: int) -> dict:
+    return {"type": "User", "reviewer": {"login": f"fixture-reviewer-{number}"}}
+
+
+def _required(reviewers: object) -> list:
+    return [{"type": "required_reviewers", "reviewers": reviewers}]
+
+
+def _environment(rules: object) -> dict:
+    return {"name": "fixture-environment-1", "protection_rules": rules}
+
+
+def _environments(*members: object) -> dict:
+    return {"total_count": len(members), "environments": list(members)}
+
+
+# (label, reply, (outcome, codes), observed fact after the fix; None when refused)
+REVIEWER_ROWS = (
+    (
+        "two_reviewers",
+        _environments(_environment(_required([_reviewer(1), _reviewer(2)]))),
+        PASSED,
+        [2],
+    ),
+    (
+        "repeated_entry",
+        _environments(_environment(_required([_reviewer(1), _reviewer(1)]))),
+        PASSED,
+        [2],
+    ),
+    ("one_reviewer", _environments(_environment(_required([_reviewer(1)]))), MISMATCHED, [1]),
+    (
+        "rule_without_reviewers",
+        _environments(_environment([{"type": "wait_timer"}])),
+        MISMATCHED,
+        [0],
+    ),
+    ("no_protection_rules_key", _environments({"name": "x"}), MISMATCHED, [0]),
+    ("no_environment", {"environments": []}, MISMATCHED, []),
+    (
+        "reviewers_null_members",
+        _environments(_environment(_required([None, None]))),
+        REFUSED,
+        None,
+    ),
+    (
+        "reviewers_without_reviewer_object",
+        _environments(_environment(_required([{"id": 1}, {"id": 1}]))),
+        REFUSED,
+        None,
+    ),
+    ("reviewers_not_a_list", _environments(_environment(_required("x"))), REFUSED, None),
+    ("protection_rules_not_a_list", _environments(_environment("junk")), REFUSED, None),
+    ("rule_not_an_object", _environments(_environment([7])), REFUSED, None),
+    ("environment_not_an_object", {"environments": [7]}, REFUSED, None),
+)
+
+
+def test_control_039_counts_only_published_shape_reviewers() -> None:
+    control_id = "EMS-CTRL-039"
+    assert len(REVIEWER_ROWS) == 12
+    assert sc.TEST_REVIEW_COUNT == 2
+    for label, reply, expected, observed in REVIEWER_ROWS:
+        case = fx.build_case(content_overrides={"S039_ENVIRONMENTS": _canonical(reply)})
+        bundle = _bundle_of(case, control_id)
+        wrapper = _evaluate(bundle, case, control_id)
+        got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+        assert got == expected, (label, got, expected)
+        assert bundle["observed"] == observed, (label, bundle["observed"], observed)
+        problems = _slot_problems_of(bundle)["S039_ENVIRONMENTS"]
+        want = ["READ_PATH_ABSENT"] if expected == REFUSED else []
+        assert problems == want, (label, problems, want)

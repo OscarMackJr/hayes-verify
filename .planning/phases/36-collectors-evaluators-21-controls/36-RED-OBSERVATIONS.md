@@ -1806,4 +1806,33 @@ CR36-W4. N0 = 266, HEAD at start 8b6a0dd430. Tree diff digest before the first R
   `test_the_docs_sweep_fires_on_a_planted_file` fails on its first planted assertion,
   `AssertionError: SYNTHETIC_ONLY_VALUE_A`; `1 failed in 0.74s`; tree digest after
   `7d5cfe36e905ae387db7cf60b041752ef8359ef73723cd3d239d9444070df313`.
-- Ruff: both edited files `All checks passed!`.
+- Ruff: both edited files `All checks passed!`. Commit c1bd7f87d1 (two test files, ledger);
+  `tests/test_lint_line_length_regression.py`: `8 passed in 2.26s`.
+
+## 36-19 Task 6 -- closing regression
+
+No repository file edited between the first launch and the last summary line.
+
+- Rebuilds by code (`rebuild_criteria.py`, then `rebuild_post_criteria.py`): both `written`.
+  Digests: `CRITERIA_RULING_RECORD.json`
+  `91659faecbc2c177258b270265cc82ec19e8d63014606ed81b1a3408852822b6`;
+  `EXPECTED_COUNTS_POST_CRITERIA.json`
+  `8c42d50442c146652993365d0a17957def9438c69a471d28f5202c5daaea3229`;
+  `EXPECTED_COUNTS_POST_CRITERIA.md`
+  `d3eec72d882db51bfc71176010743c13b72c4e3364cbfb56706941f8fe149182` (all three unchanged);
+  `CRITERIA_RULING_RECORD.schema.json`
+  `110d7ac99df59cd796039bc8a9da68b089a9a4bef1766636db4f4e4e4a62c446` and
+  `EXPECTED_COUNTS_POST_CRITERIA.schema.json`
+  `6cec9e84fcbcf36f498aab47efb037dfb70b0feb8c9e5c6d63a50a19a53f0c5a` (both byte-identical to the
+  committed files). `git diff --quiet HEAD -- docs/demo3` EXIT=0; no docs/demo3 path in porcelain.
+- Run (1), the seventeen Phase 36 files: `976 passed in 1033.84s (0:17:13)`.
+- Known-failure check controls: planted unknown exits 1 (`unknown=['tests/test_planted.py::test_not_known']`);
+  planted known exits 0.
+- Run (2), the ten-file pin sample: `142 passed in 681.32s (0:11:21)`; the check script
+  `failed=0 parsed=0 unknown=[] errors=0`, EXIT=0.
+- No `tests/test_demo0_*.py` and no suite shard was run: the orchestrator runs the three serial
+  shards and the security re-audit after this plan (T-36-180 accepted).
+- A2 (checkpoint record vs R) EXIT=0; A3 (packet vs K3) EXIT=0.
+- Removed lines vs H0: hygiene 4, post-criteria test 3, ledger 0, `tests/suite_shards.json` 0.
+  `git diff --stat 298025a83e HEAD -- src`: the evaluators module alone (15 insertions);
+  11 paths changed under src, tests, docs. Porcelain 266.

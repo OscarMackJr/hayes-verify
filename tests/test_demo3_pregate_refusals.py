@@ -388,3 +388,155 @@ def test_control_039_counts_only_published_shape_reviewers() -> None:
         problems = _slot_problems_of(bundle)["S039_ENVIRONMENTS"]
         want = ["READ_PATH_ABSENT"] if expected == REFUSED else []
         assert problems == want, (label, problems, want)
+
+
+SLOT_MISMATCH = "SLOT_RECORD_MISMATCH"
+CONFLICTING = ("UNSUPPORTED", ("EVIDENCE_CONFLICTING",))
+MISSING = ("UNSUPPORTED", ("EVIDENCE_MISSING",))
+INSUFFICIENT = ("UNSUPPORTED", ("EVIDENCE_INSUFFICIENT",))
+_S009 = "S009_BRANCH_PROTECTION"
+_S012 = "S012_BRANCH_PROTECTION"
+_S011_BLOB = "S011_CODEOWNERS_BLOB"
+_S011_PROTECTION = "S011_BRANCH_PROTECTION"
+_S017 = "S017_STANDARD_BLOB"
+_S030 = "S030_DR_TEST_RECORD"
+
+
+class _Watched(bytes):
+    """Bytes that remember being decoded."""
+
+    decoded = False
+
+    def decode(self, *args, **kwargs):
+        self.decoded = True
+        return super().decode(*args, **kwargs)
+
+
+def _rekey(case: dict, give_to: str, take_from: str) -> _Watched:
+    """Delete the injected entry of `give_to`, and re-key the entry of `take_from` to it."""
+    held = case["observed_content"]
+    del held[fx.RECORD_ID_BY_SLOT[give_to]]
+    entry = held[fx.RECORD_ID_BY_SLOT[take_from]]
+    entry["slot_id"] = give_to
+    entry["content"] = _Watched(entry["content"])
+    return entry["content"]
+
+
+def _class_entry_of(case: dict, control_id: str) -> dict:
+    return case["acquisition_output"]["classes"][fx.CLASS_BY_CONTROL[control_id]]
+
+
+def _record_of(case: dict, slot_id: str) -> dict:
+    entry = case["acquisition_output"]["classes"][fx.CLASS_BY_SLOT[slot_id]]
+    wanted = fx.RECORD_ID_BY_SLOT[slot_id]
+    return next(item for item in entry["records"] if item["evidence_record_id"] == wanted)
+
+
+def _bundles_and_wrappers(case: dict, monkeypatch: pytest.MonkeyPatch) -> tuple:
+    """Every control's bundle and wrapper, and every argument `json.loads` received meanwhile."""
+    parsed: list = []
+    real = collectors.json.loads
+
+    def spy(data, *args, **kwargs):
+        parsed.append(data)
+        return real(data, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(collectors.json, "loads", spy)
+        bundles = {control_id: _bundle_of(case, control_id) for control_id in fx.CONTROL_IDS}
+    wrappers = {
+        control_id: _evaluate(bundles[control_id], case, control_id)
+        for control_id in fx.CONTROL_IDS
+    }
+    return (bundles, wrappers, parsed)
+
+
+def _check_binding_row(
+    label: str,
+    case: dict,
+    watched: list,
+    named: dict,
+    clean_wrappers: dict,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`named` maps a control to `((outcome, codes), {slot: problems}, observed must be None)`."""
+    bundles, wrappers, parsed = _bundles_and_wrappers(case, monkeypatch)
+    for content in watched:
+        assert not any(seen is content for seen in parsed), (label, "json.loads got the bytes")
+        assert not content.decoded, (label, "the re-keyed bytes were decoded")
+    for control_id, (expected, slot_problems, observed_is_none) in named.items():
+        wrapper = wrappers[control_id]
+        got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+        assert got == expected, (label, control_id, got, expected)
+        have = _slot_problems_of(bundles[control_id])
+        for slot_id, want in slot_problems.items():
+            assert have[slot_id] == want, (label, control_id, slot_id, have[slot_id], want)
+        if observed_is_none:
+            assert bundles[control_id]["observed"] is None, (label, control_id)
+    for control_id in fx.CONTROL_IDS:
+        if control_id not in named:
+            assert wrappers[control_id] == clean_wrappers[control_id], (label, control_id)
+
+
+def test_content_is_bound_to_the_slot_its_phase_35_record_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clean = _clean()
+    bundles, clean_wrappers, _parsed = _bundles_and_wrappers(clean, monkeypatch)
+    for control_id in fx.CONTROL_IDS:
+        assert bundles[control_id]["problems"] == [], (control_id, bundles[control_id])
+
+    case = copy.deepcopy(clean)
+    watched = [_rekey(case, _S009, _S012)]
+    named = {
+        "EMS-CTRL-009": (CONFLICTING, {_S009: [SLOT_MISMATCH]}, True),
+        "EMS-CTRL-012": (MISSING, {_S012: ["SLOT_CONTENT_ABSENT"]}, False),
+    }
+    _check_binding_row("rekey_published_shape", case, watched, named, clean_wrappers, monkeypatch)
+
+    case = copy.deepcopy(clean)
+    watched = [_rekey(case, _S011_BLOB, _S017)]
+    named = {
+        "EMS-CTRL-011": (
+            CONFLICTING,
+            {_S011_BLOB: [SLOT_MISMATCH], _S011_PROTECTION: []},
+            True,
+        ),
+        "EMS-CTRL-017": (MISSING, {_S017: ["SLOT_CONTENT_ABSENT"]}, False),
+    }
+    _check_binding_row(
+        "rekey_original_omitted", case, watched, named, clean_wrappers, monkeypatch
+    )
+
+    case = copy.deepcopy(clean)
+    watched = [_rekey(case, _S017, _S011_BLOB)]
+    named = {
+        "EMS-CTRL-017": (CONFLICTING, {_S017: [SLOT_MISMATCH]}, True),
+        "EMS-CTRL-011": (
+            INSUFFICIENT,
+            {_S011_BLOB: ["SLOT_CONTENT_ABSENT"], _S011_PROTECTION: []},
+            False,
+        ),
+    }
+    _check_binding_row("rekey_mirror", case, watched, named, clean_wrappers, monkeypatch)
+
+    named = {"EMS-CTRL-009": (CONFLICTING, {_S009: [SLOT_MISMATCH]}, True)}
+    for label, source in (
+        ("source_names_no_slot", "fixture:synthetic/unnamed/EV-0001"),
+        (
+            "source_names_two_slots",
+            "fixture:synthetic/s009_branch_protection/s010_branch_protection/EV-0001",
+        ),
+    ):
+        case = copy.deepcopy(clean)
+        _record_of(case, _S009)["source"] = source
+        _check_binding_row(label, case, [], named, clean_wrappers, monkeypatch)
+
+    named = {"EMS-CTRL-030": (CONFLICTING, {_S030: [SLOT_MISMATCH]}, True)}
+    for label, replacement in (
+        ("supplied_entry_slot_replaced_other", "S052_ATTRIBUTION_RECORD"),
+        ("supplied_entry_slot_replaced_none", None),
+    ):
+        case = copy.deepcopy(clean)
+        _class_entry_of(case, "EMS-CTRL-030")["slot_id"] = replacement
+        _check_binding_row(label, case, [], named, clean_wrappers, monkeypatch)

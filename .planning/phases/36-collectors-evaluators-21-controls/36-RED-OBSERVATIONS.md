@@ -839,3 +839,35 @@ Final runs, no plugin: the whole new file `174 passed in 2.73s`; `tests/test_sui
 `test_control_013_never_drops_a_tag_ruleset`, `test_presence_reads_refuse_a_reply_of_the_wrong_shape`,
 `test_control_039_counts_only_published_shape_reviewers`.
 Tests commit `8ca18fadc3`. Line-length gate after it: `8 passed in 2.82s`.
+
+## 36-14 Task 1
+
+Gap closure PG-WR-03 (slot ownership) under R36-E8. N0 = 266; HEAD at dispatch `d84332456a`. New test
+`test_content_is_bound_to_the_slot_its_phase_35_record_names` in `tests/test_demo3_pregate_refusals.py`: the clean
+case (all 21 bundles `problems == []`), then `rekey_published_shape`, `rekey_original_omitted`, `rekey_mirror`,
+`source_names_no_slot`, `source_names_two_slots` and `supplied_entry_slot_replaced` (to `S052_ATTRIBUTION_RECORD` and to
+None), each row asserting first that the re-keyed bytes reached neither `json.loads` (by identity, through a spy) nor
+`decode`, then the named controls' wrapper and slot problems, then that every other control's wrapper equals the clean one.
+
+RED-A, on the unfixed tree (HEAD `d84332456a`, test uncommitted), one node id, `1 failed in 0.15s`, at the first
+assertion of `rekey_published_shape`: `AssertionError: ('rekey_published_shape', 'json.loads got the bytes')`
+(the clean case passed; the re-keyed bytes verified by digest and reached `json.loads`). A first draft asserted the
+decode first and failed at the same row on `('rekey_published_shape', 'the re-keyed bytes were decoded')` because
+`json.loads` itself decodes bytes; the order was swapped so the failing assertion is the one the plan names.
+
+GREEN after the fix (`SLOT_RECORD_MISMATCH`, `_slot_is_bound`, the token in the evaluators' `_CONFLICT_PROBLEMS`, and the
+two pre-registered count edits in `tests/test_demo3_module_surface.py`, 13 to 14 and 6 to 7): the new node,
+`tests/test_demo3_module_surface.py` and `tests/test_demo3_control_collectors.py` together `45 passed in 4.26s`; ruff on
+the four edited files `All checks passed!`. Every pre-registered After value was reproduced at the first run.
+Phase 36 set including the new file, before the src commit: `649 passed in 360.87s (0:06:00)`.
+Src commit `5f76598a4a` (`demo3_control_collectors.py`, `demo3_control_evaluators.py`, `tests/test_demo3_module_surface.py`,
+all `M`; the module-surface diff removes exactly the two pre-registered lines). G7 after the commit: boundaries
+`23 passed in 3.00s`; line-length gate `8 passed in 2.04s`. S5 `EXIT=0`, conftest check `0`, porcelain 267 (N0 plus
+the one uncommitted test file).
+
+RED-B, in memory, plugin `red_plugin.py` in the session scratchpad loaded with `-p red_plugin`, case `slot_binding`
+(`collectors._slot_is_bound` rebound to a stub that always answers True), `PYTHONPATH` the scratchpad; no tracked file
+edited (`git diff --quiet HEAD -- src` `EXIT=0` after). Node
+`test_content_is_bound_to_the_slot_its_phase_35_record_names`, `1 failed in 0.15s`,
+`AssertionError: ('rekey_published_shape', 'json.loads got the bytes')`. GREEN without the plugin: `45 passed in 4.26s`
+(above).

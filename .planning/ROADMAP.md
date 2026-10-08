@@ -1876,7 +1876,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 3/3 | Complete | 2026-10-04 |
 | 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 8/8 | Complete | 2026-10-05 |
 | 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
-| 36. Collectors & Evaluators (21 Controls) | v5.0 | 12/18 | In Progress | - |
+| 36. Collectors & Evaluators (21 Controls) | v5.0 | 15/18 | In Progress | - |
 | 37. Fixture End-to-End Package | v5.0 | 0/TBD | Not started | - |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/TBD | Not started | - |
 

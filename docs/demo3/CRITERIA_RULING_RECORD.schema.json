@@ -1,0 +1,2542 @@
+{
+  "$id": "https://hayes-verify.example/demo3/criteria_ruling.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "checkpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": ".planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md",
+          "type": "string"
+        },
+        "ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "sha256_at_ruling_commit": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "ruling_commit",
+        "sha256_at_ruling_commit"
+      ],
+      "type": "object"
+    },
+    "criteria": {
+      "additionalProperties": false,
+      "properties": {
+        "EMS-CTRL-009": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_EQUALS",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "true",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-010": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_AT_LEAST",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "UNRULED",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {
+                "REVIEW_COUNT": {
+                  "enum": [
+                    1,
+                    2,
+                    3,
+                    "NOT_RULED"
+                  ]
+                }
+              },
+              "required": [
+                "REVIEW_COUNT"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-011": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "ARTIFACT_PRESENT",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "present",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-012": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_EQUALS",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "true",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-013": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_IN_SET",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "UNRULED",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {
+                "AGGREGATION": {
+                  "enum": [
+                    "EVERY",
+                    "ANY",
+                    "NOT_RULED"
+                  ]
+                },
+                "TAG_PATTERN": {
+                  "enum": [
+                    "refs/tags/*",
+                    "refs/tags/v*",
+                    "~ALL",
+                    "NOT_RULED"
+                  ]
+                }
+              },
+              "required": [
+                "AGGREGATION",
+                "TAG_PATTERN"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-014": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_AT_LEAST",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "UNRULED",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {
+                "AGGREGATION": {
+                  "enum": [
+                    "EVERY",
+                    "ANY",
+                    "NOT_RULED"
+                  ]
+                },
+                "LINK_MINIMUM": {
+                  "enum": [
+                    1,
+                    2,
+                    "NOT_RULED"
+                  ]
+                },
+                "SAMPLE_SIZE": {
+                  "enum": [
+                    5,
+                    10,
+                    25,
+                    "NOT_RULED"
+                  ]
+                }
+              },
+              "required": [
+                "AGGREGATION",
+                "LINK_MINIMUM",
+                "SAMPLE_SIZE"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-015": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_EQUALS",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "true",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-017": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "ARTIFACT_PRESENT",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "present",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-018": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_EQUALS",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "enabled",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-019": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_EQUALS",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "204",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-020": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "ARTIFACT_PRESENT",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "present",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-021": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "ARTIFACT_PRESENT",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "present",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-022": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_EQUALS",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "enabled",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-039": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "FIELD_AT_LEAST",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "UNRULED",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {
+                "AGGREGATION": {
+                  "enum": [
+                    "EVERY",
+                    "ANY",
+                    "NOT_RULED"
+                  ]
+                },
+                "REVIEW_COUNT": {
+                  "enum": [
+                    1,
+                    2,
+                    3,
+                    "NOT_RULED"
+                  ]
+                }
+              },
+              "required": [
+                "AGGREGATION",
+                "REVIEW_COUNT"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-042": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "TEXT_PATTERN_PRESENT",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "infrastructure scanner name",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {
+                "PATTERN": {
+                  "enum": [
+                    "checkov",
+                    "tfsec",
+                    "trivy",
+                    "NOT_RULED"
+                  ]
+                }
+              },
+              "required": [
+                "PATTERN"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        },
+        "EMS-CTRL-079": {
+          "additionalProperties": false,
+          "properties": {
+            "comparison_kind": {
+              "const": "ARTIFACT_PRESENT",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ],
+              "type": "string"
+            },
+            "expected": {
+              "const": "present",
+              "type": "string"
+            },
+            "ruled_values": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
+              "type": "object"
+            }
+          },
+          "required": [
+            "comparison_kind",
+            "decision",
+            "expected",
+            "ruled_values"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "EMS-CTRL-009",
+        "EMS-CTRL-010",
+        "EMS-CTRL-011",
+        "EMS-CTRL-012",
+        "EMS-CTRL-013",
+        "EMS-CTRL-014",
+        "EMS-CTRL-015",
+        "EMS-CTRL-017",
+        "EMS-CTRL-018",
+        "EMS-CTRL-019",
+        "EMS-CTRL-020",
+        "EMS-CTRL-021",
+        "EMS-CTRL-022",
+        "EMS-CTRL-039",
+        "EMS-CTRL-042",
+        "EMS-CTRL-079"
+      ],
+      "type": "object"
+    },
+    "design_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "items": {
+      "items": false,
+      "maxItems": 25,
+      "minItems": 25,
+      "prefixItems": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_009",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_009 (D36-02): Is the proposed criterion for EMS-CTRL-009 admitted? Proposal: Administrator enforcement is observed as enabled on the default branch. Comparison: FIELD_EQUALS on enforce_admins.enabled, expected true, read as the JSON boolean true. 36-REVIEW-PACKET.md \u00a7 CRITERION_009 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_010",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_010 (D36-02): Is the proposed criterion for EMS-CTRL-010 admitted? Proposal: The review count is compared to a threshold the developer has not ruled. Comparison: FIELD_AT_LEAST on required_pull_request_reviews.required_approving_review_count, at least the value asked separately as REVIEW_COUNT_010. 36-REVIEW-PACKET.md \u00a7 CRITERION_010 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_011",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_011 (D36-02): Is the proposed criterion for EMS-CTRL-011 admitted? Proposal: A CODEOWNERS file is observed; presence alone is bound to that fact. Comparison: ARTIFACT_PRESENT on CODEOWNERS blob path at the pinned SHA, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_011 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_012",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_012 (D36-02): Is the proposed criterion for EMS-CTRL-012 admitted? Proposal: Required signatures are observed as enabled on the default branch. Comparison: FIELD_EQUALS on required_signatures.enabled, expected true, read as the JSON boolean true. 36-REVIEW-PACKET.md \u00a7 CRITERION_012 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_013",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_013 (D36-02): Is the proposed criterion for EMS-CTRL-013 admitted? Proposal: Ruleset tag patterns are compared to a set the developer has not ruled. Comparison: FIELD_IN_SET on rulesets[].target and rulesets[].conditions.ref_name.include, in the set asked separately as TAG_PATTERN_013 and READING_013. 36-REVIEW-PACKET.md \u00a7 CRITERION_013 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_014",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_014 (D36-02): Is the proposed criterion for EMS-CTRL-014 admitted? Proposal: Linkage is compared over a sample size the developer has not ruled. Comparison: FIELD_AT_LEAST on closingIssuesReferences.totalCount over a pull request sample, at least the value asked separately as SAMPLE_SIZE_014, LINK_MINIMUM_014 and READING_014. 36-REVIEW-PACKET.md \u00a7 CRITERION_014 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_015",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_015 (D36-02): Is the proposed criterion for EMS-CTRL-015 admitted? Proposal: The repository is observed as marked a template; no wider meaning. Comparison: FIELD_EQUALS on is_template, expected true, read as the JSON boolean true. 36-REVIEW-PACKET.md \u00a7 CRITERION_015 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_017",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_017 (D36-02): Is the proposed criterion for EMS-CTRL-017 admitted? Proposal: A standard document is observed; its content adequacy is not judged. Comparison: ARTIFACT_PRESENT on declared standard document path at the pinned SHA, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_017 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_018",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_018 (D36-02): Is the proposed criterion for EMS-CTRL-018 admitted? Proposal: Secret scanning is observed as enabled; an absent block is a read error. Comparison: FIELD_EQUALS on security_and_analysis.secret_scanning.status, expected enabled, read as the JSON string enabled. 36-REVIEW-PACKET.md \u00a7 CRITERION_018 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_019",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_019 (D36-02): Is the proposed criterion for EMS-CTRL-019 admitted? Proposal: Vulnerability alerts are observed as enabled by the endpoint status. Comparison: FIELD_EQUALS on HTTP status of the vulnerability-alerts endpoint, expected 204, read as the JSON integer 204. 36-REVIEW-PACKET.md \u00a7 CRITERION_019 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_020",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_020 (D36-02): Is the proposed criterion for EMS-CTRL-020 admitted? Proposal: A license is observed as declared; compatibility is not judged. Comparison: ARTIFACT_PRESENT on license.spdx_id, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_020 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_021",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_021 (D36-02): Is the proposed criterion for EMS-CTRL-021 admitted? Proposal: A graph-derived SBOM is observed; it is not project SBOM generation. Comparison: ARTIFACT_PRESENT on sbom.packages, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_021 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_022",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_022 (D36-02): Is the proposed criterion for EMS-CTRL-022 admitted? Proposal: Security updates are observed as enabled; triage is not observable. Comparison: FIELD_EQUALS on security_and_analysis.dependabot_security_updates.status, expected enabled, read as the JSON string enabled. 36-REVIEW-PACKET.md \u00a7 CRITERION_022 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_039",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_039 (D36-02): Is the proposed criterion for EMS-CTRL-039 admitted? Proposal: Environment reviewers are compared to an unruled count. Comparison: FIELD_AT_LEAST on environments[].protection_rules[].reviewers, at least the value asked separately as REVIEW_COUNT_039 and READING_039. 36-REVIEW-PACKET.md \u00a7 CRITERION_039 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_042",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_042 (D36-02): Is the proposed criterion for EMS-CTRL-042 admitted? Proposal: A scanner name is observed in workflow text; only presence is read. Comparison: TEXT_PATTERN_PRESENT on workflow file text at the pinned SHA, presence of a literal asked separately as PATTERN_042; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_042 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CRITERION_079",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Admit as proposed",
+                "Do not admit",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Admit as proposed",
+                  "Do not admit",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CRITERION_079 (D36-02): Is the proposed criterion for EMS-CTRL-079 admitted? Proposal: Health files are observed; a review is a human act and is not read. Comparison: ARTIFACT_PRESENT on files.readme and files.security, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_079 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "ADMITTED",
+                "NOT_ADMITTED",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "REVIEW_COUNT_010",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "1",
+                "2",
+                "3",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "1",
+                  "2",
+                  "3",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "REVIEW_COUNT_010 (D36-03): What minimum required_approving_review_count must EMS-CTRL-010's branch protection reply show? This value is used only if CRITERION_010 is admitted; while it is not ruled, EMS-CTRL-010 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                1,
+                2,
+                3,
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "REVIEW_COUNT_039",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "1",
+                "2",
+                "3",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "1",
+                  "2",
+                  "3",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "REVIEW_COUNT_039 (D36-03): What minimum reviewer count must an environment show for EMS-CTRL-039? An environment's count is the number of reviewers entries across its protection_rules. This value is used only if CRITERION_039 is admitted; while it is not ruled, EMS-CTRL-039 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                1,
+                2,
+                3,
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "TAG_PATTERN_013",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "refs/tags/*",
+                "refs/tags/v*",
+                "~ALL",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "refs/tags/*",
+                  "refs/tags/v*",
+                  "~ALL",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "TAG_PATTERN_013 (D36-03): Which tag pattern must EMS-CTRL-013's tag-target rulesets name? Each conditions.ref_name.include entry of a ruleset whose target is tag is compared with the ruled pattern as an exact string; READING_013 asks how the entries combine. This value is used only if CRITERION_013 is admitted; while it is not ruled, EMS-CTRL-013 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "refs/tags/*",
+                "refs/tags/v*",
+                "~ALL",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "SAMPLE_SIZE_014",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "5",
+                "10",
+                "25",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "5",
+                  "10",
+                  "25",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "SAMPLE_SIZE_014 (D36-03): How many pull requests form EMS-CTRL-014's sample? The first N pull request nodes of the recorded reply are taken in recorded order; fewer than N recorded is EVIDENCE_INSUFFICIENT. This value is used only if CRITERION_014 is admitted; while it is not ruled, EMS-CTRL-014 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                5,
+                10,
+                25,
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "LINK_MINIMUM_014",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "1",
+                "2",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "1",
+                  "2",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "LINK_MINIMUM_014 (Open Question 3): What minimum closingIssuesReferences.totalCount must a sampled pull request show for EMS-CTRL-014? The design record lists only SAMPLE_SIZE as unruled, but the comparison also needs this value. It is used only if CRITERION_014 is admitted; while it is not ruled, EMS-CTRL-014 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                1,
+                2,
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "READING_013",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Every entry",
+                "Any entry",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Every entry",
+                  "Any entry",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "READING_013 (Open Question 3): How do the include entries of EMS-CTRL-013's tag-target rulesets combine? The design record states no rule. With no tag-target ruleset the comparison does not match under either option. Used only if CRITERION_013 is admitted; while it is not ruled, EMS-CTRL-013 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "EVERY",
+                "ANY",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "READING_014",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Every pull request",
+                "Any pull request",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Every pull request",
+                  "Any pull request",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "READING_014 (Open Question 3): How do the sampled pull requests of EMS-CTRL-014 combine? The design record states no rule. With an empty sample the comparison does not match under either option. Used only if CRITERION_014 is admitted; while it is not ruled, EMS-CTRL-014 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "EVERY",
+                "ANY",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "READING_039",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Every environment",
+                "Any environment",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Every environment",
+                  "Any environment",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "READING_039 (Open Question 3): How do the environments of EMS-CTRL-039 combine? The design record states no rule. With no environment the comparison does not match under either option. Used only if CRITERION_039 is admitted; while it is not ruled, EMS-CTRL-039 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "EVERY",
+                "ANY",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "PATTERN_042",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "checkov",
+                "tfsec",
+                "trivy",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "checkov",
+                  "tfsec",
+                  "trivy",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "PATTERN_042 (Open Question 3): Which literal must EMS-CTRL-042's workflow text contain? The design record's expected value, infrastructure scanner name, is a description, not a literal. The ruled literal is matched as an exact, case-sensitive substring. Used only if CRITERION_042 is admitted; while it is not ruled, EMS-CTRL-042 emits UNSUPPORTED with PATTERN_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "checkov",
+                "tfsec",
+                "trivy",
+                "NOT_RULED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "ASKED_UNANSWERED",
+                "NOT_ASKED"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "array"
+    },
+    "open_items": {
+      "items": {
+        "enum": [
+          "CRITERION_009",
+          "CRITERION_010",
+          "CRITERION_011",
+          "CRITERION_012",
+          "CRITERION_013",
+          "CRITERION_014",
+          "CRITERION_015",
+          "CRITERION_017",
+          "CRITERION_018",
+          "CRITERION_019",
+          "CRITERION_020",
+          "CRITERION_021",
+          "CRITERION_022",
+          "CRITERION_039",
+          "CRITERION_042",
+          "CRITERION_079",
+          "REVIEW_COUNT_010",
+          "REVIEW_COUNT_039",
+          "TAG_PATTERN_013",
+          "SAMPLE_SIZE_014",
+          "LINK_MINIMUM_014",
+          "READING_013",
+          "READING_014",
+          "READING_039",
+          "PATTERN_042"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "record_kind": {
+      "const": "DEMO3_CRITERIA_RULING_RECORD",
+      "type": "string"
+    },
+    "review_packet": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "path": {
+          "const": ".planning/phases/36-collectors-evaluators-21-controls/36-REVIEW-PACKET.md",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ruled_items": {
+      "items": {
+        "enum": [
+          "CRITERION_009",
+          "CRITERION_010",
+          "CRITERION_011",
+          "CRITERION_012",
+          "CRITERION_013",
+          "CRITERION_014",
+          "CRITERION_015",
+          "CRITERION_017",
+          "CRITERION_018",
+          "CRITERION_019",
+          "CRITERION_020",
+          "CRITERION_021",
+          "CRITERION_022",
+          "CRITERION_039",
+          "CRITERION_042",
+          "CRITERION_079",
+          "REVIEW_COUNT_010",
+          "REVIEW_COUNT_039",
+          "TAG_PATTERN_013",
+          "SAMPLE_SIZE_014",
+          "LINK_MINIMUM_014",
+          "READING_013",
+          "READING_014",
+          "READING_039",
+          "PATTERN_042"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "statement": {
+      "const": "Built by code from the D36-01 checkpoint record at its ruling commit. Every question, label and note is transcribed verbatim; nothing is inferred, and free text is never mapped onto an option.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "checkpoint",
+    "criteria",
+    "design_record",
+    "items",
+    "open_items",
+    "record_kind",
+    "review_packet",
+    "ruled_items",
+    "schema_version",
+    "statement"
+  ],
+  "type": "object"
+}

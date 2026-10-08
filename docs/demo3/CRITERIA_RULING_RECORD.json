@@ -1,0 +1,491 @@
+{
+  "checkpoint": {
+    "path": ".planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md",
+    "ruling_commit": "268fca792c965df699d1f0ba7608faec8b421757",
+    "sha256_at_ruling_commit": "56ef7cf3d37c4c43cdab89e1188f57b3e3adbc59056411347e8d4184dcbb9cd8"
+  },
+  "criteria": {
+    "EMS-CTRL-009": {
+      "comparison_kind": "FIELD_EQUALS",
+      "decision": "ADMITTED",
+      "expected": "true",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-010": {
+      "comparison_kind": "FIELD_AT_LEAST",
+      "decision": "ADMITTED",
+      "expected": "UNRULED",
+      "ruled_values": {
+        "REVIEW_COUNT": 1
+      }
+    },
+    "EMS-CTRL-011": {
+      "comparison_kind": "ARTIFACT_PRESENT",
+      "decision": "ADMITTED",
+      "expected": "present",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-012": {
+      "comparison_kind": "FIELD_EQUALS",
+      "decision": "ADMITTED",
+      "expected": "true",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-013": {
+      "comparison_kind": "FIELD_IN_SET",
+      "decision": "ADMITTED",
+      "expected": "UNRULED",
+      "ruled_values": {
+        "AGGREGATION": "EVERY",
+        "TAG_PATTERN": "refs/tags/*"
+      }
+    },
+    "EMS-CTRL-014": {
+      "comparison_kind": "FIELD_AT_LEAST",
+      "decision": "ADMITTED",
+      "expected": "UNRULED",
+      "ruled_values": {
+        "AGGREGATION": "EVERY",
+        "LINK_MINIMUM": 1,
+        "SAMPLE_SIZE": 5
+      }
+    },
+    "EMS-CTRL-015": {
+      "comparison_kind": "FIELD_EQUALS",
+      "decision": "ADMITTED",
+      "expected": "true",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-017": {
+      "comparison_kind": "ARTIFACT_PRESENT",
+      "decision": "ADMITTED",
+      "expected": "present",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-018": {
+      "comparison_kind": "FIELD_EQUALS",
+      "decision": "ADMITTED",
+      "expected": "enabled",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-019": {
+      "comparison_kind": "FIELD_EQUALS",
+      "decision": "ADMITTED",
+      "expected": "204",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-020": {
+      "comparison_kind": "ARTIFACT_PRESENT",
+      "decision": "ADMITTED",
+      "expected": "present",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-021": {
+      "comparison_kind": "ARTIFACT_PRESENT",
+      "decision": "ADMITTED",
+      "expected": "present",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-022": {
+      "comparison_kind": "FIELD_EQUALS",
+      "decision": "ADMITTED",
+      "expected": "enabled",
+      "ruled_values": {}
+    },
+    "EMS-CTRL-039": {
+      "comparison_kind": "FIELD_AT_LEAST",
+      "decision": "ADMITTED",
+      "expected": "UNRULED",
+      "ruled_values": {
+        "AGGREGATION": "EVERY",
+        "REVIEW_COUNT": 1
+      }
+    },
+    "EMS-CTRL-042": {
+      "comparison_kind": "TEXT_PATTERN_PRESENT",
+      "decision": "ADMITTED",
+      "expected": "infrastructure scanner name",
+      "ruled_values": {
+        "PATTERN": "checkov"
+      }
+    },
+    "EMS-CTRL-079": {
+      "comparison_kind": "ARTIFACT_PRESENT",
+      "decision": "ADMITTED",
+      "expected": "present",
+      "ruled_values": {}
+    }
+  },
+  "design_record": {
+    "path": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+    "sha256": "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+  },
+  "items": [
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_009",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_009 (D36-02): Is the proposed criterion for EMS-CTRL-009 admitted? Proposal: Administrator enforcement is observed as enabled on the default branch. Comparison: FIELD_EQUALS on enforce_admins.enabled, expected true, read as the JSON boolean true. 36-REVIEW-PACKET.md \u00a7 CRITERION_009 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_010",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_010 (D36-02): Is the proposed criterion for EMS-CTRL-010 admitted? Proposal: The review count is compared to a threshold the developer has not ruled. Comparison: FIELD_AT_LEAST on required_pull_request_reviews.required_approving_review_count, at least the value asked separately as REVIEW_COUNT_010. 36-REVIEW-PACKET.md \u00a7 CRITERION_010 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_011",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_011 (D36-02): Is the proposed criterion for EMS-CTRL-011 admitted? Proposal: A CODEOWNERS file is observed; presence alone is bound to that fact. Comparison: ARTIFACT_PRESENT on CODEOWNERS blob path at the pinned SHA, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_011 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_012",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_012 (D36-02): Is the proposed criterion for EMS-CTRL-012 admitted? Proposal: Required signatures are observed as enabled on the default branch. Comparison: FIELD_EQUALS on required_signatures.enabled, expected true, read as the JSON boolean true. 36-REVIEW-PACKET.md \u00a7 CRITERION_012 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_013",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_013 (D36-02): Is the proposed criterion for EMS-CTRL-013 admitted? Proposal: Ruleset tag patterns are compared to a set the developer has not ruled. Comparison: FIELD_IN_SET on rulesets[].target and rulesets[].conditions.ref_name.include, in the set asked separately as TAG_PATTERN_013 and READING_013. 36-REVIEW-PACKET.md \u00a7 CRITERION_013 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_014",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_014 (D36-02): Is the proposed criterion for EMS-CTRL-014 admitted? Proposal: Linkage is compared over a sample size the developer has not ruled. Comparison: FIELD_AT_LEAST on closingIssuesReferences.totalCount over a pull request sample, at least the value asked separately as SAMPLE_SIZE_014, LINK_MINIMUM_014 and READING_014. 36-REVIEW-PACKET.md \u00a7 CRITERION_014 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_015",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_015 (D36-02): Is the proposed criterion for EMS-CTRL-015 admitted? Proposal: The repository is observed as marked a template; no wider meaning. Comparison: FIELD_EQUALS on is_template, expected true, read as the JSON boolean true. 36-REVIEW-PACKET.md \u00a7 CRITERION_015 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_017",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_017 (D36-02): Is the proposed criterion for EMS-CTRL-017 admitted? Proposal: A standard document is observed; its content adequacy is not judged. Comparison: ARTIFACT_PRESENT on declared standard document path at the pinned SHA, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_017 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_018",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_018 (D36-02): Is the proposed criterion for EMS-CTRL-018 admitted? Proposal: Secret scanning is observed as enabled; an absent block is a read error. Comparison: FIELD_EQUALS on security_and_analysis.secret_scanning.status, expected enabled, read as the JSON string enabled. 36-REVIEW-PACKET.md \u00a7 CRITERION_018 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_019",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_019 (D36-02): Is the proposed criterion for EMS-CTRL-019 admitted? Proposal: Vulnerability alerts are observed as enabled by the endpoint status. Comparison: FIELD_EQUALS on HTTP status of the vulnerability-alerts endpoint, expected 204, read as the JSON integer 204. 36-REVIEW-PACKET.md \u00a7 CRITERION_019 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_020",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_020 (D36-02): Is the proposed criterion for EMS-CTRL-020 admitted? Proposal: A license is observed as declared; compatibility is not judged. Comparison: ARTIFACT_PRESENT on license.spdx_id, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_020 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_021",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_021 (D36-02): Is the proposed criterion for EMS-CTRL-021 admitted? Proposal: A graph-derived SBOM is observed; it is not project SBOM generation. Comparison: ARTIFACT_PRESENT on sbom.packages, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_021 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_022",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_022 (D36-02): Is the proposed criterion for EMS-CTRL-022 admitted? Proposal: Security updates are observed as enabled; triage is not observable. Comparison: FIELD_EQUALS on security_and_analysis.dependabot_security_updates.status, expected enabled, read as the JSON string enabled. 36-REVIEW-PACKET.md \u00a7 CRITERION_022 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_039",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_039 (D36-02): Is the proposed criterion for EMS-CTRL-039 admitted? Proposal: Environment reviewers are compared to an unruled count. Comparison: FIELD_AT_LEAST on environments[].protection_rules[].reviewers, at least the value asked separately as REVIEW_COUNT_039 and READING_039. 36-REVIEW-PACKET.md \u00a7 CRITERION_039 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_042",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_042 (D36-02): Is the proposed criterion for EMS-CTRL-042 admitted? Proposal: A scanner name is observed in workflow text; only presence is read. Comparison: TEXT_PATTERN_PRESENT on workflow file text at the pinned SHA, presence of a literal asked separately as PATTERN_042; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_042 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CRITERION_079",
+      "option_selected_verbatim": "Admit as proposed",
+      "options_offered": [
+        "Admit as proposed",
+        "Do not admit",
+        "Not ruling now"
+      ],
+      "question_as_asked": "CRITERION_079 (D36-02): Is the proposed criterion for EMS-CTRL-079 admitted? Proposal: Health files are observed; a review is a human act and is not read. Comparison: ARTIFACT_PRESENT on files.readme and files.security, presence only; a match routes to human review and never to PASS (PRESENCE_ONLY ruling). 36-REVIEW-PACKET.md \u00a7 CRITERION_079 states how Hayes reads it, the evidence slots it needs and what each answer changes. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "ADMITTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "REVIEW_COUNT_010",
+      "option_selected_verbatim": "1",
+      "options_offered": [
+        "1",
+        "2",
+        "3",
+        "Not ruling now"
+      ],
+      "question_as_asked": "REVIEW_COUNT_010 (D36-03): What minimum required_approving_review_count must EMS-CTRL-010's branch protection reply show? This value is used only if CRITERION_010 is admitted; while it is not ruled, EMS-CTRL-010 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": 1,
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "REVIEW_COUNT_039",
+      "option_selected_verbatim": "1",
+      "options_offered": [
+        "1",
+        "2",
+        "3",
+        "Not ruling now"
+      ],
+      "question_as_asked": "REVIEW_COUNT_039 (D36-03): What minimum reviewer count must an environment show for EMS-CTRL-039? An environment's count is the number of reviewers entries across its protection_rules. This value is used only if CRITERION_039 is admitted; while it is not ruled, EMS-CTRL-039 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": 1,
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "TAG_PATTERN_013",
+      "option_selected_verbatim": "refs/tags/*",
+      "options_offered": [
+        "refs/tags/*",
+        "refs/tags/v*",
+        "~ALL",
+        "Not ruling now"
+      ],
+      "question_as_asked": "TAG_PATTERN_013 (D36-03): Which tag pattern must EMS-CTRL-013's tag-target rulesets name? Each conditions.ref_name.include entry of a ruleset whose target is tag is compared with the ruled pattern as an exact string; READING_013 asks how the entries combine. This value is used only if CRITERION_013 is admitted; while it is not ruled, EMS-CTRL-013 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "refs/tags/*",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "SAMPLE_SIZE_014",
+      "option_selected_verbatim": "5",
+      "options_offered": [
+        "5",
+        "10",
+        "25",
+        "Not ruling now"
+      ],
+      "question_as_asked": "SAMPLE_SIZE_014 (D36-03): How many pull requests form EMS-CTRL-014's sample? The first N pull request nodes of the recorded reply are taken in recorded order; fewer than N recorded is EVIDENCE_INSUFFICIENT. This value is used only if CRITERION_014 is admitted; while it is not ruled, EMS-CTRL-014 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": 5,
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "LINK_MINIMUM_014",
+      "option_selected_verbatim": "1",
+      "options_offered": [
+        "1",
+        "2",
+        "Not ruling now"
+      ],
+      "question_as_asked": "LINK_MINIMUM_014 (Open Question 3): What minimum closingIssuesReferences.totalCount must a sampled pull request show for EMS-CTRL-014? The design record lists only SAMPLE_SIZE as unruled, but the comparison also needs this value. It is used only if CRITERION_014 is admitted; while it is not ruled, EMS-CTRL-014 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": 1,
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "READING_013",
+      "option_selected_verbatim": "Every entry",
+      "options_offered": [
+        "Every entry",
+        "Any entry",
+        "Not ruling now"
+      ],
+      "question_as_asked": "READING_013 (Open Question 3): How do the include entries of EMS-CTRL-013's tag-target rulesets combine? The design record states no rule. With no tag-target ruleset the comparison does not match under either option. Used only if CRITERION_013 is admitted; while it is not ruled, EMS-CTRL-013 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "EVERY",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "READING_014",
+      "option_selected_verbatim": "Every pull request",
+      "options_offered": [
+        "Every pull request",
+        "Any pull request",
+        "Not ruling now"
+      ],
+      "question_as_asked": "READING_014 (Open Question 3): How do the sampled pull requests of EMS-CTRL-014 combine? The design record states no rule. With an empty sample the comparison does not match under either option. Used only if CRITERION_014 is admitted; while it is not ruled, EMS-CTRL-014 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "EVERY",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "READING_039",
+      "option_selected_verbatim": "Every environment",
+      "options_offered": [
+        "Every environment",
+        "Any environment",
+        "Not ruling now"
+      ],
+      "question_as_asked": "READING_039 (Open Question 3): How do the environments of EMS-CTRL-039 combine? The design record states no rule. With no environment the comparison does not match under either option. Used only if CRITERION_039 is admitted; while it is not ruled, EMS-CTRL-039 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "EVERY",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "PATTERN_042",
+      "option_selected_verbatim": "checkov",
+      "options_offered": [
+        "checkov",
+        "tfsec",
+        "trivy",
+        "Not ruling now"
+      ],
+      "question_as_asked": "PATTERN_042 (Open Question 3): Which literal must EMS-CTRL-042's workflow text contain? The design record's expected value, infrastructure scanner name, is a description, not a literal. The ruled literal is matched as an exact, case-sensitive substring. Used only if CRITERION_042 is admitted; while it is not ruled, EMS-CTRL-042 emits UNSUPPORTED with PATTERN_NOT_DEVELOPER_RULED. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "checkov",
+      "selection_kind": "OFFERED_OPTION"
+    }
+  ],
+  "open_items": [],
+  "record_kind": "DEMO3_CRITERIA_RULING_RECORD",
+  "review_packet": {
+    "commit": "1e27cfa3ee64f31d2134df396e3d5bd64db1ea63",
+    "path": ".planning/phases/36-collectors-evaluators-21-controls/36-REVIEW-PACKET.md",
+    "sha256": "7e525da83542a01cc5bcd10280b22eacfb6a49003c7cebe61c01344488f69020"
+  },
+  "ruled_items": [
+    "CRITERION_009",
+    "CRITERION_010",
+    "CRITERION_011",
+    "CRITERION_012",
+    "CRITERION_013",
+    "CRITERION_014",
+    "CRITERION_015",
+    "CRITERION_017",
+    "CRITERION_018",
+    "CRITERION_019",
+    "CRITERION_020",
+    "CRITERION_021",
+    "CRITERION_022",
+    "CRITERION_039",
+    "CRITERION_042",
+    "CRITERION_079",
+    "REVIEW_COUNT_010",
+    "REVIEW_COUNT_039",
+    "TAG_PATTERN_013",
+    "SAMPLE_SIZE_014",
+    "LINK_MINIMUM_014",
+    "READING_013",
+    "READING_014",
+    "READING_039",
+    "PATTERN_042"
+  ],
+  "schema_version": "1",
+  "statement": "Built by code from the D36-01 checkpoint record at its ruling commit. Every question, label and note is transcribed verbatim; nothing is inferred, and free text is never mapped onto an option."
+}

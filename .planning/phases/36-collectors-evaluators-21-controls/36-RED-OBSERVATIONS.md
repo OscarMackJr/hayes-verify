@@ -1402,3 +1402,38 @@ collectors `40f4c063730370014c0d2cf8923c66ac943ce9c244ce36a3973e3719900c361e`, e
 `c181a1f06712fd1d6c659953267f5177e1056289f2ffea42d2f57180808558d5`, packet
 `7e525da83542a01cc5bcd10280b22eacfb6a49003c7cebe61c01344488f69020`. `git diff --quiet HEAD -- src tests docs/demo3`
 `EXIT=0`. Checkpoint stays NOT_PERFORMED; nothing was asked or ruled.
+
+## 36-18 Task 1 -- rebuilt by code, pins confirmed
+
+N0 = 266 (HEAD e0ea67051a328f7c9c3d2d8479c0264f66f0bed6). Interpreter binding: `hayes_verify.__file__` is
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. Process check before the work: `0`.
+
+Step 1, guard before any write (scratch `guard.py`: `g.checkpoint_state`, the count of None selections, the count of
+None asked questions, `g.asked_item_problems`): `NOT_PERFORMED 25 25 []`.
+
+Step 2, `packet_sync.py --write`: `[]` then `written 67114 7e525da83542a01cc5bcd10280b22eacfb6a49003c7cebe61c01344488f69020 False`.
+`record_rebuild.py` (guard repeated inside it, exits 1 without writing otherwise):
+`written 9754 348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3`.
+
+Step 3, `git status --porcelain -- <packet> <record>` printed nothing: both are byte-identical to HEAD. Porcelain 266.
+
+Step 4, the verify command printed
+`(25, 'NOT_PERFORMED', True, True, [], True, '348d77cf3de4a772', 0, 0, '2c948647815a6758', True, True, '5320c2d82f2c2a43', 1, 0, True, 23)`
+and exited 0, equal to the pre-registered tuple. Questions digest in full:
+`2c948647815a6758ba49a54e8f0f3360d70155ef041c2250d94978f6190edf5a`. `packet_sync.py` (no flag): `[]`.
+Packet 67114 bytes sha256 `7e525da83542a01cc5bcd10280b22eacfb6a49003c7cebe61c01344488f69020`; record 9754 bytes sha256
+`348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3`; `docs/demo3/EVALUATOR_OUTPUT.schema.json` 17976 bytes
+sha256 `5320c2d82f2c2a431499d6b7a58a43e390435ad3a4ea5d4b417b5605e8f72776`. The 23 test-function names of
+`tests/test_demo3_pregate_refusals.py` equal the 23 pre-registered names (set equality `True`, count 23).
+
+Step 5, `git diff --stat 470b60ad0bdbe79ea32f957066b3ea4436407db2 HEAD -- src`: `src/hayes_verify/demo3_control_collectors.py`
+(68 lines changed) and `src/hayes_verify/demo3_control_evaluators.py` (58 lines changed); 2 files changed, 106
+insertions(+), 20 deletions(-).
+
+Step 6, `git diff --quiet 470b60ad0bdbe79ea32f957066b3ea4436407db2 HEAD -- src/hayes_verify/demo3_comparison_kinds.py
+docs/demo3 tests/test_demo3_criteria_gate.py tests/test_demo1a_profile_boundaries.py tests/demo3_applicability_seam.py
+tests/demo3_synthetic_criteria.py tests/demo3_fixture_content.py tests/demo3_evaluator_output_builder.py
+tests/demo3_degraded_matrix.py tests/test_demo3_module_surface.py
+.planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md`: `EXIT=0`. S5: `S5_EXIT=0`;
+conftest check `0`. `git diff --quiet HEAD -- src tests docs/demo3`: `EXIT=0`. Neither the packet nor the record joined this
+commit. The checkpoint stays NOT_PERFORMED; nothing was asked or ruled.

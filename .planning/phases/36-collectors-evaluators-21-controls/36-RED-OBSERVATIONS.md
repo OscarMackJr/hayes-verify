@@ -1579,3 +1579,33 @@ Companion runs, background, one process at a time:
   way (`1 failed in 0.28s`) and it does not import the new file. Not edited; reported to the orchestrator.
 - `tests/test_demo1a_profile_boundaries.py tests/test_demo2_layer_confinement.py
   tests/test_demo3_w1_reach.py tests/test_lint_line_length_regression.py`: `49 passed in 58.71s`.
+
+## 36-10 R36-E11
+
+Ruling recorded at commit `fd4266a052` in `36-EXECUTION-RULINGS.md` (R36-E11), selected verbatim
+"Pin both states (Recommended)". Test commit `3ec848f4eb`. REDs in memory through `$SP` plugin
+`red36_11` (no tracked file edited). The checkpoint record is not edited:
+`git diff --quiet 268fca792c965df699d1f0ba7608faec8b421757 HEAD -- <record>` exits 0.
+
+Observation that forced the change, node
+`tests/test_demo3_pregate_refusals.py::test_a_ruling_line_outside_its_ruling_body_is_reported`, before the edit:
+`AssertionError: ('state', 'committed_record', 'PERFORMED')`, `assert 'PERFORMED' == 'NOT_PERFORMED'`,
+`1 failed in 0.66s`.
+
+Edit: the `committed_record` row reads `cb.blob_bytes_at(K3, checkpoint path)` instead of the working
+tree and keeps every assertion (problems, state, selections, `_RECORD_SHA256`); the row count assertion
+is untouched. After the loop, a helper asserts for the blob at R: its sha256 equals the digest in
+`docs/demo3/CRITERIA_RULING_RECORD.json` checkpoint binding, the cited ruling commit equals R, the
+working-tree record equals the blob, `asked_item_problems` is `[]`, state `PERFORMED`, 25 selections, none None.
+
+GREEN, same node: `1 passed in 0.66s`.
+
+1. RED (a), K3 read rebound to return the working-tree bytes. Same node: `1 failed in 0.56s`,
+   `AssertionError: ('state', 'committed_record', 'PERFORMED')` (the row really reads K3).
+2. RED (b), one byte appended to the bytes handed back for R. Same node: `1 failed in 0.83s`,
+   `AssertionError: blob at R`.
+
+Companion runs: fifteen Phase 36 files `955 passed in 390.85s (0:06:30)`;
+`tests/test_suite_shard_partition.py tests/test_lint_line_length_regression.py`: `19 passed in 3.12s`.
+Ruff check passes on the edited file; `ruff format --check` flags only a pre-existing line (516)
+outside this edit.

@@ -1710,3 +1710,5 @@ HEAD de0e3e44f2. New test
   `line.startswith(g._RULING_LINE_PREFIXES)` via a scratchpad plugin), that node:
   `1 failed in 0.62s`; row `two_spaces`, problems assertion, `assert [] ==
   ['CRITERION_009: ruling line outside its ruling body']`. Digest after: identical to the above.
+- The seventeen Phase 36 files after the commit 94dc1cf456: `971 passed in 1002.17s (0:16:42)`.
+- `tests/test_lint_line_length_regression.py`: `8 passed in 2.39s`.

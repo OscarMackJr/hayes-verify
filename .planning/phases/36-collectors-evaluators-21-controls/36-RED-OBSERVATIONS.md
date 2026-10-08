@@ -838,3 +838,4 @@ Final runs, no plugin: the whole new file `174 passed in 2.73s`; `tests/test_sui
 `11 passed in 1.03s`. The new file defines seven test functions (AST): the four of 36-12 and
 `test_control_013_never_drops_a_tag_ruleset`, `test_presence_reads_refuse_a_reply_of_the_wrong_shape`,
 `test_control_039_counts_only_published_shape_reviewers`.
+Tests commit `8ca18fadc3`. Line-length gate after it: `8 passed in 2.82s`.

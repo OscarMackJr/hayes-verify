@@ -690,3 +690,22 @@ one block; each reports its own `1 failed` and no result is mixed. Every later t
 
 AST count of `tests/test_demo3_criteria_gate.py`: 16 top-level test functions. Shard-3 gains the file in sorted
 position; `tests/test_suite_shard_partition.py` `11 passed`.
+
+Commit `6f75f6adf3`: the test file, the manifest row and this section, listed `A`, `M`, `M`.
+
+## 36-07 pre-gate regression sample
+
+Questions digest (sha256 of the canonical JSON of the item ids, headers, questions, offered options and option
+descriptions, as computed by `test_questions_are_pinned_neutral_and_within_tool_limits`):
+`2c948647815a6758ba49a54e8f0f3360d70155ef041c2250d94978f6190edf5a`.
+
+Both runs one background process at a time, process count 0 before each launch; the known-failure check is the
+session script run over each output file.
+- (1) the twelve Phase 36 test files together (the eleven earlier files and `tests/test_demo3_criteria_gate.py`):
+  `474 passed in 358.60s (0:05:58)`; check `failed=0 parsed=0 unknown=[] errors=0` exit 0.
+- (2) `tests/test_demo3_design_gate.py`, `tests/test_demo3_design_ruling_record.py`,
+  `tests/test_demo3_expected_counts.py`, `tests/test_demo3_support_derivation.py`,
+  `tests/test_demo1a_profile_boundaries.py`, `tests/test_suite_shard_partition.py`,
+  `tests/test_lint_line_length_regression.py`: `95 passed in 451.03s (0:07:31)`; check
+  `failed=0 parsed=0 unknown=[] errors=0` exit 0, so the failed ids (none) are a subset of the known set.
+`git diff --quiet c8f82276c4 HEAD -- src docs/demo3` printed `EXIT=0`; the porcelain count is 266 (N0).

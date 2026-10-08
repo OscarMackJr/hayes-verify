@@ -900,3 +900,56 @@ always answers False), no tracked file edited (`git diff --quiet HEAD -- src` `E
 `test_a_repeated_record_id_in_a_class_entry_is_refused`, `1 failed in 0.13s`,
 `AssertionError: ('repeated_record_other_digest', 'EMS-CTRL-009', ('PASS', ('CRITERION_MATCHED',)),
 ('UNSUPPORTED', ('EVIDENCE_CONFLICTING',)))`. GREEN without the plugin: `289 passed in 6.03s` (above).
+
+## 36-14 Task 3
+
+Gap closure PG-WR-06 (applicability record bound to its control, code and citations validated) under R36-E8. Three new
+tests in `tests/test_demo3_pregate_refusals.py`:
+`test_an_applicability_record_is_bound_to_its_control` (rows seam, bound, misbound_unknown, misbound_other,
+ems_stamp_without_control, unknown_key, then the real records: real_filed_under_another and real_own for all 21),
+`test_an_applicability_code_or_citation_is_validated_before_it_is_echoed` (free_text_code, lower_case_code,
+citation_bad_commit, citation_path_traversal, citation_valid, then the equivalence with the frozen `condition_code` and
+`applicability_rule_citation` definitions validated with `jsonschema` over a corpus of 19 codes and 57 citations), and
+`test_the_real_resolver_records_carry_only_the_admitted_keys`. The real resolver records come from
+`gate.real_applicability_records`, cached once per process (about 85 s).
+
+RED-A, on the unfixed tree (HEAD `49c03eeecf`, tests uncommitted), one node id each:
+- `test_an_applicability_record_is_bound_to_its_control`, `1 failed in 0.26s`:
+  `AssertionError: ('misbound_unknown', ('PASS', ('CRITERION_MATCHED',)), ('UNSUPPORTED', ('APPLICABILITY_RECORD_MALFORMED',)))`
+  (seam and bound passed at K).
+- `test_an_applicability_code_or_citation_is_validated_before_it_is_echoed`, `1 failed in 0.40s`:
+  `AssertionError: ('free_text_code', ('UNSUPPORTED', ('EVALUATOR_NOT_INVOKED', 'free text with<newline>newline')),
+  ('UNSUPPORTED', ('APPLICABILITY_RECORD_MALFORMED',)))` (the echoed text; `<newline>` stands for the line break
+  inside the quoted text).
+- `test_the_real_resolver_records_carry_only_the_admitted_keys`, green before the fix: `1 passed in 87.01s (0:01:27)`.
+
+GREEN after the fix (`_APPLICABILITY_RECORD_KEYS`, `_code_is_well_formed`, `_citation_is_well_formed`,
+`_applicability_malformed`, `_applicability_misbound` called by `_evaluate` through `globals()`, evaluators module only,
+and the pre-registered edit to the `records = ...` line of `tests/test_demo3_module_surface.py`): the new file and
+`tests/test_demo3_module_surface.py` together `191 passed in 85.53s (0:01:25)`; ruff on the three edited files
+`All checks passed!`. Every pre-registered After value was reproduced at the first run; the equivalence corpus agreed
+with the frozen definitions in every case. Phase 36 set including the new file, before the src commit:
+`653 passed in 445.42s (0:07:25)`. Src commit `0a9cb9fd71` (`demo3_control_evaluators.py`,
+`tests/test_demo3_module_surface.py`, both `M`; the module-surface diff removes exactly the `dict.fromkeys` line).
+G7 after the commit: boundaries `23 passed in 3.36s`; line-length gate `8 passed in 2.48s`. The import-time counts
+print `4 17`.
+
+RED-B, in memory, plugin `red_plugin.py`, no tracked file edited:
+- `misbound` (`evaluators._applicability_misbound` always False). Node
+  `test_an_applicability_record_is_bound_to_its_control`, `1 failed in 0.23s`,
+  `AssertionError: ('misbound_unknown', ('PASS', ('CRITERION_MATCHED',)), ('UNSUPPORTED', ('APPLICABILITY_RECORD_MALFORMED',)))`.
+- `record_keys` (`evaluators._APPLICABILITY_RECORD_KEYS` without `resolution_basis`). Node
+  `test_the_real_resolver_records_carry_only_the_admitted_keys`, `1 failed in 85.80s (0:01:25)`,
+  `AssertionError: ('EMS-CTRL-009', ('UNSUPPORTED', ('APPLICABILITY_RECORD_MALFORMED',)), ('UNSUPPORTED',
+  ('EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT')))` (a real record refused as malformed).
+- `code_shape` (`evaluators._code_is_well_formed` always True). Node
+  `test_an_applicability_code_or_citation_is_validated_before_it_is_echoed`, `1 failed in 0.87s`,
+  `AssertionError: ('free_text_code', ('UNSUPPORTED', ('EVALUATOR_NOT_INVOKED', 'free text with<newline>newline')), ...)`.
+`git diff --quiet HEAD -- src` `EXIT=0` after the disarms.
+
+Final runs, no plugin: the whole new file `179 passed in 88.51s (0:01:28)`; `tests/test_suite_shard_partition.py`
+`11 passed in 1.02s`. The new file defines twelve test functions (AST): the seven of 36-12 and 36-13 and
+`test_content_is_bound_to_the_slot_its_phase_35_record_names`,
+`test_a_repeated_record_id_in_a_class_entry_is_refused`, `test_an_applicability_record_is_bound_to_its_control`,
+`test_an_applicability_code_or_citation_is_validated_before_it_is_echoed`,
+`test_the_real_resolver_records_carry_only_the_admitted_keys`.

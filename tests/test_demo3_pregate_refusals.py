@@ -12,13 +12,19 @@ ruling, and nothing here is a proposal for any checkpoint item.
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import json
 
+import demo3_applicability_seam as seam
 import demo3_degraded_matrix as dm
+import demo3_design_gate as gate
+import demo3_evaluator_output_builder as builder
+import demo3_field_measurement as m
 import demo3_fixture_content as fx
 import demo3_synthetic_criteria as sc
 import pytest
+from jsonschema import Draft202012Validator
 
 import hayes_verify.demo3_control_collectors as collectors
 import hayes_verify.demo3_control_evaluators as evaluators
@@ -601,3 +607,244 @@ def test_a_repeated_record_id_in_a_class_entry_is_refused() -> None:
                 assert bundle["observed"] is None, (label, control_id, bundle["observed"])
             else:
                 assert wrapper == clean_wrappers[control_id], (label, control_id)
+
+
+_C009 = "EMS-CTRL-009"
+MALFORMED = ("UNSUPPORTED", ("APPLICABILITY_RECORD_MALFORMED",))
+NOT_INVOKED_ABSENT = ("UNSUPPORTED", ("EVALUATOR_NOT_INVOKED", "EMS_NOT_APPLICABLE_RULE_ABSENT"))
+RESOLVER_KEYS = frozenset(
+    {
+        "control_id",
+        "applicability",
+        "code",
+        "applicability_rule_citations",
+        "ems_unresolved_reason",
+        "ems_required_non_repository_authority",
+        "resolution_basis",
+    }
+)
+
+
+@functools.cache
+def _real_records() -> tuple:
+    profile = m.approved_profile(repository_root=m.REPO_ROOT)
+    return tuple(gate.real_applicability_records(profile))
+
+
+def _run_with(record: object, clean: dict, control_id: str = _C009) -> dict:
+    bundle = _bundle_of(clean, control_id)
+    return evaluators.evaluate_control(bundle, record, clean["criteria"].get(control_id))
+
+
+def _result_of(wrapper: dict) -> tuple:
+    return (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+
+
+def test_an_applicability_record_is_bound_to_its_control() -> None:
+    clean = _clean()
+    seam_record = clean["applicability"][_C009]
+    rows = (
+        ("seam", seam_record, PASSED),
+        ("bound", dict(seam_record, control_id=_C009), PASSED),
+        ("misbound_unknown", dict(seam_record, control_id="EMS-CTRL-777"), MALFORMED),
+        ("misbound_other", dict(seam_record, control_id="EMS-CTRL-010"), MALFORMED),
+        (
+            "ems_stamp_without_control",
+            dict(seam_record, applicability_source="EMS_AUTHORITY"),
+            MALFORMED,
+        ),
+        ("unknown_key", dict(seam_record, extra_key=1), MALFORMED),
+    )
+    for label, record, expected in rows:
+        got = _result_of(_run_with(record, clean))
+        assert got == expected, (label, got, expected)
+    real = {record["control_id"]: record for record in _real_records()}
+    stamped = seam.ems_authority_records(_real_records())
+    assert set(real) == set(fx.CONTROL_IDS)
+    filed_under_another = _run_with(stamped["EMS-CTRL-010"], clean)
+    got = _result_of(filed_under_another)
+    assert got == MALFORMED, ("real_filed_under_another", got, MALFORMED)
+    for control_id in fx.CONTROL_IDS:
+        wrapper = _run_with(stamped[control_id], clean, control_id)
+        got = _result_of(wrapper)
+        assert got == NOT_INVOKED_ABSENT, ("real_own", control_id, got, NOT_INVOKED_ABSENT)
+        assert wrapper["applicability_source"] == "EMS_AUTHORITY", control_id
+
+
+def _frozen_validator(name: str) -> Draft202012Validator:
+    schema = json.loads(builder.SCHEMA_PATH.read_bytes().decode("utf-8"))
+    return Draft202012Validator({"$ref": f"#/$defs/{name}", "$defs": schema["$defs"]})
+
+
+def _fixture_variant_validator() -> Draft202012Validator:
+    schema = json.loads(builder.SCHEMA_PATH.read_bytes().decode("utf-8"))
+    return Draft202012Validator(builder.variant_schema(schema, builder.FIXTURE_VARIANT))
+
+
+def _not_applicable(code: object, citations: list) -> dict:
+    return {
+        "applicability": "NOT_APPLICABLE",
+        "code": code,
+        "applicability_rule_citations": citations,
+        "applicability_source": seam.TEST_ONLY_SEAM,
+    }
+
+
+def _echoed_texts(wrapper: dict) -> list[str]:
+    body = wrapper["control_result"]
+    texts = [body["rationale"]["summary"], *body["rationale"]["condition_codes"]]
+    texts.extend(json.dumps(citation) for citation in body["applicability_rule_citations"])
+    unresolved = wrapper["unresolved_condition"]
+    if unresolved is not None:
+        texts.extend([unresolved["detail"], unresolved["condition_code"]])
+    return texts
+
+
+_GOOD_COMMIT = "a" * 40
+_GOOD_BLOB = "b" * 40
+_GOOD_PATH = "docs/rule.json"
+_GOOD_CITATION = {"ems_commit": _GOOD_COMMIT, "path": _GOOD_PATH, "blob": _GOOD_BLOB}
+_EVALUATOR_NOT_INVOKED = "EVALUATOR_NOT_INVOKED"
+_NOT_APPLICABLE_CODE = "RESOLVED_NOT_APPLICABLE"
+_ARABIC_DIGIT = chr(0x663)
+_A_GRAVE = chr(0xC0)
+_E_ACUTE = chr(0xE9)
+CODE_CORPUS = (
+    _NOT_APPLICABLE_CODE,
+    "ABC",
+    "A_1",
+    "A" * 64,
+    "AB",
+    "A" * 65,
+    "ABC\n",
+    "ABC\t",
+    "resolved_not_applicable",
+    "1ABC",
+    "_ABC",
+    "ABC DEF",
+    "ABC" + _ARABIC_DIGIT,
+    _A_GRAVE + "BC",
+    "free text with\nnewline",
+    "",
+    5,
+    None,
+    ["ABC"],
+)
+COMMIT_CORPUS = (
+    _GOOD_COMMIT,
+    "0123456789abcdef" * 2 + "01234567",
+    "a" * 39,
+    "a" * 41,
+    "A" * 40,
+    "a" * 39 + "\n",
+    "a" * 39 + "\t",
+    "a" * 39 + _ARABIC_DIGIT,
+    "a" * 20 + "A" + "a" * 19,
+    "g" * 40,
+    "zz",
+    "",
+    5,
+    None,
+)
+PATH_CORPUS = (
+    _GOOD_PATH,
+    "a",
+    "a/b/c.txt",
+    "x" * 400,
+    "x" * 401,
+    "...",
+    "a..b",
+    "docs/rule.json\n",
+    "docs/\trule",
+    "",
+    "/docs/rule.json",
+    "docs//rule.json",
+    "docs/rule.json/",
+    "docs/./rule.json",
+    "docs/../rule.json",
+    "../x",
+    ".",
+    "..",
+    "docs/rule .json",
+    "docs/r" + _E_ACUTE + "gle.json",
+    "docs/rule" + _ARABIC_DIGIT,
+    5,
+    None,
+)
+
+
+def _citation_corpus() -> list:
+    corpus: list = []
+    for value in COMMIT_CORPUS:
+        corpus.append(dict(_GOOD_CITATION, ems_commit=value))
+        corpus.append(dict(_GOOD_CITATION, blob=value))
+    for value in PATH_CORPUS:
+        corpus.append(dict(_GOOD_CITATION, path=value))
+    corpus += [
+        {"ems_commit": _GOOD_COMMIT, "path": _GOOD_PATH},
+        dict(_GOOD_CITATION, extra="x"),
+        None,
+        "text",
+        5,
+        [],
+    ]
+    return corpus
+
+
+def test_an_applicability_code_or_citation_is_validated_before_it_is_echoed() -> None:
+    clean = _clean()
+    fixture_validator = _fixture_variant_validator()
+    free_text = "free text with\nnewline"
+    lower_case = "resolved_not_applicable"
+    refused_rows = (
+        ("free_text_code", _not_applicable(free_text, []), free_text),
+        ("lower_case_code", _not_applicable(lower_case, []), lower_case),
+        (
+            "citation_bad_commit",
+            _not_applicable(_NOT_APPLICABLE_CODE, [dict(_GOOD_CITATION, ems_commit="zz")]),
+            "zz",
+        ),
+        (
+            "citation_path_traversal",
+            _not_applicable(_NOT_APPLICABLE_CODE, [dict(_GOOD_CITATION, path="../x")]),
+            "../x",
+        ),
+    )
+    for label, record, offender in refused_rows:
+        wrapper = _run_with(record, clean)
+        got = _result_of(wrapper)
+        assert got == MALFORMED, (label, got, MALFORMED)
+        body = wrapper["control_result"]
+        assert body["applicability_rule_citations"] == [], (label, body)
+        for text in _echoed_texts(wrapper):
+            assert offender not in text, (label, text)
+        assert fixture_validator.is_valid(wrapper), (label, "the wrapper does not validate")
+    carried = _run_with(_not_applicable(_NOT_APPLICABLE_CODE, [dict(_GOOD_CITATION)]), clean)
+    assert _result_of(carried) == ("UNSUPPORTED", (_EVALUATOR_NOT_INVOKED, _NOT_APPLICABLE_CODE))
+    assert carried["control_result"]["applicability_rule_citations"] == [_GOOD_CITATION]
+    assert fixture_validator.is_valid(carried), "citation_valid"
+
+    assert len(CODE_CORPUS) >= 12 and len(_citation_corpus()) >= 12
+    code_validator = _frozen_validator("condition_code")
+    for value in CODE_CORPUS:
+        refused = _result_of(_run_with(_not_applicable(value, []), clean)) == MALFORMED
+        assert refused == (not code_validator.is_valid(value)), ("code", value, refused)
+    citation_validator = _frozen_validator("applicability_rule_citation")
+    for value in _citation_corpus():
+        record = _not_applicable(_NOT_APPLICABLE_CODE, [value])
+        refused = _result_of(_run_with(record, clean)) == MALFORMED
+        assert refused == (not citation_validator.is_valid(value)), ("citation", value, refused)
+
+
+def test_the_real_resolver_records_carry_only_the_admitted_keys() -> None:
+    real = _real_records()
+    assert len(real) == 21
+    assert {record["control_id"] for record in real} == set(fx.CONTROL_IDS)
+    for record in real:
+        assert set(record) == RESOLVER_KEYS, (record["control_id"], sorted(record))
+    clean = _clean()
+    stamped = seam.ems_authority_records(real)
+    for control_id in fx.CONTROL_IDS:
+        assert stamped[control_id]["control_id"] == control_id
+        got = _result_of(_run_with(stamped[control_id], clean, control_id))
+        assert got == NOT_INVOKED_ABSENT, (control_id, got, NOT_INVOKED_ABSENT)

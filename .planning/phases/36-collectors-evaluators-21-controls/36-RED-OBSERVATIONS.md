@@ -953,3 +953,6 @@ Final runs, no plugin: the whole new file `179 passed in 88.51s (0:01:28)`; `tes
 `test_a_repeated_record_id_in_a_class_entry_is_refused`, `test_an_applicability_record_is_bound_to_its_control`,
 `test_an_applicability_code_or_citation_is_validated_before_it_is_echoed`,
 `test_the_real_resolver_records_carry_only_the_admitted_keys`.
+Tests commits: Task 2 `49c03eeecf` (line-length gate after it `8 passed in 2.04s`), Task 3 `d09081aa3f` (the test file and
+this ledger; S5 `EXIT=0`, conftest check `0`, porcelain 266 = N0, `git diff --quiet HEAD -- src` `EXIT=0`).
+Line-length gate after the Task 3 tests commit: `8 passed in 2.14s`.

@@ -720,13 +720,15 @@ def _expected_of(kind: object, kind_criterion: dict) -> object:
 
 
 def _needs_escape(text: str) -> bool:
-    """True when the text would not stand alone on one line of a schema-valid detail: it is empty,
-    begins or ends with a whitespace character, or carries a control character."""
+    """True when the text would not stand alone on one line of a schema-valid detail that encodes
+    as UTF-8: it is empty, begins or ends with a whitespace character, carries a control
+    character, or carries a surrogate code point (U+D800 to U+DFFF), which UTF-8 cannot encode."""
     return (
         text == ""
         or text[0].isspace()
         or text[-1].isspace()
         or any(ord(char) < 0x20 or ord(char) == 0x7F for char in text)
+        or any(0xD800 <= ord(char) <= 0xDFFF for char in text)
     )
 
 

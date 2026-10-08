@@ -1,0 +1,355 @@
+{
+  "$id": "https://hayes-verify.example/demo3/expected_counts_post_criteria.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "applicability_basis": {
+      "additionalProperties": false,
+      "properties": {
+        "authority_blob": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "authority_path": {
+          "const": "registry/archive_assessment_applicability_authority.json",
+          "type": "string"
+        },
+        "ems_pin": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "resolver": {
+          "const": "resolve_control_applicability",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authority_blob",
+        "authority_path",
+        "ems_pin",
+        "resolver"
+      ],
+      "type": "object"
+    },
+    "control_total": {
+      "const": 21,
+      "type": "integer"
+    },
+    "controls": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {
+            "pattern": "^EMS-CTRL-[0-9]{3}$",
+            "type": "string"
+          },
+          "fixture_evaluable": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                  "EMS_ISSUED_RECORD_ONLY",
+                  "FIXTURE_EVALUABLE_UNDER_RULING",
+                  "OWNER_ISSUED_RECORD_ONLY",
+                  "SHAPE_UNKNOWN"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "value"
+            ],
+            "type": "object"
+          },
+          "live_reachable": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "EMS_NOT_APPLICABLE_RULE_ABSENT"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "value"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "control_id",
+          "fixture_evaluable",
+          "live_reachable"
+        ],
+        "type": "object"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array"
+    },
+    "criteria_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/CRITERIA_RULING_RECORD.json",
+          "type": "string"
+        },
+        "ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "ruling_commit",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "design_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "design_ruling_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/DESIGN_RULING_RECORD.json",
+          "type": "string"
+        },
+        "ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "ruling_commit",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "fixture_evaluable_complement": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "fixture_evaluable_count": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "fixture_evaluable_reason_counts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 21,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+              "EMS_ISSUED_RECORD_ONLY",
+              "FIXTURE_EVALUABLE_UNDER_RULING",
+              "OWNER_ISSUED_RECORD_ONLY",
+              "SHAPE_UNKNOWN"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "live_reachable_complement": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "live_reachable_count": {
+      "maximum": 21,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "live_reachable_reason_counts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 21,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "EMS_NOT_APPLICABLE_RULE_ABSENT"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "open_items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {
+            "pattern": "^(EMS-CTRL-[0-9]{3})?$",
+            "type": "string"
+          },
+          "item_id": {
+            "enum": [
+              "CRITERION_009",
+              "CRITERION_010",
+              "CRITERION_011",
+              "CRITERION_012",
+              "CRITERION_013",
+              "CRITERION_014",
+              "CRITERION_015",
+              "CRITERION_017",
+              "CRITERION_018",
+              "CRITERION_019",
+              "CRITERION_020",
+              "CRITERION_021",
+              "CRITERION_022",
+              "CRITERION_039",
+              "CRITERION_042",
+              "CRITERION_079",
+              "LINK_MINIMUM_014",
+              "PATTERN_042",
+              "READING_013",
+              "READING_014",
+              "READING_039",
+              "REVIEW_COUNT_010",
+              "REVIEW_COUNT_039",
+              "SAMPLE_SIZE_014",
+              "TAG_PATTERN_013"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "control_id",
+          "item_id"
+        ],
+        "type": "object"
+      },
+      "maxItems": 25,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "phase_34_counts": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/EXPECTED_COUNTS.json",
+          "type": "string"
+        },
+        "sha256": {
+          "const": "ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "record_kind": {
+      "const": "DEMO3_EXPECTED_COUNTS_POST_CRITERIA",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "statement": {
+      "const": "These figures are an expectation pre-registered after the D36-01 criteria ruling and before Phase 37, computed by the derivation from the frozen design record transformed by the ruled-criteria record, the DESIGN-03 ruling and real EMS applicability at the confirmed pin. They are not a measurement.",
+      "type": "string"
+    },
+    "transform": {
+      "additionalProperties": false,
+      "properties": {
+        "function": {
+          "const": "post_criteria_rows",
+          "type": "string"
+        },
+        "statement": {
+          "const": "Each asked control whose ruled criterion is available loses the criteria-source dependency; each other asked control carries the code the evaluators emit, and EMS-CTRL-033 carries its ruled by-design reason.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "function",
+        "statement"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "applicability_basis",
+    "control_total",
+    "controls",
+    "criteria_record",
+    "design_record",
+    "design_ruling_record",
+    "fixture_evaluable_complement",
+    "fixture_evaluable_count",
+    "fixture_evaluable_reason_counts",
+    "live_reachable_complement",
+    "live_reachable_count",
+    "live_reachable_reason_counts",
+    "open_items",
+    "phase_34_counts",
+    "record_kind",
+    "schema_version",
+    "statement",
+    "transform"
+  ],
+  "type": "object"
+}

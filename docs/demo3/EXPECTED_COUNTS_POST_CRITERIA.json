@@ -1,0 +1,300 @@
+{
+  "applicability_basis": {
+    "authority_blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+    "authority_path": "registry/archive_assessment_applicability_authority.json",
+    "ems_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+    "resolver": "resolve_control_applicability"
+  },
+  "control_total": 21,
+  "controls": [
+    {
+      "control_id": "EMS-CTRL-009",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-010",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-011",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-012",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-013",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-014",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-015",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-017",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-018",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-019",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-020",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-021",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-022",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-030",
+      "fixture_evaluable": {
+        "reason": "OWNER_ISSUED_RECORD_ONLY",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-033",
+      "fixture_evaluable": {
+        "reason": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-039",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-042",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-052",
+      "fixture_evaluable": {
+        "reason": "OWNER_ISSUED_RECORD_ONLY",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-062",
+      "fixture_evaluable": {
+        "reason": "SHAPE_UNKNOWN",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-075",
+      "fixture_evaluable": {
+        "reason": "EMS_ISSUED_RECORD_ONLY",
+        "value": false
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    },
+    {
+      "control_id": "EMS-CTRL-079",
+      "fixture_evaluable": {
+        "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+        "value": true
+      },
+      "live_reachable": {
+        "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "value": false
+      }
+    }
+  ],
+  "criteria_record": {
+    "path": "docs/demo3/CRITERIA_RULING_RECORD.json",
+    "ruling_commit": "268fca792c965df699d1f0ba7608faec8b421757",
+    "sha256": "91659faecbc2c177258b270265cc82ec19e8d63014606ed81b1a3408852822b6"
+  },
+  "design_record": {
+    "path": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+    "sha256": "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+  },
+  "design_ruling_record": {
+    "path": "docs/demo3/DESIGN_RULING_RECORD.json",
+    "ruling_commit": "01bd6f1720c168d2c11f70d1167d8592062ff710",
+    "sha256": "b18c3250c5ed63e061e198d4914c62478d94b2f667302e2227e99bf5f1ca54e9"
+  },
+  "fixture_evaluable_complement": 5,
+  "fixture_evaluable_count": 16,
+  "fixture_evaluable_reason_counts": [
+    {
+      "count": 1,
+      "reason": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED"
+    },
+    {
+      "count": 1,
+      "reason": "EMS_ISSUED_RECORD_ONLY"
+    },
+    {
+      "count": 16,
+      "reason": "FIXTURE_EVALUABLE_UNDER_RULING"
+    },
+    {
+      "count": 2,
+      "reason": "OWNER_ISSUED_RECORD_ONLY"
+    },
+    {
+      "count": 1,
+      "reason": "SHAPE_UNKNOWN"
+    }
+  ],
+  "live_reachable_complement": 21,
+  "live_reachable_count": 0,
+  "live_reachable_reason_counts": [
+    {
+      "count": 21,
+      "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT"
+    }
+  ],
+  "open_items": [],
+  "phase_34_counts": {
+    "path": "docs/demo3/EXPECTED_COUNTS.json",
+    "sha256": "ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e"
+  },
+  "record_kind": "DEMO3_EXPECTED_COUNTS_POST_CRITERIA",
+  "schema_version": "1",
+  "statement": "These figures are an expectation pre-registered after the D36-01 criteria ruling and before Phase 37, computed by the derivation from the frozen design record transformed by the ruled-criteria record, the DESIGN-03 ruling and real EMS applicability at the confirmed pin. They are not a measurement.",
+  "transform": {
+    "function": "post_criteria_rows",
+    "statement": "Each asked control whose ruled criterion is available loses the criteria-source dependency; each other asked control carries the code the evaluators emit, and EMS-CTRL-033 carries its ruled by-design reason."
+  }
+}

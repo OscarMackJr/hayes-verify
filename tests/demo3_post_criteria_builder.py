@@ -179,32 +179,92 @@ def _object(properties: dict) -> dict:
     }
 
 
-def _state_schema(reasons: list[str]) -> dict:
-    return _object(
-        {"reason": {"enum": sorted(reasons), "type": "string"}, "value": {"type": "boolean"}}
+def _blocking_reasons(forks: tuple[str, ...]) -> set[str]:
+    found = set(g.ev.CRITERION_CODES) - {g.ev.RECORDED_REASON}
+    found |= set(g.ev.RECORDED_REASONS.values())
+    for fork in forks:
+        found.add("FORK_NOT_RULED_" + fork)
+        for value in d.ADMITTED_VALUES[fork]:
+            if value not in d.ENABLING_VALUES[fork]:
+                found.add(d._BLOCKING_REASON[value])
+    return found
+
+
+REASON_VOCABULARY: Final[dict[str, tuple[str, ...]]] = {
+    "fixture_evaluable": tuple(
+        sorted({d.FIXTURE_EVALUABLE_REASON} | _blocking_reasons(d.GATING_FORKS))
+    ),
+    "live_reachable": tuple(
+        sorted(
+            {d.LIVE_REACHABLE_REASON, d.APPLICABILITY_CODE_ABSENT}
+            | set(r.RESOLUTION_CODES)
+            | _blocking_reasons(d.LIVE_GATING_FORKS)
+        )
+    ),
+}
+_TRUE_REASON: Final[dict[str, str]] = {
+    "fixture_evaluable": d.FIXTURE_EVALUABLE_REASON,
+    "live_reachable": d.LIVE_REACHABLE_REASON,
+}
+
+
+def _state_schema(state: str) -> dict:
+    schema = _object(
+        {
+            "reason": {"enum": sorted(REASON_VOCABULARY[state]), "type": "string"},
+            "value": {"type": "boolean"},
+        }
     )
+    true_reason = _TRUE_REASON[state]
+    schema["if"] = {"properties": {"value": {"const": True}}, "required": ["value"]}
+    schema["then"] = {"properties": {"reason": {"const": true_reason}}}
+    schema["else"] = {"properties": {"reason": {"not": {"const": true_reason}}}}
+    return schema
 
 
-def _reason_counts_schema(reasons: list[str]) -> dict:
+def _reason_counts_schema(state: str) -> dict:
     return {
         "items": _object(
             {
                 "count": {"maximum": 21, "minimum": 0, "type": "integer"},
-                "reason": {"enum": sorted(reasons), "type": "string"},
+                "reason": {"enum": sorted(REASON_VOCABULARY[state]), "type": "string"},
             }
         ),
         "type": "array",
     }
 
 
+def _counts_coupling(state: str) -> dict:
+    holds = {
+        "properties": {
+            state: {
+                "properties": {"value": {"const": True}},
+                "required": ["value"],
+            }
+        },
+        "required": [state],
+    }
+    alternatives = [
+        {
+            "properties": {
+                "controls": {"contains": holds, "maxContains": k, "minContains": k},
+                state + "_complement": {"const": 21 - k},
+                state + "_count": {"const": k},
+            },
+            "required": ["controls", state + "_complement", state + "_count"],
+        }
+        for k in range(22)
+    ]
+    return {"anyOf": alternatives}
+
+
 def build_post_criteria_schema(record: dict) -> dict:
     commit = {"pattern": r"^[0-9a-f]{40}$", "type": "string"}
     digest = {"pattern": r"^[0-9a-f]{64}$", "type": "string"}
     count = {"maximum": 21, "minimum": 0, "type": "integer"}
-    fixture_reasons = sorted({c["fixture_evaluable"]["reason"] for c in record["controls"]})
-    live_reasons = sorted({c["live_reachable"]["reason"] for c in record["controls"]})
-
-    open_controls = sorted({""} | {c["control_id"] for c in record["controls"]})
+    del record
+    design_ids = [row["control_id"] for row in g.load_design_record()["rows"]]
+    open_controls = sorted({""} | set(design_ids))
 
     def _path(value: str) -> dict:
         return {"const": value, "type": "string"}
@@ -223,10 +283,17 @@ def build_post_criteria_schema(record: dict) -> dict:
             "items": _object(
                 {
                     "control_id": {"pattern": r"^EMS-CTRL-[0-9]{3}$", "type": "string"},
-                    "fixture_evaluable": _state_schema(fixture_reasons),
-                    "live_reachable": _state_schema(live_reasons),
+                    "fixture_evaluable": _state_schema("fixture_evaluable"),
+                    "live_reachable": _state_schema("live_reachable"),
                 }
             ),
+            "allOf": [
+                {
+                    "prefixItems": [
+                        {"properties": {"control_id": {"const": cid}}} for cid in design_ids
+                    ]
+                }
+            ],
             "maxItems": 21,
             "minItems": 21,
             "type": "array",
@@ -250,10 +317,10 @@ def build_post_criteria_schema(record: dict) -> dict:
         ),
         "fixture_evaluable_complement": count,
         "fixture_evaluable_count": count,
-        "fixture_evaluable_reason_counts": _reason_counts_schema(fixture_reasons),
+        "fixture_evaluable_reason_counts": _reason_counts_schema("fixture_evaluable"),
         "live_reachable_complement": count,
         "live_reachable_count": count,
-        "live_reachable_reason_counts": _reason_counts_schema(live_reasons),
+        "live_reachable_reason_counts": _reason_counts_schema("live_reachable"),
         "open_items": {
             "items": _object(
                 {
@@ -279,6 +346,7 @@ def build_post_criteria_schema(record: dict) -> dict:
         ),
     }
     schema = _object(properties)
+    schema["allOf"] = [_counts_coupling("fixture_evaluable"), _counts_coupling("live_reachable")]
     schema["$id"] = SCHEMA_ID
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     return schema

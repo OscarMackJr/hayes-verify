@@ -253,9 +253,10 @@ def test_reason_enums_are_exactly_this_records_values() -> None:
     for state in ("fixture_evaluable", "live_reachable"):
         values = sorted({c[state]["reason"] for c in record["controls"]})
         node = schema["properties"]["controls"]["items"]["properties"][state]["properties"]
-        assert node["reason"]["enum"] == values
+        assert set(values) < set(pb.REASON_VOCABULARY[state])
+        assert node["reason"]["enum"] == sorted(pb.REASON_VOCABULARY[state])
         listed = schema["properties"][state + "_reason_counts"]["items"]["properties"]
-        assert listed["reason"]["enum"] == values
+        assert listed["reason"]["enum"] == sorted(pb.REASON_VOCABULARY[state])
     widened = copy.deepcopy(schema)
     widened["properties"]["controls"]["items"]["properties"]["live_reachable"]["properties"][
         "reason"
@@ -266,6 +267,52 @@ def test_reason_enums_are_exactly_this_records_values() -> None:
     foreign["controls"][0]["live_reachable"]["reason"] = "EXTRA_REASON"
     assert _errors(schema, foreign)
     assert not _errors(widened, foreign)
+
+
+def test_the_counts_schema_rejects_an_incoherent_record() -> None:
+    schema, record = _schema(), _record()
+    assert _errors(schema, record) == []
+
+    def _control(document: dict, control_id: str) -> dict:
+        return next(c for c in document["controls"] if c["control_id"] == control_id)
+
+    duplicated = copy.deepcopy(record)
+    duplicated["controls"][1]["control_id"] = duplicated["controls"][0]["control_id"]
+    swapped = copy.deepcopy(record)
+    swapped["controls"][0], swapped["controls"][1] = (
+        swapped["controls"][1],
+        swapped["controls"][0],
+    )
+    count_5 = copy.deepcopy(record)
+    count_5["fixture_evaluable_count"] = 5
+    complement_off = copy.deepcopy(record)
+    complement_off["fixture_evaluable_complement"] = 4
+    false_true_reason = copy.deepcopy(record)
+    false_true_reason["controls"][0]["fixture_evaluable"]["value"] = False
+    false_true_reason["fixture_evaluable_count"] = 15
+    false_true_reason["fixture_evaluable_complement"] = 6
+    true_blocking = copy.deepcopy(record)
+    _control(true_blocking, "EMS-CTRL-030")["fixture_evaluable"]["value"] = True
+    true_blocking["fixture_evaluable_count"] = 17
+    true_blocking["fixture_evaluable_complement"] = 4
+    live_true = copy.deepcopy(record)
+    live_true["controls"][0]["live_reachable"]["value"] = True
+    live_true["live_reachable_count"] = 1
+    live_true["live_reachable_complement"] = 20
+    rows = (
+        ("duplicated_control_id", duplicated),
+        ("swapped_controls", swapped),
+        ("count_5", count_5),
+        ("complement_off", complement_off),
+        ("false_with_the_true_reason", false_true_reason),
+        ("true_with_a_blocking_reason", true_blocking),
+        ("live_true_with_a_blocking_reason", live_true),
+    )
+    for label, document in rows:
+        assert _errors(schema, document) != [], label
+    zeros = copy.deepcopy(record)
+    zeros["criteria_record"]["ruling_commit"] = "0" * 40
+    assert _errors(schema, zeros) == [], "forty_zero_ruling_commit"
 
 
 def test_the_committed_view_is_the_renderers_output() -> None:

@@ -2,6 +2,1600 @@
   "$id": "https://hayes-verify.example/demo3/expected_counts_post_criteria.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 0,
+              "minContains": 0
+            },
+            "fixture_evaluable_complement": {
+              "const": 21
+            },
+            "fixture_evaluable_count": {
+              "const": 0
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 1,
+              "minContains": 1
+            },
+            "fixture_evaluable_complement": {
+              "const": 20
+            },
+            "fixture_evaluable_count": {
+              "const": 1
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 2,
+              "minContains": 2
+            },
+            "fixture_evaluable_complement": {
+              "const": 19
+            },
+            "fixture_evaluable_count": {
+              "const": 2
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 3,
+              "minContains": 3
+            },
+            "fixture_evaluable_complement": {
+              "const": 18
+            },
+            "fixture_evaluable_count": {
+              "const": 3
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 4,
+              "minContains": 4
+            },
+            "fixture_evaluable_complement": {
+              "const": 17
+            },
+            "fixture_evaluable_count": {
+              "const": 4
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 5,
+              "minContains": 5
+            },
+            "fixture_evaluable_complement": {
+              "const": 16
+            },
+            "fixture_evaluable_count": {
+              "const": 5
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 6,
+              "minContains": 6
+            },
+            "fixture_evaluable_complement": {
+              "const": 15
+            },
+            "fixture_evaluable_count": {
+              "const": 6
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 7,
+              "minContains": 7
+            },
+            "fixture_evaluable_complement": {
+              "const": 14
+            },
+            "fixture_evaluable_count": {
+              "const": 7
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 8,
+              "minContains": 8
+            },
+            "fixture_evaluable_complement": {
+              "const": 13
+            },
+            "fixture_evaluable_count": {
+              "const": 8
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 9,
+              "minContains": 9
+            },
+            "fixture_evaluable_complement": {
+              "const": 12
+            },
+            "fixture_evaluable_count": {
+              "const": 9
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 10,
+              "minContains": 10
+            },
+            "fixture_evaluable_complement": {
+              "const": 11
+            },
+            "fixture_evaluable_count": {
+              "const": 10
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 11,
+              "minContains": 11
+            },
+            "fixture_evaluable_complement": {
+              "const": 10
+            },
+            "fixture_evaluable_count": {
+              "const": 11
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 12,
+              "minContains": 12
+            },
+            "fixture_evaluable_complement": {
+              "const": 9
+            },
+            "fixture_evaluable_count": {
+              "const": 12
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 13,
+              "minContains": 13
+            },
+            "fixture_evaluable_complement": {
+              "const": 8
+            },
+            "fixture_evaluable_count": {
+              "const": 13
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 14,
+              "minContains": 14
+            },
+            "fixture_evaluable_complement": {
+              "const": 7
+            },
+            "fixture_evaluable_count": {
+              "const": 14
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 15,
+              "minContains": 15
+            },
+            "fixture_evaluable_complement": {
+              "const": 6
+            },
+            "fixture_evaluable_count": {
+              "const": 15
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 16,
+              "minContains": 16
+            },
+            "fixture_evaluable_complement": {
+              "const": 5
+            },
+            "fixture_evaluable_count": {
+              "const": 16
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 17,
+              "minContains": 17
+            },
+            "fixture_evaluable_complement": {
+              "const": 4
+            },
+            "fixture_evaluable_count": {
+              "const": 17
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 18,
+              "minContains": 18
+            },
+            "fixture_evaluable_complement": {
+              "const": 3
+            },
+            "fixture_evaluable_count": {
+              "const": 18
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 19,
+              "minContains": 19
+            },
+            "fixture_evaluable_complement": {
+              "const": 2
+            },
+            "fixture_evaluable_count": {
+              "const": 19
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 20,
+              "minContains": 20
+            },
+            "fixture_evaluable_complement": {
+              "const": 1
+            },
+            "fixture_evaluable_count": {
+              "const": 20
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "fixture_evaluable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "fixture_evaluable"
+                ]
+              },
+              "maxContains": 21,
+              "minContains": 21
+            },
+            "fixture_evaluable_complement": {
+              "const": 0
+            },
+            "fixture_evaluable_count": {
+              "const": 21
+            }
+          },
+          "required": [
+            "controls",
+            "fixture_evaluable_complement",
+            "fixture_evaluable_count"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 0,
+              "minContains": 0
+            },
+            "live_reachable_complement": {
+              "const": 21
+            },
+            "live_reachable_count": {
+              "const": 0
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 1,
+              "minContains": 1
+            },
+            "live_reachable_complement": {
+              "const": 20
+            },
+            "live_reachable_count": {
+              "const": 1
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 2,
+              "minContains": 2
+            },
+            "live_reachable_complement": {
+              "const": 19
+            },
+            "live_reachable_count": {
+              "const": 2
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 3,
+              "minContains": 3
+            },
+            "live_reachable_complement": {
+              "const": 18
+            },
+            "live_reachable_count": {
+              "const": 3
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 4,
+              "minContains": 4
+            },
+            "live_reachable_complement": {
+              "const": 17
+            },
+            "live_reachable_count": {
+              "const": 4
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 5,
+              "minContains": 5
+            },
+            "live_reachable_complement": {
+              "const": 16
+            },
+            "live_reachable_count": {
+              "const": 5
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 6,
+              "minContains": 6
+            },
+            "live_reachable_complement": {
+              "const": 15
+            },
+            "live_reachable_count": {
+              "const": 6
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 7,
+              "minContains": 7
+            },
+            "live_reachable_complement": {
+              "const": 14
+            },
+            "live_reachable_count": {
+              "const": 7
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 8,
+              "minContains": 8
+            },
+            "live_reachable_complement": {
+              "const": 13
+            },
+            "live_reachable_count": {
+              "const": 8
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 9,
+              "minContains": 9
+            },
+            "live_reachable_complement": {
+              "const": 12
+            },
+            "live_reachable_count": {
+              "const": 9
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 10,
+              "minContains": 10
+            },
+            "live_reachable_complement": {
+              "const": 11
+            },
+            "live_reachable_count": {
+              "const": 10
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 11,
+              "minContains": 11
+            },
+            "live_reachable_complement": {
+              "const": 10
+            },
+            "live_reachable_count": {
+              "const": 11
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 12,
+              "minContains": 12
+            },
+            "live_reachable_complement": {
+              "const": 9
+            },
+            "live_reachable_count": {
+              "const": 12
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 13,
+              "minContains": 13
+            },
+            "live_reachable_complement": {
+              "const": 8
+            },
+            "live_reachable_count": {
+              "const": 13
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 14,
+              "minContains": 14
+            },
+            "live_reachable_complement": {
+              "const": 7
+            },
+            "live_reachable_count": {
+              "const": 14
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 15,
+              "minContains": 15
+            },
+            "live_reachable_complement": {
+              "const": 6
+            },
+            "live_reachable_count": {
+              "const": 15
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 16,
+              "minContains": 16
+            },
+            "live_reachable_complement": {
+              "const": 5
+            },
+            "live_reachable_count": {
+              "const": 16
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 17,
+              "minContains": 17
+            },
+            "live_reachable_complement": {
+              "const": 4
+            },
+            "live_reachable_count": {
+              "const": 17
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 18,
+              "minContains": 18
+            },
+            "live_reachable_complement": {
+              "const": 3
+            },
+            "live_reachable_count": {
+              "const": 18
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 19,
+              "minContains": 19
+            },
+            "live_reachable_complement": {
+              "const": 2
+            },
+            "live_reachable_count": {
+              "const": 19
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 20,
+              "minContains": 20
+            },
+            "live_reachable_complement": {
+              "const": 1
+            },
+            "live_reachable_count": {
+              "const": 20
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        },
+        {
+          "properties": {
+            "controls": {
+              "contains": {
+                "properties": {
+                  "live_reachable": {
+                    "properties": {
+                      "value": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "live_reachable"
+                ]
+              },
+              "maxContains": 21,
+              "minContains": 21
+            },
+            "live_reachable_complement": {
+              "const": 0
+            },
+            "live_reachable_count": {
+              "const": 21
+            }
+          },
+          "required": [
+            "controls",
+            "live_reachable_complement",
+            "live_reachable_count"
+          ]
+        }
+      ]
+    }
+  ],
   "properties": {
     "applicability_basis": {
       "additionalProperties": false,
@@ -36,6 +1630,159 @@
       "type": "integer"
     },
     "controls": {
+      "allOf": [
+        {
+          "prefixItems": [
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-009"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-010"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-011"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-012"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-013"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-014"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-015"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-017"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-018"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-019"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-020"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-021"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-022"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-030"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-033"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-039"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-042"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-052"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-062"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-075"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-079"
+                }
+              }
+            }
+          ]
+        }
+      ],
       "items": {
         "additionalProperties": false,
         "properties": {
@@ -45,14 +1792,48 @@
           },
           "fixture_evaluable": {
             "additionalProperties": false,
+            "else": {
+              "properties": {
+                "reason": {
+                  "not": {
+                    "const": "FIXTURE_EVALUABLE_UNDER_RULING"
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "const": true
+                }
+              },
+              "required": [
+                "value"
+              ]
+            },
             "properties": {
               "reason": {
                 "enum": [
+                  "CRITERIA_MALFORMED",
+                  "CRITERION_NOT_ADMITTED",
+                  "CRITERION_NOT_DEVELOPER_RULED",
                   "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
                   "EMS_ISSUED_RECORD_ONLY",
+                  "EMS_SERVICE_CALL_NOT_EXERCISABLE",
                   "FIXTURE_EVALUABLE_UNDER_RULING",
+                  "FORK_NOT_RULED_CRITERIA_SOURCE",
+                  "FORK_NOT_RULED_CTRL_033",
+                  "FORK_NOT_RULED_EMS_ACQUISITION",
+                  "FORK_NOT_RULED_PRESENCE_ONLY",
+                  "FORK_NOT_RULED_SEAM",
+                  "FORK_NOT_RULED_VOCABULARY",
                   "OWNER_ISSUED_RECORD_ONLY",
-                  "SHAPE_UNKNOWN"
+                  "PATTERN_NOT_DEVELOPER_RULED",
+                  "PRESENCE_ONLY_NOT_COUNTED",
+                  "READING_NOT_DEVELOPER_RULED",
+                  "SEAM_NOT_ADMITTED",
+                  "SHAPE_UNKNOWN",
+                  "THRESHOLD_NOT_DEVELOPER_RULED"
                 ],
                 "type": "string"
               },
@@ -64,14 +1845,74 @@
               "reason",
               "value"
             ],
+            "then": {
+              "properties": {
+                "reason": {
+                  "const": "FIXTURE_EVALUABLE_UNDER_RULING"
+                }
+              }
+            },
             "type": "object"
           },
           "live_reachable": {
             "additionalProperties": false,
+            "else": {
+              "properties": {
+                "reason": {
+                  "not": {
+                    "const": "LIVE_REACHABLE_UNDER_RULING"
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "const": true
+                }
+              },
+              "required": [
+                "value"
+              ]
+            },
             "properties": {
               "reason": {
                 "enum": [
-                  "EMS_NOT_APPLICABLE_RULE_ABSENT"
+                  "APPLICABILITY_CODE_ABSENT",
+                  "CRITERIA_MALFORMED",
+                  "CRITERION_NOT_ADMITTED",
+                  "CRITERION_NOT_DEVELOPER_RULED",
+                  "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                  "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                  "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                  "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                  "EMS_CONTROL_ENTRY_ABSENT",
+                  "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                  "EMS_CONTROL_ENTRY_MALFORMED",
+                  "EMS_ISSUED_RECORD_ONLY",
+                  "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                  "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                  "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                  "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                  "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                  "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                  "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                  "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                  "FORK_NOT_RULED_CRITERIA_SOURCE",
+                  "FORK_NOT_RULED_CTRL_033",
+                  "FORK_NOT_RULED_EMS_ACQUISITION",
+                  "FORK_NOT_RULED_PRESENCE_ONLY",
+                  "FORK_NOT_RULED_VOCABULARY",
+                  "LIVE_REACHABLE_UNDER_RULING",
+                  "OWNER_ISSUED_RECORD_ONLY",
+                  "PATTERN_NOT_DEVELOPER_RULED",
+                  "PRESENCE_ONLY_NOT_COUNTED",
+                  "READING_NOT_DEVELOPER_RULED",
+                  "RESOLVED_APPLICABLE",
+                  "RESOLVED_NOT_APPLICABLE",
+                  "SHAPE_UNKNOWN",
+                  "TARGET_CLASSIFICATION_UNKNOWN",
+                  "THRESHOLD_NOT_DEVELOPER_RULED"
                 ],
                 "type": "string"
               },
@@ -83,6 +1924,13 @@
               "reason",
               "value"
             ],
+            "then": {
+              "properties": {
+                "reason": {
+                  "const": "LIVE_REACHABLE_UNDER_RULING"
+                }
+              }
+            },
             "type": "object"
           }
         },
@@ -182,11 +2030,26 @@
           },
           "reason": {
             "enum": [
+              "CRITERIA_MALFORMED",
+              "CRITERION_NOT_ADMITTED",
+              "CRITERION_NOT_DEVELOPER_RULED",
               "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
               "EMS_ISSUED_RECORD_ONLY",
+              "EMS_SERVICE_CALL_NOT_EXERCISABLE",
               "FIXTURE_EVALUABLE_UNDER_RULING",
+              "FORK_NOT_RULED_CRITERIA_SOURCE",
+              "FORK_NOT_RULED_CTRL_033",
+              "FORK_NOT_RULED_EMS_ACQUISITION",
+              "FORK_NOT_RULED_PRESENCE_ONLY",
+              "FORK_NOT_RULED_SEAM",
+              "FORK_NOT_RULED_VOCABULARY",
               "OWNER_ISSUED_RECORD_ONLY",
-              "SHAPE_UNKNOWN"
+              "PATTERN_NOT_DEVELOPER_RULED",
+              "PRESENCE_ONLY_NOT_COUNTED",
+              "READING_NOT_DEVELOPER_RULED",
+              "SEAM_NOT_ADMITTED",
+              "SHAPE_UNKNOWN",
+              "THRESHOLD_NOT_DEVELOPER_RULED"
             ],
             "type": "string"
           }
@@ -220,7 +2083,41 @@
           },
           "reason": {
             "enum": [
-              "EMS_NOT_APPLICABLE_RULE_ABSENT"
+              "APPLICABILITY_CODE_ABSENT",
+              "CRITERIA_MALFORMED",
+              "CRITERION_NOT_ADMITTED",
+              "CRITERION_NOT_DEVELOPER_RULED",
+              "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+              "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+              "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+              "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+              "EMS_CONTROL_ENTRY_ABSENT",
+              "EMS_CONTROL_ENTRY_AMBIGUOUS",
+              "EMS_CONTROL_ENTRY_MALFORMED",
+              "EMS_ISSUED_RECORD_ONLY",
+              "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+              "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+              "EMS_NOT_APPLICABLE_RULE_ABSENT",
+              "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+              "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+              "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+              "EMS_SOURCE_DOCUMENT_UNREADABLE",
+              "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+              "FORK_NOT_RULED_CRITERIA_SOURCE",
+              "FORK_NOT_RULED_CTRL_033",
+              "FORK_NOT_RULED_EMS_ACQUISITION",
+              "FORK_NOT_RULED_PRESENCE_ONLY",
+              "FORK_NOT_RULED_VOCABULARY",
+              "LIVE_REACHABLE_UNDER_RULING",
+              "OWNER_ISSUED_RECORD_ONLY",
+              "PATTERN_NOT_DEVELOPER_RULED",
+              "PRESENCE_ONLY_NOT_COUNTED",
+              "READING_NOT_DEVELOPER_RULED",
+              "RESOLVED_APPLICABLE",
+              "RESOLVED_NOT_APPLICABLE",
+              "SHAPE_UNKNOWN",
+              "TARGET_CLASSIFICATION_UNKNOWN",
+              "THRESHOLD_NOT_DEVELOPER_RULED"
             ],
             "type": "string"
           }

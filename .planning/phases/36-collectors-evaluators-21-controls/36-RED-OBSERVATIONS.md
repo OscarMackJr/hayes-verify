@@ -1756,3 +1756,28 @@ CR36-W1: the criteria builder refuses notes beside an offered selection. N0 = 26
 - `tests/test_lint_line_length_regression.py`, `tests/test_demo3_w1_reach.py`,
   `tests/test_demo3_layer_hygiene.py`: `17 passed in 95.62s (0:01:35)`.
 - Seventeen-file Phase 36 set: `973 passed in 953.42s (0:15:53)`.
+
+## 36-19 Task 5
+
+CR36-W3: the post-criteria counts schema constrains ids, coupling and counts. N0 = 266 at HEAD
+f90fd559b4.
+
+- RED-A (committed schema, one node
+  `tests/test_demo3_expected_counts_post_criteria.py::test_the_counts_schema_rejects_an_incoherent_record`):
+  `AssertionError: duplicated_control_id` / `assert [] != []`; `1 failed in 0.26s`.
+- Rebuilt by `build_post_criteria_schema` via `write_outputs` (scratch script): record sha256
+  `8c42d50442c146652993365d0a17957def9438c69a471d28f5202c5daaea3229` unchanged;
+  `git diff --quiet HEAD -- docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.md`
+  EXIT=0. Schema `docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.schema.json`: 61098 bytes, sha256
+  `6cec9e84fcbcf36f498aab47efb037dfb70b0feb8c9e5c6d63a50a19a53f0c5a` (plan simulation said about
+  47 kB; recorded, not pre-registered).
+- GREEN, whole file: `15 passed in 397.96s (0:06:37)`.
+- A8 digest `git diff HEAD -- src tests docs/demo3 | sha256sum` before the first RED-B:
+  `bce9458bae75b19a3a793417c2b62277dee6ffcdc3aef601a14ac15551a9febb`.
+- RED-B `no_positions` (controls `allOf` deleted, in memory): `AssertionError: duplicated_control_id`;
+  `1 failed in 0.23s`; digest after `bce9458bae75b19a3a793417c2b62277dee6ffcdc3aef601a14ac15551a9febb`.
+- RED-B `no_counts` (root `allOf` deleted): `AssertionError: count_5`; `1 failed in 0.65s`; digest
+  after `bce9458bae75b19a3a793417c2b62277dee6ffcdc3aef601a14ac15551a9febb`.
+- RED-B `no_value_coupling` (`if`/`then`/`else` deleted from both states):
+  `AssertionError: false_with_the_true_reason`; `1 failed in 0.30s`; digest after
+  `bce9458bae75b19a3a793417c2b62277dee6ffcdc3aef601a14ac15551a9febb`.

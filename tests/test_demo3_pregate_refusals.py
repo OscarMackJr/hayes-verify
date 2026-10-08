@@ -17,6 +17,7 @@ import hashlib
 import json
 
 import demo3_applicability_seam as seam
+import demo3_criteria_builder as cb
 import demo3_criteria_gate as g
 import demo3_degraded_matrix as dm
 import demo3_design_gate as gate
@@ -1604,6 +1605,8 @@ def test_every_emitted_wrapper_can_be_encoded_as_utf8() -> None:
 
 
 _RECORD_SHA256 = "348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3"
+_FREEZE_COMMIT_K3 = "1e27cfa3ee64f31d2134df396e3d5bd64db1ea63"
+_RULING_COMMIT_R = "268fca792c965df699d1f0ba7608faec8b421757"
 _ITEM_P4 = "CRITERION_009"
 _ITEM_OPTION = "CRITERION_010"
 _ITEM_PROVENANCE = "PATTERN_042"
@@ -1637,7 +1640,7 @@ def _insert_in_header(text: str, extra: list[str]) -> str:
 
 def test_a_ruling_line_outside_its_ruling_body_is_reported() -> None:
     skeleton = g.render_checkpoint_skeleton()
-    committed = g.CHECKPOINT_PATH.read_bytes()
+    committed = cb.blob_bytes_at(_FREEZE_COMMIT_K3, g.CHECKPOINT_RELATIVE_PATH)
     option, notes, provenance = _ruling_lines()
     mention = "See **Option selected (verbatim):** for the grammar."
     # (label, record text, the problems, the state, the selections other than None)
@@ -1699,3 +1702,20 @@ def test_a_ruling_line_outside_its_ruling_body_is_reported() -> None:
         assert chosen == ruled, ("selection", label, chosen, ruled)
         if label == "committed_record":
             assert hashlib.sha256(committed).hexdigest() == _RECORD_SHA256, "record bytes"
+    _assert_the_record_at_the_ruling_commit_is_ruled()
+
+
+def _assert_the_record_at_the_ruling_commit_is_ruled() -> None:
+    """R36-E11: the checkpoint record at its ruling commit reads PERFORMED, with no parser
+    problems, 25 selections, and the digest the ruled-criteria record cites for it."""
+    cited = json.loads(cb.RECORD_PATH.read_bytes())["checkpoint"]
+    assert cited["ruling_commit"] == _RULING_COMMIT_R, "cited ruling commit"
+    at_r = cb.blob_bytes_at(_RULING_COMMIT_R, g.CHECKPOINT_RELATIVE_PATH)
+    assert hashlib.sha256(at_r).hexdigest() == cited["sha256_at_ruling_commit"], "blob at R"
+    assert g.CHECKPOINT_PATH.read_bytes() == at_r, "working tree differs from the blob at R"
+    text = at_r.decode("utf-8")
+    assert g.asked_item_problems(text) == [], "problems at R"
+    assert g.checkpoint_state(text) == "PERFORMED", ("state", "record_at_r")
+    selection = g.ruled_selection(text)
+    assert len(selection) == len(g.ITEM_IDS) == 25, ("selections", "record_at_r")
+    assert all(value is not None for value in selection.values()), "unruled item at R"

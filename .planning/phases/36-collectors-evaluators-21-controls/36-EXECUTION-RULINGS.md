@@ -408,3 +408,42 @@ is lifted for that work; a new freeze commit K3 replaces K2 wherever 36-08 and 3
 confirmation pass runs before the checkpoint. It does not rule on any D36-01 item, does not authorise a
 fourth `src/hayes_verify` module, any edit to a certified demo1a/demo1b/demo2 file or to an assertion
 outside Phase 36's own files; each of those is a new stop. The eight Info findings are not in scope.
+
+## R36-E11 — A pre-ruling test that pins the checkpoint record as unruled (2026-10-08)
+
+**Trigger.** After the developer performed the D36-01 checkpoint (ruling commit R
+`268fca792c965df699d1f0ba7608faec8b421757`), 36-10's fifteen-file run read `1 failed, 954 passed`. The
+failing node is `tests/test_demo3_pregate_refusals.py::test_a_ruling_line_outside_its_ruling_body_is_reported`,
+row `committed_record`, created by gap plan 36-17 before the gate. The row reads the checkpoint record
+from the working tree and pins it as unruled: state `NOT_PERFORMED`, no selections, and the unruled
+file's sha256 `348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3`. The record at R reads
+`PERFORMED`, so the row fails by construction. The record is correct and is not touched. 36-10's
+executor did not edit the assertion and reported it.
+
+**Question:** tests/test_demo3_pregate_refusals.py::test_a_ruling_line_outside_its_ruling_body_is_reported
+fails at row `committed_record` because it pins the checkpoint record as unruled (NOT_PERFORMED, no
+selections, the unruled sha256) and you have since ruled it at R. The record is not touched. How should
+the test be repaired?
+
+**Options as offered, in order:**
+1. "Pin both states (Recommended)": The existing row keeps every assertion it has, but reads the unruled
+   record from git at the freeze commit K3 instead of the working tree, so it still proves the unruled
+   record reads NOT_PERFORMED with its pinned hash. A new row asserts the record at the ruling commit R
+   reads PERFORMED with no parser problems, 25 selections, and R's own hash. Additive: nothing the test
+   asserted before is dropped.
+2. "Re-pin to the ruled record": The row's expectations are changed to the ruled state: PERFORMED, 25
+   selections, the ruled sha256. Simpler, but the test no longer proves anything about the unruled
+   record.
+3. "Drop the row": Remove the committed_record row; the skeleton row beside it already proves an unruled
+   record built by the renderer reads NOT_PERFORMED. The test stops checking the committed file at all.
+4. "Stop here": Leave the failing test as it is and end execution with 17 of 18 plans done, so you can
+   look at it yourself.
+
+**Selected (verbatim):** "Pin both states (Recommended)"
+
+**Scope of this ruling:** that one test only. Its existing `committed_record` row keeps every assertion
+it has and reads the unruled record from git at K3 `1e27cfa3ee64f31d2134df396e3d5bd64db1ea63` instead of
+the working tree. A new row asserts that the record at R reads `PERFORMED`, with no parser problems, 25
+selections, and the sha256 of the blob at R. Nothing the test asserted before is dropped. The checkpoint
+record is not edited. It does not authorise any other assertion change; any other pre-ruling test found
+to fail over the ruled record is reported to the developer before it is repaired.

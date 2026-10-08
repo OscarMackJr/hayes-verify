@@ -1317,3 +1317,33 @@ prints `[]`. Module sha256: collectors `40f4c063730370014c0d2cf8923c66ac943ce9c2
 `7ef9066fcba57e6d2db37adfa19deefdf234346a893258e5fdb267d4f9723717`. `git diff --quiet 470b60ad0bdbe79ea32f957066b3ea4436407db2
 HEAD -- tests/demo3_criteria_gate.py tests/test_demo3_criteria_gate.py docs/demo3 src/hayes_verify/demo3_comparison_kinds.py`
 `EXIT=0`.
+Ledger-only commit `57cdb2bad3` (48 lines added, 0 removed; porcelain 266 = N0).
+
+## 36-17 Task 3 -- PG2-WR-03: every emitted wrapper can be encoded as UTF-8
+
+N0 = 266.
+
+RED-A, on the unfixed tree, node `tests/test_demo3_pregate_refusals.py::test_every_emitted_wrapper_can_be_encoded_as_utf8`:
+`1 failed in 0.67s`; `AssertionError: (('EMS-CTRL-018', "'\\ud83d'"), 'UnicodeEncodeError')` and
+`assert 'UnicodeEncodeError' is None`: the first planted row (018, the lone U+D83D), the encodability assertion; the
+outcome and codes assertion before it held (FAIL, FIELD_VALUE_MISMATCH). Equal to the pre-registration. Packet
+regenerated after RED-A (1 insertion): `written 67012 94d7618d5094ade11c78d608222ce584e8e7e86783ee06ff16f361fa2cb3c63b False`.
+
+Fix: the one added clause of `evaluators._needs_escape` (a character from U+D800 to U+DFFF) and its docstring.
+GREEN: the node and `test_a_fail_detail_always_validates_against_its_own_schema` `2 passed in 94.51s (0:01:34)`. Every
+planted row (018, 019, 015, 009, 022 times the three strings) is FAIL / FIELD_VALUE_MISMATCH, encodable, carries
+`mismatch_detail["observed"] == json.dumps(value)` and validates under the fixture variant; the pool of 193 wrappers
+(clean 21, mismatch 16, unruled 9, degraded 126, real-authority 21) is encodable. Src commit `843b5a8a27` lists exactly
+`src/hayes_verify/demo3_control_evaluators.py`.
+
+G7 after the fix: (1) the Phase 36 set: `663 passed in 454.08s (0:07:34)`; (2) `tests/test_demo1a_profile_boundaries.py`
+`23 passed in 2.38s`; (3) `tests/test_lint_line_length_regression.py` `8 passed in 2.44s`; (4) `ruff check` on the
+evaluators module and the test file `All checks passed!`. S5 `EXIT=0`; conftest check `0`; porcelain 268 = N0 plus the
+uncommitted test file and packet.
+
+RED-B (in-memory) `needs_escape_k2` (`evaluators._needs_escape` rebound to K2's rule: empty, edge whitespace, control
+character): same node, `1 failed in 0.25s`; `AssertionError: (('EMS-CTRL-018', "'\\ud83d'"), 'UnicodeEncodeError')`, the
+same row and assertion. GREEN without the plugin: the two nodes `2 passed in 89.13s (0:01:29)`.
+
+Packet 67012 bytes, sha256 `94d7618d5094ade11c78d608222ce584e8e7e86783ee06ff16f361fa2cb3c63b`; `$SP/packet_sync.py`
+prints `[]`. Evaluators module sha256 `465509324e39fa79b08399c5b622195ec07f4e93330b7e2c3530effa100da072`.

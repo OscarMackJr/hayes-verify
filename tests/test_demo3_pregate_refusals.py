@@ -1526,3 +1526,78 @@ def test_control_014_reads_and_shows_only_the_ruled_sample() -> None:
         want = ["READ_PATH_ABSENT"] if label == "nodes_not_a_list" else []
         assert problems == want, ("slot problems", label, problems, want)
     assert _SAMPLE_SENTENCE in g.QUESTIONS["SAMPLE_SIZE_014"], "the pinned sentence"
+
+
+_HIGH_SURROGATE = chr(0xD83D)
+_LOW_SURROGATE = chr(0xDC00)
+# The planted values arrive as JSON escapes in the digest-bound reply bytes.
+SURROGATE_VALUES = (_HIGH_SURROGATE, _LOW_SURROGATE, "a" + _HIGH_SURROGATE + "b")
+# (control, the slot whose reply is overridden, the reply document carrying the planted value)
+SURROGATE_PLANTS = (
+    (
+        "EMS-CTRL-018",
+        "S018_REPOSITORY_METADATA",
+        lambda value: {"security_and_analysis": {"secret_scanning": {"status": value}}},
+    ),
+    ("EMS-CTRL-019", "S019_VULNERABILITY_ALERTS", lambda value: {"status": value}),
+    ("EMS-CTRL-015", "S015_REPOSITORY_METADATA", lambda value: {"is_template": value}),
+    (
+        "EMS-CTRL-009",
+        "S009_BRANCH_PROTECTION",
+        lambda value: {"enforce_admins": {"enabled": value}},
+    ),
+    (
+        "EMS-CTRL-022",
+        "S022_REPOSITORY_METADATA",
+        lambda value: {"security_and_analysis": {"dependabot_security_updates": {"status": value}}},
+    ),
+)
+
+
+def _encoding_error(wrapper: dict) -> str | None:
+    """None when the wrapper encodes as UTF-8 the way the repository writes JSON, else the name of
+    the error, so a failure is an assertion and never an error."""
+    try:
+        json.dumps(wrapper, ensure_ascii=False).encode("utf-8")
+    except (TypeError, ValueError) as error:
+        return type(error).__name__
+    return None
+
+
+def _wrapper_pool() -> list:
+    """The fixture pool: clean, mismatch, unruled, degraded and real-authority wrappers."""
+    clean = _clean()
+    pool = [_evaluate(_bundle_of(clean, c), clean, c) for c in fx.CONTROL_IDS]
+    for control_id in dm.ASKED:
+        pool.append(dm.evaluate_case(fx.mismatch_case(control_id), control_id))
+    for control_id, value_ids in evaluators.REQUIRED_VALUE_IDS.items():
+        for value_id in value_ids:
+            criteria = copy.deepcopy(clean["criteria"])
+            criteria[control_id]["ruled_values"][value_id] = evaluators.NOT_RULED
+            pool.append(dm.evaluate_case(dict(clean, criteria=criteria), control_id))
+    for control_id in fx.CONTROL_IDS:
+        for kind in dm.KINDS:
+            pool.append(dm.evaluate_case(fx.degraded_case(control_id, kind), control_id))
+    stamped = seam.ems_authority_records(_real_records())
+    for control_id in fx.CONTROL_IDS:
+        pool.append(_run_with(stamped[control_id], clean, control_id))
+    return pool
+
+
+def test_every_emitted_wrapper_can_be_encoded_as_utf8() -> None:
+    validator = _fixture_variant_validator()
+    for control_id, slot_id, document_of in SURROGATE_PLANTS:
+        for value in SURROGATE_VALUES:
+            overrides = {slot_id: _canonical(document_of(value))}
+            case = fx.build_case(content_overrides=overrides)
+            wrapper = _evaluate(_bundle_of(case, control_id), case, control_id)
+            where = (control_id, ascii(value))
+            assert _result_of(wrapper) == MISMATCHED, (where, _result_of(wrapper))
+            assert _encoding_error(wrapper) is None, (where, _encoding_error(wrapper))
+            observed = wrapper["mismatch_detail"]["observed"]
+            assert observed == json.dumps(value), (where, ascii(observed))
+            assert validator.is_valid(wrapper), (where, "the wrapper does not validate")
+    pool = _wrapper_pool()
+    assert len(pool) == 193, len(pool)
+    for index, wrapper in enumerate(pool):
+        assert _encoding_error(wrapper) is None, (index, wrapper["control_id"])

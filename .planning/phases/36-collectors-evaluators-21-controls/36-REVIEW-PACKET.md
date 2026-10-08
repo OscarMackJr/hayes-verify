@@ -110,6 +110,7 @@ The tests that cover the machinery:
 - `tests/test_demo3_pregate_refusals.py::test_a_record_id_outside_the_frozen_shape_is_refused_never_cited`
 - `tests/test_demo3_pregate_refusals.py::test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id`
 - `tests/test_demo3_pregate_refusals.py::test_control_014_reads_and_shows_only_the_ruled_sample`
+- `tests/test_demo3_pregate_refusals.py::test_every_emitted_wrapper_can_be_encoded_as_utf8`
 
 ## Hypothetical views (computed)
 

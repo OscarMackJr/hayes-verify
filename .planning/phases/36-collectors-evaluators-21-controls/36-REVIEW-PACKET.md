@@ -5,7 +5,7 @@ Prepared by an agent, built by code from the frozen design record, the evaluator
 - Frozen design record: `docs/demo3/PER_CONTROL_DESIGN_RECORD.json`, sha256 `275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60`.
 - DESIGN-03 ruling record: `docs/demo3/DESIGN_RULING_RECORD.json`.
 - Checkpoint record: `.planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md`.
-- K is the commit that freezes this material (K2, the re-freeze after the pre-gate review, ruling R36-E8); its hash is recorded in 36-16-SUMMARY.md and is not stated here.
+- K is the commit that freezes this material (K3, the re-freeze after the confirmation review, ruling R36-E10); its hash is recorded in 36-18-SUMMARY.md and is not stated here.
 
 ## How the questions are asked
 
@@ -111,6 +111,7 @@ The tests that cover the machinery:
 - `tests/test_demo3_pregate_refusals.py::test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id`
 - `tests/test_demo3_pregate_refusals.py::test_control_014_reads_and_shows_only_the_ruled_sample`
 - `tests/test_demo3_pregate_refusals.py::test_every_emitted_wrapper_can_be_encoded_as_utf8`
+- `tests/test_demo3_pregate_refusals.py::test_a_ruling_line_outside_its_ruling_body_is_reported`
 
 ## Hypothetical views (computed)
 

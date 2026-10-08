@@ -1205,7 +1205,7 @@ def test_the_packet_states_the_short_sample_and_unusable_include_behaviour() -> 
         (_S039, "## REVIEW_COUNT_039"),
     ):
         assert statement in g.packet_section(packet, heading), (heading, statement)
-    assert "36-16-SUMMARY.md" in packet and "36-07-SUMMARY.md" not in packet
+    assert "36-18-SUMMARY.md" in packet and "36-16-SUMMARY.md" not in packet
     assert "(Recommended)" not in packet
     for size in (5, 10, 25):
         for aggregation in ("EVERY", "ANY"):
@@ -1601,3 +1601,101 @@ def test_every_emitted_wrapper_can_be_encoded_as_utf8() -> None:
     assert len(pool) == 193, len(pool)
     for index, wrapper in enumerate(pool):
         assert _encoding_error(wrapper) is None, (index, wrapper["control_id"])
+
+
+_RECORD_SHA256 = "348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3"
+_ITEM_P4 = "CRITERION_009"
+_ITEM_OPTION = "CRITERION_010"
+_ITEM_PROVENANCE = "PATTERN_042"
+_HEADER_PROBLEM = "record: ruling line outside every item's ruling body"
+_LABEL_NOT_ADMITTED = "Do not admit"
+
+
+def _misplaced_problem(item: str) -> str:
+    return f"{item}: ruling line outside its ruling body"
+
+
+def _ruling_lines() -> list[str]:
+    """The three lines of a ruled body: the option line, the notes line, the provenance line."""
+    return g._ruled_body(_LABEL_NOT_ADMITTED, None).split("\n")
+
+
+def _insert_before_ruling_heading(text: str, item: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    start = lines.index(_heading_line(item))
+    ruling = next(i for i in range(start, len(lines)) if lines[i] == "### Developer Ruling")
+    lines[ruling:ruling] = extra
+    return "\n".join(lines)
+
+
+def _insert_in_header(text: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    first = lines.index(_heading_line(g.ITEM_IDS[0]))
+    lines[first:first] = extra
+    return "\n".join(lines)
+
+
+def test_a_ruling_line_outside_its_ruling_body_is_reported() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    committed = g.CHECKPOINT_PATH.read_bytes()
+    option, notes, provenance = _ruling_lines()
+    mention = "See **Option selected (verbatim):** for the grammar."
+    # (label, record text, the problems, the state, the selections other than None)
+    rows = (
+        ("skeleton", skeleton, [], "NOT_PERFORMED", {}),
+        ("committed_record", committed.decode("utf-8"), [], "NOT_PERFORMED", {}),
+        (
+            "body_before_ruling_heading",
+            _insert_before_ruling_heading(skeleton, _ITEM_P4, [*_ruling_lines(), ""]),
+            [_misplaced_problem(_ITEM_P4)],
+            "PERFORMED",
+            {},
+        ),
+        (
+            "body_in_header",
+            _insert_in_header(skeleton, [*_ruling_lines(), ""]),
+            [_HEADER_PROBLEM],
+            "PERFORMED",
+            {},
+        ),
+        (
+            "option_line_before_heading",
+            _insert_before_ruling_heading(skeleton, _ITEM_OPTION, [option]),
+            [_misplaced_problem(_ITEM_OPTION)],
+            "PERFORMED",
+            {},
+        ),
+        (
+            "notes_line_in_header",
+            _insert_in_header(skeleton, [notes]),
+            [_HEADER_PROBLEM],
+            "PERFORMED",
+            {},
+        ),
+        (
+            "provenance_line_before_heading",
+            _insert_before_ruling_heading(skeleton, _ITEM_PROVENANCE, [provenance]),
+            [_misplaced_problem(_ITEM_PROVENANCE)],
+            "PERFORMED",
+            {},
+        ),
+        ("inline_mention", _insert_in_header(skeleton, [mention]), [], "NOT_PERFORMED", {}),
+        (
+            "well_ruled",
+            g.ruled_variant(skeleton, {_ITEM_P4: _LABEL_NOT_ADMITTED}),
+            [],
+            "PERFORMED",
+            {_ITEM_P4: _LABEL_NOT_ADMITTED},
+        ),
+    )
+    assert len(rows) == 9
+    for label, text, problems, state, ruled in rows:
+        got = g.asked_item_problems(text)
+        assert got == problems, ("problems", label, got, problems)
+        assert g.checkpoint_state(text) == state, ("state", label, g.checkpoint_state(text))
+        selection = g.ruled_selection(text)
+        assert len(selection) == len(g.ITEM_IDS) == 25, ("selections", label)
+        chosen = {item: value for item, value in selection.items() if value is not None}
+        assert chosen == ruled, ("selection", label, chosen, ruled)
+        if label == "committed_record":
+            assert hashlib.sha256(committed).hexdigest() == _RECORD_SHA256, "record bytes"

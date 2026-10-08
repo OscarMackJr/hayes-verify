@@ -321,6 +321,13 @@ _OPTIONS_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Options offered, in
 _PRESENTED_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Presented in:\*\*")
 _RULING_HEADING_RE: Final[re.Pattern[str]] = re.compile(RULING_SECTION_HEADING_PATTERN)
 _NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
+# A ruling line starts with one of these three labels; a mention that does not start a line is not.
+_RULING_LINE_PREFIXES: Final[tuple[str, ...]] = (
+    "**Option selected (verbatim):**",
+    "**Free-text notes (verbatim):**",
+    "**Provenance:**",
+)
+_HEADER_RULING_PROBLEM: Final[str] = "record: ruling line outside every item's ruling body"
 _NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
 SYNTHETIC_PROVENANCE_DATE: Final[str] = "2026-01-01"
 
@@ -1052,9 +1059,9 @@ def render_review_packet(*, record: dict, record_sha256: str, ruling: dict, reco
         f"- DESIGN-03 ruling record: `{DESIGN_RULING_RELATIVE_PATH}`.",
         f"- Checkpoint record: `{CHECKPOINT_RELATIVE_PATH}`.",
         (
-            "- K is the commit that freezes this material (K2, the re-freeze after the pre-gate "
-            "review, ruling R36-E8); its hash is recorded in 36-16-SUMMARY.md and is not "
-            "stated here."
+            "- K is the commit that freezes this material (K3, the re-freeze after the "
+            "confirmation review, ruling R36-E10); its hash is recorded in 36-18-SUMMARY.md and "
+            "is not stated here."
         ),
         "",
         "## How the questions are asked",
@@ -1466,11 +1473,40 @@ def free_text_notes(text: str, item: str) -> str | None:
     return found[0][1:-1]
 
 
+def _misplaced_ruling_problems(lines: list[str]) -> list[str]:
+    """A ruling line is a line that starts with the option, notes or provenance label. It is inside
+    a ruling body when it lies after its item's ruling heading and before the item's block ends.
+    Returns, in this order, one record-level problem when a ruling line lies in no item's block
+    (the header, or a region after a duplicated heading), then one problem per item, in ITEM_IDS
+    order, whose block holds a ruling line before its ruling heading (or holds one and has no
+    ruling heading). Reads nothing as a selection."""
+    blocks = _item_blocks(lines)
+    outside_every_block = False
+    misplaced: set[str] = set()
+    for index, line in enumerate(lines):
+        if not line.startswith(_RULING_LINE_PREFIXES):
+            continue
+        owner = next((item for item, (s, e) in blocks.items() if s <= index < e), None)
+        if owner is None:
+            outside_every_block = True
+            continue
+        start, end = blocks[owner]
+        ruling = next((i for i in range(start, end) if _RULING_HEADING_RE.match(lines[i])), None)
+        if ruling is None or index < ruling:
+            misplaced.add(owner)
+    problems = [_HEADER_RULING_PROBLEM] if outside_every_block else []
+    problems.extend(
+        f"{item}: ruling line outside its ruling body" for item in ITEM_IDS if item in misplaced
+    )
+    return problems
+
+
 def asked_item_problems(text: str) -> list[str]:
     """An asked item carries its pinned question and options; a selection is one offered label,
     or Other with non-empty notes; a ruled item carries the provenance line. Holds vacuously on
     the wholly unasked, wholly unruled skeleton. A body that is not the sentinel, a body line
-    outside the three-line grammar and a duplicated or missing item heading are each reported."""
+    outside the three-line grammar, a duplicated or missing item heading and a ruling line
+    outside its item's ruling body are each reported."""
     problems: list[str] = []
     selections = ruled_selection(text)
     bodies = _item_bodies(text)
@@ -1504,6 +1540,7 @@ def asked_item_problems(text: str) -> list[str]:
             problems.append(f"{item}: selection 'Other' without free-text notes")
         if not _PROVENANCE_LINE_RE.search(bodies.get(item, "")):
             problems.append(f"{item}: ruled without an AskUserQuestion provenance line")
+    problems.extend(_misplaced_ruling_problems(lines))
     return problems
 
 
@@ -1552,14 +1589,15 @@ def ruled_variant(
 
 def checkpoint_state(text: str) -> str:
     """NOT_PERFORMED only when every item has exactly one recognised heading and a ruling body
-    equal to the sentinel, else PERFORMED."""
+    equal to the sentinel, and no ruling line lies outside its item's ruling body, else
+    PERFORMED."""
     bodies = _item_bodies(text)
     lines = _normalise(text).split("\n")
     unruled = all(
         _heading_problem(lines, item) is None
         and bodies.get(item, "").strip() == NOT_YET_RULED_SENTINEL
         for item in ITEM_IDS
-    )
+    ) and not _misplaced_ruling_problems(lines)
     return "NOT_PERFORMED" if unruled else "PERFORMED"
 
 

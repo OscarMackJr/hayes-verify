@@ -1653,3 +1653,38 @@ Post-ruling regression sample (one background run at a time, judged from pytest'
 - Run (3), every `tests/test_demo0_*.py`: NOT RUN BY THIS EXECUTOR. It is due and will be launched
   by the orchestrator, and its result recorded here afterwards (ORCHESTRATOR DEVIATION; precedent
   27-06 and 36-18).
+
+## 36-19 Task 1
+
+Task 1 was started by one executor, which ran out of context, and finished by a second executor.
+The precondition used the scoped form `git diff --quiet 298025a83e HEAD -- src tests docs/demo3`
+(not H0), because the plan file itself was committed after H0 at 2c197f510f.
+
+As observed by the first executor (the second re-read each final line from its output files):
+
+- RED-A, unfixed tree, one node: `1 failed in 0.13s`; row `string_token`, control EMS-CTRL-009,
+  pair assertion: `('PASS', ('CRITERION_MATCHED',))` where `('UNSUPPORTED', ('EVIDENCE_MALFORMED',))`
+  was expected.
+- GREEN after the fix: `2 passed in 0.65s` (the new test and `test_evaluators_never_raise_on_hostile_input`).
+- Src commit debf5ae29d (the evaluators module alone).
+- The seventeen Phase 36 files after the src commit: `970 passed in 975.50s (0:16:15)`.
+
+As observed by the second executor (the unused `seam` import was removed from the new test file;
+ruff clean; `tests/test_suite_shard_partition.py` `11 passed in 7.83s`):
+
+- A8 digests before the RED-Bs: `git diff HEAD -- src tests docs/demo3 | sha256sum` =
+  e98760041a361fa454a1deefb39edc474b8669ddc6436d6b139a63513dddb012; new test file sha256 =
+  c34cabcb114a97ce099dbe4a0263cb332b5133985e2185cc6ed0ba987cde9633.
+- RED-B `problems_shape` (`evaluators._problems_outside_contract` rebound to always False, in
+  memory via a scratchpad plugin), node
+  `tests/test_demo3_close_refusals.py::test_a_bundle_whose_problems_is_not_a_list_is_refused`:
+  `1 failed in 0.33s`; row `string_token`, control EMS-CTRL-009, pair assertion, value
+  `('PASS', ('CRITERION_MATCHED',))` against `('UNSUPPORTED', ('EVIDENCE_MALFORMED',))`, the same
+  as RED-A. Digests after: identical to the above.
+- RED-B `missing_leg` (`evaluators._missing_evidence` rebound to always False), same node:
+  `1 failed in 0.35s`; row `slots_string`, control EMS-CTRL-009, pair assertion, shown
+  `('PASS', ('CRITERION_MATCHED',))` against `('UNSUPPORTED', ('EVIDENCE_MISSING',))`. Digests
+  after: identical to the above.
+- GREEN without the plugin: `2 passed in 1.28s`.
+- `tests/test_demo1a_profile_boundaries.py`: `23 passed in 3.54s`; `git diff --quiet HEAD -- src`
+  EXIT=0.

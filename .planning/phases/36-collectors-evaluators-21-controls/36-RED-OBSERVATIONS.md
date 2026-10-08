@@ -1522,3 +1522,60 @@ Companion runs after the file existed, background, one process at a time:
 - `tests/test_demo3_criteria_ruling_record.py tests/test_demo3_criteria_gate.py tests/test_demo3_w1_reach.py
   tests/test_suite_shard_partition.py`: `44 passed in 112.87s (0:01:52)` (shard row in place).
 - `tests/test_demo3_layer_hygiene.py tests/test_demo3_synthetic_criteria_sweep.py`: `7 passed in 2.11s`.
+
+## 36-10 Task 1
+
+Task 1 commit `139485a19e` (test file with the six Task 1 functions, shard row); Task 2 commit
+`3a7fc488d1`. All REDs are in memory through `$SP` plugins (override rule 8); no tracked file was edited
+for any RED, so nothing needed restoring. Each RED is one node id, run alone, plugin loaded by
+`-p red36_10_a`. Pre-registration: the record holds 16 ADMITTED decisions, no NOT_ADMITTED and no
+NOT_RULED, so the `_criterion_not_admitted` RED is shown on a record built through
+`build_criteria_record` over `ruled_variant(skeleton, {CRITERION_009: NOT_ADMITTED label})`.
+
+GREEN first, same variant record, no disarm: node
+`tests/test_demo3_ruled_criteria_regime.py::test_each_control_follows_its_recorded_decision[EMS-CTRL-009]`,
+`1 passed in 0.20s`.
+
+1. `_criterion_not_admitted` never applies, same node, variant record. `1 failed in 0.24s`:
+   `AssertionError: ('EMS-CTRL-009', None, 'CRITERION_NOT_ADMITTED')` (the evaluators' availability walk
+   read `None` where the recorded decision NOT_ADMITTED allows only `CRITERION_NOT_ADMITTED`).
+2. `_is_presence_only` always False, real record. Node
+   `...::test_no_presence_only_control_emits_pass_under_the_ruled_record`, `1 failed in 0.28s`:
+   `EMS-CTRL-011`, `017`, `020`, `021` and more read `PASS`; `assert 'PASS' not in dict_values(...)`.
+3. A planted record. Plugin rebinds `RECORD_PATH` to a `$SP` copy of the record with
+   `SYNTHETIC_ONLY_VALUE_A` inserted. Node `...::test_no_synthetic_criterion_value_in_the_ruled_record`,
+   `1 failed`: two problems listed, `planted_record.json:SYNTHETIC_ONLY_VALUE_A` and the prefix.
+4. The sweep disarmed (`record_sweep_problems` rebound to return `[]`). Node
+   `...::test_the_record_sweep_fires_on_a_planted_copy`, `1 failed`: `planted_0.json:SYNTHETIC_ONLY_VALUE_A`
+   not in `[]`.
+
+GREEN of nodes 2 to 4 and the CTRL-009 node, unplugged, together: `4 passed in 0.35s`.
+The file: `26 passed in 55.47s` (an earlier first run read `1 failed, 25 passed in 57.63s`: the test
+helper `is_presence_only` indexed `CRITERION_DESIGN` for a recorded-reason control that has no entry;
+fixed in the new test file with `.get` before the commit; no other file touched).
+`tests/test_suite_shard_partition.py`: `11 passed in 0.97s`.
+
+## 36-10 Task 2
+
+The plan's working-tree removal of a chain position from `_EVIDENCE_QUALITY_CHECKS` is performed IN
+MEMORY (override rule 8): plugin `red36_10_b` rebinds the module tuple without one position. No
+tracked file was edited, so there is no backup or sha256 to compare.
+
+1. Position `_tampered_evidence` removed. Node
+   `...::test_degraded_input_never_yields_a_positive_outcome_under_the_ruled_record[EMS-CTRL-009-tampered]`,
+   `1 failed in 0.26s`: `('UNSUPPORTED', ('COMPARISON_NOT_COMPARABLE',), 'EVIDENCE_TAMPERED')`.
+2. Position `_insufficient_evidence` removed. Node
+   `...::test_degraded_input_never_yields_a_positive_outcome_under_the_ruled_record[EMS-CTRL-022-insufficient]`,
+   `1 failed in 0.25s`: `('PASS', ('CRITERION_MATCHED',), 'EVIDENCE_INSUFFICIENT')`.
+
+GREEN, unplugged: the whole file, `279 passed in 57.27s` (9 test functions by AST; 26 Task 1 items
+plus 126 + 126 matrix items plus 1 coverage item).
+
+Companion runs, background, one process at a time:
+- Fifteen Phase 36 files together: `1 failed, 954 passed in 356.25s (0:05:56)`. The one failure is
+  `tests/test_demo3_pregate_refusals.py::test_a_ruling_line_outside_its_ruling_body_is_reported`, row
+  `committed_record`, `('state', 'committed_record', 'PERFORMED')` against its pinned `NOT_PERFORMED`
+  (the row pins the unruled checkpoint record; the record was ruled at R). Run alone it fails the same
+  way (`1 failed in 0.28s`) and it does not import the new file. Not edited; reported to the orchestrator.
+- `tests/test_demo1a_profile_boundaries.py tests/test_demo2_layer_confinement.py
+  tests/test_demo3_w1_reach.py tests/test_lint_line_length_regression.py`: `49 passed in 58.71s`.

@@ -249,3 +249,68 @@ def test_control_013_never_drops_a_tag_ruleset() -> None:
             else:
                 assert problems == [], (where, problems)
                 assert bundle["observed"] == observed, (where, bundle["observed"])
+
+
+HUMAN_REVIEW = ("HUMAN_REVIEW_REQUIRED", ("PRESENCE_OBSERVED_HUMAN_REVIEW",))
+NOT_OBSERVED = ("FAIL", ("ARTIFACT_NOT_OBSERVED",))
+_C020 = "EMS-CTRL-020"
+_C021 = "EMS-CTRL-021"
+_C079 = "EMS-CTRL-079"
+_README = {"name": "README"}
+_SECURITY = {"name": "SECURITY"}
+# (control, reply, (outcome, codes), observed fact after the fix; None when refused)
+PRESENCE_ROWS = (
+    (_C020, {"license": {"key": "mit", "spdx_id": "MIT"}}, HUMAN_REVIEW, True),
+    (_C020, {"license": None}, NOT_OBSERVED, False),
+    (_C020, {"license": {"spdx_id": None}}, NOT_OBSERVED, False),
+    (_C020, {}, REFUSED, None),
+    (_C020, {"message": "Not Found"}, REFUSED, None),
+    (_C020, [], REFUSED, None),
+    (_C020, {"license": 7}, REFUSED, None),
+    (_C020, {"license": {}}, REFUSED, None),
+    (_C020, {"license": {"spdx_id": ""}}, REFUSED, None),
+    (_C020, {"license": {"spdx_id": 0}}, REFUSED, None),
+    (_C020, {"license": {"spdx_id": {"a": 1}}}, REFUSED, None),
+    (_C021, {"sbom": {"packages": [{"name": "fixture-package"}]}}, HUMAN_REVIEW, True),
+    (_C021, {"sbom": {"packages": []}}, NOT_OBSERVED, False),
+    (_C021, {}, REFUSED, None),
+    (_C021, {"message": "x"}, REFUSED, None),
+    (_C021, [], REFUSED, None),
+    (_C021, {"sbom": {}}, REFUSED, None),
+    (_C021, {"sbom": {"packages": None}}, REFUSED, None),
+    (_C021, {"sbom": {"packages": 5}}, REFUSED, None),
+    (_C021, {"sbom": {"packages": "x"}}, REFUSED, None),
+    (_C021, {"sbom": {"packages": [None]}}, REFUSED, None),
+    (_C079, {"files": {"readme": _README, "security": _SECURITY}}, HUMAN_REVIEW, [True, True]),
+    (_C079, {"files": {"readme": _README, "security": None}}, NOT_OBSERVED, [True, False]),
+    (_C079, {}, REFUSED, None),
+    (_C079, {"message": "x"}, REFUSED, None),
+    (_C079, [], REFUSED, None),
+    (_C079, {"files": {"readme": _README}}, REFUSED, None),
+    (_C079, {"files": {"readme": 7, "security": True}}, REFUSED, None),
+    (_C079, {"files": {"readme": {}, "security": {"name": "S"}}}, REFUSED, None),
+)
+
+
+def test_presence_reads_refuse_a_reply_of_the_wrong_shape() -> None:
+    assert len(PRESENCE_ROWS) == 29
+    built = []
+    for control_id, reply, expected, observed in PRESENCE_ROWS:
+        slot_id = fx.SLOTS_BY_CONTROL[control_id][0]
+        case = fx.build_case(content_overrides={slot_id: _canonical(reply)})
+        bundle = _bundle_of(case, control_id)
+        wrapper = _evaluate(bundle, case, control_id)
+        where = (control_id, reply)
+        got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+        assert got == expected, (where, got, expected)
+        built.append((where, slot_id, bundle, expected, observed))
+    for where, slot_id, bundle, expected, observed in built:
+        problems = _slot_problems_of(bundle)[slot_id]
+        assert bundle["observed"] == observed, (where, bundle["observed"], observed)
+        want = ["READ_PATH_ABSENT"] if expected == REFUSED else []
+        assert problems == want, (where, problems, want)
+    for control_id in (_C020, _C021, _C079):
+        clean = dm.evaluate_case(fx.clean_case(), control_id)
+        assert (dm.outcome_of(clean), dm.codes_of(clean)) == HUMAN_REVIEW, control_id
+        mismatch = dm.evaluate_case(fx.mismatch_case(control_id), control_id)
+        assert (dm.outcome_of(mismatch), dm.codes_of(mismatch)) == NOT_OBSERVED, control_id

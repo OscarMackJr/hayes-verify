@@ -783,3 +783,29 @@ RED-B, in memory, plugin `red_plugin.py` in the session scratchpad loaded with `
 edited. Node `test_control_013_never_drops_a_tag_ruleset`, `1 failed in 0.14s`,
 `AssertionError: (('good_and_tag_without_conditions', 'EVERY'), ('PASS', ('CRITERION_MATCHED',)),
 ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`. GREEN without the plugin: `1 passed` (above).
+Tests commit `4c713520b1` (the test file and this ledger; S5 `EXIT=0`, conftest check `0`, porcelain 266 = N0,
+`git diff --quiet HEAD~1 HEAD -- src` `EXIT=0`). Line-length gate after it: `8 passed in 2.12s`.
+
+## 36-13 Task 2
+
+Gap closure PG-WR-01 (presence reads 020, 021, 079) under R36-E8. New test
+`test_presence_reads_refuse_a_reply_of_the_wrong_shape`: 29 replies in two passes (pass one outcome and codes in the
+table's order, pass two observed fact and slot problems), then the clean and mismatch cases of the three controls.
+
+RED-A, on the unfixed tree (HEAD `4c713520b1`, test uncommitted), one node id, `1 failed in 0.17s`, pass one:
+`AssertionError: (('EMS-CTRL-020', {}), ('FAIL', ('ARTIFACT_NOT_OBSERVED',)), ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`
+(the three 020 rows before it, MIT, `{"license": null}` and `{"license": {"spdx_id": null}}`, kept their outcome at K).
+
+GREEN after the fix (`_presence_of` behind `_read_fact`, and exactly the four pre-registered edits to
+`tests/test_demo3_control_collectors.py`): the new node and the collectors file `33 passed in 1.48s`; ruff on the three
+edited files `All checks passed!`. Phase 36 set including the new file, before the src commit:
+`647 passed in 348.68s (0:05:48)`. Src commit `55ccd91b0f` (`demo3_control_collectors.py` and
+`tests/test_demo3_control_collectors.py`, both `M`); its removed test lines are exactly the four old lines of the
+plan. G7 after the commit: boundaries `23 passed in 2.57s`; line-length gate `8 passed in 3.19s`. S5 `EXIT=0`,
+conftest check `0`, porcelain 267 (N0 plus the one uncommitted test file).
+
+RED-B, in memory, plugin `red_plugin.py`, case `presence` (`collectors._presence_of` rebound to a stub with K's
+behaviour: the value at the path, or None when absent, never a problem), no tracked file edited. Node
+`test_presence_reads_refuse_a_reply_of_the_wrong_shape`, `1 failed in 0.28s`,
+`AssertionError: (('EMS-CTRL-020', {}), ('FAIL', ('ARTIFACT_NOT_OBSERVED',)), ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`
+in pass one. GREEN without the plugin: `33 passed in 1.48s` (above).

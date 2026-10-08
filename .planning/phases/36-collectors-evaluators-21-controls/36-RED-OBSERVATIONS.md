@@ -1491,3 +1491,34 @@ N0 = 266 (porcelain count at start). K = K3 = `1e27cfa3ee64f31d2134df396e3d5bd64
    - 7: PATTERN_042
 
 The checkpoint at Task 2 has not been performed by this task.
+
+## 36-09 Task 2
+
+R = `268fca792c965df699d1f0ba7608faec8b421757`; K = K3 = `1e27cfa3ee64f31d2134df396e3d5bd64db1ea63`.
+Task 1 commit `e211803658` (builder, record, schema); Task 2 commit `5976aacf96` (test file, shard row).
+The plan's disarm wording (a digit flip in the committed record, a rebind inside the builder, a
+`tests/demo3_criteria_builder.py` backup) is performed IN MEMORY through a `$SP` plugin instead
+(override rule 8): no tracked file was edited for any RED, so there is nothing to restore. Each RED is
+one node id, run alone, with the plugin loaded by `-p red36_09`.
+
+GREEN first: `tests/test_demo3_criteria_ruling_record.py`, `12 passed in 2.19s`.
+
+1. Digest disarm. Node `tests/test_demo3_criteria_ruling_record.py::test_criteria_record_binds_to_the_ruling_commit`.
+   Plugin copies the record into `$SP` with one hex digit of `sha256_at_ruling_commit` flipped and
+   rebinds `RECORD_PATH` to the copy. Result `1 failed in 0.70s`: the record's digest `56ef7cf3...` differs
+   from the blob digest at R `06ef7cf3...` (assertion on `sha256_at_ruling_commit`). Same node unplugged: passed.
+2. Label-map disarm. Node `tests/test_demo3_criteria_ruling_record.py::test_ruled_values_follow_the_label_map_and_never_map_free_text`.
+   Plugin rebinds `Other` to `ADMITTED` in `g.LABEL_TO_VALUE` for every criterion item. Result
+   `1 failed in 0.11s`: `assert 'Other' not in {... 'Other': 'ADMITTED'}` for CRITERION_009. The builder maps a
+   value only for `OFFERED_OPTION`, so the record is unchanged by this rebind; the test asserts the map itself.
+3. Refusal disarm. Node `tests/test_demo3_criteria_ruling_record.py::test_the_criteria_builder_refuses_an_unperformed_checkpoint`.
+   Plugin rebinds `g.checkpoint_state` to return `PERFORMED` for any text. Result `1 failed in 0.12s`:
+   `DID NOT RAISE CheckpointNotPerformedError` over the skeleton. Same node unplugged: passed.
+
+Other checks added by the file (schema closure, transcription, cap basis, bare-word) are not separately
+disarmed; the plan lists three REDs and three were run.
+
+Companion runs after the file existed, background, one process at a time:
+- `tests/test_demo3_criteria_ruling_record.py tests/test_demo3_criteria_gate.py tests/test_demo3_w1_reach.py
+  tests/test_suite_shard_partition.py`: `44 passed in 112.87s (0:01:52)` (shard row in place).
+- `tests/test_demo3_layer_hygiene.py tests/test_demo3_synthetic_criteria_sweep.py`: `7 passed in 2.11s`.

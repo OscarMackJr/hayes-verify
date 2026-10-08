@@ -760,3 +760,4 @@ GREEN, no plugin: the new file `171 passed in 2.25s`; `tests/test_demo3_control_
 `tests/test_demo3_layer_hygiene.py` and `tests/test_suite_shard_partition.py` together `74 passed in 105.16s (0:01:45)`.
 Pre-registered edits only: one additive two-line edit in the hostile evaluator test, the layer-hygiene stem line and
 `== 21` at both sites, and the shard row `tests/test_demo3_pregate_refusals.py` in `shards[2].files`.
+Tests commit `94d1a15041`. Line-length gate after it: `8 passed in 2.73s`.

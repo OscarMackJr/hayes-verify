@@ -1730,3 +1730,7 @@ CR36-W1: the criteria builder refuses notes beside an offered selection. N0 = 26
 - RED-B case `notes_check` (`cb._notes_beside_selection_problems` rebound to return an empty list
   via a scratchpad plugin), that node: `1 failed in 1.15s`; row `offered_option_with_notes`,
   `assert None == 'CheckpointMalformedError'`. Digest after: identical to the above.
+- Commit 1b279feabe (builder, test file, ledger).
+- `tests/test_lint_line_length_regression.py`: `8 passed in 3.13s`.
+- `tests/test_demo3_criteria_gate.py -k test_review_packet_is_the_renderers_output`:
+  `1 passed, 15 deselected in 90.26s (0:01:30)`.

@@ -1269,3 +1269,51 @@ Packet `36-REVIEW-PACKET.md`: 66823 bytes, sha256 `e7ec57ec3498669d8b8ac07ebbb7a
 `527d68a9d9ba31735effccee1ed2ee08d619174106dfc8fd8272992bc7165cd0`. `git diff --quiet 470b60ad0bdbe79ea32f957066b3ea4436407db2
 HEAD -- docs/demo3 .planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md
 tests/demo3_criteria_gate.py tests/test_demo3_criteria_gate.py` `EXIT=0`. S5 `EXIT=0`; conftest check `0`.
+Tests commit `e6197086e3` (the test file, the packet, this ledger; 45 lines added to the ledger, 0 removed;
+porcelain 266 = N0). After it, `tests/test_lint_line_length_regression.py` `8 passed in 3.06s`.
+
+## 36-17 Task 2 -- PG2-WR-02: control 014 reads and shows only the ruled sample
+
+N0 = 266. Pre-edit `git diff --quiet` over `src tests docs/demo3` against K2: EXIT=0 (carried from Task 1: the tree
+had changed only by the Task 1 commits).
+
+RED-A, on the unfixed tree (no tracked file disarmed), node
+`tests/test_demo3_pregate_refusals.py::test_control_014_reads_and_shows_only_the_ruled_sample`: `1 failed in 0.78s`;
+`AssertionError: ('outcome', 'field_absent_beyond', ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)), ('PASS',
+('CRITERION_MATCHED',)))`: pass one, row 5 `field_absent_beyond`, UNSUPPORTED and EVIDENCE_MALFORMED where PASS is expected;
+the four rows before it held their outcome. Equal to the pre-registration. Packet regenerated after RED-A (1 insertion):
+`written 66920 c7fb342beb5de533283c8adeb6d57a831bc8b24c3eb977d8996ca97a93a5fa7e False`.
+
+Fix: `collectors._link_counts_of` (called by `_read_fact` for 014); `evaluators._sample_of` (the single cut, the inline
+cut of `_verdict_of` removed), `evaluators._sample_node_unreadable` (called from `_malformed_evidence`), the sample
+taken through `_sample_of` in `_verdict_of` and before the detail in `_evaluate_past_applicability`. The two
+pre-registered existing edits: `FIELD_FACTS["EMS-CTRL-014"]` in `tests/test_demo3_control_evaluators.py` (old
+`[0] + [1] * 24`, new `[0] + [1] * (sc.TEST_SAMPLE_SIZE - 1)`) and `_PACKED_14` in
+`tests/test_demo3_pregate_refusals.py` (old `["1"] * 24`, new `["1"] * (sc.TEST_SAMPLE_SIZE - 1)`).
+GREEN: the node `1 passed in 0.34s`; all 22 rows of the table (outcome and codes, exact detail and absence of the leak
+string, bundle fact and slot problems) equal the pre-registered table, no Before cell differed in a way the test asserts.
+Fix commit `afefc70609`: the two src modules, the two test files, the packet. Removed lines of the commit in
+`tests/test_demo3_control_evaluators.py`: 1 (the `[0] + [1] * 24` line); in `tests/test_demo3_pregate_refusals.py`: 1
+(the `_PACKED_14` line). Porcelain 266 = N0; S5 `EXIT=0`; conftest check `0`.
+`COLLECTOR_PROBLEMS` 15, `VERIFICATION_PROBLEMS` 7, `CHAIN_LEGS` 17; questions digest prefix `2c948647815a6758`.
+
+G7: (1) the Phase 36 set (thirteen files; includes `tests/test_demo3_control_evaluators.py`,
+`tests/test_demo3_degraded_inputs.py` and `tests/test_demo3_chain_load_bearing.py`): `662 passed in 471.07s (0:07:51)`;
+(2) `tests/test_demo1a_profile_boundaries.py` `23 passed in 3.23s`; (3) `tests/test_lint_line_length_regression.py`
+`8 passed in 3.00s`; (4) `ruff check` on the four edited `.py` files `All checks passed!`.
+
+RED-B (in-memory, `$SP/red_plugin.py`), node as above, one launch per tool block:
+- `link_counts` (`collectors._link_counts_of` rebound to K2's read): `1 failed in 0.40s`; `AssertionError: ('outcome',
+  'field_absent_beyond', ('UNSUPPORTED', ('EVIDENCE_MALFORMED',)), ('PASS', ('CRITERION_MATCHED',)))`, pass one.
+- `sample_cut` (`evaluators._sample_of` returns the fact uncut): `1 failed in 0.68s`; `AssertionError: ('outcome',
+  'zero_beyond', ('FAIL', ('FIELD_VALUE_MISMATCH',)), ('PASS', ('CRITERION_MATCHED',)))`, pass one.
+- `sample_unreadable` (`evaluators._sample_node_unreadable` always False): `1 failed in 0.35s`; `AssertionError:
+  ('outcome', 'null_in_sample', ('UNSUPPORTED', ('COMPARISON_NOT_COMPARABLE',)), ('UNSUPPORTED',
+  ('EVIDENCE_MALFORMED',)))`, pass one.
+GREEN without the plugin: `1 passed in 0.46s`. `git diff --quiet HEAD -- src tests` `EXIT=0` after the disarms.
+
+Packet: 66920 bytes, sha256 `c7fb342beb5de533283c8adeb6d57a831bc8b24c3eb977d8996ca97a93a5fa7e`; `$SP/packet_sync.py`
+prints `[]`. Module sha256: collectors `40f4c063730370014c0d2cf8923c66ac943ce9c244ce36a3973e3719900c361e`, evaluators
+`7ef9066fcba57e6d2db37adfa19deefdf234346a893258e5fdb267d4f9723717`. `git diff --quiet 470b60ad0bdbe79ea32f957066b3ea4436407db2
+HEAD -- tests/demo3_criteria_gate.py tests/test_demo3_criteria_gate.py docs/demo3 src/hayes_verify/demo3_comparison_kinds.py`
+`EXIT=0`.

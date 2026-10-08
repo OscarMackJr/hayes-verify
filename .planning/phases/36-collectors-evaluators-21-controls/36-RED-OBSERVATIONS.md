@@ -1469,3 +1469,25 @@ Task 1 (7e525da835... and 348d77cf3d...).
 
 K3 is the commit that adds this section, the last commit of plan 36-18. The ledger cannot hold its own hash; the hash
 is recorded in 36-18-SUMMARY.md.
+
+## 36-08 Task 1 -- the gate is reached and not performed
+
+N0 = 266 (porcelain count at start). K = K3 = `1e27cfa3ee64f31d2134df396e3d5bd64db1ea63`.
+
+1. Test run, five files, background, no other test process alive: `554 passed in 170.47s (0:02:50)`.
+2. Verify command printed `(25, 'NOT_PERFORMED', True, True, False)`, exit 0.
+3. `git rev-list HEAD | grep -cx "$K"` printed `1`. T = `713d78b760332b01d89a466a11a31fb661044304`;
+   `git rev-list --count "$K..$T"` printed `0`.
+4. `git diff --quiet "$K" HEAD -- <PS>` printed `EXIT=0`. S5 diff printed `EXIT=0`; conftest check printed `0`.
+5. `docs/demo3/CRITERIA_RULING_RECORD.json` existence test `EXIT=1`;
+   `docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json` existence test `EXIT=1`.
+6. ASK_CALLS (25 items, seven calls):
+   - 1: CRITERION_009, CRITERION_010, CRITERION_011, CRITERION_012
+   - 2: CRITERION_013, CRITERION_014, CRITERION_015, CRITERION_017
+   - 3: CRITERION_018, CRITERION_019, CRITERION_020, CRITERION_021
+   - 4: CRITERION_022, CRITERION_039, CRITERION_042, CRITERION_079
+   - 5: REVIEW_COUNT_010, REVIEW_COUNT_039, TAG_PATTERN_013, SAMPLE_SIZE_014
+   - 6: LINK_MINIMUM_014, READING_013, READING_014, READING_039
+   - 7: PATTERN_042
+
+The checkpoint at Task 2 has not been performed by this task.

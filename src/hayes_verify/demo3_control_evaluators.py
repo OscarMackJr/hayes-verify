@@ -204,6 +204,8 @@ _FIXED_AGGREGATION_CONTROL: Final[str] = "EMS-CTRL-079"
 
 _SUMMARY_MAX_LENGTH: Final[int] = 2000
 _DETAIL_MAX_LENGTH: Final[int] = 2000
+# R36-E9: the controls whose observed value is carried in a failure as a digest reference only.
+_DIGEST_REFERENCE_CONTROLS: Final[tuple[str, ...]] = ("EMS-CTRL-013", "EMS-CTRL-079")
 _EVALUATOR_ID_PREFIX: Final[str] = "hayes.evaluator."
 
 _BINDING_BY_CONTROL: Final[dict[str, tuple[str, str, str]]] = {
@@ -707,7 +709,11 @@ def _observed_text(control_id: object, observed: object) -> str:
     if _design_kind(control_id) == kinds.TEXT_PATTERN_PRESENT and isinstance(observed, str):
         data = observed.encode("utf-8", errors="surrogatepass")
         return "sha256:" + collectors.hashlib.sha256(data).hexdigest()
-    return kinds.canonical_text(observed)
+    text = kinds.canonical_text(observed)
+    if control_id in _DIGEST_REFERENCE_CONTROLS:
+        data = text.encode("utf-8", errors="surrogatepass")
+        return "sha256:" + collectors.hashlib.sha256(data).hexdigest()
+    return text
 
 
 def _mismatch_detail(control_id: object, observed: object, criterion: object) -> dict:

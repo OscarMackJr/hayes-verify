@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import functools
+import hashlib
 
 import demo3_applicability_seam as seam
 import demo3_design_gate as gate
@@ -182,6 +183,14 @@ def test_each_control_compares_or_emits_its_recorded_reason(
     assert spy.calls == [(design_kind, member) for member in members]
 
 
+def _detail_observed(control_id: str, observed: object) -> str:
+    """The observed text a failure carries: a digest reference for control 013 (R36-E9)."""
+    text = kinds.canonical_text(observed)
+    if control_id == "EMS-CTRL-013":
+        return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return text
+
+
 @pytest.mark.parametrize("control_id", FIELD_CONTROLS)
 def test_a_clean_field_mismatch_is_fail_with_its_field_expected_and_observed(
     control_id: str,
@@ -193,7 +202,7 @@ def test_a_clean_field_mismatch_is_fail_with_its_field_expected_and_observed(
     assert detail == {
         "read": ROWS[control_id]["observation"]["reads"],
         "expected": kinds.canonical_text(expected),
-        "observed": kinds.canonical_text(observed),
+        "observed": _detail_observed(control_id, observed),
     }
     assert wrapper["control_result"]["rationale"]["summary"].count(detail["expected"]) >= 1
     assert detail["observed"] in wrapper["control_result"]["rationale"]["summary"]

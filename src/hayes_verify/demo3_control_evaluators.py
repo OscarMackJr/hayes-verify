@@ -484,7 +484,22 @@ def _sample_node_unreadable(bundle: object, criterion: object) -> bool:
     return any(member is None for member in sample)
 
 
+def _problems_outside_contract(bundle: object) -> bool:
+    """True unless `problems` is a list or tuple whose every member is a collector problem token.
+
+    An absent, non-list or partly unreadable `problems` is never read as no problems."""
+    problems = _bundle_get(bundle, "problems")
+    if not isinstance(problems, (list, tuple)):
+        return True
+    return not all(
+        isinstance(problem, str) and problem in collectors.COLLECTOR_PROBLEMS
+        for problem in problems
+    )
+
+
 def _malformed_evidence(bundle: object, criterion: object) -> bool:
+    if globals()["_problems_outside_contract"](bundle):
+        return True
     if globals()["_status_outside_allow_list"](bundle):
         return True
     if globals()["_evidence_ids_malformed"](bundle):

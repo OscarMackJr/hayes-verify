@@ -492,6 +492,41 @@ def _presence_of(control_id: str, document: object) -> tuple[object, bool]:
     return (None, True)
 
 
+def _reviewer_totals_of(document: object) -> tuple[object, bool]:
+    """Control 039's fact: the number of `reviewers` entries of each environment, and whether the
+    read path was absent. An environment without `protection_rules` counts 0 and a rule without
+    `reviewers` adds 0. An `environments` value that is not a list, an environment or a rule that
+    is not an object, a `protection_rules` or `reviewers` value that is present and not a list,
+    and a `reviewers` member that is not an object carrying an object `reviewer`, are read-path
+    absent. A repeated well-formed entry still counts once per entry. Total."""
+    found, environments = _walk(document, ("environments",))
+    if not found or not isinstance(environments, list):
+        return (None, True)
+    totals: list[int] = []
+    for environment in environments:
+        if not isinstance(environment, dict):
+            return (None, True)
+        total = 0
+        if "protection_rules" in environment:
+            rules = environment["protection_rules"]
+            if not isinstance(rules, list):
+                return (None, True)
+            for rule in rules:
+                if not isinstance(rule, dict):
+                    return (None, True)
+                if "reviewers" not in rule:
+                    continue
+                reviewers = rule["reviewers"]
+                if not isinstance(reviewers, list):
+                    return (None, True)
+                for entry in reviewers:
+                    if not isinstance(entry, dict) or not isinstance(entry.get("reviewer"), dict):
+                        return (None, True)
+                total += len(reviewers)
+        totals.append(total)
+    return (totals, False)
+
+
 def _read_fact(
     control_id: str, documents: dict[str, object], verified: dict[str, bytes], text: str | None
 ) -> tuple[object, bool]:
@@ -525,21 +560,7 @@ def _read_fact(
             counts.append(count)
         return (counts, False)
     if control_id == "EMS-CTRL-039":
-        found, environments = _walk(document, ("environments",))
-        if not found or not isinstance(environments, list):
-            return (None, True)
-        totals: list[int] = []
-        for environment in environments:
-            if not isinstance(environment, dict):
-                return (None, True)
-            rules = environment.get("protection_rules")
-            total = 0
-            if isinstance(rules, list):
-                for rule in rules:
-                    if isinstance(rule, dict) and isinstance(rule.get("reviewers"), list):
-                        total += len(rule["reviewers"])
-            totals.append(total)
-        return (totals, False)
+        return _reviewer_totals_of(document)
     return (None, False)
 
 

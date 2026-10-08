@@ -107,6 +107,8 @@ The tests that cover the machinery:
 - `tests/test_demo3_pregate_refusals.py::test_the_packet_states_reply_shapes_from_the_collectors_own_reading`
 - `tests/test_demo3_pregate_refusals.py::test_the_packet_states_the_short_sample_and_unusable_include_behaviour`
 - `tests/test_demo3_pregate_refusals.py::test_the_real_resolver_records_carry_only_the_admitted_keys`
+- `tests/test_demo3_pregate_refusals.py::test_a_record_id_outside_the_frozen_shape_is_refused_never_cited`
+- `tests/test_demo3_pregate_refusals.py::test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id`
 
 ## Hypothetical views (computed)
 

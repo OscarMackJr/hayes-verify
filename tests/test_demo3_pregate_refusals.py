@@ -1239,3 +1239,129 @@ def test_the_real_resolver_records_carry_only_the_admitted_keys() -> None:
         assert stamped[control_id]["control_id"] == control_id
         got = _result_of(_run_with(stamped[control_id], clean, control_id))
         assert got == NOT_INVOKED_ABSENT, (control_id, got, NOT_INVOKED_ABSENT)
+
+
+_ID_CONTROLS = ("EMS-CTRL-009", "EMS-CTRL-030")
+_ARABIC_ONE = chr(0x661)
+_FULLWIDTH_ONE = chr(0xFF11)
+_FULLWIDTH_E = chr(0xFF25)
+# (label, the id that replaces the control's first record id); each is refused
+BAD_ID_ROWS = (
+    ("short_id", "EV-1"),
+    ("trailing_space", "EV-0001 "),
+    ("trailing_newline", "EV-0001\n"),
+    ("lower_case", "ev-0001"),
+    ("five_digits", "EV-00001"),
+    ("single_letter", "x"),
+    ("empty_string", ""),
+    ("arabic_digit", "EV-000" + _ARABIC_ONE),
+)
+# Equivalence with the frozen definition: refused exactly when `evidence_record_id` rejects it.
+ID_EQUIVALENCE_CORPUS = (
+    "EV-0000",
+    "EV-9999",
+    "EV-0500",
+    "EV-1234",
+    "EV-123",
+    "EV-12345",
+    "EV-000\n",
+    "EV-0001\n",
+    "EV-000\t",
+    "ev-0001",
+    "EV_0001",
+    " EV-0001",
+    "EV-000" + _ARABIC_ONE,
+    "EV-000" + _FULLWIDTH_ONE,
+    _FULLWIDTH_E + "V-0001",
+    "EV-0001EV-0001",
+    "",
+)
+
+
+def _rename_first_record(case: dict, control_id: str, new_id: str) -> dict:
+    """A deep copy of `case` with the control's first record id renamed consistently in the class
+    entry's records and observations and in the observed_content key."""
+    old = fx.RECORD_ID_BY_SLOT[fx.SLOTS_BY_CONTROL[control_id][0]]
+    mutated = copy.deepcopy(case)
+    entry = _class_entry_of(mutated, control_id)
+    for field in ("records", "observations"):
+        for item in entry[field]:
+            if item["evidence_record_id"] == old:
+                item["evidence_record_id"] = new_id
+    held = mutated["observed_content"]
+    held[new_id] = held.pop(old)
+    return mutated
+
+
+def _cited_ids_of(wrapper: dict) -> list:
+    return wrapper["control_result"]["evidence_citations"]
+
+
+def _check_id_row(label: str, case: dict, control_id: str, expected: tuple, clean: dict) -> None:
+    """The four assertions of one row for one renamed control, in the order they are made."""
+    validator = _fixture_variant_validator()
+    id_validator = _frozen_validator("evidence_record_id")
+    bundle = _bundle_of(case, control_id)
+    wrapper = _evaluate(bundle, case, control_id)
+    where = (label, control_id)
+    assert validator.is_valid(wrapper), (where, "the wrapper does not validate", wrapper)
+    cited = _cited_ids_of(wrapper)
+    assert all(id_validator.is_valid(item) for item in cited), (where, "cited", cited)
+    assert _result_of(wrapper) == expected, (where, _result_of(wrapper), expected)
+    if expected == REFUSED:
+        assert bundle["problems"] == [collectors.ACQUISITION_OUTPUT_MALFORMED], (
+            where,
+            bundle["problems"],
+        )
+        assert bundle["observed"] is None, (where, bundle["observed"])
+        assert all(id_validator.is_valid(item) for item in bundle["evidence_record_ids"]), (
+            where,
+            bundle["evidence_record_ids"],
+        )
+    for other in fx.CONTROL_IDS:
+        if other == control_id:
+            continue
+        result = _evaluate(_bundle_of(case, other), case, other)
+        if fx.CLASS_BY_CONTROL[other] == fx.CLASS_BY_CONTROL[control_id] and expected == REFUSED:
+            assert _result_of(result) == REFUSED, (where, other, _result_of(result))
+        else:
+            assert result == clean[other], (where, other, "differs from its clean result")
+
+
+def test_a_record_id_outside_the_frozen_shape_is_refused_never_cited() -> None:
+    base = _clean()
+    clean = {c: _evaluate(_bundle_of(base, c), base, c) for c in fx.CONTROL_IDS}
+    assert len(BAD_ID_ROWS) == 8
+    for label, new_id in BAD_ID_ROWS:
+        for control_id in _ID_CONTROLS:
+            case = _rename_first_record(base, control_id, new_id)
+            _check_id_row(label, case, control_id, REFUSED, clean)
+    for control_id in _ID_CONTROLS:
+        case = _rename_first_record(base, control_id, "EV-7777")
+        wrapper = _evaluate(_bundle_of(case, control_id), case, control_id)
+        where = ("well_formed", control_id)
+        assert _result_of(wrapper) == _result_of(clean[control_id]), (where, _result_of(wrapper))
+        assert _cited_ids_of(wrapper) == ["EV-7777"], (where, _cited_ids_of(wrapper))
+        assert _fixture_variant_validator().is_valid(wrapper), (where, "does not validate")
+    for control_id in _ID_CONTROLS:
+        case = copy.deepcopy(base)
+        entry = _class_entry_of(case, control_id)
+        entry["records"] = [*entry["records"], {"evidence_record_id": 5}]
+        _check_id_row("non_string_member", case, control_id, REFUSED, clean)
+    validator = _frozen_validator("evidence_record_id")
+    assert len(ID_EQUIVALENCE_CORPUS) >= 16
+    for value in ID_EQUIVALENCE_CORPUS:
+        case = _rename_first_record(base, _ID_CONTROLS[0], value)
+        refused = _result_of(_evaluate(_bundle_of(case, _C009), case, _C009)) == REFUSED
+        assert refused == (not validator.is_valid(value)), ("equivalence", value, refused)
+
+
+def test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id() -> None:
+    clean = _clean()
+    for control_id in fx.CONTROL_IDS:
+        bundle = _bundle_of(clean, control_id)
+        assert bundle["problems"] == [], (control_id, bundle["problems"])
+        bundle["evidence_record_ids"] = ["EV-1"]
+        wrapper = _evaluate(bundle, clean, control_id)
+        assert _result_of(wrapper) == REFUSED, (control_id, _result_of(wrapper))
+        assert _cited_ids_of(wrapper) == [], (control_id, _cited_ids_of(wrapper))

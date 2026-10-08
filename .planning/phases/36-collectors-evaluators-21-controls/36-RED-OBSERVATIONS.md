@@ -1224,3 +1224,48 @@ K2 is the git commit made immediately after this section is appended (this ledge
 its own commit hash; K2's full hash is recorded in `36-16-SUMMARY.md`. The reviewed pathspec PS is `src tests docs/demo3
 .planning/phases/36-collectors-evaluators-21-controls/36-REVIEW-PACKET.md
 .planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md`.
+
+## 36-17 Task 1 -- PG2-WR-01: a record id outside the frozen shape is refused and never cited
+
+N0 = 266. First command: `hayes_verify.__file__` is `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+`git diff --quiet 470b60ad0bdbe79ea32f957066b3ea4436407db2 HEAD -- src tests docs/demo3` `EXIT=0` before any edit.
+Authority: R36-E10. Packet regenerated with `$SP/packet_sync.py --write` after RED-A (2 insertions: the two new
+test names): `written 66823 e7ec57ec3498669d8b8ac07ebbb7a68273d57e4669e142298b4eb55a2346bffd False`.
+
+RED-A, on the unfixed tree (no tracked file disarmed), one node id each:
+- `tests/test_demo3_pregate_refusals.py::test_a_record_id_outside_the_frozen_shape_is_refused_never_cited`:
+  `1 failed in 0.65s`; `AssertionError: (('short_id', 'EMS-CTRL-009'), 'the wrapper does not validate', {...})`
+  (the first assertion of the first row `EV-1`, control 009: the wrapper is not valid under the fixture variant).
+  The row `non_string_member` was not reached; a test-authoring error in it (a tuple has no `append`) was repaired
+  after the fix and before GREEN, a line the RED-A did not execute.
+- `tests/test_demo3_pregate_refusals.py::test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id`:
+  `1 failed in 0.31s`; `AssertionError: ('EMS-CTRL-009', ('PASS', ('CRITERION_MATCHED',)))`, the outcome assertion.
+Both equal the pre-registered first-failing row, assertion and value.
+
+Fix: `collectors._record_id_is_well_formed`, `collectors._record_ids_malformed`, the class-level
+`ACQUISITION_OUTPUT_MALFORMED` in `_collect`, `evidence_record_ids` filtered to well-formed ids;
+`evaluators._evidence_ids_malformed` at the malformed position, `_evidence_ids_of` citing well-formed ids only.
+GREEN: the two nodes `2 passed in 0.38s`. Src commit `5720d89789` lists exactly the two src modules.
+`len(COLLECTOR_PROBLEMS), len(VERIFICATION_PROBLEMS), len(EVIDENCE_QUALITY_CODES)` unchanged (15, 7, 6).
+
+G7 after the fix: (1) the Phase 36 set (thirteen files, the new tests included): `661 passed in 503.31s (0:08:23)`;
+(2) `tests/test_demo1a_profile_boundaries.py`: `23 passed in 3.66s`; (3) `tests/test_lint_line_length_regression.py`:
+`8 passed in 3.87s`; (4) `ruff check` on the two src modules and the test file: `All checks passed!`.
+
+RED-B (in-memory, `$SP/red_plugin.py`, `-p red_plugin`, `RED_CASE`, `PYTHONPATH=$SP`):
+- `record_ids` (`collectors._record_ids_malformed` always False, `collectors._record_id_is_well_formed` always True),
+  node `test_a_record_id_outside_the_frozen_shape_is_refused_never_cited`: `1 failed in 0.31s`;
+  `AssertionError: (('short_id', 'EMS-CTRL-009'), 'the wrapper does not validate', ...)`, row `EV-1`, control 009,
+  the schema-validity assertion.
+- `evidence_ids` (`evaluators._evidence_ids_malformed` always False), node
+  `test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id`: `1 failed in 0.42s`;
+  `AssertionError: ('EMS-CTRL-009', ('PASS', ('CRITERION_MATCHED',)))`, the outcome assertion.
+GREEN without the plugin: the two nodes `2 passed in 0.41s`. (The `evidence_ids` RED-B launch and the GREEN launch were
+issued in one tool block, which the dispatch rule forbids; each printed its own complete summary line.)
+
+Packet `36-REVIEW-PACKET.md`: 66823 bytes, sha256 `e7ec57ec3498669d8b8ac07ebbb7a68273d57e4669e142298b4eb55a2346bffd`;
+`$SP/packet_sync.py` prints `[]`. Module sha256: collectors
+`41733b2da67fc60606e4329975aed0763211a2f8f357d79ccba71e9bb4c90b40`, evaluators
+`527d68a9d9ba31735effccee1ed2ee08d619174106dfc8fd8272992bc7165cd0`. `git diff --quiet 470b60ad0bdbe79ea32f957066b3ea4436407db2
+HEAD -- docs/demo3 .planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md
+tests/demo3_criteria_gate.py tests/test_demo3_criteria_gate.py` `EXIT=0`. S5 `EXIT=0`; conftest check `0`.

@@ -11,6 +11,11 @@ problem are hashed only: they are never parsed, never decoded and never read for
 control's observed fact is None. Only verified bytes of a published-shape slot are parsed as JSON,
 and only the one verified workflow blob of control 042 is decoded as text.
 
+**Record ids.** A class entry whose `records` or `observations` holds a member that is not an
+object, or whose `evidence_record_id` is not of the frozen shape `EV-` and four ASCII digits, is
+recorded as ACQUISITION_OUTPUT_MALFORMED for the whole class, and the bundle's
+`evidence_record_ids` holds only well-formed ids.
+
 **The four supplied artifacts.** The bytes of the owner, service, application and EMS supplied
 artifacts are opaque (D35-05): this module hashes them and never parses or decodes them, so those
 four controls always read an observed fact of None.
@@ -347,6 +352,29 @@ def _repeated_record_id(items: object) -> bool:
     return False
 
 
+def _record_id_is_well_formed(record_id: object) -> bool:
+    """True only for a string of exactly seven characters: `EV-` and four of the ASCII digits
+    `0123456789`. It restates the frozen `evidence_record_id` definition (`^EV-[0-9]{4}$`, length
+    7) with string methods only, so a non-ASCII digit and a trailing newline both fail. Total."""
+    return (
+        isinstance(record_id, str)
+        and len(record_id) == 7
+        and record_id[:3] == "EV-"
+        and all(char in "0123456789" for char in record_id[3:])
+    )
+
+
+def _record_ids_malformed(items: object) -> bool:
+    """True when `items` is a list or tuple holding a member that is not an object, or whose
+    `evidence_record_id` is not well formed. Any other `items` is not judged here. Total."""
+    if not isinstance(items, (list, tuple)):
+        return False
+    return any(
+        not isinstance(item, dict) or not _record_id_is_well_formed(item.get("evidence_record_id"))
+        for item in items
+    )
+
+
 def _class_entry_of(output: object, evidence_class: object) -> tuple[dict | None, set[str]]:
     if not isinstance(output, dict) or not isinstance(output.get("classes"), dict):
         return (None, {ACQUISITION_OUTPUT_MALFORMED})
@@ -623,6 +651,11 @@ def _collect(control_id: object, acquisition_output: object, observed_content: o
         _repeated_record_id(entry.get("records")) or _repeated_record_id(entry.get("observations"))
     ):
         class_problems.add(RECORD_ID_NOT_UNIQUE)
+    if entry is not None and (
+        _record_ids_malformed(entry.get("records"))
+        or _record_ids_malformed(entry.get("observations"))
+    ):
+        class_problems.add(ACQUISITION_OUTPUT_MALFORMED)
     records = _by_record_id(entry.get("records")) if entry is not None else {}
     observations = _by_record_id(entry.get("observations")) if entry is not None else {}
     elsewhere = _ids_in_other_classes(acquisition_output, evidence_class)
@@ -687,7 +720,12 @@ def _collect(control_id: object, acquisition_output: object, observed_content: o
             slot_problems[_FACT_SLOT[control_id]].add(READ_PATH_ABSENT)
 
     record_ids = sorted(
-        {record_id for entries in selected.values() for record_id, _c, _m in entries} & set(records)
+        record_id
+        for record_id in {
+            record_id for entries in selected.values() for record_id, _c, _m in entries
+        }
+        & set(records)
+        if _record_id_is_well_formed(record_id)
     )
     bundle_problems = set(class_problems)
     for problems in slot_problems.values():

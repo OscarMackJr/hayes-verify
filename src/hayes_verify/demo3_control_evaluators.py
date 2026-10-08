@@ -451,8 +451,19 @@ def _status_outside_allow_list(bundle: object) -> bool:
     return not (isinstance(status, str) and status in collectors.CONTENT_BEARING_STATUSES)
 
 
+def _evidence_ids_malformed(bundle: object) -> bool:
+    """True when the bundle's `evidence_record_ids` is a list or tuple holding a member that is not
+    of the frozen shape (the collectors' own rule), so no outcome ever cites such an id."""
+    ids = _bundle_get(bundle, "evidence_record_ids")
+    if not isinstance(ids, (list, tuple)):
+        return False
+    return any(not collectors._record_id_is_well_formed(record_id) for record_id in ids)
+
+
 def _malformed_evidence(bundle: object, criterion: object) -> bool:
     if globals()["_status_outside_allow_list"](bundle):
+        return True
+    if globals()["_evidence_ids_malformed"](bundle):
         return True
     if _bundle_get(bundle, "class_status") in _MALFORMED_STATUSES:
         return True
@@ -865,10 +876,12 @@ def _summary_of(control_id: str, outcome: str, codes: tuple[str, ...], detail: o
 
 
 def _evidence_ids_of(bundle: object) -> list[str]:
+    """The bundle's well-formed record ids, sorted and unique. An id outside the frozen shape is
+    never cited."""
     ids = _bundle_get(bundle, "evidence_record_ids")
     if not isinstance(ids, (list, tuple)):
         return []
-    return sorted({record_id for record_id in ids if isinstance(record_id, str)})
+    return sorted({item for item in ids if collectors._record_id_is_well_formed(item)})
 
 
 def _control_result_of(

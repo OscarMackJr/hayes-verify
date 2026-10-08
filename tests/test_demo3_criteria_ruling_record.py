@@ -397,3 +397,69 @@ def test_no_bare_supported_word_in_the_criteria_record() -> None:
     builder = (m.REPO_ROOT / "tests" / "demo3_criteria_builder.py").read_bytes().decode("utf-8")
     assert word.search(builder) is None
     assert word.search("a " + "support" + "ed claim") is not None
+
+
+def _incoherent_rows(record: dict) -> dict[str, dict]:
+    """CR36-W2: ten deep copies of the record, each with exactly one incoherent change."""
+    first, second = "CRITERION_009", "CRITERION_010"
+    review = g.offered_values("REVIEW_COUNT_010")
+    current = record["criteria"]["EMS-CTRL-010"]["ruled_values"][ev.REVIEW_COUNT]
+    other_count = next(v for v in review if v != current)
+    rows: dict[str, dict] = {}
+
+    def make(name: str) -> dict:
+        rows[name] = copy.deepcopy(record)
+        return rows[name]
+
+    def unasked(entry: dict) -> None:
+        entry["selection_kind"] = "NOT_ASKED"
+        entry["option_selected_verbatim"] = cb.NOT_YET_RULED
+        entry["free_text_notes_verbatim"] = cb.NOT_YET_RULED
+
+    entry = make("unasked_with_ruled_value")["items"][0]
+    unasked(entry)
+    entry["question_as_asked"], entry["options_offered"] = cb.NOT_YET_ASKED, []
+    make("not_ruling_now_beside_a_selection")["items"][0]["selection_kind"] = "NOT_RULING_NOW"
+    contradicting = make("value_contradicts_selection")
+    contradicting["items"][0]["ruled_value"] = "NOT_ADMITTED"
+    contradicting["criteria"]["EMS-CTRL-009"]["decision"] = "NOT_ADMITTED"
+    make("notes_beside_an_offered_option")["items"][0]["free_text_notes_verbatim"] = "only if X"
+    entry = make("other_with_a_value")["items"][0]
+    entry["selection_kind"], entry["option_selected_verbatim"] = "OTHER_FREE_TEXT", cb.OTHER_LABEL
+    entry["free_text_notes_verbatim"] = "x"
+    make("criteria_decision_contradicts_item")["criteria"]["EMS-CTRL-009"]["decision"] = (
+        "NOT_ADMITTED"
+    )
+    make("criteria_value_contradicts_item")["criteria"]["EMS-CTRL-010"]["ruled_values"][
+        ev.REVIEW_COUNT
+    ] = other_count
+    make("listed_open_and_ruled")["open_items"] = [first]
+    make("ruled_but_listed_nowhere")["ruled_items"].remove(first)
+    quiet = make("unasked_kind_with_a_recorded_question")
+    unasked(quiet["items"][0])
+    quiet["items"][0]["ruled_value"] = ev.NOT_RULED
+    quiet["criteria"]["EMS-CTRL-009"]["decision"] = ev.NOT_RULED
+    quiet["ruled_items"].remove(first)
+    quiet["open_items"] = [first]
+    assert second in quiet["ruled_items"]
+    return rows
+
+
+def test_the_criteria_schema_rejects_an_incoherent_item() -> None:
+    schema, record = _schema(), _record()
+    assert _errors(schema, record) == []
+    variant = g.ruled_variant(
+        g.render_checkpoint_skeleton(),
+        {
+            "CRITERION_009": g.OFFERED_OPTIONS["CRITERION_009"][0],
+            "CRITERION_010": cb.OTHER_LABEL,
+            "CRITERION_011": g.NOT_RULING_NOW,
+            "REVIEW_COUNT_010": g.OFFERED_OPTIONS["REVIEW_COUNT_010"][1],
+        },
+        {"CRITERION_010": "a condition typed by the developer"},
+    )
+    assert _errors(schema, _build(variant)) == []
+    rows = _incoherent_rows(record)
+    assert len(rows) == 10
+    for row, document in rows.items():
+        assert _errors(schema, document) != [], row

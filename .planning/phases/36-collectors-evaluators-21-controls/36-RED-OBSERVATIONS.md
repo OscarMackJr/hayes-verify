@@ -1734,3 +1734,21 @@ CR36-W1: the criteria builder refuses notes beside an offered selection. N0 = 26
 - `tests/test_lint_line_length_regression.py`: `8 passed in 3.13s`.
 - `tests/test_demo3_criteria_gate.py -k test_review_packet_is_the_renderers_output`:
   `1 passed, 15 deselected in 90.26s (0:01:30)`.
+
+## 36-19 Task 4
+
+- N0 266; HEAD 80d93fafe9; A9 checks all as required.
+- RED-A, `tests/test_demo3_criteria_ruling_record.py::test_the_criteria_schema_rejects_an_incoherent_item`
+  against the committed schema: `1 failed in 0.29s`; `AssertionError: unasked_with_ruled_value`,
+  `assert [] != []`.
+- Fix: `tests/demo3_criteria_builder.py` (`_shape`, `_item_shapes`, `_item_schema`, `_coupling`,
+  `build_criteria_schema`); schema rebuilt by `rebuild_criteria.py`: 281122 bytes, 0 CR, sha256
+  `110d7ac99df59cd796039bc8a9da68b089a9a4bef1766636db4f4e4e4a62c446`. Record sha256 unchanged
+  `91659faecbc2c177258b270265cc82ec19e8d63014606ed81b1a3408852822b6`.
+- GREEN, the file: `14 passed in 5.41s`.
+- A8 digest `git diff HEAD -- src tests docs/demo3 | sha256sum` before RED-B:
+  `f871be27b02d4beaefc69d8c9b9f1dc99c4cafc8308c0b4a4bc0acfd83919ce5`; identical after each leg.
+- RED-B `no_item_branches`: `1 failed in 0.36s`, `AssertionError: unasked_with_ruled_value`.
+- RED-B `no_root_coupling`: `1 failed in 0.31s`, `AssertionError: criteria_decision_contradicts_item`.
+- RED-B `no_ask_coupling`: `1 failed in 0.46s`,
+  `AssertionError: unasked_kind_with_a_recorded_question`.

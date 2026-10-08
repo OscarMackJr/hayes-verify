@@ -189,9 +189,50 @@ def _item_values(item: str) -> list:
     return [*g.offered_values(item), ev.NOT_RULED]
 
 
+def _shape(kind: str, selected: str, notes: dict | str, value: object) -> dict:
+    """One admitted item shape (CR36-W2): const properties only, so no walker sees a new node."""
+    return {
+        "properties": {
+            "selection_kind": {"const": kind},
+            "option_selected_verbatim": {"const": selected},
+            "free_text_notes_verbatim": {"const": notes} if isinstance(notes, str) else notes,
+            "ruled_value": {"const": value},
+        }
+    }
+
+
+def _item_shapes(item: str) -> list[dict]:
+    labels = list(g.OFFERED_OPTIONS[item])
+    shapes = [
+        _shape("NOT_ASKED", NOT_YET_RULED, NOT_YET_RULED, ev.NOT_RULED),
+        _shape("ASKED_UNANSWERED", NOT_YET_RULED, NOT_YET_RULED, ev.NOT_RULED),
+        _shape("NOT_RULING_NOW", g.NOT_RULING_NOW, NOTES_NONE, ev.NOT_RULED),
+        _shape("OTHER_FREE_TEXT", OTHER_LABEL, {}, ev.NOT_RULED),
+    ]
+    for label in labels:
+        if label != g.NOT_RULING_NOW:
+            value = g.LABEL_TO_VALUE[item][label]
+            shapes.append(_shape("OFFERED_OPTION", label, NOTES_NONE, value))
+    return shapes
+
+
 def _item_schema(item: str) -> dict:
     labels = list(g.OFFERED_OPTIONS[item])
     return {
+        "if": {"properties": {"selection_kind": {"const": "NOT_ASKED"}}},
+        "then": {
+            "properties": {
+                "question_as_asked": {"const": NOT_YET_ASKED},
+                "options_offered": {"const": []},
+            }
+        },
+        "else": {
+            "properties": {
+                "question_as_asked": {"const": g.QUESTIONS[item]},
+                "options_offered": {"const": labels},
+            }
+        },
+        "oneOf": _item_shapes(item),
         "additionalProperties": False,
         "properties": {
             "item_id": {"const": item, "type": "string"},
@@ -259,6 +300,29 @@ def _criterion_schema(control_id: str, row: dict) -> dict:
     }
 
 
+def _coupling(item: str, value: object) -> dict:
+    """One alternative of the root coupling: the item, its criterion and its listing agree."""
+    if item in g.CRITERION_ITEMS:
+        criterion = {"decision": {"const": value}}
+    else:
+        criterion = {"ruled_values": {"properties": {g.ITEM_TARGETS[item][1]: {"const": value}}}}
+    unruled = value == ev.NOT_RULED
+    listed = {"contains": {"const": item}}
+    return {
+        "properties": {
+            "items": {
+                "items": {
+                    "if": {"properties": {"item_id": {"const": item}}},
+                    "then": {"properties": {"ruled_value": {"const": value}}},
+                }
+            },
+            "criteria": {"properties": {g.control_of(item): {"properties": criterion}}},
+            "open_items": listed if unruled else {"not": listed},
+            "ruled_items": {"not": listed} if unruled else listed,
+        }
+    }
+
+
 def build_criteria_schema() -> dict:
     commit, digest = _sha_node(r"^[0-9a-f]{40}$"), _sha_node(r"^[0-9a-f]{64}$")
     item_enum = {"enum": list(g.ITEM_IDS), "type": "string"}
@@ -294,9 +358,14 @@ def build_criteria_schema() -> dict:
         "schema_version": {"const": "1", "type": "string"},
         "statement": {"const": RECORD_STATEMENT, "type": "string"},
     }
+    coupling = [
+        {"anyOf": [_coupling(item, value) for value in _item_values(item)]}
+        for item in g.ITEM_IDS
+    ]
     return {
         "$id": SCHEMA_ID,
         "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "allOf": coupling,
         "additionalProperties": False,
         "properties": properties,
         "required": sorted(properties),

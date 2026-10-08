@@ -602,6 +602,23 @@ def _reviewer_totals_of(document: object) -> tuple[object, bool]:
     return (totals, False)
 
 
+def _link_counts_of(document: object) -> tuple[object, bool]:
+    """Control 014's fact: one member per recorded pull request node, in recorded order, and
+    whether the read path was absent. A `nodes` value that is absent or not a list is read-path
+    absent. Otherwise a member is the node's `closingIssuesReferences.totalCount` when that is a
+    genuine integer (never a bool) of 0 or more, else None. No node refuses here: the evaluators
+    know the ruled sample size, take the first N members and refuse an unreadable member within
+    it. No value of another JSON type enters the bundle. Total."""
+    found, nodes = _walk(document, ("data", "repository", "pullRequests", "nodes"))
+    if not found or not isinstance(nodes, list):
+        return (None, True)
+    counts: list[int | None] = []
+    for node in nodes:
+        found, count = _walk(node, ("closingIssuesReferences", "totalCount"))
+        counts.append(count if found and type(count) is int and count >= 0 else None)
+    return (counts, False)
+
+
 def _read_fact(
     control_id: str, documents: dict[str, object], verified: dict[str, bytes], text: str | None
 ) -> tuple[object, bool]:
@@ -624,16 +641,7 @@ def _read_fact(
     if control_id == "EMS-CTRL-013":
         return _tag_includes_of(document)
     if control_id == "EMS-CTRL-014":
-        found, nodes = _walk(document, ("data", "repository", "pullRequests", "nodes"))
-        if not found or not isinstance(nodes, list):
-            return (None, True)
-        counts: list[object] = []
-        for node in nodes:
-            found, count = _walk(node, ("closingIssuesReferences", "totalCount"))
-            if not found:
-                return (None, True)
-            counts.append(count)
-        return (counts, False)
+        return _link_counts_of(document)
     if control_id == "EMS-CTRL-039":
         return _reviewer_totals_of(document)
     return (None, False)

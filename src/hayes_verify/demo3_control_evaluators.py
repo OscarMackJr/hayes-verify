@@ -460,10 +460,36 @@ def _evidence_ids_malformed(bundle: object) -> bool:
     return any(not collectors._record_id_is_well_formed(record_id) for record_id in ids)
 
 
+def _sample_of(control_id: object, observed: object, criterion: object) -> object:
+    """The one place the control 014 sample is cut: for control 014 with a list fact and a ruled
+    positive SAMPLE_SIZE N, the first N members; otherwise `observed` unchanged. The unreadable
+    member check, the comparison and the failure detail all take the sample from here."""
+    if control_id == _SAMPLE_CONTROL and isinstance(observed, list):
+        size = _ruled_positive_int(criterion, SAMPLE_SIZE)
+        if size is not None:
+            return observed[:size]
+    return observed
+
+
+def _sample_node_unreadable(bundle: object, criterion: object) -> bool:
+    """True for control 014 when the fact is a list and its sample holds a None, a member the
+    collector could not read as a count of 0 or more. With no ruled size every member is in the
+    sample."""
+    if _bundle_get(bundle, "control_id") != _SAMPLE_CONTROL:
+        return False
+    observed = _bundle_get(bundle, "observed")
+    if not isinstance(observed, list):
+        return False
+    sample = globals()["_sample_of"](_SAMPLE_CONTROL, observed, criterion)
+    return any(member is None for member in sample)
+
+
 def _malformed_evidence(bundle: object, criterion: object) -> bool:
     if globals()["_status_outside_allow_list"](bundle):
         return True
     if globals()["_evidence_ids_malformed"](bundle):
+        return True
+    if globals()["_sample_node_unreadable"](bundle, criterion):
         return True
     if _bundle_get(bundle, "class_status") in _MALFORMED_STATUSES:
         return True
@@ -644,7 +670,8 @@ def _kind_criterion(control_id: object, criterion: object) -> dict:
 
 def _verdict_of(control_id: object, observed: object, criterion: object) -> str:
     """The pure comparison's verdict for the control's observed fact. Controls 013, 014, 039 and
-    079 compare per member and aggregate; an observed fact that is not a list is NOT_COMPARABLE,
+    079 compare per member and aggregate (control 014 over the sample `_sample_of` returns, the
+    first N members when a size is ruled); an observed fact that is not a list is NOT_COMPARABLE,
     with no member comparison and no aggregation."""
     kind = _design_kind(control_id)
     kind_criterion = _kind_criterion(control_id, criterion)
@@ -652,10 +679,7 @@ def _verdict_of(control_id: object, observed: object, criterion: object) -> str:
         return kinds.compare(kind, observed, kind_criterion)
     if not isinstance(observed, list):
         return kinds.NOT_COMPARABLE
-    members = observed
-    if control_id == _SAMPLE_CONTROL:
-        size = _ruled_positive_int(criterion, SAMPLE_SIZE)
-        members = observed[:size] if size is not None else observed
+    members = globals()["_sample_of"](control_id, observed, criterion)
     verdicts = [kinds.compare(kind, member, kind_criterion) for member in members]
     if control_id == _FIXED_AGGREGATION_CONTROL:
         aggregation: object = kinds.EVERY
@@ -758,7 +782,8 @@ def _evaluate_past_applicability(control_id: str, bundle: object, criterion: obj
     outcome, condition_code = namespace["_outcome_for_verdict"](verdict, control_id)
     detail = None
     if outcome == FAIL:
-        detail = namespace["_mismatch_detail"](control_id, observed, criterion)
+        shown = namespace["_sample_of"](control_id, observed, criterion)
+        detail = namespace["_mismatch_detail"](control_id, shown, criterion)
     return _answer(outcome, (condition_code,), detail)
 
 

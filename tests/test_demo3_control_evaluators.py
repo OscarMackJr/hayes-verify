@@ -73,7 +73,7 @@ FIELD_FACTS = {
     "EMS-CTRL-010": (sc.TEST_REVIEW_COUNT, 1),
     "EMS-CTRL-012": (True, False),
     "EMS-CTRL-013": ([sc.SYNTHETIC_ONLY_TAG_PATTERN], [sc.SYNTHETIC_ONLY_OTHER_PATTERN]),
-    "EMS-CTRL-014": (sc.TEST_LINK_MINIMUM, [0] + [1] * 24),
+    "EMS-CTRL-014": (sc.TEST_LINK_MINIMUM, [0] + [1] * (sc.TEST_SAMPLE_SIZE - 1)),
     "EMS-CTRL-015": (True, False),
     "EMS-CTRL-018": ("enabled", "disabled"),
     "EMS-CTRL-019": (204, 404),

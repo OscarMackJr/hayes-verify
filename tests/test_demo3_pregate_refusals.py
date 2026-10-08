@@ -871,7 +871,7 @@ _TAG_OFFERED = [sc.SYNTHETIC_ONLY_VALUE_A, sc.SYNTHETIC_ONLY_VALUE_B]
 _READ_013 = "rulesets[].target and rulesets[].conditions.ref_name.include"
 _EXPECTED_013 = json.dumps([sc.SYNTHETIC_ONLY_TAG_PATTERN], separators=(",", ":"))
 _READ_079 = "files.readme and files.security"
-_PACKED_14 = "[0," + ",".join(["1"] * 24) + "]"
+_PACKED_14 = "[0," + ",".join(["1"] * (sc.TEST_SAMPLE_SIZE - 1)) + "]"
 # (control, expected text, observed text), the cases whose observed value does not change
 UNCHANGED_ROWS = (
     ("EMS-CTRL-009", "true", "false"),
@@ -1365,3 +1365,164 @@ def test_the_evaluators_refuse_a_bundle_citing_a_malformed_record_id() -> None:
         wrapper = _evaluate(bundle, clean, control_id)
         assert _result_of(wrapper) == REFUSED, (control_id, _result_of(wrapper))
         assert _cited_ids_of(wrapper) == [], (control_id, _cited_ids_of(wrapper))
+
+
+_C014 = "EMS-CTRL-014"
+_S014_SLOT = "S014_PULL_REQUESTS"
+_LEAK = sc.SYNTHETIC_ONLY_VALUE_A
+_LEAK_COUNT = {"leak": _LEAK}
+_UNRULED = "NOT_RULED"
+_THRESHOLD_UNRULED = ("UNSUPPORTED", ("THRESHOLD_NOT_DEVELOPER_RULED",))
+_SAMPLE_SENTENCE = (
+    "The first N pull request nodes of the recorded reply are taken in recorded order; "
+    "fewer than N recorded is EVIDENCE_INSUFFICIENT."
+)
+_GOOD_NODE = {"number": 1, "closingIssuesReferences": {"totalCount": 1}}
+
+
+def _counted(count: object) -> dict:
+    return {"number": 9, "closingIssuesReferences": {"totalCount": count}}
+
+
+def _pull_request_nodes(nodes: object) -> bytes:
+    return _canonical({"data": {"repository": {"pullRequests": {"nodes": nodes}}}})
+
+
+_THREE = [_GOOD_NODE] * 3
+_FAIL_THEN_LEAK = [_counted(0), _GOOD_NODE, _GOOD_NODE, _counted(_LEAK_COUNT)]
+# (label, nodes or None for the mismatch case, aggregation, SAMPLE_SIZE, (outcome, codes),
+#  the observed text of the FAIL detail or None, the bundle's observed fact)
+SAMPLE_ROWS = (
+    ("exactly_n_good", _THREE, "EVERY", 3, PASSED, None, [1, 1, 1]),
+    ("good_beyond", [_GOOD_NODE] * 5, "EVERY", 3, PASSED, None, [1] * 5),
+    ("zero_beyond", [*_THREE, _counted(0)], "EVERY", 3, PASSED, None, [1, 1, 1, 0]),
+    ("null_beyond", [*_THREE, _counted(None)], "EVERY", 3, PASSED, None, [1, 1, 1, None]),
+    ("field_absent_beyond", [*_THREE, {}], "EVERY", 3, PASSED, None, [1, 1, 1, None]),
+    (
+        "object_count_beyond",
+        [*_THREE, _counted(_LEAK_COUNT)],
+        "EVERY",
+        3,
+        PASSED,
+        None,
+        [1, 1, 1, None],
+    ),
+    ("non_object_node_beyond", [*_THREE, 7], "EVERY", 3, PASSED, None, [1, 1, 1, None]),
+    (
+        "fail_in_sample_object_beyond",
+        _FAIL_THEN_LEAK,
+        "EVERY",
+        3,
+        MISMATCHED,
+        "[0,1,1]",
+        [0, 1, 1, None],
+    ),
+    ("mismatch_case", None, "EVERY", 3, MISMATCHED, "[0,1,1]", [0] + [1] * 24),
+    ("any_fail_in_sample", _FAIL_THEN_LEAK, "ANY", 3, PASSED, None, [0, 1, 1, None]),
+    (
+        "null_in_sample",
+        [_GOOD_NODE, _counted(None), _GOOD_NODE],
+        "EVERY",
+        3,
+        REFUSED,
+        None,
+        [1, None, 1],
+    ),
+    (
+        "field_absent_in_sample",
+        [_GOOD_NODE, {}, _GOOD_NODE],
+        "EVERY",
+        3,
+        REFUSED,
+        None,
+        [1, None, 1],
+    ),
+    (
+        "string_count_in_sample",
+        [_GOOD_NODE, _counted("1"), _GOOD_NODE],
+        "EVERY",
+        3,
+        REFUSED,
+        None,
+        [1, None, 1],
+    ),
+    (
+        "bool_count_in_sample",
+        [_GOOD_NODE, _counted(True), _GOOD_NODE],
+        "EVERY",
+        3,
+        REFUSED,
+        None,
+        [1, None, 1],
+    ),
+    (
+        "negative_count_in_sample",
+        [_GOOD_NODE, _counted(-1), _GOOD_NODE],
+        "EVERY",
+        3,
+        REFUSED,
+        None,
+        [1, None, 1],
+    ),
+    ("unreadable_and_short", [_GOOD_NODE, {}], "EVERY", 3, REFUSED, None, [1, None]),
+    ("n_minus_1", [_GOOD_NODE] * 2, "EVERY", 3, INSUFFICIENT, None, [1, 1]),
+    ("empty", [], "EVERY", 3, INSUFFICIENT, None, []),
+    ("nodes_not_a_list", "x", "EVERY", 3, REFUSED, None, None),
+    ("unruled_clean", _THREE, "EVERY", _UNRULED, _THRESHOLD_UNRULED, None, [1, 1, 1]),
+    (
+        "unruled_field_absent",
+        [*_THREE, {}],
+        "EVERY",
+        _UNRULED,
+        REFUSED,
+        None,
+        [1, 1, 1, None],
+    ),
+    (
+        "unruled_null",
+        [*_THREE, _counted(None)],
+        "EVERY",
+        _UNRULED,
+        REFUSED,
+        None,
+        [1, 1, 1, None],
+    ),
+)
+
+
+def _sample_case(nodes: object, aggregation: str, size: object) -> dict:
+    criteria = sc.all_admitted_test_criteria()
+    criteria[_C014]["ruled_values"]["AGGREGATION"] = aggregation
+    criteria[_C014]["ruled_values"]["SAMPLE_SIZE"] = size
+    if nodes is None:
+        return fx.mismatch_case(_C014, criteria)
+    overrides = {_S014_SLOT: _pull_request_nodes(nodes)}
+    return fx.build_case(content_overrides=overrides, criteria=criteria)
+
+
+def test_control_014_reads_and_shows_only_the_ruled_sample() -> None:
+    assert len(SAMPLE_ROWS) == 22
+    runs = []
+    for label, nodes, aggregation, size, expected, _text, _fact in SAMPLE_ROWS:
+        case = _sample_case(nodes, aggregation, size)
+        bundle = _bundle_of(case, _C014)
+        wrapper = _evaluate(bundle, case, _C014)
+        got = _result_of(wrapper)
+        assert got == expected, ("outcome", label, got, expected)
+        runs.append((bundle, wrapper))
+    read = collectors.READ_DESCRIPTIONS[_C014]
+    for row, (_bundle, wrapper) in zip(SAMPLE_ROWS, runs, strict=True):
+        label, text = row[0], row[5]
+        want = None if text is None else {"read": read, "expected": "1", "observed": text}
+        assert wrapper["mismatch_detail"] == want, ("detail", label, wrapper["mismatch_detail"])
+        shown = json.dumps(wrapper["mismatch_detail"])
+        assert _LEAK not in shown, ("leak in detail", label, shown)
+        summary = wrapper["control_result"]["rationale"]["summary"]
+        assert _LEAK not in summary, ("leak in summary", label, summary)
+    for row, (bundle, _wrapper) in zip(SAMPLE_ROWS, runs, strict=True):
+        label, fact = row[0], row[6]
+        assert bundle["observed"] == fact, ("bundle fact", label, bundle["observed"], fact)
+        problems = _slot_problems_of(bundle)[_S014_SLOT]
+        want = ["READ_PATH_ABSENT"] if label == "nodes_not_a_list" else []
+        assert problems == want, ("slot problems", label, problems, want)
+    assert _SAMPLE_SENTENCE in g.QUESTIONS["SAMPLE_SIZE_014"], "the pinned sentence"

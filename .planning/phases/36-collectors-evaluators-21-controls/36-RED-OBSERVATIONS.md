@@ -1609,3 +1609,47 @@ Companion runs: fifteen Phase 36 files `955 passed in 390.85s (0:06:30)`;
 `tests/test_suite_shard_partition.py tests/test_lint_line_length_regression.py`: `19 passed in 3.12s`.
 Ruff check passes on the edited file; `ruff format --check` flags only a pre-existing line (516)
 outside this edit.
+
+## 36-11 Task 2
+
+Plan: the post-criteria expected counts (`docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.*`, built by
+`tests/demo3_post_criteria_builder.py`) and `tests/test_demo3_expected_counts_post_criteria.py`
+(fourteen test functions). Built counts: fixture_evaluable 16 of 21 (complement 5), live_reachable
+0 of 21 (complement 21). Every RED below is IN MEMORY through a scratchpad pytest plugin (override
+rule 8): nothing on disk is disarmed, so the plan's "disarms restored" has nothing to restore;
+`git diff --quiet HEAD -- docs/demo3 tests/demo3_post_criteria_builder.py src` exits 0 afterwards.
+
+1. RED, one control's `fixture_evaluable.value` flipped in the bytes the committed JSON is read
+   as. Two nodes, one run: `2 failed in 60.66s`.
+   - `test_the_committed_counts_equal_derive_over_the_transformed_rows`: the rebuilt bytes differ
+     from the read bytes at index 468 (`b'f' != b't'`).
+   - `test_the_post_criteria_counts_agree_with_the_evaluators_under_the_ruled_record`:
+     `AssertionError: EMS-CTRL-009`, `assert False == ('PASS' in ('PASS', 'FAIL', ...))`.
+2. RED, `criteria_record.ruling_commit` read as a one-character flip.
+   `test_post_criteria_counts_bind_to_the_criteria_ruling_commit`: `1 failed in 0.25s`,
+   `AssertionError: assert '068fca792c96...' == '268fca792c96...'`.
+3. RED, `post_criteria_rows` rebound to return the untransformed rows.
+   `test_the_committed_counts_equal_derive_over_the_transformed_rows`: `1 failed in 56.03s`, bytes
+   differ at index 418 (`b'F' != b'C'`).
+
+GREEN: the file `14 passed` on the second run after one test repair (`1 failed, 13 passed in
+234.59s` first: `blob_at_commit` returns a git object id, not text, so the HEAD-blob leg compares
+the git blob id of the pinned bytes); then the file plus `tests/test_suite_shard_partition.py`
+and `tests/test_demo3_layer_hygiene.py`: `29 passed in 287.84s (0:04:47)`.
+
+Defect found in Task 1's schema by reading the cap gate (not by a failing run): the open-item
+`control_id` pattern `^(EMS-CTRL-[0-9]{3})?$` is in no pinned pattern set. Repaired in the builder
+as an enum of the record's own control ids plus the empty string; the schema was rebuilt by the
+builder (record and view bytes unchanged), committed as `e2c6593b79`.
+
+Post-ruling regression sample (one background run at a time, judged from pytest's own final line):
+
+- Run (1), the sixteen Phase 36 test files together: `969 passed in 850.38s (0:14:10)`.
+- Known-failure check negative controls: planted-unknown
+  `failed=1 parsed=1 unknown=['tests/test_planted.py::test_not_known'] errors=0` EXIT=1; planted-known
+  `failed=2 parsed=2 unknown=[] errors=0` EXIT=0.
+- Run (2), the pin and src-walking sample (ten files): `142 passed in 544.00s (0:09:03)`; check
+  `failed=0 parsed=0 unknown=[] errors=0` EXIT=0.
+- Run (3), every `tests/test_demo0_*.py`: NOT RUN BY THIS EXECUTOR. It is due and will be launched
+  by the orchestrator, and its result recorded here afterwards (ORCHESTRATOR DEVIATION; precedent
+  27-06 and 36-18).

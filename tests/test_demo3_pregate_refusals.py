@@ -1022,6 +1022,211 @@ def test_free_text_notes_cannot_displace_or_erase_a_selection() -> None:
     assert offered == g.OFFERED_OPTIONS[_ITEM_A], "backticks_in_note"
 
 
+_REFUSED_TEXT = "refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison"
+_MATCH_TAIL = "; MATCH gives HUMAN_REVIEW_REQUIRED with PRESENCE_OBSERVED_HUMAN_REVIEW"
+_MISMATCH_TAIL = "; MISMATCH gives FAIL with ARTIFACT_NOT_OBSERVED"
+_EMPTY_TAIL = "; with no member the aggregate is MISMATCH under EVERY and under ANY"
+_TAG_PROBE = '[{"target":"tag","conditions":{"ref_name":{"include":%s}}}]'
+_REVIEWER = '{"reviewer":{"login":"a"}}'
+_RULESETS_013 = (
+    ("[]", "observed fact []" + _EMPTY_TAIL),
+    (
+        '[{"target":"branch","conditions":{"ref_name":{"include":["example-entry"]}}}]',
+        "observed fact []" + _EMPTY_TAIL,
+    ),
+    (_TAG_PROBE % '["example-entry"]', 'observed fact ["example-entry"]'),
+    ('[{"target":"tag"}]', _REFUSED_TEXT),
+    (_TAG_PROBE % "[]", _REFUSED_TEXT),
+    (_TAG_PROBE % '"example-entry"', _REFUSED_TEXT),
+    (_TAG_PROBE % "[1]", _REFUSED_TEXT),
+    ("[7]", _REFUSED_TEXT),
+    ('{"message":"Not Found"}', _REFUSED_TEXT),
+)
+_LICENSE_020 = (
+    ('{"license":{"spdx_id":"EXAMPLE-ID"}}', "observed fact true" + _MATCH_TAIL),
+    ('{"license":null}', "observed fact false" + _MISMATCH_TAIL),
+    ('{"license":{"spdx_id":null}}', "observed fact false" + _MISMATCH_TAIL),
+    ('{"license":{"spdx_id":""}}', _REFUSED_TEXT),
+    ('{"license":{}}', _REFUSED_TEXT),
+    ("{}", _REFUSED_TEXT),
+    ('{"message":"Not Found"}', _REFUSED_TEXT),
+    ("[]", _REFUSED_TEXT),
+    ('{"license":{"spdx_id":0}}', _REFUSED_TEXT),
+)
+_SBOM_021 = (
+    ('{"sbom":{"packages":[{"name":"example"}]}}', "observed fact true" + _MATCH_TAIL),
+    ('{"sbom":{"packages":[]}}', "observed fact false" + _MISMATCH_TAIL),
+    ('{"sbom":{"packages":null}}', _REFUSED_TEXT),
+    ('{"sbom":{}}', _REFUSED_TEXT),
+    ("{}", _REFUSED_TEXT),
+    ('{"message":"Not Found"}', _REFUSED_TEXT),
+    ("[]", _REFUSED_TEXT),
+    ('{"sbom":{"packages":[null]}}', _REFUSED_TEXT),
+    ('{"sbom":{"packages":5}}', _REFUSED_TEXT),
+)
+_ENVIRONMENTS_039 = (
+    ('{"environments":[]}', "observed fact []" + _EMPTY_TAIL),
+    (
+        '{"environments":[{"protection_rules":[{"reviewers":['
+        + _REVIEWER
+        + ","
+        + _REVIEWER
+        + "]}]}]}",
+        "observed fact [2]",
+    ),
+    ('{"environments":[{"protection_rules":[]}]}', "observed fact [0]"),
+    ('{"environments":[{}]}', "observed fact [0]"),
+    ('{"environments":[{"protection_rules":"x"}]}', _REFUSED_TEXT),
+    ('{"environments":[{"protection_rules":[{"reviewers":[null]}]}]}', _REFUSED_TEXT),
+    ('{"environments":[{"protection_rules":[{"reviewers":[{"id":1}]}]}]}', _REFUSED_TEXT),
+    ('{"message":"Not Found"}', _REFUSED_TEXT),
+)
+_PROFILE_079 = (
+    (
+        '{"files":{"readme":{"name":"a"},"security":{"name":"b"}}}',
+        "observed fact [true,true]" + _MATCH_TAIL,
+    ),
+    (
+        '{"files":{"readme":{"name":"a"},"security":null}}',
+        "observed fact [true,false]" + _MISMATCH_TAIL,
+    ),
+    ('{"files":{"readme":{"name":"a"}}}', _REFUSED_TEXT),
+    ('{"files":{"readme":7,"security":true}}', _REFUSED_TEXT),
+    ("{}", _REFUSED_TEXT),
+    ('{"message":"Not Found"}', _REFUSED_TEXT),
+    ("[]", _REFUSED_TEXT),
+)
+SHAPE_ROWS = {
+    "EMS-CTRL-013": _RULESETS_013,
+    "EMS-CTRL-020": _LICENSE_020,
+    "EMS-CTRL-021": _SBOM_021,
+    "EMS-CTRL-039": _ENVIRONMENTS_039,
+    "EMS-CTRL-079": _PROFILE_079,
+}
+_SHAPE_SLOT = {
+    "EMS-CTRL-013": "S013_RULESETS",
+    "EMS-CTRL-020": "S020_LICENSE",
+    "EMS-CTRL-021": "S021_SBOM",
+    "EMS-CTRL-039": "S039_ENVIRONMENTS",
+    "EMS-CTRL-079": "S079_COMMUNITY_PROFILE",
+}
+_VERDICT_OF_OUTCOME = {"HUMAN_REVIEW_REQUIRED": "MATCH", "FAIL": "MISMATCH"}
+
+
+def _with_aggregation(control_id: str, aggregation: str) -> dict:
+    criteria = sc.all_admitted_test_criteria()
+    criteria[control_id]["ruled_values"]["AGGREGATION"] = aggregation
+    return criteria
+
+
+def _derived_reading(control_id: str, probe: str) -> str:
+    """The 'Read as' text from the bundle and the wrappers alone, end to end."""
+    slot_id = _SHAPE_SLOT[control_id]
+    overrides = {slot_id: probe.encode("utf-8")}
+    case = fx.build_case(content_overrides=overrides)
+    bundle = _bundle_of(case, control_id)
+    wrapper = _evaluate(bundle, case, control_id)
+    outcome, codes = dm.outcome_of(wrapper), dm.codes_of(wrapper)
+    if (outcome, codes) == REFUSED:
+        problems = _slot_problems_of(bundle)[slot_id]
+        assert len(problems) == 1, (control_id, probe, problems)
+        return f"refused: {problems[0]}, stopped as {codes[0]} before any comparison"
+    text = "observed fact " + json.dumps(bundle["observed"], separators=(",", ":"))
+    if control_id in ("EMS-CTRL-020", "EMS-CTRL-021", "EMS-CTRL-079"):
+        return text + f"; {_VERDICT_OF_OUTCOME[outcome]} gives {outcome} with {codes[0]}"
+    if bundle["observed"] == []:
+        verdicts = set()
+        for aggregation in ("EVERY", "ANY"):
+            criteria = _with_aggregation(control_id, aggregation)
+            other = fx.build_case(content_overrides=overrides, criteria=criteria)
+            result = _evaluate(_bundle_of(other, control_id), other, control_id)
+            verdicts.add(_VERDICT_OF_OUTCOME.get(dm.outcome_of(result), dm.outcome_of(result)))
+        assert verdicts == {"MISMATCH"}, (control_id, probe, verdicts)
+        return text + _EMPTY_TAIL
+    return text
+
+
+def test_the_packet_states_reply_shapes_from_the_collectors_own_reading() -> None:
+    packet = g.PACKET_PATH.read_bytes().decode("utf-8")
+    assert sum(len(rows) for rows in SHAPE_ROWS.values()) == 42
+    for control_id, rows in SHAPE_ROWS.items():
+        section = g.packet_section(packet, f"## CRITERION_{control_id[-3:]}")
+        for probe, read_as in rows:
+            row = f"| `{probe}` | {read_as} |"
+            assert row in section, (control_id, probe, "the row is absent from the packet")
+            derived = _derived_reading(control_id, probe)
+            assert derived == read_as, (control_id, probe, derived, read_as)
+    typed = {
+        control_id: tuple(probe for probe, _read in rows) for control_id, rows in SHAPE_ROWS.items()
+    }
+    assert g.SHAPE_PROBES == typed
+
+
+_S014 = (
+    "- A recorded sample shorter than the ruled size, an empty one included, stops at "
+    "EVIDENCE_INSUFFICIENT before any comparison, for every offered SAMPLE_SIZE_014 value "
+    "(5, 10, 25); no comparison runs over an empty sample."
+)
+_S013_REFUSED_TEXT = (
+    "- A tag-target ruleset whose include list is absent, empty, not a list, or holds a member "
+    "that is not a non-empty string is refused under both options (READ_PATH_ABSENT, stopped as "
+    "EVIDENCE_MALFORMED); it is never dropped."
+)
+_S013_EMPTY = (
+    "- With no tag-target ruleset the member list is empty and the aggregate is MISMATCH under "
+    "EVERY and under ANY."
+)
+_S039 = (
+    "- Each reviewers entry is counted once, a repeated entry included. A reviewers member that "
+    "is not an object carrying a reviewer object, a reviewers value that is not a list, a rule "
+    "that is not an object, or a protection_rules value that is not a list is refused "
+    "(READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED)."
+)
+_QUESTIONS_DIGEST = "2c948647815a6758ba49a54e8f0f3360d70155ef041c2250d94978f6190edf5a"
+_INSUFFICIENT_PAIR = ("UNSUPPORTED", ("EVIDENCE_INSUFFICIENT",))
+
+
+def _pull_requests_reply(count: int) -> bytes:
+    nodes = [
+        {"number": number, "closingIssuesReferences": {"totalCount": 1}}
+        for number in range(1, count + 1)
+    ]
+    document = {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}
+    return _canonical(document)
+
+
+def test_the_packet_states_the_short_sample_and_unusable_include_behaviour() -> None:
+    packet = g.PACKET_PATH.read_bytes().decode("utf-8")
+    for statement, heading in (
+        (_S014, "## CRITERION_014"),
+        (_S014, "## READING_014"),
+        (_S013_REFUSED_TEXT, "## READING_013"),
+        (_S013_EMPTY, "## READING_013"),
+        (_S039, "## REVIEW_COUNT_039"),
+    ):
+        assert statement in g.packet_section(packet, heading), (heading, statement)
+    assert "36-16-SUMMARY.md" in packet and "36-07-SUMMARY.md" not in packet
+    assert "(Recommended)" not in packet
+    for size in (5, 10, 25):
+        for aggregation in ("EVERY", "ANY"):
+            for count in (0, size - 1):
+                criteria = sc.all_admitted_test_criteria()
+                criteria["EMS-CTRL-014"]["ruled_values"]["SAMPLE_SIZE"] = size
+                criteria["EMS-CTRL-014"]["ruled_values"]["AGGREGATION"] = aggregation
+                overrides = {"S014_PULL_REQUESTS": _pull_requests_reply(count)}
+                case = fx.build_case(content_overrides=overrides, criteria=criteria)
+                wrapper = _evaluate(_bundle_of(case, "EMS-CTRL-014"), case, "EMS-CTRL-014")
+                got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+                assert got == _INSUFFICIENT_PAIR, (size, aggregation, count, got)
+    assert tuple(g.offered_values("SAMPLE_SIZE_014")) == (5, 10, 25)
+    blob = json.dumps(
+        [g.ITEM_IDS, g.ITEM_HEADERS, g.QUESTIONS, g.OFFERED_OPTIONS, g.OPTION_DESCRIPTIONS],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    assert hashlib.sha256(blob.encode("utf-8")).hexdigest() == _QUESTIONS_DIGEST
+
+
 def test_the_real_resolver_records_carry_only_the_admitted_keys() -> None:
     real = _real_records()
     assert len(real) == 21

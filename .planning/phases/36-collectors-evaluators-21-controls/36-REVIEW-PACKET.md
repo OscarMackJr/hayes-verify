@@ -5,7 +5,7 @@ Prepared by an agent, built by code from the frozen design record, the evaluator
 - Frozen design record: `docs/demo3/PER_CONTROL_DESIGN_RECORD.json`, sha256 `275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60`.
 - DESIGN-03 ruling record: `docs/demo3/DESIGN_RULING_RECORD.json`.
 - Checkpoint record: `.planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md`.
-- K is the commit that freezes this material; its hash is recorded in 36-07-SUMMARY.md and is not stated here.
+- K is the commit that freezes this material (K2, the re-freeze after the pre-gate review, ruling R36-E8); its hash is recorded in 36-16-SUMMARY.md and is not stated here.
 
 ## How the questions are asked
 
@@ -89,6 +89,24 @@ The tests that cover the machinery:
 - `tests/test_demo3_seam_isolation.py::test_the_seam_lives_under_tests_only`
 - `tests/test_demo3_seam_isolation.py::test_no_src_module_stamps_the_seam_marker`
 - `tests/test_demo3_seam_isolation.py::test_every_seam_supplied_result_is_stamped`
+- `tests/test_demo3_pregate_refusals.py::test_a_class_status_outside_the_contract_is_refused_for_every_control`
+- `tests/test_demo3_pregate_refusals.py::test_the_collector_reports_a_class_status_outside_the_contract`
+- `tests/test_demo3_pregate_refusals.py::test_the_evaluators_require_an_admitted_class_status`
+- `tests/test_demo3_pregate_refusals.py::test_hostile_acquisition_output_never_yields_a_finding`
+- `tests/test_demo3_pregate_refusals.py::test_control_013_never_drops_a_tag_ruleset`
+- `tests/test_demo3_pregate_refusals.py::test_presence_reads_refuse_a_reply_of_the_wrong_shape`
+- `tests/test_demo3_pregate_refusals.py::test_control_039_counts_only_published_shape_reviewers`
+- `tests/test_demo3_pregate_refusals.py::test_content_is_bound_to_the_slot_its_phase_35_record_names`
+- `tests/test_demo3_pregate_refusals.py::test_a_repeated_record_id_in_a_class_entry_is_refused`
+- `tests/test_demo3_pregate_refusals.py::test_an_applicability_record_is_bound_to_its_control`
+- `tests/test_demo3_pregate_refusals.py::test_an_applicability_code_or_citation_is_validated_before_it_is_echoed`
+- `tests/test_demo3_pregate_refusals.py::test_a_fail_detail_always_validates_against_its_own_schema`
+- `tests/test_demo3_pregate_refusals.py::test_controls_013_and_079_carry_a_digest_reference_for_the_observed_value`
+- `tests/test_demo3_pregate_refusals.py::test_a_ruled_but_unparseable_body_is_reported_never_read_as_unruled`
+- `tests/test_demo3_pregate_refusals.py::test_free_text_notes_cannot_displace_or_erase_a_selection`
+- `tests/test_demo3_pregate_refusals.py::test_the_packet_states_reply_shapes_from_the_collectors_own_reading`
+- `tests/test_demo3_pregate_refusals.py::test_the_packet_states_the_short_sample_and_unusable_include_behaviour`
+- `tests/test_demo3_pregate_refusals.py::test_the_real_resolver_records_carry_only_the_admitted_keys`
 
 ## Hypothetical views (computed)
 
@@ -219,6 +237,20 @@ What each answer changes, computed for EMS-CTRL-012:
 - Value items this criterion depends on: TAG_PATTERN_013, READING_013.
 - Thresholds the design record lists as unruled: TAG_PATTERN.
 
+How a reply's shape is read, computed by the collector for EMS-CTRL-013:
+
+| Reply (JSON) | Read as |
+|---|---|
+| `[]` | observed fact []; with no member the aggregate is MISMATCH under EVERY and under ANY |
+| `[{"target":"branch","conditions":{"ref_name":{"include":["example-entry"]}}}]` | observed fact []; with no member the aggregate is MISMATCH under EVERY and under ANY |
+| `[{"target":"tag","conditions":{"ref_name":{"include":["example-entry"]}}}]` | observed fact ["example-entry"] |
+| `[{"target":"tag"}]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[{"target":"tag","conditions":{"ref_name":{"include":[]}}}]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[{"target":"tag","conditions":{"ref_name":{"include":"example-entry"}}}]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[{"target":"tag","conditions":{"ref_name":{"include":[1]}}}]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[7]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"message":"Not Found"}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+
 What each answer changes, computed for EMS-CTRL-013:
 
 | Answer | Criterion gate code | Fixture-evaluable | Derivation reason |
@@ -242,6 +274,7 @@ What each answer changes, computed for EMS-CTRL-013:
 - Verdict mapping: MATCH gives PASS with CRITERION_MATCHED; MISMATCH gives FAIL with FIELD_VALUE_MISMATCH; NOT_COMPARABLE gives UNSUPPORTED with COMPARISON_NOT_COMPARABLE.
 - Members are compared one by one, then aggregated; aggregation is EVERY or ANY, as ruled by the reading item. The aggregator, quoted: One verdict over many. An unknown aggregation or any member that is not MATCH or MISMATCH reads NOT_COMPARABLE; an empty collection reads MISMATCH; EVERY is MATCH iff every member is, ANY iff at least one is.
 - Sample: the first SAMPLE_SIZE_014 nodes in recorded order; fewer recorded is EVIDENCE_INSUFFICIENT.
+- A recorded sample shorter than the ruled size, an empty one included, stops at EVIDENCE_INSUFFICIENT before any comparison, for every offered SAMPLE_SIZE_014 value (5, 10, 25); no comparison runs over an empty sample.
 - Value items this criterion depends on: SAMPLE_SIZE_014, LINK_MINIMUM_014, READING_014.
 - Thresholds the design record lists as unruled: SAMPLE_SIZE.
 
@@ -360,6 +393,20 @@ What each answer changes, computed for EMS-CTRL-019:
 - Value items this criterion depends on: none.
 - Thresholds the design record lists as unruled: none.
 
+How a reply's shape is read, computed by the collector for EMS-CTRL-020:
+
+| Reply (JSON) | Read as |
+|---|---|
+| `{"license":{"spdx_id":"EXAMPLE-ID"}}` | observed fact true; MATCH gives HUMAN_REVIEW_REQUIRED with PRESENCE_OBSERVED_HUMAN_REVIEW |
+| `{"license":null}` | observed fact false; MISMATCH gives FAIL with ARTIFACT_NOT_OBSERVED |
+| `{"license":{"spdx_id":null}}` | observed fact false; MISMATCH gives FAIL with ARTIFACT_NOT_OBSERVED |
+| `{"license":{"spdx_id":""}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"license":{}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"message":"Not Found"}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"license":{"spdx_id":0}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+
 What each answer changes, computed for EMS-CTRL-020:
 
 | Answer | Criterion gate code | Fixture-evaluable | Derivation reason |
@@ -382,6 +429,20 @@ What each answer changes, computed for EMS-CTRL-020:
 - Presence only: a match routes to human review and is never the pass outcome (PRESENCE_ONLY ruling).
 - Value items this criterion depends on: none.
 - Thresholds the design record lists as unruled: none.
+
+How a reply's shape is read, computed by the collector for EMS-CTRL-021:
+
+| Reply (JSON) | Read as |
+|---|---|
+| `{"sbom":{"packages":[{"name":"example"}]}}` | observed fact true; MATCH gives HUMAN_REVIEW_REQUIRED with PRESENCE_OBSERVED_HUMAN_REVIEW |
+| `{"sbom":{"packages":[]}}` | observed fact false; MISMATCH gives FAIL with ARTIFACT_NOT_OBSERVED |
+| `{"sbom":{"packages":null}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"sbom":{}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"message":"Not Found"}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"sbom":{"packages":[null]}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"sbom":{"packages":5}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
 
 What each answer changes, computed for EMS-CTRL-021:
 
@@ -427,6 +488,19 @@ What each answer changes, computed for EMS-CTRL-022:
 - Members are compared one by one, then aggregated; aggregation is EVERY or ANY, as ruled by the reading item. The aggregator, quoted: One verdict over many. An unknown aggregation or any member that is not MATCH or MISMATCH reads NOT_COMPARABLE; an empty collection reads MISMATCH; EVERY is MATCH iff every member is, ANY iff at least one is.
 - Value items this criterion depends on: REVIEW_COUNT_039, READING_039.
 - Thresholds the design record lists as unruled: REVIEW_COUNT.
+
+How a reply's shape is read, computed by the collector for EMS-CTRL-039:
+
+| Reply (JSON) | Read as |
+|---|---|
+| `{"environments":[]}` | observed fact []; with no member the aggregate is MISMATCH under EVERY and under ANY |
+| `{"environments":[{"protection_rules":[{"reviewers":[{"reviewer":{"login":"a"}},{"reviewer":{"login":"a"}}]}]}]}` | observed fact [2] |
+| `{"environments":[{"protection_rules":[]}]}` | observed fact [0] |
+| `{"environments":[{}]}` | observed fact [0] |
+| `{"environments":[{"protection_rules":"x"}]}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"environments":[{"protection_rules":[{"reviewers":[null]}]}]}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"environments":[{"protection_rules":[{"reviewers":[{"id":1}]}]}]}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"message":"Not Found"}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
 
 What each answer changes, computed for EMS-CTRL-039:
 
@@ -478,6 +552,18 @@ What each answer changes, computed for EMS-CTRL-042:
 - Value items this criterion depends on: none.
 - Thresholds the design record lists as unruled: none.
 
+How a reply's shape is read, computed by the collector for EMS-CTRL-079:
+
+| Reply (JSON) | Read as |
+|---|---|
+| `{"files":{"readme":{"name":"a"},"security":{"name":"b"}}}` | observed fact [true,true]; MATCH gives HUMAN_REVIEW_REQUIRED with PRESENCE_OBSERVED_HUMAN_REVIEW |
+| `{"files":{"readme":{"name":"a"},"security":null}}` | observed fact [true,false]; MISMATCH gives FAIL with ARTIFACT_NOT_OBSERVED |
+| `{"files":{"readme":{"name":"a"}}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"files":{"readme":7,"security":true}}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `{"message":"Not Found"}` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+| `[]` | refused: READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED before any comparison |
+
 What each answer changes, computed for EMS-CTRL-079:
 
 | Answer | Criterion gate code | Fixture-evaluable | Derivation reason |
@@ -504,6 +590,7 @@ What each answer changes, computed for EMS-CTRL-079:
 - Offered options, in order: `1`, `2`, `3`, `Not ruling now`.
 - Used only if CRITERION_039 is admitted.
 - While unruled, with CRITERION_039 admitted, EMS-CTRL-039 emits UNSUPPORTED with THRESHOLD_NOT_DEVELOPER_RULED.
+- Each reviewers entry is counted once, a repeated entry included. A reviewers member that is not an object carrying a reviewer object, a reviewers value that is not a list, a rule that is not an object, or a protection_rules value that is not a list is refused (READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED).
 - Asked in call 5.
 
 ## TAG_PATTERN_013
@@ -544,6 +631,8 @@ What each answer changes, computed for EMS-CTRL-079:
 - Offered options, in order: `Every entry`, `Any entry`, `Not ruling now`.
 - Used only if CRITERION_013 is admitted.
 - While unruled, with CRITERION_013 admitted, EMS-CTRL-013 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED.
+- A tag-target ruleset whose include list is absent, empty, not a list, or holds a member that is not a non-empty string is refused under both options (READ_PATH_ABSENT, stopped as EVIDENCE_MALFORMED); it is never dropped.
+- With no tag-target ruleset the member list is empty and the aggregate is MISMATCH under EVERY and under ANY.
 - Asked in call 6.
 
 ## READING_014
@@ -554,6 +643,7 @@ What each answer changes, computed for EMS-CTRL-079:
 - Offered options, in order: `Every pull request`, `Any pull request`, `Not ruling now`.
 - Used only if CRITERION_014 is admitted.
 - While unruled, with CRITERION_014 admitted, EMS-CTRL-014 emits UNSUPPORTED with READING_NOT_DEVELOPER_RULED.
+- A recorded sample shorter than the ruled size, an empty one included, stops at EVIDENCE_INSUFFICIENT before any comparison, for every offered SAMPLE_SIZE_014 value (5, 10, 25); no comparison runs over an empty sample.
 - Asked in call 6.
 
 ## READING_039

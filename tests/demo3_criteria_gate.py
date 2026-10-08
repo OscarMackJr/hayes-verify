@@ -331,7 +331,74 @@ COVERING_TEST_FILES: Final[tuple[str, ...]] = (
     "test_demo3_chain_load_bearing.py",
     "test_demo3_evaluator_output.py",
     "test_demo3_seam_isolation.py",
+    "test_demo3_pregate_refusals.py",
 )
+
+_REPLY_TAG_RULESET: Final[str] = '[{"target":"tag","conditions":{"ref_name":{"include":%s}}}]'
+_REPLY_ENVIRONMENT: Final[str] = (
+    '{"environments":[{"protection_rules":[{"reviewers":[%s,%s]}]}]}'
+)
+_REPLY_REVIEWER: Final[str] = '{"reviewer":{"login":"a"}}'
+
+# The replies the packet shows, per control, run through the collectors' own read. A wrong-shape
+# value (`0`, `1`, `5`, `7`) stands where an object, a list or a string belongs; none is an
+# offered value, and no probe carries an offered tag pattern or literal.
+SHAPE_PROBES: Final[dict[str, tuple[str, ...]]] = {
+    "EMS-CTRL-013": (
+        "[]",
+        '[{"target":"branch","conditions":{"ref_name":{"include":["example-entry"]}}}]',
+        _REPLY_TAG_RULESET % '["example-entry"]',
+        '[{"target":"tag"}]',
+        _REPLY_TAG_RULESET % "[]",
+        _REPLY_TAG_RULESET % '"example-entry"',
+        _REPLY_TAG_RULESET % "[1]",
+        "[7]",
+        '{"message":"Not Found"}',
+    ),
+    "EMS-CTRL-020": (
+        '{"license":{"spdx_id":"EXAMPLE-ID"}}',
+        '{"license":null}',
+        '{"license":{"spdx_id":null}}',
+        '{"license":{"spdx_id":""}}',
+        '{"license":{}}',
+        "{}",
+        '{"message":"Not Found"}',
+        "[]",
+        '{"license":{"spdx_id":0}}',
+    ),
+    "EMS-CTRL-021": (
+        '{"sbom":{"packages":[{"name":"example"}]}}',
+        '{"sbom":{"packages":[]}}',
+        '{"sbom":{"packages":null}}',
+        '{"sbom":{}}',
+        "{}",
+        '{"message":"Not Found"}',
+        "[]",
+        '{"sbom":{"packages":[null]}}',
+        '{"sbom":{"packages":5}}',
+    ),
+    "EMS-CTRL-039": (
+        '{"environments":[]}',
+        _REPLY_ENVIRONMENT % (_REPLY_REVIEWER, _REPLY_REVIEWER),
+        '{"environments":[{"protection_rules":[]}]}',
+        '{"environments":[{}]}',
+        '{"environments":[{"protection_rules":"x"}]}',
+        '{"environments":[{"protection_rules":[{"reviewers":[null]}]}]}',
+        '{"environments":[{"protection_rules":[{"reviewers":[{"id":1}]}]}]}',
+        '{"message":"Not Found"}',
+    ),
+    "EMS-CTRL-079": (
+        '{"files":{"readme":{"name":"a"},"security":{"name":"b"}}}',
+        '{"files":{"readme":{"name":"a"},"security":null}}',
+        '{"files":{"readme":{"name":"a"}}}',
+        '{"files":{"readme":7,"security":true}}',
+        "{}",
+        '{"message":"Not Found"}',
+        "[]",
+    ),
+}
+_VERDICT_READ_CONTROLS: Final[tuple[str, ...]] = ("EMS-CTRL-020", "EMS-CTRL-021", "EMS-CTRL-079")
+_EMPTY_MEMBER_CONTROLS: Final[tuple[str, ...]] = ("EMS-CTRL-013", "EMS-CTRL-039")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -695,6 +762,158 @@ def _outcome_text(verdict: str, control_id: str) -> str:
     return f"{verdict} gives {outcome} with {code}"
 
 
+def _refusal_code() -> str:
+    """The evidence-quality code a read-path-absent slot stops at, from the evaluators' own chain
+    over a bundle that is otherwise complete."""
+    bundle = {
+        "class_status": collectors.ACQUIRED,
+        "slots": [{"has_content": True}],
+        "problems": [collectors.READ_PATH_ABSENT],
+    }
+    codes = ev._evidence_quality_codes(bundle, None)
+    if len(codes) != 1 or codes[0] not in ev.EVIDENCE_QUALITY_CODES:
+        raise ValueError(f"a read-path-absent slot does not stop the chain at one code: {codes!r}")
+    return codes[0]
+
+
+def _refusal_text() -> str:
+    return (
+        f"refused: {collectors.READ_PATH_ABSENT}, stopped as {_refusal_code()} "
+        "before any comparison"
+    )
+
+
+def _read_probe(control_id: str, probe: str) -> tuple[object, bool]:
+    """The collectors' own read of one pinned reply: the fact and whether the path was absent."""
+    slot_id = collectors._FACT_SLOT[control_id]
+    return collectors._read_fact(control_id, {slot_id: json.loads(probe)}, {}, None)
+
+
+def _presence_verdict(control_id: str, fact: object) -> str:
+    kind, expected = ev.CRITERION_DESIGN[control_id]
+    kind_criterion = {"expected": expected}
+    if isinstance(fact, list):
+        verdicts = [kinds.compare(kind, member, kind_criterion) for member in fact]
+        return kinds.aggregate(verdicts, kinds.EVERY)
+    return kinds.compare(kind, fact, kind_criterion)
+
+
+def _empty_aggregate_text() -> str:
+    every = kinds.aggregate([], kinds.EVERY)
+    any_of = kinds.aggregate([], kinds.ANY)
+    if every != kinds.MISMATCH or any_of != kinds.MISMATCH:
+        raise ValueError(f"an empty member list does not aggregate to MISMATCH: {every} {any_of}")
+    return f"with no member the aggregate is {every} under {kinds.EVERY} and under {kinds.ANY}"
+
+
+def shape_readings(control_id: str) -> list[tuple[str, str]]:
+    """`(probe, read as)` for each pinned reply of `control_id`, computed through the collectors'
+    own read, the evaluators' chain, the comparison engine and the verdict mapping."""
+    readings: list[tuple[str, str]] = []
+    for probe in SHAPE_PROBES[control_id]:
+        fact, absent = _read_probe(control_id, probe)
+        if absent:
+            readings.append((probe, _refusal_text()))
+            continue
+        text = f"observed fact {kinds.canonical_text(fact)}"
+        if control_id in _VERDICT_READ_CONTROLS:
+            text += "; " + _outcome_text(_presence_verdict(control_id, fact), control_id)
+        elif control_id in _EMPTY_MEMBER_CONTROLS and fact == []:
+            text += "; " + _empty_aggregate_text()
+        readings.append((probe, text))
+    return readings
+
+
+def _short_sample_statement() -> str:
+    """Control 014: a sample shorter than the ruled size, an empty one included, stops at the
+    completeness position for every offered size, before any comparison."""
+    sizes = offered_values("SAMPLE_SIZE_014")
+    for size in sizes:
+        criterion = {"ruled_values": {ev.SAMPLE_SIZE: size}}
+        for count in (0, size - 1):
+            bundle = {
+                "control_id": ev._SAMPLE_CONTROL,
+                "class_status": collectors.ACQUIRED,
+                "slots": [{"has_content": True}],
+                "problems": [],
+                "observed": [1] * count,
+            }
+            if ev._evidence_quality_codes(bundle, criterion) != (ev.EVIDENCE_INSUFFICIENT,):
+                raise ValueError(f"a sample of {count} does not stop for size {size}")
+    shown = ", ".join(str(size) for size in sizes)
+    return (
+        "- A recorded sample shorter than the ruled size, an empty one included, stops at "
+        f"{ev.EVIDENCE_INSUFFICIENT} before any comparison, for every offered "
+        f"SAMPLE_SIZE_014 value ({shown}); no comparison runs over an empty sample."
+    )
+
+
+def _unusable_include_statements() -> list[str]:
+    """Control 013: a tag-target ruleset without a usable include is refused, never dropped; with
+    no tag-target ruleset the member list is empty."""
+    rulesets = (
+        '[{"target":"tag"}]',
+        _REPLY_TAG_RULESET % "[]",
+        _REPLY_TAG_RULESET % '"example-entry"',
+        _REPLY_TAG_RULESET % "[1]",
+        _REPLY_TAG_RULESET % '[""]',
+    )
+    for probe in rulesets:
+        if _read_probe("EMS-CTRL-013", probe) != (None, True):
+            raise ValueError(f"an unusable include is not refused: {probe}")
+    if _read_probe("EMS-CTRL-013", "[]") != ([], False):
+        raise ValueError("no tag-target ruleset does not give an empty member list")
+    refusal = f"{collectors.READ_PATH_ABSENT}, stopped as {_refusal_code()}"
+    _empty_aggregate_text()
+    verdict = kinds.aggregate([], kinds.EVERY)
+    return [
+        (
+            "- A tag-target ruleset whose include list is absent, empty, not a list, or holds a "
+            f"member that is not a non-empty string is refused under both options ({refusal}); "
+            "it is never dropped."
+        ),
+        (
+            "- With no tag-target ruleset the member list is empty and the aggregate is "
+            f"{verdict} under {kinds.EVERY} and under {kinds.ANY}."
+        ),
+    ]
+
+
+def _reviewer_count_statement() -> str:
+    """Control 039: each reviewers entry counts once, a repeated entry included; a malformed
+    entry, a malformed list or a malformed rule is refused."""
+    if _read_probe("EMS-CTRL-039", SHAPE_PROBES["EMS-CTRL-039"][1]) != ([2], False):
+        raise ValueError("a repeated reviewers entry is not counted once per entry")
+    refused = (
+        '{"environments":[{"protection_rules":[{"reviewers":[null]}]}]}',
+        '{"environments":[{"protection_rules":[{"reviewers":[{"id":1}]}]}]}',
+        '{"environments":[{"protection_rules":[{"reviewers":"x"}]}]}',
+        '{"environments":[{"protection_rules":[7]}]}',
+        '{"environments":[{"protection_rules":"x"}]}',
+    )
+    for probe in refused:
+        if _read_probe("EMS-CTRL-039", probe) != (None, True):
+            raise ValueError(f"a malformed reviewers shape is not refused: {probe}")
+    refusal = f"{collectors.READ_PATH_ABSENT}, stopped as {_refusal_code()}"
+    return (
+        "- Each reviewers entry is counted once, a repeated entry included. A reviewers member "
+        "that is not an object carrying a reviewer object, a reviewers value that is not a list, "
+        "a rule that is not an object, or a protection_rules value that is not a list is "
+        f"refused ({refusal})."
+    )
+
+
+def _computed_statements(item: str) -> list[str]:
+    """The computed statements a value or reading item's packet section carries."""
+    if item == "READING_013":
+        return _unusable_include_statements()
+    if item == "READING_014":
+        return [_short_sample_statement()]
+    if item == "REVIEW_COUNT_039":
+        return [_reviewer_count_statement()]
+    return []
+
+
 def _criterion_section(control_id: str, row: dict, entries: list) -> list[str]:
     item = f"CRITERION_{control_id[-3:]}"
     proposal = row["proposal"]
@@ -753,12 +972,22 @@ def _criterion_section(control_id: str, row: dict, entries: list) -> list[str]:
             "- Sample: the first SAMPLE_SIZE_014 nodes in recorded order; fewer recorded is "
             f"{ev.EVIDENCE_INSUFFICIENT}."
         )
+        lines.append(_short_sample_statement())
     depends = value_items_of(control_id)
     lines.append(f"- Value items this criterion depends on: {', '.join(depends) or 'none'}.")
     unruled = proposal.get("unruled_thresholds") or []
     lines.append(
         f"- Thresholds the design record lists as unruled: {', '.join(unruled) or 'none'}."
     )
+    if control_id in SHAPE_PROBES:
+        lines += [
+            "",
+            f"How a reply's shape is read, computed by the collector for {control_id}:",
+            "",
+            "| Reply (JSON) | Read as |",
+            "|---|---|",
+        ]
+        lines += [f"| `{probe}` | {read_as} |" for probe, read_as in shape_readings(control_id)]
     lines += [
         "",
         f"What each answer changes, computed for {control_id}:",
@@ -798,6 +1027,7 @@ def _value_section(item: str, rows: dict, call_number: int) -> list[str]:
             f"- While unruled, with {criterion_item} admitted, {control_id} emits "
             f"{ev.STOP_OUTCOME} with {code}."
         ),
+        *_computed_statements(item),
         f"- Asked in call {call_number}.",
         "",
     ]
@@ -822,8 +1052,9 @@ def render_review_packet(*, record: dict, record_sha256: str, ruling: dict, reco
         f"- DESIGN-03 ruling record: `{DESIGN_RULING_RELATIVE_PATH}`.",
         f"- Checkpoint record: `{CHECKPOINT_RELATIVE_PATH}`.",
         (
-            "- K is the commit that freezes this material; its hash is recorded in "
-            "36-07-SUMMARY.md and is not stated here."
+            "- K is the commit that freezes this material (K2, the re-freeze after the pre-gate "
+            "review, ruling R36-E8); its hash is recorded in 36-16-SUMMARY.md and is not "
+            "stated here."
         ),
         "",
         "## How the questions are asked",

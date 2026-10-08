@@ -412,6 +412,29 @@ def _entry_problems(
     return problems
 
 
+def _tag_includes_of(document: object) -> tuple[object, bool]:
+    """Control 013's fact: every include name of every tag-target ruleset, and whether the read
+    path was absent. A reply that is not a list, a member that is not an object, a member whose
+    target is absent or not a string, and a tag-target ruleset whose include is absent, empty, not
+    a list or holds anything but a non-empty string, are all read-path absent: a tag-target
+    ruleset is never dropped. A ruleset aimed at another target contributes nothing. Total."""
+    if not isinstance(document, list):
+        return (None, True)
+    included: list[str] = []
+    for ruleset in document:
+        if not isinstance(ruleset, dict) or not isinstance(ruleset.get("target"), str):
+            return (None, True)
+        if ruleset["target"] != _RULESET_TARGET:
+            continue
+        found, names = _walk(ruleset, ("conditions", "ref_name", "include"))
+        if not found or not isinstance(names, list) or not names:
+            return (None, True)
+        if not all(isinstance(name, str) and name for name in names):
+            return (None, True)
+        included.extend(names)
+    return (included, False)
+
+
 def _read_fact(
     control_id: str, documents: dict[str, object], verified: dict[str, bytes], text: str | None
 ) -> tuple[object, bool]:
@@ -440,15 +463,7 @@ def _read_fact(
         found_security, security = _walk(document, ("files", "security"))
         return ([readme if found_readme else None, security if found_security else None], False)
     if control_id == "EMS-CTRL-013":
-        if not isinstance(document, list):
-            return (None, True)
-        included: list[object] = []
-        for ruleset in document:
-            if isinstance(ruleset, dict) and ruleset.get("target") == _RULESET_TARGET:
-                found, names = _walk(ruleset, ("conditions", "ref_name", "include"))
-                if found and isinstance(names, list):
-                    included.extend(names)
-        return (included, False)
+        return _tag_includes_of(document)
     if control_id == "EMS-CTRL-014":
         found, nodes = _walk(document, ("data", "repository", "pullRequests", "nodes"))
         if not found or not isinstance(nodes, list):

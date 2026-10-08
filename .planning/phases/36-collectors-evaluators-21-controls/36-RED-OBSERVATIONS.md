@@ -618,3 +618,75 @@ confinement, w1 reach, support derivation, expected counts, shard partition, lin
 `115 passed in 517.55s (0:08:37)`, check `failed=0 parsed=0 unknown=[] errors=0` exit 0; (3) every
 `tests/test_demo0_*.py` `2 failed, 1117 passed in 4493.90s (1:14:53)`, check
 `failed=2 parsed=2 unknown=[] errors=0` exit 0 (the two known determinism ids).
+
+## 36-07 Task 2
+
+Task 1 is commit `98f8539780`: `tests/demo3_criteria_gate.py`, the review packet (58236 bytes) and the unruled
+record (9754 bytes), all `A`. Its verify printed `(25, 'NOT_PERFORMED', 25, 25, [4, 4, 4, 4, 4, 4, 1], 11)`,
+exit 0; `(Recommended)` counts 0 and 0; the design record sha256 occurs in both; no carriage return in any of the
+three files.
+
+Method: every RED selects one node id of `tests/test_demo3_criteria_gate.py` and runs it with a scratch pytest
+plugin that lives outside the repository (`red_plugin.py` in the scratchpad, loaded with `-p red_plugin`, case
+chosen by the `RED_CASE` environment variable, `PYTHONPATH` the scratchpad). The plugin rebinds one attribute of
+the gate helper in memory after collection and edits no repository file. Departure from the plan's wording: the
+plan words two REDs as a disarm of `FROZEN_DESIGN_RECORD_SHA256` (one hex digit, restore) and a one-character
+change to one value question, both with a restore; both are in-memory here, so no tracked file was weakened, no
+backup or restore was needed, and the dispatch of this plan forbade an on-disk disarm of a tracked file. The
+node ids are in `tests/test_demo3_criteria_gate.py`; each RED is `1 failed`; the GREEN for all of them is the
+unmodified file run, `16 passed in 85.76s (0:01:25)` (and, with the shard partition, `27 passed in 84.91s`).
+
+- Packet planted figure. Case `packet_planted` (`packet_problems` returns no problem). Node
+  `test_review_packet_is_the_renderers_output`, `1 failed in 85.17s (0:01:25)`,
+  `assert 0 == 1 where 0 = len([])` (the one-figure planted copy is no longer reported).
+- Planted conclusion sentence. Case `conclusion_sentence` (the conclusion pattern never matches). Node
+  `test_review_packet_carries_no_agent_conclusion`, `1 failed in 0.23s`, `assert None` (the sentence planted in
+  the record header is not found).
+- Its excluded twin. Case `twin_excluded` (`agent_authored_checkpoint_text` returns its input). Same node,
+  `1 failed in 0.25s`, `assert 'We conclude...be admitted.' not in ...` (the free-text twin inside a ruled
+  variant is no longer excluded from the scanned scope).
+- Design record digest. Case `digest` (first hex digit `2` replaced by `0`). Node
+  `test_design_record_digest_is_pinned`, `1 failed in 0.38s`, `'275c8f5c6bc4...' == '075c8f5c6bc4...'` fails.
+- One changed character in one value question. Case `value_question` (`What minimum` to `What Minimum` in
+  `REVIEW_COUNT_010`). Node `test_the_value_questions_are_the_plans_verbatim_text`, `1 failed in 0.24s`,
+  `AssertionError: REVIEW_COUNT_010`.
+- Asked-item altered question or label. Case `asked_check` (`asked_item_problems` returns no problem). Node
+  `test_asked_item_check_fires_on_an_altered_question_or_label`, `1 failed in 0.26s`,
+  `assert [] == ['CRITERION_009: recorded question does not match QUESTIONS']`.
+- Asked-item unoffered selection or bare Other. Same case. Node
+  `test_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other`, `1 failed in 0.25s`,
+  `assert [] == ["CRITERION_009: selection 'Maybe' is not offered or Other"]`.
+- Hypothetical views depend on the offered value. Case `views_value` (the pick-1 value for `REVIEW_COUNT_010`
+  is a boolean). Node `test_the_hypothetical_views_do_not_depend_on_which_offered_value`,
+  `1 failed in 85.11s (0:01:25)`, the views differ (`fixture_evaluable_count` 15, `CRITERIA_MALFORMED`).
+- Packet reading computed from the constants. Case `slot_text` (`_slot_text` returns a fixed string). Node
+  `test_the_packet_states_each_reading_from_the_evaluators_own_constants`, `1 failed in 83.54s (0:01:23)`,
+  `assert rendered != expected_packet` (a planted slot constant no longer changes the rendered section).
+- Row transform against the evaluators. Case `transform` (every asked control stripped of CRITERIA_SOURCE
+  whatever its criterion gate code). Node `test_post_criteria_rows_agree_with_criterion_availability`,
+  `1 failed in 87.71s (0:01:27)`, 196 further disagreements, first
+  `EMS-CTRL-009 ('Do not admit',) code CRITERION_NOT_ADMITTED`.
+- Questions neutral and pinned. Case `question_tail` (a preference word appended to one question). Node
+  `test_questions_are_pinned_neutral_and_within_tool_limits`, `1 failed in 0.49s`, the question no longer ends
+  with the common tail (`AssertionError: CRITERION_009`).
+- Label to value mapping. Case `bool_count` (a boolean mapped for `REVIEW_COUNT_010` label `2`). Node
+  `test_every_offered_label_maps_to_a_contract_value`, `1 failed in 0.25s`, `(<class 'bool'> is int)`.
+- Targets. Case `target` (`LINK_MINIMUM_014` retargeted to control 033). Node
+  `test_items_target_exactly_the_sixteen_controls_and_their_value_ids`, `1 failed in 0.22s`.
+- Questions shown as asked. Case `packet_question` (one word of the `PATTERN_042` question changed). Node
+  `test_the_packet_shows_the_questions_exactly_as_they_will_be_asked`, `1 failed in 0.23s`,
+  `AssertionError: PATTERN_042`.
+- Record shape. Case `ruled_variant` (returns its input). Node `test_checkpoint_record_shape_unruled_and_ruled`,
+  `1 failed in 0.26s`, `assert None == 'Admit as proposed'`.
+- Never auto-approvable. Case `header` (`checkpoint_header` returns an empty string). Node
+  `test_checkpoint_record_states_it_is_never_auto_approvable`, `1 failed in 0.24s`,
+  `assert 'has not been performed' in ''`.
+- Not performed until a ruling exists. Case `state` (`checkpoint_state` always `PERFORMED`). Node
+  `test_checkpoint_state_is_not_performed_until_a_ruling_exists`, `1 failed in 0.22s`,
+  `assert 'PERFORMED' == 'NOT_PERFORMED'`.
+
+Disclosure: the `conclusion_sentence`/`twin_excluded` pair and the `digest` RED were launched as two tool calls in
+one block; each reports its own `1 failed` and no result is mixed. Every later test process was launched alone.
+
+AST count of `tests/test_demo3_criteria_gate.py`: 16 top-level test functions. Shard-3 gains the file in sorted
+position; `tests/test_suite_shard_partition.py` `11 passed`.

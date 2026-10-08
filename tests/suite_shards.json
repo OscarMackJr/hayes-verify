@@ -203,6 +203,7 @@
         "tests/test_demo3_comparison_kinds.py",
         "tests/test_demo3_control_collectors.py",
         "tests/test_demo3_control_evaluators.py",
+        "tests/test_demo3_criteria_gate.py",
         "tests/test_demo3_degraded_inputs.py",
         "tests/test_demo3_evaluator_output.py",
         "tests/test_demo3_fixture_content.py",

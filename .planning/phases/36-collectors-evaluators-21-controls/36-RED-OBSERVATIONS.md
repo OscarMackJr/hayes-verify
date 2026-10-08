@@ -761,3 +761,25 @@ GREEN, no plugin: the new file `171 passed in 2.25s`; `tests/test_demo3_control_
 Pre-registered edits only: one additive two-line edit in the hostile evaluator test, the layer-hygiene stem line and
 `== 21` at both sites, and the shard row `tests/test_demo3_pregate_refusals.py` in `shards[2].files`.
 Tests commit `94d1a15041`. Line-length gate after it: `8 passed in 2.73s`.
+
+## 36-13 Task 1
+
+Gap closure PG-CR-02 (control 013) under R36-E8. N0 = 266. New test
+`test_control_013_never_drops_a_tag_ruleset` in `tests/test_demo3_pregate_refusals.py`: fourteen labelled replies,
+each under EVERY and ANY, wrapper outcome and codes first, collector bundle second.
+
+RED-A, on the unfixed tree (HEAD `f9c3e20356`, test uncommitted), one node id, `1 failed in 0.21s`:
+`AssertionError: (('good_and_tag_without_conditions', 'EVERY'), ('PASS', ('CRITERION_MATCHED',)),
+('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))` (the four rows before it kept their outcome at K).
+
+GREEN after the fix (`_tag_includes_of` behind `_read_fact`): the node `1 passed in 0.49s`; ruff on the two files
+`All checks passed!`. Phase 36 set including the new file, before the src commit: `646 passed in 380.47s (0:06:20)`.
+Src commit `0783ef3b25` (`demo3_control_collectors.py`, `M`). G7 after the commit: boundaries `23 passed in 3.16s`;
+line-length gate `8 passed in 2.55s`. S5 `EXIT=0`, conftest check `0`, porcelain 267 (N0 plus the one
+uncommitted test file).
+
+RED-B, in memory, plugin `red_plugin.py` in the session scratchpad loaded with `-p red_plugin`, case `tag_includes`
+(`collectors._tag_includes_of` rebound to a stub with K's behaviour), `PYTHONPATH` the scratchpad; no tracked file
+edited. Node `test_control_013_never_drops_a_tag_ruleset`, `1 failed in 0.14s`,
+`AssertionError: (('good_and_tag_without_conditions', 'EVERY'), ('PASS', ('CRITERION_MATCHED',)),
+('UNSUPPORTED', ('EVIDENCE_MALFORMED',)))`. GREEN without the plugin: `1 passed` (above).

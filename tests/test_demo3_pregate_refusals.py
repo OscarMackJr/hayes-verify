@@ -3,13 +3,16 @@
 This file holds one test per reviewed defect that a test can pin. PG-CR-01: a class status that is
 absent, not a string or not one of the twelve Phase 35 tokens is refused for every one of the 21
 controls, by the collector and again by the evaluators. PG-WR-10: a hostile acquisition output
-never yields a finding. The criteria used here are the test-only all-admitted set; they are not a
-developer ruling, and nothing here is a proposal for any checkpoint item.
+never yields a finding. PG-CR-02, PG-WR-01 and PG-WR-02: a reply that is not of the published
+shape is refused by the collectors for controls 013, 020, 021, 039 and 079, never read as an
+observation. The criteria used here are the test-only all-admitted set; they are not a developer
+ruling, and nothing here is a proposal for any checkpoint item.
 """
 
 from __future__ import annotations
 
 import copy
+import json
 
 import demo3_degraded_matrix as dm
 import demo3_fixture_content as fx
@@ -162,3 +165,87 @@ def test_hostile_acquisition_output_never_yields_a_finding() -> None:
         codes = dm.codes_of(wrapper)
         assert len(codes) == 1, (where, codes)
         assert codes[0] in evaluators.EVIDENCE_QUALITY_CODES, (where, codes)
+
+
+def _canonical(document: object) -> bytes:
+    return json.dumps(document, sort_keys=True).encode("utf-8")
+
+
+def _ruleset(target: object, include: object) -> dict:
+    return {"target": target, "conditions": {"ref_name": {"include": include}}}
+
+
+REFUSED = ("UNSUPPORTED", ("EVIDENCE_MALFORMED",))
+PASSED = ("PASS", ("CRITERION_MATCHED",))
+MISMATCHED = ("FAIL", ("FIELD_VALUE_MISMATCH",))
+_TAG = sc.SYNTHETIC_ONLY_TAG_PATTERN
+_OTHER = sc.SYNTHETIC_ONLY_OTHER_PATTERN
+_GOOD = _ruleset("tag", [_TAG])
+# (label, reply, (outcome, codes) under EVERY, under ANY, observed fact when not refused)
+RULESET_ROWS = (
+    ("good_only", [_GOOD], PASSED, PASSED, [_TAG]),
+    (
+        "good_and_other",
+        [_GOOD, _ruleset("tag", [_OTHER])],
+        MISMATCHED,
+        PASSED,
+        [_TAG, _OTHER],
+    ),
+    ("no_tag_ruleset", [_ruleset("branch", ["~DEFAULT_BRANCH"])], MISMATCHED, MISMATCHED, []),
+    ("empty_reply", [], MISMATCHED, MISMATCHED, []),
+    ("good_and_tag_without_conditions", [_GOOD, {"target": "tag"}], REFUSED, REFUSED, None),
+    ("tag_without_conditions", [{"target": "tag"}], REFUSED, REFUSED, None),
+    (
+        "good_and_include_not_a_list",
+        [_GOOD, _ruleset("tag", "bad-not-list")],
+        REFUSED,
+        REFUSED,
+        None,
+    ),
+    ("good_and_include_empty", [_GOOD, _ruleset("tag", [])], REFUSED, REFUSED, None),
+    ("good_and_include_non_string", [_GOOD, _ruleset("tag", [1, 2, 3])], REFUSED, REFUSED, None),
+    ("good_and_include_empty_string", [_GOOD, _ruleset("tag", [""])], REFUSED, REFUSED, None),
+    ("good_and_non_object_member", [_GOOD, 7], REFUSED, REFUSED, None),
+    (
+        "good_and_member_without_target",
+        [_GOOD, {"conditions": {"ref_name": {"include": [_TAG]}}}],
+        REFUSED,
+        REFUSED,
+        None,
+    ),
+    ("good_and_target_not_a_string", [_GOOD, {"target": 5}], REFUSED, REFUSED, None),
+    ("reply_not_a_list", {"message": "Not Found"}, REFUSED, REFUSED, None),
+)
+
+
+def _criteria_with_aggregation(aggregation: str) -> dict:
+    criteria = sc.all_admitted_test_criteria()
+    criteria["EMS-CTRL-013"]["ruled_values"]["AGGREGATION"] = aggregation
+    return criteria
+
+
+def _slot_problems_of(bundle: dict) -> dict:
+    return {slot["slot_id"]: slot["problems"] for slot in bundle["slots"]}
+
+
+def test_control_013_never_drops_a_tag_ruleset() -> None:
+    control_id = "EMS-CTRL-013"
+    assert len(RULESET_ROWS) == 14
+    for label, reply, every, any_, observed in RULESET_ROWS:
+        for aggregation, expected in (("EVERY", every), ("ANY", any_)):
+            criteria = _criteria_with_aggregation(aggregation)
+            case = fx.build_case(
+                content_overrides={"S013_RULESETS": _canonical(reply)}, criteria=criteria
+            )
+            bundle = _bundle_of(case, control_id)
+            wrapper = _evaluate(bundle, case, control_id)
+            where = (label, aggregation)
+            got = (dm.outcome_of(wrapper), dm.codes_of(wrapper))
+            assert got == expected, (where, got, expected)
+            problems = _slot_problems_of(bundle)["S013_RULESETS"]
+            if expected == REFUSED:
+                assert problems == ["READ_PATH_ABSENT"], (where, problems)
+                assert bundle["observed"] is None, (where, bundle["observed"])
+            else:
+                assert problems == [], (where, problems)
+                assert bundle["observed"] == observed, (where, bundle["observed"])

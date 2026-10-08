@@ -1144,3 +1144,52 @@ earlier line-length lines: after the Task 3 commit `5e048935fb` `8 passed in 3.0
 `src/hayes_verify/demo3_control_evaluators.py` (27 insertions, 8 deletions); that module's sha256
 `cc5dec0a418f712d3c525590529c519ba0e18723472fe94f45d92332ae7e55de`; `docs/demo3/EVALUATOR_OUTPUT.schema.json` sha256
 `5320c2d82f2c2a431499d6b7a58a43e390435ad3a4ea5d4b417b5605e8f72776` (unchanged).
+
+## 36-16 Task 1 -- rebuilt by code, pins confirmed
+
+N0 = 266. First command: `hayes_verify.__file__` is `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+
+Guard before any write (`$SP/guard.py --assert`): `NOT_PERFORMED 25 25` (state, None selections, None asked
+questions), EXIT=0.
+
+Rebuild by code, one call each:
+- `$SP/packet_sync.py --write` printed `[]` and `written 66609 812707a076474c5ccc0b5323f3a1e1446b0d7960248a3cd21f4b78a230c6ec40 False`
+  (False: no carriage return byte).
+- `$SP/record_rebuild.py` (repeats the guard, refuses with exit 1 otherwise) printed
+  `written 9754 348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3`.
+- `git status --porcelain` over the packet and the record printed nothing: both are byte-identical to HEAD (so the
+  packet joins no commit of this task). Porcelain count 266 = N0.
+
+Task verify command (run as `$SP/verify1.py`, the same expression as the plan's command), printed verbatim:
+`(25, 'NOT_PERFORMED', True, True, [], True, 0, 0, '2c948647815a6758', True, True, 1, 0, True)`, EXIT=0, equal to the
+pre-registered tuple. Questions digest `2c948647815a6758ba49a54e8f0f3360d70155ef041c2250d94978f6190edf5a`; design record
+sha256 `275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60`. A second `packet_sync.py` run (no flag)
+printed `[]`.
+
+sha256 and bytes: packet `812707a076474c5ccc0b5323f3a1e1446b0d7960248a3cd21f4b78a230c6ec40` 66609; record
+`348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3` 9754; `docs/demo3/EVALUATOR_OUTPUT.schema.json`
+`5320c2d82f2c2a431499d6b7a58a43e390435ad3a4ea5d4b417b5605e8f72776` 17976.
+
+AST test-function names of `tests/test_demo3_pregate_refusals.py` (18, equal to the pre-registered set):
+test_a_class_status_outside_the_contract_is_refused_for_every_control,
+test_a_fail_detail_always_validates_against_its_own_schema, test_a_repeated_record_id_in_a_class_entry_is_refused,
+test_a_ruled_but_unparseable_body_is_reported_never_read_as_unruled,
+test_an_applicability_code_or_citation_is_validated_before_it_is_echoed,
+test_an_applicability_record_is_bound_to_its_control, test_content_is_bound_to_the_slot_its_phase_35_record_names,
+test_control_013_never_drops_a_tag_ruleset, test_control_039_counts_only_published_shape_reviewers,
+test_controls_013_and_079_carry_a_digest_reference_for_the_observed_value,
+test_free_text_notes_cannot_displace_or_erase_a_selection, test_hostile_acquisition_output_never_yields_a_finding,
+test_presence_reads_refuse_a_reply_of_the_wrong_shape, test_the_collector_reports_a_class_status_outside_the_contract,
+test_the_evaluators_require_an_admitted_class_status,
+test_the_packet_states_reply_shapes_from_the_collectors_own_reading,
+test_the_packet_states_the_short_sample_and_unusable_include_behaviour,
+test_the_real_resolver_records_carry_only_the_admitted_keys.
+
+`git diff --stat b75c7036e8bd8bd96aedc9259a4b30613b75fca9 HEAD -- src`: `src/hayes_verify/demo3_control_collectors.py`
+(223 lines changed) and `src/hayes_verify/demo3_control_evaluators.py` (135 lines changed), 2 files changed, 303
+insertions(+), 55 deletions(-).
+
+`git diff --quiet "$K" HEAD -- src/hayes_verify/demo3_comparison_kinds.py docs/demo3 tests/test_demo3_criteria_gate.py
+tests/test_demo1a_profile_boundaries.py tests/demo3_applicability_seam.py tests/demo3_synthetic_criteria.py
+tests/demo3_fixture_content.py tests/demo3_evaluator_output_builder.py` EXIT=0. S5 EXIT=0; conftest check `0`.
+`git diff --quiet HEAD -- src tests docs/demo3` EXIT=0. Checkpoint stays NOT_PERFORMED; nothing was asked or ruled.

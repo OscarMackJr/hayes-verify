@@ -209,6 +209,7 @@ _CONFLICT_PROBLEMS: Final[tuple[str, ...]] = (
     collectors.SLOT_CLASS_MISMATCH,
     collectors.SUPPLIED_SLOT_MISMATCH,
     collectors.SLOT_RECORD_MISMATCH,
+    collectors.RECORD_ID_NOT_UNIQUE,
 )
 _MALFORMED_STATUSES: Final[tuple[str, ...]] = (
     collectors.EVIDENCE_RECORD_MALFORMED,

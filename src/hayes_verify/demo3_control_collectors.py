@@ -225,6 +225,7 @@ SLOT_CONTENT_DUPLICATED: Final[str] = "SLOT_CONTENT_DUPLICATED"
 SLOT_CLASS_MISMATCH: Final[str] = "SLOT_CLASS_MISMATCH"
 SUPPLIED_SLOT_MISMATCH: Final[str] = "SUPPLIED_SLOT_MISMATCH"
 SLOT_RECORD_MISMATCH: Final[str] = "SLOT_RECORD_MISMATCH"
+RECORD_ID_NOT_UNIQUE: Final[str] = "RECORD_ID_NOT_UNIQUE"
 CONTENT_RECORD_UNKNOWN: Final[str] = "CONTENT_RECORD_UNKNOWN"
 RECORD_OBSERVATION_DIGEST_MISMATCH: Final[str] = "RECORD_OBSERVATION_DIGEST_MISMATCH"
 CONTENT_DIGEST_MISMATCH: Final[str] = "CONTENT_DIGEST_MISMATCH"
@@ -240,6 +241,7 @@ COLLECTOR_PROBLEMS: Final[tuple[str, ...]] = (
     SLOT_CLASS_MISMATCH,
     SUPPLIED_SLOT_MISMATCH,
     SLOT_RECORD_MISMATCH,
+    RECORD_ID_NOT_UNIQUE,
     CONTENT_RECORD_UNKNOWN,
     RECORD_OBSERVATION_DIGEST_MISMATCH,
     CONTENT_DIGEST_MISMATCH,
@@ -328,6 +330,21 @@ def _by_record_id(items: object) -> dict[str, dict]:
             if isinstance(item, dict) and isinstance(item.get("evidence_record_id"), str):
                 found.setdefault(item["evidence_record_id"], item)
     return found
+
+
+def _repeated_record_id(items: object) -> bool:
+    """True when a string `evidence_record_id` occurs more than once in `items`, whatever the
+    bodies are. First-wins lookup would shadow the later record."""
+    if not isinstance(items, (list, tuple)):
+        return False
+    seen: set[str] = set()
+    for item in items:
+        if isinstance(item, dict) and isinstance(item.get("evidence_record_id"), str):
+            record_id = item["evidence_record_id"]
+            if record_id in seen:
+                return True
+            seen.add(record_id)
+    return False
 
 
 def _class_entry_of(output: object, evidence_class: object) -> tuple[dict | None, set[str]]:
@@ -602,6 +619,10 @@ def _collect(control_id: object, acquisition_output: object, observed_content: o
     class_status = status if isinstance(status, str) else None
     if entry is not None and not _status_in_contract(status):
         class_problems.add(ACQUISITION_OUTPUT_MALFORMED)
+    if entry is not None and (
+        _repeated_record_id(entry.get("records")) or _repeated_record_id(entry.get("observations"))
+    ):
+        class_problems.add(RECORD_ID_NOT_UNIQUE)
     records = _by_record_id(entry.get("records")) if entry is not None else {}
     observations = _by_record_id(entry.get("observations")) if entry is not None else {}
     elsewhere = _ids_in_other_classes(acquisition_output, evidence_class)

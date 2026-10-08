@@ -17,6 +17,7 @@ import hashlib
 import json
 
 import demo3_applicability_seam as seam
+import demo3_criteria_gate as g
 import demo3_degraded_matrix as dm
 import demo3_design_gate as gate
 import demo3_evaluator_output_builder as builder
@@ -938,6 +939,87 @@ def test_controls_013_and_079_carry_a_digest_reference_for_the_observed_value() 
     wrapper = _failed_with(case, "EMS-CTRL-042", "ARTIFACT_NOT_OBSERVED")
     text = _bundle_of(case, "EMS-CTRL-042")["observed"]
     assert wrapper["mismatch_detail"]["observed"] == _digest_reference(text), "042_mismatch_case"
+
+
+_ITEM_A = "CRITERION_009"
+_ITEM_B = "CRITERION_010"
+_LABEL_A = "Do not admit"
+_LABEL_B = "Admit as proposed"
+
+
+def _body_problem(item: str) -> str:
+    return f"{item}: ruling body is neither the sentinel nor exactly one option line"
+
+
+def _grammar_problem(item: str) -> str:
+    return f"{item}: ruling body carries a line outside its three-line grammar"
+
+
+def _heading_problem(item: str) -> str:
+    return f"{item}: item heading is duplicated or missing"
+
+
+def _heading_line(item: str) -> str:
+    return f"## {item} {chr(0x2014)} {g.ITEM_TITLES[item]}"
+
+
+def _ruled_pair(notes: str, labels: tuple = (_LABEL_A, _LABEL_B)) -> str:
+    """In memory only: the skeleton with two items recorded as ruled, the first with `notes`."""
+    selections = dict(zip((_ITEM_A, _ITEM_B), labels, strict=True))
+    return g.ruled_variant(g.render_checkpoint_skeleton(), selections, {_ITEM_A: notes})
+
+
+def test_a_ruled_but_unparseable_body_is_reported_never_read_as_unruled() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    sentinel = f"\n\n{g.NOT_YET_RULED_SENTINEL}\n"
+    assert g.asked_item_problems(skeleton) == [], "skeleton"
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED", "skeleton"
+    assert all(value is None for value in g.ruled_selection(skeleton).values()), "skeleton"
+    everything = g.ruled_variant(skeleton, {item: g.NOT_RULING_NOW for item in g.ITEM_IDS})
+    assert g.asked_item_problems(everything) == [], "all_ruled"
+
+    unparseable = skeleton.replace(sentinel, "\n\napproved\n", 1)
+    assert unparseable != skeleton
+    problems = g.asked_item_problems(unparseable)
+    assert _body_problem(_ITEM_A) in problems, ("unparseable_body", problems)
+    assert g.checkpoint_state(unparseable) == "PERFORMED", "unparseable_body"
+
+    missing = skeleton.replace(_heading_line(_ITEM_A) + "\n", "", 1)
+    assert missing != skeleton
+    problems = g.asked_item_problems(missing)
+    assert _heading_problem(_ITEM_A) in problems, ("heading_missing", problems)
+    assert g.checkpoint_state(missing) == "PERFORMED", "heading_missing"
+
+    injected = _ruled_pair("first\n" + _heading_line(_ITEM_B) + "\nrest")
+    problems = g.asked_item_problems(injected)
+    assert _heading_problem(_ITEM_B) in problems, ("exact_heading_in_note", problems)
+    assert g.ruled_selection(injected)[_ITEM_B] is None, "exact_heading_in_note"
+    assert g.checkpoint_state(injected) == "PERFORMED", "exact_heading_in_note"
+
+
+def test_free_text_notes_cannot_displace_or_erase_a_selection() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    option_line = f'**Option selected (verbatim):** "{_LABEL_B}"'
+    notes = "first\n" + option_line + "\nrest"
+    variant = g.ruled_variant(skeleton, {_ITEM_A: _LABEL_A}, {_ITEM_A: notes})
+    assert g.ruled_selection(variant)[_ITEM_A] == _LABEL_A, "option_line_in_note"
+    problems = g.asked_item_problems(variant)
+    assert _grammar_problem(_ITEM_A) in problems, ("option_line_in_note", problems)
+    assert g.checkpoint_state(variant) == "PERFORMED", "option_line_in_note"
+
+    variant = _ruled_pair("first\n## " + _ITEM_B + f" {chr(0x2014)} fake\nrest")
+    selections = g.ruled_selection(variant)
+    assert (selections[_ITEM_A], selections[_ITEM_B]) == (_LABEL_A, _LABEL_B), "heading_in_note"
+    problems = g.asked_item_problems(variant)
+    assert _grammar_problem(_ITEM_A) in problems, ("heading_in_note", problems)
+
+    note = "`Admit as proposed`; `Do not admit`"
+    variant = g.ruled_variant(skeleton, {_ITEM_A: "Other"}, {_ITEM_A: note})
+    assert g.asked_item_problems(variant) == [], "backticks_in_note"
+    assert g.ruled_selection(variant)[_ITEM_A] == "Other", "backticks_in_note"
+    assert g.free_text_notes(variant, _ITEM_A) == note, "backticks_in_note"
+    offered = g.offered_labels(variant, _ITEM_A)
+    assert offered == g.OFFERED_OPTIONS[_ITEM_A], "backticks_in_note"
 
 
 def test_the_real_resolver_records_carry_only_the_admitted_keys() -> None:

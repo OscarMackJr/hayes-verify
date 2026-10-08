@@ -319,9 +319,8 @@ _PROVENANCE_LINE_RE: Final[re.Pattern[str]] = re.compile(
 _QUESTION_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Question as asked:\*\* (.*)$")
 _OPTIONS_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Options offered, in order:\*\* (.*)$")
 _PRESENTED_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Presented in:\*\*")
-_ITEM_HEADING_RE: Final[re.Pattern[str]] = re.compile("^## (\\S+) " + EM_DASH + " ")
 _RULING_HEADING_RE: Final[re.Pattern[str]] = re.compile(RULING_SECTION_HEADING_PATTERN)
-_ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
+_NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
 _NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
 SYNTHETIC_PROVENANCE_DATE: Final[str] = "2026-01-01"
 
@@ -1108,33 +1107,69 @@ def checkpoint_header(text: str) -> str:
     return "\n".join(lines[:end])
 
 
-def _item_blocks(lines: list[str]) -> dict[str, tuple[int, int]]:
+def _heading_line(item: str) -> str:
+    """The one line that is `item`'s heading: the whole line, character for character."""
+    return f"## {item} {EM_DASH} {ITEM_TITLES[item]}"
+
+
+def _heading_starts(lines: list[str]) -> dict[str, list[int]]:
+    """Every recognised item heading, by item: the line indexes at which it occurs."""
+    by_line = {_heading_line(item): item for item in ITEM_IDS}
     starts: dict[str, list[int]] = {}
     for index, line in enumerate(lines):
-        match = _ITEM_HEADING_RE.match(line)
-        if match:
-            starts.setdefault(match.group(1), []).append(index)
+        item = by_line.get(line)
+        if item is not None:
+            starts.setdefault(item, []).append(index)
+    return starts
+
+
+def _heading_problem(lines: list[str], item: str) -> str | None:
+    """A problem when the recognised heading of `item` occurs zero times or more than once."""
+    if len(_heading_starts(lines).get(item, [])) != 1:
+        return f"{item}: item heading is duplicated or missing"
+    return None
+
+
+def _item_blocks(lines: list[str]) -> dict[str, tuple[int, int]]:
+    """Each item that has exactly one recognised heading: its block runs to the next recognised
+    heading of any item (a duplicated heading ends the block before it), or to the end."""
+    starts = _heading_starts(lines)
+    every = sorted(index for indexes in starts.values() for index in indexes)
     blocks: dict[str, tuple[int, int]] = {}
     for item, indexes in starts.items():
         if len(indexes) != 1:
             continue
         start = indexes[0]
-        end = next(
-            (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines)
-        )
-        blocks[item] = (start, end)
+        blocks[item] = (start, next((i for i in every if i > start), len(lines)))
     return blocks
 
 
 def _ruling_body(lines: list[str], block: tuple[int, int]) -> str | None:
+    """Every line after the ruling heading to the end of the block."""
     start, end = block
     ruling_start = next((i for i in range(start, end) if _RULING_HEADING_RE.match(lines[i])), None)
     if ruling_start is None:
         return None
-    ruling_end = next(
-        (i for i in range(ruling_start + 1, end) if _ANY_HEADING_RE.match(lines[i])), end
-    )
-    return "\n".join(lines[ruling_start + 1 : ruling_end]).strip("\n")
+    return "\n".join(lines[ruling_start + 1 : end]).strip("\n")
+
+
+def _body_lines(body: str) -> list[str]:
+    return [line for line in body.split("\n") if line.strip()]
+
+
+def _ruling_body_problem(item: str, body: str) -> str | None:
+    """A problem for a ruled body (one that is not the sentinel): its first non-blank line is not
+    the option line, or it is not exactly the option line, a notes line and a provenance line."""
+    found = _body_lines(body)
+    if not found or _OPTION_LINE_RE.match(found[0]) is None:
+        return f"{item}: ruling body is neither the sentinel nor exactly one option line"
+    if (
+        len(found) != 3
+        or not found[1].startswith(_NOTES_LABEL)
+        or _PROVENANCE_LINE_RE.match(found[2]) is None
+    ):
+        return f"{item}: ruling body carries a line outside its three-line grammar"
+    return None
 
 
 def _item_bodies(text: str) -> dict[str, str]:
@@ -1175,7 +1210,8 @@ def offered_labels(text: str, item: str) -> tuple[str, ...] | None:
 
 
 def ruled_selection(text: str) -> dict[str, str | None]:
-    """Each item's verbatim selected label, or None for an unruled or malformed body."""
+    """Each item's verbatim selected label: the label of the ruling body's first non-blank line
+    when that line is an option line, else None. A later line never changes it."""
     bodies = _item_bodies(text)
     selected: dict[str, str | None] = {}
     for item in ITEM_IDS:
@@ -1183,8 +1219,9 @@ def ruled_selection(text: str) -> dict[str, str | None]:
         if body is None or body.strip() == NOT_YET_RULED_SENTINEL:
             selected[item] = None
             continue
-        found = _OPTION_LINE_RE.findall(body)
-        selected[item] = found[0] if len(found) == 1 else None
+        found = _body_lines(body)
+        match = _OPTION_LINE_RE.match(found[0]) if found else None
+        selected[item] = match.group(1) if match else None
     return selected
 
 
@@ -1201,11 +1238,17 @@ def free_text_notes(text: str, item: str) -> str | None:
 def asked_item_problems(text: str) -> list[str]:
     """An asked item carries its pinned question and options; a selection is one offered label,
     or Other with non-empty notes; a ruled item carries the provenance line. Holds vacuously on
-    the wholly unasked, wholly unruled skeleton."""
+    the wholly unasked, wholly unruled skeleton. A body that is not the sentinel, a body line
+    outside the three-line grammar and a duplicated or missing item heading are each reported."""
     problems: list[str] = []
     selections = ruled_selection(text)
     bodies = _item_bodies(text)
+    lines = _normalise(text).split("\n")
     for item in ITEM_IDS:
+        heading_problem = _heading_problem(lines, item)
+        if heading_problem is not None:
+            problems.append(heading_problem)
+            continue
         question = asked_question(text, item)
         asked = question is not None
         if asked:
@@ -1213,6 +1256,12 @@ def asked_item_problems(text: str) -> list[str]:
                 problems.append(f"{item}: recorded question does not match QUESTIONS")
             if offered_labels(text, item) != OFFERED_OPTIONS[item]:
                 problems.append(f"{item}: recorded options do not match OFFERED_OPTIONS")
+        body = bodies.get(item, "")
+        if body.strip() == NOT_YET_RULED_SENTINEL:
+            continue
+        body_problem = _ruling_body_problem(item, body)
+        if body_problem is not None:
+            problems.append(body_problem)
         selected = selections.get(item)
         if selected is None:
             continue
@@ -1271,10 +1320,13 @@ def ruled_variant(
 
 
 def checkpoint_state(text: str) -> str:
-    """NOT_PERFORMED when every item is unruled, else PERFORMED."""
+    """NOT_PERFORMED only when every item has exactly one recognised heading and a ruling body
+    equal to the sentinel, else PERFORMED."""
     bodies = _item_bodies(text)
+    lines = _normalise(text).split("\n")
     unruled = all(
-        bodies.get(item, NOT_YET_RULED_SENTINEL).strip() == NOT_YET_RULED_SENTINEL
+        _heading_problem(lines, item) is None
+        and bodies.get(item, "").strip() == NOT_YET_RULED_SENTINEL
         for item in ITEM_IDS
     )
     return "NOT_PERFORMED" if unruled else "PERFORMED"

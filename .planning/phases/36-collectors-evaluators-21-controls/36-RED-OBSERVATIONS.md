@@ -1023,3 +1023,49 @@ RED-B, in memory, plugin `red_plugin.py`, case `digest_controls` (`evaluators._D
 empty tuple): same node, `1 failed in 0.23s`, the same `AssertionError: ('013_mismatch_case', 'sha256:36935...')` at the
 first 013 row on the `observed` assertion. GREEN without the plugin: `1 passed in 0.30s`.
 `git diff --quiet HEAD -- src` `EXIT=0` after the disarm. The new file defines fourteen test functions (AST).
+Tests commit `3fd2b384ff` (the test file and this ledger; porcelain 266 = N0); line-length gate after it
+`8 passed in 2.09s`.
+
+## 36-15 Task 3
+
+PG-WR-08: the checkpoint-record parser reports what it cannot read. No record is ruled, asked or edited: every variant is
+an in-memory text built from `g.render_checkpoint_skeleton()` and `g.ruled_variant`; the labels used are test inputs, not
+answers (S12). Test nodes in `tests/test_demo3_pregate_refusals.py`:
+`test_a_ruled_but_unparseable_body_is_reported_never_read_as_unruled` (rows `skeleton`, `all_ruled`, `unparseable_body`,
+`heading_missing`, `exact_heading_in_note`) and `test_free_text_notes_cannot_displace_or_erase_a_selection` (rows
+`option_line_in_note`, `heading_in_note`, `backticks_in_note`).
+
+RED-A on the unfixed helper (`tests/demo3_criteria_gate.py` at K), no plugin:
+- first node, `1 failed in 0.87s`: `AssertionError: ('unparseable_body', [])` /
+  `assert 'CRITERION_009: ruling body is neither the sentinel nor exactly one option line' in []` (the rows `skeleton`
+  and `all_ruled` passed at K).
+- second node, `1 failed in 0.29s`: `AssertionError: option_line_in_note` / `assert None == 'Do not admit'`.
+
+Fix, `tests/demo3_criteria_gate.py` only: an item heading is recognised only by a whole line equal to
+`## <ITEM_ID> <em dash> <ITEM_TITLES[item]>`; `_item_blocks` runs a block to the next recognised heading of any item;
+`_ruling_body` takes every line after the ruling heading to the end of the block; `ruled_selection` reads the first
+non-blank line only; new `_heading_problem` (P3), `_ruling_body_problem` (P1 and P2), `_body_lines`, `_heading_line`,
+`_heading_starts` and `_NOTES_LABEL`; `asked_item_problems` reports P1, P2 and P3 beside its unchanged problems;
+`checkpoint_state` is NOT_PERFORMED only when every item has exactly one recognised heading and a sentinel body. The two
+now unused regexes `_ITEM_HEADING_RE` and `_ANY_HEADING_RE` of that file are removed. `render_checkpoint_skeleton`,
+`ruled_variant`, the questions, labels, descriptions and `LABEL_TO_VALUE` are untouched. Ruff on both files
+`All checks passed!`.
+
+GREEN: both nodes `2 passed in 0.29s`. `tests/test_demo3_criteria_gate.py`, `tests/test_demo3_layer_hygiene.py` and
+`tests/test_demo3_pregate_refusals.py` together `203 passed in 186.97s (0:03:06)`, with
+`tests/test_demo3_criteria_gate.py` unedited (`git diff --quiet "$K" HEAD -- tests/test_demo3_criteria_gate.py`
+`EXIT=0`). The task's verify command printed `(25, 'NOT_PERFORMED', [], 25, 'PERFORMED', 1)` and exited 0. Measured over
+the committed record (9754 bytes, sha256 `348d77cf3de4a772dfe71c51e3ff7950ffbf4c93680ca01f2fad4697e9e47fe3`, byte-identical
+to K, equal to `render_checkpoint_skeleton()`): `checkpoint_state` NOT_PERFORMED, `asked_item_problems` `[]`, 25
+selections None, 25 asked-questions None, 25 offered-labels None, `ruling_record_problems` count 25. Measured rows after the
+fix: `option_line_in_note` 009 `Do not admit`, P2 for 009, PERFORMED; `heading_in_note` 009 `Do not admit`, 010
+`Admit as proposed`, P2 for 009, PERFORMED; `exact_heading_in_note` 009 `Do not admit`, 010 None, P2 and the
+provenance problem for 009 and P3 for 010, PERFORMED; `backticks_in_note` `[]`, selection `Other`, the note returned
+verbatim, offered labels equal to `OFFERED_OPTIONS`.
+
+RED-B, in memory, plugin `red_plugin.py`, no tracked file edited:
+- `body_problem` (`g._ruling_body_problem` rebound to return None): the first node `1 failed in 0.29s`,
+  `AssertionError: ('unparseable_body', [])`.
+- `heading_problem` (`g._heading_problem` rebound to return None): the first node `1 failed in 0.30s`,
+  `AssertionError: ('heading_missing', ['CRITERION_009: ruling body is neither the sentinel nor exactly one option line'])`.
+GREEN without the plugin: both nodes `2 passed in 0.27s`. `git diff --quiet HEAD -- src` `EXIT=0` after the disarms.

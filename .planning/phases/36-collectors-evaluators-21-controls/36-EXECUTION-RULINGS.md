@@ -359,3 +359,52 @@ replaced file text with a digest but did not cover these. How should they be car
 FAIL for those two controls is the sha256 digest reference of its canonical form, in `mismatch_detail`
 and therefore in the rationale summary. It does not change what the comparison reads or its verdict, and
 it does not extend to any other control's observed value.
+
+## R36-E10 — The confirmation review's four Warnings (2026-10-08)
+
+**Trigger.** Gap plans 36-12..36-16 closed the pre-gate review's findings and re-froze the tree at K2
+`470b60ad0bdbe79ea32f957066b3ea4436407db2`. The confirmation review R36-E8 calls for
+(`36-REVIEW-PREGATE-2.md`, commit e424779a45, reviewed commit K2, finding ids prefixed `PG2-`) found 0
+Critical, 4 Warning and 8 Info; eleven of the twelve earlier findings CLOSED and PG-WR-08 PARTIALLY
+CLOSED. The Warnings: PG2-WR-01 (a Phase 35 record id that is not `EV-NNNN` is echoed into the output,
+giving a wrapper its own schema rejects), PG2-WR-02 (control 014's collector reads and validates every
+pull request node, where the pinned SAMPLE_SIZE_014 question says the first N are taken; a malformed
+node beyond the sample refuses the control and a FAIL's detail lists out-of-sample counts of any JSON
+type), PG2-WR-03 (a lone surrogate in a repository string gives output that cannot be encoded as
+UTF-8), PG2-WR-04 (a ruling written outside its item's ruling section is neither read nor reported by
+the record parser). The orchestrator reproduced PG2-WR-02 independently before asking; the other three
+were reproduced by the reviewer and not re-run by the orchestrator. R36-E8 covered the first review's
+twelve findings only. The D36-01 checkpoint had not been started; no item had been asked.
+
+**Question:** The confirmation review at K2 found 0 Critical and 4 new Warnings (PG2-WR-01..04).
+PG2-WR-02 makes the pinned SAMPLE_SIZE_014 sentence inexact: the collector reads every pull request
+node, not only the first N. How should these be handled relative to the D36-01 checkpoint?
+
+**Options as offered, in order:**
+1. "Fix all four, re-freeze (Recommended)": One more gap-closure round now: control 014 reads and shows
+   only the first N nodes when a size is ruled (so the code matches the pinned sentence and no question
+   is reworded), record ids are validated, surrogates are escaped, and the parser reports a misplaced
+   ruling. Plan, plan-check, execute, DEMO-0 regression, new freeze K3, a short confirmation pass, then
+   the 25 questions. Roughly another three to four hours before the checkpoint.
+2. "Fix 014 only, re-freeze": Gap-close PG2-WR-02 alone so the SAMPLE_SIZE_014 question is exact,
+   re-freeze at K3, then the checkpoint. PG2-WR-01, 03 and 04 are gap-closed after your ruling, before
+   the phase closes. Still needs the DEMO-0 regression, so the saving is modest.
+3. "Rule now, fix after": The checkpoint proceeds on the tree frozen at K2. I point out the
+   SAMPLE_SIZE_014 inexactness before asking that item, alongside READING_014 and REVIEW_COUNT_039. All
+   four warnings are gap-closed after the ruling commit and before the phase closes; control 014's fix
+   then changes behaviour you ruled on only for nodes beyond the sample.
+4. "Stop here": End execution with the tree frozen at K2, 12 of 16 plans done and the checkpoint not
+   performed, so you can read 36-REVIEW-PREGATE-2.md yourself first.
+
+**Selected (verbatim):** "Fix all four, re-freeze (Recommended)"
+
+**Scope of this ruling:** gap-closure plans for PG2-WR-01, PG2-WR-02, PG2-WR-03 and PG2-WR-04 are
+written, plan-checked and executed before the D36-01 checkpoint. For PG2-WR-02 the code is brought to
+the pinned sentence: when a sample size is ruled, control 014 reads and shows only the first N nodes; no
+pinned question, label or option is reworded. This authorises the `src` edits to the
+`src/hayes_verify/demo3_*` modules that closing those four findings needs, the corresponding changes to
+Phase 36 test-side helpers and tests, and a packet and unruled record rebuilt by code. The freeze at K2
+is lifted for that work; a new freeze commit K3 replaces K2 wherever 36-08 and 36-09 name K. A short
+confirmation pass runs before the checkpoint. It does not rule on any D36-01 item, does not authorise a
+fourth `src/hayes_verify` module, any edit to a certified demo1a/demo1b/demo2 file or to an assertion
+outside Phase 36's own files; each of those is a new stop. The eight Info findings are not in scope.

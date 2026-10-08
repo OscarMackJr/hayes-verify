@@ -322,9 +322,9 @@ def test_constants_equal_their_names_and_code_tuples_derive_from_their_chains() 
             assert getattr(evaluators, code) == code
             assert callable(getattr(evaluators, predicate_name)), predicate_name
         assert len({code for code, _name in chain}) == len(chain)
-    assert len(set(collectors.COLLECTOR_PROBLEMS)) == len(collectors.COLLECTOR_PROBLEMS) == 13
+    assert len(set(collectors.COLLECTOR_PROBLEMS)) == len(collectors.COLLECTOR_PROBLEMS) == 14
     assert set(collectors.VERIFICATION_PROBLEMS) < set(collectors.COLLECTOR_PROBLEMS)
-    assert len(collectors.VERIFICATION_PROBLEMS) == 6
+    assert len(collectors.VERIFICATION_PROBLEMS) == 7
     assert kinds.VERDICTS == ("MATCH", "MISMATCH", "NOT_COMPARABLE")
     assert kinds.COMPARISON_KINDS == tuple(kinds.KIND_FUNCTION_NAMES)
     for function_name in kinds.KIND_FUNCTION_NAMES.values():

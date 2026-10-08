@@ -224,6 +224,7 @@ SLOT_CONTENT_ABSENT: Final[str] = "SLOT_CONTENT_ABSENT"
 SLOT_CONTENT_DUPLICATED: Final[str] = "SLOT_CONTENT_DUPLICATED"
 SLOT_CLASS_MISMATCH: Final[str] = "SLOT_CLASS_MISMATCH"
 SUPPLIED_SLOT_MISMATCH: Final[str] = "SUPPLIED_SLOT_MISMATCH"
+SLOT_RECORD_MISMATCH: Final[str] = "SLOT_RECORD_MISMATCH"
 CONTENT_RECORD_UNKNOWN: Final[str] = "CONTENT_RECORD_UNKNOWN"
 RECORD_OBSERVATION_DIGEST_MISMATCH: Final[str] = "RECORD_OBSERVATION_DIGEST_MISMATCH"
 CONTENT_DIGEST_MISMATCH: Final[str] = "CONTENT_DIGEST_MISMATCH"
@@ -238,6 +239,7 @@ COLLECTOR_PROBLEMS: Final[tuple[str, ...]] = (
     SLOT_CONTENT_DUPLICATED,
     SLOT_CLASS_MISMATCH,
     SUPPLIED_SLOT_MISMATCH,
+    SLOT_RECORD_MISMATCH,
     CONTENT_RECORD_UNKNOWN,
     RECORD_OBSERVATION_DIGEST_MISMATCH,
     CONTENT_DIGEST_MISMATCH,
@@ -246,12 +248,13 @@ COLLECTOR_PROBLEMS: Final[tuple[str, ...]] = (
     READ_PATH_ABSENT,
 )
 
-# The six checks that must hold before any byte is read; a slot carrying one of them is never
+# The seven checks that must hold before any byte is read; a slot carrying one of them is never
 # parsed, decoded or read for a fact (R36-P1).
 VERIFICATION_PROBLEMS: Final[tuple[str, ...]] = (
     CONTENT_RECORD_UNKNOWN,
     SLOT_CLASS_MISMATCH,
     SUPPLIED_SLOT_MISMATCH,
+    SLOT_RECORD_MISMATCH,
     RECORD_OBSERVATION_DIGEST_MISMATCH,
     CONTENT_DIGEST_MISMATCH,
     SLOT_CONTENT_DUPLICATED,
@@ -387,6 +390,28 @@ def _select_entries(
     return (selected, malformed)
 
 
+_DESIGN_SLOT_IDS: Final[tuple[str, ...]] = tuple(
+    sorted({slot_id for slots in CONTROL_SLOTS.values() for slot_id, _shape in slots})
+)
+_SOURCE_PREFIX: Final[str] = "fixture:"
+
+
+def _slot_is_bound(slot_id: str, record: dict, entry: dict, supplied: bool) -> bool:
+    """True when Phase 35's own data says the record belongs to `slot_id`, never the injector's
+    claim. A supplied class names its slot in the class entry's `slot_id`. Any other class can
+    name it only in the record's `source`: the text after `fixture:`, split on `/`, must carry
+    exactly one design slot id, compared in lower case, and it must be `slot_id`."""
+    if supplied:
+        named = entry.get("slot_id")
+        return isinstance(named, str) and named == slot_id
+    source = record.get("source")
+    if not isinstance(source, str) or not source.startswith(_SOURCE_PREFIX):
+        return False
+    segments = {segment.lower() for segment in source[len(_SOURCE_PREFIX) :].split("/")}
+    named_slots = {design for design in _DESIGN_SLOT_IDS if design.lower() in segments}
+    return named_slots == {slot_id}
+
+
 def _entry_problems(
     record_id: str,
     content: bytes,
@@ -394,8 +419,10 @@ def _entry_problems(
     records: dict[str, dict],
     observations: dict[str, dict],
     elsewhere: set[str],
+    binding: tuple[str, dict, bool],
 ) -> set[str]:
-    """The verification problems of one injected entry against the Phase 35 class entry."""
+    """The verification problems of one injected entry against the Phase 35 class entry.
+    `binding` is `(slot id, class entry, class is supplied)`."""
     problems: set[str] = set()
     if mismatched:
         problems.add(SUPPLIED_SLOT_MISMATCH)
@@ -403,6 +430,9 @@ def _entry_problems(
     if record is None:
         problems.add(SLOT_CLASS_MISMATCH if record_id in elsewhere else CONTENT_RECORD_UNKNOWN)
         return problems
+    slot_id, entry, supplied = binding
+    if not _slot_is_bound(slot_id, record, entry, supplied):
+        problems.add(SLOT_RECORD_MISMATCH)
     observation = observations.get(record_id)
     observed_digest = observation.get("content_sha256") if observation is not None else None
     if record.get("content_sha256") != observed_digest:
@@ -594,7 +624,13 @@ def _collect(control_id: object, acquisition_output: object, observed_content: o
         elif content_bearing:
             for record_id, content, mismatched in entries:
                 slot_problems[slot_id] |= _entry_problems(
-                    record_id, content, mismatched, records, observations, elsewhere
+                    record_id,
+                    content,
+                    mismatched,
+                    records,
+                    observations,
+                    elsewhere,
+                    (slot_id, entry if entry is not None else {}, supplied_slot is not None),
                 )
             if len(entries) > 1:
                 slot_problems[slot_id].add(SLOT_CONTENT_DUPLICATED)

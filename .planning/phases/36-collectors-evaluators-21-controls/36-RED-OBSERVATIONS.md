@@ -1193,3 +1193,34 @@ insertions(+), 55 deletions(-).
 tests/test_demo1a_profile_boundaries.py tests/demo3_applicability_seam.py tests/demo3_synthetic_criteria.py
 tests/demo3_fixture_content.py tests/demo3_evaluator_output_builder.py` EXIT=0. S5 EXIT=0; conftest check `0`.
 `git diff --quiet HEAD -- src tests docs/demo3` EXIT=0. Checkpoint stays NOT_PERFORMED; nothing was asked or ruled.
+
+## 36-16 Task 2 -- re-freeze regression sample
+
+Task 1 committed as `450603edfc` (the ledger only; 49 lines added, 0 removed; porcelain 266 = N0). No repository file
+was edited between the first launch and the last summary line. One test process at a time; the process count printed
+`0` before each launch. Each run went through run_in_background to a file in `$SP`.
+
+Known-failure check (`$SP/check_failed_ids_known.py`, the eleven-id KNOWN set of 36-02), planted controls first:
+- unknown-id file: `failed=1 parsed=1 unknown=['tests/test_planted.py::test_not_known'] errors=0`, EXIT=1.
+- known-only file (the two terminal-determinism ids): `failed=2 parsed=2 unknown=[] errors=0`, EXIT=0.
+
+Run (1), the thirteen Phase 36 test files together: `659 passed in 470.77s (0:07:50)` (0 failed, 0 errors, 0 skipped).
+
+Run (2), the boundaries, suite-shard, line-length, layer-confinement, W1-reach, credential-sweep, phase-30 governance,
+run-record-sink, run-entrypoint and the four demo3 design/count/derivation files: `234 passed, 1 skipped in 943.16s
+(0:15:43)`. Known-failure check over its output: `failed=0 parsed=0 unknown=[] errors=0`, EXIT=0. The one skip is the
+skip already recorded for `tests/test_demo1a_run_entrypoint.py` in this ledger (`92 passed, 1 skipped`).
+
+Run (3), every `tests/test_demo0_*.py` (31 files): `2 failed, 1117 passed in 5220.40s (1:27:00)`. The two failed ids are
+`tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist`
+and `tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected`.
+Known-failure check over its output: `failed=2 parsed=2 unknown=[] errors=0`, EXIT=0.
+
+After the last run: porcelain count 266 = N0; `git diff --quiet HEAD -- src tests docs/demo3` plus the packet and the
+record EXIT=0; no test process alive. Questions digest
+`2c948647815a6758ba49a54e8f0f3360d70155ef041c2250d94978f6190edf5a`.
+
+K2 is the git commit made immediately after this section is appended (this ledger-only commit). A ledger cannot hold
+its own commit hash; K2's full hash is recorded in `36-16-SUMMARY.md`. The reviewed pathspec PS is `src tests docs/demo3
+.planning/phases/36-collectors-evaluators-21-controls/36-REVIEW-PACKET.md
+.planning/phases/36-collectors-evaluators-21-controls/36-CHECKPOINT-CRITERIA-GATE.md`.

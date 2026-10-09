@@ -197,7 +197,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 35: Acquisition for the Four Classes** - Service, organizational, application and EMS
   evidence enter through typed, digest-bound seams proven on recorded fixtures, joined by a six-class
   orchestrator that keeps unavailable and incomplete distinct from missing
-- [ ] **Phase 36: Collectors & Evaluators (21 Controls)** - Every control has a collector and an
+- [x] **Phase 36: Collectors & Evaluators (21 Controls)** - Every control has a collector and an
   evaluator comparing observed content to its ruled criterion, or a recorded unsupported reason, with
   degraded inputs never yielding a positive outcome
 - [ ] **Phase 37: Fixture End-to-End Package** - All 21 controls run through acquisition, collectors and
@@ -1795,7 +1795,7 @@ positive outcome.
   3. If DESIGN-03 admitted a test-only applicability seam, an import-closure test with a negative control
      proves it is unreachable from the live path; if it did not, the record states the seam is absent and
      a test proves its absence.
-**Plans**: 11 plans, waves 1-11 sequential: 36-01 helpers + contracts; 36-02 three demo3 modules + R36-P2 (47 to 50, 9 to 10); 36-03 kinds/sweep/collector tests; 36-04 per-control evaluator tests; 36-05 EVAL-02 matrix + chain legs; 36-06 EVAL-03 seam isolation + evaluator-output schema + hygiene; 36-07 freeze + packet + unruled record (K); 36-08 BLOCKING D36-01 checkpoint (25 items, 7 calls); 36-09 ruled-criteria record bound to R; 36-10 ruled-record regime; 36-11 post-criteria pre-registration. Gap closure before the checkpoint (R36-E8, pre-gate review 36-REVIEW-PREGATE.md, 2 critical / 10 warning): 36-12 PG-CR-01 + hostile tests; 36-13 PG-CR-02, PG-WR-01, PG-WR-02; 36-14 PG-WR-03, 06, 07; 36-15 PG-WR-04, 05 (R36-E9), 08, 09; 36-16 re-freeze (K2). Round 2 (R36-E10, confirmation review 36-REVIEW-PREGATE-2.md, 0 critical / 4 warning): 36-17 PG2-WR-01..04; 36-18 re-freeze (K3). Execution order 36-01..07, 36-12..18, then 36-08..11
+**Plans**: 11 plans, waves 1-11 sequential: 36-01 helpers + contracts; 36-02 three demo3 modules + R36-P2 (47 to 50, 9 to 10); 36-03 kinds/sweep/collector tests; 36-04 per-control evaluator tests; 36-05 EVAL-02 matrix + chain legs; 36-06 EVAL-03 seam isolation + evaluator-output schema + hygiene; 36-07 freeze + packet + unruled record (K); 36-08 BLOCKING D36-01 checkpoint (25 items, 7 calls); 36-09 ruled-criteria record bound to R; 36-10 ruled-record regime; 36-11 post-criteria pre-registration. Gap closure before the checkpoint (R36-E8, pre-gate review 36-REVIEW-PREGATE.md, 2 critical / 10 warning): 36-12 PG-CR-01 + hostile tests; 36-13 PG-CR-02, PG-WR-01, PG-WR-02; 36-14 PG-WR-03, 06, 07; 36-15 PG-WR-04, 05 (R36-E9), 08, 09; 36-16 re-freeze (K2). Round 2 (R36-E10, confirmation review 36-REVIEW-PREGATE-2.md, 0 critical / 4 warning): 36-17 PG2-WR-01..04; 36-18 re-freeze (K3). Execution order 36-01..07, 36-12..18, then 36-08..11. Close (R36-E12, after the phase-close review and the security audit): 36-19 T-36-33, T-36-145, CR36-W1..W4
 
 ### Phase 37: Fixture End-to-End Package
 **Goal**: One fixture entry runs all 21 controls through acquisition, collectors and evaluators into a
@@ -1876,7 +1876,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 33. Governed Suite Runtime (Sharded Full Suite) | v5.0 | 3/3 | Complete | 2026-10-04 |
 | 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 8/8 | Complete | 2026-10-05 |
 | 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
-| 36. Collectors & Evaluators (21 Controls) | v5.0 | 15/18 | In Progress | - |
+| 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 0/TBD | Not started | - |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/TBD | Not started | - |
 

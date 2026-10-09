@@ -321,3 +321,21 @@ live_reachable_complement 21 expected 21
 known Phase 34 difference: fixture_evaluable_count observed 16 recorded 0
 DIFFERENCES 0
 ```
+
+## 37-04 Task 1 -- DEMO-0 pass, re-run in full by the orchestrator
+
+The executor's run was cut off by the stream watchdog at about 77 percent and is not a result.
+The orchestrator re-ran the same command at HEAD a7d70c6687 (2026-10-09), in the background, and
+read the run's own summary line from the captured file:
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped -p tests.aa4_suite_netblock tests/test_demo0_*.py
+    2 failed, 1117 passed in 5087.20s (1:24:47)
+
+Failed ids, both subprocess.TimeoutExpired on the demo0_summary child build:
+
+    FAILED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+    FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+
+These are the two ids 37-04 Task 1 names as the permitted reading (36-SUITE-RUN.md, Failed ids;
+developer ruling 2026-10-05, "Record and continue (Recommended)"). No other test failed. This is
+the T-37-31 reading for the entry module.

@@ -1,0 +1,38 @@
+# Phase 37 RED and GREEN observations
+
+Append-only ledger. LF only.
+
+## 37-02 Task 1
+
+Start readings: HEAD 49f809eba8886b1947d7b8fb6baeffb51ca8c268; N0 = 266; P2 output
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`; E0 = 1; G0 = 3;
+`EVIDENCE_RECORDED 28 a87635ac8b122d32517b5d4b79b47ecedba9d295269b6f015269bf82314278ba`;
+`git ls-files tests/fixtures | wc -l` = 47 before and after.
+
+Evidence-tree helper form in use: `hygiene.tree_state` delegates to
+`test_aa4_run_record_sink._evidence_tree_state` (the import succeeded with `tests` on the path;
+no local walk was needed). On the real tree it returns 29 entries (the root plus 28).
+
+Manifest digests (sha256 of the committed bytes) and corpus digests (sha256 of the canonical
+re-serialisation of the parsed manifest); both pairs are equal because the committed bytes are the
+canonical bytes:
+
+- clean: manifest 37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31, corpus
+  37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31 (13920 bytes)
+- mismatch: manifest e57ba703c7015c6cb88681d2a0a4ad3f25d0919b7a33a8d1f98678ab0b76921f, corpus
+  e57ba703c7015c6cb88681d2a0a4ad3f25d0919b7a33a8d1f98678ab0b76921f (13898 bytes)
+
+Observed lengths across both manifests, beside the bound:
+
+- `evidence_record_id`: 7 to 7 characters (`EV-nnnn`); no cap invented.
+- `recorded_at_utc`: 20 to 20 (`2026-10-05T00:00:00Z`).
+- `source`: 35 to 56; no cap invented.
+- `commit_sha`: 40 to 40; bound `^[0-9a-f]{40}$` fixed width 40 (`MEASURED_PATTERNS`).
+- `supplied_digest`: 64 to 64; bound `^[0-9a-f]{64}$` fixed width 64 (`MEASURED_PATTERNS`).
+- the remaining fields are accepted by `demo2_evidence_acquisition`, proven by Task 2's
+  `test_the_manifest_records_equal_the_records_phase_36_acquisition_accepts`.
+
+Verify command output: `(True, True, 0, [], [], True, {'TAG_PATTERN': 'refs/tags/*', 'PATTERN': 'checkov'})`.
+
+P5 readings after the task's files were written: `EXIT=0`, `0`, `EVIDENCE_UNCHANGED 28
+a87635ac8b122d32517b5d4b79b47ecedba9d295269b6f015269bf82314278ba`, E0 = 1, G0 = 3.

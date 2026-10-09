@@ -1,0 +1,260 @@
+{
+  "fixture_id": "DEMO3_FIXTURE_RUN_MISMATCH",
+  "fixture_marker": "synthetic fixture, not an issued record",
+  "minimum_counts": {
+    "EMS_APPLICATION_EVIDENCE": 1,
+    "EMS_EMS_EVIDENCE": 1,
+    "EMS_ORGANIZATIONAL_EVIDENCE": 1,
+    "EMS_PLATFORM_EVIDENCE": 1,
+    "EMS_REPOSITORY_EVIDENCE": 1,
+    "EMS_SERVICE_EVIDENCE": 1
+  },
+  "records": [
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"enforce_admins\": {\"enabled\": false}}",
+      "evidence_record_id": "EV-0001",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S009_BRANCH_PROTECTION",
+      "source": "fixture:synthetic/s009_branch_protection/EV-0001"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"required_pull_request_reviews\": {\"required_approving_review_count\": 2}}",
+      "evidence_record_id": "EV-0002",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S010_BRANCH_PROTECTION",
+      "source": "fixture:synthetic/s010_branch_protection/EV-0002"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "* @fixture-owner\n",
+      "evidence_record_id": "EV-0003",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S011_CODEOWNERS_BLOB",
+      "source": "fixture:synthetic/s011_codeowners_blob/EV-0003"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"required_pull_request_reviews\": {\"require_code_owner_reviews\": true}}",
+      "evidence_record_id": "EV-0004",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S011_BRANCH_PROTECTION",
+      "source": "fixture:synthetic/s011_branch_protection/EV-0004"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"required_signatures\": {\"enabled\": true}}",
+      "evidence_record_id": "EV-0005",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S012_BRANCH_PROTECTION",
+      "source": "fixture:synthetic/s012_branch_protection/EV-0005"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "[{\"conditions\": {\"ref_name\": {\"exclude\": [], \"include\": [\"~DEFAULT_BRANCH\"]}}, \"id\": 1, \"target\": \"branch\"}, {\"conditions\": {\"ref_name\": {\"exclude\": [], \"include\": [\"refs/tags/release-*\"]}}, \"id\": 2, \"target\": \"tag\"}]",
+      "evidence_record_id": "EV-0006",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S013_RULESETS",
+      "source": "fixture:synthetic/s013_rulesets/EV-0006"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"data\": {\"repository\": {\"pullRequests\": {\"nodes\": [{\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 1}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 2}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 3}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 4}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 5}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 6}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 7}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 8}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 9}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 10}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 11}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 12}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 13}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 14}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 15}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 16}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 17}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 18}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 19}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 20}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 21}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 22}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 23}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 24}, {\"closingIssuesReferences\": {\"totalCount\": 1}, \"number\": 25}]}}}}",
+      "evidence_record_id": "EV-0007",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S014_PULL_REQUESTS",
+      "source": "fixture:synthetic/s014_pull_requests/EV-0007"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"is_template\": true}",
+      "evidence_record_id": "EV-0008",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S015_REPOSITORY_METADATA",
+      "source": "fixture:synthetic/s015_repository_metadata/EV-0008"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "# Standard document\n\nA short fixture document.\n",
+      "evidence_record_id": "EV-0009",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S017_STANDARD_BLOB",
+      "source": "fixture:synthetic/s017_standard_blob/EV-0009"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"security_and_analysis\": {\"secret_scanning\": {\"status\": \"enabled\"}}}",
+      "evidence_record_id": "EV-0010",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S018_REPOSITORY_METADATA",
+      "source": "fixture:synthetic/s018_repository_metadata/EV-0010"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"status\": 204}",
+      "evidence_record_id": "EV-0011",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S019_VULNERABILITY_ALERTS",
+      "source": "fixture:synthetic/s019_vulnerability_alerts/EV-0011"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"license\": {\"key\": \"mit\", \"spdx_id\": \"MIT\"}}",
+      "evidence_record_id": "EV-0012",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S020_LICENSE",
+      "source": "fixture:synthetic/s020_license/EV-0012"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"sbom\": {\"packages\": [{\"name\": \"fixture-package\"}]}}",
+      "evidence_record_id": "EV-0013",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S021_SBOM",
+      "source": "fixture:synthetic/s021_sbom/EV-0013"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"security_and_analysis\": {\"dependabot_security_updates\": {\"status\": \"enabled\"}}}",
+      "evidence_record_id": "EV-0014",
+      "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S022_REPOSITORY_METADATA",
+      "source": "fixture:synthetic/s022_repository_metadata/EV-0014"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"status\": 204}",
+      "evidence_record_id": "EV-0015",
+      "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S022_VULNERABILITY_ALERTS",
+      "source": "fixture:synthetic/s022_vulnerability_alerts/EV-0015"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "name: fixture\non: push\njobs:\n  build:\n    runs-on: fixture-runner\n    steps:\n      - run: npm ci\n",
+      "evidence_record_id": "EV-0017",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S033_WORKFLOW_BLOB",
+      "source": "fixture:synthetic/s033_workflow_blob/EV-0017"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"environments\": [{\"name\": \"fixture-environment-1\", \"protection_rules\": [{\"reviewers\": [{\"reviewer\": {\"login\": \"fixture-reviewer-1\"}, \"type\": \"User\"}, {\"reviewer\": {\"login\": \"fixture-reviewer-2\"}, \"type\": \"User\"}], \"type\": \"required_reviewers\"}]}, {\"name\": \"fixture-environment-2\", \"protection_rules\": [{\"reviewers\": [{\"reviewer\": {\"login\": \"fixture-reviewer-1\"}, \"type\": \"User\"}, {\"reviewer\": {\"login\": \"fixture-reviewer-2\"}, \"type\": \"User\"}], \"type\": \"required_reviewers\"}]}], \"total_count\": 2}",
+      "evidence_record_id": "EV-0018",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S039_ENVIRONMENTS",
+      "source": "fixture:synthetic/s039_environments/EV-0018"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "name: fixture\non: push\njobs:\n  build:\n    runs-on: fixture-runner\n    environment: fixture-environment-1\n",
+      "evidence_record_id": "EV-0019",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S039_WORKFLOW_BLOB",
+      "source": "fixture:synthetic/s039_workflow_blob/EV-0019"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "name: fixture\non: push\njobs:\n  build:\n    runs-on: fixture-runner\n",
+      "evidence_record_id": "EV-0020",
+      "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S042_WORKFLOW_BLOB",
+      "source": "fixture:synthetic/s042_workflow_blob/EV-0020"
+    },
+    {
+      "acquisition_method": "FIXTURE_PUBLISHED_REPLY",
+      "content_text": "{\"files\": {\"readme\": {\"name\": \"README\"}, \"security\": {\"name\": \"SECURITY\"}}}",
+      "evidence_record_id": "EV-0024",
+      "evidence_source_class": "EMS_REPOSITORY_EVIDENCE",
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S079_COMMUNITY_PROFILE",
+      "source": "fixture:synthetic/s079_community_profile/EV-0024"
+    }
+  ],
+  "supplied": [
+    {
+      "artifact_text": "synthetic fixture, not an issued record; EMS-CTRL-030; EMS_SERVICE_EVIDENCE; S030_DR_TEST_RECORD",
+      "control_id": "EMS-CTRL-030",
+      "evidence_record_id": "EV-0016",
+      "evidence_source_class": "EMS_SERVICE_EVIDENCE",
+      "provenance": {
+        "issuer": "FIXTURE_SYNTHETIC",
+        "original_locator": "tests/fixtures/demo2/service/artifact.txt",
+        "supplied_by": "hayes-verify synthetic test corpus"
+      },
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S030_DR_TEST_RECORD",
+      "source": "fixture:tests/fixtures/demo2/service/artifact.txt",
+      "supplied_digest": "9362419e2348a310d360540e111a92ede9e47a7cf575c1cc6352c9faac089092"
+    },
+    {
+      "artifact_text": "synthetic fixture, not an issued record; EMS-CTRL-052; EMS_ORGANIZATIONAL_EVIDENCE; S052_ATTRIBUTION_RECORD",
+      "control_id": "EMS-CTRL-052",
+      "evidence_record_id": "EV-0021",
+      "evidence_source_class": "EMS_ORGANIZATIONAL_EVIDENCE",
+      "provenance": {
+        "issuer": "FIXTURE_SYNTHETIC",
+        "original_locator": "tests/fixtures/demo2/organizational/artifact.txt",
+        "supplied_by": "hayes-verify synthetic test corpus"
+      },
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S052_ATTRIBUTION_RECORD",
+      "source": "fixture:tests/fixtures/demo2/organizational/artifact.txt",
+      "supplied_digest": "d9d208e4278399ea9b24e90f00a1081b27ac5b21a852a3be5c95568e3612845d"
+    },
+    {
+      "artifact_text": "synthetic fixture, not an issued record; EMS-CTRL-062; EMS_APPLICATION_EVIDENCE; S062_SCHEMA_INVENTORY",
+      "control_id": "EMS-CTRL-062",
+      "evidence_record_id": "EV-0022",
+      "evidence_source_class": "EMS_APPLICATION_EVIDENCE",
+      "provenance": {
+        "issuer": "FIXTURE_SYNTHETIC",
+        "original_locator": "tests/fixtures/demo2/application/artifact.txt",
+        "supplied_by": "hayes-verify synthetic test corpus"
+      },
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S062_SCHEMA_INVENTORY",
+      "source": "fixture:tests/fixtures/demo2/application/artifact.txt",
+      "supplied_digest": "127c697d185c766d8284a94b0fc56c9722f5bacb65f7aac82bef261896e6497e"
+    },
+    {
+      "artifact_text": "synthetic fixture, not an issued record; EMS-CTRL-075; EMS_EMS_EVIDENCE; S075_EMS_SCAN_RECORD",
+      "control_id": "EMS-CTRL-075",
+      "evidence_record_id": "EV-0023",
+      "evidence_source_class": "EMS_EMS_EVIDENCE",
+      "provenance": {
+        "issuer": "FIXTURE_SYNTHETIC",
+        "original_locator": "tests/fixtures/demo2/ems/artifact.txt",
+        "supplied_by": "hayes-verify synthetic test corpus"
+      },
+      "recorded_at_utc": "2026-10-05T00:00:00Z",
+      "slot_id": "S075_EMS_SCAN_RECORD",
+      "source": "fixture:tests/fixtures/demo2/ems/artifact.txt",
+      "supplied_digest": "8de46fd011abf4ba35d74a4cbea3a964d24f0b0c6362c75025e13d97b634e462"
+    }
+  ],
+  "target": {
+    "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "repository_name": "owner/repo"
+  }
+}

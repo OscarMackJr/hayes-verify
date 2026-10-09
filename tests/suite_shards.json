@@ -57,6 +57,7 @@
         "tests/test_demo3_fixture_run_corpus.py",
         "tests/test_demo3_fixture_run_entry.py",
         "tests/test_demo3_fixture_run_schemas.py",
+        "tests/test_demo3_fixture_run_seal.py",
         "tests/test_github_branch_policy_family.py",
         "tests/test_github_security_monitoring_family.py",
         "tests/test_governance_coverage_phase_fourteen_checkpoint.py",

@@ -1,4 +1,4 @@
-"""The fixture entry for the 21-control run (D37-02, D37-06). Assembly half only.
+"""The fixture entry for the 21-control run (D37-02, D37-06).
 
 `build_document` takes a fixture directory, the applicability records and a repository root. It
 checks the manifest and the bound records, runs acquisition, the collectors and the evaluators over
@@ -7,10 +7,14 @@ follows the stamps on the applicability records, never a flag the caller passes.
 authority records gives the package kind. A run over stand-in records gives the test-only kind.
 The stand-in itself lives outside this layer and reaches this module only as an argument.
 
-Every refusal is a `FixtureRunRefusedError` whose `code` is one of `ASSEMBLY_REFUSAL_CODES`. Each
-check is a module-level predicate looked up by name at call time, in the order of
-`_ASSEMBLY_CHECKS`. A result's outcome is stored untouched inside the evaluator wrapper and is
-never read, compared or spelled here.
+Every refusal is a `FixtureRunRefusedError` whose `code` is one of `ASSEMBLY_REFUSAL_CODES` or
+`OUTPUT_REFUSAL_CODES`. Each check is a module-level predicate looked up by name at call time, in
+the order of `_ASSEMBLY_CHECKS` and `_OUTPUT_CHECKS`. A result's outcome is stored untouched inside
+the evaluator wrapper and is never read, compared or spelled here.
+
+The sealing half (`seal_document`, `run_fixture`) writes one canonical file per run under a fixed
+name into a directory that already exists. The bytes hold no clock value and no path. The
+output location is checked before any fixture is read.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from jsonschema.exceptions import SchemaError
 import hayes_verify.demo2_evidence_acquisition as acquisition
 import hayes_verify.demo3_control_collectors as collectors
 import hayes_verify.demo3_control_evaluators as evaluators
+from hayes_verify import demo1a_assessment_package_writer as writer
 from hayes_verify.aa4_run_record_sink import serialize_record
 from hayes_verify.demo2_supplied_artifact_seam import SuppliedArtifactSeam
 
@@ -66,6 +71,22 @@ _ASSEMBLY_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (DOCUMENT_SCHEMA_INVALID, "_document_valid"),
 )
 ASSEMBLY_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _ASSEMBLY_CHECKS)
+
+PACKAGE_FILE_NAME: Final[str] = "FIXTURE_RUN_PACKAGE.json"
+TEST_ONLY_FILE_NAME: Final[str] = "FIXTURE_RUN_TEST_ONLY_ARTIFACT.json"
+PROTECTED_DIRECTORY_NAMES: Final[tuple[str, ...]] = ("evidence", "generated")
+
+OUTPUT_ROOT_ABSENT: Final[str] = "OUTPUT_ROOT_ABSENT"
+OUTPUT_ROOT_IS_A_LINK: Final[str] = "OUTPUT_ROOT_IS_A_LINK"
+OUTPUT_UNDER_PROTECTED_TREE: Final[str] = "OUTPUT_UNDER_PROTECTED_TREE"
+
+_OUTPUT_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (OUTPUT_UNDER_PROTECTED_TREE, "_output_outside_protected_trees"),
+    (OUTPUT_ROOT_ABSENT, "_output_root_exists"),
+    (OUTPUT_ROOT_IS_A_LINK, "_output_root_unlinked"),
+)
+OUTPUT_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _OUTPUT_CHECKS)
+RUN_REFUSAL_CODES: Final[tuple[str, ...]] = OUTPUT_REFUSAL_CODES + ASSEMBLY_REFUSAL_CODES
 
 _MANIFEST_KEYS: Final[frozenset[str]] = frozenset(
     {"fixture_id", "fixture_marker", "target", "minimum_counts", "records", "supplied"}
@@ -537,3 +558,148 @@ def build_document(
         detail="the assembled document is invalid under its committed schema",
     )
     return document
+
+
+# ---------------------------------------------------------------------------------------------
+# Sealing: three output predicates, one shared function, one public check
+# ---------------------------------------------------------------------------------------------
+
+
+def _is_path_like(value: object) -> bool:
+    return isinstance(value, (str, Path))
+
+
+def _folded_parts(path: Path) -> tuple[str, ...]:
+    """The parts of `path` after the writer's resolution, each folded for comparison."""
+    return tuple(part.casefold() for part in writer._normalised(path).parts)
+
+
+def _output_outside_protected_trees(output_directory: Path, repository_root: Path) -> bool:
+    """True when the resolved output directory is neither a protected directory nor inside one.
+    The comparison is of path parts, ignoring case. An output that is not a path is left to the
+    existence check; a repository root that is not a path cannot be decided and is refused."""
+    if not _is_path_like(repository_root):
+        return False
+    if not _is_path_like(output_directory):
+        return True
+    try:
+        output = _folded_parts(Path(output_directory))
+        for name in PROTECTED_DIRECTORY_NAMES:
+            protected = _folded_parts(Path(repository_root) / name)
+            if output[: len(protected)] == protected:
+                return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def _output_root_exists(output_directory: Path, repository_root: Path) -> bool:
+    """True when the output directory exists and is a directory. The entry never creates one."""
+    if not _is_path_like(output_directory):
+        return False
+    try:
+        return Path(output_directory).is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
+def _output_root_unlinked(output_directory: Path, repository_root: Path) -> bool:
+    """True when the output directory is not itself a link and no existing parent of it is a link
+    whose resolved target lies under a protected tree. Looks at the path as given, made absolute
+    and not link-resolved, because a resolved path has no link left to find."""
+    if not _is_path_like(output_directory) or not _is_path_like(repository_root):
+        return False
+    try:
+        candidate = Path(output_directory).absolute()
+        if _is_link(candidate):
+            return False
+        protected = [
+            _folded_parts(Path(repository_root) / name) for name in PROTECTED_DIRECTORY_NAMES
+        ]
+        for parent in candidate.parents:
+            if not _is_link(parent):
+                continue
+            target = _folded_parts(parent)
+            if any(target[: len(held)] == held for held in protected):
+                return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def _first_output_refusal(*, output_directory: Path, repository_root: Path) -> str | None:
+    """The code of the first output check that does not hold, or `None`. The only place
+    `_OUTPUT_CHECKS` is run. Reads no fixture, creates nothing and raises no refusal."""
+    namespace = globals()
+    for code, predicate_name in _OUTPUT_CHECKS:
+        if not namespace[predicate_name](output_directory, repository_root):
+            return code
+    return None
+
+
+def output_refusal(*, output_directory: Path, repository_root: Path) -> str | None:
+    """The public output check, for a caller that wants the answer before it resolves anything
+    else. `run_fixture` does not call it, so rebinding this name disarms only that caller."""
+    return globals()["_first_output_refusal"](
+        output_directory=output_directory, repository_root=repository_root
+    )
+
+
+def _target_absent(target: Path) -> bool:
+    """True when nothing exists at `target`, a dangling link included."""
+    return not (target.exists() or target.is_symlink())
+
+
+def seal_document(document: dict, *, file_name: str, root: Path, repository_root: Path) -> dict:
+    """Write `document` as canonical bytes under `file_name` inside `root`.
+
+    The schema check comes first and touches nothing. The confined target comes next, then the
+    existence check, then the certified atomic write. The returned mapping holds no path."""
+    namespace = globals()
+    if not namespace["_document_valid"](document, repository_root):
+        raise FixtureRunRefusedError(
+            DOCUMENT_SCHEMA_INVALID, "the document is invalid under its committed schema"
+        )
+    target = writer._confined_target((file_name,), root=root)
+    if not namespace["_target_absent"](target):
+        raise writer.PackageSealRefusedError(
+            writer.PACKAGE_ALREADY_SEALED, "a file of this name already exists in the directory"
+        )
+    data = serialize_record(document).encode("utf-8")
+    writer._atomic_write_bytes(data, output_path=target, root=writer._normalised(root))
+    return {
+        "file_name": file_name,
+        "record_kind": document["record_kind"],
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "byte_count": len(data),
+    }
+
+
+def run_fixture(
+    *,
+    fixture_directory: Path,
+    output_directory: Path,
+    applicability_records,
+    repository_root: Path,
+) -> dict:
+    """Check the output location, build the document and seal it. The output check runs first,
+    through the private function, so a refused location reads no fixture and assembles nothing."""
+    code = globals()["_first_output_refusal"](
+        output_directory=output_directory, repository_root=repository_root
+    )
+    if code is not None:
+        raise FixtureRunRefusedError(code, "the output location is refused")
+    document = build_document(
+        fixture_directory=fixture_directory,
+        applicability_records=applicability_records,
+        repository_root=repository_root,
+    )
+    is_package = document["record_kind"] == PACKAGE_KIND
+    file_name = PACKAGE_FILE_NAME if is_package else TEST_ONLY_FILE_NAME
+    return seal_document(
+        document, file_name=file_name, root=output_directory, repository_root=repository_root
+    )

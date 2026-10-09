@@ -339,3 +339,182 @@ Failed ids, both subprocess.TimeoutExpired on the demo0_summary child build:
 These are the two ids 37-04 Task 1 names as the permitted reading (36-SUITE-RUN.md, Failed ids;
 developer ruling 2026-10-05, "Record and continue (Recommended)"). No other test failed. This is
 the T-37-31 reading for the entry module.
+
+## 37-05 Task 1
+
+Start readings: HEAD ecde384bbb, N0 = 266, E0 = 1, G0 = 3, `EVIDENCE_RECORDED 28 a87635ac...78ba`,
+package path printed under this repository's `src/hayes_verify`. `$SP` =
+C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-05. Backups in `$SP` before any edit, sha256:
+module 925312b8a0abb74fb6044399de590d3f9267bf813029ea3488492a9dc0e19252, entry test
+21dd45061cde805168fb585c8a813d46cfe2336c35206b391f621f61fc0273bc, shard manifest
+6bef9e3e482e1fd162ce3af1d50decef1f3082645c86fc11b562bc441221cf5f. The module with the sealing half
+in place (GREEN) is 47765375ad906ff21..., backed up as `module-green.py`; every on-disk disarm below
+was applied with Edit, run as one node id, and undone with Edit; after each undo the sha256 of the
+module read 47765375ad906ff2 again. The certified writer was never edited
+(`git diff --quiet -- src/hayes_verify/demo1a_assessment_package_writer.py` exit 0).
+
+No ruff suppression was needed: the rule that flags access to the writer's underscore names
+(SLF001) is not enabled in this repository, so no `noqa` was added and the two private names are
+used without one.
+
+Narrowed assertion in `tests/test_demo3_fixture_run_entry.py::test_build_document_writes_nothing`
+(the only edit to that file; behavioural half unchanged):
+
+```
+before:  assert write_surface_problems(ENTRY_PATH) == []
+         assert write_surface_problems(planted), "a writing call must be reported"
+after:   assert write_surface_problems(ENTRY_PATH, exempt=("seal_document",)) == []
+         assert write_surface_problems(planted, exempt=("seal_document",)), (
+             "a writing call must be reported"
+         )
+helper:  write_surface_problems(path, exempt=()) skips calls inside a function named in `exempt`
+```
+
+GREEN before any disarm: `16 passed in 103.23s (0:01:43)` for `tests/test_demo3_fixture_run_seal.py`.
+The first run of the file read `2 failed, 14 passed in 111.68s`: both failures were mistakes in
+the new test (the expected leg order in `test_every_refusal_code_has_exactly_one_load_bearing_leg`
+and a file-name filter in `test_output_refusal_returns_the_first_failing_code_or_none`), repaired
+in the new test file only, before the GREEN run above.
+
+Each RED below is a failing run of one node id against the module with ONE named predicate or line
+disarmed on disk (the in-test monkeypatch legs are in addition). No module-absent, collection or
+import failure is used as a RED.
+
+RED A, `_output_outside_protected_trees` always holds (the matching branch returns True):
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_each_output_check_is_load_bearing[OUTPUT_UNDER_PROTECTED_TREE]
+E  AssertionError: ('refused:OUTPUT_ROOT_ABSENT', 'refused:OUTPUT_ROOT_ABSENT', 'refused:OUTPUT_ROOT_ABSENT', 'refused:OUTPUT_ROOT_ABSENT', 'refused:OUTPUT_ROOT_IS_A_LINK')
+1 failed in 0.72s
+FAILED tests/test_demo3_fixture_run_seal.py::test_out_dir_confinement_refusals
+E  AssertionError: ('nested', False, 'refused:OUTPUT_ROOT_ABSENT')
+1 failed in 0.79s
+```
+
+RED B, case folding removed from `_folded_parts` (case variants and the resolved part compare as
+given):
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_out_dir_confinement_refusals
+E  AssertionError: ('case_nested', False, 'refused:OUTPUT_ROOT_ABSENT')
+1 failed in 0.61s
+```
+
+RED C, the writer's resolution replaced by `Path(path).parts` (relative and `..` forms not resolved):
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_out_dir_confinement_refusals
+E  AssertionError: ('relative_nested', False, 'refused:OUTPUT_ROOT_ABSENT')
+1 failed in 0.56s
+```
+
+RED D, `_output_outside_protected_trees` fails open on a repository root that is not a path (the
+missing / wrong-typed input probe):
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_output_refusal_returns_the_first_failing_code_or_none
+E  AssertionError: (None, 'OUTPUT_ROOT_IS_A_LINK')   [expected 'OUTPUT_UNDER_PROTECTED_TREE']
+1 failed in 0.64s
+```
+
+RED H, `PROTECTED_DIRECTORY_NAMES` narrowed to `("evidence",)`:
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_out_dir_confinement_refusals
+E  AssertionError: ('equal_generated', False, 'refused:OUTPUT_ROOT_ABSENT')
+FAILED tests/test_demo3_fixture_run_seal.py::test_the_output_constants_equal_their_names_and_the_tuples_derive_from_the_chains
+E  AssertionError: assert ('evidence',) == ('evidence', 'generated')
+```
+
+RED E, one group of five disarms applied together, each node id then run alone (each node touches
+only its own disarmed line): `_output_root_exists` returns True; `_output_root_unlinked` returns
+True; `_target_absent` returns True; the `_document_valid` call in `seal_document` replaced by
+`if False:`; `_confined_target` replaced by `Path(root) / file_name`.
+
+```
+FAILED ...::test_each_output_check_is_load_bearing[OUTPUT_ROOT_ABSENT]
+E  AssertionError: ('completed+changed', 'file_written')   [expected ('refused:OUTPUT_ROOT_ABSENT', 'no_file')]
+FAILED ...::test_each_output_check_is_load_bearing[OUTPUT_ROOT_IS_A_LINK]
+E  AssertionError: ('completed+changed', 'file_written')   [expected ('refused:OUTPUT_ROOT_IS_A_LINK', 'no_file')]
+FAILED ...::test_the_already_sealed_refusal_is_load_bearing
+E  assert (1, 1, 1) == (0, 1, 0)       [writer call counts: refused, disarmed, restored]
+FAILED ...::test_the_seal_schema_refusal_is_load_bearing
+E  AssertionError: assert ['FIXTURE_RUN_TEST_ONLY_ARTIFACT.json'] == []   [the invalid document was written]
+FAILED ...::test_an_invalid_document_is_refused_before_any_write
+E  Failed: DID NOT RAISE <class 'hayes_verify.demo3_fixture_run.FixtureRunRefusedError'>
+FAILED ...::test_the_seal_refuses_a_file_name_outside_the_root
+E  AssertionError: ('../x.json', 'PATH_OUTSIDE_ROOT')   [expected PATH_TRAVERSAL_SEGMENT]
+```
+
+RED E2a, `run_fixture` reaches the output check through the public name (`output_refusal`) instead
+of the private function; the independence leg of
+`test_output_refusal_returns_the_first_failing_code_or_none`:
+
+```
+E  AssertionError: completed   [expected refused:OUTPUT_ROOT_ABSENT]
+1 failed in 0.71s
+```
+
+RED E2b, `build_document` called before the output check in `run_fixture`:
+
+```
+E  AssertionError: {'build_document': 21, 'load_fixture': 42}   [expected both 0]
+```
+
+RED F, the sealed line planted with a `written_at` field holding the run root and CRLF line ends:
+
+```
+FAILED ...::test_the_sealed_bytes_are_canonical
+E  assert b'{\r\n  "bin...out"\r\n}\r\n' == b'{\n  "bindi...\\\\out"\n}\n'
+1 failed in 1.01s
+FAILED ...::test_package_carries_no_clock_or_run_root_field
+E  AssertionError: real
+E  assert b'{\r\n  "bin...out"\r\n}\r\n' == b'{\r\n  "bin...out"\r\n}\r\n'   [two runs into different
+E  directories; At index 34699 diff: b'0' != b'1'; the written bytes carried the run root]
+1 failed in 103.96s (0:01:43)
+```
+
+RED G, the returned mapping given a `path` key holding the target path:
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_package_carries_no_clock_or_run_root_field
+E  AssertionError: real
+E  assert {'byte_count'...PACKAGE', ...} == {'byte_count'...PACKAGE', ...}
+E    Differing items: {'path': '...\\test_package_carries_no_clock_0\\case0\\out\\FIXTURE_RUN_PACKAGE.json'} != {...case1...}
+```
+
+RED for `test_the_certified_writer_helpers_keep_their_signatures`: the certified writer cannot be
+edited, so no on-disk disarm exists. The same assertion expressions were run on decoy functions in
+a `$SP` scratch script (`decoy_signature.py`):
+
+```
+assertions hold on the matching signatures: True
+assertions hold when root is positional: False
+assertions hold when output_path is positional: False
+```
+
+RED I, `_target_absent` returns True and the certified atomic write replaced by a direct
+`target.write_bytes(data)` (so no writer publish check remains):
+
+```
+FAILED tests/test_demo3_fixture_run_seal.py::test_a_second_write_into_the_same_directory_is_refused
+E  Failed: DID NOT RAISE <class 'hayes_verify.demo1a_assessment_package_writer.PackageSealRefusedError'>
+1 failed in 1.46s
+```
+
+After every disarm above was undone by hand the module read sha256
+47765375ad906ff26657cc46196d2ffac758f08cbb602bbddd8b7bfc81827d77 again, equal to `module-green.py`.
+
+GREEN, the six-file run (seal, entry, seam isolation, layer confinement, profile boundaries, shard
+partition), with the Task 2 test file (not yet committed) present on disk:
+
+```
+FAILED tests/test_suite_shard_partition.py::test_every_test_file_is_assigned_to_exactly_one_shard
+  'tests/test_demo3_fixture_run_end_to_end.py is on disk but unassigned'
+1 failed, 108 passed in 315.43s (0:05:15)
+```
+
+That one failure is the partition gate seeing the Task 2 file before its manifest row exists, which
+Task 2 adds. The Task 2 file was moved out of `tests/` into `$SP` (sha256 c3a6c5d42c5d..., copy kept)
+and the partition file alone was re-run: `11 passed in 1.26s`. All 108 other nodes, the profile
+boundaries test (`len(outside) == 51`) included, passed.

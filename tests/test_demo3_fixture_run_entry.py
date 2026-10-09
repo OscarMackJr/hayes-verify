@@ -99,12 +99,19 @@ def entry_spelling_problems(path: Path) -> list[str]:
     return problems
 
 
-def write_surface_problems(path: Path) -> list[str]:
+def write_surface_problems(path: Path, exempt: tuple[str, ...] = ()) -> list[str]:
     """Calls that write: `open` in a write mode, `write_bytes`, `write_text`, `mkdir`, and
-    `os.replace`."""
+    `os.replace`. Calls inside a function named in `exempt` are not reported."""
     problems: list[str] = []
-    for node in ast.walk(ast.parse(path.read_bytes().decode("utf-8"))):
-        if not isinstance(node, ast.Call):
+    tree = ast.parse(path.read_bytes().decode("utf-8"))
+    skipped = {
+        id(inner)
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef) and function.name in exempt
+        for inner in ast.walk(function)
+    }
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or id(node) in skipped:
             continue
         func = node.func
         if isinstance(func, ast.Name) and func.id == "open":
@@ -281,10 +288,12 @@ def test_build_document_writes_nothing(tmp_path: Path, seam_records: dict) -> No
     assert document["record_kind"] == entry.TEST_ONLY_ARTIFACT_KIND
     assert _files_under(tmp_path) == before_files
     assert _porcelain() == before_tree
-    assert write_surface_problems(ENTRY_PATH) == []
+    assert write_surface_problems(ENTRY_PATH, exempt=("seal_document",)) == []
 
     planted = _planted_copy(tmp_path, "planted_writer.py", "def f(p):\n    p.write_text('x')\n")
-    assert write_surface_problems(planted), "a writing call must be reported"
+    assert write_surface_problems(planted, exempt=("seal_document",)), (
+        "a writing call must be reported"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

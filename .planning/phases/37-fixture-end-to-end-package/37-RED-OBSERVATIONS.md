@@ -204,3 +204,32 @@ GREEN (seven files, `-rA`): `84 passed in 239.08s (0:03:59)`: the new file, the 
 `test_demo3_seam_isolation.py`, `test_demo2_layer_confinement.py`, `test_demo3_module_surface.py`,
 `test_demo3_synthetic_criteria_sweep.py`, `test_suite_shard_partition.py`. The entry document equals
 `schema_builder.sample_document` for both regimes.
+
+DEMO-0 run of Task 1: the run `tests/test_demo0_*.py` was cut off by the stream watchdog at about 77%
+with no final summary line. It is not a result and is not quoted as one. The orchestrator re-runs the
+full pass before 37-05 is dispatched (developer-side ownership change for this plan); T-37-31 stays
+open until then.
+
+## 37-04 Task 2
+
+Each refusal code has a committed load-bearing leg: drive, disarm the named predicate through
+`monkeypatch.setattr`, drive again, `monkeypatch.undo()`, drive again. Plants for codes 5 to 7 are
+installed through a private patcher so the leg's undo never lifts them. The module on disk was not
+disarmed; the disarm is in-memory in the test. Run `-rA -s`, the file as a whole,
+`33 passed in 216.39s (0:03:36)`. The lines printed by the legs (before, follow-on, after):
+
+```
+LEG SOURCE_NAMES_NO_SINGLE_SLOT refused:SOURCE_NAMES_NO_SINGLE_SLOT completed ['SLOT_RECORD_MISMATCH'] refused:SOURCE_NAMES_NO_SINGLE_SLOT   (test_the_slot_naming_check_is_load_bearing)
+LEG FIXTURE_MANIFEST_UNUSABLE refused:FIXTURE_MANIFEST_UNUSABLE completed refused:FIXTURE_MANIFEST_UNUSABLE
+LEG BOUND_INPUT_UNREADABLE refused:BOUND_INPUT_UNREADABLE raised:FileNotFoundError refused:BOUND_INPUT_UNREADABLE
+LEG APPLICABILITY_STAMPS_NOT_UNIFORM refused:APPLICABILITY_STAMPS_NOT_UNIFORM refused:DOCUMENT_SCHEMA_INVALID refused:APPLICABILITY_STAMPS_NOT_UNIFORM
+LEG SOURCE_NAMES_NO_SINGLE_SLOT refused:SOURCE_NAMES_NO_SINGLE_SLOT completed refused:SOURCE_NAMES_NO_SINGLE_SLOT
+LEG OBSERVATION_BINDING_BROKEN refused:OBSERVATION_BINDING_BROKEN completed refused:OBSERVATION_BINDING_BROKEN
+LEG RESULT_COUNT_UNEXPECTED refused:RESULT_COUNT_UNEXPECTED refused:DOCUMENT_SCHEMA_INVALID refused:RESULT_COUNT_UNEXPECTED
+LEG DOCUMENT_SCHEMA_INVALID refused:DOCUMENT_SCHEMA_INVALID completed refused:DOCUMENT_SCHEMA_INVALID
+```
+
+The first line is the slot-naming leg: with the check disarmed the two-slot plant is not refused and
+the collector bundle for EMS-CTRL-009 lists `SLOT_RECORD_MISMATCH`, which shows the entry's check and
+the collector's predicate agree. The leg passes (the failing observation is the disarmed state itself,
+the refusal vanishing); no separate failing pytest run was made, and no on-disk disarm was made.

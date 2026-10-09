@@ -1,0 +1,783 @@
+{
+  "$defs": {
+    "applicability_rule_citation": {
+      "additionalProperties": false,
+      "description": "APPLIC-03's citation shape (D21-02): a NOT_APPLICABLE outcome cites the EMS applicability rule source it was decided from, by EMS commit, repository-relative path and blob id -- never a bare free-text explanation.",
+      "properties": {
+        "blob": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "ems_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "path": {
+          "$ref": "#/$defs/repository_relative_path"
+        }
+      },
+      "required": [
+        "ems_commit",
+        "path",
+        "blob"
+      ],
+      "type": "object"
+    },
+    "authority_gap_reason": {
+      "description": "D21-03: the closed reason vocabulary an AUTHORITY_GAP outcome must cite. EVIDENCE_AUTHORITY_SOURCES_DISAGREE follows DEMO-0's own spelling; EVIDENCE_AUTHORITY_CANDIDATE_ONLY covers the case where only a candidate or working-tree authority exists, which APPLIC-01 never admits as real authority.",
+      "enum": [
+        "EVIDENCE_AUTHORITY_MISSING",
+        "EVIDENCE_AUTHORITY_SOURCES_DISAGREE",
+        "EVIDENCE_AUTHORITY_CANDIDATE_ONLY"
+      ]
+    },
+    "binding_id": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "description": "A dotted lower-case identifier binding a profiled control to a collector or evaluator implementation, e.g. fixture.collector.repository_content.",
+      "pattern": "^[a-z][a-z0-9_.]{2,127}$",
+      "type": "string"
+    },
+    "commit_hex": {
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "commit_sha": {
+      "description": "Exactly forty lowercase ASCII hex characters, no normalisation. minLength and maxLength are load-bearing beside the pattern: Python re lets $ match immediately before a trailing newline, so a pattern-only check accepts a 40-hex value followed by a newline (measured 2026-09-17).",
+      "maxLength": 40,
+      "minLength": 40,
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "condition_code": {
+      "$comment": "WR-03 (21-10): minLength/maxLength make the pattern's own {2,63} bound explicit (1 + 63 = 64 characters), matching this file's own stated rigor for every other string $defs entry. They do not by themselves close the CR-01 newline acceptance -- 64 is a range bound, not a pin -- the allOf guard above does.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "description": "A closed condition token, e.g. a human-review trigger reason. Same shape as evidence_source_class, a distinct vocabulary.",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "type": "string"
+    },
+    "control_id": {
+      "description": "An EMS control identifier, EMS-CTRL-NNN. This phase's fixtures use only the synthetic range EMS-CTRL-901..906 (override 4); real control IDs are Phase 23's.",
+      "maxLength": 12,
+      "minLength": 12,
+      "pattern": "^EMS-CTRL-[0-9]{3}$",
+      "type": "string"
+    },
+    "control_outcome": {
+      "description": "D21-01: the closed per-control outcome enum, reusing DEMO-0's own tokens (schemas/demo0_control_support_matrix.schema.json). RESULT-01's wording 'HUMAN_REVIEW' is read as HUMAN_REVIEW_REQUIRED -- there is no second spelling anywhere in this repository's DEMO-1A schemas. There is no default: every consumer of this enum must supply one of these six tokens explicitly.",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNSUPPORTED",
+        "HUMAN_REVIEW_REQUIRED",
+        "AUTHORITY_GAP",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "control_result": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "description": "RESULT-02: an evaluated PASS or FAIL must cite at least one evidence record, and carries no authority_gap_reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authority_gap_reason": {
+                "type": "null"
+              },
+              "evidence_citations": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "description": "D21-02: a NOT_APPLICABLE outcome must cite at least one EMS applicability rule source, and carries no authority_gap_reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "NOT_APPLICABLE"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "applicability_rule_citations": {
+                "minItems": 1
+              },
+              "authority_gap_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "description": "RESULT-04/D21-03: an AUTHORITY_GAP outcome must carry a closed authority_gap_reason token -- a null value fails the shared enum's type: string.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "AUTHORITY_GAP"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authority_gap_reason": {
+                "$ref": "#/$defs/authority_gap_reason"
+              }
+            }
+          }
+        },
+        {
+          "description": "RESULT-04/D21-03: UNSUPPORTED and HUMAN_REVIEW_REQUIRED never carry an authority_gap_reason -- only AUTHORITY_GAP may spell missing or conflicting evidence authority.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "UNSUPPORTED",
+                  "HUMAN_REVIEW_REQUIRED"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authority_gap_reason": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "applicability_rule_citations": {
+          "items": {
+            "$ref": "#/$defs/applicability_rule_citation"
+          },
+          "type": "array"
+        },
+        "authority_gap_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/authority_gap_reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "control_id": {
+          "$ref": "#/$defs/control_id"
+        },
+        "control_version": {
+          "$ref": "#/$defs/semantic_version"
+        },
+        "evidence_citations": {
+          "items": {
+            "$ref": "#/$defs/evidence_record_id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "outcome": {
+          "$ref": "#/$defs/control_outcome"
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "collector_id": {
+              "$ref": "#/$defs/binding_id"
+            },
+            "evaluator_id": {
+              "$ref": "#/$defs/binding_id"
+            }
+          },
+          "required": [
+            "collector_id",
+            "evaluator_id"
+          ],
+          "type": "object"
+        },
+        "rationale": {
+          "additionalProperties": false,
+          "properties": {
+            "condition_codes": {
+              "items": {
+                "$ref": "#/$defs/condition_code"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "summary": {
+              "maxLength": 2000,
+              "minLength": 20,
+              "type": "string"
+            }
+          },
+          "required": [
+            "summary",
+            "condition_codes"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "control_id",
+        "control_version",
+        "outcome",
+        "rationale",
+        "evidence_citations",
+        "applicability_rule_citations",
+        "authority_gap_reason",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "digest_hex": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "evidence_record_id": {
+      "description": "An evidence record identifier local to one assessment package, EV-NNNN.",
+      "maxLength": 7,
+      "minLength": 7,
+      "pattern": "^EV-[0-9]{4}$",
+      "type": "string"
+    },
+    "mismatch_detail": {
+      "additionalProperties": false,
+      "properties": {
+        "expected": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        },
+        "observed": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        },
+        "read": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expected",
+        "observed",
+        "read"
+      ],
+      "type": "object"
+    },
+    "no_control_characters": {
+      "description": "CR-01 (21-10): closes the acceptance commit_sha's own description above already names as a defect -- a pattern-only string field accepts a value with a trailing newline appended, because Python re's $ anchor matches immediately before a trailing newline even though the surrounding pattern never matches one. An exact minLength/maxLength pin (as commit_sha, sha256_hex, calendar_date, control_id, utc_timestamp, run_id and evidence_record_id already carry) closes the acceptance for a field whose matched length is fixed; this guard closes it for every field whose length is genuinely variable, by rejecting any string containing a C0 control character (U+0000-U+001F) or the delete character (U+007F) anywhere in its value. Referenced through allOf rather than folded into an existing pattern or not, so no field's own pattern is ever rewritten. The inner type: string is load-bearing: without it, a non-string instance (an integer, null, an array) would fail the inner subschema on its type alone, the outer not would then report that failure as clean, and this guard would add a second, spurious error beside the type error the surrounding schema already reports for that instance. Deliberately a character class, never an end-of-string anchor: Python re's backslash-A and backslash-Z anchors would close the same gap, but neither is defined by ECMA-262, and a contract schema is not the place for a non-portable escape. Measured 2026-09-17: zero errors for a clean string, an integer, null and an array; one error for a string carrying a trailing newline, an embedded tab, a NUL or a DEL.",
+      "not": {
+        "pattern": "[\\u0000-\\u001F\\u007F]",
+        "type": "string"
+      }
+    },
+    "repository_relative_path": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "description": "A repository-relative POSIX path with no leading slash and no . or .. path segment anywhere (the not-pattern rejects both a leading ../ escape and an embedded /../ escape).",
+      "maxLength": 400,
+      "minLength": 1,
+      "not": {
+        "pattern": "(^|/)[.]{1,2}(/|$)"
+      },
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "type": "string"
+    },
+    "semantic_version": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "description": "Three dot-separated non-negative integers, no leading zeros.",
+      "maxLength": 32,
+      "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$",
+      "type": "string"
+    },
+    "test_only_result": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "control_result": {
+                "not": {
+                  "type": "null"
+                },
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "PASS",
+                      "FAIL",
+                      "HUMAN_REVIEW_REQUIRED"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              }
+            },
+            "required": [
+              "control_result"
+            ]
+          },
+          "then": {
+            "properties": {
+              "applicability_source": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "applicability_source": {
+          "const": "TEST_ONLY_SEAM",
+          "type": "string"
+        },
+        "control_id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/control_id"
+            }
+          ]
+        },
+        "control_result": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/control_result"
+            }
+          ]
+        },
+        "input_problem": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "EVIDENCE_BUNDLE_MALFORMED"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "mismatch_detail": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/mismatch_detail"
+            }
+          ]
+        },
+        "unresolved_condition": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/unresolved_condition"
+            }
+          ]
+        }
+      },
+      "required": [
+        "applicability_source",
+        "control_id",
+        "control_result",
+        "input_problem",
+        "mismatch_detail",
+        "unresolved_condition"
+      ],
+      "type": "object"
+    },
+    "unresolved_condition": {
+      "additionalProperties": false,
+      "properties": {
+        "condition_code": {
+          "$ref": "#/$defs/condition_code"
+        },
+        "control_id": {
+          "$ref": "#/$defs/control_id"
+        },
+        "detail": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition_code",
+        "control_id",
+        "detail"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://hayes-verify.example/demo3/fixture_run_test_only_artifact.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bindings": {
+      "additionalProperties": false,
+      "properties": {
+        "criteria_record": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/CRITERIA_RULING_RECORD.json",
+              "type": "string"
+            },
+            "ruling_commit": {
+              "$ref": "#/$defs/commit_hex"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest_hex"
+            }
+          },
+          "required": [
+            "path",
+            "ruling_commit",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "design_record": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+              "type": "string"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest_hex"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "design_ruling_record": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/DESIGN_RULING_RECORD.json",
+              "type": "string"
+            },
+            "ruling_commit": {
+              "$ref": "#/$defs/commit_hex"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest_hex"
+            }
+          },
+          "required": [
+            "path",
+            "ruling_commit",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "ems_pin": {
+          "$ref": "#/$defs/commit_hex"
+        },
+        "fixture_corpus_sha256": {
+          "$ref": "#/$defs/digest_hex"
+        }
+      },
+      "required": [
+        "criteria_record",
+        "design_record",
+        "design_ruling_record",
+        "ems_pin",
+        "fixture_corpus_sha256"
+      ],
+      "type": "object"
+    },
+    "controls": {
+      "allOf": [
+        {
+          "prefixItems": [
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-009"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-010"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-011"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-012"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-013"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-014"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-015"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-017"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-018"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-019"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-020"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-021"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-022"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-030"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-033"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-039"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-042"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-052"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-062"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-075"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-079"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cited_records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "content_sha256": {
+                  "$ref": "#/$defs/digest_hex"
+                },
+                "evidence_record_id": {
+                  "$ref": "#/$defs/evidence_record_id"
+                }
+              },
+              "required": [
+                "content_sha256",
+                "evidence_record_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "control_id": {
+            "$ref": "#/$defs/control_id"
+          },
+          "evaluator_output": {
+            "$ref": "#/$defs/test_only_result"
+          }
+        },
+        "required": [
+          "cited_records",
+          "control_id",
+          "evaluator_output"
+        ],
+        "type": "object"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array"
+    },
+    "fixture_statement": {
+      "const": "This document was produced by a fixture run over committed fixtures. It is not a live assessment. It carries no aggregate score and no compliance claim.",
+      "type": "string"
+    },
+    "record_kind": {
+      "const": "DEMO3_FIXTURE_RUN_TEST_ONLY_ARTIFACT",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "test_only_statement": {
+      "const": "This artifact was produced under the test-only applicability stand-in. It is not a package and it is not an assessment of any target.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bindings",
+    "controls",
+    "fixture_statement",
+    "record_kind",
+    "schema_version",
+    "test_only_statement"
+  ],
+  "type": "object"
+}

@@ -69,3 +69,27 @@ GREEN, `tests/test_demo3_fixture_run_corpus.py tests/test_suite_shard_partition.
 tests/test_demo2_fixture_sweep.py` together: `88 passed in 4.65s` (13 items from the new file, 0
 failed). The disarm leg of `hygiene.tree_state` is asserted inside
 `test_the_tree_state_helper_reports_an_added_changed_and_removed_file` and passed.
+
+## 37-03 Task 1
+
+Start readings: HEAD 3dc43b61a9, N0 = 266, E0 = 1, G0 = 3, evidence snapshot `EVIDENCE_RECORDED 28
+a87635ac8b122d32517b5d4b79b47ecedba9d295269b6f015269bf82314278ba`, P2 output under this
+repository's `src/hayes_verify`, `$SP` = C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-03.
+
+Builder `tests/demo3_fixture_run_schema_builder.py` written; schemas written once by a scratch
+script calling `write_schemas()`. Both schemas are builder output, LF only, one trailing newline.
+
+Schema sha256 (file bytes):
+
+- docs/demo3/FIXTURE_RUN_PACKAGE.schema.json
+  6e3d57ce7f6ccaacfcf50bd423f7fa29d881a94baa903043c15590ad2ec0ab00
+- docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json
+  fcb175a1c9e87907a49c97724a352f006f5e59ef447807f6ada08ccd6dd56fa3
+
+Task verify command printed `(True, True, 0, 0, True, True, [], [])`, exit 0. Hygiene helper over
+the two schemas and the builder printed `[]`. Added to `CAP_BASIS` (beyond the four imported
+entries): `/$defs/digest_hex` -> `MEASURED:ACCEPTANCE_PACKET:not_predicted.evidence_records[].content_sha256`
+(64 to 64) and `/$defs/commit_hex` -> `MEASURED:APPROVED_PROFILE:ems_pin.ems_commit` (40 to 40);
+both bases are already in the measurement and neither source is synthetic.
+
+The checks of this plan are driven by Task 2's tests; their RED and GREEN are recorded there.

@@ -87,12 +87,12 @@ The list is presented to the developer with the roadmap for approval.
 
 ### Supported control execution — start ruling Q2
 
-- [ ] **EVAL-01**: Each of the 21 controls has a per-control collector and an evaluator that compares
+- [x] **EVAL-01**: Each of the 21 controls has a per-control collector and an evaluator that compares
       observed content against its criterion as DESIGN-03 rules, or emits its recorded unsupported reason;
       no outcome is derived from artifact presence alone unless a ruling admits it.
-- [ ] **EVAL-02**: A named degraded-input test shows that for every control, missing, malformed,
+- [x] **EVAL-02**: A named degraded-input test shows that for every control, missing, malformed,
       conflicting, insufficient, unsupported and tampered inputs never yield a positive outcome.
-- [ ] **EVAL-03**: If DESIGN-03 admits a test-only applicability seam, an import-closure test with a
+- [x] **EVAL-03**: If DESIGN-03 admits a test-only applicability seam, an import-closure test with a
       negative control proves it is structurally unreachable from the live path.
 - [ ] **EVAL-04**: A fixture end-to-end entry runs all 21 controls through acquisition, collectors and
       evaluators into a package valid under a new sibling package schema, replays byte-identically, and
@@ -145,9 +145,9 @@ The list is presented to the developer with the roadmap for approval.
 | ACQ-03 | Phase 35 | Complete |
 | ACQ-04 | Phase 35 | Complete |
 | ACQ-05 | Phase 35 | Complete |
-| EVAL-01 | Phase 36 | Pending |
-| EVAL-02 | Phase 36 | Pending |
-| EVAL-03 | Phase 36 | Pending |
+| EVAL-01 | Phase 36 | Complete |
+| EVAL-02 | Phase 36 | Complete |
+| EVAL-03 | Phase 36 | Complete |
 | EVAL-04 | Phase 37 | Pending |
 | GATE-01 | Phase 38 | Pending |
 | GATE-02 | Phase 38 | Pending |

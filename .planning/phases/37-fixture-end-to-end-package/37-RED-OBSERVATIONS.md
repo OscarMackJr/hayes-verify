@@ -144,3 +144,63 @@ GREEN: `tests/test_demo3_fixture_run_schemas.py tests/test_suite_shard_partition
 tests/test_demo3_layer_hygiene.py tests/test_demo3_w1_reach.py tests/test_demo3_evaluator_output.py`
 together: `42 passed in 333.52s (0:05:33)`. Hygiene helper over the two schemas, the builder and
 the test file: `[]`. The certified package schemas matched their pins in the raw byte form.
+
+## 37-04 Task 1
+
+Start readings: HEAD 70b15f62a5, N0 = 266, E0 = 1, G0 = 3, `EVIDENCE_RECORDED 28 a87635ac...78ba`,
+package path printed under this repository's `src/hayes_verify`. `$SP` =
+C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-04. Boundaries file sha256 before the edit:
+b4b014c952567ed83c65fcbaef0de3677152c384aff3008b36e2bacdb54173b6 (backup in `$SP`).
+
+Closure and spelling checks have no refusal code, so their RED is a planted violation in the src
+module itself (module backed up to `$SP`, sha256
+925312b8a0abb74fb6044399de590d3f9267bf813029ea3488492a9dc0e19252; restored by hand, `cmp` equal).
+
+RED 1, an appended socket import and a test-only module import:
+
+```
+FAILED tests/test_demo3_fixture_run_entry.py::test_the_entry_imports_only_its_pre_registered_tops
+  Extra items in the left set: 'demo3_applicability_seam' 'socket'
+FAILED tests/test_demo3_fixture_run_entry.py::test_the_entry_closure_is_network_and_seam_free
+  "hayes_verify.demo3_fixture_run: forbidden imports ['socket']"
+```
+
+RED 2, the test-only module import alone (the network walk passes, the seam walk fires):
+
+```
+FAILED tests/test_demo3_fixture_run_entry.py::test_the_entry_closure_is_network_and_seam_free
+  "hayes_verify.demo3_fixture_run: reaches ['demo3_applicability_seam']"
+1 failed in 0.92s
+```
+
+RED 3, the marker as a constant: `FAILED ...::test_the_entry_spells_no_marker_no_outcome_token_and_no_bare_assert`
+with `demo3_fixture_run.py:546: stamps the marker`. RED 3b, an outcome-token constant and a bare
+assert, no marker:
+
+```
+FAILED tests/test_demo3_fixture_run_entry.py::test_the_entry_spells_no_marker_no_outcome_token_and_no_bare_assert
+  'demo3_fixture_run.py:543: bare assert' (and the outcome-token problem)
+1 failed in 0.73s
+```
+
+RED 4, three equality tests, each against one altered value in the module:
+
+```
+FAILED ...::test_constants_equal_their_names_and_the_code_tuple_derives_from_the_chain
+  AssertionError: DOCUMENT_SCHEMA_INVALID  ('DOCUMENT_SCHEMA_INVALID_X' != 'DOCUMENT_SCHEMA_INVALID')
+FAILED ...::test_the_restated_kinds_and_statements_equal_the_schema_builders
+  AssertionError: TEST_ONLY_STATEMENT  (one word changed)
+FAILED ...::test_the_corpus_digest_equals_the_tests_side_digest
+  '31aa7968af92...' != '37ef4b68ddb8...'
+3 failed
+```
+
+No failing run was observed for `test_build_document_yields_21_results_valid_under_each_schema`,
+`test_the_entry_document_equals_the_tests_side_reference` and `test_build_document_writes_nothing`
+as separate plants; the last carries its own planted control (a writing call in a `tmp_path` copy
+is reported) inside the test.
+
+GREEN (seven files, `-rA`): `84 passed in 239.08s (0:03:59)`: the new file, the boundaries file,
+`test_demo3_seam_isolation.py`, `test_demo2_layer_confinement.py`, `test_demo3_module_surface.py`,
+`test_demo3_synthetic_criteria_sweep.py`, `test_suite_shard_partition.py`. The entry document equals
+`schema_builder.sample_document` for both regimes.

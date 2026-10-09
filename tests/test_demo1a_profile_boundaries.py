@@ -1090,7 +1090,12 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     Phase 36 (R36-P2, developer selection 2026-10-07, '3 modules: 47→50, 9→10 (Recommended)'):
     the comparison engine demo3_comparison_kinds.py, the collectors demo3_control_collectors.py and
     the evaluators demo3_control_evaluators.py are pre-registered and land in the same commit as
-    this bump, taking the count from 47 to 50."""
+    this bump, taking the count from 47 to 50.
+
+    Phase 37 (R37-P1, developer selection 2026-10-09, 'Pre-register 2, 50 -> 52 (Recommended)'):
+    the fixture entry demo3_fixture_run.py and the launcher fixture_package_launcher.py are
+    pre-registered, and each lands in the same commit as its bump. The count goes from 50 to 51
+    with the entry and from 51 to 52 with the launcher."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1111,10 +1116,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo3_comparison_kinds.py",
             "demo3_control_collectors.py",
             "demo3_control_evaluators.py",
+            "demo3_fixture_run.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 50
+    assert len(outside) == 51
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

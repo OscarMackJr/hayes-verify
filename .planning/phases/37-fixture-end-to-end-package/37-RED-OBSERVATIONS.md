@@ -233,3 +233,91 @@ The first line is the slot-naming leg: with the check disarmed the two-slot plan
 the collector bundle for EMS-CTRL-009 lists `SLOT_RECORD_MISMATCH`, which shows the entry's check and
 the collector's predicate agree. The leg passes (the failing observation is the disarmed state itself,
 the refusal vanishing); no separate failing pytest run was made, and no on-disk disarm was made.
+
+## 37-04 Task 2 -- first observed figures
+
+Scratch script in $SP (not committed), one run of `build_document` on the clean fixture under real
+EMS authority and one under the test-only stand-in. Every row was compared with
+37-ORCHESTRATOR-PREREGISTRATION.md (outcome, condition codes, citation count, source) and with
+`docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json` (21 control rows, four counts). Result: all 21 real
+rows are UNSUPPORTED with EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT, EMS_AUTHORITY, 0
+citations; the seam rows are 10 PASS, 6 HUMAN_REVIEW_REQUIRED, 0 FAIL, 5 UNSUPPORTED with the
+pre-registered codes and citation counts for 21 of 21 controls. The statement that the rows equal the
+orchestrator's table is the script's own comparison (DIFFERENCES 0), not a ruling. Full output:
+
+```
+package kind DEMO3_FIXTURE_RUN_PACKAGE artifact kind DEMO3_FIXTURE_RUN_TEST_ONLY_ARTIFACT
+--- package (real authority) rows
+EMS-CTRL-009 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-010 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-011 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-012 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-013 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-014 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-015 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-017 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-018 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-019 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-020 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-021 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-022 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-030 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-033 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-039 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-042 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-052 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-062 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-075 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+EMS-CTRL-079 EMS_AUTHORITY UNSUPPORTED ['EVALUATOR_NOT_INVOKED', 'EMS_NOT_APPLICABLE_RULE_ABSENT'] 0
+--- artifact (seam) rows
+EMS-CTRL-009 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-010 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-011 TEST_ONLY_SEAM HUMAN_REVIEW_REQUIRED ['PRESENCE_OBSERVED_HUMAN_REVIEW'] 2
+EMS-CTRL-012 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-013 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-014 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-015 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-017 TEST_ONLY_SEAM HUMAN_REVIEW_REQUIRED ['PRESENCE_OBSERVED_HUMAN_REVIEW'] 1
+EMS-CTRL-018 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-019 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 1
+EMS-CTRL-020 TEST_ONLY_SEAM HUMAN_REVIEW_REQUIRED ['PRESENCE_OBSERVED_HUMAN_REVIEW'] 1
+EMS-CTRL-021 TEST_ONLY_SEAM HUMAN_REVIEW_REQUIRED ['PRESENCE_OBSERVED_HUMAN_REVIEW'] 1
+EMS-CTRL-022 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 2
+EMS-CTRL-030 TEST_ONLY_SEAM UNSUPPORTED ['OWNER_ISSUED_RECORD_ONLY'] 1
+EMS-CTRL-033 TEST_ONLY_SEAM UNSUPPORTED ['CTRL_033_UNSUPPORTED_BY_DESIGN_RULED'] 1
+EMS-CTRL-039 TEST_ONLY_SEAM PASS ['CRITERION_MATCHED'] 2
+EMS-CTRL-042 TEST_ONLY_SEAM HUMAN_REVIEW_REQUIRED ['PRESENCE_OBSERVED_HUMAN_REVIEW'] 1
+EMS-CTRL-052 TEST_ONLY_SEAM UNSUPPORTED ['OWNER_ISSUED_RECORD_ONLY'] 1
+EMS-CTRL-062 TEST_ONLY_SEAM UNSUPPORTED ['SHAPE_UNKNOWN'] 1
+EMS-CTRL-075 TEST_ONLY_SEAM UNSUPPORTED ['EMS_ISSUED_RECORD_ONLY'] 1
+EMS-CTRL-079 TEST_ONLY_SEAM HUMAN_REVIEW_REQUIRED ['PRESENCE_OBSERVED_HUMAN_REVIEW'] 1
+tally {'PASS': 10, 'HUMAN_REVIEW_REQUIRED': 6, 'UNSUPPORTED': 5}
+--- observed rows in the pre-registration's row shape
+EMS-CTRL-009 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-010 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-011 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-012 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-013 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-014 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-015 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-017 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-018 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-019 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-020 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-021 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-022 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-030 {"fixture_evaluable": {"reason": "OWNER_ISSUED_RECORD_ONLY", "value": false}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-033 {"fixture_evaluable": {"reason": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED", "value": false}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-039 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-042 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-052 {"fixture_evaluable": {"reason": "OWNER_ISSUED_RECORD_ONLY", "value": false}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-062 {"fixture_evaluable": {"reason": "SHAPE_UNKNOWN", "value": false}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-075 {"fixture_evaluable": {"reason": "EMS_ISSUED_RECORD_ONLY", "value": false}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+EMS-CTRL-079 {"fixture_evaluable": {"reason": "FIXTURE_EVALUABLE_UNDER_RULING", "value": true}, "live_reachable": {"reason": "EMS_NOT_APPLICABLE_RULE_ABSENT", "value": false}}
+fixture_evaluable_count 16 expected 16
+fixture_evaluable_complement 5 expected 5
+live_reachable_count 0 expected 0
+live_reachable_complement 21 expected 21
+known Phase 34 difference: fixture_evaluable_count observed 16 recorded 0
+DIFFERENCES 0
+```

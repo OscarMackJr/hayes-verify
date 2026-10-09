@@ -55,6 +55,7 @@
         "tests/test_demo1b_review_gate_record.py",
         "tests/test_demo1b_run.py",
         "tests/test_demo3_fixture_run_corpus.py",
+        "tests/test_demo3_fixture_run_end_to_end.py",
         "tests/test_demo3_fixture_run_entry.py",
         "tests/test_demo3_fixture_run_schemas.py",
         "tests/test_demo3_fixture_run_seal.py",

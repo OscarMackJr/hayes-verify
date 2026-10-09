@@ -518,3 +518,109 @@ That one failure is the partition gate seeing the Task 2 file before its manifes
 Task 2 adds. The Task 2 file was moved out of `tests/` into `$SP` (sha256 c3a6c5d42c5d..., copy kept)
 and the partition file alone was re-run: `11 passed in 1.26s`. All 108 other nodes, the profile
 boundaries test (`len(outside) == 51`) included, passed.
+
+After the Task 1 commit (b190bfb4f9): porcelain 266, `EVIDENCE_UNCHANGED 28 a87635ac...78ba`,
+E0 = 1, G0 = 3, pinned-file diff EXIT=0, `tests/test_lint_line_length_regression.py`
+`8 passed in 3.56s`.
+
+## 37-05 Task 2
+
+Start readings: HEAD b190bfb4f9, porcelain 267 (266 plus the not yet committed Task 2 test file),
+E0 = 1, G0 = 3, `EVIDENCE_UNCHANGED 28 a87635ac...78ba`. Module sha256 before any Task 2 disarm:
+47765375ad906ff26657cc46196d2ffac758f08cbb602bbddd8b7bfc81827d77 (equal to `module-green.py` and to
+the committed blob; `git diff --quiet -- src/hayes_verify/demo3_fixture_run.py` exit 0 after each
+undo). The module is not edited by Task 2; each disarm below was applied with Edit and undone with
+Edit.
+
+Scratch script `$SP/task2_controls.py` (the same helpers the tests call, on the unaltered and the
+altered document; the 20-control copy is of the real-authority package):
+
+```
+citation_problems unaltered: 0
+citation_problems altered: 1
+reported: ['EMS-CTRL-009: EV-0001 digest']
+package errors, 21 controls: 0
+package errors, 20 controls: 14
+```
+
+RED R-A, three disarms together (`_read_bound_inputs` digests `raw[:-1]`; a second
+`collect_every_control` call in `build_document`; `run_fixture` always uses the package file name),
+the whole file run:
+
+```
+FAILED ...::test_the_entry_runs_all_21_controls_into_a_valid_package
+E  AssertionError: {'acquire': 1, 'collect': 2, 'evaluate': 1}   [expected collect 1]
+FAILED ...::test_the_same_entry_writes_the_test_only_artifact_under_supplied_seam_records
+E  AssertionError: assert 'FIXTURE_RUN_PACKAGE.json' == 'FIXTURE_RUN_TEST_ONLY_ARTIFACT.json'
+FAILED ...::test_the_written_bindings_equal_recomputed_digests
+E  AssertionError: ('clean', 'real')   [design_record sha256 1b993896...6cc8a != 275c8f5c...d60]
+FAILED ...::test_the_mismatch_fixture_reaches_fail_end_to_end
+E  AssertionError: assert 'FIXTURE_RUN_PACKAGE.json' == 'FIXTURE_RUN_TEST_ONLY_ARTIFACT.json'
+4 failed, 3 passed in 96.71s (0:01:36)
+```
+
+RED R-B, two disarms together (`_record_digests` returns each digest reversed; the real-authority
+package given `cited = ["EV-0001"]` for every control):
+
+```
+FAILED ...::test_real_authority_results_cite_nothing_in_process
+E  AssertionError: EMS-CTRL-009   [cited_records held {'evidence_record_id': 'EV-0001', ...}]
+FAILED ...::test_cited_records_bind_ids_to_acquired_digests
+E  AssertionError: clean   [24 problems, first 'EMS-CTRL-009: EV-0001 digest']
+2 failed, 5 passed in 91.24s (0:01:31)
+```
+
+RED R-C, the criteria mapping replaced by `{}` (so the mismatch fixture reaches no failure):
+
+```
+FAILED ...::test_the_mismatch_fixture_reaches_fail_end_to_end
+E  AssertionError: []   [expected the three failing controls]
+MISMATCH_FAIL_SET []
+1 failed, 6 passed in 99.49s (0:01:39)
+```
+
+RED R-D, a `slots` key added to the sealed mapping in `seal_document`:
+
+```
+FAILED ...::test_the_written_documents_hold_no_content_bundle_or_observation
+E  AssertionError: ('clean', 'real')   [assert ['slots'] == []]
+FAILED ...::test_the_entry_runs_all_21_controls_into_a_valid_package
+FAILED ...::test_the_same_entry_writes_the_test_only_artifact_under_supplied_seam_records
+E  "Additional properties are not allowed ('slots' was unexpected)"   [the closed schemas also refuse it]
+4 failed, 3 passed in 98.06s (0:01:38)
+```
+
+(The fourth failure of R-D is the mismatch test, for the same schema reason.)
+
+GREEN, whole file plus the shard partition file, `-rA -s`:
+
+```
+PASSED tests/test_demo3_fixture_run_end_to_end.py::test_the_entry_runs_all_21_controls_into_a_valid_package
+PASSED ...::test_the_same_entry_writes_the_test_only_artifact_under_supplied_seam_records
+PASSED ...::test_real_authority_results_cite_nothing_in_process
+PASSED ...::test_cited_records_bind_ids_to_acquired_digests
+PASSED ...::test_the_written_documents_hold_no_content_bundle_or_observation
+PASSED ...::test_the_written_bindings_equal_recomputed_digests
+PASSED ...::test_the_mismatch_fixture_reaches_fail_end_to_end
+18 passed in 100.38s (0:01:40)
+NEGATIVE_CONTROL controls 20 errors 14
+ALTERED_DIGEST clean unaltered 0 altered 1
+ALTERED_DIGEST mismatch unaltered 0 altered 1
+```
+
+The mismatch fixture, run through the same entry under the stand-in records, observed (not
+pre-registered; nothing was shaped to reach it): 3 FAIL, 8 PASS, 5 HUMAN_REVIEW_REQUIRED, 5
+UNSUPPORTED. FAIL controls: EMS-CTRL-009 `FIELD_VALUE_MISMATCH`, EMS-CTRL-013
+`FIELD_VALUE_MISMATCH`, EMS-CTRL-042 `ARTIFACT_NOT_OBSERVED`. PASS: 010, 012, 014, 015, 018, 019,
+022, 039. HUMAN_REVIEW_REQUIRED: 011, 017, 020, 021, 079. UNSUPPORTED: 030, 033, 052, 062, 075.
+Under the real-authority records the mismatch fixture's package has no FAIL.
+
+Sealed files of the clean fixture, each written twice by `$SP/two_runs.py` into different
+directories (the returned sha256 equals the file's sha256 on every run):
+
+```
+real 1 FIXTURE_RUN_PACKAGE.json 33734 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3
+real 2 FIXTURE_RUN_PACKAGE.json 33734 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3
+seam 1 FIXTURE_RUN_TEST_ONLY_ARTIFACT.json 29012 a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf
+seam 2 FIXTURE_RUN_TEST_ONLY_ARTIFACT.json 29012 a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf
+```

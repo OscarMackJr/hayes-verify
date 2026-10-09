@@ -93,3 +93,54 @@ entries): `/$defs/digest_hex` -> `MEASURED:ACCEPTANCE_PACKET:not_predicted.evide
 both bases are already in the measurement and neither source is synthetic.
 
 The checks of this plan are driven by Task 2's tests; their RED and GREEN are recorded there.
+
+## 37-03 Task 2
+
+The builder and both schemas were committed in Task 1, so each check is shown by a disarm: the
+committed test function is called, in a scratch script in `$SP`, with an in-memory
+`copy.deepcopy` weakening of the schema it receives (the closed-schema tests with the builder and
+the schema path rebound in memory to the mutated schema, so the equality leg passes and only the
+named predicate can fire). No schema file on disk was edited. Each call below raised
+`AssertionError` (NOT_FAILED list empty):
+
+- test_package_schema_refuses_test_only_seam: item reference repointed to `fixture_result` (failed at position 0)
+- test_test_only_schema_refuses_ems_authority: item reference repointed to `fixture_result` (failed at position 0)
+- test_each_schema_refuses_the_other_record_kind_and_statement: record_kind, fixture_statement and test_only_statement consts dropped
+- test_every_object_level_refuses_an_undeclared_key: root additionalProperties true (path `()`); control item open (path `('controls', 0)`)
+- test_the_schemas_have_no_field_for_bundles_observations_clock_or_run_root: a `recorded_at_utc` property added to the item
+- test_the_schemas_admit_empty_and_non_empty_citation_lists: `maxItems` 0 on cited_records; digest pattern admitting 63 hex
+- test_the_controls_array_is_21_in_binding_order: min/maxItems removed; the prefixItems order pin removed
+- test_the_bindings_block_is_closed_and_patterned: bindings open; commit pattern admitting 39 hex; record path unpinned
+- test_the_package_schema_is_closed_and_equals_its_builder: mismatch_detail open; reserved property name added; unconstrained string node; schema differing from the builder
+- test_the_test_only_artifact_schema_is_closed_and_equals_its_builder: mismatch_detail open; `$id` carrying `result`
+- test_the_schema_caps_cite_the_measurement: committed digest pattern widened to 65 hex
+- test_the_two_certified_package_schemas_are_byte_unchanged: a wrong pin (failed naming schemas/demo1a_assessment_package.schema.json)
+
+RED, load-bearing leg, quoted: the scratch script `counts.py` printed, for the stamped sample (a
+real sample whose first result has `applicability_source` TEST_ONLY_SEAM):
+
+```
+weakened in-memory package schema, stamped sample errors: 0
+committed package schema, stamped sample errors: 1
+```
+
+`test_the_reference_constraint_is_load_bearing` run alone with `-rA`:
+
+```
+PASSED tests/test_demo3_fixture_run_schemas.py::test_the_reference_constraint_is_load_bearing
+1 passed in 110.75s (0:01:50)
+```
+
+It asserts 0 errors with `builder._result_variant` rebound to the fixture variant and at least 1
+after `monkeypatch.undo()`. The committed `_result_variant` is the rebound name's original; the
+disarm touches only the in-memory module attribute.
+
+First GREEN attempt, whole new file: `1 failed, 12 passed in 114.35s`. The failing node was
+`test_the_schemas_have_no_field_for_bundles_observations_clock_or_run_root`; its pinned property-name
+set (a new assertion of this plan) missed `outcome`, a property of the stamp rule copied from the
+evaluator-output builder. The pin was corrected by adding `outcome`; no earlier assertion changed.
+
+GREEN: `tests/test_demo3_fixture_run_schemas.py tests/test_suite_shard_partition.py
+tests/test_demo3_layer_hygiene.py tests/test_demo3_w1_reach.py tests/test_demo3_evaluator_output.py`
+together: `42 passed in 333.52s (0:05:33)`. Hygiene helper over the two schemas, the builder and
+the test file: `[]`. The certified package schemas matched their pins in the raw byte form.

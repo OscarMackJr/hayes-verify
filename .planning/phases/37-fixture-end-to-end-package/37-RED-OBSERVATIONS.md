@@ -36,3 +36,36 @@ Verify command output: `(True, True, 0, [], [], True, {'TAG_PATTERN': 'refs/tags
 
 P5 readings after the task's files were written: `EXIT=0`, `0`, `EVIDENCE_UNCHANGED 28
 a87635ac8b122d32517b5d4b79b47ecedba9d295269b6f015269bf82314278ba`, E0 = 1, G0 = 3.
+
+## 37-02 Task 2
+
+Backup of the test file in the scratch directory, sha256
+`eda9760b073e1ea7023f8056cf5065309c4dfa6aed784990a9f1c0dfc959ef07`. The helpers pre-existed
+(Task 1), so each check is shown by a committed disarm leg or by a hand disarm of one predicate.
+
+RED (a), the committed disarm leg of the hygiene helper, run alone with `-s`:
+
+```
+hygiene leg (reported, not reported, reported): True False True
+PASSED tests/test_demo3_fixture_run_corpus.py::test_the_hygiene_helper_is_load_bearing
+1 passed in 0.44s
+```
+
+RED (b), expected set of the ruled-slot test changed to `set()` in the working copy only:
+
+```
+FAILED tests/test_demo3_fixture_run_corpus.py::test_the_clean_manifest_differs_from_the_phase_36_content_in_exactly_the_two_ruled_slots
+E       AssertionError: assert {'S013_RULESE...ORKFLOW_BLOB'} == set()
+E         Extra items in the left set:
+E         'S013_RULESETS'
+E         'S042_WORKFLOW_BLOB'
+1 failed in 0.82s
+```
+
+Restored by hand with Edit; sha256 of the working copy equals the backup's
+(`eda9760b073e1ea7023f8056cf5065309c4dfa6aed784990a9f1c0dfc959ef07`).
+
+GREEN, `tests/test_demo3_fixture_run_corpus.py tests/test_suite_shard_partition.py
+tests/test_demo2_fixture_sweep.py` together: `88 passed in 4.65s` (13 items from the new file, 0
+failed). The disarm leg of `hygiene.tree_state` is asserted inside
+`test_the_tree_state_helper_reports_an_added_changed_and_removed_file` and passed.

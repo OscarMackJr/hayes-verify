@@ -1811,7 +1811,7 @@ compared against the counts pre-registered in Phase 34, any difference being rep
   3. The derived support matrix is compared with the pre-registered counts in a committed record that
      states the actual figures and reports any difference; it contains no aggregate score and no
      compliance claim.
-**Plans**: TBD
+**Plans**: 9 plans, waves 1-9 sequential: 37-01 read-only confirmation of CR36-W1..W4 (R37-P2) + standing rules; 37-02 clean and mismatch fixtures by code (R37-P4); 37-03 package schema + test-only artifact schema, each refusing the other; 37-04 entry module, assembly half + slot-naming refusal + SEC-23-01 50 to 51 (R37-P1); 37-05 sealing, output confinement, SC1 end to end (R37-P3); 37-06 launcher + SEC-23-01 51 to 52 (R37-P1); 37-07 goldens + fresh-process replay (SC2); 37-08 observed matrix + comparison record, schema and view (SC3); 37-09 file hygiene sweep + credential and network sweeps. The three-shard close run and final DEMO-0 pass are the orchestrator's.
 
 ### Phase 38: Closing Gate -- Run Request & Blocking Ruling
 **Goal**: A prepared run-authorization request and a draft Scope amendment name the target, every

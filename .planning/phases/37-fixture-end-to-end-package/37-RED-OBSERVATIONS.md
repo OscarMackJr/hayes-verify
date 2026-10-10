@@ -624,3 +624,212 @@ real 2 FIXTURE_RUN_PACKAGE.json 33734 94826fc054f00e95cf2344d31f67e779ad37dc7b64
 seam 1 FIXTURE_RUN_TEST_ONLY_ARTIFACT.json 29012 a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf
 seam 2 FIXTURE_RUN_TEST_ONLY_ARTIFACT.json 29012 a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf
 ```
+
+## 37-06 Task 1
+
+Start readings: HEAD 1efa113adc, N0 = 266, E0 = 1, G0 = 3, `EVIDENCE_RECORDED 28 a87635ac...78ba`,
+package path printed under this repository's `src/hayes_verify`. `$SP` =
+C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-06. Backups in `$SP` before any disarm, sha256:
+boundaries file ec46849dad8c40325cb3a59f6c49f35d0b9d631515b641b17228eaf658cbc27d (before the R37-P1
+edit), launcher (GREEN) bcb2bed5c50ec69f0ddc609cc8ef77ea14426dfa132e3b4c4150a1ae5498d53a, entry
+47765375ad906ff26657cc46196d2ffac758f08cbb602bbddd8b7bfc81827d77.
+
+R37-P1 edit, the only change to `tests/test_demo1a_profile_boundaries.py` (in the same commit as the
+launcher module):
+
+```
+-    assert len(outside) == 51
++            "fixture_package_launcher.py",      (member of new_since_phase_23)
++    assert len(outside) == 52
+```
+
+`assert len(outside - new_since_phase_23) == 35` and `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS` are not touched.
+
+GREEN, the launcher test file before any disarm: `13 passed in 308.79s (0:05:08)`. Six-file run
+(launcher, profile boundaries, seam isolation, layer confinement, entry, shard partition):
+`106 passed in 492.14s (0:08:12)`; the three profile-boundary checks the plan names
+(`test_the_module_scope_figures_are_the_measured_set` at 52,
+`test_the_outside_glob_routing_exemptions_are_the_measured_set`,
+`test_no_module_at_all_consumes_a_profile_except_through_the_phase_23_gate`) are on PASSED lines. After
+the REDs one assertion was added to the new test file (the literal exit codes
+`(launcher.EXIT_OK, launcher.EXIT_REFUSED) == (0, 2)`, because every other reading is symbolic and a
+changed constant would not otherwise be seen), and the file was re-run: `13 passed in 285.23s
+(0:04:45)`.
+
+Each RED below is a failing run of ONE node id against the launcher (or, for the entry check, the
+entry) with a named line disarmed on disk (backup in `$SP`, undone by hand with Edit; after each
+group the launcher sha256 read bcb2bed5c50e... again and the entry's read 47765375ad90... with
+`git diff --quiet` exit 0). The in-test monkeypatch legs are in addition. No module-absent,
+collection or import failure is used as a RED. The node ids that use the real-authority records
+fixture (about 90 s of git object reads) are marked.
+
+RED 1, a never-called function holding a function-local import of a seam module name appended to
+the launcher:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_closure_reaches_no_seam_top
+E  Left contains one more item: "hayes_verify.fixture_package_launcher: reaches ['demo3_applicability_seam']"
+1 failed in 0.67s
+```
+
+RED 2, a never-called function holding a function-local `socket` import appended to the launcher:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_adds_no_network_capable_reach_beyond_the_resolver
+E  Left contains 2 more items, first extra item: "forbidden reach ['socket', 'subprocess'] differs from the resolver's"
+1 failed in 0.51s
+```
+
+Hit sets by `$SP/hitsets.py` (committed launcher against a `$SP`-side planted copy with a direct
+socket import):
+
+```
+resolver hits ['subprocess']
+launcher hits ['subprocess']
+launcher problems []
+planted hits ['socket', 'subprocess']
+planted problems ["forbidden reach ['socket', 'subprocess'] differs from the resolver's", "direct forbidden imports ['socket']"]
+```
+
+RED 3, a never-called function holding `from hayes_verify import fixture_package_launcher` appended
+to `src/hayes_verify/demo3_fixture_run.py` (the entry; restored by hand, sha256 47765375...0827d77,
+`git diff --quiet` exit 0):
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_entry_closure_does_not_reach_the_launcher_or_the_resolver
+E  Left contains 3 more items, first extra item: 'imports fixture_package_launcher'
+1 failed in 1.09s
+```
+
+RED 4a to 4e, one disarm each on the launcher, node
+`test_the_launcher_spells_no_marker_outcome_token_or_profile_path`: (a) the marker string as a module
+constant; (b) the string `FAIL` as a module constant; (c) a bare assert in a function; (d) a
+function returning the name `RESOLVED_OUTCOMES`; (e) a function calling `open("x")`:
+
+```
+4a  E  Left contains one more item: 'fixture_package_launcher.py:112: stamps the marker'      1 failed in 0.74s
+4b  E  AssertionError: assert ['112: constant FAIL'] == []                                  1 failed in 0.44s
+4c  E  AssertionError: assert ['113: bare assert'] == []                                    1 failed in 0.63s
+4d  E  AssertionError: assert ['113: name RESOLVED_OUTCOMES'] == []                         1 failed in 0.46s
+4e  E  AssertionError: assert ['113: call open'] == []                                      1 failed in 0.67s
+```
+
+RED 5a, a fourth option `--applicability` added to `build_parser`:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_accepts_no_applicability_argument
+E  AssertionError: ['--applicability', '--ems-repository-root', '--fixture-dir', '--help', '--out-dir', '-h']
+E  Extra items in the left set: '--applicability'
+1 failed in 0.91s
+```
+
+RED 5b, the `applicability_records` keyword of the `run_fixture` call in `main` bound to
+`args.fixture_dir` (a parsed argument) instead of the resolver's result:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_accepts_no_applicability_argument
+E  Left contains one more item: "the applicability_records keyword is not the resolver's result"
+1 failed in 0.66s
+```
+
+RED 6, `_stamped` returns `dict(record)` (the stamp not added), node
+`test_the_launcher_stamps_ems_authority_and_changes_nothing_else` (real-authority fixture):
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_stamps_ems_authority_and_changes_nothing_else
+E  AssertionError: assert {'EMS-CTRL-00...2', ...}, ...} == {'EMS-CTRL-00...T', ...}, ...}
+1 failed in 193.24s (0:03:13)
+```
+
+RED 7a, `EXIT_REFUSED` set to 1 (real-authority fixture):
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_refuses_and_writes_nothing
+E  assert (0, 1) == (0, 2)
+1 failed in 98.02s (0:01:38)
+```
+
+RED 7b, the resolver wrapper's `except` clause emptied (`except () as exc`), so an unreadable EMS
+checkout is not converted to a named refusal; node
+`test_the_ems_authority_refusal_is_load_bearing` (real-authority fixture):
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_ems_authority_refusal_is_load_bearing
+E  hayes_verify.demo1a_applicability_resolution.ApplicabilityPreconditionError: ems_repository_root WindowsPath('...') is not a confirmed git toplevel
+1 failed in 91.41s (0:01:31)
+```
+
+RED 7c, `main`'s `except` clause emptied (`except () as exc`), so the entry's and the writer's refusals
+escape as exceptions; node `test_the_launcher_refuses_and_writes_nothing` (real-authority fixture):
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_launcher_refuses_and_writes_nothing
+E  hayes_verify.demo1a_assessment_package_writer.PackageSealRefusedError: PACKAGE_ALREADY_SEALED: a file of this name already exists in the directory
+1 failed in 95.60s (0:01:35)
+```
+
+RED 8, the `--applicability` option of RED 5a left in place, node
+`test_the_argument_surface_refusal_is_load_bearing` (real-authority fixture); the armed reading no
+longer exits with status 2:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_argument_surface_refusal_is_load_bearing
+E  Failed: DID NOT RAISE <class 'SystemExit'>
+1 failed in 97.23s (0:01:37)
+```
+
+RED 9, the launcher's pre-check line replaced by `code = None`, node
+`test_a_refused_output_location_resolves_nothing` (real-authority fixture). The three readings of
+the leg are asserted in the committed test: armed, resolver call count 0 for an absent and a
+junctioned output directory and 1 for an existing empty one; public `entry.output_refusal`
+disarmed in a `monkeypatch.context()` of its own, count +1, refusal `OUTPUT_ROOT_ABSENT` raised by
+`run_fixture`, no directory created; restored, the resolver spy still installed and bound, count
+unchanged for a fresh refused call. The on-disk disarm gives:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_a_refused_output_location_resolves_nothing
+E  AssertionError: assert (2, '', 1) == (2, '', 0)
+1 failed in 97.95s (0:01:37)
+```
+
+RED 10, `_stamped` returning `dict(record)` (as in RED 6), node `test_the_stamp_is_load_bearing`
+(real-authority fixture); the armed first call no longer returns `EXIT_OK`:
+
+```
+FAILED tests/test_demo3_fixture_run_launcher.py::test_the_stamp_is_load_bearing
+E  assert (2 == 0)
+E   +  where 0 = launcher.EXIT_OK
+1 failed in 97.57s (0:01:37)
+```
+
+Check by check, whether a failing run was actually observed on disk (not only the in-test leg):
+closure to a seam top yes (RED 1); network reach beyond the resolver yes (RED 2, with the planted-copy
+hit sets); entry closure reaching the launcher yes (RED 3); marker, outcome token, banned name,
+bare assert, file read yes (RED 4a-e); no applicability argument yes, both the option set and the AST
+binding (RED 5a, 5b); stamp yes (RED 6, RED 10); exit codes yes (RED 7a); the unreadable-authority
+refusal yes (RED 7b); the entry and writer refusals yes (RED 7c); the argument-surface refusal yes
+(RED 8); the output-location pre-check yes (RED 9). Not observed as a separate on-disk RED: the
+`find_spec` / tail-guard test (a static fact, not a refusal), the AST helper's planted control is
+exercised by RED 5b rather than by editing the helper, and the `FIXTURE_MANIFEST_UNUSABLE` and
+`OUTPUT_ROOT_IS_A_LINK` readings of the refusals node, which come from the entry's own checks that
+37-05 disarmed.
+
+Package the launcher wrote from the clean fixture, by the real command
+`./.venv/Scripts/python.exe -m hayes_verify.fixture_package_launcher --fixture-dir
+tests/demo3_run_fixtures/clean --out-dir <dir under $SP>`, run twice into different directories
+(`EXIT=0`, stderr empty, one line of stdout):
+
+```
+{"byte_count": 33734, "file_name": "FIXTURE_RUN_PACKAGE.json", "record_kind": "DEMO3_FIXTURE_RUN_PACKAGE", "sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"}
+file on disk: 33734 bytes, sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3
+registered before dispatch:                                                94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3
+```
+
+The two digests are equal. The second run's line is recorded in the SUMMARY.
+
+## 37-06 Task 2
+
+The full `tests/test_demo0_*.py` pass named in this plan's Task 2 step 1 (threat T-37-55) is NOT run
+by this executor, by the orchestrator's instruction (the last executor that waited on it was killed
+by the watchdog; it takes about 85 minutes). T-37-55 is therefore OPEN: the reading is owed by the
+orchestrator and is recorded here as not performed. Nothing in this ledger claims its result.

@@ -1117,10 +1117,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo3_control_collectors.py",
             "demo3_control_evaluators.py",
             "demo3_fixture_run.py",
+            "fixture_package_launcher.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 51
+    assert len(outside) == 52
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

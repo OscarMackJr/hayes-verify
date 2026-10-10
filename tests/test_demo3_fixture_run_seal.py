@@ -154,8 +154,8 @@ def _attempt(case: Path, root: Path, output, records, chdir_to: Path | None = No
     if chdir_to is None:
         label = _outcome(call)
     else:
-        with pytest.MonkeyPatch.context() as monkeypatch:
-            monkeypatch.chdir(chdir_to)
+        with pytest.MonkeyPatch.context() as working_directory:
+            working_directory.chdir(chdir_to)
             label = _outcome(call)
     return label + ("+changed" if _listing(case) != before else "")
 
@@ -389,8 +389,8 @@ def test_out_dir_confinement_refusals(tmp_path: Path, seam_records: dict) -> Non
         relative_case = _case(tmp_path)
         relative_root = _fake_root(relative_case)
         listed = _listing(relative_case)
-        with pytest.MonkeyPatch.context() as monkeypatch:
-            monkeypatch.chdir(relative_root)
+        with pytest.MonkeyPatch.context() as working_directory:
+            working_directory.chdir(relative_root)
             direct = _outcome(
                 lambda target=relative, top=relative_root: entry.run_fixture(
                     fixture_directory=corpus.CLEAN_DIRECTORY,

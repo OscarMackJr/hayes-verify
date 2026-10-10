@@ -1737,3 +1737,36 @@ E0 = 1; G0 = 3; porcelain count 266.
 
 The three-shard full-suite run and the final `tests/test_demo0_*.py` pass were NOT run by this plan.
 
+
+## Phase close -- shard 2 exposed a Phase 37 regression; repaired by the orchestrator
+
+Shard 2 at HEAD 3e5b71bba1 (2026-10-10), the run's own summary line:
+
+    3 failed, 2064 passed, 1 skipped in 4344.65s (1:12:24)
+
+Two of the three ids are among the nine known failures (36-SUITE-RUN.md, Failed ids). The third
+was new and was caused by Phase 37:
+
+    FAILED tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record
+    AssertionError: {'test_demo3_fixture_run_seal.py': ['(u) line 157: monkeypatch is rebound', '(u) line 392: monkeypatch is rebound']}
+
+That v4.1 sweep walks every test source and refuses a rebinding of the fixture name. The seal
+test file (37-05) bound it twice as the target of a `with pytest.MonkeyPatch.context() as ...`
+block. No per-plan run named this sweep, so it was seen only in the full suite.
+
+Repair (P4 repair clause: a Phase 37 test module, minimal edit, no existing assertion changed,
+no frozen artifact and no src file touched): the two `with` targets in
+`tests/test_demo3_fixture_run_seal.py` are renamed to `working_directory`, 4 lines changed.
+The sweep was not edited.
+
+GREEN after the repair:
+
+    tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record
+    1 passed in 25.07s
+
+    tests/test_demo3_fixture_run_seal.py tests/test_demo3_fixture_run_file_hygiene.py tests/test_demo1b_consumption_record.py
+    51 passed in 159.24s (0:02:39)
+
+Shard 2 is re-run in full after this commit; the first shard-2 run above is not the phase-close
+reading. Shard 1 ran before the repair and does not contain the consumption-record sweep; it
+contains the seal file, which is re-run above.

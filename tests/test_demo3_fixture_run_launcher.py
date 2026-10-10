@@ -639,3 +639,121 @@ def test_the_launcher_command_is_importable_as_a_module() -> None:
     text = LAUNCHER_PATH.read_text(encoding="utf-8")
     assert text.rstrip("\n").endswith('if __name__ == "__main__":\n    raise SystemExit(main())')
     assert launcher.MODULE_NAME == "fixture_package_launcher"
+
+
+# ---------------------------------------------------------------------------------------------
+# CR37-W8 (plan 37-10): the launcher's own protected-tree refusal, through `main`
+# ---------------------------------------------------------------------------------------------
+
+FAKE_ROOT_FILES = (
+    entry.DESIGN_RECORD_RELATIVE_PATH,
+    entry.DESIGN_RULING_RELATIVE_PATH,
+    entry.CRITERIA_RECORD_RELATIVE_PATH,
+    entry.PACKAGE_SCHEMA_RELATIVE_PATH,
+    entry.TEST_ONLY_SCHEMA_RELATIVE_PATH,
+)
+
+
+def _fake_launcher_root(case: Path) -> Path:
+    """A repository root of its own under `case`, holding copies of the five bound files."""
+    root = case / "root"
+    for relative in FAKE_ROOT_FILES:
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((REPO_ROOT / relative).read_bytes())
+    return root
+
+
+def _share_spelling(path: Path, host: str = "localhost") -> Path:
+    text = str(path)
+    if len(text) < 3 or text[1] != ":" or text[2] != "\\":
+        raise ValueError(f"not an absolute drive-letter path: {text}")
+    return Path("\\\\" + host + "\\" + text[0] + "$" + text[2:])
+
+
+def _share_reachable(path: Path) -> bool:
+    try:
+        return _share_spelling(path).is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+def test_the_launcher_refuses_a_protected_tree_under_its_own_root(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    helper_records: list[dict],
+) -> None:
+    before = hygiene.real_evidence_state()
+    calls = {"count": 0}
+    real = launcher.resolve_real_applicability
+
+    def spy(*, ems_repository_root):
+        calls["count"] += 1
+        return real(ems_repository_root=ems_repository_root)
+
+    ems = str(measurement.EMS_ROOT)
+    reachable = _share_reachable(_fresh(tmp_path, "probe"))
+    print("SHARE_FORM observed" if reachable else "SHARE_FORM unreachable")
+
+    def prepare(name: str, present: bool) -> tuple[Path, Path, Path]:
+        case = _fresh(tmp_path, name)
+        root = _fake_launcher_root(case)
+        out = root / "evidence" / "x"
+        if present:
+            out.mkdir(parents=True)
+        monkeypatch.setattr(launcher, "REPOSITORY_ROOT", root)
+        return case, root, out
+
+    def once(case: Path, output: Path) -> tuple[int, str, str, bool, int]:
+        listing = _listing(case)
+        start = calls["count"]
+        status, stdout, stderr = _run(capsys, _argv(CLEAN, output, "--ems-repository-root", ems))
+        return status, stdout, stderr, _listing(case) == listing, calls["count"] - start
+
+    with pytest.MonkeyPatch.context() as cached:
+        _use_cached_resolution(cached, helper_records)
+        monkeypatch.setattr(launcher, RESOLVER_NAME, spy)
+        plans = [("absent", False, False), ("present", True, False)]
+        if reachable:
+            plans += [("share_absent", False, True), ("share_present", True, True)]
+        readings = []
+        for label, present, shared in plans:
+            case, _root, out = prepare(label, present)
+            readings.append((label, *once(case, _share_spelling(out) if shared else out)))
+
+        leg_case, _leg_root, leg_out = prepare("leg_one", True)
+        with monkeypatch.context() as pre_check_off:
+            pre_check_off.setattr(entry, "output_refusal", lambda **_keywords: None)
+            leg_one = once(leg_case, leg_out)
+
+        armed_case, _armed_root, armed_out = prepare("leg_two_armed", True)
+        armed = once(armed_case, armed_out)
+        open_case, open_root, open_out = prepare("leg_two", True)
+        with monkeypatch.context() as predicate_off:
+            predicate_off.setattr(entry, "_output_outside_protected_trees", lambda *_a, **_k: True)
+            leg_two = once(open_case, open_out)
+        written = (open_root / "evidence" / "x" / entry.PACKAGE_FILE_NAME).is_file()
+        restored_case, _restored_root, restored_out = prepare("leg_two_restored", True)
+        restored = once(restored_case, restored_out)
+
+    for label, status, stdout, stderr, unchanged, spied in readings:
+        assert status == launcher.EXIT_REFUSED, f"PLANT_ACCEPTED {label} status {status}"
+        assert stdout == "", (label, stdout)
+        refusal = _refusal_of(stderr)
+        assert refusal == "OUTPUT_UNDER_PROTECTED_TREE", f"PLANT_ACCEPTED {label} {refusal}"
+        assert unchanged, label
+        assert spied == 0, (label, spied)
+
+    status, stdout, stderr, unchanged, spied = leg_one
+    assert (status, stdout, spied) == (launcher.EXIT_REFUSED, "", 1), leg_one
+    assert _refusal_of(stderr) == "OUTPUT_UNDER_PROTECTED_TREE"
+    assert unchanged
+
+    for reading in (armed, restored):
+        assert reading[0] == launcher.EXIT_REFUSED, reading
+        assert _refusal_of(reading[2]) == "OUTPUT_UNDER_PROTECTED_TREE"
+        assert reading[3] and reading[4] == 0, reading
+    assert leg_two[0] == launcher.EXIT_OK and leg_two[2] == "", leg_two
+    assert written
+    assert hygiene.real_evidence_state() == before

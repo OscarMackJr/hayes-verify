@@ -886,3 +886,384 @@ def test_no_seal_test_call_changes_the_real_evidence_tree(
         "kept.txt",
         "planted.txt",
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# CR37-C1 (plan 37-10): identity, share forms and network locations (D37-12, D37-17)
+# ---------------------------------------------------------------------------------------------
+
+PROTECTED_REFUSED = "refused:OUTPUT_UNDER_PROTECTED_TREE"
+
+
+def _share_spelling(path: Path, host: str = "localhost") -> Path:
+    """The administrative share spelling of an absolute drive-letter path."""
+    text = str(path)
+    if len(text) < 3 or text[1] != ":" or text[2] != "\\":
+        raise ValueError(f"not an absolute drive-letter path: {text}")
+    return Path("\\\\" + host + "\\" + text[0] + "$" + text[2:])
+
+
+def _extended_share_spelling(path: Path, host: str = "localhost") -> Path:
+    """The extended `\\\\?\\UNC\\` spelling of the same share path."""
+    return Path("\\\\?\\UNC\\" + str(_share_spelling(path, host))[2:])
+
+
+def share_form_reachable(path: Path) -> bool:
+    """Whether the localhost share spelling of `path` is an existing directory."""
+    try:
+        return _share_spelling(path).is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+def _share_variant(*segments: str, host: str = "localhost", extended: bool = False):
+    def build(root: Path, present: bool) -> Path:
+        (root / "evidence").mkdir(parents=True, exist_ok=True)
+        (root / "generated").mkdir(parents=True, exist_ok=True)
+        plain = root.joinpath(*segments)
+        if present:
+            plain.mkdir(parents=True, exist_ok=True)
+        if extended:
+            return _extended_share_spelling(plain, host)
+        return _share_spelling(plain, host)
+
+    return build
+
+
+SHARE_VARIANTS = {
+    "nested": _share_variant("evidence", "demo1a_runs", "x"),
+    "equal_evidence": _share_variant("evidence"),
+    "equal_generated": _share_variant("generated"),
+    "nested_generated": _share_variant("generated", "wave", "x"),
+    "case_nested": _share_variant("EVIDENCE", "x"),
+    "loopback_address": _share_variant("evidence", "demo1a_runs", "x", host="127.0.0.1"),
+    "extended_share": _share_variant("evidence", "demo1a_runs", "x", extended=True),
+}
+
+
+def _try(case: Path, root: Path, output, chdir_to: Path | None = None) -> str:
+    return _attempt(case, root, output, _fresh_seam_records(), chdir_to)
+
+
+def _blind_text(patch: pytest.MonkeyPatch) -> None:
+    """Make the text comparison unable to match anything, so that identity has to decide.
+    Only `_folded_parts` is replaced; `writer._normalised` is left alone."""
+    counter = itertools.count()
+    patch.setattr(entry, "_folded_parts", lambda _path: ("blind", next(counter)))
+
+
+def _case_and_root(tmp_path: Path) -> tuple[Path, Path]:
+    case = _case(tmp_path)
+    return case, _fake_root(case)
+
+
+def _blind_nested(tmp_path: Path) -> tuple[str, Path]:
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence" / "demo1a_runs" / "x").mkdir(parents=True)
+    return _try(case, root, root / "evidence" / "demo1a_runs" / "x"), root
+
+
+def _junction_below(tmp_path: Path) -> tuple[str, Path]:
+    """A junction to `<root>/evidence/x` with the output `<junction>/sub`, which exists."""
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence" / "x" / "sub").mkdir(parents=True)
+    link = case / "below"
+    _make_junction(root / "evidence" / "x", link)
+    return _try(case, root, link / "sub"), root
+
+
+def _symlink_form(tmp_path: Path) -> tuple[str, str | None]:
+    """The checker's form: a directory symlink to the share spelling of `<root>/evidence/x`
+    with the output `<link>/sub`. Returns the line to print and the reading, or None."""
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence" / "x" / "sub").mkdir(parents=True)
+    if not share_form_reachable(case):
+        return "SYMLINK_FORM uncreatable (no share)", None
+    link = case / "sym"
+    try:
+        os.symlink(_share_spelling(root / "evidence" / "x"), link, target_is_directory=True)
+    except OSError as error:
+        return f"SYMLINK_FORM uncreatable ({type(error).__name__})", None
+    _JUNCTIONS.append(link)
+    return "SYMLINK_FORM observed", _try(case, root, link / "sub")
+
+
+def _blind_readings(tmp_path: Path) -> dict[str, str]:
+    """Every plant the text comparison cannot decide. Call with the blind stub installed."""
+    found: dict[str, str] = {}
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence" / "demo1a_runs" / "x").mkdir(parents=True)
+    found["nested_present"] = _try(case, root, root / "evidence" / "demo1a_runs" / "x")
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence").mkdir()
+    found["equal_evidence"] = _try(case, root, root / "evidence")
+    case, root = _case_and_root(tmp_path)
+    (root / "generated").mkdir()
+    found["equal_generated"] = _try(case, root, root / "generated")
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence" / "demo1a_runs" / "x").mkdir(parents=True)
+    found["relative_nested"] = _try(case, root, Path("evidence/demo1a_runs/x"), chdir_to=root)
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence").mkdir()
+    found["absent_child"] = _try(case, root, root / "evidence" / "fresh_child")
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence").mkdir()
+    link = case / "to_evidence"
+    _make_junction(root / "evidence", link)
+    found["junction_to_evidence"] = _try(case, root, link)
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence" / "x").mkdir(parents=True)
+    link = case / "to_root"
+    _make_junction(root, link)
+    found["through_junction_to_root"] = _try(case, root, link / "evidence" / "x")
+    found["junction_below"] = _junction_below(tmp_path)[0]
+    return found
+
+
+def _blind_controls(tmp_path: Path) -> tuple[str, str]:
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence").mkdir()
+    (root / "ordinary").mkdir()
+    ordinary = _try(case, root, root / "ordinary")
+    case, root = _case_and_root(tmp_path)
+    (root / "evidence").mkdir()
+    (root / "evidence_notes").mkdir()
+    return ordinary, _try(case, root, root / "evidence_notes")
+
+
+def _nonexistent_share_output() -> Path:
+    name = "hv37q" + str(os.getpid()) + "z" + str(next(_UNIQUE))
+    return Path("\\\\localhost\\" + name + "\\out")
+
+
+def _network_plant(tmp_path: Path) -> str:
+    """An output under a share name that does not exist, against a fake root with no protected
+    directories (so the identity function returns at its first step)."""
+    case, root = _case_and_root(tmp_path)
+    return _try(case, root, _nonexistent_share_output())
+
+
+def _share_ordinary(tmp_path: Path) -> tuple[str, Path]:
+    case, root = _case_and_root(tmp_path)
+    ordinary = root / "ordinary"
+    ordinary.mkdir()
+    return _try(case, root, _share_spelling(ordinary)), ordinary
+
+
+def _share_present(tmp_path: Path, label: str = "nested") -> tuple[str, Path]:
+    case, root = _case_and_root(tmp_path)
+    return _try(case, root, SHARE_VARIANTS[label](root, True)), root
+
+
+def _false(*_arguments, **_keywords) -> bool:
+    return False
+
+
+def test_a_share_spelling_of_a_protected_tree_is_refused(tmp_path: Path) -> None:
+    before = hygiene.real_evidence_state()
+    reachable = share_form_reachable(_case(tmp_path))
+    print("SHARE_FORM observed" if reachable else "SHARE_FORM unreachable")
+    if reachable:
+        for label, variant in SHARE_VARIANTS.items():
+            for present in (True, False):
+                case, root = _case_and_root(tmp_path)
+                output = variant(root, present)
+                found = _try(case, root, output)
+                assert found == PROTECTED_REFUSED, f"PLANT_ACCEPTED {label} {present} {found}"
+                public = entry.output_refusal(output_directory=output, repository_root=root)
+                private = entry._first_output_refusal(output_directory=output, repository_root=root)
+                assert public == private == "OUTPUT_UNDER_PROTECTED_TREE", (label, public, private)
+        case, root = _case_and_root(tmp_path)
+        (root / "evidence" / "demo1a_runs" / "x").mkdir(parents=True)
+        shared_root = _share_spelling(root)
+        found = _try(case, shared_root, root / "evidence" / "demo1a_runs" / "x")
+        assert found == PROTECTED_REFUSED, f"PLANT_ACCEPTED shared root {found}"
+        case, root = _case_and_root(tmp_path)
+        under_missing = _share_spelling(root / "evidence" / "demo1a_runs" / "x")
+        found = _try(case, root, under_missing)
+        assert found == PROTECTED_REFUSED, f"PLANT_ACCEPTED missing protected {found}"
+        found, ordinary = _share_ordinary(tmp_path)
+        assert found == PROTECTED_REFUSED, f"PLANT_ACCEPTED ordinary share {found}"
+        assert not (ordinary / entry.TEST_ONLY_FILE_NAME).exists()
+    else:
+        with pytest.MonkeyPatch.context() as blind:
+            _blind_text(blind)
+            readings = _blind_readings(tmp_path)
+        for label, reading in readings.items():
+            assert reading == PROTECTED_REFUSED, f"PLANT_ACCEPTED {label} {reading}"
+        network = _network_plant(tmp_path)
+        assert network == PROTECTED_REFUSED, f"PLANT_ACCEPTED network {network}"
+    assert hygiene.real_evidence_state() == before
+
+
+def test_identity_refuses_a_protected_tree_when_the_text_comparison_is_blind(
+    tmp_path: Path,
+) -> None:
+    before = hygiene.real_evidence_state()
+    with pytest.MonkeyPatch.context() as blind:
+        _blind_text(blind)
+        readings = _blind_readings(tmp_path)
+        line, symlinked = _symlink_form(tmp_path)
+        controls = _blind_controls(tmp_path)
+    print(line)
+    for label, reading in readings.items():
+        assert reading == PROTECTED_REFUSED, f"PLANT_ACCEPTED {label} {reading}"
+    if symlinked is not None:
+        assert symlinked == PROTECTED_REFUSED, f"PLANT_ACCEPTED symlink form {symlinked}"
+    assert controls == ("completed+changed", "completed+changed"), controls
+    assert hygiene.real_evidence_state() == before
+
+
+def test_the_identity_check_is_load_bearing(tmp_path: Path) -> None:
+    reachable = share_form_reachable(_case(tmp_path))
+    share_readings: list[str] = []
+    with pytest.MonkeyPatch.context() as blind:
+        _blind_text(blind)
+        armed, _armed_root = _blind_nested(tmp_path)
+        assert armed == PROTECTED_REFUSED, f"PLANT_ACCEPTED armed {armed}"
+        with pytest.MonkeyPatch.context() as disarm:
+            disarm.setattr(entry, "_identity_reaches_protected", _false, raising=False)
+            disarmed, disarmed_root = _blind_nested(tmp_path)
+        written = (disarmed_root / "evidence" / "demo1a_runs" / "x" / entry.TEST_ONLY_FILE_NAME)
+        restored, _restored_root = _blind_nested(tmp_path)
+        if reachable:
+            with pytest.MonkeyPatch.context() as network_off:
+                network_off.setattr(entry, "_resolved_location_is_not_local", _false, raising=False)
+                share_readings.append(_share_present(tmp_path)[0])
+                with pytest.MonkeyPatch.context() as both_off:
+                    both_off.setattr(entry, "_identity_reaches_protected", _false, raising=False)
+                    both, both_root = _share_present(tmp_path)
+                    share_readings.append(both)
+                    share_written = (
+                        both_root / "evidence" / "demo1a_runs" / "x" / entry.TEST_ONLY_FILE_NAME
+                    )
+                    share_file = share_written.is_file()
+            share_readings.append(_share_present(tmp_path)[0])
+    print("LEG IDENTITY", armed, disarmed, restored, share_readings)
+
+    assert disarmed == "completed+changed", disarmed
+    assert written.is_file()
+    assert restored == PROTECTED_REFUSED, restored
+    if reachable:
+        assert share_readings == [PROTECTED_REFUSED, "completed+changed", PROTECTED_REFUSED]
+        assert share_file
+
+
+def test_the_resolved_form_walk_is_load_bearing(tmp_path: Path) -> None:
+    def as_given_only(output_directory):
+        return (Path(output_directory).absolute(),)
+
+    with pytest.MonkeyPatch.context() as blind:
+        _blind_text(blind)
+        armed, _armed_root = _junction_below(tmp_path)
+        assert armed == PROTECTED_REFUSED, f"PLANT_ACCEPTED armed {armed}"
+        with pytest.MonkeyPatch.context() as disarm:
+            disarm.setattr(entry, "_identity_walk_forms", as_given_only, raising=False)
+            disarmed, disarmed_root = _junction_below(tmp_path)
+        written = disarmed_root / "evidence" / "x" / "sub" / entry.TEST_ONLY_FILE_NAME
+        restored, _restored_root = _junction_below(tmp_path)
+        with pytest.MonkeyPatch.context() as network_off:
+            network_off.setattr(entry, "_resolved_location_is_not_local", _false, raising=False)
+            line, linked = _symlink_form(tmp_path)
+    print(line)
+    print("LEG RESOLVED_FORM", armed, disarmed, restored, linked)
+
+    assert disarmed == "completed+changed", disarmed
+    assert written.is_file()
+    assert restored == PROTECTED_REFUSED, restored
+    if linked is not None:
+        assert linked == PROTECTED_REFUSED, linked
+
+
+def test_the_network_location_refusal_is_load_bearing(tmp_path: Path) -> None:
+    reachable = share_form_reachable(_case(tmp_path))
+    armed = _network_plant(tmp_path)
+    assert armed == PROTECTED_REFUSED, f"PLANT_ACCEPTED armed {armed}"
+    with pytest.MonkeyPatch.context() as disarm:
+        disarm.setattr(entry, "_resolved_location_is_not_local", _false, raising=False)
+        disarmed = _network_plant(tmp_path)
+    restored = _network_plant(tmp_path)
+
+    share_readings: list[object] = []
+    if reachable:
+        with pytest.MonkeyPatch.context() as identity_off:
+            identity_off.setattr(entry, "_identity_reaches_protected", _false, raising=False)
+            share_readings.append(_share_present(tmp_path)[0])
+            share_readings.append(_share_ordinary(tmp_path)[0])
+            with pytest.MonkeyPatch.context() as both_off:
+                both_off.setattr(entry, "_resolved_location_is_not_local", _false, raising=False)
+                opened, opened_directory = _share_ordinary(tmp_path)
+            share_readings.append(opened)
+            share_file = (opened_directory / entry.TEST_ONLY_FILE_NAME).is_file()
+            share_readings.append(_share_present(tmp_path)[0])
+            share_readings.append(_share_ordinary(tmp_path)[0])
+    print("LEG NETWORK", armed, disarmed, restored, share_readings)
+
+    assert disarmed == "refused:OUTPUT_ROOT_ABSENT", disarmed
+    assert restored == PROTECTED_REFUSED, restored
+    if reachable:
+        assert share_readings == [PROTECTED_REFUSED] * 2 + ["completed+changed"] + (
+            [PROTECTED_REFUSED] * 2
+        ), share_readings
+        assert share_file
+
+    case, root = _case_and_root(tmp_path)
+    ordinary = root / "ordinary"
+    ordinary.mkdir()
+    rule = entry._resolved_location_is_not_local
+    assert rule(ordinary) is False
+    assert rule(Path("\\\\?\\" + str(ordinary))) is False
+    assert rule(Path("relative_probe")) is False
+    assert rule(_share_spelling(ordinary)) is True
+    assert rule(_extended_share_spelling(ordinary)) is True
+
+    # A rebinding in memory, not a real volume: the writer's resolution returns a path with no
+    # drive at all, the shape a stripped volume-GUID form takes.
+    counter = itertools.count()
+    with pytest.MonkeyPatch.context() as no_drive:
+        no_drive.setattr(
+            writer, "_normalised", lambda _p: Path("volumeguid" + str(next(counter))) / "x"
+        )
+        driveless = rule(ordinary)
+        driveless_reading = _try(case, root, ordinary)
+    assert driveless is True
+    assert driveless_reading == PROTECTED_REFUSED, driveless_reading
+    assert not (ordinary / entry.TEST_ONLY_FILE_NAME).exists()
+    assert rule(ordinary) is False
+
+
+def test_an_identity_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
+    def plant() -> tuple[str, Path]:
+        case, root = _case_and_root(tmp_path)
+        (root / "evidence").mkdir()
+        ordinary = root / "ordinary"
+        ordinary.mkdir()
+        return _try(case, root, ordinary), ordinary
+
+    def unreadable(_path):
+        raise PermissionError("identity unreadable")
+
+    counter = itertools.count(1000)
+
+    def zero_identity(_path):
+        return (next(counter), 0)
+
+    with pytest.MonkeyPatch.context() as raising:
+        raising.setattr(entry, "_identity_of", unreadable, raising=False)
+        raised, raised_directory = plant()
+    with pytest.MonkeyPatch.context() as zero:
+        zero.setattr(entry, "_identity_of", zero_identity, raising=False)
+        zeroed, zero_directory = plant()
+    assert raised == PROTECTED_REFUSED, f"PLANT_ACCEPTED unreadable identity {raised}"
+    assert zeroed == PROTECTED_REFUSED, f"PLANT_ACCEPTED zero identity {zeroed}"
+    assert not (raised_directory / entry.TEST_ONLY_FILE_NAME).exists()
+    assert not (zero_directory / entry.TEST_ONLY_FILE_NAME).exists()
+
+    with pytest.MonkeyPatch.context() as nothing:
+        nothing.setattr(entry, "_identity_of", lambda _path: None, raising=False)
+        none_reading, none_directory = plant()
+    restored, restored_directory = plant()
+    assert none_reading == "completed+changed", none_reading
+    assert (none_directory / entry.TEST_ONLY_FILE_NAME).is_file()
+    assert restored == "completed+changed", restored
+    assert (restored_directory / entry.TEST_ONLY_FILE_NAME).is_file()

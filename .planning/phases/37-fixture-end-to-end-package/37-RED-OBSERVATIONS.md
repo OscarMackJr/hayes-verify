@@ -1770,3 +1770,88 @@ GREEN after the repair:
 Shard 2 is re-run in full after this commit; the first shard-2 run above is not the phase-close
 reading. Shard 1 ran before the repair and does not contain the consumption-record sweep; it
 contains the seal file, which is re-run above.
+
+## 37-10 Task 1
+
+CR37-C1 (and the CR37-W8 test gap): identity over two forms of the output path, and a refusal of
+every non-local output location. Readings: N0 266, E0 1, G0 3, evidence snapshot 28 lines, B0
+e2090f6d7841ffbe5812ab958a316fbdac9f8383. Backups of the four code files were taken to the scratch
+directory before the first edit.
+
+    SHARE_FORM observed
+    SYMLINK_FORM observed
+
+RED, observed before `src/hayes_verify/demo3_fixture_run.py` was touched. One node id per run. Each
+failure is the plant being accepted (the `PLANT_ACCEPTED` assertion), not an import, attribute or
+collection error. `red_gate.py` over the seven captures printed `RED_VALID 7`.
+
+    tests/test_demo3_fixture_run_seal.py::test_a_share_spelling_of_a_protected_tree_is_refused
+    E                   AssertionError: PLANT_ACCEPTED nested True completed+changed
+    1 failed in 3.59s
+
+    tests/test_demo3_fixture_run_seal.py::test_identity_refuses_a_protected_tree_when_the_text_comparison_is_blind
+    E           AssertionError: PLANT_ACCEPTED nested_present completed+changed
+    1 failed in 5.32s
+
+    tests/test_demo3_fixture_run_seal.py::test_the_identity_check_is_load_bearing
+    E           AssertionError: PLANT_ACCEPTED armed completed+changed
+    1 failed in 1.08s
+
+    tests/test_demo3_fixture_run_seal.py::test_the_resolved_form_walk_is_load_bearing   (check (i), junction-below plant)
+    E           AssertionError: PLANT_ACCEPTED armed completed+changed
+    1 failed in 0.86s
+
+    tests/test_demo3_fixture_run_seal.py::test_the_network_location_refusal_is_load_bearing   (check (ii), share-independent plant)
+    E       AssertionError: PLANT_ACCEPTED armed refused:OUTPUT_ROOT_ABSENT
+    1 failed in 6.22s
+
+    tests/test_demo3_fixture_run_seal.py::test_an_identity_that_cannot_be_read_is_refused
+    E       AssertionError: PLANT_ACCEPTED unreadable identity completed+changed
+    1 failed in 0.74s
+
+    tests/test_demo3_fixture_run_launcher.py::test_the_launcher_refuses_a_protected_tree_under_its_own_root
+    E           AssertionError: PLANT_ACCEPTED share_absent OUTPUT_ROOT_ABSENT
+    1 failed in 116.10s (0:01:56)
+
+Disclosure on the last one. The first capture of that node failed on the line
+`assert _refusal_of(stderr) == "OUTPUT_UNDER_PROTECTED_TREE", (label, stderr)`, which carried no
+`PLANT_ACCEPTED` message, and `red_gate.py` rejected the capture ("no PLANT_ACCEPTED assertion
+line"). The capture was void. The assertion message was changed in the test file to
+`f"PLANT_ACCEPTED {label} {refusal}"` and the node was run again; the capture above is the second
+run. The plant is the same (the share spelling of an absent protected child read
+`OUTPUT_ROOT_ABSENT` instead of the protected-tree code).
+
+Fix, inserted after the RED captures: `_identity_of`, `_identity_walk_forms`,
+`_identity_reaches_protected` and `_resolved_location_is_not_local` beside the output predicates in
+`src/hayes_verify/demo3_fixture_run.py`, and two statements inside `_output_outside_protected_trees`
+after its `for` loop and inside its `try`. 56 lines added, 0 removed. No new import.
+
+GREEN and disarm legs, one node id each:
+
+    test_a_share_spelling_of_a_protected_tree_is_refused           1 passed in 2.08s   (SHARE_FORM observed)
+    test_identity_refuses_a_protected_tree_when_the_text_comparison_is_blind
+                                                                    1 passed in 0.95s   (SYMLINK_FORM observed)
+    test_the_identity_check_is_load_bearing                         1 passed in 0.75s
+    LEG IDENTITY refused:OUTPUT_UNDER_PROTECTED_TREE completed+changed refused:OUTPUT_UNDER_PROTECTED_TREE ['refused:OUTPUT_UNDER_PROTECTED_TREE', 'completed+changed', 'refused:OUTPUT_UNDER_PROTECTED_TREE']
+    test_the_resolved_form_walk_is_load_bearing                     1 passed in 0.86s
+    LEG RESOLVED_FORM refused:OUTPUT_UNDER_PROTECTED_TREE completed+changed refused:OUTPUT_UNDER_PROTECTED_TREE refused:OUTPUT_UNDER_PROTECTED_TREE
+    test_the_network_location_refusal_is_load_bearing               1 passed in 6.10s
+    LEG NETWORK refused:OUTPUT_UNDER_PROTECTED_TREE refused:OUTPUT_ROOT_ABSENT refused:OUTPUT_UNDER_PROTECTED_TREE ['refused:OUTPUT_UNDER_PROTECTED_TREE', 'refused:OUTPUT_UNDER_PROTECTED_TREE', 'completed+changed', 'refused:OUTPUT_UNDER_PROTECTED_TREE', 'refused:OUTPUT_UNDER_PROTECTED_TREE']
+    test_an_identity_that_cannot_be_read_is_refused                 1 passed in 0.64s
+    test_the_launcher_refuses_a_protected_tree_under_its_own_root   1 passed in 105.87s (0:01:45)
+
+Whole three files, `tests/test_demo3_fixture_run_seal.py tests/test_demo3_fixture_run_launcher.py
+tests/test_demo3_fixture_run_entry.py`:
+
+    69 passed in 715.79s (0:11:55)
+
+    tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record
+    1 passed in 18.94s
+
+Readings after the run: `FROZEN_UNCHANGED 9`; `EVIDENCE_UNCHANGED 28`; E0 1, G0 3; baseline
+`git diff --quiet` `EXIT=0`; conftest and `__init__` listing `0`; the hygiene one-liner printed
+`[]`; the four function definitions counted `4`; no `import os` or `import subprocess` line in the
+entry (`0`). No link created by these tests is left under `.pytest-temp`; the one link there is
+pytest's own `test_no_test_writes_the_real_ccurrent`, which resolves.
+`git diff --numstat e2090f6d78`: entry 56 added 0 removed; seal tests 381 added 0 removed; launcher
+tests 118 added 0 removed.

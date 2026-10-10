@@ -574,6 +574,56 @@ def _folded_parts(path: Path) -> tuple[str, ...]:
     return tuple(part.casefold() for part in writer._normalised(path).parts)
 
 
+def _identity_of(path: Path) -> tuple[int, int] | None:
+    """The (device, index) identity of what `path` names, links followed. `None` when nothing
+    exists there. Any other `OSError` is left to the caller."""
+    try:
+        found = path.stat()
+    except FileNotFoundError:
+        return None
+    return (found.st_dev, found.st_ino)
+
+
+def _identity_walk_forms(output_directory: Path) -> tuple[Path, ...]:
+    """The two forms of the output path whose ancestors are read for identity: as given, made
+    absolute with links kept, and as the certified writer resolves it."""
+    return (Path(output_directory).absolute(), writer._normalised(Path(output_directory)))
+
+
+def _identity_reaches_protected(output_directory: Path, repository_root: Path) -> bool:
+    """True (refuse) when the output directory is, or lies under, an existing protected directory
+    of the root by filesystem identity, or when identity cannot be decided."""
+    namespace = globals()
+    try:
+        protected: list[tuple[int, int]] = []
+        for name in PROTECTED_DIRECTORY_NAMES:
+            held = namespace["_identity_of"](Path(repository_root) / name)
+            if held is not None:
+                protected.append(held)
+        if not protected:
+            return False
+        if any(held[1] == 0 for held in protected):
+            return True
+        for form in namespace["_identity_walk_forms"](output_directory):
+            for location in (form, *form.parents):
+                found = namespace["_identity_of"](location)
+                if found is None:
+                    continue
+                if found in protected or found[1] == 0:
+                    return True
+    except (OSError, ValueError):
+        return True
+    return False
+
+
+def _resolved_location_is_not_local(output_directory: Path) -> bool:
+    """True (refuse) unless the writer's resolution of the path starts with one ASCII drive letter
+    and a colon. A share, an extended share, a mapped network drive and a form with no drive at
+    all cannot be decided by identity and are refused."""
+    drive = writer._normalised(Path(output_directory)).drive
+    return not (len(drive) == 2 and drive[1] == ":" and drive[0].isascii() and drive[0].isalpha())
+
+
 def _output_outside_protected_trees(output_directory: Path, repository_root: Path) -> bool:
     """True when the resolved output directory is neither a protected directory nor inside one.
     The comparison is of path parts, ignoring case. An output that is not a path is left to the
@@ -588,6 +638,12 @@ def _output_outside_protected_trees(output_directory: Path, repository_root: Pat
             protected = _folded_parts(Path(repository_root) / name)
             if output[: len(protected)] == protected:
                 return False
+        # CR37-C1 (plan 37-10): a location that is not local cannot be decided by identity and is
+        # refused; identity over two forms of the path then decides what the text cannot.
+        if globals()["_resolved_location_is_not_local"](output_directory):
+            return False
+        if globals()["_identity_reaches_protected"](output_directory, repository_root):
+            return False
     except (OSError, ValueError):
         return False
     return True

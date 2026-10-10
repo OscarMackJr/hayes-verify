@@ -200,7 +200,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 36: Collectors & Evaluators (21 Controls)** - Every control has a collector and an
   evaluator comparing observed content to its ruled criterion, or a recorded unsupported reason, with
   degraded inputs never yielding a positive outcome
-- [ ] **Phase 37: Fixture End-to-End Package** - All 21 controls run through acquisition, collectors and
+- [x] **Phase 37: Fixture End-to-End Package** - All 21 controls run through acquisition, collectors and
   evaluators into a schema-valid package that replays byte-identically and is compared with the
   pre-registered counts
 - [ ] **Phase 38: Closing Gate -- Run Request & Blocking Ruling** - A prepared run-authorization request
@@ -1811,7 +1811,7 @@ compared against the counts pre-registered in Phase 34, any difference being rep
   3. The derived support matrix is compared with the pre-registered counts in a committed record that
      states the actual figures and reports any difference; it contains no aggregate score and no
      compliance claim.
-**Plans**: 9 plans, waves 1-9 sequential: 37-01 read-only confirmation of CR36-W1..W4 (R37-P2) + standing rules; 37-02 clean and mismatch fixtures by code (R37-P4); 37-03 package schema + test-only artifact schema, each refusing the other; 37-04 entry module, assembly half + slot-naming refusal + SEC-23-01 50 to 51 (R37-P1); 37-05 sealing, output confinement, SC1 end to end (R37-P3); 37-06 launcher + SEC-23-01 51 to 52 (R37-P1); 37-07 goldens + fresh-process replay (SC2); 37-08 observed matrix + comparison record, schema and view (SC3); 37-09 file hygiene sweep + credential and network sweeps. The three-shard close run and final DEMO-0 pass are the orchestrator's.
+**Plans**: 10 plans (9 plus gap closure 37-10), waves 1-10 sequential: 37-01 read-only confirmation of CR36-W1..W4 (R37-P2) + standing rules; 37-02 clean and mismatch fixtures by code (R37-P4); 37-03 package schema + test-only artifact schema, each refusing the other; 37-04 entry module, assembly half + slot-naming refusal + SEC-23-01 50 to 51 (R37-P1); 37-05 sealing, output confinement, SC1 end to end (R37-P3); 37-06 launcher + SEC-23-01 51 to 52 (R37-P1); 37-07 goldens + fresh-process replay (SC2); 37-08 observed matrix + comparison record, schema and view (SC3); 37-09 file hygiene sweep + credential and network sweeps; 37-10 gap closure of review findings CR37-C1 and CR37-C2 (D37-17). The three-shard close run and final DEMO-0 pass are the orchestrator's.
 
 ### Phase 38: Closing Gate -- Run Request & Blocking Ruling
 **Goal**: A prepared run-authorization request and a draft Scope amendment name the target, every
@@ -1877,7 +1877,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 34. Per-Control Evidence Design, W1 Request & Blocking Design Ruling | v5.0 | 8/8 | Complete | 2026-10-05 |
 | 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
-| 37. Fixture End-to-End Package | v5.0 | 0/TBD | Not started | - |
+| 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

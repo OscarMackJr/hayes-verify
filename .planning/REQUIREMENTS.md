@@ -94,7 +94,7 @@ The list is presented to the developer with the roadmap for approval.
       conflicting, insufficient, unsupported and tampered inputs never yield a positive outcome.
 - [x] **EVAL-03**: If DESIGN-03 admits a test-only applicability seam, an import-closure test with a
       negative control proves it is structurally unreachable from the live path.
-- [ ] **EVAL-04**: A fixture end-to-end entry runs all 21 controls through acquisition, collectors and
+- [x] **EVAL-04**: A fixture end-to-end entry runs all 21 controls through acquisition, collectors and
       evaluators into a package valid under a new sibling package schema, replays byte-identically, and
       its derived support matrix is compared with the pre-registered counts, a difference being reported.
 
@@ -148,7 +148,7 @@ The list is presented to the developer with the roadmap for approval.
 | EVAL-01 | Phase 36 | Complete |
 | EVAL-02 | Phase 36 | Complete |
 | EVAL-03 | Phase 36 | Complete |
-| EVAL-04 | Phase 37 | Pending |
+| EVAL-04 | Phase 37 | Complete |
 | GATE-01 | Phase 38 | Pending |
 | GATE-02 | Phase 38 | Pending |
 

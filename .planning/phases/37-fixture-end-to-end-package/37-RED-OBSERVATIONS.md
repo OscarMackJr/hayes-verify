@@ -883,3 +883,321 @@ These are the same two ids as the 37-04 reading and the two the plan names as th
 reading (36-SUITE-RUN.md, Failed ids; developer ruling 2026-10-05, "Record and continue
 (Recommended)"). No other test failed; passed count 1117 is unchanged from the 37-04 run. This is
 the T-37-55 reading for the launcher module.
+
+## 37-07 Task 1
+
+Start readings: HEAD a08fb072cd, N0 266, interpreter count 0, E0 1, G0 3, evidence
+snapshot `EVIDENCE_RECORDED 28 a87635ac...78ba`. `$SP` is
+`C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-07`.
+
+### Goldens, produced by the two commands of the plan (clean fixture, repository root)
+
+```
+./.venv/Scripts/python.exe -m hayes_verify.fixture_package_launcher --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3
+{"byte_count": 33734, "file_name": "FIXTURE_RUN_PACKAGE.json", "record_kind": "DEMO3_FIXTURE_RUN_PACKAGE", "sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"}
+EXIT=0
+./.venv/Scripts/python.exe tests/demo3_fixture_run_driver.py --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3
+{"byte_count": 29012, "file_name": "FIXTURE_RUN_TEST_ONLY_ARTIFACT.json", "record_kind": "DEMO3_FIXTURE_RUN_TEST_ONLY_ARTIFACT", "sha256": "a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf"}
+EXIT=0
+```
+
+Both exit 0. Registered before dispatch: 33734 bytes / 94826fc0...fe2a3 and 29012 bytes /
+a11b01b2...63bf. Both equal; no P14 stop. Only the two goldens were written.
+
+### Step 3 (D37-14 re-check on the two committed goldens)
+
+Scratch script `rows_check.py` in `$SP`, reading the two committed goldens and applying the
+37-04 Task 2 row rule. Its rows were compared line for line with the ledger section
+`## 37-04 Task 2 -- first observed figures`: identical (the only difference is a blank line
+at the end of the quoted block). Final lines:
+
+```
+tally {'PASS': 10, 'HUMAN_REVIEW_REQUIRED': 6, 'UNSUPPORTED': 5}
+fixture_evaluable_count 16 expected 16
+fixture_evaluable_complement 5 expected 5
+live_reachable_count 0 expected 0
+live_reachable_complement 21 expected 21
+DIFFERENCES 0
+```
+
+The 21 package rows (all UNSUPPORTED, EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT,
+0 citations) and the 21 artifact rows equal the orchestrator's table. This is the script's own
+comparison, not a ruling.
+
+### GREEN, before any disarm (`-rA`, background, `$SP/green-goldens-1.txt`)
+
+```
+PASSED tests/test_demo3_fixture_run_goldens.py::test_committed_goldens_equal_a_fresh_run
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_golden_comparison_is_load_bearing
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_goldens_validate_under_their_own_schema_and_fail_the_other
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_goldens_are_lf_only_and_end_with_one_newline
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_21_citation_lists_are_empty_under_real_authority
+PASSED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_package_holds_results_and_references_only
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_package_and_the_artifact_share_one_fixture_and_differ_in_authority
+PASSED tests/test_demo3_fixture_run_goldens.py::test_the_driver_supplies_only_seam_records_and_lives_under_tests
+9 passed in 101.54s (0:01:41)
+```
+
+### RED observations (each a failing run of one node id; goldens never touched)
+
+Each case edits one line of the new test file (or the new driver) on disk, or points a
+golden constant at an altered copy under `$SP/plants/`, runs the one node id, and restores
+the edited file by bytes. After the whole group the sha256 of the test file read
+`38c443b1...e9b1` and of the driver `25b18c71...bfdd`, both equal to their backups. The
+committed goldens were not edited (`git status` shows them untracked and unchanged).
+
+#### A: `tests/test_demo3_fixture_run_goldens.py::test_committed_goldens_equal_a_fresh_run`
+
+Planted: both golden pointers (`PACKAGE_GOLDEN`, `TEST_ONLY_GOLDEN`) pointed at copies under `$SP/plants/A/` with one digit of the first sha256 value changed (a fresh run is then compared with an altered golden for each document).
+
+```
+E       AssertionError: assert ['package: by...1cecfff663bf'] == []
+E
+E         Left contains 2 more items, first extra item: 'package: bytes differ at offset 183: committed 33734 bytes dd317b793053394946cfed08f07a291a188d38038b0bc233a3804595adea0816, fresh 33734 bytes 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_committed_goldens_equal_a_fresh_run
+1 failed in 100.14s (0:01:40)
+```
+
+#### B: `tests/test_demo3_fixture_run_goldens.py::test_the_golden_comparison_is_load_bearing`
+
+Planted: `golden_problems` disarmed on disk: `return []` as its first statement.
+
+```
+E       Failed: DID NOT RAISE <class 'AssertionError'>
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_golden_comparison_is_load_bearing
+1 failed in 0.55s
+```
+
+#### C: `tests/test_demo3_fixture_run_goldens.py::test_the_goldens_validate_under_their_own_schema_and_fail_the_other`
+
+Planted: package pointer at a copy with one undeclared root key.
+
+```
+E       assert [<ValidationE...unexpected)">] == []
+E
+E         Left contains one more item: <ValidationError: "Additional properties are not allowed ('extra_key' was unexpected)">
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_goldens_validate_under_their_own_schema_and_fail_the_other
+1 failed in 0.45s
+```
+
+#### D: `tests/test_demo3_fixture_run_goldens.py::test_the_goldens_are_lf_only_and_end_with_one_newline`
+
+Planted: package pointer at a copy with every LF converted to CRLF.
+
+```
+E           AssertionError: FIXTURE_RUN_PACKAGE.json
+E           assert b'\r' not in b'{\r\n  "bindings": {\r\n    "criteria_record": {\r\n      "path": "docs/demo3/CRITERIA_RULING_RECORD.json",\r\n     ... score and no compliance claim.",\r\n  "record_kind": "DEMO3_FIXTURE_RUN_PACKAGE",\r\n  "schema_version": "1"\r\n}\r\n'
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_goldens_are_lf_only_and_end_with_one_newline
+1 failed in 0.42s
+```
+
+#### E: `tests/test_demo3_fixture_run_goldens.py::test_the_21_citation_lists_are_empty_under_real_authority`
+
+Planted: package pointer at a copy with one cited record planted in control 1 (the first RED try of this case read a stale compiled copy of the previous case's edit and passed; the case was re-run with a distinct source modification time and is quoted here).
+
+```
+E       AssertionError: assert ['EMS-CTRL-01...TRL-015', ...] == ['EMS-CTRL-00...TRL-014', ...]
+E
+E         At index 0 diff: 'EMS-CTRL-010' != 'EMS-CTRL-009'
+E         Right contains one more item: 'EMS-CTRL-079'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_21_citation_lists_are_empty_under_real_authority
+1 failed in 0.61s
+```
+
+#### F1: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: package pointer at a copy with `design_record.sha256` first digit changed.
+
+```
+E       AssertionError: assert ['design_reco...mmitted file'] == []
+E
+E         Left contains one more item: 'design_record: sha256 differs from the committed file'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 0.77s
+```
+
+#### F2: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `design_ruling_record.sha256` first digit changed.
+
+```
+E       AssertionError: assert ['design_ruli...mmitted file'] == []
+E
+E         Left contains one more item: 'design_ruling_record: sha256 differs from the committed file'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 1.84s
+```
+
+#### F3: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `criteria_record.sha256` first digit changed.
+
+```
+E       AssertionError: assert ['criteria_re...mmitted file'] == []
+E
+E         Left contains one more item: 'criteria_record: sha256 differs from the committed file'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 0.55s
+```
+
+#### F4: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `design_ruling_record.ruling_commit` first digit changed.
+
+```
+E       assert ["design_ruli...stor of HEAD'] == []
+E
+E         Left contains 3 more items, first extra item: "design_ruling_record: ruling_commit differs from the record's own"
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 0.54s
+```
+
+#### F5: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `criteria_record.ruling_commit` first digit changed.
+
+```
+E       assert ["criteria_re...stor of HEAD'] == []
+E
+E         Left contains 3 more items, first extra item: "criteria_record: ruling_commit differs from the record's own"
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 0.60s
+```
+
+#### F6: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `ems_pin` first digit changed.
+
+```
+E       assert ["ems_pin: di...onfirmed pin'] == []
+E
+E         Left contains 2 more items, first extra item: "ems_pin: differs from the design record's pin"
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 0.99s
+```
+
+#### F7: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `fixture_corpus_sha256` first digit changed.
+
+```
+E       AssertionError: assert ['fixture_cor...orpus digest'] == []
+E
+E         Left contains one more item: 'fixture_corpus_sha256: differs from the clean corpus digest'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 1.15s
+```
+
+#### F8: `tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files`
+
+Planted: copy with `design_record.path` first character changed.
+
+```
+E       AssertionError: assert ['design_reco..._RECORD.json'] == []
+E
+E         Left contains one more item: 'design_record: path differs from docs/demo3/PER_CONTROL_DESIGN_RECORD.json'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_every_binding_digest_is_recomputed_from_the_committed_files
+1 failed in 0.56s
+```
+
+#### G1: `tests/test_demo3_fixture_run_goldens.py::test_the_package_holds_results_and_references_only`
+
+Planted: package pointer at a copy with one undeclared key inside a control item.
+
+```
+E               AssertionError: ('FIXTURE_RUN_PACKAGE.json', 'EMS-CTRL-012')
+E               assert {'cited_recor...', 'observed'} == frozenset({'c...ator_output'})
+E
+E                 Extra items in the left set:
+E                 'observed'
+E                 Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_package_holds_results_and_references_only
+1 failed in 0.44s
+```
+
+#### G2: `tests/test_demo3_fixture_run_goldens.py::test_the_package_holds_results_and_references_only`
+
+Planted: package pointer at a copy with a fixture content text placed in a result detail.
+
+```
+E           AssertionError: FIXTURE_RUN_PACKAGE.json
+E           assert ['{"enforce_a...led": true}}'] == []
+E
+E             Left contains one more item: '{"enforce_admins": {"enabled": true}}'
+E             Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_package_holds_results_and_references_only
+1 failed in 0.46s
+```
+
+#### H1: `tests/test_demo3_fixture_run_goldens.py::test_the_package_and_the_artifact_share_one_fixture_and_differ_in_authority`
+
+Planted: artifact pointer at a copy whose `bindings.fixture_corpus_sha256` first digit is changed.
+
+```
+E       AssertionError: assert {'criteria_re...57c31fc', ...} == {'criteria_re...57c31fc', ...}
+E
+E         Omitting 4 identical items, use -vv to show
+E         Differing items:
+E         {'fixture_corpus_sha256': '37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31'} != {'fixture_corpus_sha256': '07ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31'}
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_package_and_the_artifact_share_one_fixture_and_differ_in_authority
+1 failed in 0.48s
+```
+
+#### H2: `tests/test_demo3_fixture_run_goldens.py::test_the_package_and_the_artifact_share_one_fixture_and_differ_in_authority`
+
+Planted: package pointer at a copy that gained the artifact's `test_only_statement`.
+
+```
+E       AssertionError: assert ('test_only_statement' in {'bindings': {'criteria_record': {'path': 'docs/demo3/CRITERIA_RULING_RECORD.json', 'ruling_commit': '268fca792c965df6...t. It carries no aggregate score and no compliance claim.', 'record_kind': 'DEMO3_FIXTURE_RUN_TEST_ONLY_ARTIFACT', ...} and 'test_only_statement' not in {'bindings': {'criteria_record': {'path': 'docs/demo3/CRITERIA_RULING_RECORD.json', 'ruling_commit': '268fca792c965df6...e assessment. It carries no aggregate score and no compliance claim.', 'record_kind': 'DEMO3_FIXTURE_RUN_PACKAGE', ...})
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_package_and_the_artifact_share_one_fixture_and_differ_in_authority
+1 failed in 0.87s
+```
+
+#### I1: `tests/test_demo3_fixture_run_goldens.py::test_the_driver_supplies_only_seam_records_and_lives_under_tests`
+
+Planted: driver disarmed on disk: control 1's record passed with the real-authority stamp.
+
+```
+E       AssertionError: assert {'EMS-CTRL-00...ICABLE'}, ...} == {'EMS-CTRL-00...ICABLE'}, ...}
+E
+E         Omitting 20 identical items, use -vv to show
+E         Differing items:
+E         {'EMS-CTRL-009': {'applicability': 'APPLICABLE', 'applicability_rule_citations': [], 'applicability_source': 'EMS_AUTHORITY', 'code': 'RESOLVED_APPLICABLE'}} != {'EMS-CTRL-009': {'applicability': 'APPLICABLE', 'applicability_rule_citations': [], 'applicability_source': 'TEST_ONLY_SEAM', 'code': 'RESOLVED_APPLICABLE'}}
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_driver_supplies_only_seam_records_and_lives_under_tests
+1 failed in 0.54s
+```
+
+#### I2: `tests/test_demo3_fixture_run_goldens.py::test_the_driver_supplies_only_seam_records_and_lives_under_tests`
+
+Planted: driver disarmed on disk: `TEST_ONLY_COMMAND` text changed (`.py` to `.pyx`).
+
+```
+E       AssertionError: assert './.venv/Scri...ir docs/demo3' == './.venv/Scri...ir docs/demo3'
+E
+E         Skipping 50 identical leading characters in diff, use -v to show
+E         - _driver.py --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3
+E         + _driver.pyx --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3
+E         ?           +
+FAILED tests/test_demo3_fixture_run_goldens.py::test_the_driver_supplies_only_seam_records_and_lives_under_tests
+1 failed in 0.45s
+```
+
+### Task 1 verify run (background)
+
+```
+First run (goldens, layer hygiene, w1 reach, synthetic criteria sweep, shard partition): 1 failed, 33 passed in 216.27s (0:03:36). The one failure was tests/test_suite_shard_partition.py::test_every_test_file_is_assigned_to_exactly_one_shard: 'tests/test_demo3_fixture_run_replay.py is on disk but unassigned' -- the Task 2 test file, still a work-in-progress file in the tree. It was moved out of the repository to $SP (sha256 3d0b2d33...f9501, byte-equal copy) until Task 2, and the partition file was re-run alone: 11 passed in 0.99s. The goldens file passed 9 of 9 in the first run.
+```

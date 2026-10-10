@@ -58,6 +58,7 @@
         "tests/test_demo3_fixture_run_corpus.py",
         "tests/test_demo3_fixture_run_end_to_end.py",
         "tests/test_demo3_fixture_run_entry.py",
+        "tests/test_demo3_fixture_run_file_hygiene.py",
         "tests/test_demo3_fixture_run_goldens.py",
         "tests/test_demo3_fixture_run_launcher.py",
         "tests/test_demo3_fixture_run_replay.py",

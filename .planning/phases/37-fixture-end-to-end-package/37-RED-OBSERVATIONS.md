@@ -1638,3 +1638,73 @@ pre-RED backup). Task 2 verify run, background, with the plan's neighbours
 `tests/test_demo3_expected_counts_post_criteria.py`, `tests/test_suite_shard_partition.py`):
 `67 passed in 930.45s (0:15:30)`. The comparison file alone, earlier: `16 passed in 1.88s`.
 
+## 37-09 Task 1
+
+Start readings: HEAD 787de8ac71f0fd1f268cd2bb9b7f277784a1d092; N0 = 266; P2 output
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`; E0 = 1; G0 = 3;
+`EVIDENCE_RECORDED 28 c9bf0b72797217f9d9c4063a0326e275b736ae7b1cc66b3e275dc209f3e1277d`
+(a fresh scratch script this plan; the figure is the digest of this plan's own record and is only
+compared with itself). `$SP` = `C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-09`.
+
+Discovered population against the registered one (the orchestrator corrected "docs/demo3 (8)" to
+seven files): 2 src + 7 docs/demo3 + 2 manifests + 5 tests-side helpers + 9 existing test modules
+= 25, and 26 with the new module. `discover(REPO_ROOT) == set(PHASE_37_FILES)` holds on the real
+tree. All nine frozen-artifact sha256 values equal the registered ones before the work started.
+
+First GREEN (file alone, `-s`): `10 passed in 11.67s`, with the six leg lines
+`(reported, not reported, reported)` all `True False True`: classes discovery, bare_word,
+hayes_value, synthetic; checks FILE_LIST_DIFFERS, BANNED_TOKEN_OR_VALUE, FILE_SHAPE_BROKEN. The
+real tree reports no file problem; no repair of any file was needed.
+
+### RED: observed failing runs (scratch runner; the new module disarmed on disk, then restored;
+### sha256 of the module 9b4c3c622791efc4f388dea3d8be882e871674dc32260de2371600fa5c702e12 equal
+### after every run, `RESTORED_EQUAL True` each time)
+
+Pin equals discovery, both directions, and the list check:
+- M1a, `==` replaced by `<=` (a pinned file missing from disk goes unseen):
+  `FAILED ...::test_the_phase_37_file_list_is_complete` with
+  `assert [] == ['FILE_LIST_DIFFERS']` (the removed-file control), `1 failed in 2.12s`.
+- M1b, `==` replaced by `>=` (a file on disk missing from the pin goes unseen): the same test,
+  the same assertion text (the extra-file control), `1 failed in 2.41s`.
+- M1c, `_list_matches` always holds: `test_the_phase_37_file_list_is_complete` and
+  `test_each_file_check_is_load_bearing[FILE_LIST_DIFFERS]` with
+  `assert (False, False, False) == (True, False, True)`, `2 failed in 1.97s`.
+
+The token check:
+- M2, `_tokens_absent` always holds: `test_no_phase_37_file_carries_a_banned_token_or_value` and
+  `test_each_file_check_is_load_bearing[BANNED_TOKEN_OR_VALUE]` fail;
+  `class leg discovery (reported, not reported, reported): False False False`, `2 failed in 3.89s`.
+
+The shape check:
+- M3, `_shape_holds` always holds: `test_every_phase_37_file_is_lf_only_and_within_width` and
+  `test_each_file_check_is_load_bearing[FILE_SHAPE_BROKEN]` fail (`2 failed in 1.96s`).
+- S1 carriage-return clause removed: both fail, `2 failed in 3.34s`.
+- S2 missing-final-newline clause removed: the width test fails, `1 failed in 1.89s`.
+- S3 double-final-newline clause removed: the width test fails, `1 failed in 5.00s`.
+- S4 tab clause removed: the width test fails, `1 failed in 5.26s`.
+- S5 column clause removed: the width test fails, `1 failed in 5.13s`.
+Each failure is `assert [] == ['FILE_SHAPE_BROKEN']` for its own planted stand-in file.
+
+The four pattern classes (a scratch plugin in `$SP` rebinds one detector source in the helper
+modules after the test module is collected, so the plant text is already built; no file edited).
+Each run selects `test_no_phase_37_file_carries_a_banned_token_or_value`, plus the BANNED leg for
+the discovery class. The plugin was first run before collection (C4 then failed for a different
+reason, its plant being built from the rebound prefix) and was corrected; these are the second runs:
+- C1 `DISCOVERY_TOKENS` emptied: `assert 0 == 1` for class `discovery`, and the BANNED leg shows
+  `assert (False, False, False) == (True, False, True)`, `2 failed in 1.14s`.
+- C2 `BARE_WORD` replaced by a never-matching pattern: `AssertionError: bare_word`,
+  `assert 0 == 1` (the planted copy yields no hygiene problem), `1 failed in 1.95s`.
+- C3 `HAYES_EMS_VALUE_PATTERNS` emptied: `AssertionError: hayes_value`, `assert 0 == 1`,
+  `1 failed in 1.50s`.
+- C4 `SYNTHETIC_PREFIX` pointed at an absent string: `AssertionError: synthetic`, `assert 0 == 1`,
+  `1 failed in 3.07s`.
+Each class stops at its own plant, so the classes before it print `True False True` and the
+failing one is the disarmed class.
+Planted text in every case is a copy under `tmp_path`, built from fragments; no matched byte is
+quoted here.
+
+### GREEN
+
+Task verify run (new module, 37-02 corpus module, layer hygiene, shard partition), background:
+`40 passed in 16.79s`.
+

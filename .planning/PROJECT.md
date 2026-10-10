@@ -362,7 +362,27 @@ All four target features shipped. See
 
 ## Current State
 
-**v5.0 in progress: Phase 35 (Acquisition for the Four Classes) complete, 2026-10-07.** Two pure
+**v5.0 in progress: Phase 37 (Fixture End-to-End Package) complete, 2026-10-10.** One entry,
+`src/hayes_verify/demo3_fixture_run.py`, runs all 21 controls through acquisition, collectors and
+evaluators over a recorded fixture and seals one document; `fixture_package_launcher.py` is the
+`-m` command that supplies real EMS applicability and nothing else.
+- Under real EMS authority the package reads 21 of 21 not applicable, rule absent (live-reachable
+  0/21). Under the test-only seam a separate artifact, never called a package, reads 10 PASS, 6
+  HUMAN_REVIEW_REQUIRED and 5 UNSUPPORTED on the clean fixture (fixture-evaluable 16/21).
+- Both documents are committed goldens that a second process reproduces byte for byte. The
+  comparison record `docs/demo3/FIXTURE_RUN_COMPARISON.json` agrees with the post-criteria
+  pre-registration on all 21 controls and reports the known difference from the Phase 34 record
+  (0 against 16). It carries four pinned limitation codes and no score or compliance claim.
+- The close review found two Criticals, both reproduced and closed by gap plan 37-10: a share
+  spelling that bypassed the protected-tree check, and a git replace ref accepted as the pinned EMS
+  authority. Open with the developer: eight carried Warnings, the entry and launcher being
+  Windows-only after the fix, one new test with no observed failing run, and the certified git
+  reader still honouring replace refs (`37-VERIFICATION.md`, `37-EXECUTION-RULINGS.md`).
+- Fixture-only. No live run, network, credential or GitHub access.
+- EVAL-04 validated in Phase 37. EVAL-01..03 were completed in Phase 36, which has no block here.
+  Next: Phase 38, which ends at the blocking GATE-02 checkpoint.
+
+**Phase 35 (Acquisition for the Four Classes) complete, 2026-10-07.** Two pure
 modules, `src/hayes_verify/demo2_supplied_artifact_seam.py` and `demo2_evidence_acquisition.py`, add
 the supplied-artifact seam for the service, organizational, application and EMS classes.
 - The seam ingests a digest-bound artifact with closed provenance. It keeps only two facts about the
@@ -373,7 +393,7 @@ the supplied-artifact seam for the service, organizational, application and EMS 
   `docs/demo3/ACQUISITION_OUTPUT.schema.json` that Phase 36 consumes.
 - Proven on recorded fixtures only. The demo1a and demo1b orchestrators are byte-stable.
 - Four review rounds and seven gap plans, under developer rulings R35-G1..G10 (`35-GAP-RULINGS.md`).
-- ACQ-01..05 validated in Phase 35. Next: Phase 36.
+- ACQ-01..05 validated in Phase 35.
 
 **Phase 34 (Per-Control Evidence Design, W1 Request & Blocking Design Ruling) complete,
 2026-10-05.** The 21-row Hayes-proposal design record (`docs/demo3/PER_CONTROL_DESIGN_RECORD.json`,

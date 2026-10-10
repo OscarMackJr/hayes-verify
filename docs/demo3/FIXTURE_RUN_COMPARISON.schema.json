@@ -1,0 +1,1109 @@
+{
+  "$id": "https://hayes-verify.example/demo3/fixture_run_comparison.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "commands": {
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "const": "./.venv/Scripts/python.exe -m hayes_verify.fixture_package_launcher --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3",
+          "type": "string"
+        },
+        "test_only_artifact": {
+          "const": "./.venv/Scripts/python.exe tests/demo3_fixture_run_driver.py --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3",
+          "type": "string"
+        }
+      },
+      "required": [
+        "package",
+        "test_only_artifact"
+      ],
+      "type": "object"
+    },
+    "control_total": {
+      "const": 21,
+      "type": "integer"
+    },
+    "controls": {
+      "allOf": [
+        {
+          "prefixItems": [
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-009"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-010"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-011"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-012"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-013"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-014"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-015"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-017"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-018"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-019"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-020"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-021"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-022"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-030"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-033"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-039"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-042"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-052"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-062"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-075"
+                }
+              }
+            },
+            {
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-079"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "against_phase_34": {
+            "additionalProperties": false,
+            "properties": {
+              "fixture_evaluable": {
+                "additionalProperties": false,
+                "properties": {
+                  "expected_reason": {
+                    "enum": [
+                      "APPLICABILITY_CODE_ABSENT",
+                      "ARTIFACT_NOT_OBSERVED",
+                      "COMPARISON_NOT_COMPARABLE",
+                      "CRITERIA_MALFORMED",
+                      "CRITERION_MATCHED",
+                      "CRITERION_NOT_ADMITTED",
+                      "CRITERION_NOT_DEVELOPER_RULED",
+                      "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                      "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                      "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                      "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                      "EMS_CONTROL_ENTRY_ABSENT",
+                      "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                      "EMS_CONTROL_ENTRY_MALFORMED",
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                      "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                      "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                      "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                      "EVALUATOR_BINDING_ABSENT",
+                      "EVALUATOR_NOT_INVOKED",
+                      "EVIDENCE_BUNDLE_MALFORMED",
+                      "EVIDENCE_CONFLICTING",
+                      "EVIDENCE_INSUFFICIENT",
+                      "EVIDENCE_MALFORMED",
+                      "EVIDENCE_MISSING",
+                      "EVIDENCE_TAMPERED",
+                      "EVIDENCE_UNSUPPORTED",
+                      "FIELD_VALUE_MISMATCH",
+                      "FIXTURE_EVALUABLE_UNDER_RULING",
+                      "FORK_NOT_RULED_CRITERIA_SOURCE",
+                      "FORK_NOT_RULED_CTRL_033",
+                      "FORK_NOT_RULED_EMS_ACQUISITION",
+                      "FORK_NOT_RULED_PRESENCE_ONLY",
+                      "FORK_NOT_RULED_SEAM",
+                      "FORK_NOT_RULED_VOCABULARY",
+                      "LIVE_REACHABLE_UNDER_RULING",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "PATTERN_NOT_DEVELOPER_RULED",
+                      "PRESENCE_OBSERVED_HUMAN_REVIEW",
+                      "PRESENCE_ONLY_NOT_COUNTED",
+                      "READING_NOT_DEVELOPER_RULED",
+                      "RESOLVED_APPLICABLE",
+                      "RESOLVED_NOT_APPLICABLE",
+                      "SEAM_NOT_ADMITTED",
+                      "SHAPE_UNKNOWN",
+                      "TARGET_CLASSIFICATION_UNKNOWN",
+                      "THRESHOLD_NOT_DEVELOPER_RULED"
+                    ],
+                    "type": "string"
+                  },
+                  "expected_value": {
+                    "type": "boolean"
+                  },
+                  "mark": {
+                    "enum": [
+                      "AGREE",
+                      "DIFFER"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_reason",
+                  "expected_value",
+                  "mark"
+                ],
+                "type": "object"
+              },
+              "live_reachable": {
+                "additionalProperties": false,
+                "properties": {
+                  "expected_reason": {
+                    "enum": [
+                      "APPLICABILITY_CODE_ABSENT",
+                      "ARTIFACT_NOT_OBSERVED",
+                      "COMPARISON_NOT_COMPARABLE",
+                      "CRITERIA_MALFORMED",
+                      "CRITERION_MATCHED",
+                      "CRITERION_NOT_ADMITTED",
+                      "CRITERION_NOT_DEVELOPER_RULED",
+                      "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                      "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                      "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                      "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                      "EMS_CONTROL_ENTRY_ABSENT",
+                      "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                      "EMS_CONTROL_ENTRY_MALFORMED",
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                      "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                      "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                      "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                      "EVALUATOR_BINDING_ABSENT",
+                      "EVALUATOR_NOT_INVOKED",
+                      "EVIDENCE_BUNDLE_MALFORMED",
+                      "EVIDENCE_CONFLICTING",
+                      "EVIDENCE_INSUFFICIENT",
+                      "EVIDENCE_MALFORMED",
+                      "EVIDENCE_MISSING",
+                      "EVIDENCE_TAMPERED",
+                      "EVIDENCE_UNSUPPORTED",
+                      "FIELD_VALUE_MISMATCH",
+                      "FIXTURE_EVALUABLE_UNDER_RULING",
+                      "FORK_NOT_RULED_CRITERIA_SOURCE",
+                      "FORK_NOT_RULED_CTRL_033",
+                      "FORK_NOT_RULED_EMS_ACQUISITION",
+                      "FORK_NOT_RULED_PRESENCE_ONLY",
+                      "FORK_NOT_RULED_SEAM",
+                      "FORK_NOT_RULED_VOCABULARY",
+                      "LIVE_REACHABLE_UNDER_RULING",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "PATTERN_NOT_DEVELOPER_RULED",
+                      "PRESENCE_OBSERVED_HUMAN_REVIEW",
+                      "PRESENCE_ONLY_NOT_COUNTED",
+                      "READING_NOT_DEVELOPER_RULED",
+                      "RESOLVED_APPLICABLE",
+                      "RESOLVED_NOT_APPLICABLE",
+                      "SEAM_NOT_ADMITTED",
+                      "SHAPE_UNKNOWN",
+                      "TARGET_CLASSIFICATION_UNKNOWN",
+                      "THRESHOLD_NOT_DEVELOPER_RULED"
+                    ],
+                    "type": "string"
+                  },
+                  "expected_value": {
+                    "type": "boolean"
+                  },
+                  "mark": {
+                    "enum": [
+                      "AGREE",
+                      "DIFFER"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_reason",
+                  "expected_value",
+                  "mark"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "fixture_evaluable",
+              "live_reachable"
+            ],
+            "type": "object"
+          },
+          "against_post_criteria": {
+            "additionalProperties": false,
+            "properties": {
+              "fixture_evaluable": {
+                "additionalProperties": false,
+                "properties": {
+                  "expected_reason": {
+                    "enum": [
+                      "APPLICABILITY_CODE_ABSENT",
+                      "ARTIFACT_NOT_OBSERVED",
+                      "COMPARISON_NOT_COMPARABLE",
+                      "CRITERIA_MALFORMED",
+                      "CRITERION_MATCHED",
+                      "CRITERION_NOT_ADMITTED",
+                      "CRITERION_NOT_DEVELOPER_RULED",
+                      "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                      "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                      "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                      "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                      "EMS_CONTROL_ENTRY_ABSENT",
+                      "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                      "EMS_CONTROL_ENTRY_MALFORMED",
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                      "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                      "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                      "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                      "EVALUATOR_BINDING_ABSENT",
+                      "EVALUATOR_NOT_INVOKED",
+                      "EVIDENCE_BUNDLE_MALFORMED",
+                      "EVIDENCE_CONFLICTING",
+                      "EVIDENCE_INSUFFICIENT",
+                      "EVIDENCE_MALFORMED",
+                      "EVIDENCE_MISSING",
+                      "EVIDENCE_TAMPERED",
+                      "EVIDENCE_UNSUPPORTED",
+                      "FIELD_VALUE_MISMATCH",
+                      "FIXTURE_EVALUABLE_UNDER_RULING",
+                      "FORK_NOT_RULED_CRITERIA_SOURCE",
+                      "FORK_NOT_RULED_CTRL_033",
+                      "FORK_NOT_RULED_EMS_ACQUISITION",
+                      "FORK_NOT_RULED_PRESENCE_ONLY",
+                      "FORK_NOT_RULED_SEAM",
+                      "FORK_NOT_RULED_VOCABULARY",
+                      "LIVE_REACHABLE_UNDER_RULING",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "PATTERN_NOT_DEVELOPER_RULED",
+                      "PRESENCE_OBSERVED_HUMAN_REVIEW",
+                      "PRESENCE_ONLY_NOT_COUNTED",
+                      "READING_NOT_DEVELOPER_RULED",
+                      "RESOLVED_APPLICABLE",
+                      "RESOLVED_NOT_APPLICABLE",
+                      "SEAM_NOT_ADMITTED",
+                      "SHAPE_UNKNOWN",
+                      "TARGET_CLASSIFICATION_UNKNOWN",
+                      "THRESHOLD_NOT_DEVELOPER_RULED"
+                    ],
+                    "type": "string"
+                  },
+                  "expected_value": {
+                    "type": "boolean"
+                  },
+                  "mark": {
+                    "enum": [
+                      "AGREE",
+                      "DIFFER"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_reason",
+                  "expected_value",
+                  "mark"
+                ],
+                "type": "object"
+              },
+              "live_reachable": {
+                "additionalProperties": false,
+                "properties": {
+                  "expected_reason": {
+                    "enum": [
+                      "APPLICABILITY_CODE_ABSENT",
+                      "ARTIFACT_NOT_OBSERVED",
+                      "COMPARISON_NOT_COMPARABLE",
+                      "CRITERIA_MALFORMED",
+                      "CRITERION_MATCHED",
+                      "CRITERION_NOT_ADMITTED",
+                      "CRITERION_NOT_DEVELOPER_RULED",
+                      "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                      "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                      "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                      "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                      "EMS_CONTROL_ENTRY_ABSENT",
+                      "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                      "EMS_CONTROL_ENTRY_MALFORMED",
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                      "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                      "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                      "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                      "EVALUATOR_BINDING_ABSENT",
+                      "EVALUATOR_NOT_INVOKED",
+                      "EVIDENCE_BUNDLE_MALFORMED",
+                      "EVIDENCE_CONFLICTING",
+                      "EVIDENCE_INSUFFICIENT",
+                      "EVIDENCE_MALFORMED",
+                      "EVIDENCE_MISSING",
+                      "EVIDENCE_TAMPERED",
+                      "EVIDENCE_UNSUPPORTED",
+                      "FIELD_VALUE_MISMATCH",
+                      "FIXTURE_EVALUABLE_UNDER_RULING",
+                      "FORK_NOT_RULED_CRITERIA_SOURCE",
+                      "FORK_NOT_RULED_CTRL_033",
+                      "FORK_NOT_RULED_EMS_ACQUISITION",
+                      "FORK_NOT_RULED_PRESENCE_ONLY",
+                      "FORK_NOT_RULED_SEAM",
+                      "FORK_NOT_RULED_VOCABULARY",
+                      "LIVE_REACHABLE_UNDER_RULING",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "PATTERN_NOT_DEVELOPER_RULED",
+                      "PRESENCE_OBSERVED_HUMAN_REVIEW",
+                      "PRESENCE_ONLY_NOT_COUNTED",
+                      "READING_NOT_DEVELOPER_RULED",
+                      "RESOLVED_APPLICABLE",
+                      "RESOLVED_NOT_APPLICABLE",
+                      "SEAM_NOT_ADMITTED",
+                      "SHAPE_UNKNOWN",
+                      "TARGET_CLASSIFICATION_UNKNOWN",
+                      "THRESHOLD_NOT_DEVELOPER_RULED"
+                    ],
+                    "type": "string"
+                  },
+                  "expected_value": {
+                    "type": "boolean"
+                  },
+                  "mark": {
+                    "enum": [
+                      "AGREE",
+                      "DIFFER"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_reason",
+                  "expected_value",
+                  "mark"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "fixture_evaluable",
+              "live_reachable"
+            ],
+            "type": "object"
+          },
+          "control_id": {
+            "enum": [
+              "EMS-CTRL-009",
+              "EMS-CTRL-010",
+              "EMS-CTRL-011",
+              "EMS-CTRL-012",
+              "EMS-CTRL-013",
+              "EMS-CTRL-014",
+              "EMS-CTRL-015",
+              "EMS-CTRL-017",
+              "EMS-CTRL-018",
+              "EMS-CTRL-019",
+              "EMS-CTRL-020",
+              "EMS-CTRL-021",
+              "EMS-CTRL-022",
+              "EMS-CTRL-030",
+              "EMS-CTRL-033",
+              "EMS-CTRL-039",
+              "EMS-CTRL-042",
+              "EMS-CTRL-052",
+              "EMS-CTRL-062",
+              "EMS-CTRL-075",
+              "EMS-CTRL-079"
+            ],
+            "type": "string"
+          },
+          "observed": {
+            "additionalProperties": false,
+            "properties": {
+              "fixture_evaluable": {
+                "additionalProperties": false,
+                "else": {
+                  "properties": {
+                    "reason": {
+                      "not": {
+                        "const": "FIXTURE_EVALUABLE_UNDER_RULING"
+                      }
+                    }
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "value": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ]
+                },
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "APPLICABILITY_CODE_ABSENT",
+                      "ARTIFACT_NOT_OBSERVED",
+                      "COMPARISON_NOT_COMPARABLE",
+                      "CRITERIA_MALFORMED",
+                      "CRITERION_MATCHED",
+                      "CRITERION_NOT_ADMITTED",
+                      "CRITERION_NOT_DEVELOPER_RULED",
+                      "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                      "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                      "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                      "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                      "EMS_CONTROL_ENTRY_ABSENT",
+                      "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                      "EMS_CONTROL_ENTRY_MALFORMED",
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                      "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                      "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                      "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                      "EVALUATOR_BINDING_ABSENT",
+                      "EVALUATOR_NOT_INVOKED",
+                      "EVIDENCE_BUNDLE_MALFORMED",
+                      "EVIDENCE_CONFLICTING",
+                      "EVIDENCE_INSUFFICIENT",
+                      "EVIDENCE_MALFORMED",
+                      "EVIDENCE_MISSING",
+                      "EVIDENCE_TAMPERED",
+                      "EVIDENCE_UNSUPPORTED",
+                      "FIELD_VALUE_MISMATCH",
+                      "FIXTURE_EVALUABLE_UNDER_RULING",
+                      "FORK_NOT_RULED_CRITERIA_SOURCE",
+                      "FORK_NOT_RULED_CTRL_033",
+                      "FORK_NOT_RULED_EMS_ACQUISITION",
+                      "FORK_NOT_RULED_PRESENCE_ONLY",
+                      "FORK_NOT_RULED_SEAM",
+                      "FORK_NOT_RULED_VOCABULARY",
+                      "LIVE_REACHABLE_UNDER_RULING",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "PATTERN_NOT_DEVELOPER_RULED",
+                      "PRESENCE_OBSERVED_HUMAN_REVIEW",
+                      "PRESENCE_ONLY_NOT_COUNTED",
+                      "READING_NOT_DEVELOPER_RULED",
+                      "RESOLVED_APPLICABLE",
+                      "RESOLVED_NOT_APPLICABLE",
+                      "SEAM_NOT_ADMITTED",
+                      "SHAPE_UNKNOWN",
+                      "TARGET_CLASSIFICATION_UNKNOWN",
+                      "THRESHOLD_NOT_DEVELOPER_RULED"
+                    ],
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "value"
+                ],
+                "then": {
+                  "properties": {
+                    "reason": {
+                      "const": "FIXTURE_EVALUABLE_UNDER_RULING"
+                    }
+                  }
+                },
+                "type": "object"
+              },
+              "live_reachable": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "APPLICABILITY_CODE_ABSENT",
+                      "ARTIFACT_NOT_OBSERVED",
+                      "COMPARISON_NOT_COMPARABLE",
+                      "CRITERIA_MALFORMED",
+                      "CRITERION_MATCHED",
+                      "CRITERION_NOT_ADMITTED",
+                      "CRITERION_NOT_DEVELOPER_RULED",
+                      "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+                      "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED",
+                      "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED",
+                      "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED",
+                      "EMS_CONTROL_ENTRY_ABSENT",
+                      "EMS_CONTROL_ENTRY_AMBIGUOUS",
+                      "EMS_CONTROL_ENTRY_MALFORMED",
+                      "EMS_ISSUED_RECORD_ONLY",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT",
+                      "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED",
+                      "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED",
+                      "EMS_SERVICE_CALL_NOT_EXERCISABLE",
+                      "EMS_SOURCE_DOCUMENT_UNREADABLE",
+                      "EMS_SOURCE_REFUSED_AS_AUTHORITY",
+                      "EVALUATOR_BINDING_ABSENT",
+                      "EVALUATOR_NOT_INVOKED",
+                      "EVIDENCE_BUNDLE_MALFORMED",
+                      "EVIDENCE_CONFLICTING",
+                      "EVIDENCE_INSUFFICIENT",
+                      "EVIDENCE_MALFORMED",
+                      "EVIDENCE_MISSING",
+                      "EVIDENCE_TAMPERED",
+                      "EVIDENCE_UNSUPPORTED",
+                      "FIELD_VALUE_MISMATCH",
+                      "FIXTURE_EVALUABLE_UNDER_RULING",
+                      "FORK_NOT_RULED_CRITERIA_SOURCE",
+                      "FORK_NOT_RULED_CTRL_033",
+                      "FORK_NOT_RULED_EMS_ACQUISITION",
+                      "FORK_NOT_RULED_PRESENCE_ONLY",
+                      "FORK_NOT_RULED_SEAM",
+                      "FORK_NOT_RULED_VOCABULARY",
+                      "LIVE_REACHABLE_UNDER_RULING",
+                      "OWNER_ISSUED_RECORD_ONLY",
+                      "PATTERN_NOT_DEVELOPER_RULED",
+                      "PRESENCE_OBSERVED_HUMAN_REVIEW",
+                      "PRESENCE_ONLY_NOT_COUNTED",
+                      "READING_NOT_DEVELOPER_RULED",
+                      "RESOLVED_APPLICABLE",
+                      "RESOLVED_NOT_APPLICABLE",
+                      "SEAM_NOT_ADMITTED",
+                      "SHAPE_UNKNOWN",
+                      "TARGET_CLASSIFICATION_UNKNOWN",
+                      "THRESHOLD_NOT_DEVELOPER_RULED"
+                    ],
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "value"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "fixture_evaluable",
+              "live_reachable"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "against_phase_34",
+          "against_post_criteria",
+          "control_id",
+          "observed"
+        ],
+        "type": "object"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array"
+    },
+    "count_pairs": {
+      "allOf": [
+        {
+          "prefixItems": [
+            {
+              "properties": {
+                "count_name": {
+                  "const": "fixture_evaluable"
+                },
+                "expected_from": {
+                  "const": "phase_34_counts"
+                }
+              }
+            },
+            {
+              "properties": {
+                "count_name": {
+                  "const": "fixture_evaluable"
+                },
+                "expected_from": {
+                  "const": "post_criteria_counts"
+                }
+              }
+            },
+            {
+              "properties": {
+                "count_name": {
+                  "const": "live_reachable"
+                },
+                "expected_from": {
+                  "const": "phase_34_counts"
+                }
+              }
+            },
+            {
+              "properties": {
+                "count_name": {
+                  "const": "live_reachable"
+                },
+                "expected_from": {
+                  "const": "post_criteria_counts"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "count_name": {
+            "enum": [
+              "fixture_evaluable",
+              "live_reachable"
+            ],
+            "type": "string"
+          },
+          "expected_count": {
+            "maximum": 21,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expected_from": {
+            "enum": [
+              "phase_34_counts",
+              "post_criteria_counts"
+            ],
+            "type": "string"
+          },
+          "mark": {
+            "enum": [
+              "AGREE",
+              "DIFFER"
+            ],
+            "type": "string"
+          },
+          "observed_count": {
+            "maximum": 21,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count_name",
+          "expected_count",
+          "expected_from",
+          "mark",
+          "observed_count"
+        ],
+        "type": "object"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
+    "differ_marks": {
+      "additionalProperties": false,
+      "properties": {
+        "against_phase_34": {
+          "maximum": 88,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "against_post_criteria": {
+          "maximum": 88,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "against_phase_34",
+        "against_post_criteria"
+      ],
+      "type": "object"
+    },
+    "inputs": {
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/FIXTURE_RUN_PACKAGE.json",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "phase_34_counts": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/EXPECTED_COUNTS.json",
+              "type": "string"
+            },
+            "sha256": {
+              "const": "ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "post_criteria_counts": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json",
+              "type": "string"
+            },
+            "sha256": {
+              "const": "8c42d50442c146652993365d0a17957def9438c69a471d28f5202c5daaea3229",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "test_only_artifact": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "package",
+        "phase_34_counts",
+        "post_criteria_counts",
+        "test_only_artifact"
+      ],
+      "type": "object"
+    },
+    "limitations": {
+      "allOf": [
+        {
+          "prefixItems": [
+            {
+              "properties": {
+                "code": {
+                  "const": "REAL_REPLY_SHAPES_UNVERIFIED_079_013"
+                },
+                "statement": {
+                  "const": "The fixture figures say nothing about real reply shapes for control 079 (files.security) and control 013 (conditions on the rulesets list)."
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075"
+                },
+                "statement": {
+                  "const": "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders."
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM"
+                },
+                "statement": {
+                  "const": "fixture_evaluable depends on the test-only applicability seam."
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": "CLEAN_FIXTURE_AUTHORED_TO_RULED_VALUES_013_042"
+                },
+                "statement": {
+                  "const": "The clean fixture content for controls 013 and 042 was written to the developer-ruled criteria values (R37-P4)."
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "REAL_REPLY_SHAPES_UNVERIFIED_079_013",
+              "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075",
+              "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+              "CLEAN_FIXTURE_AUTHORED_TO_RULED_VALUES_013_042"
+            ],
+            "type": "string"
+          },
+          "statement": {
+            "enum": [
+              "The fixture figures say nothing about real reply shapes for control 079 (files.security) and control 013 (conditions on the rulesets list).",
+              "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders.",
+              "fixture_evaluable depends on the test-only applicability seam.",
+              "The clean fixture content for controls 013 and 042 was written to the developer-ruled criteria values (R37-P4)."
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "statement"
+        ],
+        "type": "object"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
+    "mismatch_run": {
+      "additionalProperties": false,
+      "properties": {
+        "document_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "failing_controls": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "condition_code": {
+                "enum": [
+                  "ARTIFACT_NOT_OBSERVED",
+                  "COMPARISON_NOT_COMPARABLE",
+                  "FIELD_VALUE_MISMATCH"
+                ],
+                "type": "string"
+              },
+              "control_id": {
+                "enum": [
+                  "EMS-CTRL-009",
+                  "EMS-CTRL-010",
+                  "EMS-CTRL-011",
+                  "EMS-CTRL-012",
+                  "EMS-CTRL-013",
+                  "EMS-CTRL-014",
+                  "EMS-CTRL-015",
+                  "EMS-CTRL-017",
+                  "EMS-CTRL-018",
+                  "EMS-CTRL-019",
+                  "EMS-CTRL-020",
+                  "EMS-CTRL-021",
+                  "EMS-CTRL-022",
+                  "EMS-CTRL-030",
+                  "EMS-CTRL-033",
+                  "EMS-CTRL-039",
+                  "EMS-CTRL-042",
+                  "EMS-CTRL-052",
+                  "EMS-CTRL-062",
+                  "EMS-CTRL-075",
+                  "EMS-CTRL-079"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "condition_code",
+              "control_id"
+            ],
+            "type": "object"
+          },
+          "maxItems": 21,
+          "type": "array"
+        },
+        "fixture_corpus_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "statement": {
+          "const": "Reported beside the comparison. It does not enter either count.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_sha256",
+        "failing_controls",
+        "fixture_corpus_sha256",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "record_kind": {
+      "const": "DEMO3_FIXTURE_RUN_COMPARISON",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1",
+      "type": "string"
+    },
+    "statement": {
+      "const": "This record is a measurement on committed fixtures, set beside two pre-registered expectations. It carries no aggregate score and no compliance claim.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "commands",
+    "control_total",
+    "controls",
+    "count_pairs",
+    "differ_marks",
+    "inputs",
+    "limitations",
+    "mismatch_run",
+    "record_kind",
+    "schema_version",
+    "statement"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,878 @@
+{
+  "commands": {
+    "package": "./.venv/Scripts/python.exe -m hayes_verify.fixture_package_launcher --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3",
+    "test_only_artifact": "./.venv/Scripts/python.exe tests/demo3_fixture_run_driver.py --fixture-dir tests/demo3_run_fixtures/clean --out-dir docs/demo3"
+  },
+  "control_total": 21,
+  "controls": [
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-009",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-010",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-011",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-012",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-013",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-014",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-015",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-017",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-018",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-019",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-020",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-021",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-022",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "OWNER_ISSUED_RECORD_ONLY",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "OWNER_ISSUED_RECORD_ONLY",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-030",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "OWNER_ISSUED_RECORD_ONLY",
+          "value": false
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-033",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+          "value": false
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-039",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-042",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "OWNER_ISSUED_RECORD_ONLY",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "OWNER_ISSUED_RECORD_ONLY",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-052",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "OWNER_ISSUED_RECORD_ONLY",
+          "value": false
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "SHAPE_UNKNOWN",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "SHAPE_UNKNOWN",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-062",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "SHAPE_UNKNOWN",
+          "value": false
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "EMS_ISSUED_RECORD_ONLY",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "EMS_ISSUED_RECORD_ONLY",
+          "expected_value": false,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-075",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "EMS_ISSUED_RECORD_ONLY",
+          "value": false
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    },
+    {
+      "against_phase_34": {
+        "fixture_evaluable": {
+          "expected_reason": "CRITERION_NOT_DEVELOPER_RULED",
+          "expected_value": false,
+          "mark": "DIFFER"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "against_post_criteria": {
+        "fixture_evaluable": {
+          "expected_reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "expected_value": true,
+          "mark": "AGREE"
+        },
+        "live_reachable": {
+          "expected_reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "expected_value": false,
+          "mark": "AGREE"
+        }
+      },
+      "control_id": "EMS-CTRL-079",
+      "observed": {
+        "fixture_evaluable": {
+          "reason": "FIXTURE_EVALUABLE_UNDER_RULING",
+          "value": true
+        },
+        "live_reachable": {
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+          "value": false
+        }
+      }
+    }
+  ],
+  "count_pairs": [
+    {
+      "count_name": "fixture_evaluable",
+      "expected_count": 0,
+      "expected_from": "phase_34_counts",
+      "mark": "DIFFER",
+      "observed_count": 16
+    },
+    {
+      "count_name": "fixture_evaluable",
+      "expected_count": 16,
+      "expected_from": "post_criteria_counts",
+      "mark": "AGREE",
+      "observed_count": 16
+    },
+    {
+      "count_name": "live_reachable",
+      "expected_count": 0,
+      "expected_from": "phase_34_counts",
+      "mark": "AGREE",
+      "observed_count": 0
+    },
+    {
+      "count_name": "live_reachable",
+      "expected_count": 0,
+      "expected_from": "post_criteria_counts",
+      "mark": "AGREE",
+      "observed_count": 0
+    }
+  ],
+  "differ_marks": {
+    "against_phase_34": 18,
+    "against_post_criteria": 0
+  },
+  "inputs": {
+    "package": {
+      "path": "docs/demo3/FIXTURE_RUN_PACKAGE.json",
+      "sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+    },
+    "phase_34_counts": {
+      "path": "docs/demo3/EXPECTED_COUNTS.json",
+      "sha256": "ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e"
+    },
+    "post_criteria_counts": {
+      "path": "docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json",
+      "sha256": "8c42d50442c146652993365d0a17957def9438c69a471d28f5202c5daaea3229"
+    },
+    "test_only_artifact": {
+      "path": "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json",
+      "sha256": "a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf"
+    }
+  },
+  "limitations": [
+    {
+      "code": "REAL_REPLY_SHAPES_UNVERIFIED_079_013",
+      "statement": "The fixture figures say nothing about real reply shapes for control 079 (files.security) and control 013 (conditions on the rulesets list)."
+    },
+    {
+      "code": "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075",
+      "statement": "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders."
+    },
+    {
+      "code": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+      "statement": "fixture_evaluable depends on the test-only applicability seam."
+    },
+    {
+      "code": "CLEAN_FIXTURE_AUTHORED_TO_RULED_VALUES_013_042",
+      "statement": "The clean fixture content for controls 013 and 042 was written to the developer-ruled criteria values (R37-P4)."
+    }
+  ],
+  "mismatch_run": {
+    "document_sha256": "28d2da503428f01c7ca4b521e632983f4a907d55c4448321faf8ece79be43038",
+    "failing_controls": [
+      {
+        "condition_code": "FIELD_VALUE_MISMATCH",
+        "control_id": "EMS-CTRL-009"
+      },
+      {
+        "condition_code": "FIELD_VALUE_MISMATCH",
+        "control_id": "EMS-CTRL-013"
+      },
+      {
+        "condition_code": "ARTIFACT_NOT_OBSERVED",
+        "control_id": "EMS-CTRL-042"
+      }
+    ],
+    "fixture_corpus_sha256": "e57ba703c7015c6cb88681d2a0a4ad3f25d0919b7a33a8d1f98678ab0b76921f",
+    "statement": "Reported beside the comparison. It does not enter either count."
+  },
+  "record_kind": "DEMO3_FIXTURE_RUN_COMPARISON",
+  "schema_version": "1",
+  "statement": "This record is a measurement on committed fixtures, set beside two pre-registered expectations. It carries no aggregate score and no compliance claim."
+}

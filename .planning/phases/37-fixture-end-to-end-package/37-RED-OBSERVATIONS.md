@@ -1384,3 +1384,52 @@ FAILED tests/test_demo3_fixture_run_replay.py::test_no_volatile_allowlist_is_use
 ```
 Replay file, background, -rA --durations=0: 10 passed in 199.78s (0:03:19); the package test appears on the line 'PASSED tests/test_demo3_fixture_run_replay.py::test_a_second_process_run_reproduces_the_package_byte_for_byte'. tests/test_suite_shard_partition.py after the manifest row: 11 passed in 1.27s.
 ```
+
+## 37-08 Task 1
+
+Start readings: HEAD 4793da4c98a44b1cd698edb0c9d06454c40e08f1, N0 266, interpreter count 0,
+E0 1, G0 3, evidence snapshot `EVIDENCE_RECORDED 28 a87635ac...78ba`. P2 output
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. `$SP` is
+`C:/Users/OMack/AppData/Local/Temp/hayes-verify-37-08`.
+
+### Step 2: the halt check, printed before any file under `docs/` was written
+
+The derived matrix came from `build_comparison()` in memory (the two goldens and the two
+pre-registration records, parsed). Output of the scratch script, verbatim:
+
+```
+count_pairs:
+  {'count_name': 'fixture_evaluable', 'expected_from': 'phase_34_counts', 'expected_count': 0, 'observed_count': 16, 'mark': 'DIFFER'}
+  {'count_name': 'fixture_evaluable', 'expected_from': 'post_criteria_counts', 'expected_count': 16, 'observed_count': 16, 'mark': 'AGREE'}
+  {'count_name': 'live_reachable', 'expected_from': 'phase_34_counts', 'expected_count': 0, 'observed_count': 0, 'mark': 'AGREE'}
+  {'count_name': 'live_reachable', 'expected_from': 'post_criteria_counts', 'expected_count': 0, 'observed_count': 0, 'mark': 'AGREE'}
+differ_marks: {'against_phase_34': 18, 'against_post_criteria': 0}
+observed rows: 21; fixture_evaluable true for 009 010 011 012 013 014 015 017 018 019 020 021 022 039 042 079
+  (reason FIXTURE_EVALUABLE_UNDER_RULING); false for 030 OWNER_ISSUED_RECORD_ONLY,
+  033 CTRL_033_UNSUPPORTED_BY_DESIGN_RULED, 052 OWNER_ISSUED_RECORD_ONLY, 062 SHAPE_UNKNOWN,
+  075 EMS_ISSUED_RECORD_ONLY; live_reachable false for all 21 (EMS_NOT_APPLICABLE_RULE_ABSENT)
+against_phase_34 DIFFER cells: 17 (all fixture_evaluable: the 16 evaluable controls on state,
+  EMS-CTRL-033 on reason: expected CRITERION_NOT_DEVELOPER_RULED, observed
+  CTRL_033_UNSUPPORTED_BY_DESIGN_RULED)
+against_post_criteria DIFFER cells: 0
+```
+
+Comparison with the orchestrator's registered figures: observed counts 0 and 16 as registered;
+against the post-criteria record 0 DIFFER (both count pairs agree, 21 of 21 controls agree on
+both states, the five not-evaluable reasons are 033/030/052/062/075 as registered); against the
+Phase 34 record live_reachable agrees for all 21 and fixture_evaluable differs, 17 cells by the
+plan's state-and-reason mark (16 by state alone). `differ_marks` against the Phase 34 record is
+18: the 17 cells plus the (fixture_evaluable, phase_34_counts) count pair. No halt. The observed
+rows equal the orchestrator's table.
+
+### Files written by `write_outputs()` (once), sha256 and bytes
+
+```
+63c1234309362989051ed1f973794082ba6776960079c7b5d538fc5b08a55dcf  25490  docs/demo3/FIXTURE_RUN_COMPARISON.json
+040a0318f4028880e14575d6a6a6136ec4af00e5b7b1089ddfb7e211a6e2db62  38100  docs/demo3/FIXTURE_RUN_COMPARISON.schema.json
+20a3ba11ec5c617ad115a7599e2b9162689ccf7fd70104328113bddb0ad4080a  10702  docs/demo3/FIXTURE_RUN_COMPARISON.md
+```
+
+Task 1 verify one-liner printed `(True, True, True, 0, 0, True, 4, [], 'ae2c49c034ae',
+'8c42d50442c1')`, EXIT=0. Hygiene one-liner over the builder and the three files: `[]`; no `\r`
+byte in any of the three files.

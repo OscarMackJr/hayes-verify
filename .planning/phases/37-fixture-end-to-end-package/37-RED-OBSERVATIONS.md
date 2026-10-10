@@ -833,3 +833,34 @@ The full `tests/test_demo0_*.py` pass named in this plan's Task 2 step 1 (threat
 by this executor, by the orchestrator's instruction (the last executor that waited on it was killed
 by the watchdog; it takes about 85 minutes). T-37-55 is therefore OPEN: the reading is owed by the
 orchestrator and is recorded here as not performed. Nothing in this ledger claims its result.
+
+Everything else in Task 2 was done, with no test process running before each launch:
+
+Step 2, the pin set (`tests/test_demo3_seam_isolation.py tests/test_demo2_layer_confinement.py
+tests/test_demo3_w1_reach.py tests/test_demo3_layer_hygiene.py tests/test_demo3_module_surface.py
+tests/test_demo2_fixture_sweep.py tests/test_demo1a_profile_boundaries.py
+tests/test_suite_shard_partition.py tests/test_demo3_synthetic_criteria_sweep.py
+tests/test_aa4_run_record_sink.py`), after the module commit f372319b5c:
+
+```
+173 passed in 105.87s (0:01:45)
+```
+
+The five existing `tests/test_demo3_fixture_run_*.py` files (corpus, end_to_end, entry, schemas,
+seal), after the module commit:
+
+```
+82 passed in 518.36s (0:08:38)
+```
+
+`tests/test_lint_line_length_regression.py` after the module commit: `8 passed in 3.65s`.
+
+Step 3, the hygiene one-liner over `src/hayes_verify/demo3_fixture_run.py`,
+`src/hayes_verify/fixture_package_launcher.py` and `tests/test_demo3_fixture_run_launcher.py`:
+
+```
+[]
+```
+
+P5 readings after the module commit and after these runs: `EXIT=0`, `0`, `EVIDENCE_UNCHANGED 28
+a87635ac...78ba`, E0 = 1, G0 = 3; the porcelain count read 266 (N0).

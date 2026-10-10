@@ -1267,3 +1267,39 @@ def test_an_identity_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
     assert (none_directory / entry.TEST_ONLY_FILE_NAME).is_file()
     assert restored == "completed+changed", restored
     assert (restored_directory / entry.TEST_ONLY_FILE_NAME).is_file()
+
+
+def test_a_zero_file_index_at_a_walked_location_is_refused(tmp_path: Path) -> None:
+    """CR37G-W2. The stub in the test above gives every path a zero index, so the protected
+    directory itself reads zero and the walk is never reached. Here the protected directory keeps
+    its real identity and only the walked locations read a zero index, each with a distinct first
+    member, so the refusal can come from nothing but the zero index found during the walk."""
+    real_identity = entry._identity_of
+    counter = itertools.count(5000)
+
+    def plant(stub) -> tuple[str, Path]:
+        case, root = _case_and_root(tmp_path)
+        (root / "evidence").mkdir()
+        ordinary = root / "ordinary"
+        ordinary.mkdir()
+        held = {root / name for name in entry.PROTECTED_DIRECTORY_NAMES}
+        with pytest.MonkeyPatch.context() as partial:
+            partial.setattr(entry, "_identity_of", lambda path: stub(path, held))
+            return _try(case, root, ordinary), ordinary
+
+    def zero_at_walked_locations(path, held):
+        if Path(path) in held:
+            return real_identity(path)
+        return (next(counter), 0)
+
+    def real_everywhere(path, _held):
+        return real_identity(path)
+
+    zeroed, zero_directory = plant(zero_at_walked_locations)
+    control, control_directory = plant(real_everywhere)
+    print("ZERO_INDEX_AT_WALK", zeroed, control)
+
+    assert zeroed == PROTECTED_REFUSED, f"PLANT_ACCEPTED zero index at a walked location {zeroed}"
+    assert not (zero_directory / entry.TEST_ONLY_FILE_NAME).exists()
+    assert control == "completed+changed", control
+    assert (control_directory / entry.TEST_ONLY_FILE_NAME).is_file()

@@ -1975,3 +1975,36 @@ printed 2. `git diff --numstat e2090f6d78 HEAD` over the four code files:
     381  0   tests/test_demo3_fixture_run_seal.py
 
 Every row removes 0 lines.
+
+## Phase close -- CR37G-W2 closed by one additive test (orchestrator, 2026-10-10)
+
+The re-review of the 37-10 fix (37-REVIEW-GAP.md) found that the zero-index refusal at a walked
+location in `_identity_reaches_protected` had no test able to kill it: the stub in
+`test_an_identity_that_cannot_be_read_is_refused` gives every path a zero index, so the protected
+directory reads zero and the function returns before the walk. The developer's instruction in the
+main session was "fix W2 now, carry W1 as Windows-only" (37-EXECUTION-RULINGS.md).
+
+Added, as an insertion at the end of `tests/test_demo3_fixture_run_seal.py` (36 lines, 0 removed;
+no src file, no existing test and no frozen artifact edited):
+`test_a_zero_file_index_at_a_walked_location_is_refused`. Its stub returns the real identity for
+the protected directories of the fake root and a zero index, with a distinct first member per
+call, everywhere else, so the refusal can only come from the zero index found during the walk. A
+second reading with the real identity everywhere is the control.
+
+GREEN, against the unmodified source (sha256 cf125c43...382fd8), with `-s`:
+
+    ZERO_INDEX_AT_WALK refused:OUTPUT_UNDER_PROTECTED_TREE completed+changed
+    1 passed in 0.95s
+
+    tests/test_demo3_fixture_run_seal.py tests/test_demo3_fixture_run_file_hygiene.py tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py
+    66 passed in 150.46s (0:02:30)
+
+NO RED WAS OBSERVED BY THE ORCHESTRATOR. The planned RED was a temporary on-disk removal of the
+zero-index clause from the source followed by a hand restore. The runtime's permission layer
+denied that edit (a weakening of a security check), and the orchestrator did not attempt it by
+another route. The source was never modified: its sha256 equals the backup's and
+`git diff --quiet -- src` exits 0. The only evidence that this stub shape kills the mutant is the
+reviewer's own probe, quoted in 37-REVIEW-GAP.md section CR37G-W2, which built the mutant in a copy
+of the module namespace and read `mutant, zero index only at walked locations: False` against
+`committed code, same stub: True`. That probe used the reviewer's stub, not this committed test.
+A developer-run mutation of that one clause against this test is the missing observation.

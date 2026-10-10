@@ -1855,3 +1855,67 @@ entry (`0`). No link created by these tests is left under `.pytest-temp`; the on
 pytest's own `test_no_test_writes_the_real_ccurrent`, which resolves.
 `git diff --numstat e2090f6d78`: entry 56 added 0 removed; seal tests 381 added 0 removed; launcher
 tests 118 added 0 removed.
+
+## 37-10 Task 2
+
+CR37-C2: the launcher accepts only the bound authority document. Both halves are checked after the
+resolver loop and outside its `try`: every record cites the bound blob at the confirmed pin, and
+the bytes the repository returns for that blob hash to that blob id. The certified reader and
+resolver were not edited (`git diff --quiet` over `demo1a_git_reader.py` and
+`demo1a_applicability_resolution.py`: `EXIT=0`). Backups of the launcher and its test file were
+taken before the edits.
+
+RED, observed before `src/hayes_verify/fixture_package_launcher.py` was touched, one node id per
+run, each failure being the forged repository accepted (exit status 0 and the package written under
+`tmp_path`), not an import, attribute or collection error. The tests read the bound blob id from
+the committed record until the constant exists. `red_gate.py` over all ten captures of both tasks
+printed `RED_VALID 10`.
+
+    tests/test_demo3_fixture_run_launcher.py::test_a_forged_ems_repository_is_refused_before_the_entry_runs
+    E       AssertionError: PLANT_ACCEPTED {'A': (0, ['FIXTURE_RUN_PACKAGE.json']), 'B': (0, ['FIXTURE_RUN_PACKAGE.json']), 'C': (0, ['FIXTURE_RUN_PACKAGE.json'])}
+    1 failed in 28.38s
+
+    tests/test_demo3_fixture_run_launcher.py::test_the_citation_binding_is_load_bearing
+    E           AssertionError: PLANT_ACCEPTED armed status 0
+    1 failed in 139.52s (0:02:19)
+
+    tests/test_demo3_fixture_run_launcher.py::test_the_authority_content_binding_is_load_bearing
+    E           AssertionError: PLANT_ACCEPTED armed status 0
+    1 failed in 34.05s
+
+`test_a_replaced_pin_over_the_genuine_blob_reproduces_the_golden` passes before and after the fix by
+design (it pins the accepted case) and has no RED. `test_the_bound_authority_blob_is_the_committed_basis`
+is a binding test for a constant that did not exist yet: it has no RED, and no attribute error is
+recorded as one.
+
+Fix: `import hashlib`, `EMS_AUTHORITY_NOT_BOUND`, `BOUND_AUTHORITY_BLOB`, `_git_blob_id`,
+`_citations_bound`, `_authority_bytes_bound`, the two checks in `resolve_real_applicability`, and a
+paragraph in the module docstring. 52 lines added, 0 removed. The bound value is typed once
+(`grep -c` 1 in the launcher, 0 in its test file); `add_argument` count 3; no `subprocess` import.
+
+GREEN, one node id each:
+
+    test_a_forged_ems_repository_is_refused_before_the_entry_runs   1 passed in 28.29s
+    test_the_citation_binding_is_load_bearing                       1 passed in 149.01s (0:02:29)
+    LEG CITATION 2 0 2 []
+    HALF TABLE {'A': (False, False), 'B': (True, False), 'C': (False, True), 'D': (True, True), 'real': (True, True)}
+    test_the_authority_content_binding_is_load_bearing              1 passed in 37.65s
+    LEG CONTENT 2 0 2 []
+    test_the_bound_authority_blob_is_the_committed_basis            1 passed in 119.03s (0:01:59)
+    test_a_replaced_pin_over_the_genuine_blob_reproduces_the_golden 1 passed in 13.19s
+    REPOSITORY D 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 33734
+
+The LEG lines read: refused (exit 2), disarmed (exit 0, package written), restored (exit 2, empty
+directory).
+
+Whole launcher test file:
+
+    19 passed in 419.22s (0:06:59)
+
+    tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record
+    1 passed in 21.75s
+
+Readings after the run: `FROZEN_UNCHANGED 9`; `EVIDENCE_UNCHANGED 28`; E0 1, G0 3; the hygiene
+one-liner printed `[]`; `git diff --numstat`: launcher 52 added 0 removed, launcher tests 284 added
+0 removed (against the Task 1 commit). The one link under `.pytest-temp` is pytest's own
+`test_no_test_writes_the_real_ccurrent`, which resolves.

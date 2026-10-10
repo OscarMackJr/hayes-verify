@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 
 import demo3_applicability_seam as seam
@@ -27,11 +29,13 @@ import demo3_field_measurement as measurement
 import demo3_fixture_run_corpus as corpus
 import demo3_fixture_run_hygiene as hygiene
 import pytest
+import test_demo1a_applicability_resolution as builders
 import test_demo1a_profile_boundaries as boundaries
 import test_demo2_layer_confinement as confinement
 import test_demo3_seam_isolation as seam_isolation
 from jsonschema import Draft202012Validator
 from test_aa4_launcher_purity import import_closure
+from test_demo1a_readonly_proof import _throwaway_git
 
 import hayes_verify.demo1a_applicability_resolution as resolution
 import hayes_verify.demo3_control_collectors as collectors
@@ -757,3 +761,283 @@ def test_the_launcher_refuses_a_protected_tree_under_its_own_root(
     assert leg_two[0] == launcher.EXIT_OK and leg_two[2] == "", leg_two
     assert written
     assert hygiene.real_evidence_state() == before
+
+
+# ---------------------------------------------------------------------------------------------
+# CR37-C2 (plan 37-10): the launcher accepts only the bound authority document
+# ---------------------------------------------------------------------------------------------
+
+COUNTS_RECORD = REPO_ROOT / "docs" / "demo3" / "EXPECTED_COUNTS_POST_CRITERIA.json"
+GOLDEN_PACKAGE = REPO_ROOT / "docs" / "demo3" / "FIXTURE_RUN_PACKAGE.json"
+FORGED_BYTES = b'{"forged": true}\n'
+NOT_BOUND = "EMS_AUTHORITY_NOT_BOUND"
+
+
+def _applicability_basis() -> dict:
+    return json.loads(COUNTS_RECORD.read_bytes().decode("utf-8"))["applicability_basis"]
+
+
+def _bound_blob() -> str:
+    return _applicability_basis()["authority_blob"]
+
+
+def _replace_ref(repo: Path, replaced: str, replacement: str, base: Path) -> None:
+    _throwaway_git(repo, "update-ref", f"refs/replace/{replaced}", replacement, tmp_path=base)
+
+
+def _store_blob(repo: Path, base: Path, name: str, content: bytes) -> str:
+    scratch = base / f"{name}.bin"
+    scratch.write_bytes(content)
+    return _throwaway_git(repo, "hash-object", "-w", "--", str(scratch), tmp_path=base)
+
+
+def _genuine_authority_bytes() -> bytes:
+    return resolution.reader.read_blob_bytes(_bound_blob(), repository_root=measurement.EMS_ROOT)
+
+
+@pytest.fixture(scope="module")
+def forged_repositories(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    """Four scratch repositories under a temporary directory; none is the real EMS checkout.
+    A: the reviewer's. B: the bound blob id named, the blob replaced. C: A plus the genuine blob
+    stored unreferenced. D: a replaced pin over a tree that holds the genuine blob."""
+    base = tmp_path_factory.mktemp("forged")
+    pin = resolution.CONFIRMED_EMS_PIN
+    genuine = _genuine_authority_bytes()
+    found: dict[str, Path] = {}
+
+    repo, commit = builders._throwaway_repository_with_registry_blob(
+        base, name="forgedA", content=FORGED_BYTES
+    )
+    _replace_ref(repo, pin, commit, base)
+    found["A"] = repo
+
+    repo, commit = builders._throwaway_repository_with_registry_entry(
+        base, name="forgedB", mode="100644", object_type="blob", object_id=_bound_blob()
+    )
+    forged = _store_blob(repo, base, "forgedB-blob", FORGED_BYTES)
+    _replace_ref(repo, pin, commit, base)
+    _replace_ref(repo, _bound_blob(), forged, base)
+    found["B"] = repo
+
+    repo, commit = builders._throwaway_repository_with_registry_blob(
+        base, name="forgedC", content=FORGED_BYTES
+    )
+    _replace_ref(repo, pin, commit, base)
+    _store_blob(repo, base, "forgedC-genuine", genuine)
+    found["C"] = repo
+
+    repo, commit = builders._throwaway_repository_with_registry_blob(
+        base, name="genuineD", content=genuine
+    )
+    _replace_ref(repo, pin, commit, base)
+    found["D"] = repo
+    return found
+
+
+@pytest.fixture(scope="module")
+def unchecked_records(forged_repositories: dict[str, Path]) -> dict[str, dict]:
+    """The stamped records the resolver gives for each scratch repository, before any check."""
+    found: dict[str, dict] = {}
+    for name, repo in forged_repositories.items():
+        found[name] = {
+            control_id: launcher._stamped(
+                resolution.resolve_control_applicability(
+                    control_id,
+                    ems_commit=resolution.CONFIRMED_EMS_PIN,
+                    ems_repository_root=repo,
+                    target_classification=None,
+                )
+            )
+            for control_id in CONTROL_IDS
+        }
+    return found
+
+
+def _main_reading(
+    capsys: pytest.CaptureFixture, tmp_path: Path, name: str, repo: Path
+) -> tuple[int, str, str, Path]:
+    out = _fresh(tmp_path, name)
+    status, stdout, stderr = _run(capsys, _argv(CLEAN, out, "--ems-repository-root", str(repo)))
+    return status, stdout, stderr, out
+
+
+def test_a_forged_ems_repository_is_refused_before_the_entry_runs(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    forged_repositories: dict[str, Path],
+) -> None:
+    before = hygiene.real_evidence_state()
+    control_repo, control_commit = builders._throwaway_repository_with_registry_blob(
+        tmp_path, name="controlA", content=FORGED_BYTES
+    )
+    assert control_commit != resolution.CONFIRMED_EMS_PIN
+    status, stdout, stderr, _out = _main_reading(capsys, tmp_path, "control_out", control_repo)
+    assert (status, stdout, _refusal_of(stderr)) == (
+        launcher.EXIT_REFUSED,
+        "",
+        launcher.EMS_AUTHORITY_UNREADABLE,
+    )
+
+    calls = {"count": 0}
+    real_run = entry.run_fixture
+
+    def counting(**keywords):
+        calls["count"] += 1
+        return real_run(**keywords)
+
+    monkeypatch.setattr(entry, "run_fixture", counting)
+    readings: dict[str, tuple] = {}
+    for name in ("A", "B", "C"):
+        start = calls["count"]
+        status, stdout, stderr, out = _main_reading(
+            capsys, tmp_path, f"forged_{name}", forged_repositories[name]
+        )
+        readings[name] = (status, stdout, stderr, _listing(out), calls["count"] - start)
+
+    statuses = {name: (found[0], found[3]) for name, found in readings.items()}
+    expected = {name: (launcher.EXIT_REFUSED, []) for name in readings}
+    assert statuses == expected, f"PLANT_ACCEPTED {statuses}"
+    assert launcher.EMS_AUTHORITY_NOT_BOUND == NOT_BOUND
+    for name, (_status, stdout, stderr, listing, spied) in readings.items():
+        assert stdout == "", name
+        assert _refusal_of(stderr) == NOT_BOUND, name
+        assert listing == [], name
+        assert spied == 0, name
+    assert hygiene.real_evidence_state() == before
+
+
+def _half_table(
+    forged_repositories: dict[str, Path], unchecked: dict[str, dict], helper_records: list[dict]
+) -> dict[str, tuple[bool, bool]]:
+    table = {
+        name: (
+            launcher._citations_bound(unchecked[name]),
+            launcher._authority_bytes_bound(ems_repository_root=forged_repositories[name]),
+        )
+        for name in ("A", "B", "C", "D")
+    }
+    table["real"] = (
+        launcher._citations_bound(seam.ems_authority_records(helper_records)),
+        launcher._authority_bytes_bound(ems_repository_root=measurement.EMS_ROOT),
+    )
+    return table
+
+
+def test_the_citation_binding_is_load_bearing(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    helper_records: list[dict],
+    forged_repositories: dict[str, Path],
+    unchecked_records: dict[str, dict],
+) -> None:
+    repo = forged_repositories["C"]
+    with pytest.MonkeyPatch.context() as cached:
+        _use_cached_resolution(cached, list(unchecked_records["C"].values()))
+        armed = _main_reading(capsys, tmp_path, "armed", repo)
+        assert armed[0] == launcher.EXIT_REFUSED, f"PLANT_ACCEPTED armed status {armed[0]}"
+        assert _listing(armed[3]) == []
+        assert _refusal_of(armed[2]) == NOT_BOUND
+
+        monkeypatch.setattr(launcher, "_citations_bound", lambda _stamped: True, raising=False)
+        disarmed = _main_reading(capsys, tmp_path, "disarmed", repo)
+        written = (disarmed[3] / entry.PACKAGE_FILE_NAME).read_bytes()
+        monkeypatch.undo()
+        restored = _main_reading(capsys, tmp_path, "restored", repo)
+    print("LEG CITATION", armed[0], disarmed[0], restored[0], _listing(restored[3]))
+
+    assert disarmed[0] == launcher.EXIT_OK and disarmed[2] == "", disarmed[:3]
+    assert _bound_blob().encode("utf-8") not in written
+    assert restored[0] == launcher.EXIT_REFUSED and _refusal_of(restored[2]) == NOT_BOUND
+    assert _listing(restored[3]) == []
+
+    table = _half_table(forged_repositories, unchecked_records, helper_records)
+    print("HALF TABLE", table)
+    assert table == {
+        "A": (False, False),
+        "B": (True, False),
+        "C": (False, True),
+        "D": (True, True),
+        "real": (True, True),
+    }, table
+
+
+def test_the_authority_content_binding_is_load_bearing(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    forged_repositories: dict[str, Path],
+    unchecked_records: dict[str, dict],
+) -> None:
+    repo = forged_repositories["B"]
+    with pytest.MonkeyPatch.context() as cached:
+        _use_cached_resolution(cached, list(unchecked_records["B"].values()))
+        armed = _main_reading(capsys, tmp_path, "armed", repo)
+        assert armed[0] == launcher.EXIT_REFUSED, f"PLANT_ACCEPTED armed status {armed[0]}"
+        assert _listing(armed[3]) == []
+        assert _refusal_of(armed[2]) == NOT_BOUND
+
+        monkeypatch.setattr(
+            launcher, "_authority_bytes_bound", lambda *, ems_repository_root: True, raising=False
+        )
+        disarmed = _main_reading(capsys, tmp_path, "disarmed", repo)
+        written = (disarmed[3] / entry.PACKAGE_FILE_NAME).read_bytes()
+        monkeypatch.undo()
+        restored = _main_reading(capsys, tmp_path, "restored", repo)
+    print("LEG CONTENT", armed[0], disarmed[0], restored[0], _listing(restored[3]))
+
+    assert disarmed[0] == launcher.EXIT_OK and disarmed[2] == "", disarmed[:3]
+    assert _bound_blob().encode("utf-8") in written
+    assert restored[0] == launcher.EXIT_REFUSED and _refusal_of(restored[2]) == NOT_BOUND
+    assert _listing(restored[3]) == []
+
+
+def forty_hex_constants(source: str) -> list[str]:
+    return [
+        node.value
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and re.fullmatch(r"[0-9a-f]{40}", node.value)
+    ]
+
+
+def test_the_bound_authority_blob_is_the_committed_basis(
+    tmp_path: Path, helper_records: list[dict]
+) -> None:
+    basis = _applicability_basis()
+    assert launcher.BOUND_AUTHORITY_BLOB == basis["authority_blob"]
+    assert resolution.CONFIRMED_EMS_PIN == basis["ems_pin"]
+    assert resolution.EMS_APPLICABILITY_AUTHORITY_PATH == basis["authority_path"]
+    for record in helper_records:
+        (citation,) = record["applicability_rule_citations"]
+        assert citation["blob"] == launcher.BOUND_AUTHORITY_BLOB, record["control_id"]
+
+    source = LAUNCHER_PATH.read_text(encoding="utf-8")
+    assert forty_hex_constants(source) == [launcher.BOUND_AUTHORITY_BLOB]
+    other = "0" * 40
+    assert other != launcher.BOUND_AUTHORITY_BLOB
+    appendix = f'\nOTHER = "{other}"\n'
+    planted = _planted_copy(tmp_path, "launcher_two_blobs.py", LAUNCHER_PATH, appendix)
+    assert len(forty_hex_constants(planted.read_text(encoding="utf-8"))) == 2
+
+    empty_id = hashlib.sha1(b"blob 0" + bytes(1)).hexdigest()
+    assert launcher._git_blob_id(b"") == empty_id
+    assert launcher._git_blob_id(_genuine_authority_bytes()) == launcher.BOUND_AUTHORITY_BLOB
+
+
+def test_a_replaced_pin_over_the_genuine_blob_reproduces_the_golden(
+    tmp_path: Path, capsys: pytest.CaptureFixture, forged_repositories: dict[str, Path]
+) -> None:
+    repo = forged_repositories["D"]
+    status, stdout, stderr, out = _main_reading(capsys, tmp_path, "replaced", repo)
+    assert (status, stderr) == (launcher.EXIT_OK, "")
+    assert _listing(out) == [entry.PACKAGE_FILE_NAME]
+    written = (out / entry.PACKAGE_FILE_NAME).read_bytes()
+    golden = GOLDEN_PACKAGE.read_bytes()
+    assert written == golden
+    assert hashlib.sha256(written).hexdigest() == hashlib.sha256(golden).hexdigest()
+    printed = json.loads(stdout.splitlines()[0])
+    assert printed["sha256"] == hashlib.sha256(golden).hexdigest()
+    print("REPOSITORY D", hashlib.sha256(written).hexdigest(), len(written))

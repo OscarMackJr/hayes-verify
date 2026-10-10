@@ -12,11 +12,17 @@ subprocess module through the git reader, which the layer sweep forbids inside t
 
 The output location is checked first. A refused location resolves no authority, reads no fixture
 and writes nothing. Only a refusal code is ever printed: never a detail and never a path.
+
+The resolved records are accepted only when every record cites the bound authority blob at the
+confirmed pin and the bytes the repository returns for that blob hash to that blob id. A
+repository that answers for the pin without holding the bound document is refused before the
+entry is called.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -33,6 +39,10 @@ EXIT_OK: Final[int] = 0
 EXIT_REFUSED: Final[int] = 2
 REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parent.parent.parent
 EMS_AUTHORITY_UNREADABLE: Final[str] = "EMS_AUTHORITY_UNREADABLE"
+EMS_AUTHORITY_NOT_BOUND: Final[str] = "EMS_AUTHORITY_NOT_BOUND"
+# The blob id bound in docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json at
+# applicability_basis.authority_blob; a test compares the two.
+BOUND_AUTHORITY_BLOB: Final[str] = "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,6 +67,41 @@ def _stamped(record: dict) -> dict:
     return dict(record, applicability_source=evaluators.EMS_AUTHORITY)
 
 
+def _git_blob_id(data: bytes) -> str:
+    """The 40-hex git blob object id of `data`."""
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + bytes(1) + data).hexdigest()
+
+
+def _citations_bound(stamped: dict) -> bool:
+    """True only when `stamped` is a non-empty mapping and every value carries exactly one
+    citation: the confirmed pin, the authority path and the bound blob. Never raises."""
+    if not isinstance(stamped, dict) or not stamped:
+        return False
+    wanted = {
+        "ems_commit": resolution.CONFIRMED_EMS_PIN,
+        "path": resolution.EMS_APPLICABILITY_AUTHORITY_PATH,
+        "blob": BOUND_AUTHORITY_BLOB,
+    }
+    for record in stamped.values():
+        if not isinstance(record, dict):
+            return False
+        citations = record.get("applicability_rule_citations")
+        if not isinstance(citations, list) or len(citations) != 1 or citations[0] != wanted:
+            return False
+    return True
+
+
+def _authority_bytes_bound(*, ems_repository_root: Path) -> bool:
+    """True when the bytes the repository returns for the bound blob hash to the bound blob id."""
+    try:
+        data = resolution.reader.read_blob_bytes(
+            BOUND_AUTHORITY_BLOB, repository_root=ems_repository_root
+        )
+    except (ValueError, RuntimeError, OSError):
+        return False
+    return globals()["_git_blob_id"](data) == BOUND_AUTHORITY_BLOB
+
+
 def resolve_real_applicability(*, ems_repository_root: Path) -> dict:
     """The 21 stamped records, keyed by control id, resolved at the confirmed EMS pin."""
     stamped: dict = {}
@@ -74,6 +119,13 @@ def resolve_real_applicability(*, ems_repository_root: Path) -> dict:
         raise entry.FixtureRunRefusedError(
             EMS_AUTHORITY_UNREADABLE, "the pinned EMS authority could not be read"
         ) from exc
+    # CR37-C2 (plan 37-10): outside the `try` on purpose, so the refusal keeps its own code.
+    if not globals()["_citations_bound"](stamped) or not globals()["_authority_bytes_bound"](
+        ems_repository_root=ems_repository_root
+    ):
+        raise entry.FixtureRunRefusedError(
+            EMS_AUTHORITY_NOT_BOUND, "the repository does not hold the bound authority document"
+        )
     return stamped
 
 

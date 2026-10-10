@@ -59,6 +59,7 @@
         "tests/test_demo3_fixture_run_entry.py",
         "tests/test_demo3_fixture_run_goldens.py",
         "tests/test_demo3_fixture_run_launcher.py",
+        "tests/test_demo3_fixture_run_replay.py",
         "tests/test_demo3_fixture_run_schemas.py",
         "tests/test_demo3_fixture_run_seal.py",
         "tests/test_github_branch_policy_family.py",

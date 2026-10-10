@@ -1201,3 +1201,186 @@ FAILED tests/test_demo3_fixture_run_goldens.py::test_the_driver_supplies_only_se
 ```
 First run (goldens, layer hygiene, w1 reach, synthetic criteria sweep, shard partition): 1 failed, 33 passed in 216.27s (0:03:36). The one failure was tests/test_suite_shard_partition.py::test_every_test_file_is_assigned_to_exactly_one_shard: 'tests/test_demo3_fixture_run_replay.py is on disk but unassigned' -- the Task 2 test file, still a work-in-progress file in the tree. It was moved out of the repository to $SP (sha256 3d0b2d33...f9501, byte-equal copy) until Task 2, and the partition file was re-run alone: 11 passed in 0.99s. The goldens file passed 9 of 9 in the first run.
 ```
+
+## 37-07 Task 2
+
+Start readings: HEAD bbeb31a9f6, N0 266, interpreter count 0, E0 1, G0 3,
+`EVIDENCE_UNCHANGED 28 a87635ac...78ba`.
+
+### Finding on the first run: child stdout is CRLF-terminated on this platform
+
+The first run of this file (before the edit below) read `1 failed, 9 passed in 194.30s`.
+The failing node was `test_the_child_stdout_names_the_same_digest_as_the_file`, for a real
+reason: the plan says the child's stdout contains no carriage return, but the launcher and
+the driver write their one JSON line with `sys.stdout.write(...)`, and Windows text-mode
+stdout turns the final LF into CRLF. The files the children write are LF-only (the other
+nine tests, including the byte replay, passed). Making stdout carriage-return free needs a
+change to `src/hayes_verify/fixture_package_launcher.py`; this plan names no src file, so
+none was edited. The test's helper was changed instead, in the new test file only: the one
+carriage return of a final CRLF is allowed, any other carriage return is reported (planted
+controls for a stray `\r\r\n` and an inner `\r` are asserted in the node). To be ruled on.
+
+```
+E           AssertionError: package
+E           assert ['package: st...riage return'] == []
+E
+E             Left contains one more item: 'package: stdout holds a carriage return'
+E             Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_child_stdout_names_the_same_digest_as_the_file
+1 failed, 9 passed in 194.30s (0:03:14)
+```
+
+### The problem strings `replay_problems` reports (package golden against planted copies)
+
+```
+identical []
+one byte changed ['bytes differ at offset 16867: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 1af00b450941f4c77eba733672d6a0f72acc29387ae1275ba35dba7c4e486bae']
+trailing byte added ['lengths differ: 33734 against 33735', 'bytes differ at offset 33734: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against fa4d6b222f14d85983e0607eeaad789ad8615262e14f57a368ad3bcf3bc28ad6']
+line endings converted ['lengths differ: 33734 against 34599', 'bytes differ at offset 1: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 6c222149615fad4ce6091e45984c735ffb39170ba812eafe28f5e7b0a32ff630']
+one digest digit changed ['bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against a5ac42157be9a9ee53c6ad163e4dd016dc260bd8723d166ec9313f11deb3d697']
+```
+
+### GREEN, before any disarm (`-rA --durations=0`, background, `$SP/green-replay-1.txt`)
+
+```
+198.89s setup    tests/test_demo3_fixture_run_replay.py::test_a_second_process_run_reproduces_the_package_byte_for_byte
+0.24s call     tests/test_demo3_fixture_run_replay.py::test_the_child_interpreter_is_the_venv_interpreter
+0.02s call     tests/test_demo3_fixture_run_replay.py::test_no_volatile_allowlist_is_used
+0.02s call     tests/test_demo3_fixture_run_replay.py::test_the_child_runs_leave_the_real_evidence_tree_unchanged
+PASSED tests/test_demo3_fixture_run_replay.py::test_a_second_process_run_reproduces_the_package_byte_for_byte
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_test_only_artifact_replays_byte_for_byte
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_child_runs_equal_the_committed_goldens
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_child_runs_leave_the_real_evidence_tree_unchanged
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_replay_holds_under_different_hash_seeds
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_child_interpreter_is_the_venv_interpreter
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_child_stdout_names_the_same_digest_as_the_file
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_replay_comparison_reports_a_planted_difference
+PASSED tests/test_demo3_fixture_run_replay.py::test_the_replay_comparison_is_load_bearing
+PASSED tests/test_demo3_fixture_run_replay.py::test_no_volatile_allowlist_is_used
+10 passed in 199.78s (0:03:19)
+```
+
+### RED observations (each a failing run of the named node ids; goldens untouched)
+
+Each case edits the new replay test file on disk (never a golden), runs the node ids, and
+restores the file by bytes; the sha256 read `15795b47...3197cb4 (equal to the backup)` after every case.
+
+#### R1: the package replay, the artifact replay, the children-equal-goldens check and the hash-seed check
+
+Planted: `SECOND_FIXTURE` changed from the clean fixture directory to the mismatch fixture directory, so the second child of each pair reads a different committed fixture.
+
+```
+E       AssertionError: ['bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 4409eb04c896a386cf15f519f616692b1d504404d5e1091054e20f87dd225084']
+E       assert ['bytes diffe...0f87dd225084'] == []
+E
+E         Left contains one more item: 'bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 4409eb04c896a386cf15f519f616692b1d504404d5e1091054e20f87dd225084'
+E         Use -v to get more diff
+E       AssertionError: ['lengths differ: 29012 against 29645', 'bytes differ at offset 758: sha256 a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf against 28d2da503428f01c7ca4b521e632983f4a907d55c4448321faf8ece79be43038']
+E       assert ['lengths dif...ece79be43038'] == []
+E
+E         Left contains 2 more items, first extra item: 'lengths differ: 29012 against 29645'
+E         Use -v to get more diff
+E       AssertionError: ['bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 4409eb04c896a386cf15f519f616692b1d504404d5e1091054e20f87dd225084']
+E       assert ['bytes diffe...0f87dd225084'] == []
+E
+E         Left contains one more item: 'bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 4409eb04c896a386cf15f519f616692b1d504404d5e1091054e20f87dd225084'
+E         Use -v to get more diff
+E       AssertionError: ['bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 4409eb04c896a386cf15f519f616692b1d504404d5e1091054e20f87dd225084']
+E       assert ['bytes diffe...0f87dd225084'] == []
+E
+E         Left contains one more item: 'bytes differ at offset 758: sha256 94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 against 4409eb04c896a386cf15f519f616692b1d504404d5e1091054e20f87dd225084'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_replay.py::test_a_second_process_run_reproduces_the_package_byte_for_byte
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_test_only_artifact_replays_byte_for_byte
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_child_runs_equal_the_committed_goldens
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_replay_holds_under_different_hash_seeds
+4 failed in 210.62s (0:03:30)
+```
+
+#### R2: the evidence-tree check, the venv-interpreter check and the stdout-digest check
+
+Planted: three edits in one run: the `after` evidence reading given one extra planted entry; `VENV_ROOT` pointed at a directory that does not exist; the digest the stdout check compares against computed over the file bytes plus one byte.
+
+```
+E       AssertionError: assert ['the real ev...the readings'] == []
+E
+E         Left contains one more item: 'the real evidence tree differs between the readings'
+E         Use -v to get more diff
+E       AssertionError: C:\temp\standars\hayes-verify\.venv\Scripts\python.exe
+E       assert False
+E        +  where False = _under(WindowsPath('C:/temp/standars/hayes-verify/.venv/Scripts/python.exe'), WindowsPath('C:/temp/standars/hayes-verify/.venv-absent'))
+E        +    where WindowsPath('C:/temp/standars/hayes-verify/.venv/Scripts/python.exe') = absolute()
+E        +      where absolute = WindowsPath('C:/temp/standars/hayes-verify/.venv/Scripts/python.exe').absolute
+E        +        where WindowsPath('C:/temp/standars/hayes-verify/.venv/Scripts/python.exe') = Path('C:\\temp\\standars\\hayes-verify\\.venv\\Scripts\\python.exe')
+E        +          where 'C:\\temp\\standars\\hayes-verify\\.venv\\Scripts\\python.exe' = sys.executable
+E        +    and   WindowsPath('C:/temp/standars/hayes-verify/.venv-absent') = absolute()
+E        +      where absolute = WindowsPath('C:/temp/standars/hayes-verify/.venv-absent').absolute
+E           AssertionError: package
+E           assert ["package: pr...m the file's"] == []
+E
+E             Left contains one more item: "package: printed sha256 differs from the file's"
+E             Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_child_runs_leave_the_real_evidence_tree_unchanged
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_child_interpreter_is_the_venv_interpreter
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_child_stdout_names_the_same_digest_as_the_file
+3 failed in 206.83s (0:03:26)
+```
+
+#### R3: the venv-interpreter check, second half
+
+Planted: `SRC_PACKAGE` pointed at a directory that is not the package's source directory.
+
+```
+E           AssertionError: WindowsPath('C:/temp/standars/hayes-verify/src/hayes_verify/__init__.py')
+E           assert False
+E            +  where False = _under(WindowsPath('C:/temp/standars/hayes-verify/src/hayes_verify/__init__.py'), WindowsPath('C:/temp/standars/hayes-verify/src/elsewhere'))
+E            +    where WindowsPath('C:/temp/standars/hayes-verify/src/elsewhere') = resolve()
+E            +      where resolve = WindowsPath('C:/temp/standars/hayes-verify/src/elsewhere').resolve
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_child_interpreter_is_the_venv_interpreter
+1 failed in 225.06s (0:03:45)
+```
+
+#### R4: the planted-difference report and the load-bearing comparison
+
+Planted: `replay_problems` disarmed on disk: `return []` as its first statement.
+
+```
+E           AssertionError: one byte changed
+E           assert [] != []
+E       Failed: DID NOT RAISE <class 'AssertionError'>
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_replay_comparison_reports_a_planted_difference
+FAILED tests/test_demo3_fixture_run_replay.py::test_the_replay_comparison_is_load_bearing
+2 failed in 0.48s
+```
+
+#### R5: the no-volatile-allowlist sweep, name half
+
+Planted: the volatile-key comparison's name added as a comment line to this very module.
+
+```
+E       AssertionError: assert ['test_demo3_...y comparison'] == []
+E
+E         Left contains one more item: 'test_demo3_fixture_run_replay.py: spells the volatile-key comparison'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_replay.py::test_no_volatile_allowlist_is_used
+1 failed in 0.42s
+```
+
+#### R6: the no-volatile-allowlist sweep, signature half
+
+Planted: `replay_problems` given a third parameter with a default.
+
+```
+E       AssertionError: assert ['replay_prob...eters, not 2'] == []
+E
+E         Left contains one more item: 'replay_problems takes 3 parameters, not 2'
+E         Use -v to get more diff
+FAILED tests/test_demo3_fixture_run_replay.py::test_no_volatile_allowlist_is_used
+1 failed in 0.72s
+```
+
+### Task 2 verify run
+
+```
+Replay file, background, -rA --durations=0: 10 passed in 199.78s (0:03:19); the package test appears on the line 'PASSED tests/test_demo3_fixture_run_replay.py::test_a_second_process_run_reproduces_the_package_byte_for_byte'. tests/test_suite_shard_partition.py after the manifest row: 11 passed in 1.27s.
+```

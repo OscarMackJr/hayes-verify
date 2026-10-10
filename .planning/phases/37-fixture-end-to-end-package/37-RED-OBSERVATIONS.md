@@ -864,3 +864,22 @@ Step 3, the hygiene one-liner over `src/hayes_verify/demo3_fixture_run.py`,
 
 P5 readings after the module commit and after these runs: `EXIT=0`, `0`, `EVIDENCE_UNCHANGED 28
 a87635ac...78ba`, E0 = 1, G0 = 3; the porcelain count read 266 (N0).
+
+## 37-06 Task 2 step 1 -- DEMO-0 pass, run by the orchestrator
+
+The executor did not start this run, by instruction. The orchestrator ran the plan's command at
+HEAD bf11aaf815 (2026-10-09), in the background, and read the run's own summary line from the
+captured file:
+
+    ./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped -p tests.aa4_suite_netblock tests/test_demo0_*.py
+    2 failed, 1117 passed in 5113.29s (1:25:13)
+
+Failed ids, both subprocess.TimeoutExpired on the demo0_summary child build:
+
+    FAILED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+    FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+
+These are the same two ids as the 37-04 reading and the two the plan names as the permitted
+reading (36-SUITE-RUN.md, Failed ids; developer ruling 2026-10-05, "Record and continue
+(Recommended)"). No other test failed; passed count 1117 is unchanged from the 37-04 run. This is
+the T-37-55 reading for the launcher module.

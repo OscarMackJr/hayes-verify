@@ -1919,3 +1919,59 @@ Readings after the run: `FROZEN_UNCHANGED 9`; `EVIDENCE_UNCHANGED 28`; E0 1, G0 
 one-liner printed `[]`; `git diff --numstat`: launcher 52 added 0 removed, launcher tests 284 added
 0 removed (against the Task 1 commit). The one link under `.pytest-temp` is pytest's own
 `test_no_test_writes_the_real_ccurrent`, which resolves.
+
+## 37-10 Task 3
+
+Frozen bytes, the launcher command twice, and the named regression set. Nothing but this ledger is
+edited in this task.
+
+1. Frozen bytes. `FROZEN_UNCHANGED 9`; the verify command's list was empty;
+`git diff --quiet e2090f6d78 HEAD -- tests/demo3_run_fixtures docs/demo3` gave `EXIT=0`.
+
+2. The launcher command, run twice one after the other, into two fresh empty directories outside
+the repository, no `--ems-repository-root` passed. Each run exited 0 with nothing on stderr and one
+stdout line:
+
+    {"byte_count": 33734, "file_name": "FIXTURE_RUN_PACKAGE.json", "record_kind": "DEMO3_FIXTURE_RUN_PACKAGE", "sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"}
+    {"byte_count": 33734, "file_name": "FIXTURE_RUN_PACKAGE.json", "record_kind": "DEMO3_FIXTURE_RUN_PACKAGE", "sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"}
+
+Each directory held exactly `FIXTURE_RUN_PACKAGE.json`, 33734 bytes, sha256
+94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3 read from disk, byte-equal to the
+committed `docs/demo3/FIXTURE_RUN_PACKAGE.json`. Repository D's package (Task 2) has the same
+sha256 and length.
+
+3. The regression set, one background run with `-rA`, no filter, over the seventeen named files
+(`tests/test_demo3_fixture_run_comparison.py`, `_corpus`, `_end_to_end`, `_entry`, `_file_hygiene`,
+`_goldens`, `_launcher`, `_replay`, `_schemas`, `_seal`, `tests/test_demo1a_profile_boundaries.py`,
+`tests/test_demo3_layer_hygiene.py`, `tests/test_demo1b_consumption_record.py`,
+`tests/test_aa4_suite_offline.py`, `tests/test_aa4_suite_credential_sweep.py`,
+`tests/test_suite_shard_partition.py`, `tests/test_lint_line_length_regression.py`). Its own
+summary line:
+
+    282 passed in 1398.43s (0:23:18)
+
+The eleven names, each read as PASSED in the captured `-rA` lines:
+`test_committed_goldens_equal_a_fresh_run`, `test_the_child_runs_equal_the_committed_goldens`,
+`test_a_second_process_run_reproduces_the_package_byte_for_byte`,
+`test_the_module_scope_figures_are_the_measured_set`,
+`test_every_refusal_code_has_exactly_one_load_bearing_leg`,
+`test_every_assembly_code_has_exactly_one_load_bearing_leg`,
+`test_each_output_check_is_load_bearing` (all three parametrised ids),
+`test_a_replaced_pin_over_the_genuine_blob_reproduces_the_golden`,
+`test_no_test_writes_the_real_consumption_record`,
+`test_suite_wide_network_capable_imports_are_confined`,
+`test_the_recorded_collected_counts_sum_and_clear_the_ast_floor`.
+
+The three-shard full suite and the full `tests/test_demo0_*.py` pass were NOT run by this plan; they
+are the orchestrator's.
+
+4. Final readings. `FROZEN_UNCHANGED 9`; `EXIT=0`; conftest and `__init__` listing `0`;
+`EVIDENCE_UNCHANGED 28`; E0 1; G0 3; `ls src/hayes_verify | grep -c "fixture_run\|fixture_package"`
+printed 2. `git diff --numstat e2090f6d78 HEAD` over the four code files:
+
+    56   0   src/hayes_verify/demo3_fixture_run.py
+    52   0   src/hayes_verify/fixture_package_launcher.py
+    402  0   tests/test_demo3_fixture_run_launcher.py
+    381  0   tests/test_demo3_fixture_run_seal.py
+
+Every row removes 0 lines.

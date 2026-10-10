@@ -1433,3 +1433,208 @@ rows equal the orchestrator's table.
 Task 1 verify one-liner printed `(True, True, True, 0, 0, True, 4, [], 'ae2c49c034ae',
 '8c42d50442c1')`, EXIT=0. Hygiene one-liner over the builder and the three files: `[]`; no `\r`
 byte in any of the three files.
+
+## 37-08 Task 2
+
+Start readings: HEAD (Task 1 commit), N0 266, interpreter count 0, P5 readings `EXIT=0`, `0`,
+`EVIDENCE_UNCHANGED 28 a87635ac...78ba`, E0 1, G0 3.
+
+### Repair recorded under rule P4 (tests-side builder, byte-neutral)
+
+`tests/demo3_fixture_run_comparison_builder.py` was committed in Task 1 with
+`wording_problems` testing each key and string value with the regex as it stood. A planted key
+named with the word score joined by an underscore was NOT reported: `\b` treats the underscore as a
+word character, so `overall_score` has no boundary before `score`. The repair makes the sweep look
+at each piece with underscores replaced by spaces (`.replace("_", " ")`). It changes no byte of
+the three committed `docs/demo3/FIXTURE_RUN_COMPARISON.*` files (the record, schema and view tests
+below rebuild and compare). Failing node ids with the repair hand-reverted (backup in `$SP`),
+verbatim:
+
+```
+FAILED tests/test_demo3_fixture_run_comparison.py::test_the_record_carries_no_score_or_compliance_wording
+FAILED tests/test_demo3_fixture_run_comparison.py::test_the_wording_sweep_is_load_bearing
+E       AssertionError: assert []
+E        +  where [] = <function wording_problems at 0x...>({'commands': {...}, ...})
+2 failed in 0.61s
+```
+
+The disarms below were made on disk by a `$SP` runner (`mutants.py`): it writes one changed file,
+deletes the stale compiled copies, runs the named node ids, and restores the original bytes in a
+`finally`. Its last line `RESTORED_EQUAL True` compared the sha256 of both files before and after.
+No committed frozen artifact was touched; every mutant is in the new builder or the new test file.
+
+### RED runs, one disarm each, verbatim failing lines (trimmed to the first assertion lines)
+
+M1 builder `mark_of` returns AGREE always. Nodes `test_the_marking_function_is_load_bearing`,
+`test_the_comparison_record_equals_a_fresh_build`, `test_a_planted_difference_is_reported`:
+```
+E       assert 0 >= 2
+E       AssertionError: assert 'AGREE' == 'DIFFER'
+E       assert b'{\n  "comma... claim."\n}\n' == b'{\n  "comma... claim."\n}\n'   (At index 550 diff: b'D' != b'A')
+FAILED ...::test_the_marking_function_is_load_bearing
+FAILED ...::test_the_comparison_record_equals_a_fresh_build
+FAILED ...::test_a_planted_difference_is_reported
+```
+M2 fixture rule narrowed to PASS only. Nodes `test_the_reason_rule_is_one_function`,
+`test_matrix_is_derived_from_the_sealed_documents`, `test_the_comparison_record_equals_a_fresh_build`:
+```
+E           AssertionError: assert {'reason': 'F...value': False} == {'reason': 'F...'value': True}
+E             {'reason': 'FIELD_VALUE_MISMATCH'} != {'reason': 'FIXTURE_EVALUABLE_UNDER_RULING'}
+E             {'fixture_evaluable': {'reason': 'PRESENCE_OBSERVED_HUMAN_REVIEW', 'value': False}} != {...'value': True}}
+```
+M3 live rule ignoring that the evaluator was not invoked. Same three kinds of node:
+```
+E             {'reason': 'EVALUATOR_NOT_INVOKED'} != {'reason': 'EMS_NOT_APPLICABLE_RULE_ABSENT'}
+E             {'value': True} != {'value': False}
+E       AssertionError: assert (0, 21, 'DIFFER') == (0, 1, 'DIFFER')
+```
+M4 `post_criteria_difference` returns False. Node `test_a_post_criteria_difference_halts_before_any_write`:
+```
+E           Failed: DID NOT RAISE <class 'demo3_fixture_run_comparison_builder.PostCriteriaDifferenceError'>
+1 failed in 0.79s
+```
+M5 `WORDING_PATTERN` rebound to a pattern that matches nothing, on disk. Nodes
+`test_the_record_carries_no_score_or_compliance_wording`, `test_the_wording_sweep_is_load_bearing`:
+```
+E       AssertionError: assert []
+E        +  where [] = <function wording_problems at 0x...>({...})
+2 failed in 0.43s
+```
+M6 fourth limitation code shortened in the builder. Nodes `test_limitation_codes_are_pinned`,
+`test_the_comparison_record_equals_a_fresh_build`, `test_the_comparison_schema_is_closed_and_equals_its_builder`:
+```
+E       AssertionError: assert (('REAL_REPLY...s (R37-P4).')) == (('REAL_REPLY...s (R37-P4).'))
+E         At index 3 diff: ('CLEAN_FIXTURE_AUTHORED_TO_RULED_VALUES_013_042', 'The clean fixture content ...
+```
+M7 schema builder `additionalProperties` True. Node `test_the_comparison_schema_is_closed_and_equals_its_builder`:
+```
+E         {'additionalProperties': False} != {'additionalProperties': True}
+1 failed in 0.33s
+```
+M8 the view renders the two counts as one merged label. Node `test_the_comparison_view_is_the_rendered_record`:
+```
+E         - _evaluable and live_reachable: 16 of 21
+E         - - fixture_evaluable and live_reachable: 0 of 21
+E         + _evaluable: 16 of 21
+E         + - live_reachable: 0 of 21
+1 failed in 0.49s
+```
+M9 the mismatch run's failing controls added into the observed counts. Node
+`test_the_mismatch_run_is_reported_and_not_counted`:
+```
+E       AssertionError: assert [{'count_name...DIFFER', ...}] == [{'count_name...'AGREE', ...}]
+E         At index 0 diff: {... 'observed_count': 18, 'mark': 'DIFFER'} != {...
+1 failed in 0.73s
+```
+M10 the record names the test-only command for the package. First run (before the test compared
+a fresh build): `1 passed in 0.67s`, which showed the test was not yet sensitive to the builder;
+the assertion `assert _build()["commands"] == literal` was added, and the second run failed:
+```
+E         {'package': './.venv/Scripts/python.exe tests/demo3_fixture_run_driver.py --fixture-dir ...
+FAILED ...::test_the_record_names_the_commands_that_produced_the_goldens
+1 failed in 0.31s
+```
+M11 input digest computed over empty bytes. Node `test_the_comparison_record_equals_a_fresh_build`:
+```
+E       assert b'{\n  "comma... claim."\n}\n' == b'{\n  "comma... claim."\n}\n'   (At index 23196 diff: b'9' != b'e')
+1 failed in 0.44s
+```
+M12 the derivation made to read the design record file. Node
+`test_matrix_is_derived_from_the_sealed_documents`:
+```
+E       AssertionError: assert [WindowsPath(...RECORD.json')] == []
+E         Left contains one more item: WindowsPath('C:/temp/standars/hayes-verify/docs/demo3/PER_CONTROL_DESIGN_RECORD.json')
+1 failed in 0.35s
+```
+M13 the const statement reworded. Nodes `test_the_record_carries_no_score_or_compliance_wording`,
+`test_the_comparison_record_equals_a_fresh_build`:
+```
+E       assert ["wording 'sc...e-registere'"] == []
+E       assert b'{\n  "comma... claim."\n}\n' == b'{\n  "comma... claim."\n}\n'   (At index 25456 diff: b's' != b'f')
+2 failed in 0.34s
+```
+M17 mismatch run reports PASS controls instead of FAIL controls. Node
+`test_the_mismatch_run_is_reported_and_not_counted`:
+```
+E       AssertionError: assert {'document_sh...ither count.'} == {'document_sh...ither count.'}
+1 failed in 0.32s
+```
+T1 the pinned Phase 34 digest in the test flipped in its first character. Node
+`test_both_pre_registrations_are_byte_unchanged`:
+```
+E       AssertionError: assert 'ae2c49c034ae...c67f52343f46e' == 'be2c49c034ae...c67f52343f46e'
+1 failed in 0.32s
+```
+T2 the mark recomputation inverted. Node `test_observed_matrix_against_both_pre_registrations`:
+```
+E               AssertionError: ('EMS-CTRL-009', 'fixture_evaluable')
+E               assert 'DIFFER' == 'AGREE'
+1 failed in 0.58s
+```
+T3 the expected-count comparison offset by one. Same node:
+```
+E           assert 0 == (0 + 1)
+1 failed in 0.88s
+```
+T4 the post-criteria agreement target changed to 1. Node
+`test_the_post_criteria_agreement_is_as_recorded_at_execution`:
+```
+E       assert 0 == 1
+1 failed in 0.33s
+```
+T5 the bound-digest comparison pointed at the wrong file. Node
+`test_both_pre_registrations_are_byte_unchanged`:
+```
+E           AssertionError: docs/demo3/FIXTURE_RUN_PACKAGE.json
+E           assert '94826fc054f0...647e1c71fe2a3' == '63c123430936...8fc5b08a55dcf'
+1 failed in 0.31s
+```
+
+### RED by planting in an in-memory copy (scratch script `plants.py`, no file touched)
+
+```
+A open_object_problems on opened schema: True
+A undeclared key accepted at 230 of 230 object levels (real schema accepts 0)
+B name_shape_problems: ['property name matches the reserved shape: overall_score']
+C discovery_id_problems: ['$id carries result']
+D unconstrained_string_pointers: ['/properties/mismatch_run/properties/statement']
+E real refuses five: True weakened accepts five: True
+E real refuses swapped: True weakened accepts swapped: True
+F real refuses MAYBE: True widened accepts: True
+```
+
+### The DIFFER cells the two planted inputs of `test_a_planted_difference_is_reported` produce
+(scratch script `planted.py`, in-memory deep copies, nothing written)
+
+```
+PLANT: test-only control 009 turned into a stop
+  differ_marks: {'against_phase_34': 18, 'against_post_criteria': 2}
+  pair DIFFER: fixture_evaluable phase_34_counts expected 0 observed 15
+  pair DIFFER: fixture_evaluable post_criteria_counts expected 16 observed 15
+  cell DIFFER: EMS-CTRL-009 against_post_criteria fixture_evaluable expected True/FIXTURE_EVALUABLE_UNDER_RULING observed False/SHAPE_UNKNOWN
+PLANT: package control 013 past applicability
+  differ_marks: {'against_phase_34': 20, 'against_post_criteria': 2}
+  pair DIFFER: fixture_evaluable phase_34_counts expected 0 observed 16
+  pair DIFFER: live_reachable phase_34_counts expected 0 observed 1
+  pair DIFFER: live_reachable post_criteria_counts expected 0 observed 1
+  cell DIFFER: EMS-CTRL-013 against_post_criteria live_reachable expected False/EMS_NOT_APPLICABLE_RULE_ABSENT observed True/EMS_NOT_APPLICABLE_RULE_ABSENT
+```
+
+### Addition beyond the plan's fifteen named tests
+
+`test_a_post_criteria_difference_halts_before_any_write` (the sixteenth) exercises the writer's
+halt: a planted post-criteria difference raises `PostCriteriaDifferenceError` and leaves the
+`tmp_path` directory empty; with the guard predicate rebound it writes three files; after
+`monkeypatch.undo()` it halts again; an unplanted write into `tmp_path` equals the committed bytes.
+Its RED is M4 above. Added because the dispatch requires the halt to be shown to halt and to write
+nothing.
+
+### GREEN
+
+Everything restored (`RESTORED_EQUAL True` on every runner pass; sha256 of the builder equal to its
+pre-RED backup). Task 2 verify run, background, with the plan's neighbours
+(`tests/test_demo3_fixture_run_comparison.py`, `tests/test_demo3_layer_hygiene.py`,
+`tests/test_demo3_w1_reach.py`, `tests/test_demo3_expected_counts.py`,
+`tests/test_demo3_expected_counts_post_criteria.py`, `tests/test_suite_shard_partition.py`):
+`67 passed in 930.45s (0:15:30)`. The comparison file alone, earlier: `16 passed in 1.88s`.
+

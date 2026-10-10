@@ -672,7 +672,7 @@ def wording_problems(document_or_text: object) -> list[str]:
         pieces = _strings_of(document_or_text)
     problems = []
     for piece in pieces:
-        found = WORDING_PATTERN.search(_without_disclaimers(piece))
+        found = WORDING_PATTERN.search(_without_disclaimers(piece).replace("_", " "))
         if found:
             problems.append("wording " + repr(found.group(0)) + " in " + repr(piece[:80]))
     return problems

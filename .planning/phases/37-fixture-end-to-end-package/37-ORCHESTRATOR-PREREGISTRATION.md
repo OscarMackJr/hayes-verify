@@ -81,3 +81,29 @@ The unmodified Phase 36 clean content under the ruled criteria reads 9 `PASS`, 5
 - The mismatch fixture is not pre-registered here; its content is the planner's choice in 37-02.
 - The reason code a comparison record assigns to an evaluable control is that record's own
   mapping (37-08); what is pre-registered here is the outcome and condition code of each result.
+
+## Addendum before 37-08: the comparison record's expected marks
+
+Measured by the orchestrator on 2026-10-09 at HEAD dc689981a4, after the goldens were committed
+(37-07) and before any 37-08 file existed. Read from the two committed goldens and the two
+pre-registration records with a one-off script; no 37-08 code took part.
+
+Goldens as committed: package 33734 bytes sha256 `94826fc0...fe2a3`, 21 `UNSUPPORTED`, 0 citations
+in total; test-only artifact 29012 bytes sha256 `a11b01b2...63bf`, 10 `PASS`, 6
+`HUMAN_REVIEW_REQUIRED`, 5 `UNSUPPORTED`, 24 citations in total.
+
+Observed counts expected in the record: `live_reachable` 0 of 21, `fixture_evaluable` 16 of 21.
+
+Against `EXPECTED_COUNTS_POST_CRITERIA.json` (0 and 16): both count pairs agree, and all 21
+controls agree on both states. The five not-evaluable reasons are 033
+`CTRL_033_UNSUPPORTED_BY_DESIGN_RULED`, 030 and 052 `OWNER_ISSUED_RECORD_ONLY`, 062
+`SHAPE_UNKNOWN`, 075 `EMS_ISSUED_RECORD_ONLY`; the 21 not-reachable reasons are
+`EMS_NOT_APPLICABLE_RULE_ABSENT`. Any `DIFFER` against this record is a D37-14 stop.
+
+Against `EXPECTED_COUNTS.json` (Phase 34: 0 and 0): `live_reachable` agrees for all 21.
+`fixture_evaluable` is 0 expected against 16 observed, the known difference, reported and not a
+stop. By state, 16 controls differ and 5 agree. By state and reason together, 17 differ: control
+033 is not evaluable in both, but the Phase 34 record gives `CRITERION_NOT_DEVELOPER_RULED` (its
+reason for 17 controls) and the observed result gives `CTRL_033_UNSUPPORTED_BY_DESIGN_RULED`. Which
+of the two readings a mark uses is the record's own rule; the figure it prints should be one of
+these two and the record should say which.

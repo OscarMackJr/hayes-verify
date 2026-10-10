@@ -1708,3 +1708,32 @@ quoted here.
 Task verify run (new module, 37-02 corpus module, layer hygiene, shard partition), background:
 `40 passed in 16.79s`.
 
+After the commit, the line-length regression gate (`tests/test_lint_line_length_regression.py`):
+`8 passed in 2.46s`.
+
+## 37-09 Task 2
+
+Each run was started once, alone, after the interpreter count printed 0, and is judged from its own
+summary line. No edit was made except this ledger section.
+
+| run | summary line |
+|-----|--------------|
+| credential sweep (`tests/test_aa4_suite_credential_sweep.py`) | `29 passed in 56.33s` |
+| offline confinement (`tests/test_aa4_suite_offline.py`) | `28 passed in 0.58s` |
+| whole Phase 37 set (ten test modules, `tests/test_aa4_run_record_sink.py`, `tests/test_suite_shard_partition.py`) | `174 passed in 1264.62s (0:21:04)` |
+| profile boundaries (`tests/test_demo1a_profile_boundaries.py`) | `23 passed in 4.55s` |
+
+Named `PASSED` lines, quoted:
+- `PASSED tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`
+- `PASSED tests/test_aa4_suite_offline.py::test_suite_wide_network_capable_imports_are_confined`
+- `PASSED tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set`
+  (`len(outside) == 52`; no third src module)
+
+Task verify command: `26 []`, exit 0. Existing sweeps and layer hygiene:
+`git diff --quiet -- tests/test_aa4_suite_credential_sweep.py tests/test_aa4_suite_offline.py
+tests/test_aa4_run_record_sink.py tests/test_demo3_layer_hygiene.py` EXIT=0.
+P5 `compare` after the runs: `EVIDENCE_UNCHANGED 28 c9bf0b72797217f9d9c4063a0326e275b736ae7b1cc66b3e275dc209f3e1277d`;
+E0 = 1; G0 = 3; porcelain count 266.
+
+The three-shard full-suite run and the final `tests/test_demo0_*.py` pass were NOT run by this plan.
+

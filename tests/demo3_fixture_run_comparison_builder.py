@@ -170,7 +170,12 @@ def observed_reason(evaluator_output: dict, regime: str) -> dict:
         return {"value": False, "reason": first}
     if regime == evaluators.EMS_AUTHORITY:
         invoked = evaluators.EVALUATOR_NOT_INVOKED not in codes
-        if evaluator_output["applicability_source"] == evaluators.EMS_AUTHORITY and invoked:
+        stops = [c for c in codes if c in evaluators.APPLICABILITY_CODES]
+        if (
+            evaluator_output["applicability_source"] == evaluators.EMS_AUTHORITY
+            and invoked
+            and not stops
+        ):
             return {"value": True, "reason": first}
         following = codes.index(evaluators.EVALUATOR_NOT_INVOKED) + 1 if not invoked else 0
         if following and following < len(codes):

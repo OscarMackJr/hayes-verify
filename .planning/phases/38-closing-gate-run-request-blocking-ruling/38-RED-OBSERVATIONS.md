@@ -283,3 +283,25 @@ Backup sha256 of tests/demo3_run_request_packet.py before both disarms: bf230267
 - ruff on both files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns, no tab, no non-ASCII character.
 - Skeleton record sha256 108b06ee0ba55eeb6e45ae74fe9d6344edb33fcd7e19e016dfca994e2e14d5c0 unchanged; `record_problems` on it returns `[]`.
 - Background run (packet, gate, draft, run_request, endpoints, live_reachable_rule, shard partition, consumption record, line-length regression, criteria gate, design gate): `168 passed in 245.12s (0:04:05)`, 0 failed. Commit aa9b02a164 (module, test file and re-rendered packet together); porcelain count 267.
+
+## 38-08 start
+
+N0 = 267 (git status --porcelain | wc -l), H0 = c1bf785909. Checkpoint record sha256 begins 108b06ee0ba55eeb6e45 and packet sha256 begins 57d0cbe617a4a4056a6c, both unchanged. No ruling record or ruling schema file exists under docs/demo3/.
+
+## 38-08 Task 1 -- RED
+
+Backup sha256 of tests/demo3_run_request_ruling_builder.py before any disarm: e7607e893a65bcfbf382382b45a9349c6a80e43754268670e830ffab00e23d4f. Disarm (3) of the plan was not attempted after (1) and (2) were denied (same class of edit).
+- Disarm (1) (not-performed refusal removed, on disk): the Edit was denied verbatim: `Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Security Test Removal].` Not applied, not retried in any form.
+- Disarm (2) (OWNER slot bound from Decline to give approval, on disk): denied with the same verbatim text `Reason: [Security Test Removal].` Not applied, not retried.
+- File sha256 after both denials: e7607e893a65bcfbf382382b45a9349c6a80e43754268670e830ffab00e23d4f (equal to backup).
+- Substitution (dispatch rule 3, developer-confirmed 2026-10-11): three in-memory load-bearing tests through the monkeypatch def parameter, each blinding one helper or constant, asserting the planted property, calling monkeypatch.undo(), and asserting it again:
+  - `test_the_unperformed_refusal_is_load_bearing` blinds the helper `checkpoint_state` (refusal gone while blinded, back after undo); replaces disarm (1).
+  - `test_the_owner_binding_rule_is_load_bearing` blinds the constant `TYPED_KINDS` (the kinds whose typed text binds a slot; module constant added to the builder so the predicate is a named constant): Decline then binds the OWNER slot, after undo it reads UNBOUND; replaces disarm (2).
+  - `test_the_free_text_mapping_rule_is_load_bearing` blinds the constant `FREE_TEXT_RECORDED` to an offered value: an Other answer then reads as a mapped option value, after undo it does not; replaces disarm (3).
+- A first attempt at the OWNER substitution patched the gate constant OTHER_FREE_TEXT; it failed because the builder's ambiguity refusal fired on the resulting entry (a different guard). It was replaced by the TYPED_KINDS constant above; no assertion of a planned test changed.
+
+## 38-08 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request_ruling_builder.py` with `-rA`: `9 passed in 1.17s` (6 planned plus 3 load-bearing; floor raised to 9); all six behavior-block nodes and the three load-bearing nodes on PASSED lines.
+- Acceptance command output: `refused False`. `_reach_offenders` on both files: `{}`. ruff on both files: `All checks passed!`; no line over 100 columns, no tab, no non-ASCII character.
+- `test -e docs/demo3/RUN_REQUEST_RULING_RECORD.json; echo EXIT=$?` printed `EXIT=1`. Commit c275b8ac85; porcelain count 267.

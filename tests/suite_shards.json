@@ -146,6 +146,7 @@
         "tests/test_demo3_run_request_endpoints.py",
         "tests/test_demo3_run_request_gate.py",
         "tests/test_demo3_run_request_packet.py",
+        "tests/test_demo3_run_request_ruling_builder.py",
         "tests/test_demo3_support_derivation.py",
         "tests/test_demo3_w1_reach.py",
         "tests/test_demo3_w1_request.py",

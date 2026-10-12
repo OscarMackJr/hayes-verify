@@ -464,6 +464,8 @@ def test_the_handoff_names_the_authorizes_nothing_test() -> None:
 # ---------------------------------------------------------------------------------------------
 
 CITATION_FLOOR: Final[int] = 14
+QUOTE_FLOOR: Final[int] = 12
+GATE_QUOTE_CELL: Final[str] = '`**Option selected (verbatim):** "Let stand"`'
 GATE_PATH: Final[str] = (
     ".planning/phases/38-closing-gate-run-request-blocking-ruling/38-CHECKPOINT-RUN-REQUEST-GATE.md"
 )
@@ -543,6 +545,13 @@ def citation_problems(
     problems: list[str] = []
     for cite, _rows, file_cell, commit, anchor_cell, quote_cell in cites:
         path, anchor, quote = _unwrap(file_cell), _unwrap(anchor_cell), _unwrap(quote_cell)
+        # CR39-C5: an empty or tiny quote is on a line of any blob, so it proves nothing.
+        if not (len(quote_cell) >= 2 and quote_cell[0] == "`" == quote_cell[-1]):
+            problems.append(f"{cite}: the quote cell is not wrapped in backticks")
+            continue
+        if len(quote) < QUOTE_FLOOR:
+            problems.append(f"{cite}: the quote is shorter than {QUOTE_FLOOR} characters")
+            continue
         if not _COMMIT_ID.match(commit):
             problems.append(f"{cite}: commit {commit!r} is not 40 hex characters")
             continue
@@ -630,6 +639,9 @@ def test_cited_rulings_match_their_source_bytes() -> None:
         assert _unwrap(row[2]) == GATE_PATH
         assert _unwrap(row[4]) == anchor
         assert row[3] == "d667f67bdae58ed821e0758f7c6423d7d730e7a7"
+        assert row[5] == GATE_QUOTE_CELL, cite_id  # CR39-C5
+    for row in cites:
+        assert len(_unwrap(row[5])) >= QUOTE_FLOOR, row[0]
 
 
 CITATION_FORMS: Final[tuple[str, ...]] = (
@@ -638,7 +650,34 @@ CITATION_FORMS: Final[tuple[str, ...]] = (
     "commit_not_an_ancestor",
     "commit_unreadable",
     "file_absent_at_commit",
+    # CR39-C5
+    "empty_quote",
+    "empty_backticks",
+    "one_character_quote",
+    "quote_one_under_the_floor",
+    "quote_not_wrapped",
 )
+# The message each form must produce; before CR39-C5 only "some problem" was asserted.
+CITATION_MESSAGES: Final[dict[str, str]] = {
+    "quote_one_character_changed": "C01: the quote is not on one line of the block",
+    "quote_from_another_block": "C02: the quote is not on one line of the block",
+    "commit_not_an_ancestor": "is not an ancestor of HEAD",
+    "commit_unreadable": "C01: ancestry of " + "0" * 40 + " cannot be read",
+    "file_absent_at_commit": ".absent cannot be read at d667f67bdae58ed821e0758f7c6423d7d730e7a7",
+    "empty_quote": "C01: the quote cell is not wrapped in backticks",
+    "empty_backticks": "C01: the quote is shorter than 12 characters",
+    "one_character_quote": "C01: the quote is shorter than 12 characters",
+    "quote_one_under_the_floor": "C01: the quote is shorter than 12 characters",
+    "quote_not_wrapped": "C01: the quote cell is not wrapped in backticks",
+}
+_SHORT_QUOTES: Final[dict[str, str]] = {
+    "empty_quote": "",
+    "empty_backticks": "``",
+    "one_character_quote": "`e`",
+    # Eleven characters that are on a line of the cited block.
+    "quote_one_under_the_floor": '`"Let stand"`',
+    "quote_not_wrapped": '**Option selected (verbatim):** "Let stand"',
+}
 
 
 @pytest.mark.parametrize("form", CITATION_FORMS)
@@ -686,10 +725,32 @@ def test_a_planted_altered_quote_or_non_ancestor_is_refused(form: str) -> None:
 
     elif form == "commit_unreadable":
         cite = _with(real, 3, "0" * 40)
+    elif form in _SHORT_QUOTES:
+        cite = _with(real, 5, _SHORT_QUOTES[form])
     else:
+        assert form == "file_absent_at_commit"
         cite = _with(real, 2, "`" + _unwrap(real[2]) + ".absent`")
     problems = citation_problems([cite], blob_at=blob_at, is_ancestor=is_ancestor, head=head)
     assert problems, form
+    assert len(problems) == 1, (form, problems)
+    assert CITATION_MESSAGES[form] in problems[0], (form, problems)
+
+
+def test_a_short_quote_is_refused_for_every_cite() -> None:
+    # CR39-C5: the reviewer's inputs on C06 (no pinned quote) and on C01.
+    record = parse_record(disposition_text())
+    assert set(CITATION_FORMS) == set(CITATION_MESSAGES)
+
+    def refused(*_arguments: str) -> bytes:
+        raise AssertionError("a short quote must be refused before any blob is read")
+
+    for row in record["cites"]:
+        for form, cell in _SHORT_QUOTES.items():
+            problems = citation_problems(
+                [_with(row, 5, cell)], blob_at=refused, is_ancestor=refused, head="unused"
+            )
+            expected = CITATION_MESSAGES[form].replace("C01", row[0])
+            assert problems == [expected], (row[0], form)
 
 
 def _frontmatter(text: str) -> list[str]:

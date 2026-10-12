@@ -478,7 +478,29 @@ GATE_ANCHORS: Final[dict[str, str]] = {
     "C04": "## CARRIED_WARNINGS",
     "C05": "## CARRIED_REPAIR",
 }
+# CR39-W5: every cite that has an anchor, pinned, so that none can be widened to the whole file.
+PINNED_ANCHORS: Final[dict[str, str]] = {
+    **GATE_ANCHORS,
+    "C06": "## E4",
+    "C11": "## R35-G4",
+    "C12": "## R35-G4",
+    "C13": "## R35-G6",
+    "C14": "## R35-G6",
+}
 LOOKUP_ERRORS: Final = (reader.GitReadError, ValueError, KeyError, OSError)
+
+
+def anchor_pin_problems(cites: list[tuple[str, ...]]) -> list[str]:
+    """One message per pinned cite that is absent or whose anchor is not the pinned one."""
+    problems: list[str] = []
+    by_id = {row[0]: row for row in cites}
+    for cite, anchor in sorted(PINNED_ANCHORS.items()):
+        if cite not in by_id:
+            problems.append(f"{cite}: a cite with a pinned anchor is absent from the table")
+        elif _unwrap(by_id[cite][4]) != anchor:
+            found = _unwrap(by_id[cite][4])
+            problems.append(f"{cite}: anchor {found!r} differs from the pinned {anchor!r}")
+    return problems
 PHASE_38_DIR: Final[str] = ".planning/phases/38-closing-gate-run-request-blocking-ruling/"
 VALIDATION_34: Final[str] = (
     ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/"
@@ -768,6 +790,9 @@ def test_cited_rulings_match_their_source_bytes() -> None:
         assert row[5] == GATE_QUOTE_CELL, cite_id  # CR39-C5
     for row in cites:
         assert len(_unwrap(row[5])) >= QUOTE_FLOOR, row[0]
+    assert anchor_pin_problems(cites) == []  # CR39-W5
+    anchored = {row[0] for row in cites if _unwrap(row[4]) != "-"}
+    assert anchored == set(PINNED_ANCHORS)
 
 
 CITATION_FORMS: Final[tuple[str, ...]] = (
@@ -1082,6 +1107,39 @@ def test_a_row_ruled_on_a_citation_that_does_not_list_it_is_reported() -> None:
     assert coverage_problems(items, later) == []
     assert citation_route_problems(later) == []
     assert ruled_pin_problems(later) == []
+
+
+def test_an_anchor_widened_to_the_whole_file_is_reported() -> None:
+    # CR39-W5: the reviewer's input. C13 is anchored at R35-G6 and is given the R35-G4 quote.
+    record = parse_record(disposition_text())
+    cites = record["cites"]
+    assert anchor_pin_problems(cites) == []
+    checks = {"blob_at": rb.blob_bytes_at, "is_ancestor": _real_is_ancestor, "head": _head()}
+    c13 = _cite_row(record, "C13")
+    moved = _with(c13, 5, _cite_row(record, "C11")[5])
+    assert moved != c13
+    refused = citation_problems([moved], **checks)
+    assert len(refused) == 1 and "C13: the quote is not on one line of the block" in refused[0]
+    widened = _with(moved, 4, "-")
+    # Reading the whole file, the other block's quote is found; only the pin refuses it.
+    assert citation_problems([widened], **checks) == []
+    others = [row for row in cites if row[0] != "C13"]
+    assert anchor_pin_problems([*others, widened]) == [
+        "C13: anchor '-' differs from the pinned '## R35-G6'"
+    ]
+    for cite, anchor in PINNED_ANCHORS.items():
+        rest = [row for row in cites if row[0] != cite]
+        plain = _with(_cite_row(record, cite), 4, "-")
+        assert anchor_pin_problems([*rest, plain]) == [
+            f"{cite}: anchor '-' differs from the pinned {anchor!r}"
+        ]
+        assert anchor_pin_problems(rest) == [
+            f"{cite}: a cite with a pinned anchor is absent from the table"
+        ]
+    renamed = _with(c13, 4, "`## R35-G4`")
+    assert anchor_pin_problems([*others, renamed]) == [
+        "C13: anchor '## R35-G4' differs from the pinned '## R35-G6'"
+    ]
 
 
 _UNRELATED_NODE: Final[str] = "`" + _PINS + "::test_a_moved_recorded_figure_is_reported`"

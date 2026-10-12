@@ -264,3 +264,22 @@ N0 = 267 (git status --porcelain | wc -l), H0 = 96386f175c. All thirteen quote d
 - `tests/test_demo3_run_request_packet.py` with `-rA`: `11 passed in 0.41s`; all six behavior-block nodes on PASSED lines.
 - Verify command output: `(True, 0, True, True)`, EXIT=0.
 - ruff on the two Python files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns, no tab, no non-ASCII character. Commit 9891cc901f; porcelain count 267.
+
+## 38-07 Task 2 -- stop and orchestrator decision
+
+The first Task 2 run failed `test_the_packet_passes_the_wording_sweeps` with `['scanned.txt: bare word']`: the list of the eight `### CR37-W` heading lines (outside any quote block) carried the CR37-W6 title, which holds the swept bare word. The executor stopped and reported. Orchestrator decision: list the eight carried Warnings by id only (`WARNING_IDS_TEMPLATE`, `WARNING_TITLES_LINE`), derived by code from the review's headings; no title text outside a quote block; no sweep loosened. The packet was re-rendered; its sha256 changed from c93cc469173f7d777bc3ffdf026ada21663474385ce5b87832f1dd18887328a2 to 57d0cbe617a4a4056a6ca58642ad03d547d56e8c0b23962927c1c25950ce4602. The test `test_the_carried_warnings_are_listed_by_id_only` (added) includes a planted control: the CR37-W6 title as a packet line outside a quote block is reported by `hygiene_problems`.
+
+## 38-07 Task 2 -- RED
+
+Backup sha256 of tests/demo3_run_request_packet.py before both disarms: bf2302679e9fc627426e8240d56fc9d8b71a83680acfbc3315d8ed2330209827. Both on-disk disarms were permitted by the runtime; no substitution was needed.
+- Disarm (1): `figure_problems` returns `[]`. Node `tests/test_demo3_run_request_packet.py::test_the_packet_carries_the_phase_37_figures_unchanged`: `1 failed in 0.42s`; `AssertionError: count pair fixture_evaluable post_criteria_counts` / `assert ([])`. Restored by hand-edit.
+- Disarm (2): `scannable_text` returns the empty string. Node `tests/test_demo3_run_request_packet.py::test_review_packet_carries_no_agent_conclusion`: failed on `assert g.AGENT_CONCLUSION_PATTERN.search(p.scannable_text(outside)) is not None` (`assert None is not None`, searched text `''`). Restored by hand-edit.
+- After both restores: module sha256 bf2302679e9fc627426e8240d56fc9d8b71a83680acfbc3315d8ed2330209827 (equal to backup); packet sha256 57d0cbe6... unchanged; `git diff --quiet` on the packet-adjacent skeleton record and docs: EXIT=0.
+
+## 38-07 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_packet.py` with `-rA`: `18 passed in 0.73s` (plan floor 16, plus the by-id test); the six Task 2 nodes and the Task 1 disclosure node on PASSED lines.
+- Acceptance command output: `[] None None False` (figure_problems, AGENT_CONCLUSION_PATTERN, PREFERENCE_RE, "(Recommended)" in the scannable text).
+- ruff on both files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns, no tab, no non-ASCII character.
+- Skeleton record sha256 108b06ee0ba55eeb6e45ae74fe9d6344edb33fcd7e19e016dfca994e2e14d5c0 unchanged; `record_problems` on it returns `[]`.
+- Background run (packet, gate, draft, run_request, endpoints, live_reachable_rule, shard partition, consumption record, line-length regression, criteria gate, design gate): `168 passed in 245.12s (0:04:05)`, 0 failed. Commit aa9b02a164 (module, test file and re-rendered packet together); porcelain count 267.

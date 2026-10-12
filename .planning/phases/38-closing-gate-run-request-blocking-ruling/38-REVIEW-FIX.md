@@ -98,3 +98,53 @@ Final run (one process, `-p tests.aa4_suite_netblock`, `-rA`, the eleven files):
 test_demo3_run_request_endpoints 14, test_demo3_run_request_gate 31, test_demo3_run_request_hygiene
 15, test_demo3_run_request_packet 18, test_demo3_run_request_ruling_builder 23,
 test_lint_line_length_regression 8, test_suite_shard_partition 11.
+
+## Round 2 -- CR38R2-C1
+
+Commit 5a0c75f32e (code, tests and ledger).
+
+- Fix: `encode_notes` (gate) raises `NotesNotRepresentableError` when the first or last character is
+  whitespace other than U+0020 (`str.isspace()`), exactly as an unstorable character does. It
+  surfaces from `apply_answers` as `AnswerRefusedError` chained from `NotesNotRepresentableError`,
+  as before; the orchestrator then records the item with `not_representable={item}` (the item stays
+  not ruled). Nothing is trimmed, replaced or re-encoded. ASCII edge spaces are still escaped and
+  round-trip exactly; interior non-ASCII spaces remain storable.
+- RED (natural): `FAILED tests/test_demo3_run_request_ruling_builder.py::test_a_non_ascii_edge_space_is_refused_at_record_time_not_after_the_ruling`
+  on `g.encode_notes(typed)`: `DID NOT RAISE NotesNotRepresentableError`; `1 failed, 25 passed in 14.80s`.
+  The test covers U+00A0, U+1680, U+2000 to U+200A, U+202F, U+205F and U+3000, leading and trailing,
+  for OWNER, TARGET and CARRIED_CODE; for each it also checks the `not_representable` path records
+  OTHER_NOT_REPRESENTABLE, `record_problems == []`, the built record validates and the item is open.
+- GREEN: `57 passed in 19.27s` (gate and ruling-builder test files).
+- New tests: `test_an_interior_no_break_space_is_recorded_builds_and_validates` (positive control) and
+  `test_every_recorded_typed_text_class_builds_and_validates_against_the_schema` (thirteen typed-text
+  classes across six items: `record_problems == []`, builds, validates against `build_ruling_schema()`).
+  Both were green before the fix; they state the invariant and were not expected to fail.
+- This round revised its own test again: `test_an_edge_whitespace_slot_value_is_refused_and_the_record_validates`
+  (from dfc2dd89b8, CR38R2-W2). The two ASCII-edge cases still assert the refused slot, exact decode
+  and `_errors(record) == []`; the two non-ASCII-edge cases now assert refusal at record time. No case
+  expects the defect. Its revision was made with the fix and its RED was not observed separately.
+  No test that existed before f8e92e9df8 was changed: `git diff --numstat f8e92e9df8 HEAD` shows 0
+  removed lines in both test files.
+- Gate module diff against f8e92e9df8 now: 25 added, 7 removed lines in `demo3_run_request_gate.py`
+  (the removed lines are the replaced `_check_date` body and the `checkpoint_state` docstring head,
+  from the earlier fixes; this commit added 6 and removed 0).
+
+### Not fixed in this round (carried by orchestrator decision)
+
+CR38-W8; CR38R2-W1; CR38R2-I1 to CR38R2-I5; and, from round 1, CR38-W2, CR38-W3, CR38-W6 and
+CR38-I1 to CR38-I7.
+
+### Invariants (after 5a0c75f32e)
+
+- sha256 prefixes `108b06ee0ba55eeb6e45` (checkpoint) and `57d0cbe617a4a4056a6c` (packet);
+  `git diff --quiet f8e92e9df8 HEAD` over both, pyproject.toml, src, schemas, contracts and
+  .gitignore printed `EXIT=0`. Checkpoint equals the renderer, state `NOT_PERFORMED`,
+  `record_problems` `[]`. The pinned QUESTIONS_DIGEST assertion passes. None of the three
+  ruling-record files exists. Ruff on the four Python files: all checks passed; no line over 100
+  columns. Ledger commit shows 0 removed lines. Porcelain 267 at HEAD.
+- Eleven-file run, one process, `-rA`: `180 passed in 91.97s (0:01:31)`, 0 failed, 0 errors. PASSED
+  per file: test_demo1b_consumption_record 25, test_demo3_live_reachable_rule 5,
+  test_demo3_run_request 17, test_demo3_run_request_draft 10, test_demo3_run_request_endpoints 14,
+  test_demo3_run_request_gate 31, test_demo3_run_request_hygiene 15, test_demo3_run_request_packet 18,
+  test_demo3_run_request_ruling_builder 26, test_lint_line_length_regression 8,
+  test_suite_shard_partition 11.

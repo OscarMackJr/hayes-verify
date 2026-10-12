@@ -1,0 +1,593 @@
+{
+  "authorization_status": "NO_RUN_AUTHORIZED",
+  "candidate_runs": [
+    {
+      "control_total": 21,
+      "expected_outcome": "21 of 21 controls refused with EMS_NOT_APPLICABLE_RULE_ABSENT; live_reachable 0 of 21.",
+      "expected_reason_code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+      "fixture_evaluable_basis": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+      "fixture_evaluable_count": 16,
+      "fixture_evaluable_statement": "fixture_evaluable rests on the test-only applicability seam. It is not a live prediction and not an upper bound.",
+      "label": "Run A -- as things stand",
+      "outcome_known": true,
+      "pre_registered_live_reachable_count": 0,
+      "precondition": "A new authorization; nothing else changes.",
+      "requestable_now": true,
+      "run_id": "RUN_A",
+      "unknown_reason": "None: the outcome is pre-registered."
+    },
+    {
+      "control_total": 21,
+      "expected_outcome": "Not known.",
+      "expected_reason_code": "NOT_KNOWN",
+      "fixture_evaluable_basis": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+      "fixture_evaluable_count": 16,
+      "fixture_evaluable_statement": "fixture_evaluable rests on the test-only applicability seam. It is not a live prediction and not an upper bound.",
+      "label": "Run B -- conditional on an EMS answer to W1",
+      "outcome_known": false,
+      "pre_registered_live_reachable_count": 0,
+      "precondition": "EMS publishes not_applicable_rule in answer to the W1 request. Until then Run B is not requestable as a run.",
+      "requestable_now": false,
+      "run_id": "RUN_B",
+      "unknown_reason": "The figure after an EMS answer is not known, because Hayes may not assume an EMS value. The pre-registered live_reachable count stays 0 until EMS answers."
+    }
+  ],
+  "design_record": {
+    "path": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+    "sha256": "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+  },
+  "endpoints": {
+    "grouping_label": "AGENT INTERPRETATION OF D38-10 -- the developer can correct it. The three groups are a reading of the design record's slot source codes, not a ruling; no code is dropped.",
+    "list_a": {
+      "base_url": "https://api.github.com",
+      "host": "api.github.com",
+      "methods": [
+        "GET"
+      ],
+      "path_names": [
+        "repository",
+        "commit",
+        "recursive_tree",
+        "blob"
+      ],
+      "path_templates": [
+        "<api_base>/repos/<owner>/<repo>",
+        "<api_base>/repos/<owner>/<repo>/commits/<40-hex sha>",
+        "<api_base>/repos/<owner>/<repo>/git/trees/<40-hex sha>\\?recursive=1",
+        "<api_base>/repos/<owner>/<repo>/git/blobs/<40-hex sha>"
+      ],
+      "pinned_statement": "List A is valid for oscarmackjr-twg/RiskMVP only: the owner and the name are inside every ruled pattern. A target naming another repository is not served by List A and needs transport work that v5.0 does not do.",
+      "repository_name": "RiskMVP",
+      "repository_owner": "oscarmackjr-twg",
+      "scheme": "https",
+      "transport_source": {
+        "path": "src/hayes_verify/demo1b_github_transport.py",
+        "sha256": "47b45c976ae3b31bd66c49e6a5890949a2578a172c0fc064529893ec4fa0e6f0"
+      }
+    },
+    "source_entries": [
+      {
+        "controls": [
+          "EMS-CTRL-011",
+          "EMS-CTRL-017",
+          "EMS-CTRL-033",
+          "EMS-CTRL-039",
+          "EMS-CTRL-042"
+        ],
+        "group": "SERVED_BY_LIST_A",
+        "notes": [
+          "Read through List A's recursive tree and blob paths at the pinned commit."
+        ],
+        "row_classes": [
+          "EMS_PLATFORM_EVIDENCE",
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_PLATFORM_EVIDENCE",
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 5,
+        "slot_ids": [
+          "S011_CODEOWNERS_BLOB",
+          "S017_STANDARD_BLOB",
+          "S033_WORKFLOW_BLOB",
+          "S039_WORKFLOW_BLOB",
+          "S042_WORKFLOW_BLOB"
+        ],
+        "source_code": "REPOSITORY_BLOB_AT_PINNED_SHA",
+        "status": "BUILT_THROUGH_LIST_A"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-030",
+          "EMS-CTRL-052",
+          "EMS-CTRL-062",
+          "EMS-CTRL-075"
+        ],
+        "group": "DEVELOPER_SUPPLIED_ARTIFACT",
+        "notes": [
+          "A file the developer supplies, bound by digest; not an endpoint."
+        ],
+        "row_classes": [
+          "EMS_APPLICATION_EVIDENCE",
+          "EMS_EMS_EVIDENCE",
+          "EMS_ORGANIZATIONAL_EVIDENCE",
+          "EMS_SERVICE_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_APPLICATION_EVIDENCE",
+          "EMS_EMS_EVIDENCE",
+          "EMS_ORGANIZATIONAL_EVIDENCE",
+          "EMS_SERVICE_EVIDENCE"
+        ],
+        "slot_count": 4,
+        "slot_ids": [
+          "S030_DR_TEST_RECORD",
+          "S052_ATTRIBUTION_RECORD",
+          "S062_SCHEMA_INVENTORY",
+          "S075_EMS_SCAN_RECORD"
+        ],
+        "source_code": "SUPPLIED_DIGEST_BOUND_ARTIFACT",
+        "status": "NO_ENDPOINT_DEVELOPER_SUPPLIED"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-014"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do.",
+          "Named exception (D38-11): this source needs a method the transport refuses today; ALLOWED_HTTP_METHODS is exactly GET. A future amendment would have to say so explicitly. It is not folded into read-only API access. Whether to allow it is not decided in Phase 38 and is not a gate item."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 1,
+        "slot_ids": [
+          "S014_PULL_REQUESTS"
+        ],
+        "source_code": "GITHUB_GRAPHQL_PULL_REQUESTS",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-009",
+          "EMS-CTRL-010",
+          "EMS-CTRL-011",
+          "EMS-CTRL-012"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 4,
+        "slot_ids": [
+          "S009_BRANCH_PROTECTION",
+          "S010_BRANCH_PROTECTION",
+          "S011_BRANCH_PROTECTION",
+          "S012_BRANCH_PROTECTION"
+        ],
+        "source_code": "GITHUB_REST_BRANCH_PROTECTION",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-079"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 1,
+        "slot_ids": [
+          "S079_COMMUNITY_PROFILE"
+        ],
+        "source_code": "GITHUB_REST_COMMUNITY_PROFILE",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-021"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 1,
+        "slot_ids": [
+          "S021_SBOM"
+        ],
+        "source_code": "GITHUB_REST_DEPENDENCY_GRAPH_SBOM",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-039"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 1,
+        "slot_ids": [
+          "S039_ENVIRONMENTS"
+        ],
+        "source_code": "GITHUB_REST_ENVIRONMENTS",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-020"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 1,
+        "slot_ids": [
+          "S020_LICENSE"
+        ],
+        "source_code": "GITHUB_REST_LICENSE",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-015",
+          "EMS-CTRL-018",
+          "EMS-CTRL-022"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do.",
+          "Whether List A's repository path serves this source is established by no committed record; it is not asserted either way."
+        ],
+        "row_classes": [
+          "EMS_PLATFORM_EVIDENCE",
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_PLATFORM_EVIDENCE",
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 3,
+        "slot_ids": [
+          "S015_REPOSITORY_METADATA",
+          "S018_REPOSITORY_METADATA",
+          "S022_REPOSITORY_METADATA"
+        ],
+        "source_code": "GITHUB_REST_REPOSITORY_METADATA",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-013"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 1,
+        "slot_ids": [
+          "S013_RULESETS"
+        ],
+        "source_code": "GITHUB_REST_RULESETS",
+        "status": "NOT_BUILT"
+      },
+      {
+        "controls": [
+          "EMS-CTRL-019",
+          "EMS-CTRL-022"
+        ],
+        "group": "LIST_B_NOT_BUILT",
+        "notes": [
+          "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+          "Needs transport allowlist growth that v5.0 does not do."
+        ],
+        "row_classes": [
+          "EMS_PLATFORM_EVIDENCE",
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_classes": [
+          "EMS_PLATFORM_EVIDENCE",
+          "EMS_REPOSITORY_EVIDENCE"
+        ],
+        "slot_count": 2,
+        "slot_ids": [
+          "S019_VULNERABILITY_ALERTS",
+          "S022_VULNERABILITY_ALERTS"
+        ],
+        "source_code": "GITHUB_REST_VULNERABILITY_ALERTS",
+        "status": "NOT_BUILT"
+      }
+    ]
+  },
+  "hand_offs": {
+    "limitations": [
+      {
+        "code": "REAL_REPLY_SHAPES_UNVERIFIED_079_013",
+        "statement": "The fixture figures say nothing about real reply shapes for control 079 (files.security) and control 013 (conditions on the rulesets list)."
+      },
+      {
+        "code": "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075",
+        "statement": "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders."
+      },
+      {
+        "code": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+        "statement": "fixture_evaluable depends on the test-only applicability seam."
+      },
+      {
+        "code": "CLEAN_FIXTURE_AUTHORED_TO_RULED_VALUES_013_042",
+        "statement": "The clean fixture content for controls 013 and 042 was written to the developer-ruled criteria values (R37-P4)."
+      }
+    ],
+    "slot_naming_statement": "A real acquisition must meet the slot-naming rule of the Phase 37 entry: each record's source names exactly its own design slot. The entry compares slot ids without regard to case and the collector compares them exactly (CR37-W3)."
+  },
+  "owner_approval": {
+    "asked_at_statement": "A new owner-approval statement is asked at GATE-02, in the developer's own words, and recorded verbatim.",
+    "prior_approval_statement": "The v4.1 owner approval was for one run, is consumed, and cannot be reused.",
+    "slot": "<OWNER as ruled>",
+    "status": "NOT_GIVEN"
+  },
+  "pre_registered_counts": {
+    "goldens": [
+      {
+        "path": "docs/demo3/FIXTURE_RUN_PACKAGE.json",
+        "sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+      },
+      {
+        "path": "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json",
+        "sha256": "a11b01b23146b8552f6c4d1d34f63cc74b5206e7ed5a8d329bd41cecfff663bf"
+      }
+    ],
+    "observed": {
+      "control_total": 21,
+      "count_pairs": [
+        {
+          "count_name": "fixture_evaluable",
+          "expected_count": 0,
+          "expected_from": "phase_34_counts",
+          "mark": "DIFFER",
+          "observed_count": 16
+        },
+        {
+          "count_name": "fixture_evaluable",
+          "expected_count": 16,
+          "expected_from": "post_criteria_counts",
+          "mark": "AGREE",
+          "observed_count": 16
+        },
+        {
+          "count_name": "live_reachable",
+          "expected_count": 0,
+          "expected_from": "phase_34_counts",
+          "mark": "AGREE",
+          "observed_count": 0
+        },
+        {
+          "count_name": "live_reachable",
+          "expected_count": 0,
+          "expected_from": "post_criteria_counts",
+          "mark": "AGREE",
+          "observed_count": 0
+        }
+      ],
+      "differ_marks": {
+        "against_phase_34": 18,
+        "against_post_criteria": 0
+      },
+      "path": "docs/demo3/FIXTURE_RUN_COMPARISON.json",
+      "sha256": "63c1234309362989051ed1f973794082ba6776960079c7b5d538fc5b08a55dcf"
+    },
+    "phase_34": {
+      "fixture_evaluable_count": 0,
+      "live_reachable_count": 0,
+      "live_reachable_reason_counts": [
+        {
+          "count": 21,
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT"
+        }
+      ],
+      "path": "docs/demo3/EXPECTED_COUNTS.json",
+      "sha256": "ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e"
+    },
+    "post_criteria": {
+      "fixture_evaluable_count": 16,
+      "live_reachable_count": 0,
+      "live_reachable_reason_counts": [
+        {
+          "count": 21,
+          "reason": "EMS_NOT_APPLICABLE_RULE_ABSENT"
+        }
+      ],
+      "path": "docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json",
+      "sha256": "8c42d50442c146652993365d0a17957def9438c69a471d28f5202c5daaea3229"
+    }
+  },
+  "profile_and_classes": {
+    "class_counts": [
+      {
+        "class_name": "EMS_APPLICATION_EVIDENCE",
+        "control_count": 1
+      },
+      {
+        "class_name": "EMS_EMS_EVIDENCE",
+        "control_count": 1
+      },
+      {
+        "class_name": "EMS_ORGANIZATIONAL_EVIDENCE",
+        "control_count": 1
+      },
+      {
+        "class_name": "EMS_PLATFORM_EVIDENCE",
+        "control_count": 2
+      },
+      {
+        "class_name": "EMS_REPOSITORY_EVIDENCE",
+        "control_count": 15
+      },
+      {
+        "class_name": "EMS_SERVICE_EVIDENCE",
+        "control_count": 1
+      }
+    ],
+    "class_names": [
+      "EMS_APPLICATION_EVIDENCE",
+      "EMS_EMS_EVIDENCE",
+      "EMS_ORGANIZATIONAL_EVIDENCE",
+      "EMS_PLATFORM_EVIDENCE",
+      "EMS_REPOSITORY_EVIDENCE",
+      "EMS_SERVICE_EVIDENCE"
+    ],
+    "classes_label": "All six classes",
+    "control_ids": [
+      "EMS-CTRL-009",
+      "EMS-CTRL-010",
+      "EMS-CTRL-011",
+      "EMS-CTRL-012",
+      "EMS-CTRL-013",
+      "EMS-CTRL-014",
+      "EMS-CTRL-015",
+      "EMS-CTRL-017",
+      "EMS-CTRL-018",
+      "EMS-CTRL-019",
+      "EMS-CTRL-020",
+      "EMS-CTRL-021",
+      "EMS-CTRL-022",
+      "EMS-CTRL-030",
+      "EMS-CTRL-033",
+      "EMS-CTRL-039",
+      "EMS-CTRL-042",
+      "EMS-CTRL-052",
+      "EMS-CTRL-062",
+      "EMS-CTRL-075",
+      "EMS-CTRL-079"
+    ],
+    "profile": {
+      "approval_ruling_commit": "3c8e899f0cc489028e50396e6c0dd38f7355289a",
+      "path": "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+      "sha256": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
+    },
+    "profile_label": "Full profile: 21 controls",
+    "supplied_artifact_controls": [
+      {
+        "control_id": "EMS-CTRL-030",
+        "row_class": "EMS_SERVICE_EVIDENCE",
+        "shape_basis": "NO_REAL_EXEMPLAR",
+        "source_code": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+      },
+      {
+        "control_id": "EMS-CTRL-052",
+        "row_class": "EMS_ORGANIZATIONAL_EVIDENCE",
+        "shape_basis": "NO_REAL_EXEMPLAR",
+        "source_code": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+      },
+      {
+        "control_id": "EMS-CTRL-062",
+        "row_class": "EMS_APPLICATION_EVIDENCE",
+        "shape_basis": "NO_REAL_EXEMPLAR",
+        "source_code": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+      },
+      {
+        "control_id": "EMS-CTRL-075",
+        "row_class": "EMS_EMS_EVIDENCE",
+        "shape_basis": "NO_REAL_EXEMPLAR",
+        "source_code": "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+      }
+    ],
+    "supplied_limitation": {
+      "code": "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075",
+      "statement": "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders."
+    },
+    "supplied_statement": "Each of these four controls needs an artifact the developer supplies."
+  },
+  "record_kind": "DEMO3_RUN_AUTHORIZATION_REQUEST",
+  "request_id": "DEMO3-RUN-REQUEST-001",
+  "schema_version": "1.0.0",
+  "statements": {
+    "gate_scope": "The GATE-02 ruling is only a decision whether to request a new authorization. No answer starts a run, edits CLAUDE.md, changes the transport allowlist or sends the W1 request.",
+    "no_ems_value": "Hayes sets and assumes no EMS value.",
+    "no_live_entry": "No live entry exists for the demo3 layer: the Phase 37 entry wires fixture providers only (D37-12), and v5.0 added no network-capable import. Either candidate run needs build work in a later milestone before it could start.",
+    "no_run": "This request, the draft Scope amendment and the review packet authorize no run. CLAUDE.md Section Scope governs unamended.",
+    "two_counts": "Two counts are stated and never merged: fixture_evaluable and live_reachable."
+  },
+  "target_proposal": {
+    "commit": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+    "label": "PROPOSAL -- NOT CONFIRMED",
+    "list_a_statement": "List A is valid for oscarmackjr-twg/RiskMVP only: the owner and the name are inside every ruled pattern. A target naming another repository is not served by List A and needs transport work that v5.0 does not do.",
+    "lookup_statement": "No agent has looked up, resolved, contacted or verified this repository or this commit. A different value given at GATE-02 is recorded verbatim and unverified.",
+    "pinned_on": "2026-09-27",
+    "read_from": {
+      "acceptance_packet": {
+        "path": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+        "sha256": "e35c66c50603dfc8084840b4d64bd93527f508f9a0c05134c68b933035944518"
+      },
+      "consumption_record": {
+        "path": ".planning/v4.1-DEMO1B-CONSUMPTION.json",
+        "sha256": "5804471d90df0c979951f5487a355e69dbd885b4b38f9ba3f4d761d0ec803dec"
+      },
+      "scope_amendment": {
+        "path": "CLAUDE.md",
+        "section": "Scope amendment -- v4.1 DEMO-1B one-run acceptance"
+      }
+    },
+    "repository": "https://github.com/oscarmackjr-twg/RiskMVP",
+    "repository_name": "RiskMVP",
+    "repository_owner": "oscarmackjr-twg",
+    "staleness_statement": "Pinned on 2026-09-27. No agent has checked whether it is still the commit the developer would want.",
+    "target_id": "TARGET-riskmvp-live"
+  },
+  "w1_request": {
+    "path": "docs/demo3/W1_NOT_APPLICABLE_RULE_REQUEST.json",
+    "precondition_statement": "Sending it is not a precondition of the run decision.",
+    "sending_statement": "Sending the W1 request is the developer's act; no agent sends it.",
+    "sha256": "3791ab5820bfe833dd25b01fbc91d0f421142370ef11281b112ec2f09262810e",
+    "transmission_status": "NOT_TRANSMITTED"
+  }
+}

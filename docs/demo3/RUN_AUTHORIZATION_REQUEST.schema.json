@@ -1,0 +1,2705 @@
+{
+  "$id": "https://hayes-verify.example/demo3/run_authorization_request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "authorization_status": {
+      "const": "NO_RUN_AUTHORIZED",
+      "type": "string"
+    },
+    "candidate_runs": {
+      "items": false,
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "control_total": {
+              "const": 21,
+              "type": "integer"
+            },
+            "expected_outcome": {
+              "const": "21 of 21 controls refused with EMS_NOT_APPLICABLE_RULE_ABSENT; live_reachable 0 of 21.",
+              "type": "string"
+            },
+            "expected_reason_code": {
+              "const": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+              "type": "string"
+            },
+            "fixture_evaluable_basis": {
+              "const": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+              "type": "string"
+            },
+            "fixture_evaluable_count": {
+              "const": 16,
+              "type": "integer"
+            },
+            "fixture_evaluable_statement": {
+              "const": "fixture_evaluable rests on the test-only applicability seam. It is not a live prediction and not an upper bound.",
+              "type": "string"
+            },
+            "label": {
+              "const": "Run A -- as things stand",
+              "type": "string"
+            },
+            "outcome_known": {
+              "const": true,
+              "type": "boolean"
+            },
+            "pre_registered_live_reachable_count": {
+              "const": 0,
+              "type": "integer"
+            },
+            "precondition": {
+              "const": "A new authorization; nothing else changes.",
+              "type": "string"
+            },
+            "requestable_now": {
+              "const": true,
+              "type": "boolean"
+            },
+            "run_id": {
+              "const": "RUN_A",
+              "type": "string"
+            },
+            "unknown_reason": {
+              "const": "None: the outcome is pre-registered.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "control_total",
+            "expected_outcome",
+            "expected_reason_code",
+            "fixture_evaluable_basis",
+            "fixture_evaluable_count",
+            "fixture_evaluable_statement",
+            "label",
+            "outcome_known",
+            "pre_registered_live_reachable_count",
+            "precondition",
+            "requestable_now",
+            "run_id",
+            "unknown_reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "control_total": {
+              "const": 21,
+              "type": "integer"
+            },
+            "expected_outcome": {
+              "const": "Not known.",
+              "type": "string"
+            },
+            "expected_reason_code": {
+              "const": "NOT_KNOWN",
+              "type": "string"
+            },
+            "fixture_evaluable_basis": {
+              "const": "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM",
+              "type": "string"
+            },
+            "fixture_evaluable_count": {
+              "const": 16,
+              "type": "integer"
+            },
+            "fixture_evaluable_statement": {
+              "const": "fixture_evaluable rests on the test-only applicability seam. It is not a live prediction and not an upper bound.",
+              "type": "string"
+            },
+            "label": {
+              "const": "Run B -- conditional on an EMS answer to W1",
+              "type": "string"
+            },
+            "outcome_known": {
+              "const": false,
+              "type": "boolean"
+            },
+            "pre_registered_live_reachable_count": {
+              "const": 0,
+              "type": "integer"
+            },
+            "precondition": {
+              "const": "EMS publishes not_applicable_rule in answer to the W1 request. Until then Run B is not requestable as a run.",
+              "type": "string"
+            },
+            "requestable_now": {
+              "const": false,
+              "type": "boolean"
+            },
+            "run_id": {
+              "const": "RUN_B",
+              "type": "string"
+            },
+            "unknown_reason": {
+              "const": "The figure after an EMS answer is not known, because Hayes may not assume an EMS value. The pre-registered live_reachable count stays 0 until EMS answers.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "control_total",
+            "expected_outcome",
+            "expected_reason_code",
+            "fixture_evaluable_basis",
+            "fixture_evaluable_count",
+            "fixture_evaluable_statement",
+            "label",
+            "outcome_known",
+            "pre_registered_live_reachable_count",
+            "precondition",
+            "requestable_now",
+            "run_id",
+            "unknown_reason"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "array"
+    },
+    "design_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "endpoints": {
+      "additionalProperties": false,
+      "properties": {
+        "grouping_label": {
+          "const": "AGENT INTERPRETATION OF D38-10 -- the developer can correct it. The three groups are a reading of the design record's slot source codes, not a ruling; no code is dropped.",
+          "type": "string"
+        },
+        "list_a": {
+          "additionalProperties": false,
+          "properties": {
+            "base_url": {
+              "const": "https://api.github.com",
+              "type": "string"
+            },
+            "host": {
+              "const": "api.github.com",
+              "type": "string"
+            },
+            "methods": {
+              "items": false,
+              "maxItems": 1,
+              "minItems": 1,
+              "prefixItems": [
+                {
+                  "const": "GET",
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "path_names": {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "const": "repository",
+                  "type": "string"
+                },
+                {
+                  "const": "commit",
+                  "type": "string"
+                },
+                {
+                  "const": "recursive_tree",
+                  "type": "string"
+                },
+                {
+                  "const": "blob",
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "path_templates": {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "const": "<api_base>/repos/<owner>/<repo>",
+                  "type": "string"
+                },
+                {
+                  "const": "<api_base>/repos/<owner>/<repo>/commits/<40-hex sha>",
+                  "type": "string"
+                },
+                {
+                  "const": "<api_base>/repos/<owner>/<repo>/git/trees/<40-hex sha>\\?recursive=1",
+                  "type": "string"
+                },
+                {
+                  "const": "<api_base>/repos/<owner>/<repo>/git/blobs/<40-hex sha>",
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "pinned_statement": {
+              "const": "List A is valid for oscarmackjr-twg/RiskMVP only: the owner and the name are inside every ruled pattern. A target naming another repository is not served by List A and needs transport work that v5.0 does not do.",
+              "type": "string"
+            },
+            "repository_name": {
+              "const": "RiskMVP",
+              "type": "string"
+            },
+            "repository_owner": {
+              "const": "oscarmackjr-twg",
+              "type": "string"
+            },
+            "scheme": {
+              "const": "https",
+              "type": "string"
+            },
+            "transport_source": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "src/hayes_verify/demo1b_github_transport.py",
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "base_url",
+            "host",
+            "methods",
+            "path_names",
+            "path_templates",
+            "pinned_statement",
+            "repository_name",
+            "repository_owner",
+            "scheme",
+            "transport_source"
+          ],
+          "type": "object"
+        },
+        "source_entries": {
+          "items": false,
+          "maxItems": 11,
+          "minItems": 11,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 5,
+                  "minItems": 5,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-011",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-017",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-033",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-039",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-042",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "SERVED_BY_LIST_A",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "Read through List A's recursive tree and blob paths at the pinned commit.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_PLATFORM_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_PLATFORM_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 5,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 5,
+                  "minItems": 5,
+                  "prefixItems": [
+                    {
+                      "const": "S011_CODEOWNERS_BLOB",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S017_STANDARD_BLOB",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S033_WORKFLOW_BLOB",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S039_WORKFLOW_BLOB",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S042_WORKFLOW_BLOB",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "REPOSITORY_BLOB_AT_PINNED_SHA"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "BUILT_THROUGH_LIST_A",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-030",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-052",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-062",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-075",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "DEVELOPER_SUPPLIED_ARTIFACT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "A file the developer supplies, bound by digest; not an endpoint.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_APPLICATION_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_EMS_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_SERVICE_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_APPLICATION_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_EMS_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_SERVICE_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 4,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "const": "S030_DR_TEST_RECORD",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S052_ATTRIBUTION_RECORD",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S062_SCHEMA_INVENTORY",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S075_EMS_SCAN_RECORD",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NO_ENDPOINT_DEVELOPER_SUPPLIED",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-014",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Named exception (D38-11): this source needs a method the transport refuses today; ALLOWED_HTTP_METHODS is exactly GET. A future amendment would have to say so explicitly. It is not folded into read-only API access. Whether to allow it is not decided in Phase 38 and is not a gate item.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 1,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "S014_PULL_REQUESTS",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_GRAPHQL_PULL_REQUESTS"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-009",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-010",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-011",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-012",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 4,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "const": "S009_BRANCH_PROTECTION",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S010_BRANCH_PROTECTION",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S011_BRANCH_PROTECTION",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S012_BRANCH_PROTECTION",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_BRANCH_PROTECTION"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-079",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 1,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "S079_COMMUNITY_PROFILE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_COMMUNITY_PROFILE"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-021",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 1,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "S021_SBOM",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_DEPENDENCY_GRAPH_SBOM"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-039",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 1,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "S039_ENVIRONMENTS",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_ENVIRONMENTS"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-020",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 1,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "S020_LICENSE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_LICENSE"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-015",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-018",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-022",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Whether List A's repository path serves this source is established by no committed record; it is not asserted either way.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_PLATFORM_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_PLATFORM_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 3,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "const": "S015_REPOSITORY_METADATA",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S018_REPOSITORY_METADATA",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S022_REPOSITORY_METADATA",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_REPOSITORY_METADATA"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-013",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 1,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "prefixItems": [
+                    {
+                      "const": "S013_RULESETS",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_RULESETS"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "controls": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS-CTRL-019",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS-CTRL-022",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "group": {
+                  "const": "LIST_B_NOT_BUILT",
+                  "type": "string"
+                },
+                "notes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "Concrete paths and methods are not yet designed; nothing here is taken from GitHub documentation.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "Needs transport allowlist growth that v5.0 does not do.",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "row_classes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_PLATFORM_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_classes": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "EMS_PLATFORM_EVIDENCE",
+                      "type": "string"
+                    },
+                    {
+                      "const": "EMS_REPOSITORY_EVIDENCE",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "slot_count": {
+                  "const": 2,
+                  "type": "integer"
+                },
+                "slot_ids": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "const": "S019_VULNERABILITY_ALERTS",
+                      "type": "string"
+                    },
+                    {
+                      "const": "S022_VULNERABILITY_ALERTS",
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "source_code": {
+                  "enum": [
+                    "GITHUB_REST_VULNERABILITY_ALERTS"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "const": "NOT_BUILT",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "controls",
+                "group",
+                "notes",
+                "row_classes",
+                "slot_classes",
+                "slot_count",
+                "slot_ids",
+                "source_code",
+                "status"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        }
+      },
+      "required": [
+        "grouping_label",
+        "list_a",
+        "source_entries"
+      ],
+      "type": "object"
+    },
+    "hand_offs": {
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "items": false,
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "REAL_REPLY_SHAPES_UNVERIFIED_079_013"
+                  ],
+                  "type": "string"
+                },
+                "statement": {
+                  "const": "The fixture figures say nothing about real reply shapes for control 079 (files.security) and control 013 (conditions on the rulesets list).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "statement"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075"
+                  ],
+                  "type": "string"
+                },
+                "statement": {
+                  "const": "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "statement"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "FIXTURE_EVALUABLE_DEPENDS_ON_TEST_ONLY_SEAM"
+                  ],
+                  "type": "string"
+                },
+                "statement": {
+                  "const": "fixture_evaluable depends on the test-only applicability seam.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "statement"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CLEAN_FIXTURE_AUTHORED_TO_RULED_VALUES_013_042"
+                  ],
+                  "type": "string"
+                },
+                "statement": {
+                  "const": "The clean fixture content for controls 013 and 042 was written to the developer-ruled criteria values (R37-P4).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "statement"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "slot_naming_statement": {
+          "const": "A real acquisition must meet the slot-naming rule of the Phase 37 entry: each record's source names exactly its own design slot. The entry compares slot ids without regard to case and the collector compares them exactly (CR37-W3).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "limitations",
+        "slot_naming_statement"
+      ],
+      "type": "object"
+    },
+    "owner_approval": {
+      "additionalProperties": false,
+      "properties": {
+        "asked_at_statement": {
+          "const": "A new owner-approval statement is asked at GATE-02, in the developer's own words, and recorded verbatim.",
+          "type": "string"
+        },
+        "prior_approval_statement": {
+          "const": "The v4.1 owner approval was for one run, is consumed, and cannot be reused.",
+          "type": "string"
+        },
+        "slot": {
+          "const": "<OWNER as ruled>",
+          "type": "string"
+        },
+        "status": {
+          "const": "NOT_GIVEN",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asked_at_statement",
+        "prior_approval_statement",
+        "slot",
+        "status"
+      ],
+      "type": "object"
+    },
+    "pre_registered_counts": {
+      "additionalProperties": false,
+      "properties": {
+        "goldens": {
+          "items": false,
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "docs/demo3/FIXTURE_RUN_PACKAGE.json",
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json",
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "observed": {
+          "additionalProperties": false,
+          "properties": {
+            "control_total": {
+              "const": 21,
+              "type": "integer"
+            },
+            "count_pairs": {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count_name": {
+                      "const": "fixture_evaluable",
+                      "type": "string"
+                    },
+                    "expected_count": {
+                      "const": 0,
+                      "type": "integer"
+                    },
+                    "expected_from": {
+                      "const": "phase_34_counts",
+                      "type": "string"
+                    },
+                    "mark": {
+                      "const": "DIFFER",
+                      "type": "string"
+                    },
+                    "observed_count": {
+                      "const": 16,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "count_name",
+                    "expected_count",
+                    "expected_from",
+                    "mark",
+                    "observed_count"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count_name": {
+                      "const": "fixture_evaluable",
+                      "type": "string"
+                    },
+                    "expected_count": {
+                      "const": 16,
+                      "type": "integer"
+                    },
+                    "expected_from": {
+                      "const": "post_criteria_counts",
+                      "type": "string"
+                    },
+                    "mark": {
+                      "const": "AGREE",
+                      "type": "string"
+                    },
+                    "observed_count": {
+                      "const": 16,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "count_name",
+                    "expected_count",
+                    "expected_from",
+                    "mark",
+                    "observed_count"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count_name": {
+                      "const": "live_reachable",
+                      "type": "string"
+                    },
+                    "expected_count": {
+                      "const": 0,
+                      "type": "integer"
+                    },
+                    "expected_from": {
+                      "const": "phase_34_counts",
+                      "type": "string"
+                    },
+                    "mark": {
+                      "const": "AGREE",
+                      "type": "string"
+                    },
+                    "observed_count": {
+                      "const": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "count_name",
+                    "expected_count",
+                    "expected_from",
+                    "mark",
+                    "observed_count"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count_name": {
+                      "const": "live_reachable",
+                      "type": "string"
+                    },
+                    "expected_count": {
+                      "const": 0,
+                      "type": "integer"
+                    },
+                    "expected_from": {
+                      "const": "post_criteria_counts",
+                      "type": "string"
+                    },
+                    "mark": {
+                      "const": "AGREE",
+                      "type": "string"
+                    },
+                    "observed_count": {
+                      "const": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "count_name",
+                    "expected_count",
+                    "expected_from",
+                    "mark",
+                    "observed_count"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "type": "array"
+            },
+            "differ_marks": {
+              "additionalProperties": false,
+              "properties": {
+                "against_phase_34": {
+                  "const": 18,
+                  "type": "integer"
+                },
+                "against_post_criteria": {
+                  "const": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "against_phase_34",
+                "against_post_criteria"
+              ],
+              "type": "object"
+            },
+            "path": {
+              "const": "docs/demo3/FIXTURE_RUN_COMPARISON.json",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "control_total",
+            "count_pairs",
+            "differ_marks",
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "phase_34": {
+          "additionalProperties": false,
+          "properties": {
+            "fixture_evaluable_count": {
+              "const": 0,
+              "type": "integer"
+            },
+            "live_reachable_count": {
+              "const": 0,
+              "type": "integer"
+            },
+            "live_reachable_reason_counts": {
+              "items": false,
+              "maxItems": 1,
+              "minItems": 1,
+              "prefixItems": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "const": 21,
+                      "type": "integer"
+                    },
+                    "reason": {
+                      "const": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "reason"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "type": "array"
+            },
+            "path": {
+              "const": "docs/demo3/EXPECTED_COUNTS.json",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "fixture_evaluable_count",
+            "live_reachable_count",
+            "live_reachable_reason_counts",
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "post_criteria": {
+          "additionalProperties": false,
+          "properties": {
+            "fixture_evaluable_count": {
+              "const": 16,
+              "type": "integer"
+            },
+            "live_reachable_count": {
+              "const": 0,
+              "type": "integer"
+            },
+            "live_reachable_reason_counts": {
+              "items": false,
+              "maxItems": 1,
+              "minItems": 1,
+              "prefixItems": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "const": 21,
+                      "type": "integer"
+                    },
+                    "reason": {
+                      "const": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "reason"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "type": "array"
+            },
+            "path": {
+              "const": "docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "fixture_evaluable_count",
+            "live_reachable_count",
+            "live_reachable_reason_counts",
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "goldens",
+        "observed",
+        "phase_34",
+        "post_criteria"
+      ],
+      "type": "object"
+    },
+    "profile_and_classes": {
+      "additionalProperties": false,
+      "properties": {
+        "class_counts": {
+          "items": false,
+          "maxItems": 6,
+          "minItems": 6,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "class_name": {
+                  "const": "EMS_APPLICATION_EVIDENCE",
+                  "type": "string"
+                },
+                "control_count": {
+                  "const": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "class_name",
+                "control_count"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "class_name": {
+                  "const": "EMS_EMS_EVIDENCE",
+                  "type": "string"
+                },
+                "control_count": {
+                  "const": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "class_name",
+                "control_count"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "class_name": {
+                  "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+                  "type": "string"
+                },
+                "control_count": {
+                  "const": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "class_name",
+                "control_count"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "class_name": {
+                  "const": "EMS_PLATFORM_EVIDENCE",
+                  "type": "string"
+                },
+                "control_count": {
+                  "const": 2,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "class_name",
+                "control_count"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "class_name": {
+                  "const": "EMS_REPOSITORY_EVIDENCE",
+                  "type": "string"
+                },
+                "control_count": {
+                  "const": 15,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "class_name",
+                "control_count"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "class_name": {
+                  "const": "EMS_SERVICE_EVIDENCE",
+                  "type": "string"
+                },
+                "control_count": {
+                  "const": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "class_name",
+                "control_count"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "class_names": {
+          "items": false,
+          "maxItems": 6,
+          "minItems": 6,
+          "prefixItems": [
+            {
+              "const": "EMS_APPLICATION_EVIDENCE",
+              "type": "string"
+            },
+            {
+              "const": "EMS_EMS_EVIDENCE",
+              "type": "string"
+            },
+            {
+              "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+              "type": "string"
+            },
+            {
+              "const": "EMS_PLATFORM_EVIDENCE",
+              "type": "string"
+            },
+            {
+              "const": "EMS_REPOSITORY_EVIDENCE",
+              "type": "string"
+            },
+            {
+              "const": "EMS_SERVICE_EVIDENCE",
+              "type": "string"
+            }
+          ],
+          "type": "array"
+        },
+        "classes_label": {
+          "const": "All six classes",
+          "type": "string"
+        },
+        "control_ids": {
+          "items": false,
+          "maxItems": 21,
+          "minItems": 21,
+          "prefixItems": [
+            {
+              "const": "EMS-CTRL-009",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-010",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-011",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-012",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-013",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-014",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-015",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-017",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-018",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-019",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-020",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-021",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-022",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-030",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-033",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-039",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-042",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-052",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-062",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-075",
+              "type": "string"
+            },
+            {
+              "const": "EMS-CTRL-079",
+              "type": "string"
+            }
+          ],
+          "type": "array"
+        },
+        "profile": {
+          "additionalProperties": false,
+          "properties": {
+            "approval_ruling_commit": {
+              "const": "3c8e899f0cc489028e50396e6c0dd38f7355289a",
+              "type": "string"
+            },
+            "path": {
+              "const": "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "approval_ruling_commit",
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "profile_label": {
+          "const": "Full profile: 21 controls",
+          "type": "string"
+        },
+        "supplied_artifact_controls": {
+          "items": false,
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-030",
+                  "type": "string"
+                },
+                "row_class": {
+                  "const": "EMS_SERVICE_EVIDENCE",
+                  "type": "string"
+                },
+                "shape_basis": {
+                  "const": "NO_REAL_EXEMPLAR",
+                  "type": "string"
+                },
+                "source_code": {
+                  "enum": [
+                    "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "control_id",
+                "row_class",
+                "shape_basis",
+                "source_code"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-052",
+                  "type": "string"
+                },
+                "row_class": {
+                  "const": "EMS_ORGANIZATIONAL_EVIDENCE",
+                  "type": "string"
+                },
+                "shape_basis": {
+                  "const": "NO_REAL_EXEMPLAR",
+                  "type": "string"
+                },
+                "source_code": {
+                  "enum": [
+                    "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "control_id",
+                "row_class",
+                "shape_basis",
+                "source_code"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-062",
+                  "type": "string"
+                },
+                "row_class": {
+                  "const": "EMS_APPLICATION_EVIDENCE",
+                  "type": "string"
+                },
+                "shape_basis": {
+                  "const": "NO_REAL_EXEMPLAR",
+                  "type": "string"
+                },
+                "source_code": {
+                  "enum": [
+                    "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "control_id",
+                "row_class",
+                "shape_basis",
+                "source_code"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "control_id": {
+                  "const": "EMS-CTRL-075",
+                  "type": "string"
+                },
+                "row_class": {
+                  "const": "EMS_EMS_EVIDENCE",
+                  "type": "string"
+                },
+                "shape_basis": {
+                  "const": "NO_REAL_EXEMPLAR",
+                  "type": "string"
+                },
+                "source_code": {
+                  "enum": [
+                    "SUPPLIED_DIGEST_BOUND_ARTIFACT"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "control_id",
+                "row_class",
+                "shape_basis",
+                "source_code"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "supplied_limitation": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075"
+              ],
+              "type": "string"
+            },
+            "statement": {
+              "const": "The fixtures for controls 030, 052, 062 and 075 are synthetic placeholders.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "statement"
+          ],
+          "type": "object"
+        },
+        "supplied_statement": {
+          "const": "Each of these four controls needs an artifact the developer supplies.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "class_counts",
+        "class_names",
+        "classes_label",
+        "control_ids",
+        "profile",
+        "profile_label",
+        "supplied_artifact_controls",
+        "supplied_limitation",
+        "supplied_statement"
+      ],
+      "type": "object"
+    },
+    "record_kind": {
+      "const": "DEMO3_RUN_AUTHORIZATION_REQUEST",
+      "type": "string"
+    },
+    "request_id": {
+      "const": "DEMO3-RUN-REQUEST-001",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "type": "string"
+    },
+    "statements": {
+      "additionalProperties": false,
+      "properties": {
+        "gate_scope": {
+          "const": "The GATE-02 ruling is only a decision whether to request a new authorization. No answer starts a run, edits CLAUDE.md, changes the transport allowlist or sends the W1 request.",
+          "type": "string"
+        },
+        "no_ems_value": {
+          "const": "Hayes sets and assumes no EMS value.",
+          "type": "string"
+        },
+        "no_live_entry": {
+          "const": "No live entry exists for the demo3 layer: the Phase 37 entry wires fixture providers only (D37-12), and v5.0 added no network-capable import. Either candidate run needs build work in a later milestone before it could start.",
+          "type": "string"
+        },
+        "no_run": {
+          "const": "This request, the draft Scope amendment and the review packet authorize no run. CLAUDE.md Section Scope governs unamended.",
+          "type": "string"
+        },
+        "two_counts": {
+          "const": "Two counts are stated and never merged: fixture_evaluable and live_reachable.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate_scope",
+        "no_ems_value",
+        "no_live_entry",
+        "no_run",
+        "two_counts"
+      ],
+      "type": "object"
+    },
+    "target_proposal": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "const": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+          "type": "string"
+        },
+        "label": {
+          "const": "PROPOSAL -- NOT CONFIRMED",
+          "type": "string"
+        },
+        "list_a_statement": {
+          "const": "List A is valid for oscarmackjr-twg/RiskMVP only: the owner and the name are inside every ruled pattern. A target naming another repository is not served by List A and needs transport work that v5.0 does not do.",
+          "type": "string"
+        },
+        "lookup_statement": {
+          "const": "No agent has looked up, resolved, contacted or verified this repository or this commit. A different value given at GATE-02 is recorded verbatim and unverified.",
+          "type": "string"
+        },
+        "pinned_on": {
+          "const": "2026-09-27",
+          "type": "string"
+        },
+        "read_from": {
+          "additionalProperties": false,
+          "properties": {
+            "acceptance_packet": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "docs/demo1b/DEMO_1_ACCEPTANCE_PACKET.json",
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "consumption_record": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": ".planning/v4.1-DEMO1B-CONSUMPTION.json",
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "scope_amendment": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "CLAUDE.md",
+                  "type": "string"
+                },
+                "section": {
+                  "const": "Scope amendment -- v4.1 DEMO-1B one-run acceptance",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "section"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "acceptance_packet",
+            "consumption_record",
+            "scope_amendment"
+          ],
+          "type": "object"
+        },
+        "repository": {
+          "const": "https://github.com/oscarmackjr-twg/RiskMVP",
+          "type": "string"
+        },
+        "repository_name": {
+          "const": "RiskMVP",
+          "type": "string"
+        },
+        "repository_owner": {
+          "const": "oscarmackjr-twg",
+          "type": "string"
+        },
+        "staleness_statement": {
+          "const": "Pinned on 2026-09-27. No agent has checked whether it is still the commit the developer would want.",
+          "type": "string"
+        },
+        "target_id": {
+          "const": "TARGET-riskmvp-live",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "label",
+        "list_a_statement",
+        "lookup_statement",
+        "pinned_on",
+        "read_from",
+        "repository",
+        "repository_name",
+        "repository_owner",
+        "staleness_statement",
+        "target_id"
+      ],
+      "type": "object"
+    },
+    "w1_request": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/W1_NOT_APPLICABLE_RULE_REQUEST.json",
+          "type": "string"
+        },
+        "precondition_statement": {
+          "const": "Sending it is not a precondition of the run decision.",
+          "type": "string"
+        },
+        "sending_statement": {
+          "const": "Sending the W1 request is the developer's act; no agent sends it.",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "transmission_status": {
+          "const": "NOT_TRANSMITTED",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "precondition_statement",
+        "sending_statement",
+        "sha256",
+        "transmission_status"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "authorization_status",
+    "candidate_runs",
+    "design_record",
+    "endpoints",
+    "hand_offs",
+    "owner_approval",
+    "pre_registered_counts",
+    "profile_and_classes",
+    "record_kind",
+    "request_id",
+    "schema_version",
+    "statements",
+    "target_proposal",
+    "w1_request"
+  ],
+  "type": "object"
+}

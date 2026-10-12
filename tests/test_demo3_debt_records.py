@@ -12,8 +12,10 @@ functions that exist at module level, and the hand-off names the authorizes-noth
 id that exists. Every control works on an in-memory copy of the record text.
 
 What it does not prove. It cannot tell whether a row's wording is fair, it records no acceptance
-and it rules on nothing: the states `ruled` and `NOT YET RULED` are compared, not judged. How many
-rows sit in each state is not pinned, because later plans move rows between states.
+and it rules on nothing: the states `ruled` and `NOT YET RULED` are compared, not judged. The rows
+ruled by a citation and the closed rows are pinned by id (review fixes CR39-C6 and CR39-W4). The
+rows routed to a checkpoint and the four close-run rows are not pinned to a state, because later
+plans move them.
 
 Reproduction (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -651,6 +653,88 @@ def ruled_pin_problems(record: dict) -> list[str]:
     return problems
 
 
+# CR39-W4: which rows are closed, and on which test nodes, pinned. The four close-run rows may
+# also become closed (plan 39-12, on nodes that do not exist yet); no other row may.
+_DESIGN: Final[str] = "tests/test_demo3_design_ruling_record.py"
+_PINS: Final[str] = "tests/test_demo3_debt_pins.py"
+_SEAM: Final[str] = "tests/test_demo3_debt_seam_and_schema.py"
+_CALLERS: Final[str] = "tests/test_demo3_debt_reader_callers.py"
+_SECURITY: Final[str] = "tests/test_demo3_debt_security_rows.py"
+_CHECKOUT: Final[str] = "tests/test_demo3_debt_checkout_independence.py"
+_CLOSURE: Final[str] = "tests/test_demo3_debt_closure_allowlist.py"
+_RECORDS: Final[str] = "tests/test_demo3_debt_records.py"
+_RULING_BUILDER: Final[str] = "tests/test_demo3_run_request_ruling_builder.py"
+_RULING_RECORD: Final[str] = "tests/test_demo3_run_request_ruling_record.py"
+CLOSED_ROW_NODES: Final[dict[str, tuple[tuple[str, str], ...]]] = {
+    "TD34-02a": (
+        (_DESIGN, "test_ruling_input_follows_the_label_map_and_never_maps_free_text"),
+        (_DESIGN, "test_the_ruling_input_is_admitted_by_derive"),
+        (_DESIGN, "test_the_ruling_schema_is_closed_and_tightly_constrained"),
+    ),
+    "TD35-01a": ((_PINS, "test_the_uat_record_is_tracked_and_unchanged"),),
+    "TD35-04": (
+        (_SEAM, "test_an_undeclared_key_in_the_entry_acquisition_output_is_refused"),
+        (_SEAM, "test_the_entry_acquisition_output_is_valid_under_its_schema"),
+    ),
+    "TD36-01": (
+        (_SEAM, "test_every_tests_side_demo3_module_is_in_the_banned_set"),
+        (_SEAM, "test_no_src_closure_reaches_any_tests_side_demo3_module"),
+    ),
+    "TD37-02": (
+        (
+            _CALLERS,
+            "test_a_planted_replace_ref_substitutes_bytes_and_the_digest_binding_refuses_them",
+        ),
+        (_CALLERS, "test_every_reader_caller_binds_its_blob_digest"),
+    ),
+    "TD37-09": (
+        (_SECURITY, "test_the_four_existing_sweep_modules_are_unchanged_since_phase_37"),
+        (_SECURITY, "test_the_loopback_legs_address_only_loopback_hosts"),
+    ),
+    "TD38-01a": (
+        (_CHECKOUT, "test_the_on_disk_checkpoint_comparison_is_checkout_independent"),
+        (_CHECKOUT, "test_the_skeleton_header_digests_are_checkout_independent"),
+    ),
+    "TD38-02": ((_CLOSURE, "test_the_phase_38_builders_import_closure_is_allowlisted"),),
+    "TD38-03": ((_PINS, "test_the_cited_scope_amendment_section_is_pinned"),),
+    "TD38-04": ((_RECORDS, "test_the_handoff_names_the_authorizes_nothing_test"),),
+    "TD38-05a": (
+        (_RULING_BUILDER, "test_the_changed_path_comparison_is_load_bearing"),
+        (_RULING_RECORD, "test_each_history_limb_of_the_binding_check_is_load_bearing"),
+    ),
+}
+CLOSE_RUN_ROWS: Final[frozenset[str]] = frozenset({"TD33-01", "TD33-02", "TD33-04a", "TDMS-01c"})
+_CLOSE_RUN_PAIRS: Final[tuple[tuple[str, str], ...]] = (
+    ("NOT YET RULED", "close-run"),
+    ("closed", "check"),
+)
+
+
+def closed_pin_problems(record: dict) -> list[str]:
+    """One message per row whose state or route left what the pins allow.
+
+    A pinned closed row stays closed on exactly its pinned test nodes. A close-run row is either
+    still waiting for the close run or closed by a check. Any other row that is not ruled by a
+    pinned citation keeps a checkpoint route, and is never closed.
+    """
+    problems: list[str] = []
+    for row in record["disp"]:
+        row_id, state, route = row[0], row[2], row[3]
+        if row_id in CLOSED_ROW_NODES:
+            if state != "closed":
+                problems.append(f"{row_id}: a pinned closed row no longer reads closed")
+            elif tuple(sorted(set(_NODE.findall(row[4])))) != CLOSED_ROW_NODES[row_id]:
+                problems.append(f"{row_id}: closed on test nodes that differ from the pinned nodes")
+        elif row_id in CLOSE_RUN_ROWS:
+            if (state, route) not in _CLOSE_RUN_PAIRS:
+                problems.append(f"{row_id}: a close-run row is neither waiting nor closed")
+        elif state == "closed":
+            problems.append(f"{row_id}: closed but neither a pinned closed row nor a close-run row")
+        elif row_id not in CITATION_RULED_ROWS and not _CHECKPOINT_ROUTE.match(route):
+            problems.append(f"{row_id}: a checkpoint row no longer routes to a checkpoint group")
+    return problems
+
+
 def _real_is_ancestor(commit: str, head: str) -> bool:
     return reader.is_ancestor(commit, head, repository_root=REPO_ROOT)
 
@@ -998,3 +1082,60 @@ def test_a_row_ruled_on_a_citation_that_does_not_list_it_is_reported() -> None:
     assert coverage_problems(items, later) == []
     assert citation_route_problems(later) == []
     assert ruled_pin_problems(later) == []
+
+
+_UNRELATED_NODE: Final[str] = "`" + _PINS + "::test_a_moved_recorded_figure_is_reported`"
+
+
+def test_the_closed_rows_and_their_test_nodes_are_pinned() -> None:
+    # CR39-W4
+    text = disposition_text()
+    real = parse_record(text)
+    assert closed_pin_problems(real) == []
+    assert closed_row_problems(real, REPO_ROOT) == []
+    closed = {row[0] for row in real["disp"] if row[2] == "closed"}
+    assert len(CLOSED_ROW_NODES) == 11
+    assert set(CLOSED_ROW_NODES) <= closed <= set(CLOSED_ROW_NODES) | CLOSE_RUN_ROWS
+    for row_id, nodes in CLOSED_ROW_NODES.items():
+        assert nodes == tuple(sorted(nodes)), row_id
+    assert not CLOSE_RUN_ROWS & (set(CLOSED_ROW_NODES) | CITATION_RULED_ROWS)
+    assert not set(CLOSED_ROW_NODES) & CITATION_RULED_ROWS
+
+    def found(row_id: str, state: str, route: str, evidence: str | None = None) -> list[str]:
+        moved = _moved(text, row_id, state, route, evidence)
+        assert closed_row_problems(moved, REPO_ROOT) == [], row_id
+        return closed_pin_problems(moved)
+
+    # A checkpoint row closed on a test that exists and has nothing to do with it.
+    assert found("TD33-05", "closed", "check", _UNRELATED_NODE) == [
+        "TD33-05: closed but neither a pinned closed row nor a close-run row"
+    ]
+    # A citation-ruled row closed the same way.
+    assert found("TD33-03", "closed", "check", _UNRELATED_NODE) == [
+        "TD33-03: closed but neither a pinned closed row nor a close-run row"
+    ]
+    # A pinned closed row whose evidence names another existing test, or one more.
+    differs = "TD35-04: closed on test nodes that differ from the pinned nodes"
+    assert found("TD35-04", "closed", "check", _UNRELATED_NODE) == [differs]
+    real_cell = next(row[4] for row in real["disp"] if row[0] == "TD35-04")
+    assert found("TD35-04", "closed", "check", real_cell + " " + _UNRELATED_NODE) == [differs]
+    assert found("TD35-04", "closed", "check", real_cell) == []
+    # A pinned closed row that is re-opened.
+    assert found("TD35-04", "NOT YET RULED", "close-run") == [
+        "TD35-04: a pinned closed row no longer reads closed"
+    ]
+    # A close-run row moved anywhere but to closed.
+    for state, route in (("ruled", "citation:C01"), ("NOT YET RULED", "checkpoint:G1")):
+        assert found("TD33-01", state, route) == [
+            "TD33-01: a close-run row is neither waiting nor closed"
+        ]
+    # A checkpoint row routed away from its checkpoint.
+    assert found("TD33-05", "NOT YET RULED", "close-run") == [
+        "TD33-05: a checkpoint row no longer routes to a checkpoint group"
+    ]
+    # The two movements later plans of this phase make are not defects. A close-run row may
+    # close on any existing test: which test closes it is not pinned here, by the orchestrator's
+    # decision, so the reviewer's TD33-01 input is inside this allowance and is not reported.
+    assert found("TD33-05", "ruled", "checkpoint:G1", "answered at " + "a" * 40) == []
+    for row_id in sorted(CLOSE_RUN_ROWS):
+        assert found(row_id, "closed", "check", _UNRELATED_NODE) == [], row_id

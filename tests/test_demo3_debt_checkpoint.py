@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import collections
 import hashlib
+import inspect
 import re
 from pathlib import Path
 from typing import Final
@@ -1471,3 +1472,96 @@ def test_a_follow_up_is_added_and_answered_only_behind_an_other() -> None:
     assert parse_checkpoint(answered)[1][0]["fence"] == "take TD33-04b out\n## G1-F1 -- follow-up"
     second = add_follow_up(answered, "G1", ["TD33-05"], "Do you accept TD33-05?")
     assert parse_checkpoint(second)[1][-1]["id"] == "G1-F2"
+
+
+# CR39-W1: one limb per leg. Each row is (planted form, function, the one condition of that
+# function that reports the form, what the condition is replaced with). The earlier legs of
+# `test_each_checkpoint_rule_is_load_bearing` replace a whole function and stay as they are.
+LIMB_LEGS: Final[tuple[tuple[str, str, str, str], ...]] = (
+    ("selection_not_an_offered_label", "block_problems", "selection not in SELECTIONS", "False"),
+    (
+        "accept_with_notes",
+        "block_problems",
+        'block["notes"] != "none" or block["fence"] is not None',
+        "False",
+    ),
+    (
+        "other_without_a_fenced_note",
+        "block_problems",
+        'block["fence"] is None or block["notes"] != note_count(block["fence"])',
+        "False",
+    ),
+    ("half_filled_block", "block_problems", "if any(unruled):", "if False:"),
+    ("question_reworded", "pin_problems", "questions_digest(blocks) != QUESTIONS_DIGEST", "False"),
+    (
+        "status_says_performed_with_no_answer",
+        "checkpoint_problems",
+        "status != derived_status(blocks)",
+        "False",
+    ),
+    ("options_reordered", "checkpoint_problems", 'block["options"] != OPTIONS_LINE', "False"),
+    (
+        "covers_rows_missing_an_id",
+        "checkpoint_problems",
+        'sorted(covers) != sorted(question_ids(block["question"]))',
+        "False",
+    ),
+    (
+        "follow_up_covering_a_row_outside_its_parent",
+        "checkpoint_problems",
+        'not set(covers) <= set(parent["covers"])',
+        "False",
+    ),
+    ("duplicate_group_heading", "checkpoint_problems", "count > 1", "False"),
+    (
+        "follow_up_under_a_parent_never_asked",
+        "checkpoint_problems",
+        'parent["asked"] == NOT_YET_ASKED',
+        "False",
+    ),
+    (
+        "follow_up_under_a_parent_not_answered_other",
+        "checkpoint_problems",
+        'parent["selection"] != "Other"',
+        "False",
+    ),
+    (
+        "answered_follow_up_status_kept",
+        "derived_status",
+        "any(_holds_an_answer(block) for block in blocks)",
+        "False",
+    ),
+)
+
+
+def _blinded(function: str, limb: str, blind: str):
+    """`function` of this module rebuilt from its source with exactly one condition replaced."""
+    source = inspect.getsource(globals()[function])
+    assert source.count(limb) == 1, (function, limb, source.count(limb))
+    namespace = dict(globals())
+    exec(source.replace(limb, blind), namespace)  # noqa: S102
+    return namespace[function]
+
+
+@pytest.mark.parametrize(
+    ("form", "function", "limb", "blind"), LIMB_LEGS, ids=[leg[0] for leg in LIMB_LEGS]
+)
+def test_each_checkpoint_limb_is_load_bearing(
+    form: str, function: str, limb: str, blind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = dict(PLANTED_CHECKPOINT_FORMS)[form]
+    planted = plant_checkpoint(checkpoint_text(), form)
+
+    def reported() -> bool:
+        return any(expected in problem for problem in all_problems(planted))
+
+    assert reported(), form
+    monkeypatch.setitem(globals(), function, _blinded(function, limb, blind))
+    assert not reported(), (form, function, limb)
+    monkeypatch.undo()
+    assert reported(), form
+
+
+def test_every_planted_checkpoint_form_has_a_one_limb_leg() -> None:
+    assert {leg[0] for leg in LIMB_LEGS} == {form for form, _ in PLANTED_CHECKPOINT_FORMS}
+    assert len({(leg[1], leg[2]) for leg in LIMB_LEGS}) == len(LIMB_LEGS)

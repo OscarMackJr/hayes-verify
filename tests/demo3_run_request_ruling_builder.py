@@ -22,6 +22,7 @@ from typing import Final
 import demo3_run_request_builder as builder
 import demo3_run_request_draft as draft
 import demo3_run_request_gate as g
+import demo3_schema_checks as checks
 
 from hayes_verify import demo1a_git_reader as reader
 from hayes_verify.demo1a_profile_consumption_gate import blob_at_commit
@@ -261,3 +262,403 @@ def build_from_commits(
         draft_text=draft_raw.decode("utf-8"),
         draft_sha256=_sha(draft_raw),
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The closed schema
+# ---------------------------------------------------------------------------------------------
+
+
+def _shape(kind: str, selected: object, notes: object, value: object, provenance: object) -> dict:
+    """One admitted item shape. Untyped nodes only, so no walker sees a new string node."""
+    return {
+        "properties": {
+            "selection_kind": {"const": kind},
+            "option_selected_verbatim": selected,
+            "free_text_notes_verbatim": notes,
+            "ruled_value": {"const": value},
+            "provenance": provenance,
+        }
+    }
+
+
+def _item_shapes(item: str) -> list[dict]:
+    none = {"const": NOTES_NONE}
+    unruled = {"const": NOT_YET_RULED}
+    answered = {"pattern": "AskUserQuestion"}
+    typed_notes = {"not": {"enum": list(AMBIGUOUS_TYPED)}}
+    other = {"const": g.OTHER_LABEL}
+    shapes = [
+        _shape(g.NOT_ASKED, unruled, none, g.NOT_RULED, unruled),
+        _shape(g.ASKED_UNANSWERED, unruled, none, g.NOT_RULED, unruled),
+        _shape(g.KIND_NOT_RULING_NOW, {"const": g.NOT_RULING_NOW}, none, g.NOT_RULED, answered),
+        _shape(
+            g.OTHER_NOT_REPRESENTABLE, other, {"const": g.NOT_REPRESENTABLE}, g.NOT_RULED, answered
+        ),
+    ]
+    if item == "REQUEST":
+        shapes.append(_shape(g.OTHER_NOT_RULED, other, typed_notes, g.NOT_RULED, answered))
+    else:
+        shapes.append(_shape(g.OTHER_FREE_TEXT, other, typed_notes, g.FREE_TEXT_RECORDED, answered))
+    for label in g.OFFERED_OPTIONS[item]:
+        if label != g.NOT_RULING_NOW:
+            value = g.LABEL_TO_VALUE[item][label]
+            shapes.append(_shape(g.OFFERED_OPTION, {"const": label}, none, value, answered))
+    return shapes
+
+
+def _item_values(item: str) -> list[str]:
+    values = sorted(set(g.LABEL_TO_VALUE[item].values()))
+    if item != "REQUEST":
+        values.append(g.FREE_TEXT_RECORDED)
+    return values
+
+
+def _item_schema(item: str) -> dict:
+    labels = list(g.OFFERED_OPTIONS[item])
+    return {
+        "if": {"properties": {"selection_kind": {"const": g.NOT_ASKED}}},
+        "then": {
+            "properties": {
+                "question_as_asked": {"const": NOT_YET_ASKED},
+                "options_offered": {"const": []},
+            }
+        },
+        "else": {
+            "properties": {
+                "question_as_asked": {"const": g.QUESTIONS[item]},
+                "options_offered": {"const": labels},
+            }
+        },
+        "oneOf": _item_shapes(item),
+        "additionalProperties": False,
+        "properties": {
+            "item_id": {"const": item, "type": "string"},
+            "free_text_notes_verbatim": {"pattern": checks.STRUCTURAL_PATTERN, "type": "string"},
+            "option_selected_verbatim": {
+                "enum": [NOT_YET_RULED, *labels, g.OTHER_LABEL],
+                "type": "string",
+            },
+            "options_offered": {"enum": [[], labels], "type": "array"},
+            "provenance": {"pattern": checks.STRUCTURAL_PATTERN, "type": "string"},
+            "question_as_asked": {"enum": [NOT_YET_ASKED, g.QUESTIONS[item]], "type": "string"},
+            "ruled_value": {"enum": _item_values(item)},
+            "selection_kind": {"enum": list(SELECTION_KINDS), "type": "string"},
+        },
+        "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind",
+        ],
+        "type": "object",
+    }
+
+
+def _sha_node(pattern: str) -> dict:
+    return {"pattern": pattern, "type": "string"}
+
+
+def _path_object(relative: str, extra: dict) -> dict:
+    properties = {"path": {"const": relative, "type": "string"}, **extra}
+    return {
+        "additionalProperties": False,
+        "properties": properties,
+        "required": sorted(properties),
+        "type": "object",
+    }
+
+
+def _slot_shapes(slot: str, proposal: dict) -> list[dict]:
+    def state_shape(state: str, value: dict) -> dict:
+        return {"properties": {"state": {"const": state}, "value": value}}
+
+    literal = {"const": slot}
+    typed = {"not": {"pattern": SLOT_LITERAL_PATTERN}}
+    shapes = [state_shape(STATE_UNBOUND, literal), state_shape(STATE_REFUSED, literal)]
+    if slot == draft.SLOT_RUN:
+        shapes.append(state_shape(STATE_RULED_OPTION, {"enum": sorted(RUN_LABELS.values())}))
+    if slot == draft.SLOT_TARGET:
+        shapes.append(state_shape(STATE_PROPOSAL, {"const": proposal["repository"]}))
+    if slot == draft.SLOT_SHA:
+        shapes.append(state_shape(STATE_PROPOSAL, {"const": proposal["commit"]}))
+    if slot != draft.SLOT_RUN:
+        shapes.append(state_shape(STATE_TYPED, typed))
+    return shapes
+
+
+def _slot_schema(slot: str, proposal: dict) -> dict:
+    properties = {
+        "slot": {"const": slot, "type": "string"},
+        "source_item": {"const": draft.SLOT_ITEMS[slot], "type": "string"},
+        "state": {"enum": list(SLOT_STATES), "type": "string"},
+        "value": {"pattern": checks.STRUCTURAL_PATTERN, "type": "string"},
+    }
+    return {
+        "additionalProperties": False,
+        "oneOf": _slot_shapes(slot, proposal),
+        "properties": properties,
+        "required": sorted(properties),
+        "type": "object",
+    }
+
+
+def _bound_draft_schema(proposal: dict) -> dict:
+    banner = {"const": draft.DRAFT_BANNER}
+    properties = {
+        "slots": {
+            "items": False,
+            "maxItems": len(draft.SLOTS),
+            "minItems": len(draft.SLOTS),
+            "prefixItems": [_slot_schema(slot, proposal) for slot in draft.SLOTS],
+            "type": "array",
+        },
+        "statement": {"const": BOUND_DRAFT_STATEMENT, "type": "string"},
+        "status": {"const": BOUND_DRAFT_STATUS, "type": "string"},
+        "text_lines": {
+            "items": {"pattern": checks.STRUCTURAL_PATTERN, "type": "string"},
+            "minItems": 1,
+            "prefixItems": [banner],
+            "type": "array",
+        },
+    }
+    return {
+        "additionalProperties": False,
+        "properties": properties,
+        "required": sorted(properties),
+        "type": "object",
+    }
+
+
+def _listing_coupling(item: str, *, asked: bool, open_: bool) -> dict:
+    """One alternative of the root coupling: the item's entry and its three listings agree."""
+    kind = {"const": g.NOT_ASKED}
+    unruled = {"const": g.NOT_RULED}
+    entry_then = {
+        "properties": {
+            "selection_kind": {"not": kind} if asked else kind,
+            "ruled_value": unruled if open_ else {"not": unruled},
+        }
+    }
+    listed = {"contains": {"const": item}}
+    return {
+        "properties": {
+            "items": {
+                "items": {
+                    "if": {"properties": {"item_id": {"const": item}}},
+                    "then": entry_then,
+                }
+            },
+            "asked_items": listed if asked else {"not": listed},
+            "unasked_items": {"not": listed} if asked else listed,
+            "open_items": listed if open_ else {"not": listed},
+        }
+    }
+
+
+def _owner_coupling() -> dict:
+    """The OWNER slot is bound only when the OWNER entry is typed text."""
+    owner_at = g.ITEM_IDS.index("OWNER")
+    slot_at = draft.SLOTS.index(draft.SLOT_OWNER)
+
+    def at(index: int, node: dict) -> list[dict]:
+        return [{} for _ in range(index)] + [node]
+
+    def alternative(kind_node: dict, state_node: dict) -> dict:
+        return {
+            "properties": {
+                "items": {
+                    "prefixItems": at(owner_at, {"properties": {"selection_kind": kind_node}})
+                },
+                "bound_draft": {
+                    "properties": {
+                        "slots": {"prefixItems": at(slot_at, {"properties": {"state": state_node}})}
+                    }
+                },
+            }
+        }
+
+    typed_kind = {"const": g.OTHER_FREE_TEXT}
+    return {
+        "anyOf": [
+            alternative(typed_kind, {"enum": [STATE_TYPED, STATE_REFUSED]}),
+            alternative({"not": typed_kind}, {"const": STATE_UNBOUND}),
+        ]
+    }
+
+
+def build_ruling_schema() -> dict:
+    commit, digest = _sha_node(r"^[0-9a-f]{40}$"), _sha_node(r"^[0-9a-f]{64}$")
+    proposal = g.load_request()["target_proposal"]
+    item_enum = {"enum": list(g.ITEM_IDS), "type": "string"}
+    items_array = {"items": item_enum, "type": "array", "uniqueItems": True}
+    properties = {
+        "asked_items": items_array,
+        "authorization_status": {"const": AUTHORIZATION_STATUS, "type": "string"},
+        "bound_draft": _bound_draft_schema(proposal),
+        "checkpoint": _path_object(
+            g.CHECKPOINT_RELATIVE_PATH,
+            {"ruling_commit": commit, "sha256_at_ruling_commit": digest},
+        ),
+        "draft_amendment": _path_object(draft.DRAFT_RELATIVE_PATH, {"sha256": digest}),
+        "items": {
+            "items": False,
+            "maxItems": len(g.ITEM_IDS),
+            "minItems": len(g.ITEM_IDS),
+            "prefixItems": [_item_schema(item) for item in g.ITEM_IDS],
+            "type": "array",
+        },
+        "notes_encoding": {"const": g.NOTES_ENCODING, "type": "string"},
+        "open_items": items_array,
+        "record_kind": {"const": RECORD_KIND, "type": "string"},
+        "request_record": _path_object(builder.REQUEST_RELATIVE_PATH, {"sha256": digest}),
+        "review_packet": _path_object(g.PACKET_RELATIVE_PATH, {"commit": commit, "sha256": digest}),
+        "schema_version": {"const": SCHEMA_VERSION, "type": "string"},
+        "statement": {"const": RECORD_STATEMENT, "type": "string"},
+        "unasked_items": items_array,
+    }
+    coupling = [
+        {
+            "anyOf": [
+                _listing_coupling(item, asked=asked, open_=open_)
+                for asked in (True, False)
+                for open_ in (True, False)
+            ]
+        }
+        for item in g.ITEM_IDS
+    ]
+    return {
+        "$id": SCHEMA_ID,
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "allOf": [*coupling, _owner_coupling()],
+        "additionalProperties": False,
+        "properties": properties,
+        "required": sorted(properties),
+        "type": "object",
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# The structural binding check
+# ---------------------------------------------------------------------------------------------
+
+
+def _cited(record: dict, *keys: str) -> object:
+    node: object = record
+    for key in keys:
+        node = node[key]  # type: ignore[index]
+    return node
+
+
+def _other_paths(changed: list[str]) -> list[str]:
+    """The changed paths that are not the checkpoint record."""
+    return [path for path in changed if path != g.CHECKPOINT_RELATIVE_PATH]
+
+
+def _history_problems(ruling: str, root: Path) -> tuple[list[str], list[str]]:
+    """Problems of the ruling commit's place in history, and its parents (empty when unreadable)."""
+    try:
+        parents = list(reader.read_commit(ruling, repository_root=root)["parents"])
+    except (reader.GitReadError, ValueError) as error:
+        return [f"the ruling commit cannot be read: {type(error).__name__}"], []
+    problems: list[str] = []
+    try:
+        head = reader.resolve_head_commit(repository_root=root)
+        if not reader.is_ancestor(ruling, head, repository_root=root):
+            problems.append("the ruling commit is not an ancestor of HEAD")
+    except (reader.GitReadError, ValueError) as error:
+        problems.append(f"ancestry of the ruling commit cannot be read: {type(error).__name__}")
+    if len(parents) != 1:
+        problems.append(f"the ruling commit has {len(parents)} parents, not exactly one")
+    if parents:
+        try:
+            changed = sorted(reader.diff_tree_blobs(parents[0], ruling, repository_root=root))
+        except (reader.GitReadError, ValueError) as error:
+            problems.append(f"the ruling commit's changes cannot be read: {type(error).__name__}")
+        else:
+            others = _other_paths(changed)
+            if others:
+                problems.append(
+                    f"the ruling commit changed a path other than the checkpoint record: {others}"
+                )
+            if g.CHECKPOINT_RELATIVE_PATH not in changed:
+                problems.append("the ruling commit did not change the checkpoint record")
+    return problems, parents
+
+
+def _digest_problems(record: dict, ruling: str, root: Path) -> list[str]:
+    problems: list[str] = []
+    try:
+        at_ruling = blob_bytes_at(ruling, g.CHECKPOINT_RELATIVE_PATH, repository_root=root)
+    except (reader.GitReadError, ValueError) as error:
+        return [f"the checkpoint blob cannot be read at the ruling commit: {error}"]
+    if _sha(at_ruling) != _cited(record, "checkpoint", "sha256_at_ruling_commit"):
+        problems.append("the checkpoint sha256 at the ruling commit differs from the record's")
+    try:
+        head = reader.resolve_head_commit(repository_root=root)
+        if blob_bytes_at(head, g.CHECKPOINT_RELATIVE_PATH, repository_root=root) != at_ruling:
+            problems.append("the checkpoint blob at the ruling commit differs from the one at HEAD")
+    except (reader.GitReadError, ValueError) as error:
+        problems.append(f"the checkpoint blob at HEAD cannot be read: {error}")
+    on_disk = root / g.CHECKPOINT_RELATIVE_PATH
+    if not on_disk.is_file() or on_disk.read_bytes() != at_ruling:
+        problems.append("the checkpoint file on disk differs from the blob at the ruling commit")
+    return problems
+
+
+def binding_problems(record: dict, *, repository_root: Path) -> list[str]:
+    """One problem per failed condition, in a fixed order; it never raises."""
+    try:
+        ruling = str(_cited(record, "checkpoint", "ruling_commit"))
+        packet = str(_cited(record, "review_packet", "commit"))
+        _cited(record, "checkpoint", "sha256_at_ruling_commit")
+    except (KeyError, TypeError, IndexError):
+        return ["the record does not carry its checkpoint and packet citations"]
+    problems, parents = _history_problems(ruling, repository_root)
+    if any(p.startswith("the ruling commit cannot be read") for p in problems):
+        return problems
+    problems.extend(_digest_problems(record, ruling, repository_root))
+    try:
+        if (
+            parents
+            and packet != parents[0]
+            and not reader.is_ancestor(packet, parents[0], repository_root=repository_root)
+        ):
+            problems.append("the packet commit is not the ruling commit's parent or its ancestor")
+    except (reader.GitReadError, ValueError) as error:
+        problems.append(f"the packet commit cannot be placed: {type(error).__name__}")
+    try:
+        rebuilt = build_from_commits(
+            ruling_commit=ruling, packet_commit=packet, repository_root=repository_root
+        )
+    except (reader.GitReadError, ValueError, KeyError) as error:
+        problems.append(f"the record cannot be rebuilt from the named commits: {error}")
+    else:
+        if checks.canonical_text(record) != checks.canonical_text(rebuilt):
+            problems.append("the record differs from a rebuild from the blobs at the two commits")
+    return problems
+
+
+def write_outputs(*, ruling_commit: str, packet_commit: str) -> None:
+    """Write the record and its schema as LF-only UTF-8 bytes, only after every check passes.
+
+    Refuses an unperformed or malformed checkpoint (the builder raises), a record the schema does
+    not admit, and a record whose binding check reports anything. Never called in plan 38-08."""
+    from jsonschema import Draft202012Validator
+
+    record = build_from_commits(ruling_commit=ruling_commit, packet_commit=packet_commit)
+    schema = build_ruling_schema()
+    errors = list(Draft202012Validator(schema).iter_errors(record))
+    if errors:
+        raise ValueError(f"the built record is refused by its schema: {errors[0].message}")
+    problems = binding_problems(record, repository_root=REPO_ROOT)
+    if problems:
+        raise ValueError(
+            "the built record is not bound to its ruling commit: " + "; ".join(problems)
+        )
+    g.write_lf(RECORD_PATH, checks.canonical_text(record))
+    g.write_lf(SCHEMA_PATH, checks.canonical_text(schema))

@@ -13,16 +13,24 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Final
 
+import demo3_field_measurement as m
 import demo3_run_request_builder as builder
 import demo3_run_request_draft as draft
 import demo3_run_request_gate as g
+import demo3_run_request_imports as imports
 import demo3_run_request_ruling_builder as rb
+import demo3_schema_checks as checks
 import pytest
+from jsonschema import Draft202012Validator
+
+from hayes_verify import demo1a_git_reader as reader
 
 TEST_INPUT: Final[str] = "TEST INPUT -- not a developer statement"
 ASKED_ON: Final[str] = "2026-01-01"
@@ -355,3 +363,232 @@ def test_the_free_text_mapping_rule_is_load_bearing(monkeypatch) -> None:
     assert _entries(_build(typed))["CARRIED_CODE"]["ruled_value"] in mapped
     monkeypatch.undo()
     assert _entries(_build(typed))["CARRIED_CODE"]["ruled_value"] not in mapped
+
+
+# ---------------------------------------------------------------------------------------------
+# The closed schema and the structural binding check (Task 2)
+# ---------------------------------------------------------------------------------------------
+
+_COMMIT = "MEASURED:ACCEPTANCE_RECORD:checkpoint.ruling_commit"
+_DIGEST = "MEASURED:ACCEPTANCE_RECORD:checkpoint.sha256_at_ruling_commit"
+_VERBATIM = "NO_REAL_EXEMPLAR:CHECKPOINT_VERBATIM_TEXT"
+_ITEM = "/properties/items/prefixItems"
+_SLOT = "/properties/bound_draft/properties/slots/prefixItems"
+CAP_BASIS: Final[dict[str, str]] = {
+    "/properties/checkpoint/properties/ruling_commit": _COMMIT,
+    "/properties/checkpoint/properties/sha256_at_ruling_commit": _DIGEST,
+    "/properties/review_packet/properties/commit": _COMMIT,
+    "/properties/review_packet/properties/sha256": _DIGEST,
+    "/properties/request_record/properties/sha256": _DIGEST,
+    "/properties/draft_amendment/properties/sha256": _DIGEST,
+    "/properties/bound_draft/properties/text_lines/items": _VERBATIM,
+    **{
+        f"{_ITEM}/{index}/properties/{field}": _VERBATIM
+        for index in range(len(g.ITEM_IDS))
+        for field in ("free_text_notes_verbatim", "provenance")
+    },
+    **{f"{_SLOT}/{index}/properties/value": _VERBATIM for index in range(len(draft.SLOTS))},
+}
+
+
+def _schema() -> dict:
+    return rb.build_ruling_schema()
+
+
+def _errors(document: object) -> list:
+    return list(Draft202012Validator(_schema()).iter_errors(document))
+
+
+def _five_forms() -> dict[str, str]:
+    messy = TEST_INPUT + ' with "a quote", a ' + chr(92) + " backslash" + chr(10) + "and a line"
+    carried = {item: ("Let stand", None) for item in g.CARRIED_ITEMS}
+    return {
+        "all first labels": _answered(_first_labels()),
+        "request only": _answered({"REQUEST": ("Run B", None)}),
+        "typed owner target sha": _answered(
+            {"OWNER": ("Other", messy), "TARGET": ("Other", TEST_INPUT), "SHA": ("Other", "x")}
+        ),
+        "neither run and carried": _answered({"REQUEST": ("Neither run", None)} | carried),
+        "not representable": _answered(
+            {"SHA": ("Other", TEST_INPUT + chr(0x1B))}, not_representable=frozenset({"SHA"})
+        ),
+    }
+
+
+def test_the_ruling_schema_is_closed_and_validates_every_built_form() -> None:
+    schema = _schema()
+    Draft202012Validator.check_schema(schema)
+    forms = _five_forms()
+    assert len(forms) == 5
+    records = {name: _build(text) for name, text in forms.items()}
+    for name, record in records.items():
+        assert _errors(record) == [], name
+        for path in checks.dict_node_paths(record):
+            mutated = checks.inject_at(record, path, "undeclared_key", "x")
+            assert _errors(mutated), f"{name}: no rejection at {path}"
+    assert checks.open_object_problems(schema) == []
+    assert checks.unconstrained_string_pointers(schema) == []
+    assert checks.name_shape_problems(schema) == []
+    assert checks.discovery_id_problems(schema) == []
+    opened = copy.deepcopy(schema)
+    del opened["properties"]["bound_draft"]["additionalProperties"]
+    assert checks.open_object_problems(opened)
+    assert schema["$id"] == rb.SCHEMA_ID
+
+
+def _mutants(base: dict) -> dict[str, dict]:
+    """Ten deep copies of a valid record, each with exactly one incoherent change."""
+    rows: dict[str, dict] = {}
+
+    def make(name: str) -> dict:
+        rows[name] = copy.deepcopy(base)
+        return rows[name]
+
+    make("unasked with a ruled value")["items"][2]["ruled_value"] = "PROPOSAL_CONFIRMED"
+    make("not ruling now beside an option value")["items"][0]["selection_kind"] = "NOT_RULING_NOW"
+    make("free text recorded on request")["items"][0]["ruled_value"] = "FREE_TEXT_RECORDED"
+    make("other with no notes")["items"][5]["free_text_notes_verbatim"] = "none"
+    make("offered option with quoted notes")["items"][1]["free_text_notes_verbatim"] = "x"
+    make("open item that is ruled")["open_items"].append("REQUEST")
+    make("bound draft status changed")["bound_draft"]["status"] = "APPLIED"
+    owner = make("owner slot bound without typed text")["bound_draft"]["slots"][3]
+    owner["state"], owner["value"] = "BOUND_FROM_TYPED_TEXT", "x"
+    make("authorization status changed")["authorization_status"] = "RUN_AUTHORIZED"
+    make("a twelfth item")["items"].append(copy.deepcopy(base["items"][-1]))
+    return rows
+
+
+def _mutant_base() -> dict:
+    return _build(
+        _answered(
+            {
+                "REQUEST": ("Run A", None),
+                "TARGET": ("Confirm the proposal", None),
+                "OWNER": ("Decline to give approval", None),
+                "W1": ("Other", TEST_INPUT),
+            }
+        )
+    )
+
+
+def test_the_ruling_schema_rejects_an_incoherent_item() -> None:
+    base = _mutant_base()
+    assert _errors(base) == []
+    rows = _mutants(base)
+    assert len(rows) == 10
+    for row, document in rows.items():
+        assert document != base, row
+        assert _errors(document) != [], row
+
+
+def test_the_ruling_item_shapes_are_load_bearing(monkeypatch) -> None:
+    base = _mutant_base()
+    mutant = _mutants(base)["not ruling now beside an option value"]
+    assert _errors(mutant) != []
+
+    def kind_only(kind: str, selected: object, notes: object, value: object, prov: object) -> dict:
+        return {"properties": {"selection_kind": {"const": kind}}}
+
+    monkeypatch.setattr(rb, "_shape", kind_only)
+    assert _errors(mutant) == []
+    monkeypatch.undo()
+    assert _errors(mutant) != []
+
+
+def _node(schema: object, pointer: str) -> dict:
+    node = schema
+    for segment in pointer.strip("/").split("/"):
+        node = node[int(segment)] if isinstance(node, list) else node[segment]
+    return node  # type: ignore[return-value]
+
+
+def test_the_ruling_schema_caps_are_pinned_by_measured_values() -> None:
+    schema = _schema()
+    measurement = json.loads(m.MEASUREMENT_PATH.read_bytes())
+    assert checks.cap_problems(schema, cap_basis=CAP_BASIS, measurement=measurement) == []
+    wide = copy.deepcopy(schema)
+    wide["properties"]["checkpoint"]["properties"]["ruling_commit"]["pattern"] = r"^[0-9a-f]{39}$"
+    assert checks.cap_problems(wide, cap_basis=CAP_BASIS, measurement=measurement)
+    invented = copy.deepcopy(schema)
+    notes = invented["properties"]["items"]["prefixItems"][0]["properties"]
+    notes["free_text_notes_verbatim"]["maxLength"] = 10
+    assert checks.cap_problems(invented, cap_basis=CAP_BASIS, measurement=measurement)
+    verbatim = [pointer for pointer, basis in CAP_BASIS.items() if basis == _VERBATIM]
+    assert len(verbatim) == 11 * 2 + 4 + 1
+    for pointer in verbatim:
+        node = _node(schema, pointer)
+        assert node["pattern"] == checks.STRUCTURAL_PATTERN, pointer
+        assert "maxLength" not in node, pointer
+
+
+def _record_state() -> tuple[str, bool, bool]:
+    text = g.CHECKPOINT_PATH.read_bytes().decode("utf-8")
+    return g.checkpoint_state(text), rb.RECORD_PATH.exists(), rb.SCHEMA_PATH.exists()
+
+
+def test_no_ruling_record_exists_while_the_checkpoint_is_unperformed() -> None:
+    state, record_present, schema_present = _record_state()
+    if state == "NOT_PERFORMED":
+        assert not record_present
+        assert not schema_present
+        return
+    assert record_present == schema_present
+    if record_present:
+        record = json.loads(rb.RECORD_PATH.read_bytes())
+        assert rb.binding_problems(record, repository_root=g.REPO_ROOT) == []
+
+
+def _control_record(ruling_commit: str) -> dict:
+    record = copy.deepcopy(_mutant_base())
+    record["checkpoint"]["ruling_commit"] = ruling_commit
+    return record
+
+
+def _ruling_commit_of(name: str) -> str:
+    path = g.REPO_ROOT / "docs" / "demo3" / name
+    return json.loads(path.read_bytes())["checkpoint"]["ruling_commit"]
+
+
+def test_the_binding_check_refuses_a_commit_that_is_not_the_ruling_commit() -> None:
+    other = "changed a path other than the checkpoint record"
+    for name in ("CRITERIA_RULING_RECORD.json", "DESIGN_RULING_RECORD.json"):
+        commit = _ruling_commit_of(name)
+        problems = rb.binding_problems(_control_record(commit), repository_root=g.REPO_ROOT)
+        assert problems, name
+        assert any(other in problem for problem in problems), name
+    unreadable = rb.binding_problems(_control_record("0" * 40), repository_root=g.REPO_ROOT)
+    assert unreadable
+    assert any("cannot be read" in problem for problem in unreadable)
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    digest = _sha(g.CHECKPOINT_PATH.read_bytes())
+    fine = _control_record(head)
+    fine["checkpoint"]["sha256_at_ruling_commit"] = digest
+    differs = "checkpoint sha256 at the ruling commit differs"
+    assert not any(differs in p for p in rb.binding_problems(fine, repository_root=g.REPO_ROOT))
+    drifted = copy.deepcopy(fine)
+    flipped = "1" if digest[0] == "0" else "0"
+    drifted["checkpoint"]["sha256_at_ruling_commit"] = flipped + digest[1:]
+    reported = rb.binding_problems(drifted, repository_root=g.REPO_ROOT)
+    assert any(differs in problem for problem in reported)
+    assert rb.binding_problems({}, repository_root=g.REPO_ROOT)
+
+
+def test_the_changed_path_comparison_is_load_bearing(monkeypatch) -> None:
+    other = "changed a path other than the checkpoint record"
+    record = _control_record(_ruling_commit_of("CRITERIA_RULING_RECORD.json"))
+    root = g.REPO_ROOT
+    assert any(other in p for p in rb.binding_problems(record, repository_root=root))
+    monkeypatch.setattr(rb, "_other_paths", lambda changed: [])
+    assert not any(other in p for p in rb.binding_problems(record, repository_root=root))
+    monkeypatch.undo()
+    assert any(other in p for p in rb.binding_problems(record, repository_root=root))
+
+
+def test_the_ruling_builder_module_imports_no_network_capable_module(tmp_path: Path) -> None:
+    module = Path(rb.__file__).resolve()
+    assert imports.import_problems(module, repository_root=g.REPO_ROOT, strict=False) == []
+    sibling = tmp_path / "tests" / "planted_sibling.py"
+    sibling.parent.mkdir()
+    sibling.write_bytes(b"import urllib.request\n")
+    reached = imports.import_problems(sibling, repository_root=tmp_path, strict=False)
+    assert reached == ["planted_sibling.py: network-capable import urllib"]

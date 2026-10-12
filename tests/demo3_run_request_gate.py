@@ -16,6 +16,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -23,6 +24,7 @@ from typing import Final
 
 import demo3_design_gate as g34
 import demo3_run_request_builder as builder
+import demo3_run_request_draft as draft_module
 
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
@@ -913,3 +915,172 @@ def apply_answers(
             out.append(line)
         lines[start:end] = out
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# The skeleton record (38-06): written by code, unruled
+# ---------------------------------------------------------------------------------------------
+
+HEADER_STATEMENTS: Final[tuple[str, ...]] = (
+    "This checkpoint has not been performed until a ruling is recorded",
+    "Only the orchestrator writes a ruling field, and only verbatim.",
+    "Committed alone, before any tracking write.",
+    "A partial ruling closes only what it covers.",
+    "Never auto-approvable.",
+    "It is never auto-approved",
+    "`workflow.auto_advance`",
+    "`workflow._auto_chain_active`",
+    "`workflow.human_verify_mode`",
+    "D38-17 or the standing unattended ruling of 2026-09-17: both stop *at* this gate",
+    "The ruling is only a decision whether to request a new authorization.",
+    (
+        "No answer starts a run, edits CLAUDE.md, changes the transport allowlist or sends "
+        "the W1 request."
+    ),
+    "On REQUEST, text typed under Other is recorded verbatim and the item stays not ruled.",
+    (
+        "On every other item, text typed under Other is recorded verbatim as the "
+        "developer's answer and is never mapped onto an offered option."
+    ),
+    (
+        "Typed text is stored on one line in the escaped form BACKSLASH_ESCAPED_V1; text "
+        "that cannot be stored is recorded as NOT REPRESENTABLE and is never edited."
+    ),
+    (
+        "An executor that reaches the checkpoint task halts and returns; it does not call "
+        "`AskUserQuestion` and it does not write to this file."
+    ),
+    (
+        "If a checkpoint has not been performed, the correct record is that it has not "
+        "been performed."
+    ),
+)
+
+
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _skeleton_header() -> list[str]:
+    s = HEADER_STATEMENTS
+    request_sha = _file_sha256(REQUEST_PATH)
+    draft_sha = _file_sha256(draft_module.DRAFT_PATH)
+    return [
+        "# Phase 38 -- GATE-02 Run-Request Blocking Gate Checkpoint Record",
+        "",
+        (
+            "**What this record is (GATE-02).** This is the committed ruling record for Phase "
+            "38's blocking checkpoint: the developer's ruling on whether a new run "
+            f"authorization is requested, and on the items around that decision. It holds "
+            f"{len(ITEM_IDS)} items, each ruled on its own: {', '.join(ITEM_IDS)}. {s[10]} "
+            f"{s[11]}"
+        ),
+        "",
+        (
+            "**Written by an agent; every unasked or unruled field is unruled on purpose.** "
+            "Every field below reading `NOT YET ASKED` or `NOT YET RULED` was left that way "
+            "deliberately by the executor that wrote this skeleton. Nothing here is a "
+            f"developer ruling, an approval, an inference or a default. {s[0]}, and an unruled "
+            "item is the correct, honest state of this record until then (CLAUDE.md Section "
+            f'Human checkpoints: "{s[16]}").'
+        ),
+        "",
+        (
+            f"**{s[1]}** The orchestrator, never a subagent, asks the items through its own "
+            f"`AskUserQuestion` calls in the main session, in {len(ASK_CALLS)} calls of at "
+            "most four items. After each answer, the orchestrator alone writes that item's "
+            "question as asked, its options offered in order, and its `### Developer Ruling` "
+            "body, exactly as `AskUserQuestion` returned it, with no paraphrase, "
+            f"normalisation or translation. {s[12]} {s[13]} {s[14]} No agent may author, "
+            "infer, pre-fill, relay or record a ruling on this record's behalf."
+        ),
+        "",
+        (
+            f"**{s[2]}** Once ruled, this record is committed by itself, with an explicit "
+            "path, before `.planning/STATE.md`, `.planning/ROADMAP.md` or "
+            "`.planning/REQUIREMENTS.md` are touched and before anything downstream consumes "
+            "it."
+        ),
+        "",
+        (
+            f"**{s[3]}** An item the developer does not answer stays `NOT YET ASKED` and "
+            f"`NOT YET RULED`. The {len(ITEM_IDS)} items are independent: a ruling on one "
+            "never implies a ruling on another."
+        ),
+        "",
+        (
+            f"**{s[4]}** This checkpoint carries `gate=\"blocking\"` and is never satisfied by "
+            f"agent-authored text. {s[5]}, whatever {s[6]}, {s[7]} or {s[8]} says, and not by "
+            f"{s[9]}. {s[15]}"
+        ),
+        "",
+        (
+            "**Where the material lives.** The run authorization request record is "
+            f"`{builder.REQUEST_RELATIVE_PATH}`, sha256 `{request_sha}`. The draft Scope "
+            f"amendment is `{draft_module.DRAFT_RELATIVE_PATH}`, sha256 `{draft_sha}`. "
+            "Everything the developer reviews, and every question exactly as it will be asked, "
+            f"is in `{PACKET_RELATIVE_PATH}`, referenced item by item below. This record "
+            "carries no duplicate of that material; it carries only each item's question, "
+            "options and ruling."
+        ),
+        "",
+    ]
+
+
+def render_checkpoint_skeleton() -> str:
+    """The unruled record: header, then per item every field NOT YET ASKED / NOT YET RULED."""
+    lines = _skeleton_header()
+    for item in ITEM_IDS:
+        lines += [
+            _heading_line(item),
+            "",
+            f"**Presented in:** 38-REVIEW-PACKET.md {SECTION} {item}",
+            "",
+            f"**Question as asked:** {_NOT_YET_ASKED}",
+            "",
+            f"**Options offered, in order:** {_NOT_YET_ASKED}",
+            "",
+            "### Developer Ruling",
+            "",
+            NOT_YET_RULED_SENTINEL,
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def _blocks_of(text: str) -> dict[str, list[str]]:
+    lines = _normalise(text).split("\n")
+    return {item: lines[s:e] for item, (s, e) in _item_blocks(lines).items()}
+
+
+def record_problems(text: str) -> list[str]:
+    """Problems of a committed record against the code-built skeleton. Holds over the skeleton
+    and over any ruled form: only an item that is not ruled must equal its skeleton block."""
+    problems: list[str] = []
+    if "\r" in text:
+        problems.append("record: carriage return present")
+    skeleton = render_checkpoint_skeleton()
+    if checkpoint_header(text) != checkpoint_header(skeleton):
+        problems.append("record: header differs from the skeleton's header")
+    problems.extend(asked_item_problems(text))
+    selections = ruled_selection(text)
+    found = _blocks_of(text)
+    expected = _blocks_of(skeleton)
+    for item in ITEM_IDS:
+        if selections.get(item) is None and item in found and found[item] != expected[item]:
+            problems.append(f"{item}: unruled item differs from the skeleton's block")
+    return problems
+
+
+class RulingPresentError(RuntimeError):
+    """The target file already holds a ruling, or is not the skeleton; it is left untouched."""
+
+
+def write_skeleton(path: Path = CHECKPOINT_PATH) -> None:
+    """Write the skeleton, refusing to overwrite a file that holds anything but the unruled
+    record."""
+    if path.exists():
+        existing = path.read_bytes().decode("utf-8")
+        if checkpoint_state(existing) != "NOT_PERFORMED" or asked_item_problems(existing):
+            raise RulingPresentError(f"{path.name} holds a ruling or is not the skeleton")
+    write_lf(path, render_checkpoint_skeleton())

@@ -15,10 +15,12 @@ import hashlib
 import json
 import re
 import sys
+from pathlib import Path
 from typing import Final
 
 import demo3_run_request_builder as builder
 import demo3_run_request_gate as g
+import demo3_run_request_imports as imports
 import pytest
 from demo3_schema_checks import STRUCTURAL_PATTERN
 
@@ -471,23 +473,7 @@ NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
 
 
 def _skeleton() -> str:
-    lines = ["# " + TEST_INPUT, "", "Header text.", ""]
-    for item in g.ITEM_IDS:
-        lines += [
-            f"## {item} {g.EM_DASH} {g.ITEM_TITLES[item]}",
-            "",
-            f"**Presented in:** 38-REVIEW-PACKET.md {SECTION} {item}",
-            "",
-            "**Question as asked:** NOT YET ASKED",
-            "",
-            "**Options offered, in order:** NOT YET ASKED",
-            "",
-            "### Developer Ruling",
-            "",
-            g.NOT_YET_RULED_SENTINEL,
-            "",
-        ]
-    return "\n".join(lines)
+    return g.render_checkpoint_skeleton()
 
 
 def _applied(item: str, label: str, typed: str | None = None) -> str:
@@ -758,3 +744,160 @@ def test_a_ruled_but_unparseable_body_is_reported_never_read_as_unruled() -> Non
         text = "\n".join(lines[:sentinel] + body + lines[sentinel + 1 :])
         assert g.asked_item_problems(text) != [], label
         assert g.checkpoint_state(text) == "PERFORMED", label
+
+
+# ---------------------------------------------------------------------------------------------
+# The skeleton record (38-06)
+# ---------------------------------------------------------------------------------------------
+
+
+def _committed_record() -> str:
+    return g.CHECKPOINT_PATH.read_bytes().decode("utf-8")
+
+
+def test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it() -> None:
+    text = _committed_record()
+    assert g.record_problems(text) == []
+    skeleton = g.render_checkpoint_skeleton()
+    assert g.record_problems(skeleton) == []
+    header = g.checkpoint_header(skeleton)
+    assert g.record_problems(skeleton.replace(header, header + " extra")) != []
+    assert g.record_problems(skeleton.replace("\n", "\r\n")) != []
+    asked = g.QUESTIONS["OWNER"]
+    blank = "**Question as asked:** NOT YET ASKED"
+    planted = skeleton.replace(blank, f"**Question as asked:** {asked}", 1)
+    assert planted != skeleton and g.record_problems(planted) != []
+
+
+def test_checkpoint_record_states_it_is_never_auto_approvable() -> None:
+    assert len(g.HEADER_STATEMENTS) == 17 and len(set(g.HEADER_STATEMENTS)) == 17
+    skeleton_header = g.checkpoint_header(g.render_checkpoint_skeleton())
+    committed_header = g.checkpoint_header(_committed_record())
+    for statement in g.HEADER_STATEMENTS:
+        assert statement in skeleton_header, statement
+        assert statement in committed_header, statement
+    modes = ("workflow.auto_advance", "workflow._auto_chain_active")
+    for mode in (*modes, "workflow.human_verify_mode"):
+        assert f"`{mode}`" in committed_header, mode
+
+
+def test_checkpoint_state_is_not_performed_until_a_ruling_exists() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+    assert all(value is None for value in g.ruled_selection(skeleton).values())
+    assert all(g.asked_question(skeleton, item) is None for item in g.ITEM_IDS)
+    ruled = _applied("OWNER", NOT_RULING_NOW)
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+    blank = "**Question as asked:** NOT YET ASKED"
+    asked = skeleton.replace(blank, f"**Question as asked:** {g.QUESTIONS['REQUEST']}", 1)
+    assert g.asked_item_problems(asked) != []
+    no_body = asked.replace("\n" + g.NOT_YET_RULED_SENTINEL + "\n", "\n", 1)
+    assert no_body != asked
+    assert g.asked_item_problems(no_body) != []
+    assert g.checkpoint_state(no_body) == "PERFORMED"
+
+
+def _ruled_forms() -> dict[str, str]:
+    skeleton = g.render_checkpoint_skeleton()
+    first = {item: (g.OFFERED_OPTIONS[item][0], None) for item in g.ITEM_IDS}
+    messy = TEST_INPUT + ' with "a quote", a ' + chr(92) + ' backslash' + chr(10) + "and a line"
+    return {
+        "all eleven answered": g.apply_answers(skeleton, first, asked_on=ASKED_ON),
+        "REQUEST alone": g.apply_answers(skeleton, {"REQUEST": ("Run A", None)}, asked_on=ASKED_ON),
+        "OWNER free text": g.apply_answers(
+            skeleton, {"OWNER": ("Other", messy)}, asked_on=ASKED_ON
+        ),
+        "SHA not representable": g.apply_answers(
+            skeleton,
+            {"SHA": ("Other", TEST_INPUT + chr(0x1B))},
+            asked_on=ASKED_ON,
+            not_representable=frozenset({"SHA"}),
+        ),
+    }
+
+
+def test_every_committed_record_check_holds_over_a_ruled_variant() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    forms = _ruled_forms()
+    assert len(forms) == 4
+    for label, form in forms.items():
+        assert form != skeleton, label
+        assert g.record_problems(form) == [], label
+        assert g.checkpoint_header(form) == g.checkpoint_header(skeleton), label
+        assert g.checkpoint_state(form) == "PERFORMED", label
+    assert g.ruled_selection(forms["all eleven answered"])["TARGET"] == "Confirm the proposal"
+    assert g.ruled_selection(forms["REQUEST alone"])["TARGET"] is None
+    assert g.selection_kind(forms["SHA not representable"], "SHA") == "OTHER_NOT_REPRESENTABLE"
+
+
+def test_the_skeleton_writer_refuses_to_overwrite_a_ruling(tmp_path: Path) -> None:
+    target = tmp_path / "record.md"
+    g.write_skeleton(path=target)
+    assert target.read_bytes() == g.render_checkpoint_skeleton().encode("utf-8")
+    g.write_skeleton(path=target)
+    assert target.read_bytes() == g.render_checkpoint_skeleton().encode("utf-8")
+    ruled = _applied("OWNER", NOT_RULING_NOW).encode("utf-8")
+    target.write_bytes(ruled)
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    assert target.read_bytes() == ruled
+    target.write_bytes(b"not a record at all\n")
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+
+
+def test_agent_authored_text_carries_no_preference() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    authored = g.agent_authored_checkpoint_text(skeleton)
+    assert g.NOT_YET_RULED_SENTINEL not in authored.split(chr(10))
+    assert "### Developer Ruling" not in authored.split(chr(10))
+    assert g.AGENT_CONCLUSION_PATTERN.search(authored) is None
+    assert g.PREFERENCE_RE.search(authored) is None
+    assert "(Recommended)" not in skeleton
+    marker = "Never auto-approvable."
+    planted = skeleton.replace(marker, "This should be read. " + marker)
+    assert planted != skeleton
+    assert g.AGENT_CONCLUSION_PATTERN.search(g.agent_authored_checkpoint_text(planted))
+
+
+def test_the_gate_module_imports_no_network_capable_module(tmp_path: Path) -> None:
+    module = Path(g.__file__).resolve()
+    assert imports.import_problems(module, repository_root=g.REPO_ROOT, strict=False) == []
+    strict = imports.import_problems(module, repository_root=g.REPO_ROOT, strict=True)
+    assert strict
+    for problem in strict:
+        name, _, rest = problem.partition(": process-capable import ")
+        assert rest in imports.PROCESS_HEADS, problem
+        assert name in ("demo1a_git_reader.py", "demo0_git_reader.py"), problem
+    assert any(problem.startswith("demo1a_git_reader.py") for problem in strict)
+    sibling = tmp_path / "tests" / "planted_sibling.py"
+    sibling.parent.mkdir()
+    sibling.write_bytes(b"import urllib.request\n")
+    reached = imports.import_problems(sibling, repository_root=tmp_path, strict=False)
+    assert reached == ["planted_sibling.py: network-capable import urllib"]
+
+
+def test_the_ruling_overwrite_refusal_is_load_bearing(tmp_path: Path, monkeypatch) -> None:
+    target = tmp_path / "record.md"
+    ruled = _applied("OWNER", NOT_RULING_NOW).encode("utf-8")
+    target.write_bytes(ruled)
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    monkeypatch.setattr(g, "checkpoint_state", lambda text: "NOT_PERFORMED")
+    g.write_skeleton(path=target)
+    assert target.read_bytes() == g.render_checkpoint_skeleton().encode("utf-8")
+    monkeypatch.undo()
+    target.write_bytes(ruled)
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    assert target.read_bytes() == ruled
+
+
+def test_the_performed_state_reading_is_load_bearing(monkeypatch) -> None:
+    ruled = _applied("OWNER", NOT_RULING_NOW)
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+    sentinel_bodies = {item: g.NOT_YET_RULED_SENTINEL for item in g.ITEM_IDS}
+    monkeypatch.setattr(g, "_item_bodies", lambda text: sentinel_bodies)
+    assert g.checkpoint_state(ruled) == "NOT_PERFORMED"
+    monkeypatch.undo()
+    assert g.checkpoint_state(ruled) == "PERFORMED"

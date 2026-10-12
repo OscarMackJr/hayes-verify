@@ -606,6 +606,13 @@ def _history_problems(ruling: str, root: Path) -> tuple[list[str], list[str]]:
     return problems, parents
 
 
+def _on_disk_matches_blob(on_disk: bytes, blob: bytes) -> bool:
+    """D39-05: equal, or an LF-only blob equal to the on-disk bytes with CRLF mapped to LF."""
+    if on_disk == blob:
+        return True
+    return b"\r" not in blob and on_disk.replace(b"\r\n", b"\n") == blob
+
+
 def _digest_problems(record: dict, ruling: str, root: Path) -> list[str]:
     problems: list[str] = []
     try:
@@ -621,7 +628,8 @@ def _digest_problems(record: dict, ruling: str, root: Path) -> list[str]:
     except (reader.GitReadError, ValueError) as error:
         problems.append(f"the checkpoint blob at HEAD cannot be read: {error}")
     on_disk = root / g.CHECKPOINT_RELATIVE_PATH
-    if not on_disk.is_file() or on_disk.read_bytes() != at_ruling:
+    # D39-05: a CRLF checkout of an LF-only blob is the same content.
+    if not on_disk.is_file() or not _on_disk_matches_blob(on_disk.read_bytes(), at_ruling):
         problems.append("the checkpoint file on disk differs from the blob at the ruling commit")
     return problems
 

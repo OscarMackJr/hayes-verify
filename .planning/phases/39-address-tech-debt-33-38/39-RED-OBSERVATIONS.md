@@ -45,3 +45,28 @@ tests\test_demo3_debt_checkout_independence.py:123: AssertionError
 Passing in the same run: the two `test_a_changed_on_disk_checkpoint_is_refused_under_both_line_endings`
 cases, the four `test_a_changed_request_or_draft_moves_the_header_digest` cases and
 `test_the_ruling_record_bytes_are_unmoved`.
+
+## 39-05 Task 2 -- GREEN
+
+Each run alone, `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock <file>`.
+Summary lines verbatim:
+
+```
+tests/test_demo3_debt_checkout_independence.py:   11 passed in 31.66s
+tests/test_demo3_run_request_ruling_record.py:    10 passed in 57.00s
+tests/test_demo3_run_request_ruling_builder.py:   26 passed in 19.03s
+tests/test_demo3_run_request_gate.py:             31 passed in 0.93s
+tests/test_demo3_run_request_hygiene.py:          15 passed in 28.98s
+tests/test_demo3_run_request_packet.py:           18 passed in 1.11s
+tests/test_demo3_run_request_draft.py:            10 passed in 0.96s
+```
+
+Each of the six Phase 38 files reads 0 failed. No pre-edit run of those six was made: none of the
+six was edited by this plan, so their collected count is unchanged, and their passed count equals it
+with 0 failed and 0 skipped.
+
+Builders after the fix: sha256 of `tests/demo3_run_request_ruling_builder.py` is
+`e528ef7ca15be53a8b0c28b94024eab15ed16f6e112b8260a7fd70e45a74f0cf` and of
+`tests/demo3_run_request_gate.py` is
+`75e7c08c43d39404d50845cf2341c0031090b5964e1373868bf4dd71a4a6441f`. The ruling record's sha256 is
+still `38074b89a7cd0c744d1a3cfcaa5a117b2021ca044c0ff09d08e174d836549bf0`.

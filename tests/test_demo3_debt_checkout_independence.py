@@ -21,6 +21,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import pathlib
 from typing import Final
@@ -134,6 +135,34 @@ def test_a_changed_request_or_draft_moves_the_header_digest(
     target = tmp_path / name
     target.write_bytes(_one_byte_changed(target.read_bytes()))
     assert g._skeleton_header() != expected
+
+
+def test_the_normalisation_never_hides_a_lone_cr_or_a_cr_bearing_blob() -> None:
+    same = rb._on_disk_matches_blob
+    assert same(b"a\nb\n", b"a\nb\n")
+    assert same(b"a\r\nb\r\n", b"a\nb\n")
+    assert not same(b"a\rb\n", b"a\nb\n")
+    assert not same(b"a\r\nb\rc\n", b"a\nb\nc\n")
+    assert not same(b"a\r\r\nb\n", b"a\nb\n")
+    assert same(b"a\r\nb\n", b"a\r\nb\n")
+    assert not same(b"a\nb\n", b"a\r\nb\n")
+    assert not same(b"a\r\r\nb\n", b"a\r\nb\n")
+
+
+def test_the_on_disk_comparison_is_load_bearing(monkeypatch) -> None:
+    condition = "not _on_disk_matches_blob(on_disk.read_bytes(), at_ruling)"
+    source = inspect.getsource(rb._digest_problems)
+    assert source.count(condition) == 1
+    plant = _one_byte_changed(_checkpoint_at_ruling())
+    _plant_on_disk_checkpoint(monkeypatch, plant)
+    assert DISK_MESSAGE in _binding()
+    namespace = dict(vars(rb))
+    exec(source.replace(condition, "False"), namespace)  # noqa: S102
+    monkeypatch.setattr(rb, "_digest_problems", namespace["_digest_problems"])
+    assert DISK_MESSAGE not in _binding()
+    monkeypatch.undo()
+    _plant_on_disk_checkpoint(monkeypatch, plant)
+    assert DISK_MESSAGE in _binding()
 
 
 def test_the_ruling_record_bytes_are_unmoved() -> None:

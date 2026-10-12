@@ -974,7 +974,8 @@ HEADER_STATEMENTS: Final[tuple[str, ...]] = (
 
 
 def _file_sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    # D39-05: hash the LF form, so a line-ending-converting checkout does not move the digest.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def _skeleton_header() -> list[str]:

@@ -305,3 +305,18 @@ Backup sha256 of tests/demo3_run_request_ruling_builder.py before any disarm: e7
 - `tests/test_demo3_run_request_ruling_builder.py` with `-rA`: `9 passed in 1.17s` (6 planned plus 3 load-bearing; floor raised to 9); all six behavior-block nodes and the three load-bearing nodes on PASSED lines.
 - Acceptance command output: `refused False`. `_reach_offenders` on both files: `{}`. ruff on both files: `All checks passed!`; no line over 100 columns, no tab, no non-ASCII character.
 - `test -e docs/demo3/RUN_REQUEST_RULING_RECORD.json; echo EXIT=$?` printed `EXIT=1`. Commit c275b8ac85; porcelain count 267.
+
+## 38-08 Task 2 -- RED
+
+Both on-disk disarms of the plan (binding_problems no longer comparing the changed paths with the checkpoint path; the oneOf of one item replaced by a permissive shape) belong to the class the runtime denied twice in Task 1 (`Reason: [Security Test Removal]`). They were not attempted and not retried; no on-disk disarm was applied in Task 2, and the builder file was not edited for a disarm.
+- Substitution (dispatch rule 3): two in-memory load-bearing tests through the monkeypatch def parameter:
+  - `test_the_changed_path_comparison_is_load_bearing` blinds the one helper `_other_paths` (the comparison of changed paths with the checkpoint path; the helper was split out of `binding_problems` for this, behaviour unchanged): the Phase 36 ruling commit is no longer reported as having changed a path other than the checkpoint record; after undo it is reported again. Replaces disarm (1); the planned node `test_the_binding_check_refuses_a_commit_that_is_not_the_ruling_commit` passes on its own.
+  - `test_the_ruling_item_shapes_are_load_bearing` blinds the one helper `_shape` to constrain only the selection kind (the pairing of kind with label, notes, value and provenance is what rejects the mutant): the mutant `NOT_RULING_NOW beside an option value` is then admitted by the schema; after undo it is rejected. Replaces disarm (2).
+- Mutant check (read once, not a RED): each of the ten mutants of `test_the_ruling_schema_rejects_an_incoherent_item` is rejected for its own reason (item shape for the item-level mutants, a root coupling branch for the listing and OWNER-slot mutants, a const for the status mutants, maxItems for the twelfth item).
+
+## 38-08 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_ruling_builder.py` with `-rA`: `17 passed in 12.55s` (12 planned, 5 load-bearing in total; floor raised to 17; plan 38-10 floor of 12 met).
+- Acceptance: `test -e` on the ruling record and on the ruling schema each printed `EXIT=1`; `git diff --quiet c1bf785909 HEAD -- src docs CLAUDE.md <Phase 34 dir> <Phase 36 dir> <checkpoint record> <packet>` printed `EXIT=0`.
+- Background run (ruling builder, gate, criteria ruling record, design ruling record, shard partition, consumption record, line-length regression): `116 passed in 57.95s`, 0 failed, 0 errors; `test_criteria_record_binds_to_the_ruling_commit` on a PASSED line.
+- ruff on both files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns, no tab, no non-ASCII character. Commits c275b8ac85 (Task 1) and d221485b09 (Task 2); porcelain count 267.

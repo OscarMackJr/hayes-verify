@@ -1,0 +1,238 @@
+{
+  "asked_items": [
+    "REQUEST",
+    "TARGET",
+    "SHA",
+    "OWNER",
+    "SCOPE",
+    "W1",
+    "CARRIED_RESHARD",
+    "CARRIED_CODE",
+    "CARRIED_CRLF",
+    "CARRIED_WARNINGS",
+    "CARRIED_REPAIR"
+  ],
+  "authorization_status": "NO_RUN_AUTHORIZED",
+  "bound_draft": {
+    "slots": [
+      {
+        "slot": "<RUN as ruled>",
+        "source_item": "REQUEST",
+        "state": "BOUND_FROM_RULED_OPTION",
+        "value": "Run A"
+      },
+      {
+        "slot": "<TARGET as ruled>",
+        "source_item": "TARGET",
+        "state": "BOUND_FROM_PROPOSAL",
+        "value": "https://github.com/oscarmackjr-twg/RiskMVP"
+      },
+      {
+        "slot": "<SHA as ruled>",
+        "source_item": "SHA",
+        "state": "BOUND_FROM_PROPOSAL",
+        "value": "42aa362c76980a934fbaa470e603b48c7ef4b0b7"
+      },
+      {
+        "slot": "<OWNER as ruled>",
+        "source_item": "OWNER",
+        "state": "UNBOUND",
+        "value": "<OWNER as ruled>"
+      }
+    ],
+    "statement": "Derived by code from the recorded answers. NOT APPLIED: this text is not part of CLAUDE.md and authorizes no run. Wording typed under SCOPE is recorded verbatim in its item and is not merged here.",
+    "status": "NOT_APPLIED",
+    "text_lines": [
+      "**AGENT DRAFT -- NOT ADOPTED.**",
+      "This text is a draft prepared by an agent for the GATE-02 checkpoint. It is not part of CLAUDE.md, no answer at GATE-02 applies it, and it authorizes no run. Applying an adopted amendment belongs to a later milestone's opening, append-only.",
+      "This request, the draft Scope amendment and the review packet authorize no run. CLAUDE.md Section Scope governs unamended.",
+      "Draft id: DEMO3-SCOPE-DRAFT-001",
+      "Request record: docs/demo3/RUN_AUTHORIZATION_REQUEST.json sha256 7571ec3cc64d0d558117f4164a2d27a130e4756f003ce778dcac3899ff2d9cf0",
+      "## Scope amendment -- DEMO-3 one-run request (draft DEMO3-SCOPE-DRAFT-001)",
+      "**Would permit, exactly once.** One run of candidate Run A against https://github.com/oscarmackjr-twg/RiskMVP at 42aa362c76980a934fbaa470e603b48c7ef4b0b7, owner approval evidenced by \"<OWNER as ruled>\", under \"Full profile: 21 controls\" and \"All six classes\".",
+      "**Proposed values, not ruled.** Target https://github.com/oscarmackjr-twg/RiskMVP at 42aa362c76980a934fbaa470e603b48c7ef4b0b7. Pinned on 2026-09-27. No agent has checked whether it is still the commit the developer would want. No agent has looked up, resolved, contacted or verified this repository or this commit. A different value given at GATE-02 is recorded verbatim and unverified.",
+      "**Endpoints.** Read-only GitHub API access over GET on api.github.com, limited to the built paths of List A: <api_base>/repos/<owner>/<repo>; <api_base>/repos/<owner>/<repo>/commits/<40-hex sha>; <api_base>/repos/<owner>/<repo>/git/trees/<40-hex sha>\\?recursive=1; <api_base>/repos/<owner>/<repo>/git/blobs/<40-hex sha>. List A is valid for oscarmackjr-twg/RiskMVP only: the owner and the name are inside every ruled pattern. A target naming another repository is not served by List A and needs transport work that v5.0 does not do.",
+      "**Not permitted by this draft.** The sources of List B are NOT BUILT: GITHUB_GRAPHQL_PULL_REQUESTS, GITHUB_REST_BRANCH_PROTECTION, GITHUB_REST_COMMUNITY_PROFILE, GITHUB_REST_DEPENDENCY_GRAPH_SBOM, GITHUB_REST_ENVIRONMENTS, GITHUB_REST_LICENSE, GITHUB_REST_REPOSITORY_METADATA, GITHUB_REST_RULESETS, GITHUB_REST_VULNERABILITY_ALERTS. A run that needed one would need its own transport work and its own wording. Named exception (D38-11): this source needs a method the transport refuses today; ALLOWED_HTTP_METHODS is exactly GET. A future amendment would have to say so explicitly. It is not folded into read-only API access. Whether to allow it is not decided in Phase 38 and is not a gate item.",
+      "**Classes.** EMS_APPLICATION_EVIDENCE, EMS_EMS_EVIDENCE, EMS_ORGANIZATIONAL_EVIDENCE, EMS_PLATFORM_EVIDENCE, EMS_REPOSITORY_EVIDENCE, EMS_SERVICE_EVIDENCE. Each of these four controls needs an artifact the developer supplies. (EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062, EMS-CTRL-075; SUPPLIED_FIXTURES_SYNTHETIC_PLACEHOLDERS_030_052_062_075.)",
+      "**Pre-registered outcome.** live_reachable 0 of 21 (docs/demo3/EXPECTED_COUNTS.json, sha256 ae2c49c034ae17392fcb02a9d50610c31afe47d4c80b5c0d858c67f52343f46e) and 0 of 21 (docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json, sha256 8c42d50442c146652993365d0a17957def9438c69a471d28f5202c5daaea3229). Run A: 21 of 21 controls refused with EMS_NOT_APPLICABLE_RULE_ABSENT; live_reachable 0 of 21. Run B: Not known. The figure after an EMS answer is not known, because Hayes may not assume an EMS value. The pre-registered live_reachable count stays 0 until EMS answers. Hayes sets and assumes no EMS value.",
+      "**Bounds.** Carried over from the v4.1 amendment, not newly drafted: No push, merge, workflow dispatch, binding activation, evidence promotion or target mutation. The authorization is consumed by the first run started under it, whatever its outcome. Everything else \u00a7 Scope forbids stays forbidden, including any second run.",
+      "**Expiry.** To be set by the developer.",
+      "**Milestone.** To be set by the developer.",
+      "**Who would start it.** Carried over from the v4.1 amendment, not newly drafted: The developer runs the agent-prepared command with `! <command>`, supplying the read-only credential in the developer's own environment. No agent holds the credential or starts the run, and no run starts before the blocking go/no-go checkpoint is performed by the developer.",
+      "**Build work first.** No live entry exists for the demo3 layer: the Phase 37 entry wires fixture providers only (D37-12), and v5.0 added no network-capable import. Either candidate run needs build work in a later milestone before it could start."
+    ]
+  },
+  "checkpoint": {
+    "path": ".planning/phases/38-closing-gate-run-request-blocking-ruling/38-CHECKPOINT-RUN-REQUEST-GATE.md",
+    "ruling_commit": "d667f67bdae58ed821e0758f7c6423d7d730e7a7",
+    "sha256_at_ruling_commit": "6655ae5c1ad4f661938700bc9b1a0982b9bc69b0ccd85ad718b1694de33d6eae"
+  },
+  "draft_amendment": {
+    "path": "docs/demo3/RUN_AUTHORIZATION_DRAFT_AMENDMENT.md",
+    "sha256": "031b91d33b1613bafb1bd09434951b62064c6611453c643f60111dd0ff3630ae"
+  },
+  "items": [
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "REQUEST",
+      "option_selected_verbatim": "Run A",
+      "options_offered": [
+        "Run A",
+        "Run B",
+        "Neither run",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "REQUEST (D38-01): Is a new run authorization to be requested, and for which candidate run? Run A is the run as things stand: 21 of 21 controls refused with EMS_NOT_APPLICABLE_RULE_ABSENT; live_reachable 0 of 21. Run B is conditional on an EMS answer to the W1 request and is not requestable as a run until EMS publishes its rule; its outcome is not known, and the pre-registered live_reachable count stays 0 of 21 until EMS answers. Neither run can start in v5.0: no live entry exists for the demo3 layer. No answer here starts a run, edits CLAUDE.md, changes the transport allowlist or sends the W1 request. 38-REVIEW-PACKET.md \u00a7 REQUEST sets the two runs side by side. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled.",
+      "ruled_value": "REQUEST_RUN_A",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "TARGET",
+      "option_selected_verbatim": "Confirm the proposal",
+      "options_offered": [
+        "Confirm the proposal",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "TARGET (D38-05): Which repository would a requested run target? The proposal is https://github.com/oscarmackjr-twg/RiskMVP, copied from the CLAUDE.md v4.1 Scope amendment and the v4.1 consumption record. No agent has looked it up, resolved it, contacted it or verified it. The built transport paths of List A are pinned to oscarmackjr-twg/RiskMVP; another repository is not served by List A. Another repository typed under Other is recorded verbatim and unverified. 38-REVIEW-PACKET.md \u00a7 TARGET shows the sources. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "PROPOSAL_CONFIRMED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "SHA",
+      "option_selected_verbatim": "Confirm the proposal",
+      "options_offered": [
+        "Confirm the proposal",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "SHA (D38-06): Which commit would a requested run pin? The proposal is 42aa362c76980a934fbaa470e603b48c7ef4b0b7, the only commit with a committed record behind it. It was pinned on 2026-09-27, and no agent has checked whether it is still the commit you would want. A different 40-hex SHA typed under Other is recorded verbatim and unverified. 38-REVIEW-PACKET.md \u00a7 SHA shows the sources. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "PROPOSAL_CONFIRMED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "OWNER",
+      "option_selected_verbatim": "Decline to give approval",
+      "options_offered": [
+        "Decline to give approval",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "OWNER (D38-07): Do you give an owner-approval statement for the target of a requested run? The v4.1 approval was for one run, is consumed and cannot be reused, and no draft holds words of approval before you give them. A statement typed under Other is recorded verbatim; code binds it into the draft's owner slot inside the ruling record only. 38-REVIEW-PACKET.md \u00a7 OWNER shows the slot. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "APPROVAL_DECLINED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "SCOPE",
+      "option_selected_verbatim": "Adopt as drafted",
+      "options_offered": [
+        "Adopt as drafted",
+        "Do not adopt now",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "SCOPE (D38-13): Is the wording of the draft CLAUDE.md Scope amendment adopted? The draft is headed AGENT DRAFT -- NOT ADOPTED. No answer applies it to CLAUDE.md; applying an adopted amendment belongs to a later milestone's opening. To adopt it with edits, type the edits or the edited wording under Other. 38-REVIEW-PACKET.md \u00a7 SCOPE shows the full draft. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "DRAFT_ADOPTED_AS_DRAFTED",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "W1",
+      "option_selected_verbatim": "I will send it",
+      "options_offered": [
+        "I will send it",
+        "Do not send",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "W1 (D38-13): Will the W1 request, docs/demo3/W1_NOT_APPLICABLE_RULE_REQUEST.json, be sent to EMS? It is recorded as NOT_TRANSMITTED. Sending is your own act; no agent sends anything. This item is not a precondition of the run decision. A recipient or a condition typed under Other is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 W1 shows the request. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "DEVELOPER_WILL_SEND",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CARRIED_RESHARD",
+      "option_selected_verbatim": "Let stand",
+      "options_offered": [
+        "Let stand",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "CARRIED_RESHARD (D38-14): Does the open item on the 3600 s re-sharding threshold stand as it is? All three suite shards were over the threshold at the Phase 37 close, and re-sharding has been an open developer decision since Phase 34. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_RESHARD quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "LET_STAND",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CARRIED_CODE",
+      "option_selected_verbatim": "Let stand",
+      "options_offered": [
+        "Let stand",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "CARRIED_CODE (D38-14): Does the orchestrator's decision in gap plan 37-10 stand, to reuse the refusal code OUTPUT_UNDER_PROTECTED_TREE for an output location that is not local? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_CODE quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "LET_STAND",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CARRIED_CRLF",
+      "option_selected_verbatim": "Let stand",
+      "options_offered": [
+        "Let stand",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "CARRIED_CRLF (D38-14): Does the orchestrator's decision in plan 37-07 stand, that the stdout test admits the one carriage return of a final CRLF on Windows and the launcher is unchanged? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_CRLF quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "LET_STAND",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CARRIED_WARNINGS",
+      "option_selected_verbatim": "Let stand",
+      "options_offered": [
+        "Let stand",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "CARRIED_WARNINGS (D38-14): Does the orchestrator's decision stand, to leave the Warnings of 37-REVIEW.md out of the Phase 37 gap plan and carry them as disclosed debt? Eight were carried, CR37-W1 to CR37-W8. Plan 38-01 tightened the rule CR37-W7 describes, at commit a20fab42f4, so this question names only the seven others: CR37-W1, CR37-W2, CR37-W3, CR37-W4, CR37-W5, CR37-W6 and CR37-W8. It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_WARNINGS quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "LET_STAND",
+      "selection_kind": "OFFERED_OPTION"
+    },
+    {
+      "free_text_notes_verbatim": "none",
+      "item_id": "CARRIED_REPAIR",
+      "option_selected_verbatim": "Let stand",
+      "options_offered": [
+        "Let stand",
+        "Not ruling now"
+      ],
+      "provenance": "Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.",
+      "question_as_asked": "CARRIED_REPAIR (D38-14): Does the orchestrator's decision stand, to repair a Phase 37 test file at phase close, commit 5436f413a3, by renaming two with-targets so that the v4.1 consumption-record sweep passes? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_REPAIR quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item.",
+      "ruled_value": "LET_STAND",
+      "selection_kind": "OFFERED_OPTION"
+    }
+  ],
+  "notes_encoding": "BACKSLASH_ESCAPED_V1",
+  "open_items": [],
+  "record_kind": "DEMO3_RUN_REQUEST_RULING_RECORD",
+  "request_record": {
+    "path": "docs/demo3/RUN_AUTHORIZATION_REQUEST.json",
+    "sha256": "7571ec3cc64d0d558117f4164a2d27a130e4756f003ce778dcac3899ff2d9cf0"
+  },
+  "review_packet": {
+    "commit": "565dd1c750a6e01cd3d2d1096b522492d717193d",
+    "path": ".planning/phases/38-closing-gate-run-request-blocking-ruling/38-REVIEW-PACKET.md",
+    "sha256": "57d0cbe617a4a4056a6ca58642ad03d547d56e8c0b23962927c1c25950ce4602"
+  },
+  "schema_version": "1.0.0",
+  "statement": "This record transcribes the GATE-02 checkpoint as committed at its ruling commit. It is built by code. It authorizes no run, applies no amendment to CLAUDE.md, changes no allowlist and sends nothing.",
+  "unasked_items": []
+}

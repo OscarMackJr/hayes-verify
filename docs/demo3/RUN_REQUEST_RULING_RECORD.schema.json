@@ -1,0 +1,5190 @@
+{
+  "$id": "https://hayes-verify.example/demo3/run_request_ruling.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "REQUEST"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "REQUEST"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "REQUEST"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "REQUEST"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "REQUEST"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "REQUEST"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "REQUEST"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "REQUEST"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "REQUEST"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "REQUEST"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "REQUEST"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "REQUEST"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "REQUEST"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "REQUEST"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "REQUEST"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "REQUEST"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "TARGET"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "TARGET"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "TARGET"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "TARGET"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "TARGET"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "TARGET"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "TARGET"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "TARGET"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "TARGET"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "TARGET"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "TARGET"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "TARGET"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "TARGET"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "TARGET"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "TARGET"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "TARGET"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "SHA"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SHA"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "SHA"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "SHA"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "SHA"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SHA"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "SHA"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "SHA"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "SHA"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SHA"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "SHA"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "SHA"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "SHA"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SHA"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "SHA"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "SHA"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "OWNER"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "OWNER"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "OWNER"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "OWNER"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "OWNER"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "OWNER"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "OWNER"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "OWNER"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "OWNER"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "OWNER"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "OWNER"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "OWNER"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "OWNER"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "OWNER"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "OWNER"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "OWNER"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "SCOPE"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SCOPE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "SCOPE"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "SCOPE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "SCOPE"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SCOPE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "SCOPE"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "SCOPE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "SCOPE"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SCOPE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "SCOPE"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "SCOPE"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "SCOPE"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "SCOPE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "SCOPE"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "SCOPE"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "W1"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "W1"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "W1"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "W1"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "W1"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "W1"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "W1"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "W1"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "W1"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "W1"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "W1"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "W1"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "W1"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "W1"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "W1"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "W1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_RESHARD"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_RESHARD"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_RESHARD"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_RESHARD"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_RESHARD"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_RESHARD"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_RESHARD"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_RESHARD"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_RESHARD"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_RESHARD"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_RESHARD"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_RESHARD"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_RESHARD"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_RESHARD"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_RESHARD"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_RESHARD"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_CODE"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CODE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_CODE"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CODE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_CODE"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CODE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CODE"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CODE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CODE"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CODE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_CODE"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_CODE"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CODE"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CODE"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CODE"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_CODE"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_CRLF"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CRLF"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_CRLF"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CRLF"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_CRLF"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CRLF"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CRLF"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CRLF"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CRLF"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CRLF"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_CRLF"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_CRLF"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CRLF"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_CRLF"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_CRLF"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_CRLF"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_WARNINGS"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_WARNINGS"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_WARNINGS"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_WARNINGS"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_WARNINGS"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_WARNINGS"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_WARNINGS"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_WARNINGS"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_WARNINGS"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_WARNINGS"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_WARNINGS"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_WARNINGS"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_WARNINGS"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_WARNINGS"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_WARNINGS"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_WARNINGS"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_REPAIR"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_REPAIR"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_REPAIR"
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_REPAIR"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "contains": {
+                "const": "CARRIED_REPAIR"
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_REPAIR"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "not": {
+                        "const": "NOT_ASKED"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_REPAIR"
+                }
+              }
+            },
+            "unasked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_REPAIR"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_REPAIR"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_REPAIR"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "const": "NOT_RULED"
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "contains": {
+                "const": "CARRIED_REPAIR"
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_REPAIR"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "asked_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_REPAIR"
+                }
+              }
+            },
+            "items": {
+              "items": {
+                "if": {
+                  "properties": {
+                    "item_id": {
+                      "const": "CARRIED_REPAIR"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "ruled_value": {
+                      "not": {
+                        "const": "NOT_RULED"
+                      }
+                    },
+                    "selection_kind": {
+                      "const": "NOT_ASKED"
+                    }
+                  }
+                }
+              }
+            },
+            "open_items": {
+              "not": {
+                "contains": {
+                  "const": "CARRIED_REPAIR"
+                }
+              }
+            },
+            "unasked_items": {
+              "contains": {
+                "const": "CARRIED_REPAIR"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "bound_draft": {
+              "properties": {
+                "slots": {
+                  "prefixItems": [
+                    {},
+                    {},
+                    {},
+                    {
+                      "properties": {
+                        "state": {
+                          "enum": [
+                            "BOUND_FROM_TYPED_TEXT",
+                            "UNBOUND_VALUE_REFUSED"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "items": {
+              "prefixItems": [
+                {},
+                {},
+                {},
+                {
+                  "properties": {
+                    "selection_kind": {
+                      "const": "OTHER_FREE_TEXT"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "bound_draft": {
+              "properties": {
+                "slots": {
+                  "prefixItems": [
+                    {},
+                    {},
+                    {},
+                    {
+                      "properties": {
+                        "state": {
+                          "const": "UNBOUND"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "items": {
+              "prefixItems": [
+                {},
+                {},
+                {},
+                {
+                  "properties": {
+                    "selection_kind": {
+                      "not": {
+                        "const": "OTHER_FREE_TEXT"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "properties": {
+    "asked_items": {
+      "items": {
+        "enum": [
+          "REQUEST",
+          "TARGET",
+          "SHA",
+          "OWNER",
+          "SCOPE",
+          "W1",
+          "CARRIED_RESHARD",
+          "CARRIED_CODE",
+          "CARRIED_CRLF",
+          "CARRIED_WARNINGS",
+          "CARRIED_REPAIR"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "authorization_status": {
+      "const": "NO_RUN_AUTHORIZED",
+      "type": "string"
+    },
+    "bound_draft": {
+      "additionalProperties": false,
+      "properties": {
+        "slots": {
+          "items": false,
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND"
+                    },
+                    "value": {
+                      "const": "<RUN as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND_VALUE_REFUSED"
+                    },
+                    "value": {
+                      "const": "<RUN as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "BOUND_FROM_RULED_OPTION"
+                    },
+                    "value": {
+                      "enum": [
+                        "Run A",
+                        "Run B"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "properties": {
+                "slot": {
+                  "const": "<RUN as ruled>",
+                  "type": "string"
+                },
+                "source_item": {
+                  "const": "REQUEST",
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "BOUND_FROM_RULED_OPTION",
+                    "BOUND_FROM_PROPOSAL",
+                    "BOUND_FROM_TYPED_TEXT",
+                    "UNBOUND",
+                    "UNBOUND_VALUE_REFUSED"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slot",
+                "source_item",
+                "state",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND"
+                    },
+                    "value": {
+                      "const": "<TARGET as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND_VALUE_REFUSED"
+                    },
+                    "value": {
+                      "const": "<TARGET as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "BOUND_FROM_PROPOSAL"
+                    },
+                    "value": {
+                      "const": "https://github.com/oscarmackjr-twg/RiskMVP"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "BOUND_FROM_TYPED_TEXT"
+                    },
+                    "value": {
+                      "not": {
+                        "pattern": "<(?:RUN|TARGET|SHA|OWNER) as ruled>"
+                      }
+                    }
+                  }
+                }
+              ],
+              "properties": {
+                "slot": {
+                  "const": "<TARGET as ruled>",
+                  "type": "string"
+                },
+                "source_item": {
+                  "const": "TARGET",
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "BOUND_FROM_RULED_OPTION",
+                    "BOUND_FROM_PROPOSAL",
+                    "BOUND_FROM_TYPED_TEXT",
+                    "UNBOUND",
+                    "UNBOUND_VALUE_REFUSED"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slot",
+                "source_item",
+                "state",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND"
+                    },
+                    "value": {
+                      "const": "<SHA as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND_VALUE_REFUSED"
+                    },
+                    "value": {
+                      "const": "<SHA as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "BOUND_FROM_PROPOSAL"
+                    },
+                    "value": {
+                      "const": "42aa362c76980a934fbaa470e603b48c7ef4b0b7"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "BOUND_FROM_TYPED_TEXT"
+                    },
+                    "value": {
+                      "not": {
+                        "pattern": "<(?:RUN|TARGET|SHA|OWNER) as ruled>"
+                      }
+                    }
+                  }
+                }
+              ],
+              "properties": {
+                "slot": {
+                  "const": "<SHA as ruled>",
+                  "type": "string"
+                },
+                "source_item": {
+                  "const": "SHA",
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "BOUND_FROM_RULED_OPTION",
+                    "BOUND_FROM_PROPOSAL",
+                    "BOUND_FROM_TYPED_TEXT",
+                    "UNBOUND",
+                    "UNBOUND_VALUE_REFUSED"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slot",
+                "source_item",
+                "state",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND"
+                    },
+                    "value": {
+                      "const": "<OWNER as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "UNBOUND_VALUE_REFUSED"
+                    },
+                    "value": {
+                      "const": "<OWNER as ruled>"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "BOUND_FROM_TYPED_TEXT"
+                    },
+                    "value": {
+                      "not": {
+                        "pattern": "<(?:RUN|TARGET|SHA|OWNER) as ruled>"
+                      }
+                    }
+                  }
+                }
+              ],
+              "properties": {
+                "slot": {
+                  "const": "<OWNER as ruled>",
+                  "type": "string"
+                },
+                "source_item": {
+                  "const": "OWNER",
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "BOUND_FROM_RULED_OPTION",
+                    "BOUND_FROM_PROPOSAL",
+                    "BOUND_FROM_TYPED_TEXT",
+                    "UNBOUND",
+                    "UNBOUND_VALUE_REFUSED"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slot",
+                "source_item",
+                "state",
+                "value"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "statement": {
+          "const": "Derived by code from the recorded answers. NOT APPLIED: this text is not part of CLAUDE.md and authorizes no run. Wording typed under SCOPE is recorded verbatim in its item and is not merged here.",
+          "type": "string"
+        },
+        "status": {
+          "const": "NOT_APPLIED",
+          "type": "string"
+        },
+        "text_lines": {
+          "items": {
+            "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "prefixItems": [
+            {
+              "const": "**AGENT DRAFT -- NOT ADOPTED.**"
+            }
+          ],
+          "type": "array"
+        }
+      },
+      "required": [
+        "slots",
+        "statement",
+        "status",
+        "text_lines"
+      ],
+      "type": "object"
+    },
+    "checkpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": ".planning/phases/38-closing-gate-run-request-blocking-ruling/38-CHECKPOINT-RUN-REQUEST-GATE.md",
+          "type": "string"
+        },
+        "ruling_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "sha256_at_ruling_commit": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "ruling_commit",
+        "sha256_at_ruling_commit"
+      ],
+      "type": "object"
+    },
+    "draft_amendment": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/RUN_AUTHORIZATION_DRAFT_AMENDMENT.md",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "items": {
+      "items": false,
+      "maxItems": 11,
+      "minItems": 11,
+      "prefixItems": [
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Run A",
+                  "Run B",
+                  "Neither run",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "REQUEST (D38-01): Is a new run authorization to be requested, and for which candidate run? Run A is the run as things stand: 21 of 21 controls refused with EMS_NOT_APPLICABLE_RULE_ABSENT; live_reachable 0 of 21. Run B is conditional on an EMS answer to the W1 request and is not requestable as a run until EMS publishes its rule; its outcome is not known, and the pre-registered live_reachable count stays 0 of 21 until EMS answers. Neither run can start in v5.0: no live entry exists for the demo3 layer. No answer here starts a run, edits CLAUDE.md, changes the transport allowlist or sends the W1 request. 38-REVIEW-PACKET.md \u00a7 REQUEST sets the two runs side by side. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_RULED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Run A"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "REQUEST_RUN_A"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Run B"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "REQUEST_RUN_B"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Neither run"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "REQUEST_NEITHER"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "REQUEST",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Run A",
+                "Run B",
+                "Neither run",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Run A",
+                  "Run B",
+                  "Neither run",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "REQUEST (D38-01): Is a new run authorization to be requested, and for which candidate run? Run A is the run as things stand: 21 of 21 controls refused with EMS_NOT_APPLICABLE_RULE_ABSENT; live_reachable 0 of 21. Run B is conditional on an EMS answer to the W1 request and is not requestable as a run until EMS publishes its rule; its outcome is not known, and the pre-registered live_reachable count stays 0 of 21 until EMS answers. Neither run can start in v5.0: no live entry exists for the demo3 layer. No answer here starts a run, edits CLAUDE.md, changes the transport allowlist or sends the W1 request. 38-REVIEW-PACKET.md \u00a7 REQUEST sets the two runs side by side. No option carries a preference. To state a condition, choose Other and type it; it is recorded verbatim, and the item stays not ruled."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "NOT_RULED",
+                "REQUEST_NEITHER",
+                "REQUEST_RUN_A",
+                "REQUEST_RUN_B"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Confirm the proposal",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "TARGET (D38-05): Which repository would a requested run target? The proposal is https://github.com/oscarmackjr-twg/RiskMVP, copied from the CLAUDE.md v4.1 Scope amendment and the v4.1 consumption record. No agent has looked it up, resolved it, contacted it or verified it. The built transport paths of List A are pinned to oscarmackjr-twg/RiskMVP; another repository is not served by List A. Another repository typed under Other is recorded verbatim and unverified. 38-REVIEW-PACKET.md \u00a7 TARGET shows the sources. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Confirm the proposal"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "PROPOSAL_CONFIRMED"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "TARGET",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Confirm the proposal",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Confirm the proposal",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "TARGET (D38-05): Which repository would a requested run target? The proposal is https://github.com/oscarmackjr-twg/RiskMVP, copied from the CLAUDE.md v4.1 Scope amendment and the v4.1 consumption record. No agent has looked it up, resolved it, contacted it or verified it. The built transport paths of List A are pinned to oscarmackjr-twg/RiskMVP; another repository is not served by List A. Another repository typed under Other is recorded verbatim and unverified. 38-REVIEW-PACKET.md \u00a7 TARGET shows the sources. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "NOT_RULED",
+                "PROPOSAL_CONFIRMED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Confirm the proposal",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "SHA (D38-06): Which commit would a requested run pin? The proposal is 42aa362c76980a934fbaa470e603b48c7ef4b0b7, the only commit with a committed record behind it. It was pinned on 2026-09-27, and no agent has checked whether it is still the commit you would want. A different 40-hex SHA typed under Other is recorded verbatim and unverified. 38-REVIEW-PACKET.md \u00a7 SHA shows the sources. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Confirm the proposal"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "PROPOSAL_CONFIRMED"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "SHA",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Confirm the proposal",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Confirm the proposal",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "SHA (D38-06): Which commit would a requested run pin? The proposal is 42aa362c76980a934fbaa470e603b48c7ef4b0b7, the only commit with a committed record behind it. It was pinned on 2026-09-27, and no agent has checked whether it is still the commit you would want. A different 40-hex SHA typed under Other is recorded verbatim and unverified. 38-REVIEW-PACKET.md \u00a7 SHA shows the sources. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "NOT_RULED",
+                "PROPOSAL_CONFIRMED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Decline to give approval",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "OWNER (D38-07): Do you give an owner-approval statement for the target of a requested run? The v4.1 approval was for one run, is consumed and cannot be reused, and no draft holds words of approval before you give them. A statement typed under Other is recorded verbatim; code binds it into the draft's owner slot inside the ruling record only. 38-REVIEW-PACKET.md \u00a7 OWNER shows the slot. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Decline to give approval"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "APPROVAL_DECLINED"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "OWNER",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Decline to give approval",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Decline to give approval",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "OWNER (D38-07): Do you give an owner-approval statement for the target of a requested run? The v4.1 approval was for one run, is consumed and cannot be reused, and no draft holds words of approval before you give them. A statement typed under Other is recorded verbatim; code binds it into the draft's owner slot inside the ruling record only. 38-REVIEW-PACKET.md \u00a7 OWNER shows the slot. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "APPROVAL_DECLINED",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Adopt as drafted",
+                  "Do not adopt now",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "SCOPE (D38-13): Is the wording of the draft CLAUDE.md Scope amendment adopted? The draft is headed AGENT DRAFT -- NOT ADOPTED. No answer applies it to CLAUDE.md; applying an adopted amendment belongs to a later milestone's opening. To adopt it with edits, type the edits or the edited wording under Other. 38-REVIEW-PACKET.md \u00a7 SCOPE shows the full draft. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Adopt as drafted"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "DRAFT_ADOPTED_AS_DRAFTED"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Do not adopt now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "DRAFT_NOT_ADOPTED"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "SCOPE",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Adopt as drafted",
+                "Do not adopt now",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Adopt as drafted",
+                  "Do not adopt now",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "SCOPE (D38-13): Is the wording of the draft CLAUDE.md Scope amendment adopted? The draft is headed AGENT DRAFT -- NOT ADOPTED. No answer applies it to CLAUDE.md; applying an adopted amendment belongs to a later milestone's opening. To adopt it with edits, type the edits or the edited wording under Other. 38-REVIEW-PACKET.md \u00a7 SCOPE shows the full draft. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "DRAFT_ADOPTED_AS_DRAFTED",
+                "DRAFT_NOT_ADOPTED",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "I will send it",
+                  "Do not send",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "W1 (D38-13): Will the W1 request, docs/demo3/W1_NOT_APPLICABLE_RULE_REQUEST.json, be sent to EMS? It is recorded as NOT_TRANSMITTED. Sending is your own act; no agent sends anything. This item is not a precondition of the run decision. A recipient or a condition typed under Other is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 W1 shows the request. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "I will send it"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "DEVELOPER_WILL_SEND"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Do not send"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_SENT"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "W1",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "I will send it",
+                "Do not send",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "I will send it",
+                  "Do not send",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "W1 (D38-13): Will the W1 request, docs/demo3/W1_NOT_APPLICABLE_RULE_REQUEST.json, be sent to EMS? It is recorded as NOT_TRANSMITTED. Sending is your own act; no agent sends anything. This item is not a precondition of the run decision. A recipient or a condition typed under Other is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 W1 shows the request. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "DEVELOPER_WILL_SEND",
+                "NOT_RULED",
+                "NOT_SENT",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "CARRIED_RESHARD (D38-14): Does the open item on the 3600 s re-sharding threshold stand as it is? All three suite shards were over the threshold at the Phase 37 close, and re-sharding has been an open developer decision since Phase 34. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_RESHARD quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Let stand"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "LET_STAND"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CARRIED_RESHARD",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Let stand",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CARRIED_RESHARD (D38-14): Does the open item on the 3600 s re-sharding threshold stand as it is? All three suite shards were over the threshold at the Phase 37 close, and re-sharding has been an open developer decision since Phase 34. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_RESHARD quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "LET_STAND",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "CARRIED_CODE (D38-14): Does the orchestrator's decision in gap plan 37-10 stand, to reuse the refusal code OUTPUT_UNDER_PROTECTED_TREE for an output location that is not local? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_CODE quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Let stand"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "LET_STAND"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CARRIED_CODE",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Let stand",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CARRIED_CODE (D38-14): Does the orchestrator's decision in gap plan 37-10 stand, to reuse the refusal code OUTPUT_UNDER_PROTECTED_TREE for an output location that is not local? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_CODE quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "LET_STAND",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "CARRIED_CRLF (D38-14): Does the orchestrator's decision in plan 37-07 stand, that the stdout test admits the one carriage return of a final CRLF on Windows and the launcher is unchanged? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_CRLF quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Let stand"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "LET_STAND"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CARRIED_CRLF",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Let stand",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CARRIED_CRLF (D38-14): Does the orchestrator's decision in plan 37-07 stand, that the stdout test admits the one carriage return of a final CRLF on Windows and the launcher is unchanged? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_CRLF quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "LET_STAND",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "CARRIED_WARNINGS (D38-14): Does the orchestrator's decision stand, to leave the Warnings of 37-REVIEW.md out of the Phase 37 gap plan and carry them as disclosed debt? Eight were carried, CR37-W1 to CR37-W8. Plan 38-01 tightened the rule CR37-W7 describes, at commit a20fab42f4, so this question names only the seven others: CR37-W1, CR37-W2, CR37-W3, CR37-W4, CR37-W5, CR37-W6 and CR37-W8. It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_WARNINGS quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Let stand"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "LET_STAND"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CARRIED_WARNINGS",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Let stand",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CARRIED_WARNINGS (D38-14): Does the orchestrator's decision stand, to leave the Warnings of 37-REVIEW.md out of the Phase 37 gap plan and carry them as disclosed debt? Eight were carried, CR37-W1 to CR37-W8. Plan 38-01 tightened the rule CR37-W7 describes, at commit a20fab42f4, so this question names only the seven others: CR37-W1, CR37-W2, CR37-W3, CR37-W4, CR37-W5, CR37-W6 and CR37-W8. It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_WARNINGS quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "LET_STAND",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "else": {
+            "properties": {
+              "options_offered": {
+                "const": [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              },
+              "question_as_asked": {
+                "const": "CARRIED_REPAIR (D38-14): Does the orchestrator's decision stand, to repair a Phase 37 test file at phase close, commit 5436f413a3, by renaming two with-targets so that the v4.1 consumption-record sweep passes? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_REPAIR quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "selection_kind": {
+                "const": "NOT_ASKED"
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_ASKED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "NOT YET RULED"
+                },
+                "provenance": {
+                  "const": "NOT YET RULED"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "ASKED_UNANSWERED"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Not ruling now"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "NOT_RULING_NOW"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "NOT REPRESENTABLE"
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "NOT_RULED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_NOT_REPRESENTABLE"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "not": {
+                    "enum": [
+                      "none",
+                      "NOT REPRESENTABLE"
+                    ]
+                  }
+                },
+                "option_selected_verbatim": {
+                  "const": "Other"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "FREE_TEXT_RECORDED"
+                },
+                "selection_kind": {
+                  "const": "OTHER_FREE_TEXT"
+                }
+              }
+            },
+            {
+              "properties": {
+                "free_text_notes_verbatim": {
+                  "const": "none"
+                },
+                "option_selected_verbatim": {
+                  "const": "Let stand"
+                },
+                "provenance": {
+                  "pattern": "AskUserQuestion"
+                },
+                "ruled_value": {
+                  "const": "LET_STAND"
+                },
+                "selection_kind": {
+                  "const": "OFFERED_OPTION"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "free_text_notes_verbatim": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "item_id": {
+              "const": "CARRIED_REPAIR",
+              "type": "string"
+            },
+            "option_selected_verbatim": {
+              "enum": [
+                "NOT YET RULED",
+                "Let stand",
+                "Not ruling now",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "options_offered": {
+              "enum": [
+                [],
+                [
+                  "Let stand",
+                  "Not ruling now"
+                ]
+              ],
+              "type": "array"
+            },
+            "provenance": {
+              "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+              "type": "string"
+            },
+            "question_as_asked": {
+              "enum": [
+                "NOT YET ASKED",
+                "CARRIED_REPAIR (D38-14): Does the orchestrator's decision stand, to repair a Phase 37 test file at phase close, commit 5436f413a3, by renaming two with-targets so that the v4.1 consumption-record sweep passes? It was made without a developer instruction. This item is not a precondition of the run decision. An instruction typed under Other overrules it and is recorded verbatim. 38-REVIEW-PACKET.md \u00a7 CARRIED_REPAIR quotes the source. No option carries a preference. Text typed under Other is recorded verbatim as your answer to this item."
+              ],
+              "type": "string"
+            },
+            "ruled_value": {
+              "enum": [
+                "LET_STAND",
+                "NOT_RULED",
+                "FREE_TEXT_RECORDED"
+              ]
+            },
+            "selection_kind": {
+              "enum": [
+                "NOT_ASKED",
+                "ASKED_UNANSWERED",
+                "OFFERED_OPTION",
+                "NOT_RULING_NOW",
+                "OTHER_FREE_TEXT",
+                "OTHER_NOT_RULED",
+                "OTHER_NOT_REPRESENTABLE"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_id",
+            "free_text_notes_verbatim",
+            "option_selected_verbatim",
+            "options_offered",
+            "provenance",
+            "question_as_asked",
+            "ruled_value",
+            "selection_kind"
+          ],
+          "then": {
+            "properties": {
+              "options_offered": {
+                "const": []
+              },
+              "question_as_asked": {
+                "const": "NOT YET ASKED"
+              }
+            }
+          },
+          "type": "object"
+        }
+      ],
+      "type": "array"
+    },
+    "notes_encoding": {
+      "const": "BACKSLASH_ESCAPED_V1",
+      "type": "string"
+    },
+    "open_items": {
+      "items": {
+        "enum": [
+          "REQUEST",
+          "TARGET",
+          "SHA",
+          "OWNER",
+          "SCOPE",
+          "W1",
+          "CARRIED_RESHARD",
+          "CARRIED_CODE",
+          "CARRIED_CRLF",
+          "CARRIED_WARNINGS",
+          "CARRIED_REPAIR"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "record_kind": {
+      "const": "DEMO3_RUN_REQUEST_RULING_RECORD",
+      "type": "string"
+    },
+    "request_record": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "docs/demo3/RUN_AUTHORIZATION_REQUEST.json",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "review_packet": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "path": {
+          "const": ".planning/phases/38-closing-gate-run-request-blocking-ruling/38-REVIEW-PACKET.md",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "type": "string"
+    },
+    "statement": {
+      "const": "This record transcribes the GATE-02 checkpoint as committed at its ruling commit. It is built by code. It authorizes no run, applies no amendment to CLAUDE.md, changes no allowlist and sends nothing.",
+      "type": "string"
+    },
+    "unasked_items": {
+      "items": {
+        "enum": [
+          "REQUEST",
+          "TARGET",
+          "SHA",
+          "OWNER",
+          "SCOPE",
+          "W1",
+          "CARRIED_RESHARD",
+          "CARRIED_CODE",
+          "CARRIED_CRLF",
+          "CARRIED_WARNINGS",
+          "CARRIED_REPAIR"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "asked_items",
+    "authorization_status",
+    "bound_draft",
+    "checkpoint",
+    "draft_amendment",
+    "items",
+    "notes_encoding",
+    "open_items",
+    "record_kind",
+    "request_record",
+    "review_packet",
+    "schema_version",
+    "statement",
+    "unasked_items"
+  ],
+  "type": "object"
+}

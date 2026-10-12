@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
-status: ready_to_discuss
-stopped_at: PHASE 37 COMPLETE 2026-10-10 (/gsd-execute-phase 37; developer in-session instructions quoted verbatim in 37-EXECUTION-RULINGS.md: 're-run it in full, continue', 'continue when the DEMO-0 run finishes', 'yes, 37-10 — continue', 'fix W2 now, carry W1 as Windows-only', 'continue through the shards and the DEMO-0 pass. go as far as you can.. i will check in tomorrow'). 10 plans: 37-01..37-09 plus gap closure 37-10. No human checkpoint in this phase. D37-14: observed figures equal the orchestrator's pre-registration (38636edff3, addendum 4793da4c98) on 21 of 21 controls; comparison record 0 DIFFER against the post-criteria record, 18 DIFFER against the Phase 34 record (the known 0 -> 16, reported). Goldens: package 94826fc0...fe2a3, test-only artifact a11b01b2...63bf, comparison 63c12343...5dcf. Code review 37-REVIEW.md: 2 Critical, 8 Warning, 10 Info; CR37-C1 (share spelling bypassed the protected-tree check) and CR37-C2 (replace ref accepted as the pinned EMS authority) reproduced by the orchestrator and closed by 37-10 (plan-checker: 1 blocker then PASS); re-review 37-REVIEW-GAP.md: 0 Critical, 2 Warning, 4 Info. Verification passed 12/12 (37-VERIFICATION.md) with 15 disclosures. Phase-close suite at abbba1edb9: 11 failed, 6737 passed, 1 skipped (the nine known + two S13, none new; 37-SUITE-RUN.md); DEMO-0 standalone 2 failed, 1117 passed. OPEN WITH THE DEVELOPER: CR37-W1..W7 and CR37-I1..I10 carried; CR37G-W1 the entry and launcher are Windows-only (developer: carry); the CR37G-W2 test has NO observed failing run (the runtime denied the source disarm); the certified git reader still honours replace refs; a not-local output prints OUTPUT_UNDER_PROTECTED_TREE; the orchestrator decisions listed in 37-EXECUTION-RULINGS.md; 37-VALIDATION.md still draft; /gsd-secure-phase 37 and /gsd-validate-phase 37 NOT run; the 3600 s re-sharding threshold (all three shards over it) and the stale shard manifest counts. Next: /gsd-secure-phase 37, then /gsd-discuss-phase 38.)
+status: ready_to_plan
+stopped_at: PHASE 38 CONTEXT GATHERED 2026-10-11 (/gsd-discuss-phase 38; 38-CONTEXT.md and 38-DISCUSSION-LOG.md committed at a99a9b21a3). 16 answers at the orchestrator's own AskUserQuestion, D38-01..16, verbatim in the log; none is a ruling on any GATE-02 item. Decided: the request sets two candidate runs side by side (A as things stand, expected 21 of 21 EMS_NOT_APPLICABLE_RULE_ABSENT; B conditional on a W1 answer, outcome stated unknown); both pre-registrations cited with digests; G3 / CR37-W7 tightened first with FIXTURE_RUN_COMPARISON.json byte-unchanged (a byte change is a developer stop); target proposed as the v4.1 tuple (RiskMVP at 42aa362c, staleness stated), owner approval a fresh statement at the gate, full 21 controls and six classes; endpoints as two code-built lists inside the request record (built transport paths; not-built design sources as codes, the GraphQL POST read flagged as a named exception); GATE-02 carries about eleven items (REQUEST, OWNER, TARGET, SHA, SCOPE, W1, the 3600 s re-sharding threshold and the four orchestrator decisions of 37-EXECUTION-RULINGS.md, one item each); the phase may close with unruled items recorded as such. Correction to the prior entry: /gsd-secure-phase 37 (9dd134a777) and /gsd-validate-phase 37 (5eb5ce3c18) HAVE run; validation for 34 and 35 was updated too (fc4a650ab4, bf7050f8b6). An untracked milestone audit (.planning/v5.0-MILESTONE-AUDIT.md, gaps_found: only GATE-01 and GATE-02) exists. Still open with the developer until GATE-02: the items D38-14 lists, plus CR37-W1..W7, CR37-I1..I10, CR37G-I1..I4 and the stale shard manifest counts. No plans yet. Next: /gsd-plan-phase 38.)
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-10-10
-last_activity_desc: Phase 37 complete (10/10; verified 12/12; 2 Criticals gap-closed; security audit and validation not run); next /gsd-secure-phase 37, then /gsd-discuss-phase 38
+last_activity: 2026-10-11
+last_activity_desc: Phase 38 context gathered (D38-01..16, a99a9b21a3); Phase 37 security audit and validation have run; next /gsd-plan-phase 38
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 6
@@ -102,10 +102,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 37 of 33-38 (Fixture End-to-End Package) — complete; Phases 33 to 37 complete; Phase 38 (Closing Gate, ends at the blocking GATE-02 checkpoint) next
-Plan: 10 of 10 executed (37-01..37-09, gap closure 37-10); no human checkpoint in this phase
-Status: Phase 37 complete (verified 12/12 with 15 disclosures; code review 2 Critical gap-closed by 37-10, re-review 0 Critical; phase-close suite at abbba1edb9: the nine known + two S13 only); developer instructions in 37-EXECUTION-RULINGS.md; security audit and validation NOT run; next /gsd-secure-phase 37, then /gsd-discuss-phase 38
-Last activity: 2026-10-10 — Phase 37 complete (verification 37-VERIFICATION.md; suite run 6414b1070b)
+Phase: 38 of 33-38 (Closing Gate -- Run Request & Blocking Ruling) — context gathered; Phases 33 to 37 complete; Phase 38 ends at the blocking GATE-02 checkpoint, which only the developer rules
+Plan: none yet (Phase 38 not planned); Phase 37 was 10 of 10
+Status: Phase 38 ready to plan (38-CONTEXT.md, D38-01..16); Phase 37 complete (verified 12/12; security audit 9dd134a777 and validation 5eb5ce3c18 run); GATE-02 NOT PERFORMED; next /gsd-plan-phase 38
+Last activity: 2026-10-11 — Phase 38 context gathered (a99a9b21a3)
 
 *Prior position (v4.1), retained as written:*
 

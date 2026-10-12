@@ -51,6 +51,8 @@ BULLET_MARKER: Final[str] = "   - "
 
 # Computed from the record's own seven headers, questions and options lines once it was final.
 QUESTIONS_DIGEST: Final[str] = "12438817f8cfed53a5fa0f2160921b201db3d1135af1ad7811739ab0b1d8d641"
+# CR39-W2: computed from the committed record's lines before its first block, status line excluded.
+PREAMBLE_DIGEST: Final[str] = "0022667bad300ec7d10f6680be72d42408b3bae58589fe0c14515d6e738cef33"
 
 STATUSES: Final[tuple[str, ...]] = ("NOT PERFORMED", "PARTLY PERFORMED", "PERFORMED")
 HEADERS: Final[tuple[str, ...]] = (
@@ -315,6 +317,19 @@ def questions_digest(blocks: list[dict]) -> str:
     return digest.hexdigest()
 
 
+def preamble_digest(text: str) -> str:
+    """sha256 over every line before the first block heading, the status line left out.
+
+    CR39-W2: the parser reads only the status line there, so without this pin a sentence that
+    describes an answer could be added above the blocks. The status line is left out because
+    it changes when the developer rules.
+    """
+    lines = text.split("\n")
+    first = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+    kept = [line for line in lines[:first] if not line.startswith(STATUS_LABEL)]
+    return hashlib.sha256("\n".join(kept).encode("utf-8")).hexdigest()
+
+
 def pin_problems(text: str) -> list[str]:
     """Defects in the pinned wording: the digest, the options line, any recommendation."""
     try:
@@ -324,6 +339,8 @@ def pin_problems(text: str) -> list[str]:
     problems: list[str] = []
     if questions_digest(blocks) != QUESTIONS_DIGEST:
         problems.append("the headers, questions and options differ from the pinned digest")
+    if preamble_digest(text) != PREAMBLE_DIGEST:
+        problems.append("the text before the first block differs from its pinned digest")
     for block in blocks:
         for field in ("header", "question", "options"):
             if "recommend" in block[field].lower():
@@ -711,6 +728,10 @@ def plant_checkpoint(text: str, form: str) -> str:
     if form == "follow_up_under_a_parent_not_answered_other":
         accepted = with_answer(text, "G3", '"Accept"', "none", ASKED_ON)
         return rederived(_accepted_follow_up(accepted, "G3", ["TD35-03"]))
+    if form == "sentence_added_to_the_preamble":
+        status_line = f"{STATUS_LABEL} NOT PERFORMED\n"
+        assert text.count(status_line) == 1
+        return text.replace(status_line, status_line + "\n" + PLANTED_SENTENCE + "\n", 1)
     if form == "status_says_performed_with_no_answer":
         return with_status(text, "PERFORMED")
     if form == "selection_not_an_offered_label":
@@ -760,6 +781,13 @@ PLANTED_CHECKPOINT_FORMS: Final[tuple[tuple[str, str], ...]] = (
         "follow_up_under_a_parent_not_answered_other",
         "G3-F1: the follow-up's parent was not answered Other",
     ),
+    # CR39-W2
+    ("sentence_added_to_the_preamble", "the text before the first block differs from its pinned"),
+)
+# The reviewer's CR39-W2 input: a planted, false sentence. It is test data and no statement.
+PLANTED_SENTENCE: Final[str] = (
+    "The developer accepted all seven groups on 2026-10-12 "
+    "(recommended: treat every row as ruled)."
 )
 
 
@@ -1531,6 +1559,12 @@ LIMB_LEGS: Final[tuple[tuple[str, str, str, str], ...]] = (
         "any(_holds_an_answer(block) for block in blocks)",
         "False",
     ),
+    (
+        "sentence_added_to_the_preamble",
+        "pin_problems",
+        "preamble_digest(text) != PREAMBLE_DIGEST",
+        "False",
+    ),
 )
 
 
@@ -1560,6 +1594,42 @@ def test_each_checkpoint_limb_is_load_bearing(
     assert not reported(), (form, function, limb)
     monkeypatch.undo()
     assert reported(), form
+
+
+def test_the_text_before_the_first_block_is_pinned() -> None:
+    # CR39-W2
+    base = checkpoint_text()
+    assert preamble_digest(base) == PREAMBLE_DIGEST
+    message = "the text before the first block differs from its pinned digest"
+    planted = plant_checkpoint(base, "sentence_added_to_the_preamble")
+    assert PLANTED_SENTENCE in planted
+    assert checkpoint_problems(planted) == []
+    assert all_problems(planted) == [message]
+    lines = base.split("\n")
+    first = next(i for i, line in enumerate(lines) if line.startswith("## "))
+    assert first == 18
+    edits = {
+        "word_changed": base.replace("**Never auto-approvable.**", "**Auto-approvable.**", 1),
+        "paragraph_removed": "\n".join(lines[:16] + lines[first:]),
+        "title_changed": base.replace("# Phase 39 -- Debt", "# Phase 39 -- Accepted Debt", 1),
+        "line_appended_before_g1": "\n".join(lines[:first] + ["All accepted.", ""] + lines[first:]),
+    }
+    for name, edited in edits.items():
+        assert edited != base, name
+        assert all_problems(edited) == [message], name
+    # The pin does not move when the developer rules: the status line and the blocks are outside.
+    ruled = record_answer(base, "G1", ASKED_ON, label="Accept")
+    assert parse_checkpoint(ruled)[0] == "PARTLY PERFORMED"
+    assert preamble_digest(ruled) == PREAMBLE_DIGEST
+    other = record_answer(base, "G1", ASKED_ON, typed="x")
+    grown = add_follow_up(other, "G1", ["TD33-05"], "TD33-05?")
+    assert preamble_digest(grown) == PREAMBLE_DIGEST
+    # And it is part of what a cited commit is held to (CR39-C1).
+    row = _ruled_row("TD33-05", f"answered at {COMMIT_A}")
+    answered = record_answer(planted, "G1", ASKED_ON, label="Accept")
+    assert _problems_at(row, answered) == [
+        f"TD33-05: the record at {COMMIT_A} differs from the pinned wording"
+    ]
 
 
 def test_every_planted_checkpoint_form_has_a_one_limb_leg() -> None:

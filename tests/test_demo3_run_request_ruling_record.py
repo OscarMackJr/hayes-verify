@@ -233,3 +233,95 @@ def test_the_record_authorizes_nothing_and_the_draft_is_not_applied() -> None:
     assert builder.authorizing_text_problems(planted) != []
     appended = claude.read_bytes().decode("utf-8") + draft.DRAFT_PATH.read_bytes().decode("utf-8")
     assert draft.applied_problems(appended) != []
+
+
+NOT_ANCESTOR: Final[str] = "the ruling commit is not an ancestor of HEAD"
+NOT_ONE_PARENT: Final[str] = "parents, not exactly one"
+NOT_CHECKPOINT: Final[str] = "the ruling commit did not change the checkpoint record"
+
+
+def _messages() -> list[str]:
+    return rb.binding_problems(_record(), repository_root=g.REPO_ROOT)
+
+
+def _plant_not_an_ancestor(monkeypatch) -> None:
+    real = reader.is_ancestor
+    head = _head()
+
+    def stub(ancestor: str, descendant: str, **kwargs: object) -> bool:
+        if (ancestor, descendant) == (RULING_COMMIT_R, head):
+            return False
+        return real(ancestor, descendant, **kwargs)
+
+    monkeypatch.setattr(reader, "is_ancestor", stub)
+
+
+def _plant_two_parents(monkeypatch) -> None:
+    real = reader.read_commit
+
+    def stub(commit: str, **kwargs: object) -> dict:
+        found = dict(real(commit, **kwargs))
+        if commit == RULING_COMMIT_R:
+            found["parents"] = [*found["parents"], PACKET_COMMIT_K]
+        return found
+
+    monkeypatch.setattr(reader, "read_commit", stub)
+
+
+def _plant_checkpoint_untouched(monkeypatch) -> None:
+    real = reader.diff_tree_blobs
+
+    def stub(base: str, target: str, **kwargs: object) -> dict:
+        found = dict(real(base, target, **kwargs))
+        if target == RULING_COMMIT_R:
+            found.pop(g.CHECKPOINT_RELATIVE_PATH, None)
+        return found
+
+    monkeypatch.setattr(reader, "diff_tree_blobs", stub)
+
+
+def _history_without(monkeypatch, condition: str, replacement: str) -> None:
+    """Replace `_history_problems` by itself with one limb removed, in memory only."""
+    import inspect
+
+    source = inspect.getsource(rb._history_problems)
+    assert source.count(condition) == 1
+    namespace = dict(vars(rb))
+    exec(source.replace(condition, replacement), namespace)  # noqa: S102
+    monkeypatch.setattr(rb, "_history_problems", namespace["_history_problems"])
+
+
+LIMBS: Final[tuple] = (
+    (
+        NOT_ANCESTOR,
+        _plant_not_an_ancestor,
+        'problems.append("the ruling commit is not an ancestor of HEAD")',
+        "pass",
+    ),
+    (NOT_ONE_PARENT, _plant_two_parents, "if len(parents) != 1:", "if False:"),
+    (
+        NOT_CHECKPOINT,
+        _plant_checkpoint_untouched,
+        "if g.CHECKPOINT_RELATIVE_PATH not in changed:",
+        "if False:",
+    ),
+)
+
+
+@pytest.mark.parametrize(("message", "plant", "condition", "replacement"), LIMBS)
+def test_each_history_limb_of_the_binding_check_is_load_bearing(
+    monkeypatch, message: str, plant, condition: str, replacement: str
+) -> None:
+    assert _messages() == []
+    plant(monkeypatch)
+    planted = _messages()
+    assert any(message in problem for problem in planted), message
+    others = [limb[0] for limb in LIMBS if limb[0] != message]
+    assert not any(other in problem for other in others for problem in planted)
+    monkeypatch.undo()
+    assert _messages() == []
+    plant(monkeypatch)
+    _history_without(monkeypatch, condition, replacement)
+    assert not any(message in problem for problem in _messages()), message
+    monkeypatch.undo()
+    assert _messages() == []

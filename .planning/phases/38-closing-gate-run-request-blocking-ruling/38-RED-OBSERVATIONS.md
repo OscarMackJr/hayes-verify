@@ -245,3 +245,22 @@ No on-disk disarm was attempted for Task 2: the runtime had denied the Task 1 on
 | KNOWN-FAILURES | 22 | efcf2f6353c69f68d9d9873af6725baf8520a91ac4ace1d0ed9a5f7f137bd53d |
 | REPAIR-NOTE | 16 | 40c97ac95945aafe948dfac99748964c91444d382c126f56179e9fd111a43a55 |
 | RESHARD-NOTE | 11 | d5b50131ea00c3452d33cff165a8ef349f79727058c67f41acf91164e76db99a |
+
+## 38-07 start
+
+N0 = 267 (git status --porcelain | wc -l), H0 = 96386f175c. All thirteen quote digests re-measured from the committed sources before the packet was rendered: each line count and sha256 equals the 38-06 table above.
+
+## 38-07 Task 1 -- RED
+
+- Backup sha256 of tests/demo3_run_request_packet.py: 6cce783ef032a348aa1ea01bd52f33f74d54d867bbccddc776bece35e023b75e. Packet sha256 before the disarm: c93cc469173f7d777bc3ffdf026ada21663474385ce5b87832f1dd18887328a2.
+- Disarm (on disk, permitted by the runtime): the renderer's candidate-run table prints the Run A value in the Run B column for every row.
+- Node `tests/test_demo3_run_request_packet.py::test_the_packet_shows_both_runs_with_the_same_rows`: `1 failed in 0.23s`
+  - `AssertionError: run_id` / `assert ['RUN_A', 'RUN_A'] == ['RUN_A', 'RUN_B']`
+- Restored by hand-edit; module sha256 6cce783ef032a348aa1ea01bd52f33f74d54d867bbccddc776bece35e023b75e (equal to backup); packet sha256 c93cc469173f7d777bc3ffdf026ada21663474385ce5b87832f1dd18887328a2 (equal to the pre-disarm value).
+- The plan says the disarm prints Run A values for "one row"; the disarm made the change for every row, which fails the same assertion on the first row. The test reads the table of the committed packet and of the renderer's fresh output, so a renderer disarm is seen without rewriting the packet.
+
+## 38-07 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request_packet.py` with `-rA`: `11 passed in 0.41s`; all six behavior-block nodes on PASSED lines.
+- Verify command output: `(True, 0, True, True)`, EXIT=0.
+- ruff on the two Python files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns, no tab, no non-ASCII character. Commit 9891cc901f; porcelain count 267.

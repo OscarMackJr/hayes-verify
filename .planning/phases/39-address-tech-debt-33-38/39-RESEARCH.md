@@ -885,32 +885,32 @@ def allowlist_problems(tops, allowed): return sorted(tops - allowed)
 | A5 | The original verbatim of "leave it as is, keep going" exists in no committed file earlier than `565dd1c750` | Q10 | a citation test would bind to a relayed copy, which the record must say |
 | A6 | The Phase 35 R35-G8 / CR35R4 findings and CR35R2-I2 are carried under R35-G8/G4 though the audit item does not list them | Q1 | disposition row ids list may under-cover; see Open Question 3 |
 
-## Open Questions
+## Open Questions (RESOLVED for planning by the orchestrator's readings, 2026-10-12; none is a developer ruling)
 
 1. **D39-07 as worded cannot be satisfied (Finding 2).** Recommendation: plan the test around "binds its blob
    digest" and the planted replace ref only; record in the superseding statement that the no-replace branch is
    impossible without editing the certified reader (Deferred). This is the planner surfacing a contradiction
-   with a locked decision's wording; it does not change the locked intent.
+   with a locked decision's wording; it does not change the locked intent. RESOLVED: plan 39-04 tests the digest branch only and states the limit.
 2. **D39-05 scope (Finding 3).** Does the developer want the header-sha working-tree read (builder `:212` path,
    `gate.py:978-980`) fixed too? It is tests-side and unbound, so it is permitted; the existing working-tree
    assertions in the pinned ruling-record test are not fixable without a developer stop. Recommendation: fix 623-625
-   and `_skeleton_header` (both RED-first), disclose the remaining existing assertions in the disposition row.
+   and `_skeleton_header` (both RED-first), disclose the remaining existing assertions in the disposition row. RESOLVED: plan 39-05 fixes both; the untouched assertions are row TD38-01b, asked at the checkpoint.
 3. **Phase 35 id set.** Source rulings carry CR35R2-I1..I4, CR35R3-I1..I5, CR35R4-I1..I4 (`35-SECURITY.md:273`),
    CR35V-I1..I2 (`35-VERIFY-R4FIX.md`); the audit lists CR35R2-I1/I3/I4 (not I2) and no CR35R4. The disposition row
    should list the audit's literal ids and note the extra ids found in source. R35-G8 (`35-GAP-RULINGS.md:128`)
-   should be read for the CR35R4 Info scope; not read in this session.
+   should be read for the CR35R4 Info scope; not read in this session. RESOLVED: the planner read `35-GAP-RULINGS.md`; plan 39-07 splits TD35-06 and sends the ids no ruling named to the checkpoint.
 4. **TD38-08 (step order)** was shown to the developer, who chose "Commit, then re-run (Recommended)"
    (`38-VERIFICATION.md:103`). That is a procedural selection, not a ruling on the defect; ask it at the checkpoint
-   or cite that selection only for what it covers (ruling covers only what its question named).
+   or cite that selection only for what it covers (ruling covers only what its question named). RESOLVED: asked at the checkpoint (plan 39-09, group G5).
 5. **Checkpoint grouping (planner's).** A workable 7-group split of the checkpoint-bound rows: (1) suite figures
    and residue TD33-04/05/06; (2) TD34-01/02 and bookkeeping statements TD36-04, TD38-10, TDMS-02/03; (3) synthetic
    and unverified-shape items TD35-03, TD36-02; (4) Info residue TD35-02, TD35-05, TD36-03, TD37-04, TD37-06,
    TD37-07 (Info), TD38-06 (Info); (5) test-adequacy items TD37-10, TD38-06 (W2, W6, W8), TD38-07 (CR38-W6),
    TD38-08, TD38-09; (6) the D39-21 seven decisions; (7) the 11 known failures' nine (no ruling found). Pin by test
-   that each question's id list equals its group's rows.
-6. **`success criterion 1` wording** about `git diff --quiet` on `tests/suite_shards.json` figures (Q12).
+   that each question's id list equals its group's rows. RESOLVED: seven groups fixed in plans 39-07 and 39-09; the plans' id lists govern, not this sketch.
+6. **`success criterion 1` wording** about `git diff --quiet` on `tests/suite_shards.json` figures (Q12). RESOLVED: plan 39-06 compares the parsed figures with the base blob; the ROADMAP wording is not edited and the difference is disclosed.
 7. **G6 (TD34-02)** names a closing test already in the tree; the audit says the evaluator side was not re-read.
-   Either read it at plan time or send the residue to the checkpoint.
+   Either read it at plan time or send the residue to the checkpoint. RESOLVED: the residue is row TD34-02b, asked at the checkpoint (group G5).
 
 ## Environment Availability
 

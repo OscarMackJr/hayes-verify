@@ -11,7 +11,7 @@ created: 2026-10-12
 
 > Per-phase validation contract for feedback sampling during execution. Drafted by the orchestrator
 > from `39-RESEARCH.md` § Validation Architecture before planning. Test node names below are the
-> researcher's proposals; the planner may rename them, and the per-task map is filled from the plans.
+> researcher's proposals; the plans' own node names govern.
 
 ---
 
@@ -47,26 +47,29 @@ created: 2026-10-12
 
 ## Per-Task Verification Map
 
-Task ids are filled when the plans exist. Rows are the requirement-level contract.
+Filled from the revised plans on 2026-10-12. Task ids are `plan-task`. Commands are given per
+test file; the plans name the nodes. `39-10-02` is the blocking human checkpoint.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD | TBD | TBD | TD-01 | TBD | every one of the 43 audit items appears exactly once, in the audit's order, as closed / ruled / NOT YET RULED; a closed row names an existing test node; a ruled row cites file and commit | unit | `test_every_audit_item_is_dispositioned_exactly_once` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-01 | TBD | every cited commit is in HEAD's history and every quoted answer is in the blob at that commit; a planted altered quote and a planted non-ancestor are refused | unit | `test_cited_rulings_match_their_source_bytes` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-01 / TD-04 | TBD | each checkpoint question's id list equals its group's rows | unit | `test_each_checkpoint_question_names_exactly_its_groups_ids` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-01) | TBD | every `tests/demo3_*.py` stem is in the enforced banned set; a planted missing stem is refused | unit | `test_every_tests_side_demo3_module_is_in_the_banned_set` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-02) | TBD | the Phase 37 entry's acquisition output is valid under `ACQUISITION_OUTPUT.schema.json`; an undeclared key is refused | unit | `test_the_entry_acquisition_output_is_valid_under_its_schema` | ❌ W0 | ⬜ pending |
-| — | — | — | TD-02 (D39-03) | TBD | each history condition of `binding_problems` can fire | unit | `tests/test_demo3_run_request_ruling_record.py::test_each_history_limb_of_the_binding_check_is_load_bearing`; `tests/test_demo3_run_request_ruling_builder.py::test_the_changed_path_comparison_is_load_bearing` | ✅ | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-04) | TBD | the cited Scope amendment section's digest is pinned; an appended section does not break it; a one-byte edit does | unit | `test_the_cited_scope_amendment_section_is_pinned` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-05) | TBD | the on-disk comparison accepts a CRLF checkout of the blob and refuses a one-byte change; the ruling record rebuilds byte-identical | unit + command | `test_the_on_disk_checkpoint_comparison_is_checkout_independent`; `git diff --quiet <BASE> HEAD -- docs/demo3/RUN_REQUEST_RULING_RECORD.json` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-06) | TBD | the Phase 38 builders' full import closure equals an explicit allowlist; a planted extra import is refused | unit | `test_the_phase_38_builders_import_closure_is_allowlisted` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-07) | TBD | every `demo2_*` / `demo3_*` caller of the certified reader binds its blob digest; a planted replace ref is refused | unit (scratch git in `tmp_path`) | `test_every_reader_caller_binds_its_blob_digest` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-02 (D39-08) | TBD | the loopback legs address only loopback hosts; the T-37-90 correction names a test that exists | unit | `test_the_loopback_legs_address_only_loopback_hosts` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-03 | TBD | each measured shard is under 7200 s; shards over 3600 s are reported without failing; the manifest's untracked set is pinned with a planted control | unit | suite-measurement test file, landed with its record after the close run | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-04 | TBD | the checkpoint record holds verbatim developer answers or says it has not been performed | unit (structure only) + human | `test_the_checkpoint_record_states_its_own_status` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | TD-05 | TBD | the records of Phases 33 to 38 and `35-UAT.md` are byte-unchanged; the hand-off names the "authorizes nothing" test | command + unit | `git diff --quiet <BASE> HEAD -- <the Phase 33-38 record pathspec>`; `test_the_handoff_names_the_authorizes_nothing_test` | ❌ W0 | ⬜ pending |
+| 39-01-01, 39-01-02 | 01 | 1 | TD-05 | T-39-01..03 | the audit and `35-UAT.md` are committed byte-unchanged, one file per commit | command | blob-id and sha256 comparisons in each task's verify | n/a | pending |
+| 39-02-01 | 02 | 2 | TD-02 (D39-01) | T-39-05 | no `src` module reaches or spells any tests-side `demo3_*` module; a planted import of each stem is reported | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_seam_and_schema.py` | W0 | pending |
+| 39-02-02 | 02 | 2 | TD-02 (D39-02) | 39-02 block | the Phase 37 entry's acquisition output is valid under `ACQUISITION_OUTPUT.schema.json`; an undeclared key is refused | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_seam_and_schema.py` | W0 | pending |
+| 39-03-01, 39-03-02 | 03 | 3 | TD-02 (D39-06) | T-39-10..16 | the Phase 38 builders' full import closure equals an explicit allowlist; planted extra imports are refused | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_closure_allowlist.py` | W0 | pending |
+| 39-04-01 | 04 | 4 | TD-02 (D39-07) | T-39-20, T-39-21, T-39-80 | every reader caller in `BINDINGS` compares its digest with a named pin; `RECORDS_ONLY` callers are stated, not called bound; a planted replace ref is refused | unit (scratch git in `tmp_path`) | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_reader_callers.py` | W0 | pending |
+| 39-04-02 | 04 | 4 | TD-02 (D39-08) | 39-04 block | the loopback legs address only loopback hosts; the four sweep modules equal their Phase 37 baseline | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_security_rows.py` | W0 | pending |
+| 39-05-01, 39-05-02 | 05 | 5 | TD-02 (D39-05) | T-39-30 and 39-05 block | the on-disk comparisons accept a CRLF checkout and refuse a one-byte change; RED observed as `2 failed` on assertions; the ruling record is byte-unchanged | unit + command | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_checkout_independence.py` | W0 | pending |
+| 39-06-01, 39-06-02 | 06 | 6 | TD-02 (D39-04), TD-05 | 39-06 block | the cited Scope amendment section is pinned (append passes, edit fails); Phase 33-38 records, the UAT blob and the manifest's recorded figures equal BASE | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_pins.py` | W0 | pending |
+| -- | -- | -- | TD-02 (D39-03) | -- | each history condition of `binding_problems` can fire | unit (existing) | `tests/test_demo3_run_request_ruling_record.py::test_each_history_limb_of_the_binding_check_is_load_bearing`; `tests/test_demo3_run_request_ruling_builder.py::test_the_changed_path_comparison_is_load_bearing` | yes | pending |
+| 39-07-01, 39-07-02 | 07 | 7 | TD-01, TD-05 | T-39-38..40 | 43 parents in audit order with matching digests; every `ruled` row's quote occurs in the blob at its commit | command | the audit-and-citation acceptance command of 39-07 Task 1 (prints `43 True 14 12 []`) | n/a | pending |
+| 39-08-01, 39-08-02 | 08 | 8 | TD-01, TD-05 | T-39-46, T-39-47 | every audit item dispositioned exactly once; closed rows name existing nodes; cited rulings match source bytes; the hand-off names the "authorizes nothing" test | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_records.py` | W0 | pending |
+| 39-09-01, 39-09-02 | 09 | 9 | TD-04, TD-01 | T-39-54, T-39-59 | the checkpoint record states its own status; questions pinned by digest; each question's ids equal its group's rows; the gate plan is non-autonomous and blocking | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_checkpoint.py` | W0 | pending |
+| 39-10-01 | 10 | 10 | TD-04 | 39-10 block | pre-gate: record unruled, questions pinned, no tracking write since K39 | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_checkpoint.py` | by then | pending |
+| 39-10-02 | 10 | 10 | TD-04 | T-39-59..61 | the developer answers; verbatim answers committed alone | human + unit | manual (see below), then the two record test files | by then | pending |
+| 39-11-01, 39-11-02 | 11 | 11 | TD-01, TD-04 | T-39-69, T-39-70 | only checkpoint-routed rows change, each from the record's blob at the ruling commit; every Phase 39 file and the wave pins pass before the close run | unit | the Phase 39 test files and the listed pins, one process at a time, backgrounded | by then | pending |
+| 39-12-01, 39-12-02 | 12 | 12 | TD-03, TD-01 | T-39-72..77 | each measured shard under 7200 s (over 3600 s reported, not failed); failed ids equal the known set; the manifest's untracked set is pinned | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_suite_measurement.py` | W0, after the close run | pending |
 
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+*Status: pending / green / red / flaky*
 
 ---
 

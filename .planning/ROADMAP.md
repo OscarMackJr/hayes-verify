@@ -1856,7 +1856,7 @@ the GATE-02 ruling record at `d667f67bda` is not re-opened, rewritten or re-rule
      bytes; the records of Phases 33 to 38 are byte-unchanged.
   4. The acceptance checkpoint is performed by the developer, recorded verbatim and committed alone; if
      it has not been performed, the record says it has not been performed.
-**Plans**: TBD
+**Plans**: 12 plans, waves 1-12 sequential (eight plans add a manifest row, three edit the disposition record, and one pytest process runs at a time): 39-01 audit and 35-UAT.md committed byte-unchanged; 39-02 D39-01 derived banned set, D39-02 output schema; 39-03 D39-06 closure allowlist, seven superseding rows; 39-04 D39-07 reader callers (digest branch only), D39-08 loopback and T-37-90 rows; 39-05 D39-05 RED-first checkout-independent comparisons; 39-06 D39-04 section pin, shipped-record and manifest-figure pins; 39-07 39-DISPOSITION.md (43 parents, 56 leaf rows) and the CR38R3-W3 hand-off; 39-08 record tests; 39-09 unruled checkpoint record and its tests; 39-10 BLOCKING HUMAN CHECKPOINT (autonomous: false, seven questions, orchestrator asks); 39-11 rows updated from the ruling, pre-close readiness; 39-12 suite measurement record, held until the orchestrator's three-shard close run. Not planned: gap plans for pulled items (D39-20), the close run, the re-audit, tracking writes (orchestrator, by hand)
 
 ## Progress
 
@@ -1903,7 +1903,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
-| 39. Address Tech Debt 33-38 | v5.0 | 0/TBD | Not started | - |
+| 39. Address Tech Debt 33-38 | v5.0 | 0/12 | Planned | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -342,14 +342,9 @@ CARRIED_CRLF (D38-14): Does the orchestrator's decision in plan 37-07 stand, tha
 
 Eight Warnings of 37-REVIEW.md were carried as disclosed debt. The CARRIED_WARNINGS question names seven of them, every one other than CR37-W7, whose rule plan 38-01 tightened.
 
-- CR37-W1: `seal_document` has no location check, and `run_fixture` does not re-check before the write
-- CR37-W2: A package is sealed over an acquisition run that was refused
-- CR37-W3: The slot-naming check and the collector disagree on a case-variant `slot_id`
-- CR37-W4: Several inputs leave as a bare exception, not a refusal code
-- CR37-W5: The schema that enforces stamp discipline is whatever the caller's root holds
-- CR37-W6: `Path.is_junction` does not exist on a supported interpreter
-- CR37-W7: The comparison counts a result stopped at applicability as `live_reachable`
-- CR37-W8: The launcher's protected-tree refusal has no test
+Carried Warnings, by id: CR37-W1, CR37-W2, CR37-W3, CR37-W4, CR37-W5, CR37-W6, CR37-W7, CR37-W8.
+
+Their titles and text are in 37-REVIEW.md under the headings of the same ids.
 
 **Quoted verbatim from .planning/phases/37-fixture-end-to-end-package/37-REVIEW.md (quote CR37-W7):**
 > ### CR37-W7: The comparison counts a result stopped at applicability as `live_reachable`

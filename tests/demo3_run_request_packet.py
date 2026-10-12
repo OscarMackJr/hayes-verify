@@ -592,9 +592,16 @@ def _item_w1(out: _Out, root: Path, request: dict) -> None:
     out.add(w1["precondition_statement"])
 
 
-def _warning_headings(root: Path) -> list[str]:
-    lines = _read_text(root, REVIEW_PATH).split("\n")
-    return [line[4:] for line in lines if line.startswith("### CR37-W")]
+WARNING_IDS_TEMPLATE: Final[str] = "Carried Warnings, by id: {ids}."
+WARNING_TITLES_LINE: Final[str] = (
+    "Their titles and text are in 37-REVIEW.md under the headings of the same ids."
+)
+
+
+def warning_ids(root: Path) -> list[str]:
+    """The ids of the `### CR37-W<n>:` headings of the committed review, sorted by number."""
+    found = re.findall(r"(?m)^### (CR37-W(\d+)):", _read_text(root, REVIEW_PATH))
+    return [name for name, _ in sorted(found, key=lambda pair: int(pair[1]))]
 
 
 def _item_carried(out: _Out, root: Path, item: str) -> None:
@@ -602,7 +609,8 @@ def _item_carried(out: _Out, root: Path, item: str) -> None:
         _quote(out, quote_id, root)
         if item == "CARRIED_WARNINGS" and quote_id == "ORCHESTRATOR-DECISIONS":
             out.add(WARNINGS_CARRIED_LINE)
-            out.add(*(f"- {heading}" for heading in _warning_headings(root)))
+            out.add(WARNING_IDS_TEMPLATE.format(ids=", ".join(warning_ids(root))))
+            out.add(WARNING_TITLES_LINE)
     if item == "CARRIED_WARNINGS":
         out.add(W7_CHANGE_LINE.format(commit=g.CR37_W7_FIX_COMMIT))
 
@@ -658,6 +666,59 @@ def render_review_packet(*, repository_root: Path) -> str:
     _weaknesses(out, repository_root)
     _questions(out)
     return out.text()
+
+
+def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
+    """Problems of the packet's `Figures carried from Phase 37` section against the committed
+    comparison record and the two pre-registrations, which are re-read here with `json.load`.
+    It does not call `render_review_packet`; each problem names the field that differs."""
+    root = repository_root
+    try:
+        section = packet_section(packet_text, HEADING_FIGURES)
+    except ValueError:
+        return ["figures section missing"]
+    found = set(section.split("\n"))
+    comparison_path = "docs/demo3/FIXTURE_RUN_COMPARISON.json"
+    comparison = json.loads(_read_text(root, comparison_path))
+    problems: list[str] = []
+
+    def need(field: str, line: str) -> None:
+        if line not in found:
+            problems.append(f"{field}: line not found")
+
+    need("comparison record", f"- comparison record: {comparison_path} sha256 "
+         f"{_file_sha256(root, comparison_path)}")
+    for pair in comparison["count_pairs"]:
+        row = (f"| {pair['count_name']} | {pair['expected_from']} | {pair['expected_count']} | "
+               f"{pair['observed_count']} | {pair['mark']} |")
+        if re.search(r"(?m)^" + re.escape(row) + "$", section) is None:
+            problems.append(f"count pair {pair['count_name']} {pair['expected_from']}: row differs")
+    need("control_total", f"- control_total: {comparison['control_total']}")
+    for name, count in comparison["differ_marks"].items():
+        need(f"differ_marks.{name}", f"- differ_marks.{name}: {count}")
+    for item in comparison["limitations"]:
+        need(f"limitation {item['code']}", f"- {item['code']}: {item['statement']}")
+    mismatch = comparison["mismatch_run"]
+    need("mismatch_run.statement", f"- mismatch_run.statement: {mismatch['statement']}")
+    for row in mismatch["failing_controls"]:
+        need(f"failing control {row['control_id']}",
+             f"- failing control {row['control_id']}: {row['condition_code']}")
+    for key in ("document_sha256", "fixture_corpus_sha256"):
+        need(f"mismatch_run.{key}", f"- mismatch_run.{key}: {mismatch[key]}")
+    for name, bound in comparison["inputs"].items():
+        need(f"input {name}", f"- input {name}: {bound['path']} sha256 {bound['sha256']}")
+    for name in ("phase_34_counts", "post_criteria_counts"):
+        bound = comparison["inputs"][name]
+        counts = json.loads(_read_text(root, bound["path"]))
+        seen = {pair["count_name"]: pair["observed_count"]
+                for pair in comparison["count_pairs"] if pair["expected_from"] == name}
+        need(f"pre-registration {name}",
+             f"- pre-registration {name}: {bound['path']} sha256 "
+             f"{_file_sha256(root, bound['path'])}; live_reachable_count "
+             f"{counts['live_reachable_count']}; fixture_evaluable_count "
+             f"{counts['fixture_evaluable_count']}; observed live_reachable "
+             f"{seen['live_reachable']}; observed fixture_evaluable {seen['fixture_evaluable']}")
+    return problems
 
 
 def write_packet() -> None:

@@ -15,9 +15,11 @@ import json
 import re
 from pathlib import Path
 
+import demo3_fixture_run_hygiene as hygiene
 import demo3_run_request_imports as imports
 import demo3_run_request_packet as p
 import pytest
+import test_demo2_layer_confinement as confinement
 import test_demo3_run_request_gate as gate_tests
 
 ROOT = p.g.REPO_ROOT
@@ -308,3 +310,213 @@ def test_every_quote_block_in_the_packet_equals_its_source() -> None:
     assert p.packet_quote_problems("\n".join(lines), repository_root=ROOT) != []
     unclosed = committed.replace("**End of quote CR37-W2.**", "", 1)
     assert p.packet_quote_problems(unclosed, repository_root=ROOT) != []
+
+
+def _swap(text: str, old: str, new: str) -> str:
+    assert old in text and old != new
+    return text.replace(old, new, 1)
+
+
+def test_the_packet_carries_the_phase_37_figures_unchanged() -> None:
+    comparison = json.loads((ROOT / "docs/demo3/FIXTURE_RUN_COMPARISON.json").read_bytes())
+    pairs = [
+        (x["count_name"], x["expected_from"], x["expected_count"], x["observed_count"], x["mark"])
+        for x in comparison["count_pairs"]
+    ]
+    assert pairs == [
+        ("fixture_evaluable", "phase_34_counts", 0, 16, "DIFFER"),
+        ("fixture_evaluable", "post_criteria_counts", 16, 16, "AGREE"),
+        ("live_reachable", "phase_34_counts", 0, 0, "AGREE"),
+        ("live_reachable", "post_criteria_counts", 0, 0, "AGREE"),
+    ]
+    assert comparison["differ_marks"] == {"against_phase_34": 18, "against_post_criteria": 0}
+    assert comparison["control_total"] == 21
+    committed = _committed()
+    assert p.figure_problems(committed, repository_root=ROOT) == []
+    limitation = comparison["limitations"][0]
+    statement = limitation["statement"]
+    package = comparison["inputs"]["package"]
+    digest = package["sha256"]
+    post = comparison["inputs"]["post_criteria_counts"]
+    post_line = next(
+        line for line in committed.split("\n") if line.startswith("- pre-registration post_c")
+    )
+    drifts = {
+        "count pair fixture_evaluable post_criteria_counts": _swap(
+            committed,
+            "| fixture_evaluable | post_criteria_counts | 16 | 16 | AGREE |",
+            "| fixture_evaluable | post_criteria_counts | 16 | 17 | AGREE |",
+        ),
+        "count pair fixture_evaluable phase_34_counts": _swap(
+            committed,
+            "| fixture_evaluable | phase_34_counts | 0 | 16 | DIFFER |",
+            "| fixture_evaluable | phase_34_counts | 0 | 16 | AGREE |",
+        ),
+        f"limitation {limitation['code']}": _swap(
+            committed,
+            f"- {limitation['code']}: {statement}",
+            f"- {limitation['code']}: {statement.rsplit(' ', 1)[0]}",
+        ),
+        "failing control EMS-CTRL-042": _swap(
+            committed, "- failing control EMS-CTRL-042: ARTIFACT_NOT_OBSERVED\n", ""
+        ),
+        "input package": _swap(
+            committed,
+            f"- input package: {package['path']} sha256 {digest}",
+            f"- input package: {package['path']} sha256 {'0' if digest[0] != '0' else '1'}"
+            f"{digest[1:]}",
+        ),
+        f"pre-registration {'post_criteria_counts'}": _swap(
+            committed,
+            post_line,
+            post_line.replace("fixture_evaluable_count 16", "fixture_evaluable_count 15"),
+        ),
+    }
+    assert post["path"] in post_line
+    for field, drifted in drifts.items():
+        reported = p.figure_problems(drifted, repository_root=ROOT)
+        assert reported and any(problem.startswith(field) for problem in reported), field
+
+
+def test_review_packet_carries_no_agent_conclusion() -> None:
+    g = p.g
+    committed = _committed()
+    assert p.packet_quote_problems(committed, repository_root=ROOT) == []
+    scanned = p.scannable_text(committed)
+    assert g.AGENT_CONCLUSION_PATTERN.search(scanned) is None
+    assert g.PREFERENCE_RE.search(scanned) is None
+    assert "(Recommended)" not in scanned
+    sentence = "This weakness is acceptable."
+    outside = committed.replace(p.PACKET_OPENING, p.PACKET_OPENING + "\n\n" + sentence, 1)
+    assert g.AGENT_CONCLUSION_PATTERN.search(p.scannable_text(outside)) is not None
+    lines = committed.split("\n")
+    first = next(i for i, line in enumerate(lines) if line.startswith("> "))
+    lines.insert(first + 1, "> " + sentence)
+    inside = "\n".join(lines)
+    assert g.AGENT_CONCLUSION_PATTERN.search(p.scannable_text(inside)) is None
+    assert p.packet_quote_problems(inside, repository_root=ROOT) != []
+    assert g.PREFERENCE_RE.search(p.scannable_text(outside + "\nWe suggest Run A.")) is not None
+    assert "(Recommended)" in p.scannable_text(outside + "\nRun A (Recommended)")
+
+
+def test_the_packet_states_that_it_rules_on_nothing_and_authorizes_no_run() -> None:
+    b = p.builder
+    committed = _committed()
+    head = committed.split("\n## ")[0].split("\n")
+    for constant in (
+        p.PACKET_OPENING,
+        b.NO_RUN_STATEMENT,
+        b.GATE_SCOPE_STATEMENT,
+        b.NO_EMS_VALUE_STATEMENT,
+        b.NO_LIVE_ENTRY_STATEMENT,
+    ):
+        assert constant in head
+    scanned = p.scannable_text(committed)
+    assert b.authorizing_text_problems(scanned) == []
+    for term in b.AUTHORIZING_TERMS:
+        planted = scanned + f"\nthis text says {term} here"
+        assert f"term present: {term}" in b.authorizing_text_problems(planted)
+    claude = (ROOT / b.CLAUDE_PATH).read_bytes().decode("utf-8")
+    assert b.approval_text_problems(scanned, claude) == []
+    sentence = b.APPROVAL_RE.findall(claude)[0]
+    assert b.approval_text_problems(scanned + "\n" + sentence, claude) != []
+
+
+def test_the_packet_lists_what_is_already_ruled() -> None:
+    committed = _committed()
+    records = {
+        name: json.loads((ROOT / f"docs/demo3/{name}.json").read_bytes())["checkpoint"]
+        for name in ("DESIGN_RULING_RECORD", "CRITERIA_RULING_RECORD")
+    }
+    assert records["DESIGN_RULING_RECORD"]["ruling_commit"] == (
+        "01bd6f1720c168d2c11f70d1167d8592062ff710"
+    )
+    assert records["CRITERIA_RULING_RECORD"]["ruling_commit"] == (
+        "268fca792c965df699d1f0ba7608faec8b421757"
+    )
+    rulings = ROOT / ".planning/v5.0-MILESTONE-START-RULINGS.md"
+    consumption = _request()["target_proposal"]["read_from"]["consumption_record"]
+    assert len(re.findall(r"(?m)^## Q\d+ ", rulings.read_bytes().decode("utf-8"))) == 10
+    wanted = [
+        "Start rulings Q1 to Q10",
+        str(rulings.relative_to(ROOT).as_posix()),
+        hashlib.sha256(rulings.read_bytes()).hexdigest(),
+        consumption["path"],
+        consumption["sha256"],
+        _request()["owner_approval"]["prior_approval_statement"],
+    ]
+    for record in records.values():
+        wanted += [record["path"], record["ruling_commit"], record["sha256_at_ruling_commit"]]
+    section = p.packet_section(committed, p.HEADING_RULED)
+    assert [needle for needle in wanted if needle not in section] == []
+    altered = _swap(
+        committed,
+        records["DESIGN_RULING_RECORD"]["ruling_commit"],
+        "0" * 40,
+    )
+    assert records["DESIGN_RULING_RECORD"]["ruling_commit"] not in p.packet_section(
+        altered, p.HEADING_RULED
+    )
+
+
+def test_the_weakness_section_holds_only_quotes() -> None:
+    committed = _committed()
+    section = p.packet_section(committed, p.HEADING_WEAKNESSES)
+
+    def remainder(text: str) -> list[str]:
+        kept = p.text_without_quotes(text).split("\n")
+        return [line for line in kept if line.strip() and not line.startswith(("#", "|"))]
+
+    assert remainder(section) == [p.WEAKNESS_INTRO]
+    assert re.findall(r"(?m)^### (\w+)$", section) == [
+        "WEAKNESS_G2",
+        "WEAKNESS_G5",
+        "WEAKNESS_G7",
+        "WEAKNESS_W1",
+        "WEAKNESS_FAILURES",
+    ]
+    assert re.findall(r"(?m)^\| (G\d) \|", section) == list(p.AUDIT_ID_MAP)
+    planted = section.replace("### WEAKNESS_G7", "This is a minor concern.\n\n### WEAKNESS_G7", 1)
+    assert remainder(planted) == [p.WEAKNESS_INTRO, "This is a minor concern."]
+
+
+def test_the_packet_passes_the_wording_sweeps(tmp_path: Path) -> None:
+    scanned = p.scannable_text(_committed())
+    target = tmp_path / "scanned.txt"
+    target.write_bytes(scanned.encode("utf-8"))
+    assert hygiene.hygiene_problems([target]) == []
+    assert confinement.BARE_WORD.search(scanned) is None
+    assert not any(token in scanned for token in confinement.DISCOVERY_TOKENS)
+    assert hygiene.SYNTHETIC_PREFIX not in scanned
+    needles = (
+        confinement.DISCOVERY_TOKENS[0],
+        "sup" + "ported",
+        "KNOWN_" + "TRUE",
+        "SYNTHETIC" + "_ONLY_x",
+    )
+    for number, needle in enumerate(needles):
+        planted = tmp_path / f"planted_{number}.txt"
+        planted.write_bytes((scanned + "\n" + needle + "\n").encode("utf-8"))
+        assert hygiene.hygiene_problems([planted]) != [], needle
+
+
+def test_the_carried_warnings_are_listed_by_id_only(tmp_path: Path) -> None:
+    committed = _committed()
+    review = (ROOT / p.REVIEW_PATH).read_bytes().decode("utf-8")
+    captured = re.findall(r"(?m)^### (CR37-W\d+): (.+)$", review)
+    ids = [name for name, _ in captured]
+    assert len(ids) == 8 and ids == sorted(ids, key=lambda name: int(name[6:]))
+    section = p.packet_section(committed, p.item_heading("CARRIED_WARNINGS"))
+    outside = p.text_without_quotes(section).split("\n")
+    assert p.WARNING_IDS_TEMPLATE.format(ids=", ".join(ids)) in outside
+    assert p.WARNING_TITLES_LINE in outside
+    named = p.g.QUESTIONS["CARRIED_WARNINGS"].split("names only the seven others:")[1]
+    named_ids = re.findall(r"CR37-W\d+", named.split(". ")[0])
+    assert sorted(named_ids) == sorted(name for name in ids if name != "CR37-W7")
+    scanned = p.scannable_text(committed)
+    for _, title in captured:
+        assert title not in scanned
+    title = dict(captured)["CR37-W6"]
+    planted = tmp_path / "planted_title.txt"
+    planted.write_bytes((scanned + f"\n- CR37-W6: {title}\n").encode("utf-8"))
+    assert hygiene.hygiene_problems([planted]) != []

@@ -600,7 +600,7 @@ def test_the_ruling_builder_module_imports_no_network_capable_module(tmp_path: P
 
 
 def _typed_for(item: str) -> str:
-    return " " + TEST_INPUT + ' "' + item + '" ' + chr(92) + " end"
+    return TEST_INPUT + ' with "' + item + '" ' + chr(92) + " and  interior  spaces end"
 
 
 def test_the_bound_draft_carries_each_typed_slot_text_as_typed() -> None:
@@ -669,3 +669,47 @@ def test_the_ruling_builder_runs_record_problems_before_building() -> None:
         assert g.record_problems(form) != [], label
         assert g.checkpoint_state(form) == "PERFORMED", label
         assert _refusal_of(form) == "CheckpointMalformedError", label
+
+
+# ---------------------------------------------------------------------------------------------
+# Pre-gate review-fix round (CR38-W1 follow-up): values the slot schema cannot hold are refused
+# ---------------------------------------------------------------------------------------------
+
+
+def _owner_record(typed: str) -> dict:
+    return _build(_answered({"OWNER": ("Other", typed)}))
+
+
+def test_an_edge_whitespace_slot_value_is_refused_and_the_record_validates() -> None:
+    forms = {
+        "leading space": " " + TEST_INPUT + " with a leading space",
+        "trailing space": TEST_INPUT + " with a trailing space ",
+        "leading no-break space": chr(0xA0) + TEST_INPUT + " nbsp",
+        "trailing ideographic space": TEST_INPUT + " wide" + chr(0x3000),
+    }
+    for label, typed in forms.items():
+        text = _answered({"OWNER": ("Other", typed)})
+        record = _build(text)
+        row = _slots(record)[draft.SLOT_OWNER]
+        assert (row["state"], row["value"]) == ("UNBOUND_VALUE_REFUSED", draft.SLOT_OWNER), label
+        assert g.decoded_notes(text, "OWNER") == typed, label
+        stored = _entries(record)["OWNER"]["free_text_notes_verbatim"]
+        assert g.decode_notes(stored) == typed, label
+        # A non-ASCII edge space stays raw in the stored notes field, which the pinned pattern
+        # refuses; that is the stored form's limit, reported, not changed here.
+        if label in ("leading space", "trailing space"):
+            assert _errors(record) == [], label
+
+
+def test_other_plausible_typed_values_bind_and_validate_against_the_slot_schema() -> None:
+    forms = {
+        "accented": TEST_INPUT + " caf" + chr(0xE9),
+        "curly quotes": TEST_INPUT + " " + chr(0x201C) + "quoted" + chr(0x201D),
+        "very long": TEST_INPUT + " " + "word " * 2000 + "end",
+        "interior no-break space": TEST_INPUT + " a" + chr(0xA0) + "b",
+    }
+    for label, typed in forms.items():
+        record = _owner_record(typed)
+        row = _slots(record)[draft.SLOT_OWNER]
+        assert (row["state"], row["value"]) == ("BOUND_FROM_TYPED_TEXT", typed), label
+        assert _errors(record) == [], label

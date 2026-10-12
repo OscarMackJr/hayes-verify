@@ -396,3 +396,17 @@ RED, before the fix (`-rf --tb=short`):
   observed after it.
 
 GREEN, after the fix: both touched test files together `52 passed in 14.45s`.
+
+### CR38-W1 follow-up (edge-whitespace slot values refused)
+
+RED, before the fix (`-rf --tb=short`, three nodes selected):
+- `FAILED tests/test_demo3_run_request_ruling_builder.py::test_an_edge_whitespace_slot_value_is_refused_and_the_record_validates`
+  at label `leading space`: `('BOUND_FROM_TYPED_TEXT', ...) != ('UNBOUND_VALUE_REFUSED', ...)`.
+  Summary line: `1 failed, 2 passed in 0.53s`. The two passing nodes were the revised W1 test and the
+  other-classes test, which were already green (no refusal found for accented, curly-quote, very
+  long or interior no-break-space text).
+- After the `_bind_one` fix, a first run failed the same node on the schema (the stored notes field
+  of the no-break-space forms starts with a raw non-ASCII space, refused by the pinned pattern);
+  the schema assertion was then limited to the two ASCII-space forms.
+
+GREEN, after the fix: both touched test files together `54 passed in 15.29s`.

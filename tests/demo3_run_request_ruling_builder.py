@@ -145,6 +145,9 @@ def _bind_one(draft_text: str, slot: str, value: str) -> tuple[str, str]:
     that holds a line break or a tab cannot sit on one draft line, so it is refused too."""
     if any(char in value for char in LINE_BREAKS):
         return STATE_REFUSED, slot
+    # The slot schema node needs a non-space first and last character; nothing is trimmed.
+    if value[:1].isspace() or value[-1:].isspace():
+        return STATE_REFUSED, slot
     try:
         draft.bind_slots(draft_text, {slot: value})
     except ValueError:

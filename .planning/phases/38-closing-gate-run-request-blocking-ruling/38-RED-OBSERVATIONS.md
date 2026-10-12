@@ -424,3 +424,19 @@ RED, before the fix (`-rf --tb=short`):
   together with the fix and its RED was not observed separately.
 
 GREEN, after the fix: both touched test files together `57 passed in 19.27s`.
+
+## 38-10 Task 1 -- the gate is reached and not performed
+
+N0 = 267. K = 565dd1c750a6e01cd3d2d1096b522492d717193d.
+
+1. Preconditions on K:
+   - `git ls-files --error-unmatch $PH/38-09-SUMMARY.md` printed the path, EXIT=0.
+   - `git diff --quiet -- src tests docs/demo3 $PH/38-REVIEW-PACKET.md $REC; echo EXIT=$?` -> `EXIT=0`.
+   - `git status --porcelain -- CLAUDE.md | wc -l` -> `0`.
+2. Targeted run (seven files, background, no other test process): `140 passed in 56.79s`.
+3. Verify command output: `([], 'NOT_PERFORMED', [None, None, None, None, None, None, None, None, None, None, None], [None, None, None, None, None, None, None, None, None, None, None], True, False)`, EXIT=0.
+4. No ruling record: RUN_REQUEST_RULING_RECORD.json EXIT=1; RUN_REQUEST_RULING_RECORD.schema.json EXIT=1; tests/test_demo3_run_request_ruling_record.py EXIT=1.
+5. Tracking: K = 565dd1c750a6e01cd3d2d1096b522492d717193d, T = 565dd1c750a6e01cd3d2d1096b522492d717193d, `git rev-list --count "$K..$T"` -> `0`.
+6. Ask calls: `(('REQUEST', 'TARGET', 'SHA', 'OWNER'), ('SCOPE', 'W1', 'CARRIED_RESHARD', 'CARRIED_CODE'), ('CARRIED_CRLF', 'CARRIED_WARNINGS', 'CARRIED_REPAIR'))`; QUESTIONS_DIGEST `71b0b29320ad196bdf905fa3827ee33668aabebc4f2d589e05a9b5118a4f3e4c`.
+
+All eleven items read NOT YET ASKED and NOT YET RULED. This section records no ruling.

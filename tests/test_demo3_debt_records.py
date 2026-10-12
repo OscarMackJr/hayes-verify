@@ -599,6 +599,15 @@ def citation_route_problems(record: dict) -> list[str]:
         used |= ids
     for cite in sorted(set(cite_ids) - used):
         problems.append(f"{cite}: used by no row")
+    # CR39-C6: the table is checked both ways. A row may route to a cite only when that cite's
+    # Rows cell lists the row; otherwise any row could be called ruled on a ruling about another.
+    listed: dict[str, set[str]] = {}
+    for row in record["cites"]:
+        listed.setdefault(row[0], set()).update(row[1].split())
+    for row_id, ids in sorted(routes.items()):
+        for cite in sorted(ids & set(cite_ids)):
+            if row_id not in listed[cite]:
+                problems.append(f"{row_id}: route names {cite}, whose Rows cell does not list it")
     disposition_ids = {row[0] for row in record["disp"]}
     for row in record["cites"]:
         for row_id in row[1].split():
@@ -606,6 +615,39 @@ def citation_route_problems(record: dict) -> list[str]:
                 problems.append(f"{row[0]}: lists {row_id}, which is not a row")
             elif row[0] not in routes.get(row_id, set()):
                 problems.append(f"{row[0]}: listed for {row_id}, whose route does not name it")
+    return problems
+
+
+# CR39-C6: the rows ruled by a citation, pinned. Later plans of this phase move only rows routed
+# to a checkpoint group (to `ruled`, keeping that route) and the four close-run rows (to
+# `closed`); neither movement touches this set, so any change to it is a defect.
+CITATION_RULED_ROWS: Final[frozenset[str]] = frozenset(
+    {
+        "TD33-03",
+        "TD34-03",
+        "TD35-06a",
+        "TD35-06b",
+        "TD37-01",
+        "TD37-03",
+        "TD37-05",
+        "TD37-07a",
+        "TD37-08",
+        "TD38-07a",
+        "TDMS-01a",
+        "TDMS-04a",
+    }
+)
+
+
+def ruled_pin_problems(record: dict) -> list[str]:
+    """One message per row that joined or left the pinned set of citation-ruled rows."""
+    problems: list[str] = []
+    routed = {row[0] for row in record["disp"] if row[3].startswith("citation:")}
+    ruled = {row[0] for row in record["disp"] if row[2] == "ruled" and row[0] in routed}
+    for row_id in sorted(routed - CITATION_RULED_ROWS):
+        problems.append(f"{row_id}: routed to a citation but not a pinned citation-ruled row")
+    for row_id in sorted(CITATION_RULED_ROWS - ruled):
+        problems.append(f"{row_id}: a pinned citation-ruled row no longer reads ruled by citation")
     return problems
 
 
@@ -902,3 +944,57 @@ def test_an_audit_item_with_an_empty_leaves_cell_is_reported() -> None:
     assert len(record["disp"]) == LEAF_COUNT
     assert not any(row[0] == "TD33-01" for row in record["disp"])
     assert record_problems(items, planted, REPO_ROOT) == ["TD33-01: no leaf row"]
+
+
+def _moved(text: str, row_id: str, state: str, route: str, evidence: str | None = None) -> dict:
+    """The parsed record after one disposition row is given another state and route."""
+    lines = text.split("\n")
+    _edit_cell(lines, row_id, 2, state)
+    _edit_cell(lines, row_id, 3, route)
+    if evidence is not None:
+        _edit_cell(lines, row_id, 4, evidence)
+    return parse_record("\n".join(lines))
+
+
+def test_a_row_ruled_on_a_citation_that_does_not_list_it_is_reported() -> None:
+    # CR39-C6: the reviewer's three flips, with the citation table untouched. C01 lists TD33-03.
+    text = disposition_text()
+    items = audit_items(audit_text())
+    real = parse_record(text)
+    assert citation_route_problems(real) == []
+    assert ruled_pin_problems(real) == []
+    by_citation = {r[0] for r in real["disp"] if r[2] == "ruled" and r[3].startswith("citation:")}
+    assert by_citation == CITATION_RULED_ROWS
+    assert len(CITATION_RULED_ROWS) == 12
+    for row_id in ("TD33-01", "TD35-04", "TDMS-01c"):
+        flipped = _moved(text, row_id, "ruled", "citation:C01")
+        assert coverage_problems(items, flipped) == [], row_id
+        assert citation_route_problems(flipped) == [
+            f"{row_id}: route names C01, whose Rows cell does not list it"
+        ]
+        assert ruled_pin_problems(flipped) == [
+            f"{row_id}: routed to a citation but not a pinned citation-ruled row"
+        ]
+    # The same flip with the row also written into the cite's Rows cell: the pin still sees it.
+    lines = text.split("\n")
+    _edit_cell(lines, "TD33-01", 2, "ruled")
+    _edit_cell(lines, "TD33-01", 3, "citation:C01")
+    start = lines.index("## Cited rulings")
+    index = next(i for i in range(start, len(lines)) if lines[i].startswith("| C01 |"))
+    lines[index] = lines[index].replace("| C01 | TD33-03 |", "| C01 | TD33-03 TD33-01 |", 1)
+    listed = parse_record("\n".join(lines))
+    assert citation_route_problems(listed) == []
+    assert ruled_pin_problems(listed) == [
+        "TD33-01: routed to a citation but not a pinned citation-ruled row"
+    ]
+    # A pinned row that stops being ruled by its citation is reported as well.
+    left = _moved(text, "TD33-03", "NOT YET RULED", "close-run")
+    assert ruled_pin_problems(left) == [
+        "TD33-03: a pinned citation-ruled row no longer reads ruled by citation"
+    ]
+    # What plan 39-11 does is not a defect: a checkpoint row becomes ruled and keeps its route.
+    sha = "a" * 40
+    later = _moved(text, "TD33-05", "ruled", "checkpoint:G1", f"answered at {sha}")
+    assert coverage_problems(items, later) == []
+    assert citation_route_problems(later) == []
+    assert ruled_pin_problems(later) == []

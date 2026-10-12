@@ -1,0 +1,204 @@
+"""D39-08 (TD-02): two Phase 37 security statements gain an enforcing test each.
+
+The Phase 37 security record, section "Unregistered Flags", names a `network-loopback` flag that has
+no register row. `test_the_loopback_legs_address_only_loopback_hosts` registers it: every host the
+fixture share legs address, in `test_demo3_fixture_run_seal.py` and
+`test_demo3_fixture_run_launcher.py`, is `localhost` or `127.0.0.1`. A host is found in two forms: a
+string constant that is the default of a parameter named `host` or the value of a keyword argument
+named `host`, and the host segment of a string constant that begins with two backslashes (a share
+path literal). Docstrings are not counted. The plan's behavior text named only the first form; the
+second was added by an orchestrator decision on a plan defect (not a developer ruling), because one
+share leg spells its host inside a path literal.
+
+The row T-37-90 of that record cites a test that does not diff anything. It is superseded, not
+edited, by `test_the_four_existing_sweep_modules_are_unchanged_since_phase_37`: the four existing
+sweep modules are compared with their blobs at the Phase 37 baseline, with the blobs at HEAD, and
+with the bytes on disk.
+
+Not shown: the loopback check reads literals in two test files and cannot see an operating-system
+share access. The baseline check pins four files to one commit; a later milestone that edits one of
+them re-baselines it deliberately.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo3_debt_security_rows.py
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Final
+
+import demo3_run_request_ruling_builder as rb
+import pytest
+
+from hayes_verify import demo1a_git_reader as reader
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+BS: Final[str] = chr(92)
+LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1"})
+LOOPBACK_FILES: Final[tuple[str, ...]] = (
+    "tests/test_demo3_fixture_run_seal.py",
+    "tests/test_demo3_fixture_run_launcher.py",
+)
+HOST_FLOOR: Final[int] = 6
+PHASE_37_BASELINE: Final[str] = "787de8ac71f0fd1f268cd2bb9b7f277784a1d092"
+SWEEP_MODULES: Final[tuple[str, ...]] = (
+    "tests/test_aa4_suite_credential_sweep.py",
+    "tests/test_aa4_suite_offline.py",
+    "tests/test_aa4_run_record_sink.py",
+    "tests/test_demo3_layer_hygiene.py",
+)
+
+
+def _share_host(value: str) -> str | None:
+    """The host segment of a share path literal, or None when the literal names no host."""
+    prefix = BS + BS
+    if not value.startswith(prefix):
+        return None
+    rest = value[2:]
+    if rest.startswith(("?" + BS, "." + BS)):
+        rest = rest[2:]
+        if not rest.upper().startswith("UNC" + BS):
+            return None
+        rest = rest[4:]
+    host = rest.split(BS)[0]
+    return host or None
+
+
+def host_sites(source_text: str) -> list[tuple[int, str]]:
+    """Every `(line, host)` the source names, in the two forms of the module docstring."""
+    tree = ast.parse(source_text)
+    skipped: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = node.body
+            first = body[0] if body else None
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                skipped.add(id(first.value))
+    found: list[tuple[int, str]] = []
+    claimed: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = node.args
+            positional = [*args.posonlyargs, *args.args]
+            pairs = list(zip(positional[len(positional) - len(args.defaults) :], args.defaults))
+            pairs += [(a, d) for a, d in zip(args.kwonlyargs, args.kw_defaults) if d is not None]
+            for argument, default in pairs:
+                if (
+                    argument.arg == "host"
+                    and isinstance(default, ast.Constant)
+                    and isinstance(default.value, str)
+                ):
+                    found.append((default.lineno, default.value))
+                    claimed.add(id(default))
+        elif isinstance(node, ast.Call):
+            for keyword in node.keywords:
+                value = keyword.value
+                if (
+                    keyword.arg == "host"
+                    and isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                ):
+                    found.append((value.lineno, value.value))
+                    claimed.add(id(value))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in skipped or id(node) in claimed:
+                continue
+            host = _share_host(node.value)
+            if host is not None:
+                found.append((node.lineno, host))
+    return sorted(found)
+
+
+def host_literals(source_text: str) -> list[str]:
+    """Every host the source names, as text."""
+    return [host for _line, host in host_sites(source_text)]
+
+
+def loopback_problems(named_sources: dict[str, str]) -> list[str]:
+    """One message per host outside `LOOPBACK_HOSTS`."""
+    problems: list[str] = []
+    for name, text in sorted(named_sources.items()):
+        for line, host in host_sites(text):
+            if host not in LOOPBACK_HOSTS:
+                problems.append(f"{name}:{line}: host {host!r} is not loopback")
+    return problems
+
+
+def sweep_module_problems(
+    baseline: dict[str, bytes], head: dict[str, bytes], disk: dict[str, bytes]
+) -> list[str]:
+    """One message per sweep module whose HEAD or on-disk bytes differ from the baseline blob."""
+    problems: list[str] = []
+    for path in sorted(set(baseline) | set(head) | set(disk)):
+        if path not in baseline or path not in head or path not in disk:
+            problems.append(f"{path}: missing from one of the three inputs")
+            continue
+        if head[path] != baseline[path]:
+            problems.append(f"{path}: the blob at HEAD differs from the baseline blob")
+        no_cr = b"\r" not in baseline[path]
+        if no_cr and disk[path].replace(b"\r\n", b"\n") != baseline[path]:
+            problems.append(f"{path}: the bytes on disk differ from the baseline blob")
+    return problems
+
+
+def test_the_loopback_legs_address_only_loopback_hosts() -> None:
+    sources = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in LOOPBACK_FILES}
+    hosts = [host for text in sources.values() for host in host_literals(text)]
+    assert len(hosts) >= HOST_FLOOR, hosts
+    assert loopback_problems(sources) == []
+
+
+def _planted(form: str) -> str:
+    remote = "10." + "0.0." + "5"
+    if form == "default":
+        return f'def share(path, host="{remote}"):\n    return path\n'
+    if form == "keyword":
+        return f'value = share("p", host="{remote}")\n'
+    literal = BS + BS + remote + BS + "c$" + BS + "x"
+    return f"value = Path({literal!r})\n"
+
+
+@pytest.mark.parametrize("form", ["default", "keyword", "share_literal"])
+def test_a_planted_remote_host_is_refused(form: str) -> None:
+    problems = loopback_problems({"planted.py": _planted(form)})
+    assert len(problems) == 1, (form, problems)
+    assert "is not loopback" in problems[0]
+    local = 'def share(path, host="localhost"):\n    return path\nshare("p", host="127.0.0.1")\n'
+    assert loopback_problems({"planted.py": local}) == []
+
+
+def test_a_docstring_is_not_counted() -> None:
+    docstring = '"""' + BS * 4 + "10.0.0.5" + BS * 2 + 'd"""\n'
+    assert ast.parse(docstring).body
+    assert host_literals(docstring) == []
+
+
+def _head_commit() -> str:
+    return reader.resolve_head_commit(repository_root=REPO_ROOT)
+
+
+def test_the_four_existing_sweep_modules_are_unchanged_since_phase_37() -> None:
+    head_commit = _head_commit()
+    assert reader.is_ancestor(PHASE_37_BASELINE, head_commit, repository_root=REPO_ROOT)
+    baseline = {m: rb.blob_bytes_at(PHASE_37_BASELINE, m) for m in SWEEP_MODULES}
+    head = {m: rb.blob_bytes_at(head_commit, m) for m in SWEEP_MODULES}
+    disk = {m: (REPO_ROOT / m).read_bytes() for m in SWEEP_MODULES}
+    assert all(baseline.values())
+    problems = sweep_module_problems(baseline, head, disk)
+    assert problems == [], f"{problems}; update PHASE_37_BASELINE deliberately, never to pass"
+
+
+def test_a_changed_sweep_module_is_reported() -> None:
+    same = {"a.py": b"one\ntwo\n"}
+    assert sweep_module_problems(same, dict(same), dict(same)) == []
+    changed = {"a.py": b"one\ntwp\n"}
+    at_head = sweep_module_problems(same, changed, dict(same))
+    assert len(at_head) == 1 and "HEAD" in at_head[0]
+    on_disk = sweep_module_problems(same, dict(same), changed)
+    assert len(on_disk) == 1 and "disk" in on_disk[0]
+    crlf = {"a.py": b"one\r\ntwo\r\n"}
+    assert sweep_module_problems(same, dict(same), crlf) == []

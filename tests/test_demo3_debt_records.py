@@ -33,6 +33,8 @@ from typing import Final
 import demo3_run_request_ruling_builder as rb
 import pytest
 
+from hayes_verify import demo1a_git_reader as reader
+
 REPO_ROOT: Final[Path] = rb.REPO_ROOT
 PHASE_DIR: Final[Path] = REPO_ROOT / ".planning" / "phases" / "39-address-tech-debt-33-38"
 DISPOSITION_PATH: Final[Path] = PHASE_DIR / "39-DISPOSITION.md"
@@ -422,3 +424,371 @@ def test_the_handoff_names_the_authorizes_nothing_test() -> None:
     assert any("missing test function" in p for p in handoff_problems(renamed, REPO_ROOT))
     no_heading = real.replace(HANDOFF_HEADINGS[0], "## Something else")
     assert any("missing heading" in p for p in handoff_problems(no_heading, REPO_ROOT))
+
+
+# ---------------------------------------------------------------------------------------------
+# Cited rulings against source bytes (D39-19), superseding statements (D39-22), re-audit (D39-25)
+# ---------------------------------------------------------------------------------------------
+
+CITATION_FLOOR: Final[int] = 14
+GATE_PATH: Final[str] = (
+    ".planning/phases/38-closing-gate-run-request-blocking-ruling/38-CHECKPOINT-RUN-REQUEST-GATE.md"
+)
+GATE_ANCHORS: Final[dict[str, str]] = {
+    "C01": "## CARRIED_RESHARD",
+    "C02": "## CARRIED_CODE",
+    "C03": "## CARRIED_CRLF",
+    "C04": "## CARRIED_WARNINGS",
+    "C05": "## CARRIED_REPAIR",
+}
+LOOKUP_ERRORS: Final = (reader.GitReadError, ValueError, KeyError, OSError)
+PHASE_38_DIR: Final[str] = ".planning/phases/38-closing-gate-run-request-blocking-ruling/"
+VALIDATION_34: Final[str] = (
+    ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/"
+    "34-VALIDATION.md"
+)
+VERIFICATION_36: Final[str] = (
+    ".planning/phases/36-collectors-evaluators-21-controls/36-VERIFICATION.md"
+)
+_SUMMARY_PATH: Final = re.compile(r"^\.planning/phases/3[3-8]-[^/]+/[^/]+-SUMMARY\.md$")
+_S4_FIGURES: Final = re.compile(
+    r"(\d+) SUMMARY files; (\d+) carry a `requirements:` key, "
+    r"(\d+) carry a `requirements-completed:` key, (\d+) carry neither key, "
+    r"and (\d+) carry an empty list"
+)
+_COMMIT_ID: Final = re.compile(r"^[0-9a-f]{40}$")
+_HEADING: Final = re.compile(r"^(#+) ")
+
+
+def _unwrap(cell: str) -> str:
+    """A table cell without its one pair of enclosing backticks."""
+    if len(cell) >= 2 and cell.startswith("`") and cell.endswith("`"):
+        return cell[1:-1]
+    return cell
+
+
+def _anchor_span(lines: list[str], anchor: str) -> tuple[int, int]:
+    """The `(start, end)` line indexes of the block of the one heading starting with `anchor`."""
+    matches = []
+    for index, line in enumerate(lines):
+        if not line.startswith(anchor):
+            continue
+        rest = line[len(anchor) :]
+        if rest and (rest[0].isalnum() or rest[0] == "_"):
+            continue
+        matches.append(index)
+    if len(matches) != 1:
+        raise ValueError(f"{len(matches)} headings start with {anchor!r}, expected 1")
+    start = matches[0]
+    level = len(_HEADING.match(lines[start]).group(1)) if _HEADING.match(lines[start]) else 0
+    for end in range(start + 1, len(lines)):
+        found = _HEADING.match(lines[end])
+        if found and len(found.group(1)) <= level:
+            return start, end
+    return start, len(lines)
+
+
+def anchored_block(text: str, anchor: str) -> list[str]:
+    """The lines from the single heading starting with `anchor` to the next heading of its level.
+
+    Zero or several matching headings raise `ValueError`.
+    """
+    lines = text.split("\n")
+    start, end = _anchor_span(lines, anchor)
+    return lines[start:end]
+
+
+def citation_problems(
+    cites: list[tuple[str, ...]], *, blob_at, is_ancestor, head: str
+) -> list[str]:
+    """One message per cite whose commit, blob or quote does not hold.
+
+    `blob_at(commit, path)` returns bytes and `is_ancestor(commit, head)` returns a bool; both are
+    parameters so that the controls can replace them. Errors from either are problems, never
+    exceptions.
+    """
+    problems: list[str] = []
+    for cite, _rows, file_cell, commit, anchor_cell, quote_cell in cites:
+        path, anchor, quote = _unwrap(file_cell), _unwrap(anchor_cell), _unwrap(quote_cell)
+        if not _COMMIT_ID.match(commit):
+            problems.append(f"{cite}: commit {commit!r} is not 40 hex characters")
+            continue
+        try:
+            ancestor = is_ancestor(commit, head)
+        except LOOKUP_ERRORS as error:
+            problems.append(f"{cite}: ancestry of {commit} cannot be read ({error})")
+            continue
+        if not ancestor:
+            problems.append(f"{cite}: commit {commit} is not an ancestor of HEAD")
+            continue
+        try:
+            text = blob_at(commit, path).decode("utf-8").replace("\r\n", "\n")
+        except LOOKUP_ERRORS as error:
+            problems.append(f"{cite}: {path} cannot be read at {commit} ({error})")
+            continue
+        scope = text.split("\n")
+        if anchor != "-":
+            try:
+                scope = anchored_block(text, anchor)
+            except ValueError as error:
+                problems.append(f"{cite}: anchor problem ({error})")
+                continue
+        if not any(quote in line for line in scope):
+            where = f"the block {anchor!r}" if anchor != "-" else "any line"
+            problems.append(f"{cite}: the quote is not on one line of {where} of {path}")
+    return problems
+
+
+def citation_route_problems(record: dict) -> list[str]:
+    """One message per mismatch between the `citation:` routes and the citation table."""
+    problems: list[str] = []
+    cite_ids = [row[0] for row in record["cites"]]
+    for cite, count in collections.Counter(cite_ids).items():
+        if count > 1:
+            problems.append(f"{cite}: cited more than once in the table")
+    routes: dict[str, set[str]] = {}
+    for row in record["disp"]:
+        if row[3].startswith("citation:"):
+            routes[row[0]] = set(row[3][len("citation:") :].split(","))
+    used: set[str] = set()
+    for row_id, ids in sorted(routes.items()):
+        for cite in sorted(ids - set(cite_ids)):
+            problems.append(f"{row_id}: route names {cite}, which the table lacks")
+        used |= ids
+    for cite in sorted(set(cite_ids) - used):
+        problems.append(f"{cite}: used by no row")
+    disposition_ids = {row[0] for row in record["disp"]}
+    for row in record["cites"]:
+        for row_id in row[1].split():
+            if row_id not in disposition_ids:
+                problems.append(f"{row[0]}: lists {row_id}, which is not a row")
+            elif row[0] not in routes.get(row_id, set()):
+                problems.append(f"{row[0]}: listed for {row_id}, whose route does not name it")
+    return problems
+
+
+def _real_is_ancestor(commit: str, head: str) -> bool:
+    return reader.is_ancestor(commit, head, repository_root=REPO_ROOT)
+
+
+def _head() -> str:
+    return reader.resolve_head_commit(repository_root=REPO_ROOT)
+
+
+def _cite_row(record: dict, cite_id: str) -> tuple[str, ...]:
+    return next(row for row in record["cites"] if row[0] == cite_id)
+
+
+def _with(row: tuple[str, ...], index: int, value: str) -> tuple[str, ...]:
+    return row[:index] + (value,) + row[index + 1 :]
+
+
+def test_cited_rulings_match_their_source_bytes() -> None:
+    record = parse_record(disposition_text())
+    cites = record["cites"]
+    assert len(cites) >= CITATION_FLOOR
+    assert citation_route_problems(record) == []
+    problems = citation_problems(
+        cites, blob_at=rb.blob_bytes_at, is_ancestor=_real_is_ancestor, head=_head()
+    )
+    assert problems == []
+    for cite_id, anchor in GATE_ANCHORS.items():
+        row = _cite_row(record, cite_id)
+        assert _unwrap(row[2]) == GATE_PATH
+        assert _unwrap(row[4]) == anchor
+        assert row[3] == "d667f67bdae58ed821e0758f7c6423d7d730e7a7"
+
+
+CITATION_FORMS: Final[tuple[str, ...]] = (
+    "quote_one_character_changed",
+    "quote_from_another_block",
+    "commit_not_an_ancestor",
+    "commit_unreadable",
+    "file_absent_at_commit",
+)
+
+
+@pytest.mark.parametrize("form", CITATION_FORMS)
+def test_a_planted_altered_quote_or_non_ancestor_is_refused(form: str) -> None:
+    record = parse_record(disposition_text())
+    head = _head()
+    real = _cite_row(record, "C01")
+    assert (
+        citation_problems(
+            [real], blob_at=rb.blob_bytes_at, is_ancestor=_real_is_ancestor, head=head
+        )
+        == []
+    )
+    blob_at = rb.blob_bytes_at
+    is_ancestor = _real_is_ancestor
+    cite = real
+    if form == "quote_one_character_changed":
+        cite = _with(real, 5, '`**Option selected (verbatim):** "Let stanD"`')
+    elif form == "quote_from_another_block":
+        cite = _cite_row(record, "C02")
+        original = rb.blob_bytes_at(cite[3], GATE_PATH).decode("utf-8")
+        lines = original.replace("\r\n", "\n").split("\n")
+        start, end = _anchor_span(lines, GATE_ANCHORS["C02"])
+        quote = _unwrap(cite[5])
+        changed = [
+            line.replace(quote, "Held") if start <= i < end else line
+            for i, line in enumerate(lines)
+        ]
+        assert changed != lines
+        altered = "\n".join(changed).encode("utf-8")
+
+        def blob_at(commit: str, path: str) -> bytes:
+            return (
+                altered
+                if (commit, path) == (cite[3], GATE_PATH)
+                else rb.blob_bytes_at(commit, path)
+            )
+
+        # The quote still sits on a line of another block of the same file.
+        assert quote in "\n".join(changed)
+    elif form == "commit_not_an_ancestor":
+
+        def is_ancestor(commit: str, head: str) -> bool:
+            return False
+
+    elif form == "commit_unreadable":
+        cite = _with(real, 3, "0" * 40)
+    else:
+        cite = _with(real, 2, "`" + _unwrap(real[2]) + ".absent`")
+    problems = citation_problems([cite], blob_at=blob_at, is_ancestor=is_ancestor, head=head)
+    assert problems, form
+
+
+def _frontmatter(text: str) -> list[str]:
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return []
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            return lines[1:index]
+    return []
+
+
+def statement_sections(record_text: str) -> dict[str, str]:
+    """The text of statements S1 to S4 of the section "Superseding statements"."""
+    lines = record_text.split("\n")
+    start = lines.index("## Superseding statements")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    statements: dict[str, list[str]] = {}
+    current = ""
+    for line in lines[start + 1 : end]:
+        found = re.match(r"^(S\d)\. ", line)
+        if found:
+            current = found.group(1)
+            statements[current] = []
+        if current:
+            statements[current].append(line.strip())
+    return {key: " ".join(part for part in parts if part) for key, parts in statements.items()}
+
+
+def statement_facts(repository_root: Path) -> dict:
+    """The facts the statements rest on, re-read from the blobs at HEAD."""
+    head = reader.resolve_head_commit(repository_root=repository_root)
+    blobs = reader.walk_blobs(head, repository_root=repository_root)
+
+    def at(path: str) -> str:
+        return rb.blob_bytes_at(head, path, repository_root=repository_root).decode("utf-8")
+
+    validation = _frontmatter(at(PHASE_38_DIR + "38-VALIDATION.md").replace("\r\n", "\n"))
+    verification = _frontmatter(at(VERIFICATION_36).replace("\r\n", "\n"))
+    latency = [
+        line
+        for line in at(VALIDATION_34).replace("\r\n", "\n").split("\n")
+        if "Feedback latency" in line
+    ]
+    summaries = sorted(path for path in blobs if _SUMMARY_PATH.match(path))
+    with_requirements = with_completed = neither = empty = 0
+    for path in summaries:
+        keys = _frontmatter(at(path).replace("\r\n", "\n"))
+        has_requirements = any(line.startswith("requirements:") for line in keys)
+        has_completed = any(line.startswith("requirements-completed:") for line in keys)
+        with_requirements += has_requirements
+        with_completed += has_completed
+        neither += not (has_requirements or has_completed)
+        empty += any(
+            line.replace(" ", "") in ("requirements:[]", "requirements-completed:[]")
+            for line in keys
+        )
+    return {
+        "security_tracked": PHASE_38_DIR + "38-SECURITY.md" in blobs,
+        "validation_tracked": PHASE_38_DIR + "38-VALIDATION.md" in blobs,
+        "validation_lines": validation,
+        "fingerprint_omitted": any(
+            line.startswith("fingerprint: omitted") for line in verification
+        ),
+        "latency_lines": latency,
+        "summaries": (len(summaries), with_requirements, with_completed, neither, empty),
+    }
+
+
+def statement_problems(record_text: str, facts: dict) -> list[str]:
+    """One message per statement whose stated fact differs from the re-read fact."""
+    statements = statement_sections(record_text)
+    problems: list[str] = []
+    for key in ("S1", "S2", "S3", "S4"):
+        if key not in statements:
+            problems.append(f"{key}: statement not found")
+    if problems:
+        return problems
+    if not (facts["security_tracked"] and facts["validation_tracked"]):
+        problems.append("S1: 38-SECURITY.md or 38-VALIDATION.md is not tracked at HEAD")
+    for literal in ("status: validated", "nyquist_compliant: true"):
+        if f"`{literal}`" not in statements["S1"]:
+            problems.append(f"S1: the statement does not give {literal!r}")
+        if literal not in facts["validation_lines"]:
+            problems.append(f"S1: 38-VALIDATION.md frontmatter lacks {literal!r}")
+    if "status: draft" in facts["validation_lines"]:
+        problems.append("S1: 38-VALIDATION.md is still a draft")
+    if "fingerprint: omitted" not in statements["S2"] or not facts["fingerprint_omitted"]:
+        problems.append("S2: the omitted fingerprint line is not both stated and present")
+    unticked = [line for line in facts["latency_lines"] if line.startswith("- [ ] ")]
+    if "unticked" not in statements["S3"] or len(unticked) != 1:
+        problems.append("S3: the unticked latency box is not both stated and present")
+    found = _S4_FIGURES.search(statements["S4"])
+    if not found:
+        problems.append("S4: the statement's figures could not be parsed")
+    elif tuple(int(group) for group in found.groups()) != tuple(facts["summaries"]):
+        problems.append(f"S4: stated {found.groups()}, measured {facts['summaries']}")
+    return problems
+
+
+def test_the_superseding_statements_rest_on_measured_facts() -> None:
+    record_text = disposition_text()
+    facts = statement_facts(REPO_ROOT)
+    assert statement_problems(record_text, facts) == []
+    drafted = dict(facts, validation_lines=["status: draft"])
+    assert statement_problems(record_text, drafted) != []
+    shifted = dict(facts, summaries=(63, 33, 13, 18, 2))
+    assert any("S4" in problem for problem in statement_problems(record_text, shifted))
+    ticked = dict(facts, latency_lines=["- [x] Feedback latency < 60s"])
+    assert any("S3" in problem for problem in statement_problems(record_text, ticked))
+
+
+def reaudit_problems(later_audit_text: str, record_text: str) -> list[str]:
+    """One message per `tech_debt` item of a later audit whose digest the record's map lacks."""
+    known = {row[2] for row in parse_record(record_text)["map"]}
+    problems: list[str] = []
+    for group, item in audit_items(later_audit_text):
+        if item_digest(item) not in known:
+            problems.append(f"{group}: item {item_digest(item)} is absent from the record")
+    return problems
+
+
+def test_a_later_audit_item_absent_from_the_record_is_reported() -> None:
+    text = audit_text()
+    record_text = disposition_text()
+    assert reaudit_problems(text, record_text) == []
+    lines = text.split("\n")
+    last = max(i for i, line in enumerate(lines) if _ITEM_LINE.match(line))
+    added = lines[: last + 1] + ['      - "A later item the record never saw"'] + lines[last + 1 :]
+    problems = reaudit_problems("\n".join(added), record_text)
+    assert len(problems) == 1
+    assert item_digest("A later item the record never saw") in problems[0]
+    reworded = text.replace("Re-sharding decision open", "Re-sharding decision is open", 1)
+    assert reworded != text
+    assert len(reaudit_problems(reworded, record_text)) == 1

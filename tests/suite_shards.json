@@ -225,6 +225,7 @@
         "tests/test_demo3_control_evaluators.py",
         "tests/test_demo3_criteria_gate.py",
         "tests/test_demo3_criteria_ruling_record.py",
+        "tests/test_demo3_debt_closure_allowlist.py",
         "tests/test_demo3_debt_seam_and_schema.py",
         "tests/test_demo3_degraded_inputs.py",
         "tests/test_demo3_evaluator_output.py",

@@ -38,6 +38,25 @@ HEADING_PREFIX: Final[str] = "## Scope amendment"
 SECTION_LENGTH: Final[int] = 1830
 SECTION_SHA256: Final[str] = "dc46a693d4548420e862b335f0b13bbaf28e2d80964a38125e7eb32e06746927"
 REQUEST_PATH: Final[str] = "docs/demo3/RUN_AUTHORIZATION_REQUEST.json"
+BASE_COMMIT: Final[str] = "87b5711700d9c5446c81c4686210d3860d4d17b8"
+PHASE_PREFIXES: Final[tuple[str, ...]] = (
+    ".planning/phases/33-governed-suite-runtime-sharded-full-suite/",
+    ".planning/phases/34-per-control-evidence-design-w1-request-blocking-design-rulin/",
+    ".planning/phases/35-acquisition-for-the-four-classes/",
+    ".planning/phases/36-collectors-evaluators-21-controls/",
+    ".planning/phases/37-fixture-end-to-end-package/",
+    ".planning/phases/38-closing-gate-run-request-blocking-ruling/",
+)
+BASE_RECORD_COUNT: Final[int] = 210
+UAT_PATH: Final[str] = ".planning/phases/35-acquisition-for-the-four-classes/35-UAT.md"
+UAT_BLOB: Final[str] = "b676614dc317b1b1cf6023f4cfcaae127b1ed18c"
+MANIFEST_PATH: Final[str] = "tests/suite_shards.json"
+RECORDED_FIGURES: Final[tuple] = (
+    1,
+    True,
+    4995,
+    (("shard-1", 1985, 2375.44), ("shard-2", 1443, 2321.62), ("shard-3", 1567, 2423.84)),
+)
 EM_DASH: Final[str] = chr(0x2014)
 
 
@@ -149,3 +168,106 @@ def test_the_section_pin_refuses_an_edit(form: str) -> None:
     planted = plant(raw)
     assert planted != raw
     assert section_problems(planted, SECTION_LENGTH, SECTION_SHA256) != []
+
+
+def shipped_record_problems(
+    base_map: dict[str, str], head_map: dict[str, str], allowed_additions: frozenset[str]
+) -> list[str]:
+    """Differences between two path-to-blob maps; a shipped record is superseded, never edited."""
+    problems: list[str] = []
+    for path, blob in sorted(base_map.items()):
+        if path not in head_map:
+            problems.append(f"shipped record removed: {path}")
+        elif head_map[path] != blob:
+            problems.append(f"shipped record edited in place: {path} {blob} -> {head_map[path]}")
+    for path in sorted(set(head_map) - set(base_map)):
+        if path not in allowed_additions:
+            problems.append(f"unexpected added path: {path}")
+    for path in sorted(allowed_additions - set(head_map)):
+        problems.append(f"expected addition missing: {path}")
+    return problems
+
+
+def _phase_map(commit: str) -> dict[str, str]:
+    blobs = reader.walk_blobs(commit, repository_root=REPO_ROOT)
+    return {p: b for p, (_mode, b) in blobs.items() if p.startswith(PHASE_PREFIXES)}
+
+
+def test_the_shipped_records_of_phases_33_to_38_are_unchanged() -> None:
+    head = _head()
+    assert reader.is_ancestor(BASE_COMMIT, head, repository_root=REPO_ROOT)
+    base_map = _phase_map(BASE_COMMIT)
+    head_map = _phase_map(head)
+    assert len(base_map) == BASE_RECORD_COUNT
+    assert all(path.endswith(".md") for path in base_map)
+    assert set(head_map) - set(base_map) == {UAT_PATH}
+    problems = shipped_record_problems(base_map, head_map, frozenset({UAT_PATH}))
+    assert problems == [], "a shipped record is superseded, never edited: " + repr(problems)
+
+
+@pytest.mark.parametrize("form", ["changed_blob", "removed_path", "extra_path"])
+def test_a_changed_shipped_record_is_reported(form: str) -> None:
+    base_map = {"a/one.md": "1" * 40, "a/two.md": "2" * 40}
+    allowed = frozenset({"a/new.md"})
+    head_map = dict(base_map, **{"a/new.md": "3" * 40})
+    assert shipped_record_problems(base_map, head_map, allowed) == []
+    if form == "changed_blob":
+        head_map["a/one.md"] = "9" * 40
+    elif form == "removed_path":
+        del head_map["a/two.md"]
+    else:
+        head_map["a/stray.md"] = "4" * 40
+    assert shipped_record_problems(base_map, head_map, allowed) != []
+
+
+def test_the_uat_record_is_tracked_and_unchanged() -> None:
+    head = _head()
+    blobs = reader.walk_blobs(head, repository_root=REPO_ROOT)
+    assert blobs[UAT_PATH][1] == UAT_BLOB, "the Phase 35 acceptance record was edited after commit"
+    committed = rb.blob_bytes_at(head, UAT_PATH, repository_root=REPO_ROOT)
+    on_disk = (REPO_ROOT / UAT_PATH).read_bytes()
+    if b"\r" not in committed:
+        on_disk = on_disk.replace(b"\r\n", b"\n")
+    assert on_disk == committed
+
+
+def recorded_figures(manifest: dict) -> tuple:
+    """The manifest's figures, without any `files` list."""
+    shards = tuple((s["name"], s["collected"], s["seconds"]) for s in manifest["shards"])
+    return (
+        manifest["manifest_version"],
+        manifest["measured"],
+        manifest["unsharded_collected"],
+        shards,
+    )
+
+
+def recorded_figure_problems(base_manifest: dict, current_manifest: dict) -> list[str]:
+    base, current = recorded_figures(base_manifest), recorded_figures(current_manifest)
+    if base == current:
+        return []
+    return [f"manifest recorded figures moved (a Phase 33 snapshot): {base} -> {current}"]
+
+
+def test_the_manifest_recorded_figures_equal_the_base_blob() -> None:
+    base = json.loads(rb.blob_bytes_at(BASE_COMMIT, MANIFEST_PATH, repository_root=REPO_ROOT))
+    current = json.loads((REPO_ROOT / MANIFEST_PATH).read_bytes())
+    assert recorded_figures(base) == RECORDED_FIGURES
+    assert recorded_figures(current) == RECORDED_FIGURES
+    assert recorded_figure_problems(base, current) == []
+
+
+@pytest.mark.parametrize("form", ["seconds", "collected", "unsharded_collected"])
+def test_a_moved_recorded_figure_is_reported(form: str) -> None:
+    base = json.loads(rb.blob_bytes_at(BASE_COMMIT, MANIFEST_PATH, repository_root=REPO_ROOT))
+    added = json.loads(json.dumps(base))
+    added["shards"][0]["files"].append("tests/test_zz_added_row.py")
+    assert recorded_figure_problems(base, added) == []
+    moved = json.loads(json.dumps(base))
+    if form == "seconds":
+        moved["shards"][1]["seconds"] += 1.0
+    elif form == "collected":
+        moved["shards"][2]["collected"] += 1
+    else:
+        moved["unsharded_collected"] += 1
+    assert recorded_figure_problems(base, moved) != []

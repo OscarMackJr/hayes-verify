@@ -141,3 +141,27 @@ The runtime permitted the on-disk disarm; no in-memory substitution was needed.
 - Draft file docs/demo3/RUN_AUTHORIZATION_DRAFT_AMENDMENT.md sha256 031b91d33b1613bafb1bd09434951b62064c6611453c643f60111dd0ff3630ae; request record digest cited in it 7571ec3cc64d0d558117f4164a2d27a130e4756f003ce778dcac3899ff2d9cf0 (equal to the 38-03 record). `git check-ignore` EXIT=1.
 - My own first draft of `test_the_carried_over_clauses_occur_in_the_v41_amendment` altered a clause by replacing the word "the", which not every clause contains; corrected in the test before the first commit (not a plan figure).
 - ruff on the two Python files: `All checks passed!`; `_reach_offenders` on each: `{}`. Commit acc85a117f; porcelain count 267.
+
+## 38-04 Task 2 -- RED
+
+Backup sha256 of tests/demo3_run_request_draft.py before both disarms: ca6154bc4b746b571ebd1ac1554f5bba125731a874562b79f64761db77fab308
+
+Disarm (1): `applied_problems` returns `[]`.
+- Node `tests/test_demo3_run_request_draft.py::test_the_draft_amendment_is_not_applied_to_claude_md`: `1 failed in 0.39s`
+  - `assert 'draft marker present: ## Scope amendment -- DEMO-3 one-run request (draft DEMO3-SCOPE-DRAFT-001)' in []`
+- Restored by hand-edit; sha256 ca6154bc4b746b571ebd1ac1554f5bba125731a874562b79f64761db77fab308 (equal to backup). `git status --porcelain -- CLAUDE.md | wc -l` printed 0.
+
+Disarm (2): `claude_prefix_problems` returns `[]`.
+- Node `tests/test_demo3_run_request_draft.py::test_claude_md_is_unedited_in_place`: `1 failed in 1.05s`
+  - `AssertionError: assert [] != []` on the copy with one byte changed inside the prefix.
+- Restored by hand-edit; sha256 ca6154bc4b746b571ebd1ac1554f5bba125731a874562b79f64761db77fab308 (equal to backup). `git status --porcelain -- CLAUDE.md | wc -l` printed 0.
+
+Both on-disk disarms were permitted by the runtime; no in-memory substitution was needed.
+
+## 38-04 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_draft.py` with `-rA`: `10 passed in 0.68s`; all ten nodes on PASSED lines.
+- The not-applied comparison removes all whitespace from both sides (not only collapsing runs), so a paste broken at a hyphen by a wrapper is still found; this is stricter than the plan's "collapsed form" and loosens nothing.
+- Measured CLAUDE.md prefix: length 9477, sha256 615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1 (equal to the pre-registration). Acceptance command printed `[] [] 9477 True`; `git diff --quiet -- CLAUDE.md` EXIT=0.
+- ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`. Commit 1ff4c65722; porcelain count 267.
+- Pin run (draft, run_request, w1_reach, w1_request, demo1a_phase28_governance, suite_shard_partition, demo1b_consumption_record, lint_line_length_regression, demo3_fixture_run_file_hygiene): `377 passed in 511.88s (0:08:31)`, 0 failed.

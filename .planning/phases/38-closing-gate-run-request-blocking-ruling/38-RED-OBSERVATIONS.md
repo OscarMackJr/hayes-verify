@@ -97,3 +97,27 @@ Leg 2 (import_problems rule (b), transport reach): the on-disk disarm was DENIED
 - Measured against pre-registered (all equal): the eight digests (EXPECTED_COUNTS ae2c49c0..., POST_CRITERIA 8c42d504..., PACKAGE 94826fc0..., TEST_ONLY a11b01b2..., COMPARISON 63c12343..., DESIGN_RECORD 275c8f5c..., W1 3791ab58..., transport 47b45c97...); live_reachable 0 and 0 with 21 of EMS_NOT_APPLICABLE_RULE_ABSENT; fixture_evaluable 0 and 16; count pairs DIFFER/AGREE/AGREE/AGREE with 0/16, 16/16, 0/0, 0/0 expected/observed; differ_marks 18 and 0; control_total 21; four limitation codes; target https://github.com/oscarmackjr-twg/RiskMVP at 42aa362c76980a934fbaa470e603b48c7ef4b0b7, TARGET-riskmvp-live, labels `Full profile: 21 controls` and `All six classes`; pinned_on 2026-09-27; row-class control counts 15, 2, 1, 1, 1, 1.
 - File sha256: RUN_AUTHORIZATION_REQUEST.json 7571ec3cc64d0d558117f4164a2d27a130e4756f003ce778dcac3899ff2d9cf0; .schema.json 36fda2f607d95163390be6ce64579f66aef6c36d57d4d0b1abb0cd66da6ac4c2; .md ac82120864dc7bff688b4a88eb15ecbe11a34fdcb61d3e4797d89df622679394.
 - ruff on the two Python files: `All checks passed!`; `_reach_offenders` on each: `{}`. Commit 0ba871f83a; porcelain count 267.
+
+## 38-03 Task 2 -- RED
+
+Backup sha256 of tests/demo3_run_request_builder.py before both disarms: 79789dddb3918fbc2942ef51220f55c01ae68c9cb13878701d0bf027988435d0
+
+Disarm (1): `authorizing_text_problems` returns `[]`.
+- Node `tests/test_demo3_run_request.py::test_the_request_states_that_no_run_is_authorized`: `1 failed in 0.23s`
+  - `AssertionError: is hereby` / `assert [] == ['term present: is hereby']`
+- Restored sha256: 79789dddb3918fbc2942ef51220f55c01ae68c9cb13878701d0bf027988435d0 (equal to backup); `git diff --quiet -- docs/demo3` EXIT=0.
+
+Disarm (2): `approval_text_problems` returns `[]`.
+- Node `tests/test_demo3_run_request.py::test_the_request_holds_no_words_of_approval`: `1 failed in 0.18s`
+  - `assert 0 == 1` on `len(b.approval_text_problems(raw + "\n" + sentence[0], claude)) == 1`
+- Restored sha256: 79789dddb3918fbc2942ef51220f55c01ae68c9cb13878701d0bf027988435d0 (equal to backup); `git diff --quiet -- docs/demo3` EXIT=0.
+
+Both on-disk disarms were permitted by the runtime; no substitution was needed.
+
+## 38-03 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request.py` with `-rA`: `17 passed in 5.56s`; all nine Task 2 nodes and the eight Task 1 nodes on PASSED lines.
+- Measured against pre-registered: the undeclared-key sweep covers 57 object nodes (measured, pinned in the test); longest source_code 33 and longest limitation code 56, both members of schema enums; schema has no maxLength.
+- ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`.
+- Pin run (run_request, run_request_endpoints, w1_reach, w1_request, demo2_layer_confinement, suite_shard_partition, demo1b_consumption_record, lint_line_length_regression, aa4_suite_credential_sweep, demo3_fixture_run_file_hygiene): `145 passed in 220.54s (0:03:40)`, 0 failed; includes test_no_hayes_ems_value_on_the_live_path, test_the_phase_37_file_list_is_complete, test_no_test_writes_the_real_consumption_record.
+- Acceptance command printed `[] True 2`. Request files unchanged since Task 1 (sha256 7571ec3c..., 36fda2f6..., ac821208...).

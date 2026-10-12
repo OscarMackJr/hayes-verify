@@ -65,6 +65,7 @@ HEADERS: Final[tuple[str, ...]] = (
     "Known nine",
 )
 OPTIONS_LINE: Final[str] = "`Accept`; `Not ruling now`"
+STEERING_WORDS: Final[tuple[str, ...]] = ("recommend", "suggest", "prefer", "default")
 NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
 NOT_YET_RULED: Final[str] = "NOT YET RULED"
 SELECTIONS: Final[tuple[str, ...]] = ('"Accept"', '"Not ruling now"', "Other")
@@ -345,6 +346,12 @@ def pin_problems(text: str) -> list[str]:
         for field in ("header", "question", "options"):
             if "recommend" in block[field].lower():
                 problems.append(f"{block['id']}: the {field} holds a recommendation")
+        # CR39-W3: a follow-up's question is outside the digest, so it is read for any word
+        # that steers toward an answer.
+        if _FOLLOW_UP.match(block["id"]):
+            for word in STEERING_WORDS:
+                if word in block["question"].lower():
+                    problems.append(f"{block['id']}: the follow-up question steers ({word})")
     return problems
 
 
@@ -667,13 +674,14 @@ def add_follow_up(text: str, parent: str, rows: list[str], question: str) -> str
     """The record text with one unruled follow-up block of `parent` appended.
 
     Pure, like `record_answer`. The block is numbered after the parent's last follow-up. Raises
-    `ValueError` when the grown record has a structural problem: the parent was not answered
-    `Other`, a row is outside the parent, or the question does not name exactly `rows`.
+    `ValueError` when the grown record has a structural or wording problem: the parent was not
+    answered `Other`, a row is outside the parent, the question does not name exactly `rows`,
+    or the question holds a steering word (CR39-W3).
     """
     _status, blocks = parse_checkpoint(text)
     taken = [b["id"] for b in blocks if b["id"].startswith(parent + "-F")]
     grown = text + follow_up_text(parent, len(taken) + 1, rows, question)
-    problems = checkpoint_problems(grown)
+    problems = checkpoint_problems(grown) + pin_problems(grown)
     if problems:
         raise ValueError(f"the follow-up cannot be added: {problems}")
     return grown
@@ -721,6 +729,12 @@ def _accepted_follow_up(text: str, parent: str, rows: list[str]) -> str:
     return with_answer(grown, f"{parent}-F1", '"Accept"', "none", ASKED_ON)
 
 
+def steering_follow_up(text: str, question: str) -> str:
+    """`text` with G1 answered `Other` and one unruled, otherwise valid follow-up for TD33-05."""
+    other = rederived(with_answer(text, "G1", "Other", "take the others out", ASKED_ON))
+    return other + follow_up_text("G1", 1, ["TD33-05"], question)
+
+
 def plant_checkpoint(text: str, form: str) -> str:
     """A copy of the record text with one defect of the named form."""
     if form in ("follow_up_under_a_parent_never_asked", "answered_follow_up_status_kept"):
@@ -728,6 +742,8 @@ def plant_checkpoint(text: str, form: str) -> str:
     if form == "follow_up_under_a_parent_not_answered_other":
         accepted = with_answer(text, "G3", '"Accept"', "none", ASKED_ON)
         return rederived(_accepted_follow_up(accepted, "G3", ["TD35-03"]))
+    if form == "recommendation_in_a_follow_up":
+        return steering_follow_up(text, "Do you accept TD33-05? (Suggested: Accept)")
     if form == "sentence_added_to_the_preamble":
         status_line = f"{STATUS_LABEL} NOT PERFORMED\n"
         assert text.count(status_line) == 1
@@ -783,6 +799,8 @@ PLANTED_CHECKPOINT_FORMS: Final[tuple[tuple[str, str], ...]] = (
     ),
     # CR39-W2
     ("sentence_added_to_the_preamble", "the text before the first block differs from its pinned"),
+    # CR39-W3
+    ("recommendation_in_a_follow_up", "G1-F1: the follow-up question steers (suggest)"),
 )
 # The reviewer's CR39-W2 input: a planted, false sentence. It is test data and no statement.
 PLANTED_SENTENCE: Final[str] = (
@@ -1565,6 +1583,12 @@ LIMB_LEGS: Final[tuple[tuple[str, str, str, str], ...]] = (
         "preamble_digest(text) != PREAMBLE_DIGEST",
         "False",
     ),
+    (
+        "recommendation_in_a_follow_up",
+        "pin_problems",
+        'word in block["question"].lower()',
+        "False",
+    ),
 )
 
 
@@ -1630,6 +1654,31 @@ def test_the_text_before_the_first_block_is_pinned() -> None:
     assert _problems_at(row, answered) == [
         f"TD33-05: the record at {COMMIT_A} differs from the pinned wording"
     ]
+
+
+@pytest.mark.parametrize("word", STEERING_WORDS)
+def test_a_follow_up_question_that_steers_is_reported(word: str) -> None:
+    # CR39-W3: the reviewer's input was "(Suggested: Accept)"; each listed word has its message.
+    base = checkpoint_text()
+    plain = steering_follow_up(base, "Do you accept TD33-05?")
+    assert all_problems(plain) == []
+    phrases = {
+        "recommend": "Do you accept TD33-05? (Recommended: Accept)",
+        "suggest": "Do you accept TD33-05? (Suggested: Accept)",
+        "prefer": "Do you accept TD33-05? Accept is preferred.",
+        "default": "Do you accept TD33-05? Accept is the default.",
+    }
+    assert set(phrases) == set(STEERING_WORDS)
+    planted = steering_follow_up(base, phrases[word])
+    assert checkpoint_problems(planted) == []
+    problems = all_problems(planted)
+    assert f"G1-F1: the follow-up question steers ({word})" in problems
+    assert all("G1-F1: the" in problem for problem in problems), problems
+    other = record_answer(base, "G1", ASKED_ON, typed="take the others out")
+    with pytest.raises(ValueError, match="the follow-up question steers"):
+        add_follow_up(other, "G1", ["TD33-05"], phrases[word])
+    # The word list reads follow-ups only: the seven pinned questions are held by their digest.
+    assert not any("steers" in problem for problem in pin_problems(base))
 
 
 def test_every_planted_checkpoint_form_has_a_one_limb_leg() -> None:

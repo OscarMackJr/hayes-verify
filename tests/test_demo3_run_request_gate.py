@@ -19,6 +19,8 @@ from typing import Final
 
 import demo3_run_request_builder as builder
 import demo3_run_request_gate as g
+import pytest
+from demo3_schema_checks import STRUCTURAL_PATTERN
 
 from hayes_verify import demo1a_git_reader as reader
 
@@ -456,3 +458,303 @@ def test_every_offered_label_maps_to_a_ruled_value() -> None:
         assert g.LABEL_TO_VALUE[item][NOT_RULING_NOW] == "NOT_RULED", item
         assert "FREE_TEXT_RECORDED" not in g.LABEL_TO_VALUE[item].values(), item
     assert g.FREE_TEXT_ITEMS == tuple(item for item in EXPECTED_ITEM_IDS if item != "REQUEST")
+
+
+# ---------------------------------------------------------------------------------------------
+# The checkpoint grammar (Task 2). Every ruled form is a synthetic input on an in-memory text.
+# ---------------------------------------------------------------------------------------------
+
+TEST_INPUT: Final[str] = "TEST INPUT -- not a developer statement"
+ASKED_ON: Final[str] = "2026-01-01"
+OPTION_LABEL: Final[str] = "**Option selected (verbatim):** "
+NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
+
+
+def _skeleton() -> str:
+    lines = ["# " + TEST_INPUT, "", "Header text.", ""]
+    for item in g.ITEM_IDS:
+        lines += [
+            f"## {item} {g.EM_DASH} {g.ITEM_TITLES[item]}",
+            "",
+            f"**Presented in:** 38-REVIEW-PACKET.md {SECTION} {item}",
+            "",
+            "**Question as asked:** NOT YET ASKED",
+            "",
+            "**Options offered, in order:** NOT YET ASKED",
+            "",
+            "### Developer Ruling",
+            "",
+            g.NOT_YET_RULED_SENTINEL,
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def _applied(item: str, label: str, typed: str | None = None) -> str:
+    return g.apply_answers(_skeleton(), {item: (label, typed)}, asked_on=ASKED_ON)
+
+
+def _has_unescaped_quote(encoded: str) -> bool:
+    index = 0
+    while index < len(encoded):
+        if encoded[index] == "\\":
+            index += 2
+            continue
+        if encoded[index] == '"':
+            return True
+        index += 1
+    return False
+
+
+def _encoding_problems(text: str) -> list[str]:
+    encoded = g.encode_notes(text)
+    problems: list[str] = []
+    if g.decode_notes(encoded) != text:
+        problems.append("round trip differs")
+    if "\n" in encoded or "\r" in encoded or "\t" in encoded:
+        problems.append("a raw line break or tab")
+    if _has_unescaped_quote(encoded):
+        problems.append("an unescaped double quote")
+    if re.match(STRUCTURAL_PATTERN, encoded) is None:
+        problems.append("outside STRUCTURAL_PATTERN")
+    return problems
+
+
+def _option_values(item: str) -> set[str]:
+    return set(g.LABEL_TO_VALUE[item].values()) - {"NOT_RULED"}
+
+
+def _other_maps_onto_option(text: str, item: str) -> bool:
+    return g.ruled_value(text, item) in _option_values(item)
+
+
+def _planted_texts() -> list[str]:
+    with builder.REQUEST_PATH.open("rb") as handle:
+        proposal = json.load(handle)["target_proposal"]
+    return [
+        '"',
+        "\\",
+        "a\\n" + chr(10) + "b",
+        "a" + chr(9) + "b",
+        "a" + chr(13) + "b",
+        " lead and trail ",
+        "none",
+        "NOT REPRESENTABLE",
+        proposal["repository"],
+        proposal["commit"],
+        TEST_INPUT + ' with an inner "quoted" phrase',
+    ]
+
+
+def test_notes_encoding_round_trips_quote_and_backslash() -> None:
+    for text in _planted_texts():
+        assert _encoding_problems(text) == [], text
+        assert g.decode_notes(g.encode_notes(text)) == text, text
+    assert g.NOTES_ENCODING == "BACKSLASH_ESCAPED_V1"
+
+
+def test_notes_quote_escape_is_load_bearing(monkeypatch) -> None:
+    text = TEST_INPUT + ' "quoted" \\ back'
+    assert _encoding_problems(text) == []
+    unescaped = {k: v for k, v in g._ENCODE_ESCAPES.items() if k != '"'}
+    monkeypatch.setattr(g, "_ENCODE_ESCAPES", unescaped)
+    assert "an unescaped double quote" in _encoding_problems(text)
+    monkeypatch.undo()
+    assert _encoding_problems(text) == []
+
+
+def test_unrepresentable_text_is_refused_never_edited() -> None:
+    with pytest.raises(g.NotesNotRepresentableError):
+        g.encode_notes("")
+    for code in (0, 0x1B, 0x7F, 0x85, 0x2028, 0x2029):
+        with pytest.raises(g.NotesNotRepresentableError) as caught:
+            g.encode_notes("a" + chr(code) + "b")
+        assert f"U+{code:04X}" in str(caught.value), code
+    assert issubclass(g.NotesNotRepresentableError, ValueError)
+    for bad in ("a\\qb", "abc\\", "\\"):
+        with pytest.raises(ValueError):
+            g.decode_notes(bad)
+
+
+def test_a_free_text_answer_is_a_recorded_answer_except_on_request() -> None:
+    typed = TEST_INPUT + ' with "a quote" and a \\ backslash'
+    owner = _applied("OWNER", "Other", typed)
+    assert g.selection_kind(owner, "OWNER") == "OTHER_FREE_TEXT"
+    assert g.ruled_value(owner, "OWNER") == "FREE_TEXT_RECORDED"
+    assert g.decoded_notes(owner, "OWNER") == typed
+    assert g.asked_item_problems(owner) == []
+    request = _applied("REQUEST", "Other", typed)
+    assert g.selection_kind(request, "REQUEST") == "OTHER_NOT_RULED"
+    assert g.ruled_value(request, "REQUEST") == "NOT_RULED"
+    assert g.decoded_notes(request, "REQUEST") == typed
+    assert g.asked_item_problems(request) == []
+    for item in g.ITEM_IDS:
+        text = _applied(item, "Other", typed)
+        assert not _other_maps_onto_option(text, item), item
+    assert g.selection_kind(_skeleton(), "OWNER") == "NOT_ASKED"
+
+
+def test_free_text_never_maps_onto_an_option_is_load_bearing(monkeypatch) -> None:
+    text = _applied("OWNER", "Other", TEST_INPUT)
+    assert _other_maps_onto_option(text, "OWNER") is False
+    monkeypatch.setattr(g, "FREE_TEXT_RECORDED", "APPROVAL_DECLINED")
+    assert _other_maps_onto_option(text, "OWNER") is True
+    monkeypatch.undo()
+    assert _other_maps_onto_option(text, "OWNER") is False
+
+
+def _refused(answers: dict, text: str | None = None, asked_on: str = ASKED_ON, **keywords) -> None:
+    base = _skeleton() if text is None else text
+    before = base
+    with pytest.raises(g.AnswerRefusedError):
+        g.apply_answers(base, answers, asked_on=asked_on, **keywords)
+    assert base == before
+
+
+def test_apply_answers_refuses_what_was_not_given() -> None:
+    skeleton = _skeleton()
+    ruled = _applied("OWNER", NOT_RULING_NOW)
+    cases = (
+        ("unknown item", {"NOPE": (NOT_RULING_NOW, None)}, skeleton, ASKED_ON),
+        ("already ruled", {"OWNER": ("Decline to give approval", None)}, ruled, ASKED_ON),
+        ("unoffered label", {"OWNER": ("Maybe", None)}, skeleton, ASKED_ON),
+        ("other without text", {"OWNER": ("Other", None)}, skeleton, ASKED_ON),
+        ("other blank text", {"OWNER": ("Other", "   ")}, skeleton, ASKED_ON),
+        ("text beside label", {"CARRIED_CODE": ("Let stand", TEST_INPUT)}, skeleton, ASKED_ON),
+        ("short date", {"OWNER": (NOT_RULING_NOW, None)}, skeleton, "2026-1-1"),
+        ("no date", {"OWNER": (NOT_RULING_NOW, None)}, skeleton, "not-a-date"),
+        ("month 13", {"OWNER": (NOT_RULING_NOW, None)}, skeleton, "2026-13-01"),
+        ("control char", {"OWNER": ("Other", "a" + chr(1))}, skeleton, ASKED_ON),
+        (
+            "one bad item voids the set",
+            {"TARGET": (NOT_RULING_NOW, None), "OWNER": ("Maybe", None)},
+            skeleton,
+            ASKED_ON,
+        ),
+    )
+    for label, answers, text, date in cases:
+        _refused(answers, text, date)
+        assert label
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+    assert g.asked_item_problems(skeleton) == []
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+
+
+def test_ruled_item_is_never_overwritten_is_load_bearing(monkeypatch) -> None:
+    ruled = _applied("OWNER", NOT_RULING_NOW)
+    answers = {"OWNER": ("Decline to give approval", None)}
+    _refused(answers, ruled)
+    monkeypatch.setattr(g, "_is_unruled", lambda body: True)
+    overwritten = g.apply_answers(ruled, answers, asked_on=ASKED_ON)
+    assert overwritten != ruled
+    monkeypatch.undo()
+    _refused(answers, ruled)
+
+
+def test_a_not_representable_answer_is_recorded_as_such_and_stays_not_ruled() -> None:
+    unsaveable = TEST_INPUT + chr(0x1B)
+    text = g.apply_answers(
+        _skeleton(),
+        {"OWNER": ("Other", unsaveable)},
+        asked_on=ASKED_ON,
+        not_representable=frozenset({"OWNER"}),
+    )
+    assert OPTION_LABEL + '"Other"' in text
+    assert NOTES_LABEL + "NOT REPRESENTABLE" in text
+    assert g.selection_kind(text, "OWNER") == "OTHER_NOT_REPRESENTABLE"
+    assert g.ruled_value(text, "OWNER") == "NOT_RULED"
+    assert g.asked_item_problems(text) == []
+    _refused({"OWNER": ("Other", unsaveable)})
+    _refused({"OWNER": ("Other", "plain text")}, not_representable=frozenset({"OWNER"}))
+
+
+def test_asked_item_check_fires_on_an_altered_question_or_label() -> None:
+    clean = _applied("OWNER", NOT_RULING_NOW)
+    assert g.asked_item_problems(clean) == []
+    altered = clean.replace("OWNER (D38-07)", "OWNER (D38-08)")
+    assert altered != clean
+    assert "OWNER: recorded question does not match QUESTIONS" in g.asked_item_problems(altered)
+    options = "`Decline to give approval`; `Not ruling now`"
+    assert options in clean
+    for changed in ("`Decline to give approval`", "`Not ruling now`; `Decline to give approval`"):
+        text = clean.replace(options, changed)
+        problems = g.asked_item_problems(text)
+        assert "OWNER: recorded options do not match OFFERED_OPTIONS" in problems
+
+
+def test_asked_item_check_fires_on_an_unoffered_selection_or_a_bare_other() -> None:
+    clean = _applied("CARRIED_CODE", "Let stand")
+    chosen = OPTION_LABEL + '"Let stand"'
+    assert chosen in clean and g.asked_item_problems(clean) == []
+    unoffered = clean.replace(chosen, OPTION_LABEL + '"Maybe"')
+    problems = g.asked_item_problems(unoffered)
+    assert "CARRIED_CODE: selection 'Maybe' is not offered or Other" in problems
+    bare_other = clean.replace(chosen, OPTION_LABEL + '"Other"')
+    problems = g.asked_item_problems(bare_other)
+    assert "CARRIED_CODE: selection 'Other' without free-text notes" in problems
+    quoted = clean.replace(NOTES_LABEL + "none", NOTES_LABEL + '"x"')
+    assert "CARRIED_CODE: quoted notes beside an offered label" in g.asked_item_problems(quoted)
+    lines = clean.split("\n")
+    kept = [line for line in lines if not line.startswith("**Provenance:**")]
+    assert len(kept) == len(lines) - 1
+    assert g.asked_item_problems("\n".join(kept)) != []
+
+
+def _insert_before_ruling_heading(text: str, item: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    heading = f"## {item} {g.EM_DASH} {g.ITEM_TITLES[item]}"
+    start = lines.index(heading)
+    ruling = next(i for i in range(start, len(lines)) if lines[i] == "### Developer Ruling")
+    return "\n".join(lines[:ruling] + extra + lines[ruling:])
+
+
+def _insert_in_header(text: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    return "\n".join(lines[:1] + extra + lines[1:])
+
+
+def test_a_ruling_line_outside_its_ruling_body_is_reported() -> None:
+    skeleton = _skeleton()
+    ruling_line = OPTION_LABEL + '"Let stand"'
+    header_problem = "record: ruling line outside every item's ruling body"
+    item_problem = "CARRIED_CODE: ruling line outside its ruling body"
+    checked = 0
+    for prefix in ("", "  ", "> ", "- ", chr(9), chr(0xA0)):
+        for shape in (ruling_line, ruling_line.upper(), ruling_line.lower()):
+            line = prefix + shape
+            header = _insert_in_header(skeleton, [line])
+            assert g.asked_item_problems(header) == [header_problem], repr(line)
+            assert g.checkpoint_state(header) == "PERFORMED", repr(line)
+            inside = _insert_before_ruling_heading(skeleton, "CARRIED_CODE", [line])
+            assert g.asked_item_problems(inside) == [item_problem], repr(line)
+            assert g.checkpoint_state(inside) == "PERFORMED", repr(line)
+            checked += 1
+    assert checked == 18
+    mention = "See " + OPTION_LABEL + "for the grammar."
+    assert g.asked_item_problems(_insert_in_header(skeleton, [mention])) == []
+    assert g.checkpoint_state(_insert_in_header(skeleton, [mention])) == "NOT_PERFORMED"
+
+
+def test_a_ruled_but_unparseable_body_is_reported_never_read_as_unruled() -> None:
+    skeleton = _skeleton()
+    option = OPTION_LABEL + '"Let stand"'
+    notes = NOTES_LABEL + "none"
+    provenance = (
+        "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on "
+        f"{ASKED_ON}; not relayed through any subagent."
+    )
+    bodies = {
+        "two lines": [option, notes],
+        "four lines": [option, notes, provenance, "extra line"],
+        "out of order": [notes, option, provenance],
+        "inner quote": [option, NOTES_LABEL + '"a "b" c"', provenance],
+    }
+    heading = f"## CARRIED_CODE {g.EM_DASH} {g.ITEM_TITLES['CARRIED_CODE']}"
+    for label, body in bodies.items():
+        lines = skeleton.split("\n")
+        start = lines.index(heading)
+        found = (i for i in range(start, len(lines)) if lines[i] == g.NOT_YET_RULED_SENTINEL)
+        sentinel = next(found)
+        text = "\n".join(lines[:sentinel] + body + lines[sentinel + 1 :])
+        assert g.asked_item_problems(text) != [], label
+        assert g.checkpoint_state(text) == "PERFORMED", label

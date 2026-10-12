@@ -10,11 +10,15 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from pathlib import Path
 
 import demo3_run_request_imports as imports
 import demo3_run_request_packet as p
 import pytest
+import test_demo3_run_request_gate as gate_tests
 
 ROOT = p.g.REPO_ROOT
 SOURCE_DIR = ROOT / p.P37_DIR
@@ -139,3 +143,168 @@ def test_the_exactly_once_requirement_is_load_bearing(monkeypatch) -> None:
     monkeypatch.undo()
     with pytest.raises(p.QuoteMarkerError):
         p.slice_quote(text, "### CR37-W", end)
+
+
+# ---------------------------------------------------------------------------------------------
+# The review packet (38-07)
+# ---------------------------------------------------------------------------------------------
+
+
+def _committed() -> str:
+    return p.g.PACKET_PATH.read_bytes().decode("utf-8")
+
+
+def _rendered() -> str:
+    return p.render_review_packet(repository_root=ROOT)
+
+
+def _request() -> dict:
+    return json.loads((ROOT / "docs/demo3/RUN_AUTHORIZATION_REQUEST.json").read_bytes())
+
+
+def _run_cell(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _run_rows(section: str) -> dict[str, list[str]]:
+    rows: dict[str, list[str]] = {}
+    for line in section.split("\n"):
+        if not line.startswith("| ") or line.startswith(("| Field |", "| ---")):
+            continue
+        cells = [cell.strip() for cell in line.split("|")[1:-1]]
+        rows[cells[0]] = cells[1:]
+    return rows
+
+
+def _outside_lines(text: str, heading: str) -> list[str]:
+    return p.text_without_quotes(p.packet_section(text, heading)).split("\n")
+
+
+def test_review_packet_is_the_renderers_output() -> None:
+    committed, rendered = _committed(), _rendered()
+    assert committed == rendered
+    assert "\r" not in committed
+    assert committed.endswith("\n") and not committed.endswith("\n\n")
+    assert p.packet_problems(committed, rendered) == []
+    lines = committed.split("\n")
+    lines[10] += "X"
+    reported = p.packet_problems("\n".join(lines), rendered)
+    assert len(reported) == 1 and reported[0].startswith("line 11:")
+    assert all(heading in committed.split("\n") for heading in p.SECTION_HEADINGS)
+
+
+def test_the_packet_shows_the_questions_exactly_as_they_will_be_asked() -> None:
+    g = p.g
+    assert gate_tests.EXPECTED_QUESTIONS == g.QUESTIONS
+    committed = _committed()
+    section = p.packet_section(committed, p.HEADING_QUESTIONS)
+    assert re.findall(r"(?m)^### (Call \d)$", section) == list(p.CALL_NAMES)
+    for number, call in enumerate(g.ASK_CALLS, start=1):
+        sub = p.packet_section(section, f"### Call {number}")
+        assert re.findall(r"(?m)^#### (\w+)$", sub) == list(call)
+        for item in call:
+            block = p.packet_section(sub, f"#### {item}").split("\n")
+            assert f"- Header: {g.ITEM_HEADERS[item]}" in block
+            assert f"- Question: {g.QUESTIONS[item]}" in block
+            assert f"- Question: {gate_tests.EXPECTED_QUESTIONS[item]}" in block
+            for label in g.OFFERED_OPTIONS[item]:
+                assert f"  - `{label}`: {g.OPTION_DESCRIPTIONS[item][label]}" in block
+    for item in g.ITEM_IDS:
+        body = p.packet_section(committed, p.item_heading(item)).rstrip("\n")
+        assert body.endswith(p.QUESTION_LABEL + "\n" + g.QUESTIONS[item])
+    owner = g.QUESTIONS["OWNER"]
+    altered = committed.replace(owner, owner + " x")
+    shown = p.packet_section(altered, p.HEADING_QUESTIONS).split("\n")
+    assert f"- Question: {owner}" not in shown
+
+
+def test_the_packet_shows_both_runs_with_the_same_rows() -> None:
+    runs = {run["run_id"]: run for run in _request()["candidate_runs"]}
+    assert len(p.builder.RUN_KEYS) == 13
+    for text in (_committed(), _rendered()):
+        rows = _run_rows(p.packet_section(text, p.item_heading("REQUEST")))
+        assert list(rows) == list(p.builder.RUN_KEYS)
+        for key, cells in rows.items():
+            assert len(cells) == 2, key
+            assert cells == [_run_cell(runs["RUN_A"][key]), _run_cell(runs["RUN_B"][key])], key
+        for key in (
+            "fixture_evaluable_count",
+            "fixture_evaluable_basis",
+            "fixture_evaluable_statement",
+        ):
+            assert rows[key][0] == rows[key][1], key
+
+
+def test_the_packet_embeds_the_draft_unchanged_and_marked_not_adopted() -> None:
+    committed = _committed()
+    file_bytes = (ROOT / p.draft.DRAFT_RELATIVE_PATH).read_bytes()
+    file_text = file_bytes.decode("utf-8")
+    assert file_text.endswith("\n") and not file_text.endswith("\n\n")
+    section = p.packet_section(committed, p.item_heading("SCOPE"))
+    blocks = [block for block in p.find_quote_blocks(section) if block[0] == "DRAFT"]
+    assert len(blocks) == 1
+    embedded = p.unquote(blocks[0][2])
+    assert embedded + "\n" == file_text
+    assert p.draft.NOT_ADOPTED_MARK in embedded
+    assert p.draft.DRAFT_BANNER in embedded.split("\n")
+    assert p.draft.DRAFT_RELATIVE_PATH in section
+    assert hashlib.sha256(file_bytes).hexdigest() in section
+    changed = committed.replace("Would permit, exactly once.", "Would permit, twice.", 1)
+    assert changed != committed
+    assert p.packet_quote_problems(changed, repository_root=ROOT) != []
+
+
+def test_the_packet_discloses_the_scope_option_shape_and_the_carried_warning_count() -> None:
+    g = p.g
+    committed = _committed()
+    scope = p.packet_section(committed, p.item_heading("SCOPE")).split("\n")
+    marker_at = next(i for i, line in enumerate(scope) if "(quote DRAFT)" in line)
+    assert p.SCOPE_OTHER_LINE in _outside_lines(committed, p.item_heading("SCOPE"))
+    assert scope.index(p.SCOPE_OTHER_LINE) < marker_at
+    assert all("edits" not in label.lower() for label in g.OFFERED_OPTIONS["SCOPE"])
+    assert "under Other" in g.QUESTIONS["SCOPE"]
+    warnings_heading = p.item_heading("CARRIED_WARNINGS")
+    assert p.WARNINGS_CARRIED_LINE in _outside_lines(committed, warnings_heading)
+    review = (ROOT / p.REVIEW_PATH).read_bytes().decode("utf-8")
+    headings = re.findall(r"(?m)^### (CR37-W\d+):", review)
+    others = [name for name in headings if name != "CR37-W7"]
+    assert len(headings) == 8 and len(others) == 7
+    question = g.QUESTIONS["CARRIED_WARNINGS"]
+    named = question.split("names only the seven others:")[1].split(". ")[0]
+    named_ids = re.findall(r"CR37-W\d+", named)
+    assert sorted(named_ids) == sorted(others) and "CR37-W7" not in named_ids
+    for constant in (p.SCOPE_OTHER_LINE, p.WARNINGS_CARRIED_LINE):
+        assert g.AGENT_CONCLUSION_PATTERN.search(constant) is None
+        assert g.PREFERENCE_RE.search(constant) is None
+        assert "(Recommended)" not in constant
+    no_scope = committed.replace(p.SCOPE_OTHER_LINE + "\n", "", 1)
+    assert p.SCOPE_OTHER_LINE not in _outside_lines(no_scope, p.item_heading("SCOPE"))
+    no_warnings = committed.replace(p.WARNINGS_CARRIED_LINE + "\n", "", 1)
+    assert p.WARNINGS_CARRIED_LINE not in _outside_lines(no_warnings, warnings_heading)
+
+
+def test_every_quote_block_in_the_packet_equals_its_source() -> None:
+    committed = _committed()
+    assert p.packet_quote_problems(committed, repository_root=ROOT) == []
+    begin = re.findall(
+        r"(?m)^\*\*Quoted verbatim from .+ \(quote ([A-Za-z0-9_-]+)\):\*\*$", committed
+    )
+    end = re.findall(r"(?m)^\*\*End of quote ([A-Za-z0-9_-]+)\.\*\*$", committed)
+    wanted = {quote_id for ids in p.SECTION_QUOTES.values() for quote_id in ids} | {"DRAFT"}
+    assert begin == end and set(begin) == wanted
+    for quote_id, path, lines in p.find_quote_blocks(committed):
+        if quote_id == "DRAFT":
+            continue
+        assert path == f"{p.P37_DIR}/{p.QUOTES[quote_id][0]}"
+        assert p.unquote(lines) == p.quote_block(quote_id, repository_root=ROOT)
+    for key, ids in p.SECTION_QUOTES.items():
+        section = p.packet_section(committed, p.quote_heading(key))
+        assert tuple(i for i, _, _ in p.find_quote_blocks(section)) == ids
+    lines = committed.split("\n")
+    first = next(i for i, line in enumerate(lines) if line.startswith("> "))
+    lines[first] += " planted"
+    assert p.packet_quote_problems("\n".join(lines), repository_root=ROOT) != []
+    unclosed = committed.replace("**End of quote CR37-W2.**", "", 1)
+    assert p.packet_quote_problems(unclosed, repository_root=ROOT) != []

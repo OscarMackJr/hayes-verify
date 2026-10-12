@@ -24,22 +24,33 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
 from typing import Final
 
+import demo3_fixture_run_corpus as corpus
+import demo3_fixture_run_driver as driver
+import demo3_schema_checks as checks
 import pytest
 import test_demo3_seam_isolation as seam
+from jsonschema import Draft202012Validator
 from test_demo3_fixture_run_launcher import LAUNCHER_MODULE, LAUNCHER_PATH
+
+import hayes_verify.demo2_evidence_acquisition as acquisition
+import hayes_verify.demo3_fixture_run as entry
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 TESTS_DIR: Final[Path] = REPO_ROOT / "tests"
+SCHEMA_PATH: Final[Path] = REPO_ROOT / "docs" / "demo3" / "ACQUISITION_OUTPUT.schema.json"
 STEM_FLOOR: Final[int] = 28
 STEM_PREFIX: Final[str] = "demo3_"
 STEM_SUFFIX: Final[str] = ".py"
 PHASE_37_STEM: Final[str] = "demo3_fixture_run_driver"
 PHASE_38_STEM: Final[str] = "demo3_run_request_ruling_builder"
+ROOT_REQUIRED: Final[tuple[str, ...]] = ("classes", "mode", "module", "run", "schema_version")
+UNDECLARED_KEY: Final[str] = "un" + "declared_" + "key"
 
 
 def side_demo3_stems(tests_dir: Path) -> frozenset[str]:
@@ -138,3 +149,79 @@ def test_the_hand_kept_list_alone_misses_a_planted_later_module(tmp_path: Path) 
     assert seam.seam_reach_problems(planted) == []
     reported = seam.seam_reach_problems(planted, swept_banned_set())
     assert reported
+    assert PHASE_38_STEM in reported[0]
+
+
+# ---------------------------------------------------------------------------------------------
+# D39-02: the entry's own acquisition output against its schema
+# ---------------------------------------------------------------------------------------------
+
+
+def _schema() -> dict:
+    return json.loads(SCHEMA_PATH.read_bytes().decode("utf-8"))
+
+
+def schema_error_messages(output: object) -> list[str]:
+    """Schema errors after a JSON round trip, because the output holds tuples."""
+    document = json.loads(json.dumps(output))
+    validator = Draft202012Validator(_schema())
+    return [error.message for error in validator.iter_errors(document)]
+
+
+def entry_acquisition_output(
+    monkeypatch: pytest.MonkeyPatch, fixture_directory: Path
+) -> tuple[dict, int]:
+    """What the entry's own acquisition call returned, and how many calls were made."""
+    captured: list[dict] = []
+    real_acquire = acquisition.acquire_six_class_evidence
+
+    def acquire_spy(*args, **kwargs):
+        value = real_acquire(*args, **kwargs)
+        captured.append(value)
+        return value
+
+    monkeypatch.setattr(acquisition, "acquire_six_class_evidence", acquire_spy)
+    entry.build_document(
+        fixture_directory=fixture_directory,
+        applicability_records=driver.seam_records(),
+        repository_root=REPO_ROOT,
+    )
+    assert captured, "the entry never reached its acquisition call"
+    return captured[-1], len(captured)
+
+
+@pytest.mark.parametrize(
+    "fixture_directory",
+    [
+        pytest.param(corpus.CLEAN_DIRECTORY, id="clean"),
+        pytest.param(corpus.MISMATCH_DIRECTORY, id="mismatch"),
+    ],
+)
+def test_the_entry_acquisition_output_is_valid_under_its_schema(
+    monkeypatch: pytest.MonkeyPatch, fixture_directory: Path
+) -> None:
+    output, calls = entry_acquisition_output(monkeypatch, fixture_directory)
+    assert calls == 1
+    assert schema_error_messages(output) == []
+
+
+def test_an_undeclared_key_in_the_entry_acquisition_output_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output, calls = entry_acquisition_output(monkeypatch, corpus.CLEAN_DIRECTORY)
+    assert calls == 1
+    assert schema_error_messages(output) == []
+    document = json.loads(json.dumps(output))
+    node_paths = checks.dict_node_paths(document)
+    assert () in node_paths
+    class_paths = [path for path in node_paths if len(path) == 2 and path[0] == "classes"]
+    assert class_paths, node_paths
+    for path in ((), class_paths[0]):
+        mutated = checks.inject_at(document, path, UNDECLARED_KEY, "x")
+        assert schema_error_messages(mutated), path
+
+
+def test_the_schema_under_test_is_the_committed_closed_one() -> None:
+    schema = _schema()
+    assert schema.get("additionalProperties") is False
+    assert sorted(schema.get("required", [])) == sorted(ROOT_REQUIRED)

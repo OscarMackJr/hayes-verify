@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
-status: planned
-stopped_at: PHASE 38 PLANNED 2026-10-11 (/gsd-plan-phase 38; 11 plans, 11 sequential waves, 22 tasks; 38-RESEARCH.md and 38-VALIDATION.md at 327d8c769e, 38-PATTERNS.md with the plans). Research found no developer stop and its measurements matched the 38-CONTEXT pre-registration (four digests, slot-source and class counts, comparison pairs, limitation codes). Plan-checker: iteration 1 0 blockers 8 warnings, six revised; iteration 2 VERIFICATION PASSED with 1 warning left (exact pass counts in 38-04, 38-06, 38-08). 122 threat rows T-38-01..122 audited in full by the checker twice and by an orchestrator script; no mitigate row without a named check. Decision coverage measured by hand (the SDK gate reports no trackable decisions for D38-NN ids): D38-01..17 each cited in 1 to 11 plans. Orchestrator planning decisions, none a developer ruling and all correctable before or at the gate: List A read by ast from the certified transport's source text with its sha256 bound; the eleven source codes shown in three labelled groups, marked an agent interpretation of D38-10; free-text answers typed under Other with a quote-safe encoding, so D38-13's adopt-with-edits choice and D38-14's overrule choice are given under Other and no label names them (the packet says so); the CARRIED_WARNINGS question names the seven Warnings other than CR37-W7, which 38-01 tightens; GATE-02 is ticked only if the REQUEST item is ruled, R exists and the binding test is green. 38-10 is autonomous false and stops at the blocking checkpoint, asked only by the orchestrator. GATE-02 NOT PERFORMED. The developer instructed on 2026-10-11 that execution be launched without further intervention if planning was ok; that instruction approves no gate item. Next: /gsd-execute-phase 38.)
+status: executing
+stopped_at: PHASE 38 AT THE GATE 2026-10-12 (/gsd-execute-phase 38; plans 38-01..38-09 executed, each verified by the orchestrator against digests recorded before dispatch; SUMMARYs committed). Built, fixture-only: the tightened live_reachable rule with FIXTURE_RUN_COMPARISON.json byte-unchanged (38-01); List A read by ast and the eleven source codes in three groups (38-02); docs/demo3/RUN_AUTHORIZATION_REQUEST.json, schema and view (38-03); the draft Scope amendment, not applied, CLAUDE.md byte-unchanged (38-04); the gate module, eleven pinned items in three calls (38-05); the skeleton checkpoint record, NOT_PERFORMED (38-06); 38-REVIEW-PACKET.md (38-07); the ruling-record builder, no record written (38-08); the Phase 38 hygiene sweep (38-09). Pre-gate review: 38-REVIEW.md 0 Critical 8 Warnings; fix round closed CR38-W1, W4, W5, W7; round 2 (38-REVIEW-R2.md) found CR38R2-C1 in the fix and it is closed at 5a0c75f32e. Carried, not fixed: CR38-W2, W3, W6, W8, CR38R2-W1 and the Info items. Orchestrator decisions without a developer instruction, all disclosed in the SUMMARYs: the 38-01 writer-halt test plants the stop alone (d132440435); the OWNER option description reworded off an authorizing term (f6c99fef04); the packet lists the carried Warnings by id only; CR38-W8 left unfixed because a fix forces a change to an existing assertion. Developer instruction 2026-10-11 'leave it as is, keep going': on-disk disarm legs the runtime classifier denies are replaced by in-memory load-bearing tests. GATE-02 NOT PERFORMED; 38-10 is next and stops for the developer's own answers; 38-11 follows the ruling commit. Phase-close three-shard run not yet made.)
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-10-11
-last_activity_desc: Phase 38 planned (11 plans, checker passed on iteration 2); next /gsd-execute-phase 38
+last_activity: 2026-10-12
+last_activity_desc: Phase 38 plans 38-01..38-09 executed and reviewed; at the blocking GATE-02 checkpoint (38-10)
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 63
-  completed_plans: 52
+  completed_plans: 61
   percent: 83
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.
@@ -33,6 +33,7 @@ progress:
 # 2026-10-10: 37-01..37-09 executed; gap plan 37-10 added for CR37-C1/C2 (D37-17) and executed -> plans 52/52.
 # 2026-10-10: Phase 37 Complete (10/10 incl. 1 gap plan, ROADMAP Progress row) -> completed_phases 5 of 6, plans 52/52, percent 5/6 = 83.3 -> 83.
 # 2026-10-11: Phase 38 planned, 11 plans (38-01..11) -> plans 52/63; percent unchanged (phases).
+# 2026-10-12: 38-01..38-09 executed (SUMMARYs committed; ROADMAP 9/11 In Progress) -> plans 61/63; percent unchanged (phases).
 # The v4.1 derivation below is history (shipped 5/5, 35/35).
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
@@ -104,9 +105,9 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 ## Current Position
 
 Phase: 38 of 33-38 (Closing Gate -- Run Request & Blocking Ruling) — context gathered; Phases 33 to 37 complete; Phase 38 ends at the blocking GATE-02 checkpoint, which only the developer rules
-Plan: 0 of 11 executed (38-01..38-11 planned, 11 sequential waves; 38-10 is the blocking gate); Phase 37 was 10 of 10
-Status: Phase 38 planned, ready to execute (plan-checker passed on iteration 2, 1 warning left); Phase 37 complete (verified 12/12; security audit 9dd134a777 and validation 5eb5ce3c18 run); GATE-02 NOT PERFORMED; next /gsd-execute-phase 38
-Last activity: 2026-10-11 — Phase 38 planned (11 plans)
+Plan: 9 of 11 executed (38-01..38-09); 38-10 is the blocking gate, 38-11 follows the ruling commit; Phase 37 was 10 of 10
+Status: Phase 38 executing, at the GATE-02 checkpoint (pre-gate review rounds done, CR38R2-C1 closed); Phase 37 complete; GATE-02 NOT PERFORMED
+Last activity: 2026-10-12 — Phase 38 plans 38-01..38-09 executed; pre-gate review and fix rounds done
 
 *Prior position (v4.1), retained as written:*
 

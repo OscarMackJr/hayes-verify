@@ -1878,7 +1878,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
-| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/11 | Planned | - |
+| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 9/11 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

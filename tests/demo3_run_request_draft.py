@@ -214,3 +214,44 @@ def write_draft_file() -> None:
     """Rebuild the draft file from the committed request record; LF only."""
     request = builder.build_run_request(repository_root=REPO_ROOT)
     DRAFT_PATH.write_bytes(render_draft_amendment(request).encode("utf-8"))
+
+
+APPLIED_MARKERS: Final[tuple[str, ...]] = (
+    DRAFT_SENTINEL_HEADING,
+    NOT_ADOPTED_MARK,
+    DRAFT_ID,
+    DRAFT_DISTINCTIVE,
+)
+CLAUDE_PREFIX_LENGTH: Final[int] = 9477
+CLAUDE_PREFIX_SHA256: Final[str] = (
+    "615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1"
+)
+
+
+def _squeezed(text: str) -> str:
+    """All whitespace removed, so a re-wrapped paste, even one broken at a hyphen, still matches."""
+    return "".join(text.split())
+
+
+def applied_problems(claude_text: str) -> list[str]:
+    """One problem per draft marker found in `claude_text`, whatever the wrapping. It asserts the
+    absence of draft-specific strings only, never a line number or a whole-file digest, so it
+    survives an unrelated append-only edit."""
+    squeezed = _squeezed(claude_text)
+    return [
+        f"draft marker present: {marker}"
+        for marker in APPLIED_MARKERS
+        if _squeezed(marker) in squeezed
+    ]
+
+
+def claude_prefix_problems(claude_bytes: bytes) -> list[str]:
+    """The pin on CLAUDE.md's existing bytes. Bytes appended after the first
+    `CLAUDE_PREFIX_LENGTH` bytes pass; any change inside them, a line-ending change included,
+    fails, and so does a file shorter than the prefix."""
+    if len(claude_bytes) < CLAUDE_PREFIX_LENGTH:
+        return [f"CLAUDE.md is {len(claude_bytes)} bytes, shorter than {CLAUDE_PREFIX_LENGTH}"]
+    digest = hashlib.sha256(claude_bytes[:CLAUDE_PREFIX_LENGTH]).hexdigest()
+    if digest != CLAUDE_PREFIX_SHA256:
+        return [f"CLAUDE.md prefix sha256 {digest} differs from {CLAUDE_PREFIX_SHA256}"]
+    return []

@@ -15,6 +15,7 @@ import copy
 import hashlib
 import json
 import re
+import textwrap
 from pathlib import Path
 from typing import Final
 
@@ -171,3 +172,34 @@ def test_the_draft_module_imports_no_network_capable_module(tmp_path: Path) -> N
     sibling.write_bytes(b"import urllib.request\n")
     reached = imports.import_problems(sibling, repository_root=tmp_path, strict=True)
     assert reached == ["planted_sibling.py: network-capable import urllib"]
+
+
+def test_the_draft_amendment_is_not_applied_to_claude_md() -> None:
+    assert d.applied_problems(CLAUDE_TEXT) == []
+    for marker in d.APPLIED_MARKERS:
+        planted = d.applied_problems(CLAUDE_TEXT + "\n" + marker + "\n")
+        assert f"draft marker present: {marker}" in planted, marker
+    assert d.applied_problems(CLAUDE_TEXT + "\n" + d.DRAFT_ID) == [
+        f"draft marker present: {d.DRAFT_ID}"
+    ]
+    assert d.applied_problems(CLAUDE_TEXT + "\n" + d.DRAFT_DISTINCTIVE) == [
+        f"draft marker present: {d.DRAFT_DISTINCTIVE}"
+    ]
+    assert len(d.applied_problems(CLAUDE_TEXT + "\n" + d.DRAFT_SENTINEL_HEADING)) == 2
+    wrapped = "\n".join(textwrap.fill(x, width=60) for x in _draft().split("\n"))
+    assert wrapped != _draft()
+    assert len(d.applied_problems(CLAUDE_TEXT + "\n\n" + wrapped)) >= 3
+    unrelated = CLAUDE_TEXT + "\n## Unrelated later section\n\nOne unrelated sentence.\n"
+    assert d.applied_problems(unrelated) == []
+
+
+def test_claude_md_is_unedited_in_place() -> None:
+    assert len(CLAUDE_BYTES) >= d.CLAUDE_PREFIX_LENGTH
+    assert d.claude_prefix_problems(CLAUDE_BYTES) == []
+    edited = bytearray(CLAUDE_BYTES)
+    edited[100] ^= 0x01
+    assert d.claude_prefix_problems(bytes(edited)) != []
+    assert d.claude_prefix_problems(CLAUDE_BYTES[: d.CLAUDE_PREFIX_LENGTH - 1]) != []
+    assert d.claude_prefix_problems(CLAUDE_BYTES + b"\n## Unrelated later section\n") == []
+    crlf = CLAUDE_BYTES.replace(b"\n", b"\r\n")
+    assert d.claude_prefix_problems(crlf) != []

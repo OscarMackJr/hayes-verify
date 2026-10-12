@@ -327,3 +327,21 @@ Both on-disk disarms of the plan (binding_problems no longer comparing the chang
 - Acceptance command: `21 3 True True`. Measured tree equals the plan's list: 21 files, 3 ruling files; no file added or dropped.
 - Finding (not a RED): the plan's glob `tests/test_demo3_run_request_*.py` does not match `tests/test_demo3_run_request.py` (no underscore after `request`); the first run of the list test failed on exactly that file (`Extra items in the right set: 'tests/test_demo3_run_request.py'`). The exact path was added to `DISCOVERY_PATTERNS_38` beside the other exact paths; the pinned list is unchanged.
 - `_reach_offenders` on the file: `{}`. ruff: `All checks passed!`. Commit d340c3ba13 (`tests/suite_shards.json`, `tests/test_demo3_run_request_hygiene.py`); porcelain count 267.
+
+## 38-09 Task 2 -- RED
+
+- Backup of `tests/test_demo3_run_request_hygiene.py` before the disarm: sha256 `086da1284ea8bc03643c9b673b982ce5f0c08a1dae6aaecc80d86594c834206d` (14 tests, green).
+- Disarm attempted as the plan says (`_check_text` returns the empty string for the packet): the Edit was denied verbatim: `Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Security Test Removal].` Not applied, not retried in any form; the file on disk was not changed by it.
+- Substitution (dispatch rule 3, developer-confirmed 2026-10-11): `test_the_packet_text_selection_is_load_bearing`, through the `monkeypatch` def parameter, blinds the one helper `packet.scannable_text` (to return the empty string): a discovery token planted in the packet's agent-authored text is then NOT reported; after `monkeypatch.undo()` it IS reported. Observed leg line: `packet text leg (reported, not reported, reported): True False True`. Floor raised from 14 to 15.
+
+## 38-09 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_hygiene.py` with `-rA`: `15 passed in 27.20s`; every node of the behavior block on a PASSED line, including the five parametrised legs (each `True False True`).
+- Acceptance command: `file_problems_38(...)` printed `[]` for the real tree and the chain order is the plan's five codes. `_reach_offenders`: `{}`. ruff: `All checks passed!`. No line over 100 columns. Commit 5d107a3633; porcelain count 267.
+
+## 38-09 Task 2 -- pre-gate targeted run
+
+- Nineteen files of the plan's list, one background run: `312 passed in 203.03s (0:03:23)`. 0 failed, 0 errors. No test process left running.
+- Per file PASSED counts: live_reachable_rule 5, run_request 17, run_request_draft 10, run_request_endpoints 14, run_request_gate 29, run_request_hygiene 15, run_request_packet 18, run_request_ruling_builder 17. Named pins on PASSED lines: `test_only_the_four_ruled_repository_paths_are_admitted`, `test_the_http_verb_allowlist_is_pinned_to_exactly_get`, `test_no_real_credential_or_key_material_in_the_repository`, `test_the_phase_37_file_list_is_complete`; `tests/test_lint_line_length_regression.py` 8 PASSED.
+- `git diff --quiet -- src docs/demo1a docs/demo1b .gitignore pyproject.toml CLAUDE.md; echo EXIT=$?` printed `EXIT=0`.
+- `test -e docs/demo3/RUN_REQUEST_RULING_RECORD.json; echo EXIT=$?` printed `EXIT=1`. `git diff --quiet HEAD -- <checkpoint record> <packet>` printed `EXIT=0`; sha256 prefixes `108b06ee0ba55eeb6e45` and `57d0cbe617a4a4056a6c`.

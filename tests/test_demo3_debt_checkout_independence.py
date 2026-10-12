@@ -172,3 +172,68 @@ def test_the_ruling_record_bytes_are_unmoved() -> None:
     assert hashlib.sha256(at_head).hexdigest() == RECORD_SHA256
     rebuilt = rb.build_from_commits(ruling_commit=RULING_COMMIT_R, packet_commit=PACKET_COMMIT_K)
     assert raw == checks.canonical_text(rebuilt).encode("utf-8")
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fix CR39-W9 (39-REVIEW.md). The header digests hash the LF form with no blob to compare
+# with, so they cannot tell a CRLF blob from its LF form. That is sound only while the committed
+# request and draft hold no CR; the first test below is that precondition, and the second shows
+# which CR forms still move the digest and which one the LF form hides.
+# ---------------------------------------------------------------------------------------------
+
+
+CR_MESSAGE: Final[str] = "the committed blob holds a CR byte, so its LF-form digest is not its own"
+
+
+def cr_bearing_inputs(named_blobs: dict[str, bytes]) -> list[str]:
+    """One message per header input whose committed blob holds a CR byte."""
+    return [
+        f"{name}: {CR_MESSAGE}"
+        for name, blob in sorted(named_blobs.items())
+        if b"\r" in blob
+    ]
+
+
+def test_the_header_inputs_hold_no_cr_at_head() -> None:
+    head = _head()
+    names = (builder.REQUEST_RELATIVE_PATH, draft.DRAFT_RELATIVE_PATH)
+    blobs = {name: rb.blob_bytes_at(head, name) for name in names}
+    assert all(blobs.values())
+    assert cr_bearing_inputs(blobs) == []
+    for name in names:
+        # For an LF-only blob the LF-form digest is the blob's own digest.
+        lf_form = blobs[name].replace(b"\r\n", b"\n")
+        assert hashlib.sha256(lf_form).hexdigest() == hashlib.sha256(blobs[name]).hexdigest()
+        message = (
+            f"{name}: the committed blob holds a CR byte, "
+            "so its LF-form digest is not its own"
+        )
+        for planted in (_crlf(blobs[name]), blobs[name].replace(b"\n", b"\r", 1)):
+            assert planted != blobs[name]
+            assert cr_bearing_inputs(dict(blobs, **{name: planted})) == [message]
+
+
+@pytest.mark.parametrize("form", ("lone_cr", "cr_cr_lf", "cr_inside_a_line"))
+@pytest.mark.parametrize("which", ("request", "draft"))
+def test_a_cr_that_is_not_a_line_ending_moves_the_header_digest(
+    monkeypatch, tmp_path, which: str, form: str
+) -> None:
+    _plant_header_inputs(monkeypatch, tmp_path, "lf")
+    expected = g._skeleton_header()
+    target = tmp_path / ("request.json" if which == "request" else "amendment.md")
+    original = target.read_bytes()
+    assert b"\r" not in original and original.count(b"\n") >= 2
+    at = original.index(b"\n")
+    changed = {
+        "lone_cr": original[:at] + b"\r" + original[at + 1 :],
+        "cr_cr_lf": original[:at] + b"\r\r\n" + original[at + 1 :],
+        "cr_inside_a_line": original[: at + 2] + b"\r" + original[at + 2 :],
+    }[form]
+    assert changed != original and changed.replace(b"\r\n", b"\n") != original
+    target.write_bytes(changed)
+    assert g._skeleton_header() != expected
+    # The one form the LF form hides, by design: a single CRLF among LF line endings.
+    target.write_bytes(original[:at] + b"\r\n" + original[at + 1 :])
+    assert g._skeleton_header() == expected
+    target.write_bytes(original)
+    assert g._skeleton_header() == expected

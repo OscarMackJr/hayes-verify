@@ -345,3 +345,19 @@ Both on-disk disarms of the plan (binding_problems no longer comparing the chang
 - Per file PASSED counts: live_reachable_rule 5, run_request 17, run_request_draft 10, run_request_endpoints 14, run_request_gate 29, run_request_hygiene 15, run_request_packet 18, run_request_ruling_builder 17. Named pins on PASSED lines: `test_only_the_four_ruled_repository_paths_are_admitted`, `test_the_http_verb_allowlist_is_pinned_to_exactly_get`, `test_no_real_credential_or_key_material_in_the_repository`, `test_the_phase_37_file_list_is_complete`; `tests/test_lint_line_length_regression.py` 8 PASSED.
 - `git diff --quiet -- src docs/demo1a docs/demo1b .gitignore pyproject.toml CLAUDE.md; echo EXIT=$?` printed `EXIT=0`.
 - `test -e docs/demo3/RUN_REQUEST_RULING_RECORD.json; echo EXIT=$?` printed `EXIT=1`. `git diff --quiet HEAD -- <checkpoint record> <packet>` printed `EXIT=0`; sha256 prefixes `108b06ee0ba55eeb6e45` and `57d0cbe617a4a4056a6c`.
+
+## Pre-gate review-fix round (CR38-W1, W4, W5, W7, W8)
+
+Natural REDs: each defect exists in the code today, so no disarm is used. Each entry is the named
+node failing on its own assertion against the unfixed code, then passing after the fix.
+
+### CR38-W1 (bound draft carries the typed text as typed)
+
+RED, before the fix (`-rf --tb=no`, two node ids):
+- `FAILED tests/test_demo3_run_request_ruling_builder.py::test_the_bound_draft_carries_each_typed_slot_text_as_typed`
+  on `assert row["value"] == typed` (the slot read the escaped form beginning with a backslash and the letter s).
+- `FAILED tests/test_demo3_run_request_ruling_builder.py::test_a_typed_slot_text_off_one_line_is_refused_not_bound`
+  on the state assertion (BOUND_FROM_TYPED_TEXT where UNBOUND_VALUE_REFUSED is required).
+- Summary line: `2 failed in 0.21s`.
+
+GREEN, after the fix: `tests/test_demo3_run_request_ruling_builder.py` `19 passed in 14.30s`.

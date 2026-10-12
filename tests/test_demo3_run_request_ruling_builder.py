@@ -592,3 +592,35 @@ def test_the_ruling_builder_module_imports_no_network_capable_module(tmp_path: P
     sibling.write_bytes(b"import urllib.request\n")
     reached = imports.import_problems(sibling, repository_root=tmp_path, strict=False)
     assert reached == ["planted_sibling.py: network-capable import urllib"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Pre-gate review-fix round (CR38-W1): the bound draft carries the typed text as typed
+# ---------------------------------------------------------------------------------------------
+
+
+def _typed_for(item: str) -> str:
+    return " " + TEST_INPUT + ' "' + item + '" ' + chr(92) + " end"
+
+
+def test_the_bound_draft_carries_each_typed_slot_text_as_typed() -> None:
+    pairs = (("OWNER", draft.SLOT_OWNER), ("TARGET", draft.SLOT_TARGET), ("SHA", draft.SLOT_SHA))
+    for item, slot in pairs:
+        typed = _typed_for(item)
+        record = _build(_answered({item: ("Other", typed)}))
+        row = _slots(record)[slot]
+        assert row["state"] == "BOUND_FROM_TYPED_TEXT", item
+        assert row["value"] == typed, item
+        lines = record["bound_draft"]["text_lines"]
+        assert any(typed in line for line in lines), item
+        assert not any(g.encode_notes(typed) in line for line in lines), item
+        stored = _entries(record)[item]["free_text_notes_verbatim"]
+        assert stored == g.encode_notes(typed), item
+
+
+def test_a_typed_slot_text_off_one_line_is_refused_not_bound() -> None:
+    for item, slot in (("OWNER", draft.SLOT_OWNER), ("TARGET", draft.SLOT_TARGET)):
+        for breaker in (chr(10), chr(9), chr(13)):
+            typed = TEST_INPUT + " first" + breaker + "second"
+            row = _slots(_build(_answered({item: ("Other", typed)})))[slot]
+            assert (row["state"], row["value"]) == ("UNBOUND_VALUE_REFUSED", slot), (item, breaker)

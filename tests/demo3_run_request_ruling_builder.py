@@ -83,6 +83,8 @@ RUN_LABELS: Final[dict[str, str]] = {"REQUEST_RUN_A": "Run A", "REQUEST_RUN_B": 
 AMBIGUOUS_TYPED: Final[tuple[str, ...]] = (NOTES_NONE, g.NOT_REPRESENTABLE)
 # The selection kinds whose typed text is bound into the draft's TARGET, SHA and OWNER slots.
 TYPED_KINDS: Final[tuple[str, ...]] = (g.OTHER_FREE_TEXT,)
+# Characters a bound slot value may not hold: the draft is bound line by line.
+LINE_BREAKS: Final[tuple[str, ...]] = ("\n", "\r", "\t")
 SLOT_LITERAL_PATTERN: Final[str] = "<(?:RUN|TARGET|SHA|OWNER) as ruled>"
 
 
@@ -139,7 +141,10 @@ def _ambiguous_typed_problems(entries: list[dict]) -> list[str]:
 
 
 def _bind_one(draft_text: str, slot: str, value: str) -> tuple[str, str]:
-    """The state and value for a typed value, or the refusal when the draft refuses it."""
+    """The state and value for a typed value, or the refusal when the draft refuses it. A value
+    that holds a line break or a tab cannot sit on one draft line, so it is refused too."""
+    if any(char in value for char in LINE_BREAKS):
+        return STATE_REFUSED, slot
     try:
         draft.bind_slots(draft_text, {slot: value})
     except ValueError:
@@ -159,7 +164,10 @@ def _slot_row(slot: str, entry: dict, request: dict, draft_text: str) -> dict:
     elif slot == draft.SLOT_SHA and value == "PROPOSAL_CONFIRMED":
         state, bound = STATE_PROPOSAL, proposal["commit"]
     elif slot != draft.SLOT_RUN and kind in TYPED_KINDS:
-        state, bound = _bind_one(draft_text, slot, entry["free_text_notes_verbatim"])
+        # The draft carries the developer's typed text as typed (CR38-W1), never the stored
+        # escaped form; the entry's field keeps the escaped form.
+        typed_text = g.decode_notes(entry["free_text_notes_verbatim"])
+        state, bound = _bind_one(draft_text, slot, typed_text)
     return {"slot": slot, "source_item": item, "state": state, "value": bound}
 
 

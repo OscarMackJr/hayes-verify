@@ -203,7 +203,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 37: Fixture End-to-End Package** - All 21 controls run through acquisition, collectors and
   evaluators into a schema-valid package that replays byte-identically and is compared with the
   pre-registered counts
-- [ ] **Phase 38: Closing Gate -- Run Request & Blocking Ruling** - A prepared run-authorization request
+- [x] **Phase 38: Closing Gate -- Run Request & Blocking Ruling** - A prepared run-authorization request
   and draft Scope amendment authorize nothing, and a blocking checkpoint records the developer's own
   ruling on them
 
@@ -1878,7 +1878,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
-| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 9/11 | In Progress | - |
+| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

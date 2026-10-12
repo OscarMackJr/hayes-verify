@@ -15,6 +15,11 @@ edited, by `test_the_four_existing_sweep_modules_are_unchanged_since_phase_37`: 
 sweep modules are compared with their blobs at the Phase 37 baseline, with the blobs at HEAD, and
 with the bytes on disk.
 
+A host given where it cannot be read as a literal is reported rather than skipped (review fix
+CR39-W6): a `host` keyword or default that is not a string constant, and an f-string share path
+whose host comes from a replacement field. A host passed by position, a share path joined with `+`
+and a path spelled with forward slashes are still not seen.
+
 Not shown: the loopback check reads literals in two test files and cannot see an operating-system
 share access. The baseline check pins four files to one commit; a later milestone that edits one of
 them re-baselines it deliberately.
@@ -113,6 +118,43 @@ def host_sites(source_text: str) -> list[tuple[int, str]]:
     return sorted(found)
 
 
+def _is_text(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def unread_host_sites(source_text: str) -> list[tuple[int, str]]:
+    """Every `(line, form)` where a host is given in a form `host_sites` cannot read (CR39-W6).
+
+    Three forms: a keyword argument named `host` whose value is not a string constant, a
+    default of a parameter named `host` that is not a string constant, and an f-string that
+    begins with two backslashes and takes its host from a replacement field. Not covered: a
+    host passed by position, a share path built with `+`, and a path spelled with forward
+    slashes.
+    """
+    found: list[tuple[int, str]] = []
+    for node in ast.walk(ast.parse(source_text)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = node.args
+            positional = [*args.posonlyargs, *args.args]
+            pairs = list(zip(positional[len(positional) - len(args.defaults) :], args.defaults))
+            pairs += [(a, d) for a, d in zip(args.kwonlyargs, args.kw_defaults) if d is not None]
+            for argument, default in pairs:
+                if argument.arg == "host" and not _is_text(default):
+                    found.append((default.lineno, "default"))
+        elif isinstance(node, ast.Call):
+            for keyword in node.keywords:
+                if keyword.arg == "host" and not _is_text(keyword.value):
+                    found.append((keyword.value.lineno, "keyword"))
+        elif isinstance(node, ast.JoinedStr):
+            first = node.values[0] if node.values else None
+            if _is_text(first) and first.value.startswith(BS + BS):
+                host = _share_host(first.value)
+                # The literal part must hold the whole host segment, closed by a backslash.
+                if host is None or (BS + host + BS) not in first.value:
+                    found.append((node.lineno, "f-string"))
+    return sorted(found)
+
+
 def host_literals(source_text: str) -> list[str]:
     """Every host the source names, as text."""
     return [host for _line, host in host_sites(source_text)]
@@ -125,6 +167,8 @@ def loopback_problems(named_sources: dict[str, str]) -> list[str]:
         for line, host in host_sites(text):
             if host not in LOOPBACK_HOSTS:
                 problems.append(f"{name}:{line}: host {host!r} is not loopback")
+        for line, form in unread_host_sites(text):
+            problems.append(f"{name}:{line}: a host given as a non-literal {form} cannot be read")
     return problems
 
 
@@ -202,3 +246,57 @@ def test_a_changed_sweep_module_is_reported() -> None:
     assert len(on_disk) == 1 and "disk" in on_disk[0]
     crlf = {"a.py": b"one\r\ntwo\r\n"}
     assert sweep_module_problems(same, dict(same), crlf) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fixes (39-REVIEW.md, ids CR39-*). Every plant below is in-memory text or bytes.
+# ---------------------------------------------------------------------------------------------
+
+_REMOTE: Final[str] = "10." + "0.0." + "5"
+NON_LITERAL_HOSTS: Final[dict[str, tuple[str, int, str]]] = {
+    "keyword_name": (f'REMOTE = "{_REMOTE}"\nvalue = share("p", host=REMOTE)\n', 2, "keyword"),
+    "keyword_call": ('value = share("p", host=pick())\n', 1, "keyword"),
+    "default_name": (
+        f'REMOTE = "{_REMOTE}"\ndef share(path, host=REMOTE):\n    return path\n',
+        2,
+        "default",
+    ),
+    "keyword_only_default": ("def share(path, *, host=REMOTE):\n    return path\n", 1, "default"),
+    "f_string_share": ('h = "x"\nvalue = f"' + BS * 4 + "{h}" + BS * 2 + 'c$"\n', 2, "f-string"),
+    "f_string_half_host": ('value = f"' + BS * 4 + "local{h}" + BS * 2 + 'c$"\n', 1, "f-string"),
+    "f_string_unc_prefix": (
+        'value = f"' + BS * 4 + "?" + BS * 2 + "UNC" + BS * 2 + "{h}" + BS * 2 + 'c$"\n',
+        1,
+        "f-string",
+    ),
+}
+
+
+@pytest.mark.parametrize("form", sorted(NON_LITERAL_HOSTS))
+def test_a_host_that_is_not_a_literal_is_reported(form: str) -> None:
+    # CR39-W6: before, each of these gave no host site and no problem.
+    text, line, kind = NON_LITERAL_HOSTS[form]
+    assert ast.parse(text).body
+    assert unread_host_sites(text) == [(line, kind)]
+    expected = [f"planted.py:{line}: a host given as a non-literal {kind} cannot be read"]
+    if form == "f_string_half_host":
+        # The literal half of the host is also read, and is not a loopback name by itself.
+        expected.insert(0, "planted.py:1: host 'local' is not loopback")
+    assert loopback_problems({"planted.py": text}) == expected
+
+
+def test_a_literal_host_is_still_read_and_the_real_legs_hold_no_unread_host() -> None:
+    # CR39-W6: the new rule adds nothing for the forms the first rule reads.
+    for form in ("default", "keyword", "share_literal"):
+        assert unread_host_sites(_planted(form)) == [], form
+    local = 'def share(path, host="localhost"):\n    return path\nshare("p", host="127.0.0.1")\n'
+    assert unread_host_sites(local) == []
+    closed = 'value = f"' + BS * 4 + "localhost" + BS * 2 + '{share}"\n'
+    assert unread_host_sites(closed) == []
+    assert host_literals(closed) == ["localhost"]
+    remote = 'value = f"' + BS * 4 + _REMOTE + BS * 2 + '{share}"\n'
+    assert loopback_problems({"planted.py": remote}) == [
+        f"planted.py:1: host {_REMOTE!r} is not loopback"
+    ]
+    for name in LOOPBACK_FILES:
+        assert unread_host_sites((REPO_ROOT / name).read_text(encoding="utf-8")) == [], name

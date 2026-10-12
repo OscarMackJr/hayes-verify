@@ -320,3 +320,10 @@ Both on-disk disarms of the plan (binding_problems no longer comparing the chang
 - Acceptance: `test -e` on the ruling record and on the ruling schema each printed `EXIT=1`; `git diff --quiet c1bf785909 HEAD -- src docs CLAUDE.md <Phase 34 dir> <Phase 36 dir> <checkpoint record> <packet>` printed `EXIT=0`.
 - Background run (ruling builder, gate, criteria ruling record, design ruling record, shard partition, consumption record, line-length regression): `116 passed in 57.95s`, 0 failed, 0 errors; `test_criteria_record_binds_to_the_ruling_commit` on a PASSED line.
 - ruff on both files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns, no tab, no non-ASCII character. Commits c275b8ac85 (Task 1) and d221485b09 (Task 2); porcelain count 267.
+
+## 38-09 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request_hygiene.py` with `-rA`: `4 passed in 3.58s`; the four behavior-block nodes are on PASSED lines. Phase 37 `test_the_phase_37_file_list_is_complete` and `test_every_test_file_is_assigned_to_exactly_one_shard`: `2 passed in 2.19s`.
+- Acceptance command: `21 3 True True`. Measured tree equals the plan's list: 21 files, 3 ruling files; no file added or dropped.
+- Finding (not a RED): the plan's glob `tests/test_demo3_run_request_*.py` does not match `tests/test_demo3_run_request.py` (no underscore after `request`); the first run of the list test failed on exactly that file (`Extra items in the right set: 'tests/test_demo3_run_request.py'`). The exact path was added to `DISCOVERY_PATTERNS_38` beside the other exact paths; the pinned list is unchanged.
+- `_reach_offenders` on the file: `{}`. ruff: `All checks passed!`. Commit d340c3ba13 (`tests/suite_shards.json`, `tests/test_demo3_run_request_hygiene.py`); porcelain count 267.

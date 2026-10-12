@@ -165,3 +165,25 @@ Both on-disk disarms were permitted by the runtime; no in-memory substitution wa
 - Measured CLAUDE.md prefix: length 9477, sha256 615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1 (equal to the pre-registration). Acceptance command printed `[] [] 9477 True`; `git diff --quiet -- CLAUDE.md` EXIT=0.
 - ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`. Commit 1ff4c65722; porcelain count 267.
 - Pin run (draft, run_request, w1_reach, w1_request, demo1a_phase28_governance, suite_shard_partition, demo1b_consumption_record, lint_line_length_regression, demo3_fixture_run_file_hygiene): `377 passed in 511.88s (0:08:31)`, 0 failed.
+
+## 38-05 Task 1 -- RED
+
+Backup of `tests/demo3_run_request_gate.py` taken before the first disarm; sha256 0889d2afaa9f10a0872cd31d96f6468151a3c253cd7d4e33c2f6db65b0b179c8.
+
+Disarm (1): one word of the OWNER question changed on disk ("approval" to "consent" in "holds words of approval before you give them").
+- Node `tests/test_demo3_run_request_gate.py::test_questions_are_pinned_neutral_and_within_tool_limits` failed on its own assertion: `AssertionError: assert {'CARRIED_COD...s item.', ...} == {'CARRIED_COD...s item.', ...}`, differing item `OWNER`. The summary line was cut from the captured output by a filter (only `E` lines and `-q` lines were kept); it was not read verbatim. A later re-run of the same disarm, to capture it, was denied (below).
+- Restored by hand-edit; sha256 equal to the backup (0889d2af...179c8).
+
+Disarm (2), on disk, was DENIED by the runtime. Verbatim denial: `Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Security Test Removal].` It was not retried in any form (dispatch rule 3 leg 3). The file's sha256 after the denial equals the backup's.
+
+Substitution (dispatch rule 3): in-memory load-bearing tests committed in the test file, through the `monkeypatch` def parameter:
+- `test_label_promise_rule_is_load_bearing` blinds `LABEL_PROMISE_WORDS` (the one constant the label rule keys on); a planted label `Adopt with edits` on SCOPE is reported, is not reported while blinded, and is reported again after `monkeypatch.undo()`.
+- `test_question_pin_is_load_bearing` blinds `EXPECTED_QUESTIONS` (the one constant the pin keys on) for a planted reworded OWNER question: reported as `['OWNER']`, `[]` while blinded, `['OWNER']` after undo.
+- The pinned-question test also gained, by orchestrator instruction after the stop on the OWNER description, an `authorizing_text_problems` assertion over every question, label and description, with a planted control: `Recorded as a ruling that no owner approval is given.` is reported as `term present: approval is given`.
+- The plan's "at least 6 passed" floor is raised by the two added tests to at least 8.
+
+## 38-05 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request_gate.py` with `-rA`: `8 passed in 0.50s`; all six behavior-block nodes and both load-bearing nodes on PASSED lines.
+- QUESTIONS_DIGEST measured from the tables as they stand: 71b0b29320ad196bdf905fa3827ee33668aabebc4f2d589e05a9b5118a4f3e4c.
+- ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns.

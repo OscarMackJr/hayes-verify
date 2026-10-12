@@ -1832,7 +1832,7 @@ alone. A partial ruling closes only what was ruled on, and no run follows from i
   3. The developer's ruling is recorded verbatim, committed alone, and a structural test proves any record
      built from it is bound to that ruling commit and cannot exist without it; if not yet performed, the
      record says it has not been performed.
-**Plans**: TBD
+**Plans**: 11 plans, waves 1-11 sequential: 38-01 D38-04 live_reachable rule tightened RED-first, comparison bytes unchanged; 38-02 import-closure predicate, List A by ast over the transport's source text, the eleven source codes in three labelled groups; 38-03 run-authorization request record, schema and view, built by code; 38-04 draft Scope amendment by code, not-applied test and CLAUDE.md prefix pin; 38-05 gate module: eleven pinned items in three calls, free-text grammar; 38-06 skeleton checkpoint record and the quote table; 38-07 review packet by code, figure fidelity, no agent conclusion; 38-08 ruling-record builder, schema and binding check, no record written; 38-09 Phase 38 file hygiene sweep and pre-gate run; 38-10 the blocking GATE-02 checkpoint (autonomous false; asked only by the orchestrator; R holds only the record); 38-11 post-R ruling record bound to R or nothing built, requirement ticks by hand. The three-shard close run and final DEMO-0 pass are the orchestrator's.
 
 ## Progress
 
@@ -1878,7 +1878,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 35. Acquisition for the Four Classes | v5.0 | 12/12 | Complete | 2026-10-07 |
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
-| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/TBD | Not started | - |
+| 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 0/11 | Planned | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -2,7 +2,7 @@
 phase: 38
 slug: closing-gate-run-request-blocking-ruling
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-10-11
 ---
@@ -10,8 +10,7 @@ created: 2026-10-11
 # Phase 38 — Validation Strategy
 
 > Per-phase validation contract for feedback sampling during execution. Source: `38-RESEARCH.md`
-> § Validation Architecture. Test and file names there are proposals; the plans fix them, and this
-> map is re-keyed to plan-task ids once the plans exist.
+> § Validation Architecture, re-keyed to the task ids and test files of plans 38-01 to 38-11.
 
 ---
 
@@ -46,19 +45,34 @@ created: 2026-10-11
 
 ## Per-Task Verification Map
 
-Rows are keyed by requirement or decision until the plans assign task ids.
+Task ids are `plan-task`. Threat refs are in each plan's threat register (T-38-01 to T-38-122) and
+are not repeated here. Every new test file is created by the plan that first names it, RED-first, so
+no task depends on a file from a later wave.
 
-| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
-|---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD | 01 | 1 | D38-04 | TBD | tightened live_reachable rule; committed comparison bytes unchanged | unit + rebuild | `tests/test_demo3_live_reachable_rule.py`, `tests/test_demo3_fixture_run_comparison.py` | ❌ W0 / ✅ | ⬜ pending |
-| TBD | TBD | TBD | GATE-01 | TBD | request names target, List A, List B, both pre-registrations and the observed figure; fidelity against sources | unit / fidelity | `tests/test_demo3_run_request.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-01 | TBD | List A read from source text; builder imports no network-capable module; transport digest bound | unit | `tests/test_demo3_run_request.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-01 SC1 | TBD | request and draft state that no run is authorized; heading `AGENT DRAFT -- NOT ADOPTED` | unit | `tests/test_demo3_run_request.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-01 SC1 | TBD | draft is not applied to CLAUDE.md; CLAUDE.md unedited in place; negative control each | unit | `tests/test_demo3_run_request_gate.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-01 SC2 | TBD | packet carries Phase 37 figures unchanged and no agent conclusion; quotes equal sources | fidelity | `tests/test_demo3_run_request_gate.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-02 | TBD | questions and options pinned; at most 4 per call; `Not ruling now` offered; no recommendation label | unit | `tests/test_demo3_run_request_gate.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-02 SC3 | TBD | skeleton reads NOT YET ASKED / NOT YET RULED; state not performed; never auto-approvable | unit | `tests/test_demo3_run_request_gate.py` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | GATE-02 SC3 | TBD | no ruling record while unperformed; record bound to R; R holds only the checkpoint record; rebuild equal | structural | `tests/test_demo3_run_request_ruling_record.py` | ❌ W0 | ⬜ pending |
+| Task ID | Plan | Wave | Requirement | Secure Behavior | Test Type | Automated Command | Status |
+|---------|------|------|-------------|-----------------|-----------|-------------------|--------|
+| 38-01-1 | 01 | 1 | D38-04 | RED: five driving tests fail on their own assertions before the rule changes | unit | `tests/test_demo3_live_reachable_rule.py` | ⬜ pending |
+| 38-01-2 | 01 | 1 | D38-04 | tightened `observed_reason`; committed comparison bytes unchanged; disarm and restore | unit + rebuild | `tests/test_demo3_live_reachable_rule.py`, `tests/test_demo3_fixture_run_comparison.py` | ⬜ pending |
+| 38-02-1 | 02 | 2 | GATE-01 / D38-09 | List A read by `ast` from source text; no network-capable import in the closure | unit | `tests/test_demo3_run_request_endpoints.py` | ⬜ pending |
+| 38-02-2 | 02 | 2 | GATE-01 / D38-10, D38-11 | eleven source codes in three labelled groups, tied to the design record | unit / fidelity | `tests/test_demo3_run_request_endpoints.py` | ⬜ pending |
+| 38-03-1 | 03 | 3 | GATE-01 / D38-01..08, D38-12 | request record built by code; fidelity against sources; rebuild equals committed | unit / fidelity | `tests/test_demo3_run_request.py` | ⬜ pending |
+| 38-03-2 | 03 | 3 | GATE-01 SC1 | closed schema; caps from the measurement; states that no run is authorized | unit | `tests/test_demo3_run_request.py` | ⬜ pending |
+| 38-04-1 | 04 | 4 | GATE-01 / D38-07 | draft amendment built by code, headed `AGENT DRAFT -- NOT ADOPTED`, no words of approval | unit | `tests/test_demo3_run_request_draft.py` | ⬜ pending |
+| 38-04-2 | 04 | 4 | GATE-01 SC1 | draft not applied to CLAUDE.md; CLAUDE.md unedited in place; negative control each | unit | `tests/test_demo3_run_request_draft.py` | ⬜ pending |
+| 38-05-1 | 05 | 5 | GATE-02 / D38-13, D38-14 | eleven items pinned; at most 4 per call; `Not ruling now` last; no recommendation | unit | `tests/test_demo3_run_request_gate.py` | ⬜ pending |
+| 38-05-2 | 05 | 5 | GATE-02 | checkpoint grammar; quote-safe free text round-trips; a ruled item is never overwritten | unit | `tests/test_demo3_run_request_gate.py` | ⬜ pending |
+| 38-06-1 | 06 | 6 | GATE-02 SC3 | skeleton reads NOT YET ASKED / NOT YET RULED; state not performed | unit | the plan's `-c` skeleton check; `tests/test_demo3_run_request_gate.py` | ⬜ pending |
+| 38-06-2 | 06 | 6 | GATE-01 SC2 / D38-16 | weakness and carried-item quotes sliced verbatim from committed Phase 37 records | fidelity | `tests/test_demo3_run_request_packet.py` | ⬜ pending |
+| 38-07-1 | 07 | 7 | GATE-01 SC2 | packet built by code; committed bytes equal the renderer | rebuild | the plan's `-c` packet check | ⬜ pending |
+| 38-07-2 | 07 | 7 | GATE-01 SC2 | Phase 37 figures unchanged against source records; no agent conclusion | fidelity | `tests/test_demo3_run_request_packet.py` | ⬜ pending |
+| 38-08-1 | 08 | 8 | GATE-02 SC3 | ruling builder refuses an unperformed or malformed checkpoint; verbatim transcription | unit | `tests/test_demo3_run_request_ruling_builder.py` | ⬜ pending |
+| 38-08-2 | 08 | 8 | GATE-02 SC3 | closed ruling schema; structural binding check to R | unit / structural | `tests/test_demo3_run_request_ruling_builder.py` | ⬜ pending |
+| 38-09-1 | 09 | 9 | GATE-01, GATE-02 | pinned Phase 38 file list; no file matches a Phase 37 discovery glob | unit | `tests/test_demo3_run_request_hygiene.py` | ⬜ pending |
+| 38-09-2 | 09 | 9 | GATE-01, GATE-02 | token and import-closure checks, a load-bearing leg per check | unit | `tests/test_demo3_run_request_hygiene.py` | ⬜ pending |
+| 38-10-1 | 10 | 10 | GATE-02 | pre-gate: record unruled, unchanged since K, no ruling record exists | command | the plan's `-c` pre-gate check; `tests/test_demo3_run_request_gate.py`, `tests/test_demo3_run_request_hygiene.py`, `tests/test_demo3_run_request_ruling_builder.py` | ⬜ pending |
+| 38-10-2 | 10 | 10 | GATE-02 | the developer's ruling | manual-only | see Manual-Only Verifications | ⬜ pending |
+| 38-11-1 | 11 | 11 | GATE-02 SC3 | ruling record built from the blob at R and bound to R, or nothing built and the refusal shown | structural | the plan's `-c` branch check; `tests/test_demo3_run_request_ruling_record.py` (performed branch only) | ⬜ pending |
+| 38-11-2 | 11 | 11 | GATE-01, GATE-02 | close-out targeted run; requirement ticks by hand with derivations | command | the plan's `-c` REQUIREMENTS check | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -66,12 +80,18 @@ Rows are keyed by requirement or decision until the plans assign task ids.
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_demo3_live_reachable_rule.py` — D38-04 RED/GREEN with a disarm and restore leg
-- [ ] `tests/demo3_run_request_builder.py`, `tests/test_demo3_run_request.py` — GATE-01 request, AST allowlist, fidelity, caps
-- [ ] `tests/demo3_run_request_gate.py`, `tests/test_demo3_run_request_gate.py` — packet, draft, skeleton, parser, pinned questions
-- [ ] `tests/demo3_run_request_ruling_builder.py`, `tests/test_demo3_run_request_ruling_record.py` — GATE-02 binding (record half after R)
-- [ ] `tests/test_demo3_run_request_hygiene.py` — Phase 38 file list; globs that do not match the Phase 37 ones
-- [ ] `tests/suite_shards.json` — every new `test_*` file assigned to a shard, list sorted
+No separate Wave 0: each plan creates its own test file before the code it drives. New files, by plan:
+
+- [ ] 38-01: `tests/test_demo3_live_reachable_rule.py`
+- [ ] 38-02: `tests/test_demo3_run_request_endpoints.py`
+- [ ] 38-03: `tests/test_demo3_run_request.py`
+- [ ] 38-04: `tests/test_demo3_run_request_draft.py`
+- [ ] 38-05: `tests/test_demo3_run_request_gate.py`
+- [ ] 38-06: `tests/test_demo3_run_request_packet.py`
+- [ ] 38-08: `tests/test_demo3_run_request_ruling_builder.py`
+- [ ] 38-09: `tests/test_demo3_run_request_hygiene.py`
+- [ ] 38-11: `tests/test_demo3_run_request_ruling_record.py` (performed branch only)
+- [ ] `tests/suite_shards.json` — each new test file assigned to shard 2 by the plan that creates it
 - [ ] Framework install: none needed
 
 ---
@@ -86,11 +106,11 @@ Rows are keyed by requirement or decision until the plans assign task ids.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 120s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 120s
+- [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending

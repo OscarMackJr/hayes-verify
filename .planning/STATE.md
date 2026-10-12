@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
-status: ready_to_plan
-stopped_at: PHASE 38 CONTEXT GATHERED 2026-10-11 (/gsd-discuss-phase 38; 38-CONTEXT.md and 38-DISCUSSION-LOG.md committed at a99a9b21a3). 16 answers at the orchestrator's own AskUserQuestion, D38-01..16, verbatim in the log; none is a ruling on any GATE-02 item. Decided: the request sets two candidate runs side by side (A as things stand, expected 21 of 21 EMS_NOT_APPLICABLE_RULE_ABSENT; B conditional on a W1 answer, outcome stated unknown); both pre-registrations cited with digests; G3 / CR37-W7 tightened first with FIXTURE_RUN_COMPARISON.json byte-unchanged (a byte change is a developer stop); target proposed as the v4.1 tuple (RiskMVP at 42aa362c, staleness stated), owner approval a fresh statement at the gate, full 21 controls and six classes; endpoints as two code-built lists inside the request record (built transport paths; not-built design sources as codes, the GraphQL POST read flagged as a named exception); GATE-02 carries about eleven items (REQUEST, OWNER, TARGET, SHA, SCOPE, W1, the 3600 s re-sharding threshold and the four orchestrator decisions of 37-EXECUTION-RULINGS.md, one item each); the phase may close with unruled items recorded as such. Correction to the prior entry: /gsd-secure-phase 37 (9dd134a777) and /gsd-validate-phase 37 (5eb5ce3c18) HAVE run; validation for 34 and 35 was updated too (fc4a650ab4, bf7050f8b6). An untracked milestone audit (.planning/v5.0-MILESTONE-AUDIT.md, gaps_found: only GATE-01 and GATE-02) exists. Still open with the developer until GATE-02: the items D38-14 lists, plus CR37-W1..W7, CR37-I1..I10, CR37G-I1..I4 and the stale shard manifest counts. No plans yet. Next: /gsd-plan-phase 38.)
+status: planned
+stopped_at: PHASE 38 PLANNED 2026-10-11 (/gsd-plan-phase 38; 11 plans, 11 sequential waves, 22 tasks; 38-RESEARCH.md and 38-VALIDATION.md at 327d8c769e, 38-PATTERNS.md with the plans). Research found no developer stop and its measurements matched the 38-CONTEXT pre-registration (four digests, slot-source and class counts, comparison pairs, limitation codes). Plan-checker: iteration 1 0 blockers 8 warnings, six revised; iteration 2 VERIFICATION PASSED with 1 warning left (exact pass counts in 38-04, 38-06, 38-08). 122 threat rows T-38-01..122 audited in full by the checker twice and by an orchestrator script; no mitigate row without a named check. Decision coverage measured by hand (the SDK gate reports no trackable decisions for D38-NN ids): D38-01..17 each cited in 1 to 11 plans. Orchestrator planning decisions, none a developer ruling and all correctable before or at the gate: List A read by ast from the certified transport's source text with its sha256 bound; the eleven source codes shown in three labelled groups, marked an agent interpretation of D38-10; free-text answers typed under Other with a quote-safe encoding, so D38-13's adopt-with-edits choice and D38-14's overrule choice are given under Other and no label names them (the packet says so); the CARRIED_WARNINGS question names the seven Warnings other than CR37-W7, which 38-01 tightens; GATE-02 is ticked only if the REQUEST item is ruled, R exists and the binding test is green. 38-10 is autonomous false and stops at the blocking checkpoint, asked only by the orchestrator. GATE-02 NOT PERFORMED. The developer instructed on 2026-10-11 that execution be launched without further intervention if planning was ok; that instruction approves no gate item. Next: /gsd-execute-phase 38.)
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-10-11
-last_activity_desc: Phase 38 context gathered (D38-01..16, a99a9b21a3); Phase 37 security audit and validation have run; next /gsd-plan-phase 38
+last_activity_desc: Phase 38 planned (11 plans, checker passed on iteration 2); next /gsd-execute-phase 38
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 52
+  total_plans: 63
   completed_plans: 52
   percent: 83
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
@@ -32,6 +32,7 @@ progress:
 # 2026-10-09: Phase 37 planned, 9 plans (37-01..09) -> plans 42/51; percent unchanged (phases).
 # 2026-10-10: 37-01..37-09 executed; gap plan 37-10 added for CR37-C1/C2 (D37-17) and executed -> plans 52/52.
 # 2026-10-10: Phase 37 Complete (10/10 incl. 1 gap plan, ROADMAP Progress row) -> completed_phases 5 of 6, plans 52/52, percent 5/6 = 83.3 -> 83.
+# 2026-10-11: Phase 38 planned, 11 plans (38-01..11) -> plans 52/63; percent unchanged (phases).
 # The v4.1 derivation below is history (shipped 5/5, 35/35).
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
@@ -103,9 +104,9 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 ## Current Position
 
 Phase: 38 of 33-38 (Closing Gate -- Run Request & Blocking Ruling) — context gathered; Phases 33 to 37 complete; Phase 38 ends at the blocking GATE-02 checkpoint, which only the developer rules
-Plan: none yet (Phase 38 not planned); Phase 37 was 10 of 10
-Status: Phase 38 ready to plan (38-CONTEXT.md, D38-01..16); Phase 37 complete (verified 12/12; security audit 9dd134a777 and validation 5eb5ce3c18 run); GATE-02 NOT PERFORMED; next /gsd-plan-phase 38
-Last activity: 2026-10-11 — Phase 38 context gathered (a99a9b21a3)
+Plan: 0 of 11 executed (38-01..38-11 planned, 11 sequential waves; 38-10 is the blocking gate); Phase 37 was 10 of 10
+Status: Phase 38 planned, ready to execute (plan-checker passed on iteration 2, 1 warning left); Phase 37 complete (verified 12/12; security audit 9dd134a777 and validation 5eb5ce3c18 run); GATE-02 NOT PERFORMED; next /gsd-execute-phase 38
+Last activity: 2026-10-11 — Phase 38 planned (11 plans)
 
 *Prior position (v4.1), retained as written:*
 

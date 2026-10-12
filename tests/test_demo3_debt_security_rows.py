@@ -186,6 +186,10 @@ def sweep_module_problems(
         no_cr = b"\r" not in baseline[path]
         if no_cr and disk[path].replace(b"\r\n", b"\n") != baseline[path]:
             problems.append(f"{path}: the bytes on disk differ from the baseline blob")
+        # CR39-W7: a baseline that holds CR cannot be compared in LF form, so it is compared raw
+        # rather than not at all.
+        if not no_cr and disk[path] != baseline[path]:
+            problems.append(f"{path}: the bytes on disk differ from the CR-bearing baseline blob")
     return problems
 
 
@@ -300,3 +304,23 @@ def test_a_literal_host_is_still_read_and_the_real_legs_hold_no_unread_host() ->
     ]
     for name in LOOPBACK_FILES:
         assert unread_host_sites((REPO_ROOT / name).read_text(encoding="utf-8")) == [], name
+
+
+def test_a_cr_bearing_baseline_is_compared_with_the_disk_by_raw_bytes() -> None:
+    # CR39-W7: the reviewer's input. Before, a baseline holding CR skipped the disk comparison.
+    base = {"a.py": b"one\r\ntwo\n"}
+    message = "a.py: the bytes on disk differ from the CR-bearing baseline blob"
+    assert sweep_module_problems(base, dict(base), {"a.py": b"weakened\n"}) == [message]
+    assert sweep_module_problems(base, dict(base), dict(base)) == []
+    # No form of the disk bytes other than the baseline's own bytes passes.
+    for disk in (b"one\ntwo\n", b"one\r\ntwo\r\n", b"one\r\ntwp\n", b""):
+        assert sweep_module_problems(base, dict(base), {"a.py": disk}) == [message], disk
+    # An LF-only baseline keeps the checkout-independent comparison it had.
+    lf = {"a.py": b"one\ntwo\n"}
+    assert sweep_module_problems(lf, dict(lf), {"a.py": b"one\r\ntwo\r\n"}) == []
+    assert sweep_module_problems(lf, dict(lf), {"a.py": b"weakened\n"}) == [
+        "a.py: the bytes on disk differ from the baseline blob"
+    ]
+    # The four real baselines hold no CR, so the real comparison is the LF-form one.
+    for module in SWEEP_MODULES:
+        assert b"\r" not in rb.blob_bytes_at(PHASE_37_BASELINE, module), module

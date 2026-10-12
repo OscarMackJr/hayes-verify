@@ -238,6 +238,9 @@ def coverage_problems(items: list[tuple[str, str]], record: dict) -> list[str]:
     expected_leaves: list[str] = []
     for row in map_rows:
         leaves = row[3].split()
+        if not leaves:
+            # CR39-C4: an empty Leaves cell would leave the audit item with no row at all.
+            problems.append(f"{row[0]}: no leaf row")
         if leaves != _expected_leaves(row[0], len(leaves)):
             problems.append(f"{row[0]}: leaves {leaves} are not lettered from a")
         expected_leaves.extend(leaves)
@@ -338,8 +341,36 @@ PLANTED_FORMS: Final[tuple[tuple[str, str], ...]] = (
     ("ruled_without_a_citation", "ruled without a citation"),
     ("sub_rows_not_lettered_from_a", "not lettered from a"),
     ("digest_altered", "item digest differs"),
+    ("parent_without_a_leaf", "TD33-01: no leaf row"),
 )
 _MISSING_NODE: Final[str] = "`tests/test_demo3_debt_pins.py::test_no_such_function_exists`"
+
+
+def _edit_map_leaves(lines: list[str], parent: str, leaves: str) -> None:
+    start = lines.index("## Row-ID map")
+    end = lines.index("## Dispositions")
+    index = next(i for i in range(start, end) if lines[i].startswith(f"| {parent} |"))
+    cells = list(_split_row(lines[index]))
+    cells[3] = leaves
+    lines[index] = "| " + " | ".join(cells) + " |"
+
+
+def without_a_leaf(text: str) -> str:
+    """The reviewer's CR39-C4 input: one audit item loses its row and the totals still hold.
+
+    The map row of TD33-01 gets an empty Leaves cell and its disposition row is deleted; the map
+    row of TD33-02 is split in two and its disposition row is written twice, so the record still
+    has 43 map rows and 56 leaf rows.
+    """
+    lines = text.split("\n")
+    _edit_map_leaves(lines, "TD33-01", "")
+    _edit_map_leaves(lines, "TD33-02", "TD33-02a TD33-02b")
+    del lines[_find_row(lines, "TD33-01")]
+    index = _find_row(lines, "TD33-02")
+    twin = lines[index]
+    lines[index] = twin.replace("| TD33-02 |", "| TD33-02a |", 1)
+    lines.insert(index + 1, twin.replace("| TD33-02 |", "| TD33-02b |", 1))
+    return "\n".join(lines)
 
 
 def plant(text: str, form: str) -> str:
@@ -348,6 +379,8 @@ def plant(text: str, form: str) -> str:
         return text.replace("TD33-04a", "TD33-04c")
     if form == "digest_altered":
         return text.replace("73257487fc7af657", "73257487fc7af658", 1)
+    if form == "parent_without_a_leaf":
+        return without_a_leaf(text)
     lines = text.split("\n")
     if form == "dropped_row":
         del lines[_find_row(lines, "TD33-02")]
@@ -792,3 +825,19 @@ def test_a_later_audit_item_absent_from_the_record_is_reported() -> None:
     reworded = text.replace("Re-sharding decision open", "Re-sharding decision is open", 1)
     assert reworded != text
     assert len(reaudit_problems(reworded, record_text)) == 1
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fixes (39-REVIEW.md, ids CR39-*). Every plant below is in-memory text.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_audit_item_with_an_empty_leaves_cell_is_reported() -> None:
+    # CR39-C4: the totals of 43 and 56 still hold in this plant; only the new rule sees it.
+    items = audit_items(audit_text())
+    planted = without_a_leaf(disposition_text())
+    record = parse_record(planted)
+    assert len(record["map"]) == PARENT_COUNT
+    assert len(record["disp"]) == LEAF_COUNT
+    assert not any(row[0] == "TD33-01" for row in record["disp"])
+    assert record_problems(items, planted, REPO_ROOT) == ["TD33-01: no leaf row"]

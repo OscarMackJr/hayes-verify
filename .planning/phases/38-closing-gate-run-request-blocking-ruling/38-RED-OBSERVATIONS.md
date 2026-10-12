@@ -82,3 +82,18 @@ Leg 2 (import_problems rule (b), transport reach): the on-disk disarm was DENIED
 - Acceptance command printed `11 24 [('DEVELOPER_SUPPLIED_ARTIFACT', 1), ('LIST_B_NOT_BUILT', 9), ('SERVED_BY_LIST_A', 1)] 6`.
 - Pin run (shard_partition, consumption_record, lint_line_length_regression, demo3_w1_request, demo2_layer_confinement, run_request_endpoints): `84 passed in 37.25s`, 0 failed.
 - `git diff --quiet 42720a0fa2 HEAD -- src docs .gitignore pyproject.toml CLAUDE.md`: EXIT=0. Task 2 commit 6b7c5f3ca5; porcelain count 267.
+
+## 38-03 Task 1 -- RED
+
+- Backup sha256 of tests/demo3_run_request_builder.py: 79789dddb3918fbc2942ef51220f55c01ae68c9cb13878701d0bf027988435d0
+- Disarm: `_agree` returns instead of raising `SourceDisagreementError`.
+- Node `tests/test_demo3_run_request.py::test_the_builder_refuses_disagreeing_sources`: `1 failed in 0.22s`
+  - `Failed: DID NOT RAISE <class 'demo3_run_request_builder.SourceDisagreementError'>` (on the changed-target-id case; the changed-commit case is also refused by the separate CLAUDE.md commit check, which the disarm leaves armed, so it printed `refused: commit` first)
+- Restored sha256: 79789dddb3918fbc2942ef51220f55c01ae68c9cb13878701d0bf027988435d0 (equal to backup); `git diff --quiet -- docs/demo3` EXIT=0.
+
+## 38-03 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request.py` with `-rA`: `8 passed in 4.85s`; all eight behavior-block nodes on PASSED lines.
+- Measured against pre-registered (all equal): the eight digests (EXPECTED_COUNTS ae2c49c0..., POST_CRITERIA 8c42d504..., PACKAGE 94826fc0..., TEST_ONLY a11b01b2..., COMPARISON 63c12343..., DESIGN_RECORD 275c8f5c..., W1 3791ab58..., transport 47b45c97...); live_reachable 0 and 0 with 21 of EMS_NOT_APPLICABLE_RULE_ABSENT; fixture_evaluable 0 and 16; count pairs DIFFER/AGREE/AGREE/AGREE with 0/16, 16/16, 0/0, 0/0 expected/observed; differ_marks 18 and 0; control_total 21; four limitation codes; target https://github.com/oscarmackjr-twg/RiskMVP at 42aa362c76980a934fbaa470e603b48c7ef4b0b7, TARGET-riskmvp-live, labels `Full profile: 21 controls` and `All six classes`; pinned_on 2026-09-27; row-class control counts 15, 2, 1, 1, 1, 1.
+- File sha256: RUN_AUTHORIZATION_REQUEST.json 7571ec3cc64d0d558117f4164a2d27a130e4756f003ce778dcac3899ff2d9cf0; .schema.json 36fda2f607d95163390be6ce64579f66aef6c36d57d4d0b1abb0cd66da6ac4c2; .md ac82120864dc7bff688b4a88eb15ecbe11a34fdcb61d3e4797d89df622679394.
+- ruff on the two Python files: `All checks passed!`; `_reach_offenders` on each: `{}`. Commit 0ba871f83a; porcelain count 267.

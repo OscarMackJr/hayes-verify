@@ -716,16 +716,31 @@ def test_each_checkpoint_rule_is_load_bearing(
     assert any(expected in problem for problem in all_problems(planted)), (form, rule)
 
 
-def ruled_row_problems(rows, checkpoint_text_at, commit_facts) -> list[str]:
+def accepting_groups(text: str, row_id: str) -> list[str]:
+    """The group of every `"Accept"` block covering `row_id`; a follow-up counts as its parent."""
+    _status, blocks = parse_checkpoint(text)
+    return [
+        block["id"].split("-")[0]
+        for block in blocks
+        if block["selection"] == '"Accept"' and row_id in block["covers"]
+    ]
+
+
+def ruled_row_problems(
+    rows, checkpoint_text_at, commit_facts, disposition_rows=None
+) -> list[str]:
     """Why a checkpoint-routed row reads `ruled` without an Accept behind it.
 
     `rows` are parsed disposition rows. `checkpoint_text_at(commit)` returns the record's text at
     a commit; `commit_facts(commit)` returns whether the commit is an ancestor of HEAD and the
     paths it changed. A row passes when at least one commit named in its evidence is an ancestor
-    of HEAD, changed only the checkpoint record, and holds that record sound with an `Accept`
-    covering the row. A row still `NOT YET RULED` after an Accept is not reported here.
+    of HEAD, changed only the checkpoint record, and holds that record sound, in the pinned
+    wording, covering the routed groups (`disposition_rows`, by default the rows of the record on
+    disk), with an `Accept` covering the row in a block of the group the row is routed to. A row
+    still `NOT YET RULED` after an Accept is not reported here.
     """
     problems: list[str] = []
+    every = disposition_rows
     for row in rows:
         row_id, state, route, evidence = row[0], row[2], row[3], row[4]
         if state != "ruled" or not route.startswith("checkpoint:"):
@@ -734,9 +749,13 @@ def ruled_row_problems(rows, checkpoint_text_at, commit_facts) -> list[str]:
         if not commits:
             problems.append(f"{row_id}: ruled at a checkpoint with no commit in its evidence")
             continue
+        if every is None:
+            every = parse_record(disposition_text())["disp"]
         reasons: list[str] = []
         for commit in commits:
-            why = _commit_problem(row_id, commit, checkpoint_text_at, commit_facts)
+            why = _commit_problem(
+                row_id, commit, checkpoint_text_at, commit_facts, route=route, every=every
+            )
             if why is None:
                 break
             reasons.append(why)
@@ -745,7 +764,9 @@ def ruled_row_problems(rows, checkpoint_text_at, commit_facts) -> list[str]:
     return problems
 
 
-def _commit_problem(row_id, commit, checkpoint_text_at, commit_facts) -> str | None:
+def _commit_problem(
+    row_id, commit, checkpoint_text_at, commit_facts, *, route, every
+) -> str | None:
     unreadable = (ValueError, KeyError, reader.GitReadError)
     try:
         ancestor, changed = commit_facts(commit)
@@ -759,13 +780,40 @@ def _commit_problem(row_id, commit, checkpoint_text_at, commit_facts) -> str | N
         text = checkpoint_text_at(commit)
         sound = checkpoint_problems(text) == []
         accepted = accepted_rows(text)
+        pinned = pin_problems(text) == []
+        grouped = group_problems(parse_checkpoint(text)[1], every) == []
+        groups = accepting_groups(text, row_id)
     except unreadable as exc:
         return f"{row_id}: the record at {commit} cannot be read: {exc}"
     if not sound:
         return f"{row_id}: the record at {commit} has structural problems"
+    if not pinned:
+        return f"{row_id}: the record at {commit} differs from the pinned wording"
+    if not grouped:
+        return f"{row_id}: the record at {commit} does not cover the routed groups"
     if row_id not in accepted:
         return f"{row_id}: the record at {commit} holds no Accept covering the row"
+    if groups and route.split(":", 1)[1] not in groups:
+        return f"{row_id}: the Accept at {commit} is in a block of another group"
     return None
+
+
+def disk_record_problems(commit: str, on_disk: bytes, blob_at=None) -> list[str]:
+    """Why the record's bytes on disk are not, byte for byte, its blob at `commit`.
+
+    For plan 39-11: a row may cite a commit whose record holds the answer while a later commit
+    puts other bytes on disk. Nothing is normalised here, line endings included: `on_disk` is the
+    raw file content. `blob_at(commit, path)` returns bytes; by default it is the builder's blob
+    read. No test applies this to the real record while no row is ruled at a commit.
+    """
+    read = rb.blob_bytes_at if blob_at is None else blob_at
+    try:
+        blob = read(commit, CHECKPOINT_RELATIVE)
+    except (ValueError, KeyError, reader.GitReadError) as exc:
+        return [f"the record's blob at {commit} cannot be read: {exc}"]
+    if on_disk != blob:
+        return [f"the record on disk differs from its blob at {commit}"]
+    return []
 
 
 def _real_checkpoint_text_at(commit: str) -> str:
@@ -843,3 +891,131 @@ def test_the_ruled_row_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> 
     assert ruled_row_problems(rows, text_at, facts) == []
     monkeypatch.undo()
     assert ruled_row_problems(rows, text_at, facts)
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fixes (39-REVIEW.md, ids CR39-*). Every plant below is in-memory text.
+# ---------------------------------------------------------------------------------------------
+
+COMMIT_A: Final[str] = "a" * 40
+
+
+def _only_the_record(_commit: str) -> tuple[bool, list[str]]:
+    return True, [CHECKPOINT_RELATIVE]
+
+
+def _block_rewritten(text: str, group: str, covers: str, question: str) -> str:
+    """A copy of `text` whose named block covers other rows under another question."""
+    lines = text.split("\n")
+    start, end = _block_span(lines, group)
+    for index in range(start, end):
+        if lines[index].startswith("**Covers rows:**"):
+            lines[index] = "**Covers rows:** " + covers
+        elif lines[index].startswith("**Question:**"):
+            lines[index] = "**Question:** " + question
+    return "\n".join(lines)
+
+
+def _problems_at(row: tuple[str, ...], text: str) -> list[str]:
+    return ruled_row_problems([row], lambda _commit: text, _only_the_record)
+
+
+def test_a_reworded_question_at_the_cited_commit_does_not_rule_a_row() -> None:
+    # CR39-C1, first input: the question was reworded before it was answered.
+    base = checkpoint_text()
+    row = _ruled_row("TD33-05", f"answered at {COMMIT_A}")
+    assert _problems_at(row, _ruled_copy(base, [("G1", '"Accept"', "none")])) == []
+    question = "Any objection to deferring TD33-04b, TD33-05 and TD33-06 to a later date?"
+    reworded = _block_rewritten(base, "G1", ", ".join(G1_ROWS), question)
+    reworded = _ruled_copy(reworded, [("G1", '"Accept"', "none")])
+    assert checkpoint_problems(reworded) == []
+    assert accepted_rows(reworded) == set(G1_ROWS)
+    expected = f"TD33-05: the record at {COMMIT_A} differs from the pinned wording"
+    assert _problems_at(row, reworded) == [expected]
+
+
+def test_an_accept_in_another_groups_block_does_not_rule_a_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # CR39-C1, second input: G1 rewritten to cover rows of G3 and G7, which were never asked.
+    base = checkpoint_text()
+    wrong = _block_rewritten(base, "G1", "TD35-03, TDMS-01b", "Fine with TD35-03 and TDMS-01b?")
+    wrong = _ruled_copy(wrong, [("G1", '"Accept"', "none")])
+    assert checkpoint_problems(wrong) == []
+    assert accepted_rows(wrong) == {"TD35-03", "TDMS-01b"}
+    rows = [
+        ("TD35-03", "item", "ruled", "checkpoint:G3", f"answered at {COMMIT_A}"),
+        ("TDMS-01b", "item", "ruled", "checkpoint:G7", f"answered at {COMMIT_A}"),
+    ]
+
+    def found() -> list[str]:
+        return ruled_row_problems(rows, lambda _commit: wrong, _only_the_record)
+
+    # Three limbs each refuse this input; each is shown by blinding the ones before it.
+    assert found() == [
+        f"{row[0]}: the record at {COMMIT_A} differs from the pinned wording" for row in rows
+    ]
+    monkeypatch.setitem(globals(), "pin_problems", lambda text: [])
+    assert found() == [
+        f"{row[0]}: the record at {COMMIT_A} does not cover the routed groups" for row in rows
+    ]
+    monkeypatch.setitem(globals(), "group_problems", lambda _blocks, _rows: [])
+    assert found() == [
+        f"{row[0]}: the Accept at {COMMIT_A} is in a block of another group" for row in rows
+    ]
+    monkeypatch.undo()
+    assert found() == [
+        f"{row[0]}: the record at {COMMIT_A} differs from the pinned wording" for row in rows
+    ]
+
+
+def test_a_row_is_ruled_only_by_an_accept_in_its_routed_group() -> None:
+    # CR39-C1: the unreworded record, G1 accepted; a row routed elsewhere claims that Accept.
+    accepted = _ruled_copy(checkpoint_text(), [("G1", '"Accept"', "none")])
+    assert accepting_groups(accepted, "TD33-05") == ["G1"]
+    routed_here = ("TD33-05", "item", "ruled", "checkpoint:G1", f"answered at {COMMIT_A}")
+    assert _problems_at(routed_here, accepted) == []
+    routed_elsewhere = ("TD33-05", "item", "ruled", "checkpoint:G2", f"answered at {COMMIT_A}")
+    expected = f"TD33-05: the Accept at {COMMIT_A} is in a block of another group"
+    assert _problems_at(routed_elsewhere, accepted) == [expected]
+    # The disposition rows the groups are judged against can be planted: a row routed to a
+    # group whose block does not cover it makes the record at the commit fail the group check.
+    moved = [
+        row[:3] + ("checkpoint:G2",) + row[4:] if row[0] == "TD33-05" else row
+        for row in parse_record(disposition_text())["disp"]
+    ]
+    problems = ruled_row_problems(
+        [routed_elsewhere], lambda _commit: accepted, _only_the_record, disposition_rows=moved
+    )
+    assert problems == [f"TD33-05: the record at {COMMIT_A} does not cover the routed groups"]
+
+
+def test_the_record_on_disk_must_equal_its_blob_at_the_cited_commit() -> None:
+    # CR39-C1: for plan 39-11. Planted bytes only; the real record is not judged here.
+    answered = _ruled_copy(checkpoint_text(), [("G1", '"Accept"', "none")]).encode("utf-8")
+    skeleton = checkpoint_text().encode("utf-8")
+    seen: list[tuple[str, str]] = []
+
+    def blob_at(commit: str, path: str) -> bytes:
+        seen.append((commit, path))
+        return answered
+
+    assert disk_record_problems(COMMIT_A, answered, blob_at) == []
+    assert seen == [(COMMIT_A, CHECKPOINT_RELATIVE)]
+    differs = f"the record on disk differs from its blob at {COMMIT_A}"
+    # A later commit restored the skeleton on disk while the rows still cite the answer.
+    assert disk_record_problems(COMMIT_A, skeleton, blob_at) == [differs]
+    one_byte = answered.replace(b"Accept", b"accept", 1)
+    assert one_byte != answered
+    assert disk_record_problems(COMMIT_A, one_byte, blob_at) == [differs]
+    # Nothing is normalised: the same text under CRLF is not the blob.
+    crlf = answered.replace(b"\n", b"\r\n")
+    assert disk_record_problems(COMMIT_A, crlf, blob_at) == [differs]
+    assert disk_record_problems(COMMIT_A, answered + b"\n", blob_at) == [differs]
+
+    def unreadable(commit: str, path: str) -> bytes:
+        raise KeyError(path)
+
+    problems = disk_record_problems(COMMIT_A, answered, unreadable)
+    assert len(problems) == 1
+    assert problems[0].startswith(f"the record's blob at {COMMIT_A} cannot be read: ")

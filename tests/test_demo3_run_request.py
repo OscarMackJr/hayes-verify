@@ -12,6 +12,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -21,6 +22,7 @@ from typing import Final
 
 import demo3_run_request_builder as b
 import demo3_run_request_endpoints as endpoints
+import demo3_run_request_imports as imports
 import demo3_schema_checks as checks
 import pytest
 from jsonschema import Draft202012Validator
@@ -305,3 +307,182 @@ def test_the_four_supplied_artifact_classes_are_listed_with_their_limitation() -
     assert sorted(c["control_count"] for c in block["class_counts"]) == [1, 1, 1, 1, 2, 15]
     assert request["hand_offs"]["limitations"] == comparison["limitations"]
     assert [x["code"] for x in comparison["limitations"]] == LIMITATION_CODES
+
+
+_SHA_BASIS: Final[str] = "MEASURED:ACCEPTANCE_PACKET:subject.supported_control_profile_sha256"
+_COUNTS: Final[str] = "/properties/pre_registered_counts/properties"
+_READ: Final[str] = "/properties/target_proposal/properties/read_from/properties"
+CAP_BASIS: Final[dict[str, str]] = {
+    pointer: _SHA_BASIS
+    for pointer in (
+        _COUNTS + "/phase_34/properties/sha256",
+        _COUNTS + "/post_criteria/properties/sha256",
+        _COUNTS + "/observed/properties/sha256",
+        _COUNTS + "/goldens/prefixItems/0/properties/sha256",
+        _COUNTS + "/goldens/prefixItems/1/properties/sha256",
+        _READ + "/consumption_record/properties/sha256",
+        _READ + "/acceptance_packet/properties/sha256",
+        "/properties/profile_and_classes/properties/profile/properties/sha256",
+        "/properties/endpoints/properties/list_a/properties/transport_source/properties/sha256",
+        "/properties/w1_request/properties/sha256",
+        "/properties/design_record/properties/sha256",
+    )
+}
+UNDECLARED_PATHS: Final[int] = 57
+BARE_WORD: Final[re.Pattern[str]] = re.compile(r"(?i)\b" + "sup" + "ported" + r"\b")
+
+
+def _node(schema: dict, pointer: str) -> dict:
+    node = schema
+    for part in pointer.split("/")[1:]:
+        node = node[int(part)] if isinstance(node, list) else node[part]
+    return node
+
+
+def _enum_members(node: object) -> set[str]:
+    found: set[str] = set()
+    if isinstance(node, dict):
+        if isinstance(node.get("enum"), list):
+            found.update(x for x in node["enum"] if isinstance(x, str))
+        for value in node.values():
+            found |= _enum_members(value)
+    elif isinstance(node, list):
+        for value in node:
+            found |= _enum_members(value)
+    return found
+
+
+def test_the_request_validates_against_its_closed_schema() -> None:
+    schema, request = _schema(), _request()
+    Draft202012Validator.check_schema(schema)
+    assert _errors(schema, request) == []
+    flips = (
+        (("authorization_status",), "RUN_AUTHORIZED"),
+        (("owner_approval", "status"), "GIVEN"),
+        (("target_proposal", "label"), "CONFIRMED"),
+        (("candidate_runs", 1, "outcome_known"), True),
+    )
+    for path, value in flips:
+        flipped = copy.deepcopy(request)
+        target = flipped
+        for part in path[:-1]:
+            target = target[part]
+        assert target[path[-1]] != value
+        target[path[-1]] = value
+        assert _errors(schema, flipped), path
+
+
+def test_every_object_level_rejects_an_undeclared_key() -> None:
+    request, schema = _request(), _schema()
+    paths = checks.dict_node_paths(request)
+    assert len(paths) == UNDECLARED_PATHS
+    for path in paths:
+        mutated = checks.inject_at(request, path, "undeclared_key", "x")
+        assert _errors(schema, mutated), f"no rejection at {path}"
+
+
+def test_the_request_schema_is_closed_and_tightly_constrained() -> None:
+    schema = _schema()
+    assert schema["$id"] == b.SCHEMA_ID
+    assert checks.open_object_problems(schema) == []
+    assert checks.unconstrained_string_pointers(schema) == []
+    assert checks.name_shape_problems(schema) == []
+    assert checks.discovery_id_problems(schema) == []
+    opened = copy.deepcopy(schema)
+    del opened["properties"]["target_proposal"]["additionalProperties"]
+    assert checks.open_object_problems(opened)
+
+
+def test_the_request_caps_are_pinned_by_measured_values() -> None:
+    schema, request = _schema(), _request()
+    measurement = json.loads((ROOT / "docs/demo3/FIELD_LENGTH_MEASUREMENT.json").read_bytes())
+    assert checks.cap_problems(schema, cap_basis=CAP_BASIS, measurement=measurement) == []
+    pointer = next(iter(CAP_BASIS))
+    narrow = copy.deepcopy(schema)
+    _node(narrow, pointer)["pattern"] = r"^[0-9a-f]{63}$"
+    assert checks.cap_problems(narrow, cap_basis=CAP_BASIS, measurement=measurement)
+    invented = copy.deepcopy(schema)
+    _node(invented, pointer)["maxLength"] = 10
+    assert checks.cap_problems(invented, cap_basis=CAP_BASIS, measurement=measurement)
+    members = _enum_members(schema)
+    codes = [e["source_code"] for e in request["endpoints"]["source_entries"]]
+    limits = [x["code"] for x in request["hand_offs"]["limitations"]]
+    assert max(len(c) for c in codes) == 33 and max(len(c) for c in limits) == 56
+    assert set(codes) <= members and set(limits) <= members
+    assert "maxLength" not in json.dumps(schema)
+
+
+def test_the_request_states_that_no_run_is_authorized() -> None:
+    raw, view = b.REQUEST_PATH.read_bytes().decode("utf-8"), _view()
+    schema_text = b.SCHEMA_PATH.read_bytes().decode("utf-8")
+    assert b.MARKER_LINE in view.split("\n")
+    assert _request()["authorization_status"] == "NO_RUN_AUTHORIZED"
+    for statement in (b.NO_RUN_STATEMENT, b.GATE_SCOPE_STATEMENT):
+        assert statement in raw and statement in view
+    assert raw.count(b.NO_RUN_STATEMENT) + view.count(b.NO_RUN_STATEMENT) == 2
+    assert len(b.AUTHORIZING_TERMS) == 11
+    for text in (raw, schema_text, view):
+        assert b.authorizing_text_problems(text) == []
+    for term in b.AUTHORIZING_TERMS:
+        for text in (raw, view):
+            assert b.authorizing_text_problems(text + "\nplain " + term + " text") == [
+                f"term present: {term}"
+            ], term
+
+
+def test_the_request_holds_no_words_of_approval() -> None:
+    raw, view = b.REQUEST_PATH.read_bytes().decode("utf-8"), _view()
+    claude = (ROOT / "CLAUDE.md").read_bytes().decode("utf-8")
+    assert _request()["owner_approval"]["status"] == "NOT_GIVEN"
+    assert b.approval_text_problems(raw, claude) == []
+    assert b.approval_text_problems(view, claude) == []
+    sentence = re.findall(r'owner approval evidenced by "([^"]*)"', claude)
+    assert len(sentence) == 1
+    assert len(b.approval_text_problems(raw + "\n" + sentence[0], claude)) == 1
+    assert len(b.approval_text_problems(view + "\n" + " ".join(sentence[0].split()), claude)) == 1
+    assert len(b.approval_text_problems(raw, "no such sentence here")) == 1
+
+
+def test_the_committed_view_is_the_renderers_output() -> None:
+    request, view = _request(), _view()
+    assert b.markdown_problems(view, request) == []
+    lines = view.split("\n")
+    lines[10] = lines[10] + " changed"
+    assert b.markdown_problems("\n".join(lines), request)
+
+
+def test_no_bare_word_and_no_hayes_ems_value(tmp_path: Path) -> None:
+    import demo3_fixture_run_hygiene as hygiene
+    import demo3_w1_builder as w1
+
+    paths = [b.REQUEST_PATH, b.SCHEMA_PATH, b.VIEW_PATH]
+    for path in paths:
+        assert BARE_WORD.search(path.read_bytes().decode("utf-8")) is None, path.name
+    assert BARE_WORD.search("a sup" + "ported claim") is not None
+    assert hygiene.hygiene_problems(paths) == []
+    key = '"' + "not_applicable" + "_rule" + '"'
+    planted = tmp_path / "planted.json"
+    planted.write_bytes(("{" + key + ': "x"}\n').encode("utf-8"))
+    assert w1.hayes_ems_value_problems([planted])
+    planted.write_bytes(("{" + key + ": null}\n").encode("utf-8"))
+    assert w1.hayes_ems_value_problems([planted]) == []
+    token = tmp_path / "token.md"
+    token.write_bytes(("applicability" + "_state\n").encode("utf-8"))
+    assert hygiene.hygiene_problems([token])
+
+
+def test_the_request_builder_imports_no_network_capable_module(tmp_path: Path) -> None:
+    builder = Path(b.__file__).resolve()
+    assert imports.import_problems(builder, repository_root=ROOT, strict=True) == []
+    heads: set[str] = set()
+    for node in ast.walk(ast.parse(Path(__file__).read_bytes().decode("utf-8"))):
+        if isinstance(node, ast.Import):
+            heads.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            heads.add(node.module.split(".")[0])
+    assert heads.isdisjoint(imports.NETWORK_HEADS)
+    sibling = tmp_path / "tests" / "planted_sibling.py"
+    sibling.parent.mkdir()
+    sibling.write_bytes(b"import urllib.request\n")
+    reached = imports.import_problems(sibling, repository_root=tmp_path, strict=True)
+    assert reached == ["planted_sibling.py: network-capable import urllib"]

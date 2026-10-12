@@ -132,9 +132,9 @@ def _resolve(dotted: str, level: int, here: Path, repository_root: Path) -> list
             base = base.parent
         return _module_paths(base, parts) if parts[0] else []
     if parts[0] == PACKAGE:
-        if len(parts) < 2:
-            return []
-        return _module_paths(repository_root / "src" / PACKAGE, parts[1:])
+        # CR39-C7: resolve from `src/`, so that the package's own `__init__.py`, which runs on
+        # every `hayes_verify.*` import and on a bare `hayes_verify` import, is in the closure.
+        return _module_paths(repository_root / "src", parts)
     return _module_paths(repository_root / "tests", parts)
 
 
@@ -320,6 +320,8 @@ PLANT_FORMS: Final[dict[str, tuple[dict[str, object], str]]] = {
         {"root_extra": FRM + "importlib " + IMP + "import_module as q\n"},
         "importlib",
     ),
+    # CR39-C7
+    "package_init": ({"extra_files": {f"{PKG_DIR}/__init__.py": IMP + "socket\n"}}, "socket"),
 }
 
 
@@ -355,3 +357,85 @@ def test_the_allowlist_comparison_is_load_bearing(tmp_path: Path, monkeypatch) -
     monkeypatch.undo()
     restored = module.allowlist_problems(root, allowed, tmp_path)
     assert any(expected in message for message in restored), restored
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fix CR39-C7 (39-REVIEW.md): the package's own init file is part of every closure.
+# ---------------------------------------------------------------------------------------------
+
+PACKAGE_INIT: Final[str] = f"{PKG_DIR}/__init__.py"
+
+
+def test_the_package_init_is_walked_and_a_network_import_in_it_is_refused(
+    tmp_path: Path,
+) -> None:
+    # The reviewer's input: the init file imports two network heads; nothing else is planted.
+    text = IMP + "socket\n" + IMP + "urllib.request\n"
+    root, allowed = plant_tree(tmp_path, extra_files={PACKAGE_INIT: text})
+    files = [path.relative_to(tmp_path).as_posix() for path in closure_files(root, tmp_path)]
+    assert PACKAGE_INIT in files
+    assert len(files) == 4
+    assert closure_tops(root, tmp_path) == CLEAN_ALLOWED | {"socket", "urllib"}
+    assert allowlist_problems(root, allowed, tmp_path) == [
+        "planted_root.py: import outside the allowlist: socket",
+        "planted_root.py: import outside the allowlist: urllib",
+    ]
+
+
+@pytest.mark.parametrize("form", ["module_of_the_package", "bare_package", "dynamic_reference"])
+def test_the_package_init_is_reached_by_every_way_of_importing_the_package(
+    form: str, tmp_path: Path
+) -> None:
+    files = {
+        "tests/planted_root.py": IMP + "json\n",
+        f"{PKG_DIR}/planted_module.py": "",
+        PACKAGE_INIT: IMP + "ssl\n",
+    }
+    expected = "planted_root.py: import outside the allowlist: ssl"
+    if form == "module_of_the_package":
+        files["tests/planted_root.py"] += IMP + "hayes_verify.planted_module\n"
+    elif form == "bare_package":
+        files["tests/planted_root.py"] += IMP + "hayes_verify\n"
+    else:
+        files["tests/planted_root.py"] += IMP + "hayes_verify\n"
+        files[PACKAGE_INIT] = "fn = " + DYN + "\n"
+        expected = "planted_root.py: dynamic reference __import__ in __init__.py"
+    for relative, text in files.items():
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+    root = tmp_path / "tests" / "planted_root.py"
+    assert tmp_path / PACKAGE_INIT in closure_files(root, tmp_path)
+    assert allowlist_problems(root, frozenset({"json"}), tmp_path) == [expected]
+
+
+def test_the_real_package_init_is_in_every_real_closure_that_reaches_the_package() -> None:
+    init = REPO_ROOT / "src" / PACKAGE / "__init__.py"
+    assert init.is_file()
+    source_dir = REPO_ROOT / "src" / PACKAGE
+    reaching = 0
+    for builder in BUILDERS:
+        files = closure_files(builder_path(builder), REPO_ROOT)
+        if any(source_dir in path.parents for path in files):
+            reaching += 1
+            assert init in files, builder
+    assert reaching >= 1
+
+
+def test_the_package_init_resolution_is_load_bearing(tmp_path: Path, monkeypatch) -> None:
+    kwargs, expected = PLANT_FORMS["package_init"]
+    root, allowed = plant_tree(tmp_path, **kwargs)  # type: ignore[arg-type]
+    module = sys.modules[__name__]
+    message = f"planted_root.py: import outside the allowlist: {expected}"
+    assert message in module.allowlist_problems(root, allowed, tmp_path)
+    source = inspect.getsource(_resolve)
+    limb = '_module_paths(repository_root / "src", parts)'
+    assert source.count(limb) == 1
+    namespace = dict(vars(module))
+    # The limb as it stood before the fix: resolve below the package directory.
+    before = "_module_paths(repository_root / 'src' / PACKAGE, parts[1:])"
+    exec(source.replace(limb, before), namespace)  # noqa: S102
+    monkeypatch.setattr(module, "_resolve", namespace["_resolve"])
+    assert module.allowlist_problems(root, allowed, tmp_path) == []
+    monkeypatch.undo()
+    assert message in module.allowlist_problems(root, allowed, tmp_path)

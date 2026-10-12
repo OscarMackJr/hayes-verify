@@ -11,7 +11,10 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import collections
+import copy
 import hashlib
+import json
 from pathlib import Path
 from typing import Final
 
@@ -222,3 +225,110 @@ def test_the_transport_reach_rule_is_load_bearing(
     assert _problems(tmp_path / "blind", text) == []
     monkeypatch.undo()
     assert any("reaches" in item for item in _problems(tmp_path / "again", text))
+
+
+def _record() -> dict:
+    return json.loads((e.REPO_ROOT / e.DESIGN_RECORD_RELATIVE_PATH).read_bytes())
+
+
+def _entries() -> list[dict]:
+    return e.source_entries(_record(), methods=["GET"])
+
+
+def _independent_slots(record: dict) -> list[tuple[dict, dict]]:
+    return [(row, slot) for row in record["rows"] for slot in row["slots"]]
+
+
+def test_no_source_code_is_dropped() -> None:
+    record = _record()
+    pairs = _independent_slots(record)
+    counter = collections.Counter(slot["source"] for _row, slot in pairs)
+    entries = _entries()
+    assert len(record["rows"]) == 21
+    assert len(pairs) == 24
+    assert len(counter) == 11
+    assert {entry["source_code"] for entry in entries} == set(counter)
+    assert len(entries) == len(counter)
+    assert sum(entry["slot_count"] for entry in entries) == len(pairs)
+    for entry in entries:
+        assert entry["slot_count"] == counter[entry["source_code"]]
+
+
+def test_the_source_entries_equal_an_independent_walk() -> None:
+    pairs = _independent_slots(_record())
+    for entry in _entries():
+        mine = [(row, slot) for row, slot in pairs if slot["source"] == entry["source_code"]]
+        assert entry["controls"] == sorted({row["control_id"] for row, _s in mine})
+        assert entry["slot_ids"] == sorted({slot["slot_id"] for _r, slot in mine})
+        assert entry["slot_classes"] == sorted({slot["evidence_class"] for _r, slot in mine})
+        assert entry["row_classes"] == sorted({row["evidence_class"] for row, _s in mine})
+    assert len(e.class_names(_record())) == 6
+
+
+def test_every_source_code_is_in_exactly_one_pinned_group() -> None:
+    assert len(e.SOURCE_GROUPS) == 11
+    sizes = collections.Counter(e.SOURCE_GROUPS.values())
+    assert [sizes[group] for group in e.GROUP_ORDER] == [1, 1, 9]
+    by_code = {entry["source_code"]: entry for entry in _entries()}
+    assert by_code["REPOSITORY_BLOB_AT_PINNED_SHA"]["group"] == "SERVED_BY_LIST_A"
+    assert by_code["SUPPLIED_DIGEST_BOUND_ARTIFACT"]["group"] == "DEVELOPER_SUPPLIED_ARTIFACT"
+    for code, entry in by_code.items():
+        if code.startswith("GITHUB_"):
+            assert entry["group"] == "LIST_B_NOT_BUILT"
+            assert entry["status"] == "NOT_BUILT"
+
+
+def test_an_unknown_or_missing_source_code_is_refused() -> None:
+    renamed = copy.deepcopy(_record())
+    renamed["rows"][0]["slots"][0]["source"] = "A_CODE_THE_RECORD_NEVER_HAD"
+    with pytest.raises(e.UnknownSourceCodeError):
+        e.source_entries(renamed, methods=["GET"])
+    stripped = copy.deepcopy(_record())
+    for row in stripped["rows"]:
+        row["slots"] = [s for s in row["slots"] if s["source"] != "GITHUB_REST_LICENSE"]
+    with pytest.raises(e.UnknownSourceCodeError):
+        e.source_entries(stripped, methods=["GET"])
+
+
+def test_the_graphql_source_carries_the_named_exception() -> None:
+    by_code = {entry["source_code"]: entry for entry in _entries()}
+    entry = by_code["GITHUB_GRAPHQL_PULL_REQUESTS"]
+    assert e.GRAPHQL_NOTE in entry["notes"]
+    for phrase in (
+        "ALLOWED_HTTP_METHODS is exactly GET",
+        "not a gate item",
+        "would have to say so explicitly",
+    ):
+        assert phrase in e.GRAPHQL_NOTE
+    others = [c for c, item in by_code.items() if e.GRAPHQL_NOTE in item["notes"]]
+    assert others == ["GITHUB_GRAPHQL_PULL_REQUESTS"]
+    with pytest.raises(e.UnknownSourceCodeError):
+        e.source_entries(_record(), methods=["GET", "POST"])
+
+
+def _strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for k, v in value.items() for s in [k, *_strings(v)]]
+    if isinstance(value, list):
+        return [s for item in value for s in _strings(item)]
+    return []
+
+
+def test_list_b_asserts_no_path() -> None:
+    listed = [entry for entry in _entries() if entry["group"] == "LIST_B_NOT_BUILT"]
+    assert len(listed) == 9
+    for entry in listed:
+        for banned in ("/repos/", "api.github.com", "https://"):
+            assert not [s for s in _strings(entry) if banned in s], (entry["source_code"], banned)
+        assert not {"path", "url", "method", "methods"} & set(entry)
+        assert e.PATHS_NOT_DESIGNED in entry["notes"]
+        assert e.NEEDS_GROWTH in entry["notes"]
+
+
+def test_the_grouping_is_labelled_an_interpretation() -> None:
+    assert "AGENT INTERPRETATION OF D38-10" in e.GROUPING_LABEL
+    assert "the developer can correct it" in e.GROUPING_LABEL
+    by_code = {entry["source_code"]: entry for entry in _entries()}
+    assert e.METADATA_NOTE in by_code["GITHUB_REST_REPOSITORY_METADATA"]["notes"]

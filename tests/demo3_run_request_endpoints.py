@@ -166,3 +166,117 @@ def list_a(repository_root: Path) -> dict:
         owner=reading["repository_owner"], name=reading["repository_name"]
     )
     return reading
+
+
+DESIGN_RECORD_RELATIVE_PATH: Final[str] = "docs/demo3/PER_CONTROL_DESIGN_RECORD.json"
+GROUP_ORDER: Final[tuple[str, ...]] = (
+    "SERVED_BY_LIST_A",
+    "DEVELOPER_SUPPLIED_ARTIFACT",
+    "LIST_B_NOT_BUILT",
+)
+GROUP_STATUS: Final[dict[str, str]] = {
+    "SERVED_BY_LIST_A": "BUILT_THROUGH_LIST_A",
+    "DEVELOPER_SUPPLIED_ARTIFACT": "NO_ENDPOINT_DEVELOPER_SUPPLIED",
+    "LIST_B_NOT_BUILT": "NOT_BUILT",
+}
+SOURCE_GROUPS: Final[dict[str, str]] = {
+    "REPOSITORY_BLOB_AT_PINNED_SHA": "SERVED_BY_LIST_A",
+    "SUPPLIED_DIGEST_BOUND_ARTIFACT": "DEVELOPER_SUPPLIED_ARTIFACT",
+    "GITHUB_REST_BRANCH_PROTECTION": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_COMMUNITY_PROFILE": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_DEPENDENCY_GRAPH_SBOM": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_ENVIRONMENTS": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_LICENSE": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_REPOSITORY_METADATA": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_RULESETS": "LIST_B_NOT_BUILT",
+    "GITHUB_REST_VULNERABILITY_ALERTS": "LIST_B_NOT_BUILT",
+    "GITHUB_GRAPHQL_PULL_REQUESTS": "LIST_B_NOT_BUILT",
+}
+GROUPING_LABEL: Final[str] = (
+    "AGENT INTERPRETATION OF D38-10 -- the developer can correct it. The three groups are a "
+    "reading of the design record's slot source codes, not a ruling; no code is dropped."
+)
+PATHS_NOT_DESIGNED: Final[str] = (
+    "Concrete paths and methods are not yet designed; nothing here is taken from GitHub "
+    "documentation."
+)
+NEEDS_GROWTH: Final[str] = "Needs transport allowlist growth that v5.0 does not do."
+GRAPHQL_NOTE: Final[str] = (
+    "Named exception (D38-11): this source needs a method the transport refuses today; "
+    "ALLOWED_HTTP_METHODS is exactly GET. A future amendment would have to say so explicitly. "
+    "It is not folded into read-only API access. Whether to allow it is not decided in Phase 38 "
+    "and is not a gate item."
+)
+METADATA_NOTE: Final[str] = (
+    "Whether List A's repository path serves this source is established by no committed record; "
+    "it is not asserted either way."
+)
+SUPPLIED_NOTE: Final[str] = "A file the developer supplies, bound by digest; not an endpoint."
+SERVED_NOTE: Final[str] = (
+    "Read through List A's recursive tree and blob paths at the pinned commit."
+)
+GRAPHQL_CODE: Final[str] = "GITHUB_GRAPHQL_PULL_REQUESTS"
+METADATA_CODE: Final[str] = "GITHUB_REST_REPOSITORY_METADATA"
+
+
+class UnknownSourceCodeError(ValueError):
+    """A slot source code is outside the pinned grouping, or a pinned code has no slot."""
+
+
+def _notes(code: str, group: str) -> list[str]:
+    notes: list[str] = []
+    if group == "SERVED_BY_LIST_A":
+        notes.append(SERVED_NOTE)
+    elif group == "DEVELOPER_SUPPLIED_ARTIFACT":
+        notes.append(SUPPLIED_NOTE)
+    else:
+        notes += [PATHS_NOT_DESIGNED, NEEDS_GROWTH]
+    if code == GRAPHQL_CODE:
+        notes.append(GRAPHQL_NOTE)
+    if code == METADATA_CODE:
+        notes.append(METADATA_NOTE)
+    return notes
+
+
+def source_entries(design_record: dict, *, methods: list[str]) -> list[dict]:
+    """One entry per distinct slot source code, in group order; raises on any unknown code."""
+    if methods != ["GET"]:
+        raise UnknownSourceCodeError(f"the GraphQL note assumes GET only, got {methods}")
+    by_code: dict[str, dict[str, set[str]]] = {}
+    counts: dict[str, int] = {}
+    for row in design_record["rows"]:
+        for slot in row["slots"]:
+            code = slot["source"]
+            if code not in SOURCE_GROUPS:
+                raise UnknownSourceCodeError(f"slot source code outside the grouping: {code}")
+            sets = by_code.setdefault(
+                code, {"controls": set(), "slot_ids": set(), "slot_classes": set(), "rows": set()}
+            )
+            sets["controls"].add(row["control_id"])
+            sets["slot_ids"].add(slot["slot_id"])
+            sets["slot_classes"].add(slot["evidence_class"])
+            sets["rows"].add(row["evidence_class"])
+            counts[code] = counts.get(code, 0) + 1
+    missing = sorted(set(SOURCE_GROUPS) - set(by_code))
+    if missing:
+        raise UnknownSourceCodeError(f"grouped codes with no slot in the record: {missing}")
+    ordered = sorted(SOURCE_GROUPS, key=lambda c: (GROUP_ORDER.index(SOURCE_GROUPS[c]), c))
+    return [
+        {
+            "source_code": code,
+            "group": SOURCE_GROUPS[code],
+            "status": GROUP_STATUS[SOURCE_GROUPS[code]],
+            "controls": sorted(by_code[code]["controls"]),
+            "slot_ids": sorted(by_code[code]["slot_ids"]),
+            "slot_classes": sorted(by_code[code]["slot_classes"]),
+            "row_classes": sorted(by_code[code]["rows"]),
+            "slot_count": counts[code],
+            "notes": _notes(code, SOURCE_GROUPS[code]),
+        }
+        for code in ordered
+    ]
+
+
+def class_names(design_record: dict) -> list[str]:
+    """The sorted distinct row-level evidence classes."""
+    return sorted({row["evidence_class"] for row in design_record["rows"]})

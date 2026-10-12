@@ -187,3 +187,18 @@ Substitution (dispatch rule 3): in-memory load-bearing tests committed in the te
 - `tests/test_demo3_run_request_gate.py` with `-rA`: `8 passed in 0.50s`; all six behavior-block nodes and both load-bearing nodes on PASSED lines.
 - QUESTIONS_DIGEST measured from the tables as they stand: 71b0b29320ad196bdf905fa3827ee33668aabebc4f2d589e05a9b5118a4f3e4c.
 - ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns.
+
+## 38-05 Task 2 -- RED
+
+No on-disk disarm was attempted for Task 2. The runtime had denied the Task 1 on-disk disarm (2) as `[Security Test Removal]` (see Task 1), and dispatch rule 3 forbids retrying that class of action on disk. All three legs were replaced by in-memory load-bearing tests through the `monkeypatch` def parameter, each blinding exactly one constant or one helper, never a whole function:
+- (1) `test_notes_quote_escape_is_load_bearing` blinds the constant `_ENCODE_ESCAPES` (the double-quote entry removed). Because this leg checks a generator, not a detector, the sense is inverted: with the entry removed the encoding check reports `an unescaped double quote`; after `monkeypatch.undo()` it reports nothing.
+- (2) `test_free_text_never_maps_onto_an_option_is_load_bearing` sets the constant `FREE_TEXT_RECORDED` to `APPROVAL_DECLINED`, a mutant mapping an Other answer on OWNER onto an option value (generator-type, inverted sense): the check `_other_maps_onto_option` reads True, and False again after undo.
+- (3) `test_ruled_item_is_never_overwritten_is_load_bearing` blinds the one helper `_is_unruled` (patched to return True): an attempt to overwrite a ruled OWNER item, refused before, is then NOT refused (the text changes); after undo it is refused again. This leg has the detector sense the dispatch rule describes.
+- `_is_unruled` was extracted from `apply_answers` before the Task 1 commit so the guard could be blinded without rewriting the function.
+- The plan's "at least 15 passed" floor is raised by the five load-bearing tests added across both tasks to at least 20.
+
+## 38-05 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_gate.py`: `20 passed in 1.32s`.
+- ruff on the test file: `All checks passed!`; `_reach_offenders` on both files: `{}`; no line over 100 columns, no tab, no non-ASCII character.
+- Background run of the six files (gate, criteria gate, design gate, suite shard partition, consumption record, line-length regression): `95 passed in 253.53s (0:04:13)`, 0 failed. Commit f68abc27e1; porcelain count 267.

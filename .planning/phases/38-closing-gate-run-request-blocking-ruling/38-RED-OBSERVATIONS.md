@@ -43,3 +43,26 @@ Fix commit: a20fab42f41f9c2e47c26690ba0f03828361bbc0 (builder, new test file, te
 - Restored sha256: 4a73728b117c6ea65b8721e753641759b9e4c3c79bc4ef93a08c004538075e0c (equal to backup)
 - `git diff --quiet -- tests/demo3_fixture_run_comparison_builder.py`: EXIT=0
 - Re-run of the node: `1 passed in 0.23s`
+
+## 38-02 start
+
+N0 = 267 (git status --porcelain | wc -l), H0 = 42720a0fa2. Transport sha256 47b45c976ae3b31bd66c49e6a5890949a2578a172c0fc064529893ec4fa0e6f0 and design record sha256 275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60 both equal the pre-registered values.
+
+## 38-02 Task 1 -- RED
+
+Leg 1 (on disk), reader fail-closed branch for an unknown f-string name.
+- Backup sha256 of tests/demo3_run_request_endpoints.py: ef1a6e5e0fa374969568abc9a923482c2dd868dc5eec1c796f9e8c7df7725f1a
+- Disarm: the `else: raise` branch replaced by `text += ast.unparse(part)`.
+- Node `tests/test_demo3_run_request_endpoints.py::test_the_reader_fails_closed_on_an_unknown_node`: `1 failed in 0.31s`
+  - `Failed: DID NOT RAISE <class 'demo3_run_request_endpoints.AllowlistUnreadableError'>`
+- Restored sha256: ef1a6e5e0fa374969568abc9a923482c2dd868dc5eec1c796f9e8c7df7725f1a (equal to backup)
+
+Leg 2 (import_problems rule (b), transport reach): the on-disk disarm was DENIED by the runtime.
+- Denied action: Edit of tests/demo3_run_request_imports.py, `if TRANSPORT_MODULE in parts:` to `if False and TRANSPORT_MODULE in parts:`.
+- Verbatim denial: `Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Security Test Removal].`
+- The orchestrator did not authorise the edit. Both files' sha256 were confirmed equal to their backups (endpoints ef1a6e5e..., imports 571341fafabd11c74d2e03333ba534c354914581364ca5bc6c795128b5c75970).
+- Substitution for the on-disk leg: `test_the_transport_reach_rule_is_load_bearing` blinds `TRANSPORT_MODULE` in memory through the monkeypatch fixture, asserts the planted import is not reported, undoes, asserts it is reported. It did not exist before this plan; it was written with the rule and passes: `PASSED tests/test_demo3_run_request_endpoints.py::test_the_transport_reach_rule_is_load_bearing`.
+
+## 38-02 Task 1 -- GREEN
+
+`tests/test_demo3_run_request_endpoints.py` with `-rA`: `7 passed in 1.04s`; all six behavior-block nodes and the load-bearing node on PASSED lines. ruff on the three files: `All checks passed!`. `_reach_offenders` on each: `{}`. Commit ed1b1fd2d2 lists the three new files and tests/suite_shards.json; porcelain count 267.

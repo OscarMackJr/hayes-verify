@@ -46,12 +46,10 @@ def _plant(package: dict, index: int, codes: list[str], outcome: str) -> None:
     output["control_result"]["rationale"]["condition_codes"] = codes
 
 
-def _planted_sources(extra_reach: bool = False) -> dict:
+def _planted_sources() -> dict:
     sources = b.load_sources()
     package = copy.deepcopy(sources["package"][1])
     _plant(package, 0, [evaluators.APPLICABILITY_RECORD_MALFORMED], evaluators.STOP_OUTCOME)
-    if extra_reach:
-        _plant(package, 4, [evaluators.CRITERION_MATCHED], evaluators.PASS)
     sources["package"] = (sources["package"][0], package)
     return sources
 
@@ -106,7 +104,7 @@ def test_a_planted_malformed_stop_halts_the_writer_before_any_write(
     halted = tmp_path / "halted"
     halted.mkdir()
     with pytest.raises(b.PostCriteriaDifferenceError):
-        b.write_outputs(directory=halted, sources=_planted_sources(extra_reach=True))
+        b.write_outputs(directory=halted, sources=_planted_sources())
     assert sorted(halted.iterdir()) == []
 
 

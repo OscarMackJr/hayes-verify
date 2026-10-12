@@ -90,6 +90,7 @@ _LEAF_ID: Final = re.compile(r"\b(?:TD3[3-8]|TDMS)-\d\d[a-z]?\b")
 _LEAF_FULL: Final = re.compile(r"^(?:TD3[3-8]|TDMS)-\d\d[a-z]?$")
 _DATE: Final = re.compile(r"^\d{4}-\d\d-\d\d$")
 _SHA40: Final = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
+_NOTE_COUNT: Final = re.compile(r"^([1-9][0-9]*) lines$")
 _TASK_TAG: Final = re.compile(r"^<task\s+([^>]*)>$", re.MULTILINE)
 _ATTRIBUTE: Final = re.compile(r'(\w+)="([^"]*)"')
 
@@ -118,6 +119,9 @@ def parse_checkpoint(text: str) -> tuple[str, list[dict]]:
 
     Block keys: id, header, covers (list), question, options, asked, selection, notes (the text
     after the notes label), fence (the fenced lines joined by LF, or `None`), provenance.
+
+    A typed note is stored as `<N> lines` on the notes line, a line of four backticks, exactly N
+    lines, and a line of four backticks. The N lines are never inspected.
     """
     lines = text.split("\n")
     statuses: list[str] = []
@@ -161,18 +165,24 @@ def parse_checkpoint(text: str) -> tuple[str, list[dict]]:
             blocks[-1]["covers"] = value.split(", ") if value else []
         else:
             blocks[-1][key] = value
-        if key == "notes" and index < len(lines) and lines[index].startswith(FENCE):
-            if lines[index] != FENCE:
-                raise ValueError(f"line {index + 1}: the opening fence is not four backticks")
-            index += 1
-            body: list[str] = []
-            while index < len(lines) and not lines[index].startswith(FENCE):
-                body.append(lines[index])
-                index += 1
-            if index >= len(lines) or lines[index] != FENCE:
-                raise ValueError("a fenced note is not closed by a line of four backticks")
-            index += 1
-            blocks[-1]["fence"] = "\n".join(body)
+        if key == "notes":
+            # CR39-C3: the fence is length-delimited. Exactly the stated number of lines is
+            # read as the note, whatever they hold, and only then is the closing fence required.
+            counted = _NOTE_COUNT.match(value)
+            if counted:
+                count = int(counted.group(1))
+                if index >= len(lines) or lines[index] != FENCE:
+                    raise ValueError(f"line {index + 1}: the opening fence is not four backticks")
+                close = index + 1 + count
+                if close >= len(lines) or lines[close] != FENCE:
+                    raise ValueError(
+                        "a fenced note is not closed by a line of four backticks "
+                        f"after its {count} stated lines"
+                    )
+                blocks[-1]["fence"] = "\n".join(lines[index + 1 : close])
+                index = close + 1
+            elif index < len(lines) and lines[index].startswith(FENCE):
+                raise ValueError(f"line {index + 1}: a fenced note without a stated line count")
     if blocks and step != len(LABELS):
         raise ValueError(f"block {blocks[-1]['id']} is incomplete")
     if len(statuses) != 1:
@@ -215,6 +225,11 @@ def question_ids(question: str) -> list[str]:
     return list(seen)
 
 
+def note_count(note: str) -> str:
+    """The text the notes line carries for a typed note: its number of LF-separated lines."""
+    return f"{len(note.split(chr(10)))} lines"
+
+
 def block_problems(block: dict) -> list[str]:
     """Why a block's four ruling fields are neither all unruled nor all filled correctly."""
     unruled = [
@@ -234,7 +249,7 @@ def block_problems(block: dict) -> list[str]:
     if selection not in SELECTIONS:
         problems.append("the selection is not an offered label")
     elif selection == "Other":
-        if block["fence"] is None or block["notes"] != "":
+        if block["fence"] is None or block["notes"] != note_count(block["fence"]):
             problems.append("an Other selection carries no fenced note")
     elif block["notes"] != "none" or block["fence"] is not None:
         problems.append("a label selection carries notes other than none")
@@ -491,9 +506,27 @@ FOLLOW_UP_BLOCK: Final[str] = (
 G1_ROWS: Final[tuple[str, ...]] = ("TD33-04b", "TD33-05", "TD33-06")
 
 
+def _structural(lines: list[str]) -> list[int]:
+    """The indexes of the lines that are not inside a counted note (CR39-C3)."""
+    found: list[int] = []
+    index = 0
+    while index < len(lines):
+        found.append(index)
+        value = _label_value(lines[index], NOTES_LABEL)
+        counted = _NOTE_COUNT.match(value) if value else None
+        if counted and index + 1 < len(lines) and lines[index + 1] == FENCE:
+            found.append(index + 1)
+            index += 2 + int(counted.group(1))
+        else:
+            index += 1
+    return found
+
+
 def _block_span(lines: list[str], group: str) -> tuple[int, int]:
-    start = next(i for i, line in enumerate(lines) if line.startswith(f"## {group} -- "))
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    """The `(start, end)` of a block; a heading typed inside a note is not a heading."""
+    outside = _structural(lines)
+    start = next(i for i in outside if lines[i].startswith(f"## {group} -- "))
+    end = next((i for i in outside if i > start and lines[i].startswith("## ")), len(lines))
     return start, end
 
 
@@ -507,16 +540,18 @@ def with_answer(
 ) -> str:
     """A copy of `text` with the four ruling fields of one block rewritten (planted cases only).
 
-    A selection of `Other` writes `note` inside a fence of four backticks; any other selection
-    writes `note` on the notes line. The status line is not touched.
+    A selection of `Other` writes the line count of `note` on the notes line and `note` inside
+    a fence of four backticks; any other selection writes `note` on the notes line. The status
+    line is not touched.
     """
     lines = text.split("\n")
     start, end = _block_span(lines, group)
-    first = next(i for i in range(start, end) if lines[i].startswith("**Asked:**"))
-    last = next(i for i in range(first, end) if lines[i].startswith("**Provenance:**"))
+    inside = [i for i in _structural(lines) if start <= i < end]
+    first = next(i for i in inside if lines[i].startswith("**Asked:**"))
+    last = next(i for i in inside if i >= first and lines[i].startswith("**Provenance:**"))
     sentence = PROVENANCE.format(date=asked_on) if provenance is None else provenance
     if selection == "Other":
-        notes = [NOTES_LABEL, FENCE, *note.split("\n"), FENCE]
+        notes = [f"{NOTES_LABEL} {note_count(note)}", FENCE, *note.split("\n"), FENCE]
     else:
         notes = [f"{NOTES_LABEL} {note}"]
     lines[first : last + 1] = [
@@ -541,6 +576,91 @@ def rederived(text: str) -> str:
     return with_status(text, derived_status(blocks))
 
 
+OFFERED_LABELS: Final[tuple[str, ...]] = ("Accept", "Not ruling now")
+
+
+def _unruled(block: dict) -> bool:
+    return (
+        block["asked"] == NOT_YET_ASKED
+        and block["selection"] == NOT_YET_RULED
+        and block["notes"] == NOT_YET_RULED
+        and block["fence"] is None
+        and block["provenance"] == NOT_YET_ASKED
+    )
+
+
+def record_answer(
+    text: str,
+    group: str,
+    asked_on: str,
+    *,
+    label: str | None = None,
+    typed: str | None = None,
+) -> str:
+    """The record text with one unruled block answered and the status line re-derived.
+
+    This is the one renderer of an answered block (CR39-C3), so that the record is written by
+    code and not by hand. It is pure: it reads no file and writes none, and it decides nothing.
+    The caller passes what the question dialog returned: `label`, one of the two offered labels
+    without quotes, or `typed`, the text typed under Other, unchanged. Exactly one is given.
+    `group` is a block id (`G3`, or `G3-F1` for a follow-up) and `asked_on` is `YYYY-MM-DD`.
+
+    Raises `ValueError`, and returns nothing, when the answer cannot be stored: neither or both
+    of `label` and `typed`; a label that was not offered; a malformed date; typed text holding
+    a CR byte; a block that is absent or already holds anything; or a result that does not parse
+    back to exactly this answer with every other block unchanged and no structural problem.
+    """
+    if (label is None) == (typed is None):
+        raise ValueError("give exactly one of label and typed")
+    if label is not None and label not in OFFERED_LABELS:
+        raise ValueError(f"{label!r} is not an offered label")
+    if not _DATE.match(asked_on):
+        raise ValueError(f"{asked_on!r} is not a YYYY-MM-DD date")
+    if typed is not None and "\r" in typed:
+        raise ValueError("typed text holding a CR byte cannot be stored")
+    _status, before = parse_checkpoint(text)
+    target = [block for block in before if block["id"] == group]
+    if len(target) != 1:
+        raise ValueError(f"{len(target)} blocks are headed {group}, expected 1")
+    if not _unruled(target[0]):
+        raise ValueError(f"block {group} already holds an answer")
+    selection = "Other" if label is None else f'"{label}"'
+    note = "none" if typed is None else typed
+    answered = rederived(with_answer(text, group, selection, note, asked_on))
+    _status, after = parse_checkpoint(answered)
+    expected = dict(
+        target[0],
+        asked=asked_on,
+        selection=selection,
+        notes="none" if typed is None else note_count(typed),
+        fence=typed,
+        provenance=PROVENANCE.format(date=asked_on),
+    )
+    wanted = [expected if block["id"] == group else block for block in before]
+    if after != wanted:
+        raise ValueError(f"the answer rendered for {group} does not parse back unchanged")
+    problems = checkpoint_problems(answered)
+    if problems:
+        raise ValueError(f"the answered record has structural problems: {problems}")
+    return answered
+
+
+def add_follow_up(text: str, parent: str, rows: list[str], question: str) -> str:
+    """The record text with one unruled follow-up block of `parent` appended.
+
+    Pure, like `record_answer`. The block is numbered after the parent's last follow-up. Raises
+    `ValueError` when the grown record has a structural problem: the parent was not answered
+    `Other`, a row is outside the parent, or the question does not name exactly `rows`.
+    """
+    _status, blocks = parse_checkpoint(text)
+    taken = [b["id"] for b in blocks if b["id"].startswith(parent + "-F")]
+    grown = text + follow_up_text(parent, len(taken) + 1, rows, question)
+    problems = checkpoint_problems(grown)
+    if problems:
+        raise ValueError(f"the follow-up cannot be added: {problems}")
+    return grown
+
+
 def all_problems(text: str) -> list[str]:
     """Structure, the pinned wording and the disposition rows together."""
     problems = checkpoint_problems(text) + pin_problems(text)
@@ -561,12 +681,16 @@ def _replace_in_block(text: str, group: str, old: str, new: str) -> str:
     raise AssertionError(f"{old!r} not found in {group}")
 
 
-def follow_up_text(parent: str, number: int, rows: list[str]) -> str:
+def follow_up_text(parent: str, number: int, rows: list[str], question: str | None = None) -> str:
     """An unruled follow-up block for `rows` of `parent`, in the record's shape."""
     name = f"{parent}-F{number}"
+    if question is None:
+        question = f"{name} follow-up. Do you accept {', '.join(rows)}?"
+    if "\n" in question or "\r" in question:
+        raise ValueError("a question is one line")
     return (
         f"\n## {name} -- follow-up\n\n**Covers rows:** {', '.join(rows)}\n\n"
-        f"**Question:** {name} follow-up. Do you accept {', '.join(rows)}?\n\n"
+        f"**Question:** {question}\n\n"
         f"**Options offered, in order:** {OPTIONS_LINE}\n\n### Developer Ruling\n\n"
         f"**Asked:** {NOT_YET_ASKED}\n**Option selected (verbatim):** {NOT_YET_RULED}\n"
         f"{NOTES_LABEL} {NOT_YET_RULED}\n**Provenance:** {NOT_YET_ASKED}\n"
@@ -677,6 +801,55 @@ def test_a_correctly_ruled_record_has_no_problem() -> None:
     assert accepted_rows(everything) == {row for ids in routed.values() for row in ids}
 
 
+def forged_note(counted: bool = False) -> str:
+    """The reviewer's CR39-C3 input: typed text that closes its fence and forges two blocks.
+
+    After `x` it holds a closing fence, a provenance line, a whole `G1-F1` follow-up selected
+    `"Accept"`, and a `G1-F2` follow-up left open on its notes line so that the record's own
+    closing fence completes it. `counted` spells that last notes line in the counted form.
+    """
+    sentence = PROVENANCE.format(date=ASKED_ON)
+    head = "**Options offered, in order:** `Accept`; `Not ruling now`"
+    return "\n".join(
+        [
+            "x",
+            FENCE,
+            f"**Provenance:** {sentence}",
+            "",
+            "## G1-F1 -- follow-up",
+            "",
+            "**Covers rows:** TD33-05",
+            "",
+            "**Question:** TD33-05 only?",
+            "",
+            head,
+            "",
+            "### Developer Ruling",
+            "",
+            f"**Asked:** {ASKED_ON}",
+            '**Option selected (verbatim):** "Accept"',
+            "**Free-text notes (verbatim):** none",
+            f"**Provenance:** {sentence}",
+            "",
+            "## G1-F2 -- follow-up",
+            "",
+            "**Covers rows:** TD33-06",
+            "",
+            "**Question:** TD33-06 only?",
+            "",
+            head,
+            "",
+            "### Developer Ruling",
+            "",
+            f"**Asked:** {ASKED_ON}",
+            "**Option selected (verbatim):** Other",
+            "**Free-text notes (verbatim):**" + (" 1 lines" if counted else ""),
+            FENCE,
+            "tail",
+        ]
+    )
+
+
 ANSWER_FORMS: Final[tuple[tuple[str, str, str], ...]] = (
     ("plain", "Other", "plain typed text"),
     ("empty", "Other", ""),
@@ -689,7 +862,15 @@ ANSWER_FORMS: Final[tuple[tuple[str, str, str], ...]] = (
     ("leading_and_trailing_blank_lines", "Other", "\n\nbody\n\n"),
     ("heading_lookalike", "Other", "## G2 -- x\n### Developer Ruling\n**Asked:** 2026-10-12"),
     ("status_lookalike", "Other", "**Status:** PERFORMED"),
+    # CR39-C3: with a length-delimited fence these are plain text too.
+    ("four_backtick_line", "Other", "before\n````\nafter"),
+    ("five_backtick_line", "Other", "before\n`````x\nafter"),
+    ("only_a_fence_line", "Other", "````"),
+    ("counted_note_lookalike", "Other", "**Free-text notes (verbatim):** 1 lines\n````\nx\n````"),
+    ("fence_breaking_forgery", "Other", forged_note()),
+    ("fence_breaking_forgery_counted", "Other", forged_note(counted=True)),
 )
+PRIMARY_IDS: Final[list[str]] = [f"G{number}" for number in range(1, 8)]
 
 
 @pytest.mark.parametrize(
@@ -705,6 +886,21 @@ def test_every_typed_answer_the_dialog_can_return_is_recordable(
     assert block["selection"] == "Other"
     assert block["fence"] == note
     assert accepted_rows(ruled) == set()
+    # CR39-C3: the typed text made no block, the count is the note's own, and the renderer the
+    # orchestrator calls writes the same bytes and reads them back.
+    assert [b["id"] for b in blocks] == PRIMARY_IDS, label
+    assert block["notes"] == note_count(note)
+    assert [b["id"] for b in blocks if b["asked"] != NOT_YET_ASKED] == ["G1"]
+    rendered = record_answer(checkpoint_text(), "G1", ASKED_ON, typed=note)
+    assert rendered == ruled
+    assert parse_checkpoint(rendered)[1][0]["fence"] == note
+    # A later block is still found and answered after this note, whatever the note holds.
+    later = record_answer(rendered, "G2", ASKED_ON, label="Accept")
+    after = parse_checkpoint(later)[1]
+    assert [b["id"] for b in after] == PRIMARY_IDS
+    assert after[0]["fence"] == note
+    assert accepted_rows(later) == set(after[1]["covers"])
+    assert all_problems(later) == []
 
 
 @pytest.mark.parametrize("selection", ['"Accept"', '"Not ruling now"'])
@@ -715,13 +911,37 @@ def test_every_offered_label_is_recordable(selection: str) -> None:
     assert accepted_rows(ruled) == expected
 
 
+def _uncounted_copy(text: str, note: str) -> str:
+    """The record as the earlier, uncounted fence stored `note`: no line count (status kept)."""
+    counted = _ruled_copy_unsafe(text, note)
+    old = f"{NOTES_LABEL} {note_count(note)}\n{FENCE}\n"
+    assert counted.count(old) == 1
+    return counted.replace(old, f"{NOTES_LABEL}\n{FENCE}\n", 1)
+
+
+# CR39-C3 changed this test. Before, all three notes were refused only because the text after an
+# early closing fence happened not to parse. Now a note holding a fence line is storable (it is
+# in ANSWER_FORMS and round-trips), so the two backtick cases plant what is still refused: the
+# same note written under the uncounted fence. Every case now asserts its own message.
 @pytest.mark.parametrize(
-    "note", ["before\n````\nafter", "before\n`````x\nafter", "carriage\rreturn"],
+    ("note", "expected"),
+    [
+        ("before\n````\nafter", "a fenced note without a stated line count"),
+        ("before\n`````x\nafter", "a fenced note without a stated line count"),
+        ("carriage\rreturn", "the record holds a CR byte"),
+    ],
     ids=["four_backtick_line", "five_backtick_line", "carriage_return"],
 )
-def test_text_that_cannot_be_stored_is_refused_at_record_time(note: str) -> None:
-    ruled = _ruled_copy_unsafe(checkpoint_text(), note)
-    assert all_problems(ruled), "an unstorable note was accepted"
+def test_text_that_cannot_be_stored_is_refused_at_record_time(note: str, expected: str) -> None:
+    if "\r" in note:
+        ruled = _ruled_copy_unsafe(checkpoint_text(), note)
+        with pytest.raises(ValueError, match="CR byte cannot be stored"):
+            record_answer(checkpoint_text(), "G1", ASKED_ON, typed=note)
+    else:
+        ruled = _uncounted_copy(checkpoint_text(), note)
+    problems = all_problems(ruled)
+    assert problems, "an unstorable note was accepted"
+    assert any(expected in problem for problem in problems), problems
 
 
 def _ruled_copy_unsafe(text: str, note: str) -> str:
@@ -1124,3 +1344,130 @@ def test_a_follow_up_accepts_nothing_behind_a_parent_that_was_not_answered_other
     # An unanswered follow-up behind an unasked parent is refused as well.
     unanswered = base + follow_up_text("G3", 1, ["TD35-03"])
     assert all_problems(unanswered) == ["G3-F1: the follow-up's parent was never asked"]
+
+
+@pytest.mark.parametrize("counted", [False, True], ids=["as_reviewed", "counted_tail"])
+def test_typed_text_cannot_close_its_fence_and_forge_an_accept(counted: bool) -> None:
+    # CR39-C3: the reviewer's input, typed under Other for G1.
+    base = checkpoint_text()
+    note = forged_note(counted)
+    assert f"\n{FENCE}\n" in note and '"Accept"' in note and "## G1-F1 -- follow-up" in note
+    ruled = record_answer(base, "G1", ASKED_ON, typed=note)
+    assert all_problems(ruled) == []
+    _status, blocks = parse_checkpoint(ruled)
+    assert [block["id"] for block in blocks] == PRIMARY_IDS
+    assert blocks[0]["selection"] == "Other"
+    assert blocks[0]["fence"] == note
+    assert blocks[0]["notes"] == f"{len(note.splitlines())} lines" == "34 lines"
+    assert accepted_rows(ruled) == set()
+    assert accepting_groups(ruled, "TD33-05") == []
+    row = _ruled_row("TD33-05", f"answered at {COMMIT_A}")
+    assert _problems_at(row, ruled) == [
+        f"TD33-05: the record at {COMMIT_A} holds no Accept covering the row"
+    ]
+    # The same text under the earlier, uncounted fence is what forged the blocks; that form
+    # no longer parses at all.
+    old = _uncounted_copy(base, note)
+    refused = "the record does not parse: line 32: a fenced note without a stated line count"
+    assert refused in all_problems(old)
+    with pytest.raises(ValueError, match="without a stated line count"):
+        accepted_rows(old)
+
+
+MISCOUNTS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("understated", "1 lines", "is not closed by a line of four backticks after its 1 stated"),
+    ("overstated", "4 lines", "is not closed by a line of four backticks after its 4 stated"),
+    ("past_the_end", "9000 lines", "after its 9000 stated lines"),
+    ("zero", "0 lines", "a fenced note without a stated line count"),
+    ("leading_zero", "03 lines", "a fenced note without a stated line count"),
+    ("no_unit", "3", "a fenced note without a stated line count"),
+    ("absent", "", "a fenced note without a stated line count"),
+)
+
+
+@pytest.mark.parametrize(
+    ("form", "count", "expected"), MISCOUNTS, ids=[form for form, _count, _why in MISCOUNTS]
+)
+def test_a_note_whose_stated_line_count_is_wrong_is_refused(
+    form: str, count: str, expected: str
+) -> None:
+    # CR39-C3: the count is the only thing that bounds a note, so a wrong one never parses.
+    note = "one\ntwo\nthree"
+    good = _ruled_copy_unsafe(checkpoint_text(), note)
+    assert all_problems(good) == []
+    line = f"{NOTES_LABEL} 3 lines"
+    assert good.count(line) == 1
+    planted = good.replace(line, f"{NOTES_LABEL} {count}".rstrip(), 1)
+    assert planted != good
+    problems = all_problems(planted)
+    assert any(expected in problem for problem in problems), (form, problems)
+    assert all(problem.startswith("the record does not parse") for problem in problems)
+
+
+def test_the_renderer_refuses_what_it_cannot_store_and_never_overwrites() -> None:
+    # CR39-C3: `record_answer` is the one writer of an answered block; every refusal is named.
+    base = checkpoint_text()
+    refusals = (
+        ({}, "exactly one of label and typed"),
+        ({"label": "Accept", "typed": "x"}, "exactly one of label and typed"),
+        ({"label": "Maybe"}, "is not an offered label"),
+        ({"label": '"Accept"'}, "is not an offered label"),
+        ({"label": "Other"}, "is not an offered label"),
+        ({"typed": "a\rb"}, "CR byte cannot be stored"),
+    )
+    for kwargs, expected in refusals:
+        with pytest.raises(ValueError, match=expected):
+            record_answer(base, "G1", ASKED_ON, **kwargs)
+    with pytest.raises(ValueError, match="is not a YYYY-MM-DD date"):
+        record_answer(base, "G1", "12 October 2026", label="Accept")
+    with pytest.raises(ValueError, match="0 blocks are headed G9"):
+        record_answer(base, "G9", ASKED_ON, label="Accept")
+    with pytest.raises(ValueError, match="0 blocks are headed G1-F1"):
+        record_answer(base, "G1-F1", ASKED_ON, label="Accept")
+    for label in OFFERED_LABELS:
+        once = record_answer(base, "G1", ASKED_ON, label=label)
+        block = parse_checkpoint(once)[1][0]
+        assert (block["selection"], block["notes"], block["fence"]) == (f'"{label}"', "none", None)
+        assert parse_checkpoint(once)[0] == "PARTLY PERFORMED"
+        assert all_problems(once) == []
+        for again in ({"label": "Not ruling now"}, {"typed": "changed my mind"}):
+            with pytest.raises(ValueError, match="block G1 already holds an answer"):
+                record_answer(once, "G1", ASKED_ON, **again)
+    everything = base
+    for group in PRIMARY_IDS:
+        everything = record_answer(everything, group, ASKED_ON, typed=f"text for {group}")
+    assert parse_checkpoint(everything)[0] == "PERFORMED"
+    assert all_problems(everything) == []
+    assert [b["fence"] for b in parse_checkpoint(everything)[1]] == [
+        f"text for {group}" for group in PRIMARY_IDS
+    ]
+    assert accepted_rows(everything) == set()
+    # Nothing here touched the file: the record on disk is still the unruled skeleton.
+    assert checkpoint_text() == base
+    assert parse_checkpoint(base)[0] == "NOT PERFORMED"
+
+
+def test_a_follow_up_is_added_and_answered_only_behind_an_other() -> None:
+    # CR39-C2 and CR39-C3 together, through the two helpers the orchestrator calls.
+    base = checkpoint_text()
+    question = "Do you accept TD33-05 and TD33-06?"
+    for label in OFFERED_LABELS:
+        labelled = record_answer(base, "G1", ASKED_ON, label=label)
+        with pytest.raises(ValueError, match="the follow-up's parent was not answered Other"):
+            add_follow_up(labelled, "G1", ["TD33-05", "TD33-06"], question)
+    with pytest.raises(ValueError, match="the follow-up's parent was never asked"):
+        add_follow_up(base, "G1", ["TD33-05", "TD33-06"], question)
+    other = record_answer(base, "G1", ASKED_ON, typed="take TD33-04b out\n## G1-F1 -- follow-up")
+    with pytest.raises(ValueError, match="covers a row outside its parent"):
+        add_follow_up(other, "G1", ["TD34-01"], "Do you accept TD34-01?")
+    with pytest.raises(ValueError, match="differ from the ids named in the question"):
+        add_follow_up(other, "G1", ["TD33-05", "TD33-06"], "Do you accept TD33-05?")
+    grown = add_follow_up(other, "G1", ["TD33-05", "TD33-06"], question)
+    assert [b["id"] for b in parse_checkpoint(grown)[1]] == [*PRIMARY_IDS, "G1-F1"]
+    assert accepted_rows(grown) == set()
+    answered = record_answer(grown, "G1-F1", ASKED_ON, label="Accept")
+    assert all_problems(answered) == []
+    assert accepted_rows(answered) == {"TD33-05", "TD33-06"}
+    assert parse_checkpoint(answered)[1][0]["fence"] == "take TD33-04b out\n## G1-F1 -- follow-up"
+    second = add_follow_up(answered, "G1", ["TD33-05"], "Do you accept TD33-05?")
+    assert parse_checkpoint(second)[1][-1]["id"] == "G1-F2"

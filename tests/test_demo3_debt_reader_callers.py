@@ -8,7 +8,8 @@ bind-its-blob-digest branch of the decision wording; it does not, and cannot, as
 no-replace environment exists. That branch would need an edit to the certified reader, a ruled
 change that is Deferred.
 
-"Caller" here means a function that contains a direct call to `read_blob_bytes`, in the
+"Caller" here means a function that contains a direct call to `read_blob_bytes`, or any other
+reference to it by name (an alias, an imported name, a `getattr` string; review fix CR39-W8), in the
 `demo2_*` / `demo3_*` layers, the fixture launcher, and their tests-side helpers and tests. Each
 caller is placed in exactly one of two literal tables. `BINDINGS` maps a caller to
 `(hashing function, comparing function, pin)` triples: the hashing function holds a digest call and
@@ -48,7 +49,8 @@ SCOPE_GLOBS: Final[tuple[str, ...]] = (
     "tests/test_demo2_*.py",
     "tests/test_demo3_*.py",
 )
-READ_NAME: Final[str] = "read_blob_bytes"
+# Spelled in two parts so that this constant is not itself a reference to the read (CR39-W8).
+READ_NAME: Final[str] = "read_blob" + "_bytes"
 HASH_CALLEES: Final[frozenset[str]] = frozenset(
     {"sha256", "_sha", "_git_blob_id", "sha256_hex", "file_sha256"}
 )
@@ -133,8 +135,27 @@ def _functions(tree: ast.AST) -> dict[str, ast.AST]:
     return found
 
 
+def _names_the_read(node: ast.AST) -> bool:
+    """Whether a node refers to the read by name without being a direct call of it (CR39-W8).
+
+    A bare name, an attribute, an imported name (`from ... import <read> as x`) and a string
+    constant equal to the name (as passed to `getattr`) each count: any of them lets the read
+    be called later under another name.
+    """
+    if isinstance(node, ast.Name):
+        return node.id == READ_NAME
+    if isinstance(node, ast.Attribute):
+        return node.attr == READ_NAME
+    if isinstance(node, ast.alias):
+        return node.name == READ_NAME or node.name.endswith("." + READ_NAME)
+    return isinstance(node, ast.Constant) and node.value == READ_NAME
+
+
 def blob_read_sites(source: str) -> set[str]:
-    """The name of the innermost enclosing function of every direct `read_blob_bytes` call."""
+    """The innermost enclosing function of every call of, or reference to, `read_blob_bytes`.
+
+    A reference outside any function is a site named `<module>`.
+    """
     found: set[str] = set()
 
     def visit(node: ast.AST, current: str) -> None:
@@ -142,7 +163,8 @@ def blob_read_sites(source: str) -> set[str]:
             scope = current
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 scope = child.name
-            if isinstance(child, ast.Call) and _callee_name(child) == READ_NAME:
+            direct = isinstance(child, ast.Call) and _callee_name(child) == READ_NAME
+            if direct or _names_the_read(child):
                 found.add(scope)
             visit(child, scope)
 
@@ -336,3 +358,61 @@ def test_a_planted_replace_ref_substitutes_bytes_and_the_digest_binding_refuses_
 def test_no_caller_can_set_a_no_replace_environment() -> None:
     assert not [name for name in reader.ALLOWED_GIT_ENV_NAMES if "REPLACE" in name.upper()]
     assert not [entry for entry in reader.GIT_CONFIG_OVERRIDES if "replace" in entry.lower()]
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fix CR39-W8 (39-REVIEW.md): a renamed reference to the read is a read site too.
+# ---------------------------------------------------------------------------------------------
+
+_READER_MODULE: Final[str] = "hayes_verify.demo1a_git_reader"
+RENAMED_READS: Final[dict[str, tuple[str, str]]] = {
+    "alias": (
+        f"read = reader.{READ_NAME}\ndef f(b):\n    return read(b, repository_root=r)\n",
+        "<module>",
+    ),
+    "import_as": (
+        (
+            f"from {_READER_MODULE} import {READ_NAME} as rbb\n"
+            "def f(b):\n    return rbb(b, repository_root=r)\n"
+        ),
+        "<module>",
+    ),
+    "getattr": (
+        f"def f(b):\n    return getattr(reader, '{READ_NAME}')(b, repository_root=r)\n",
+        "f",
+    ),
+    "partial": (
+        (
+            "import functools\ndef f(b):\n"
+            f"    return functools.partial(reader.{READ_NAME}, repository_root=r)(b)\n"
+        ),
+        "f",
+    ),
+    "alias_inside_a_function": (
+        f"def f(b):\n    read = reader.{READ_NAME}\n    return read(b, repository_root=r)\n",
+        "f",
+    ),
+    "passed_as_an_argument": (f"def f(b):\n    return apply(reader.{READ_NAME}, b)\n", "f"),
+}
+
+
+@pytest.mark.parametrize("form", sorted(RENAMED_READS))
+def test_a_renamed_reference_to_the_read_is_a_read_site(form: str) -> None:
+    # The reviewer's four inputs and two more. Before, each gave no site and no problem.
+    text, scope = RENAMED_READS[form]
+    assert ast.parse(text).body
+    sites = {f"x.py::{name}" for name in blob_read_sites(text)}
+    assert sites == {f"x.py::{scope}"}
+    problems = caller_binding_problems(sites, {}, {}, {"x.py": text})
+    assert problems == [f"x.py::{scope}: read site in neither table"]
+
+
+def test_a_mention_that_is_not_a_reference_is_not_a_site() -> None:
+    # A docstring or message that only mentions the name is text, not a way to call the read.
+    mention = f'"""Reads through {READ_NAME} of the reader."""\ndef f(b):\n    return b\n'
+    assert blob_read_sites(mention) == set()
+    assert blob_read_sites("def f(b):\n    return reader.read_tree(b)\n") == set()
+    # This file's own constant is spelled in parts, so the real scan gains no site from it.
+    own = Path(__file__).read_text(encoding="utf-8")
+    assert "<module>" not in blob_read_sites(own)
+    assert hasattr(reader, READ_NAME)

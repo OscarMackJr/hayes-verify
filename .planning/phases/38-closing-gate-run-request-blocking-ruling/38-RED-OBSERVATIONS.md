@@ -66,3 +66,19 @@ Leg 2 (import_problems rule (b), transport reach): the on-disk disarm was DENIED
 ## 38-02 Task 1 -- GREEN
 
 `tests/test_demo3_run_request_endpoints.py` with `-rA`: `7 passed in 1.04s`; all six behavior-block nodes and the load-bearing node on PASSED lines. ruff on the three files: `All checks passed!`. `_reach_offenders` on each: `{}`. Commit ed1b1fd2d2 lists the three new files and tests/suite_shards.json; porcelain count 267.
+
+## 38-02 Task 2 -- RED
+
+- Backup sha256 of tests/demo3_run_request_endpoints.py: 2dc7aab4a5d7a6f215c2fdd9eb4a53dfd9738c0baea54ab2ce6639301afe9a3d
+- Disarm: the unknown-code refusal replaced by `continue`.
+- Node `tests/test_demo3_run_request_endpoints.py::test_an_unknown_or_missing_source_code_is_refused`: `1 failed in 0.18s`
+  - `Failed: DID NOT RAISE <class 'demo3_run_request_endpoints.UnknownSourceCodeError'>`
+- Restored sha256: 2dc7aab4a5d7a6f215c2fdd9eb4a53dfd9738c0baea54ab2ce6639301afe9a3d (equal to backup)
+
+## 38-02 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_endpoints.py` with `-rA`: `14 passed in 0.50s`; every behavior-block node on a PASSED line.
+- Measured against pre-registered: 21 rows, 24 slots, 11 codes; slot counts REPOSITORY_BLOB_AT_PINNED_SHA 5, GITHUB_REST_BRANCH_PROTECTION 4, SUPPLIED_DIGEST_BOUND_ARTIFACT 4, GITHUB_REST_REPOSITORY_METADATA 3, GITHUB_REST_VULNERABILITY_ALERTS 2, the other six 1 each; groups 1 / 1 / 9; six row classes; longest code 33. All equal.
+- Acceptance command printed `11 24 [('DEVELOPER_SUPPLIED_ARTIFACT', 1), ('LIST_B_NOT_BUILT', 9), ('SERVED_BY_LIST_A', 1)] 6`.
+- Pin run (shard_partition, consumption_record, lint_line_length_regression, demo3_w1_request, demo2_layer_confinement, run_request_endpoints): `84 passed in 37.25s`, 0 failed.
+- `git diff --quiet 42720a0fa2 HEAD -- src docs .gitignore pyproject.toml CLAUDE.md`: EXIT=0. Task 2 commit 6b7c5f3ca5; porcelain count 267.

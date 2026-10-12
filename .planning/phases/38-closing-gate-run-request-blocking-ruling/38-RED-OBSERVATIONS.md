@@ -440,3 +440,30 @@ N0 = 267. K = 565dd1c750a6e01cd3d2d1096b522492d717193d.
 6. Ask calls: `(('REQUEST', 'TARGET', 'SHA', 'OWNER'), ('SCOPE', 'W1', 'CARRIED_RESHARD', 'CARRIED_CODE'), ('CARRIED_CRLF', 'CARRIED_WARNINGS', 'CARRIED_REPAIR'))`; QUESTIONS_DIGEST `71b0b29320ad196bdf905fa3827ee33668aabebc4f2d589e05a9b5118a4f3e4c`.
 
 All eleven items read NOT YET ASKED and NOT YET RULED. This section records no ruling.
+
+## 38-11 Task 1 -- branch
+
+N0 = 267. H0 (Task 1 start) = 728b4d5aa483349173b1e18057af01cbf8aae00d.
+Branch P (performed): the REQUEST command printed `PERFORMED REQUEST_RULED` with ruled ids
+[REQUEST, TARGET, SHA, OWNER, SCOPE, W1, CARRIED_RESHARD, CARRIED_CODE, CARRIED_CRLF,
+CARRIED_WARNINGS, CARRIED_REPAIR] and unruled ids []. Case P-ruled. This section quotes no answer.
+
+Preflight (P1): `git rev-list HEAD | grep -cx $R` -> 1; `grep -cx $K` -> 1;
+`git show --name-status --format= $R` -> one line, `M` on the checkpoint record only;
+`git diff --quiet $R HEAD -- <record>` EXIT=0; `git diff --quiet $K HEAD -- src tests docs/demo3
+<packet>` EXIT=0; the three RULING_FILES absent.
+
+Build (P2): `write_outputs(ruling_commit=R, packet_commit=K)` from a scratchpad script; printed
+`written`, EXIT=0, no refusal.
+- docs/demo3/RUN_REQUEST_RULING_RECORD.json sha256
+  38074b89a7cd0c744d1a3cfcaa5a117b2021ca044c0ff09d08e174d836549bf0
+- docs/demo3/RUN_REQUEST_RULING_RECORD.schema.json sha256
+  f2b20edc54d48a116508528d30e32040d156dbad930506931ba568de388d051b
+
+Tests (P5): new file `7 passed in 21.99s` (all seven nodes on PASSED lines under -rA). Eight-file
+background run (new file, ruling builder, hygiene, gate, w1 reach, shard partition, consumption
+record, credential sweep): `149 passed in 270.32s (0:04:30)`.
+Ruff check and format check on the new file: clean; `_reach_offenders` -> `{}`; 0 lines over 100.
+Commit 92723e957c4c8cfc8536eb6150107315337f9d88 lists A record, A schema, M suite_shards.json,
+A test file; porcelain 267. `tests/test_lint_line_length_regression.py`: `8 passed in 2.66s`.
+No on-disk disarm: each test carries its own in-memory planted control.

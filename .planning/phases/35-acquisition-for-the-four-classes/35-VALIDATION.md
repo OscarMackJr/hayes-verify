@@ -131,3 +131,21 @@ All 29 tasks across 35-01..35-12 have automated verification, and ACQ-01..05 are
 tests. No `gsd-nyquist-auditor` was spawned and no test file was generated. Deviation from the
 sampling plan: the per-wave `tests/test_demo0_*.py` run was not made for every wave. DEMO-0 ran at
 35-01 (orchestrator rerun), 35-05, 35-07, 35-09, 35-11 and 35-12, and in the phase-close shards.
+
+---
+
+## Validation Audit 2026-10-11
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+Re-audit at HEAD `fc4a650ab4`. One run of the nine `tests/test_demo2_*.py` files, the SEC-23-01 node
+and the shard partition test: `537 passed in 17.06s`, no skips (525 + 1 + 11), read from pytest's own
+summary line. The 525 matches the 2026-10-07 quick run; no Phase 35 source or test file has changed
+since `edddee0359` (35-12). The twelve tests named in § Requirement coverage each resolve to a `def` in
+the file the map names, all nine test files have rows in `tests/suite_shards.json`, and the five Wave 0
+artifacts are on disk. No `gsd-nyquist-auditor` was spawned, no test file was generated, and nothing
+above this section was edited.

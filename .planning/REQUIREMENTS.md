@@ -100,10 +100,10 @@ The list is presented to the developer with the roadmap for approval.
 
 ### Closing gate — start ruling Q4
 
-- [ ] **GATE-01**: A prepared run-authorization request and a draft Scope amendment name the target, every
+- [x] **GATE-01**: A prepared run-authorization request and a draft Scope amendment name the target, every
       endpoint and evidence class a live run could reach, and the pre-registered expected outcome
       (live-reachable count), and state that no run is authorized by them.
-- [ ] **GATE-02**: A blocking human checkpoint, never auto-approved and never answered by agent text, records
+- [x] **GATE-02**: A blocking human checkpoint, never auto-approved and never answered by agent text, records
       the developer's ruling on the request verbatim, committed alone, with a structural test binding any
       record built from it to its ruling commit.
 
@@ -149,7 +149,7 @@ The list is presented to the developer with the roadmap for approval.
 | EVAL-02 | Phase 36 | Complete |
 | EVAL-03 | Phase 36 | Complete |
 | EVAL-04 | Phase 37 | Complete |
-| GATE-01 | Phase 38 | Pending |
-| GATE-02 | Phase 38 | Pending |
+| GATE-01 | Phase 38 | Complete |
+| GATE-02 | Phase 38 | Complete |
 
 **Coverage:** 20/20 mapped, each to exactly one phase (33: 3, 34: 6, 35: 5, 36: 3, 37: 1, 38: 2).

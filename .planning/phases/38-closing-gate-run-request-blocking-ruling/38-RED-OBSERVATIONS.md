@@ -467,3 +467,42 @@ Ruff check and format check on the new file: clean; `_reach_offenders` -> `{}`; 
 Commit 92723e957c4c8cfc8536eb6150107315337f9d88 lists A record, A schema, M suite_shards.json,
 A test file; porcelain 267. `tests/test_lint_line_length_regression.py`: `8 passed in 2.66s`.
 No on-disk disarm: each test carries its own in-memory planted control.
+
+## 38-11 Task 2 -- close-out targeted run
+
+38-11 Task 2 H0: c1ff1e0a91041675ab008b07e1827b7542de3fd3
+
+REQUEST command output (case P-ruled): `PERFORMED REQUEST_RULED` ruled ids [REQUEST, TARGET, SHA,
+OWNER, SCOPE, W1, CARRIED_RESHARD, CARRIED_CODE, CARRIED_CRLF, CARRIED_WARNINGS, CARRIED_REPAIR],
+unruled ids [].
+
+Close-out targeted run (19 files, background): `307 passed in 252.87s (0:04:12)`; 0 failed.
+Binding test file alone with -rA: `7 passed in 17.52s`, with
+`PASSED tests/test_demo3_run_request_ruling_record.py::test_run_request_record_binds_to_the_ruling_commit`.
+`git diff --quiet -- src CLAUDE.md .gitignore pyproject.toml docs/demo1a docs/demo1b
+docs/demo3/FIXTURE_RUN_COMPARISON.json docs/demo3/FIXTURE_RUN_COMPARISON.md; echo EXIT=$?` -> `EXIT=0`.
+
+## 38-11 Task 2 -- requirement derivations
+
+GATE-01 (ticked): the request record, its closed schema and view, the draft amendment and the named
+no-run and not-applied tests are carried by tests/test_demo3_run_request.py,
+test_demo3_run_request_draft.py, test_demo3_run_request_endpoints.py,
+test_demo3_run_request_packet.py, test_demo3_run_request_hygiene.py and
+test_demo3_run_request_gate.py, all inside the close-out run above (`307 passed`, 0 failed);
+the transport allowlist tests of tests/test_demo1b_github_transport.py are in the same run.
+
+GATE-02 (ticked, case P-ruled): K = 565dd1c750a6e01cd3d2d1096b522492d717193d;
+R = d667f67bdae58ed821e0758f7c6423d7d730e7a7; the ruling record is
+docs/demo3/RUN_REQUEST_RULING_RECORD.json (sha256
+38074b89a7cd0c744d1a3cfcaa5a117b2021ca044c0ff09d08e174d836549bf0), committed at
+92723e957c4c8cfc8536eb6150107315337f9d88. The binding test file read `7 passed` (no failed, no
+error) with test_run_request_record_binds_to_the_ruling_commit on a PASSED line. The REQUEST
+command printed `PERFORMED REQUEST_RULED`. Items reading ruled: REQUEST, TARGET, SHA, OWNER, SCOPE,
+W1, CARRIED_RESHARD, CARRIED_CODE, CARRIED_CRLF, CARRIED_WARNINGS, CARRIED_REPAIR. Items reading
+open: none. All three tick conditions hold. No answer text is quoted here.
+
+## 38-11 Task 2 -- ticks
+
+REQUIREMENTS.md edited by hand on raw bytes (script in the scratchpad): the checkbox lines and the
+traceability rows of GATE-01 and GATE-02. Line-ending counts before and after: 0 CRLF pairs, 155
+bare LF, unchanged (the file measured all-LF at H0). `git diff --numstat` against H0: `4	4`.

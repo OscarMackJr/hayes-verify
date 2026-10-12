@@ -121,3 +121,23 @@ Both on-disk disarms were permitted by the runtime; no substitution was needed.
 - ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`.
 - Pin run (run_request, run_request_endpoints, w1_reach, w1_request, demo2_layer_confinement, suite_shard_partition, demo1b_consumption_record, lint_line_length_regression, aa4_suite_credential_sweep, demo3_fixture_run_file_hygiene): `145 passed in 220.54s (0:03:40)`, 0 failed; includes test_no_hayes_ems_value_on_the_live_path, test_the_phase_37_file_list_is_complete, test_no_test_writes_the_real_consumption_record.
 - Acceptance command printed `[] True 2`. Request files unchanged since Task 1 (sha256 7571ec3c..., 36fda2f6..., ac821208...).
+
+## 38-04 Task 1 -- RED
+
+CLAUDE.md pre-registration re-measured from `git show HEAD:CLAUDE.md`: 9477 bytes, sha256 615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1, 0 CR bytes (equal to the plan). `git status --porcelain -- CLAUDE.md | wc -l` printed 0. N0 = 267 at HEAD 139e4e687d.
+
+Backup sha256 of tests/demo3_run_request_draft.py before the disarm: 9fe216b93b2776bea88b9c76f1b4f6e48f909ba021838946c719e679e2377b05
+
+Disarm: `slot_problems` returns `[]`.
+- Node `tests/test_demo3_run_request_draft.py::test_the_draft_amendment_is_marked_not_adopted_and_authorizes_no_run`: `1 failed in 0.42s`
+  - `AssertionError: assert [] == ['slot <OWNER as ruled> occurs 0 times']`
+- Restored by hand-edit; sha256: 9fe216b93b2776bea88b9c76f1b4f6e48f909ba021838946c719e679e2377b05 (equal to backup).
+
+The runtime permitted the on-disk disarm; no in-memory substitution was needed.
+
+## 38-04 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request_draft.py` with `-rA`: `8 passed in 0.73s`; all eight behavior-block nodes on PASSED lines.
+- Draft file docs/demo3/RUN_AUTHORIZATION_DRAFT_AMENDMENT.md sha256 031b91d33b1613bafb1bd09434951b62064c6611453c643f60111dd0ff3630ae; request record digest cited in it 7571ec3cc64d0d558117f4164a2d27a130e4756f003ce778dcac3899ff2d9cf0 (equal to the 38-03 record). `git check-ignore` EXIT=1.
+- My own first draft of `test_the_carried_over_clauses_occur_in_the_v41_amendment` altered a clause by replacing the word "the", which not every clause contains; corrected in the test before the first commit (not a plan figure).
+- ruff on the two Python files: `All checks passed!`; `_reach_offenders` on each: `{}`. Commit acc85a117f; porcelain count 267.

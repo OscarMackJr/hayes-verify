@@ -203,7 +203,10 @@ def build_ruling_record(
         raise CheckpointNotPerformedError("the checkpoint carries no ruling; nothing is built")
     if g.checkpoint_state(checkpoint_text) == g.MALFORMED:
         raise CheckpointMalformedError(g.MALFORMED_PROBLEM)
-    problems = g.asked_item_problems(checkpoint_text)
+    # record_problems holds asked_item_problems and also pins the header, the line endings and
+    # every unruled block to the skeleton (CR38-W7). write_outputs reaches it through
+    # build_from_commits, so the blob at the ruling commit is checked before anything is written.
+    problems = g.record_problems(checkpoint_text)
     if problems:
         raise CheckpointMalformedError("; ".join(problems))
     items = [_item_entry(checkpoint_text, item) for item in g.ITEM_IDS]

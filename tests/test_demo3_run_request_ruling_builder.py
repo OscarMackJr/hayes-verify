@@ -637,3 +637,35 @@ def test_the_ruling_builder_refuses_a_malformed_record_state() -> None:
         with pytest.raises(rb.CheckpointMalformedError):
             _build(form)
     assert _refusal_of(skeleton) == "CheckpointNotPerformedError"
+
+
+# ---------------------------------------------------------------------------------------------
+# Pre-gate review-fix round (CR38-W7): the build path runs record_problems
+# ---------------------------------------------------------------------------------------------
+
+
+def _record_edit_forms() -> dict[str, str]:
+    ruled = _answered({"REQUEST": ("Run A", None)})
+    header = g.checkpoint_header(ruled)
+    target_presented = "**Presented in:** 38-REVIEW-PACKET.md " + g.SECTION + " TARGET"
+    assert target_presented in ruled
+    return {
+        "altered question": ruled.replace(g.QUESTIONS["REQUEST"], g.QUESTIONS["REQUEST"] + "!", 1),
+        "crlf line endings": ruled.replace("\n", "\r\n"),
+        "edited header": ruled.replace(header, header + " An added sentence.", 1),
+        "edited unruled block": ruled.replace(
+            target_presented, target_presented + "\nAn added line in an unruled block.", 1
+        ),
+    }
+
+
+def test_the_ruling_builder_runs_record_problems_before_building() -> None:
+    sound = _answered({"REQUEST": ("Run A", None)})
+    assert g.record_problems(sound) == []
+    assert _refusal_of(sound) is None
+    forms = _record_edit_forms()
+    assert len(forms) == 4
+    for label, form in forms.items():
+        assert g.record_problems(form) != [], label
+        assert g.checkpoint_state(form) == "PERFORMED", label
+        assert _refusal_of(form) == "CheckpointMalformedError", label

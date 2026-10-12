@@ -384,3 +384,15 @@ RED, before the fix (`-rf --tb=short`):
   <class 'demo3_run_request_gate.AnswerRefusedError'>`. Summary line: `1 failed in 0.37s`.
 
 GREEN, after the fix: both touched test files together `51 passed in 14.84s`.
+
+### CR38-W7 (the build path runs record_problems)
+
+RED, before the fix (`-rf --tb=short`):
+- `FAILED tests/test_demo3_run_request_ruling_builder.py::test_the_ruling_builder_runs_record_problems_before_building`
+  on `assert _refusal_of(form) == "CheckpointMalformedError"` with label `crlf line endings`
+  (`assert None == 'CheckpointMalformedError'`). Summary line: `1 failed in 0.32s`. The form list is
+  ordered, so the altered-question form (already refused through asked_item_problems) passed first;
+  the edited-header and edited-unruled-block forms were not reached before the fix and were first
+  observed after it.
+
+GREEN, after the fix: both touched test files together `52 passed in 14.45s`.

@@ -601,6 +601,43 @@ def rederived(text: str) -> str:
     return with_status(text, derived_status(blocks))
 
 
+def unruled_form(text: str) -> str:
+    """An in-memory copy of `text` as the record read before any answer: the skeleton.
+
+    Every primary block's four ruling fields are set back to their unruled values, every
+    follow-up block is left out, and the status line reads `NOT PERFORMED`. The headings,
+    questions, options and the text before the first block are copied unchanged. This exists
+    so that the planted cases below keep working after the developer has ruled; it is never
+    written to disk, and the tests that judge the real record do not use it.
+    """
+    lines = text.split("\n")
+    outside = _structural(lines)
+    heads = [i for i in outside if lines[i].startswith("## ")]
+    kept = lines[: heads[0]]
+    for position, start in enumerate(heads):
+        end = heads[position + 1] if position + 1 < len(heads) else len(lines)
+        found = _HEADING.match(lines[start])
+        if not found or not _PRIMARY.match(found.group(1)):
+            continue
+        inside = [i for i in outside if start <= i < end]
+        first = next(i for i in inside if lines[i].startswith("**Asked:**"))
+        last = next(i for i in inside if i >= first and lines[i].startswith("**Provenance:**"))
+        kept += lines[start:first]
+        kept += [
+            f"**Asked:** {NOT_YET_ASKED}",
+            f"**Option selected (verbatim):** {NOT_YET_RULED}",
+            f"{NOTES_LABEL} {NOT_YET_RULED}",
+            f"**Provenance:** {NOT_YET_ASKED}",
+        ]
+        kept += lines[last + 1 : end]
+    return with_status("\n".join(kept), "NOT PERFORMED")
+
+
+def skeleton_text() -> str:
+    """The unruled form of the record on disk; equal to it for as long as nothing is ruled."""
+    return unruled_form(checkpoint_text())
+
+
 OFFERED_LABELS: Final[tuple[str, ...]] = ("Accept", "Not ruling now")
 
 
@@ -817,8 +854,11 @@ PLANTED_SENTENCE: Final[str] = (
 def test_planted_checkpoint_defects_are_reported(form: str, expected: str) -> None:
     real = checkpoint_text()
     assert all_problems(real) == []
-    planted = plant_checkpoint(real, form)
-    assert planted != real
+    # The plant is made on the unruled form, so that the test holds once the record is ruled.
+    base = skeleton_text()
+    assert all_problems(base) == []
+    planted = plant_checkpoint(base, form)
+    assert planted != base
     problems = all_problems(planted)
     assert problems, form
     assert any(expected in problem for problem in problems), (form, problems)
@@ -831,7 +871,7 @@ def _ruled_copy(text: str, answers: list[tuple[str, str, str]]) -> str:
 
 
 def test_a_correctly_ruled_record_has_no_problem() -> None:
-    real = checkpoint_text()
+    real = skeleton_text()
     ruled = _ruled_copy(
         real,
         [("G1", '"Accept"', "none"), ("G2", '"Not ruling now"', "none"), ("G3", "Other", "typed")],
@@ -926,7 +966,7 @@ PRIMARY_IDS: Final[list[str]] = [f"G{number}" for number in range(1, 8)]
 def test_every_typed_answer_the_dialog_can_return_is_recordable(
     label: str, selection: str, note: str
 ) -> None:
-    ruled = _ruled_copy(checkpoint_text(), [("G1", selection, note)])
+    ruled = _ruled_copy(skeleton_text(), [("G1", selection, note)])
     assert all_problems(ruled) == [], label
     _status, blocks = parse_checkpoint(ruled)
     block = next(b for b in blocks if b["id"] == "G1")
@@ -938,7 +978,7 @@ def test_every_typed_answer_the_dialog_can_return_is_recordable(
     assert [b["id"] for b in blocks] == PRIMARY_IDS, label
     assert block["notes"] == note_count(note)
     assert [b["id"] for b in blocks if b["asked"] != NOT_YET_ASKED] == ["G1"]
-    rendered = record_answer(checkpoint_text(), "G1", ASKED_ON, typed=note)
+    rendered = record_answer(skeleton_text(), "G1", ASKED_ON, typed=note)
     assert rendered == ruled
     assert parse_checkpoint(rendered)[1][0]["fence"] == note
     # A later block is still found and answered after this note, whatever the note holds.
@@ -952,7 +992,7 @@ def test_every_typed_answer_the_dialog_can_return_is_recordable(
 
 @pytest.mark.parametrize("selection", ['"Accept"', '"Not ruling now"'])
 def test_every_offered_label_is_recordable(selection: str) -> None:
-    ruled = _ruled_copy(checkpoint_text(), [("G1", selection, "none")])
+    ruled = _ruled_copy(skeleton_text(), [("G1", selection, "none")])
     assert all_problems(ruled) == []
     expected = set(G1_ROWS) if selection == '"Accept"' else set()
     assert accepted_rows(ruled) == expected
@@ -981,11 +1021,11 @@ def _uncounted_copy(text: str, note: str) -> str:
 )
 def test_text_that_cannot_be_stored_is_refused_at_record_time(note: str, expected: str) -> None:
     if "\r" in note:
-        ruled = _ruled_copy_unsafe(checkpoint_text(), note)
+        ruled = _ruled_copy_unsafe(skeleton_text(), note)
         with pytest.raises(ValueError, match="CR byte cannot be stored"):
-            record_answer(checkpoint_text(), "G1", ASKED_ON, typed=note)
+            record_answer(skeleton_text(), "G1", ASKED_ON, typed=note)
     else:
-        ruled = _uncounted_copy(checkpoint_text(), note)
+        ruled = _uncounted_copy(skeleton_text(), note)
     problems = all_problems(ruled)
     assert problems, "an unstorable note was accepted"
     assert any(expected in problem for problem in problems), problems
@@ -997,7 +1037,7 @@ def _ruled_copy_unsafe(text: str, note: str) -> str:
 
 
 def test_the_two_labels_and_other_leave_the_other_blocks_unruled() -> None:
-    ruled = _ruled_copy(checkpoint_text(), [("G4", "Other", "x")])
+    ruled = _ruled_copy(skeleton_text(), [("G4", "Other", "x")])
     _status, blocks = parse_checkpoint(ruled)
     unasked = [b["id"] for b in _primary(blocks) if b["asked"] == NOT_YET_ASKED]
     assert unasked == ["G1", "G2", "G3", "G5", "G6", "G7"]
@@ -1023,7 +1063,7 @@ def test_each_checkpoint_rule_is_load_bearing(
     form: str, rule: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     expected = dict(PLANTED_CHECKPOINT_FORMS)[form]
-    planted = plant_checkpoint(checkpoint_text(), form)
+    planted = plant_checkpoint(skeleton_text(), form)
     assert any(expected in problem for problem in all_problems(planted))
     monkeypatch.setitem(globals(), rule, _BLINDS[rule])
     assert not any(expected in problem for problem in all_problems(planted)), (form, rule)
@@ -1154,7 +1194,7 @@ def test_a_checkpoint_bound_row_reads_ruled_only_after_an_accept() -> None:
     rows = parse_record(disposition_text())["disp"]
     assert ruled_row_problems(rows, _real_checkpoint_text_at, _real_commit_facts) == []
 
-    base = checkpoint_text()
+    base = skeleton_text()
     accepted = _ruled_copy(base, [("G1", '"Accept"', "none")])
     declined = _ruled_copy(base, [("G1", '"Not ruling now"', "none")])
     typed = _ruled_copy(base, [("G1", "Other", "typed")])
@@ -1192,7 +1232,7 @@ def test_a_checkpoint_bound_row_reads_ruled_only_after_an_accept() -> None:
 
 
 def test_the_ruled_row_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
-    declined = _ruled_copy(checkpoint_text(), [("G1", '"Not ruling now"', "none")])
+    declined = _ruled_copy(skeleton_text(), [("G1", '"Not ruling now"', "none")])
     rows = [_ruled_row("TD33-05", f"answered at {'b' * 40}")]
 
     def text_at(_commit: str) -> str:
@@ -1237,7 +1277,7 @@ def _problems_at(row: tuple[str, ...], text: str) -> list[str]:
 
 def test_a_reworded_question_at_the_cited_commit_does_not_rule_a_row() -> None:
     # CR39-C1, first input: the question was reworded before it was answered.
-    base = checkpoint_text()
+    base = skeleton_text()
     row = _ruled_row("TD33-05", f"answered at {COMMIT_A}")
     assert _problems_at(row, _ruled_copy(base, [("G1", '"Accept"', "none")])) == []
     question = "Any objection to deferring TD33-04b, TD33-05 and TD33-06 to a later date?"
@@ -1253,7 +1293,7 @@ def test_an_accept_in_another_groups_block_does_not_rule_a_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # CR39-C1, second input: G1 rewritten to cover rows of G3 and G7, which were never asked.
-    base = checkpoint_text()
+    base = skeleton_text()
     wrong = _block_rewritten(base, "G1", "TD35-03, TDMS-01b", "Fine with TD35-03 and TDMS-01b?")
     wrong = _ruled_copy(wrong, [("G1", '"Accept"', "none")])
     assert checkpoint_problems(wrong) == []
@@ -1286,7 +1326,7 @@ def test_an_accept_in_another_groups_block_does_not_rule_a_row(
 
 def test_a_row_is_ruled_only_by_an_accept_in_its_routed_group() -> None:
     # CR39-C1: the unreworded record, G1 accepted; a row routed elsewhere claims that Accept.
-    accepted = _ruled_copy(checkpoint_text(), [("G1", '"Accept"', "none")])
+    accepted = _ruled_copy(skeleton_text(), [("G1", '"Accept"', "none")])
     assert accepting_groups(accepted, "TD33-05") == ["G1"]
     routed_here = ("TD33-05", "item", "ruled", "checkpoint:G1", f"answered at {COMMIT_A}")
     assert _problems_at(routed_here, accepted) == []
@@ -1307,8 +1347,8 @@ def test_a_row_is_ruled_only_by_an_accept_in_its_routed_group() -> None:
 
 def test_the_record_on_disk_must_equal_its_blob_at_the_cited_commit() -> None:
     # CR39-C1: for plan 39-11. Planted bytes only; the real record is not judged here.
-    answered = _ruled_copy(checkpoint_text(), [("G1", '"Accept"', "none")]).encode("utf-8")
-    skeleton = checkpoint_text().encode("utf-8")
+    answered = _ruled_copy(skeleton_text(), [("G1", '"Accept"', "none")]).encode("utf-8")
+    skeleton = skeleton_text().encode("utf-8")
     seen: list[tuple[str, str]] = []
 
     def blob_at(commit: str, path: str) -> bytes:
@@ -1338,7 +1378,7 @@ def test_the_record_on_disk_must_equal_its_blob_at_the_cited_commit() -> None:
 
 def test_a_follow_up_accepts_nothing_behind_a_parent_that_was_not_answered_other() -> None:
     # CR39-C2, first input: one follow-up with "Accept" under G3, which was never asked.
-    base = checkpoint_text()
+    base = skeleton_text()
     planted = _accepted_follow_up(base, "G3", ["TD35-03"])
     status, blocks = parse_checkpoint(planted)
     assert status == "NOT PERFORMED"
@@ -1396,7 +1436,7 @@ def test_a_follow_up_accepts_nothing_behind_a_parent_that_was_not_answered_other
 @pytest.mark.parametrize("counted", [False, True], ids=["as_reviewed", "counted_tail"])
 def test_typed_text_cannot_close_its_fence_and_forge_an_accept(counted: bool) -> None:
     # CR39-C3: the reviewer's input, typed under Other for G1.
-    base = checkpoint_text()
+    base = skeleton_text()
     note = forged_note(counted)
     assert f"\n{FENCE}\n" in note and '"Accept"' in note and "## G1-F1 -- follow-up" in note
     ruled = record_answer(base, "G1", ASKED_ON, typed=note)
@@ -1440,7 +1480,7 @@ def test_a_note_whose_stated_line_count_is_wrong_is_refused(
 ) -> None:
     # CR39-C3: the count is the only thing that bounds a note, so a wrong one never parses.
     note = "one\ntwo\nthree"
-    good = _ruled_copy_unsafe(checkpoint_text(), note)
+    good = _ruled_copy_unsafe(skeleton_text(), note)
     assert all_problems(good) == []
     line = f"{NOTES_LABEL} 3 lines"
     assert good.count(line) == 1
@@ -1453,7 +1493,8 @@ def test_a_note_whose_stated_line_count_is_wrong_is_refused(
 
 def test_the_renderer_refuses_what_it_cannot_store_and_never_overwrites() -> None:
     # CR39-C3: `record_answer` is the one writer of an answered block; every refusal is named.
-    base = checkpoint_text()
+    on_disk = CHECKPOINT_PATH.read_bytes()
+    base = skeleton_text()
     refusals = (
         ({}, "exactly one of label and typed"),
         ({"label": "Accept", "typed": "x"}, "exactly one of label and typed"),
@@ -1489,14 +1530,14 @@ def test_the_renderer_refuses_what_it_cannot_store_and_never_overwrites() -> Non
         f"text for {group}" for group in PRIMARY_IDS
     ]
     assert accepted_rows(everything) == set()
-    # Nothing here touched the file: the record on disk is still the unruled skeleton.
-    assert checkpoint_text() == base
+    # Nothing here touched the file: its bytes are what they were when the test started.
+    assert CHECKPOINT_PATH.read_bytes() == on_disk
     assert parse_checkpoint(base)[0] == "NOT PERFORMED"
 
 
 def test_a_follow_up_is_added_and_answered_only_behind_an_other() -> None:
     # CR39-C2 and CR39-C3 together, through the two helpers the orchestrator calls.
-    base = checkpoint_text()
+    base = skeleton_text()
     question = "Do you accept TD33-05 and TD33-06?"
     for label in OFFERED_LABELS:
         labelled = record_answer(base, "G1", ASKED_ON, label=label)
@@ -1608,7 +1649,7 @@ def test_each_checkpoint_limb_is_load_bearing(
     form: str, function: str, limb: str, blind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     expected = dict(PLANTED_CHECKPOINT_FORMS)[form]
-    planted = plant_checkpoint(checkpoint_text(), form)
+    planted = plant_checkpoint(skeleton_text(), form)
 
     def reported() -> bool:
         return any(expected in problem for problem in all_problems(planted))
@@ -1622,8 +1663,9 @@ def test_each_checkpoint_limb_is_load_bearing(
 
 def test_the_text_before_the_first_block_is_pinned() -> None:
     # CR39-W2
-    base = checkpoint_text()
+    base = skeleton_text()
     assert preamble_digest(base) == PREAMBLE_DIGEST
+    assert preamble_digest(checkpoint_text()) == PREAMBLE_DIGEST
     message = "the text before the first block differs from its pinned digest"
     planted = plant_checkpoint(base, "sentence_added_to_the_preamble")
     assert PLANTED_SENTENCE in planted
@@ -1659,7 +1701,7 @@ def test_the_text_before_the_first_block_is_pinned() -> None:
 @pytest.mark.parametrize("word", STEERING_WORDS)
 def test_a_follow_up_question_that_steers_is_reported(word: str) -> None:
     # CR39-W3: the reviewer's input was "(Suggested: Accept)"; each listed word has its message.
-    base = checkpoint_text()
+    base = skeleton_text()
     plain = steering_follow_up(base, "Do you accept TD33-05?")
     assert all_problems(plain) == []
     phrases = {
@@ -1679,6 +1721,39 @@ def test_a_follow_up_question_that_steers_is_reported(word: str) -> None:
         add_follow_up(other, "G1", ["TD33-05"], phrases[word])
     # The word list reads follow-ups only: the seven pinned questions are held by their digest.
     assert not any("steers" in problem for problem in pin_problems(base))
+
+
+def test_the_unruled_form_is_the_skeleton_whatever_was_answered() -> None:
+    # The planted cases above start from `skeleton_text()`, so they hold over a ruled record.
+    # While nothing is ruled the skeleton is the record itself, byte for byte.
+    real = checkpoint_text()
+    skeleton = skeleton_text()
+    status, blocks = parse_checkpoint(real)
+    if status == "NOT PERFORMED" and len(blocks) == len(HEADERS):
+        assert skeleton == real
+    assert all_problems(skeleton) == []
+    assert parse_checkpoint(skeleton)[0] == "NOT PERFORMED"
+    assert [block["id"] for block in parse_checkpoint(skeleton)[1]] == PRIMARY_IDS
+    assert all(_unruled(block) for block in parse_checkpoint(skeleton)[1])
+    assert questions_digest(parse_checkpoint(skeleton)[1]) == QUESTIONS_DIGEST
+    assert preamble_digest(skeleton) == PREAMBLE_DIGEST
+    assert unruled_form(skeleton) == skeleton
+    # Every answered shape goes back to the same skeleton.
+    answered = skeleton
+    for group in PRIMARY_IDS[:3]:
+        answered = record_answer(answered, group, ASKED_ON, label="Accept")
+    answered = record_answer(answered, "G4", ASKED_ON, typed=forged_note(counted=True))
+    answered = record_answer(answered, "G5", ASKED_ON, typed="## G6 -- Decisions\n````\nx")
+    answered = add_follow_up(answered, "G4", ["TD35-02"], "Do you accept TD35-02?")
+    answered = record_answer(answered, "G4-F1", ASKED_ON, label="Not ruling now")
+    assert parse_checkpoint(answered)[0] == "PARTLY PERFORMED"
+    assert unruled_form(answered) == skeleton
+    everything = skeleton
+    for group in PRIMARY_IDS:
+        everything = record_answer(everything, group, ASKED_ON, label="Accept")
+    assert unruled_form(everything) == skeleton
+    # It is a copy in memory: the answered text it was made from is unchanged.
+    assert parse_checkpoint(everything)[0] == "PERFORMED"
 
 
 def test_every_planted_checkpoint_form_has_a_one_limb_leg() -> None:

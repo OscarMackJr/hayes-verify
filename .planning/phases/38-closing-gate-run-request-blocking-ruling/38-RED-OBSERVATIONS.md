@@ -361,3 +361,17 @@ RED, before the fix (`-rf --tb=no`, two node ids):
 - Summary line: `2 failed in 0.21s`.
 
 GREEN, after the fix: `tests/test_demo3_run_request_ruling_builder.py` `19 passed in 14.30s`.
+
+### CR38-W4 (checkpoint_state: MALFORMED)
+
+RED, before the fix (`-rf --tb=short`):
+- `FAILED tests/test_demo3_run_request_gate.py::test_a_damaged_record_reads_malformed_never_performed`
+  on `assert g.checkpoint_state(form) == "MALFORMED", label` with label `empty text`
+  (`assert 'PERFORMED' == 'MALFORMED'`). Summary line: `1 failed in 0.75s`.
+- `test_the_ruling_builder_refuses_a_malformed_record_state` was added after the gate edit (a stray
+  command in the same call was denied by the guard and the append did not run), so its RED was not
+  observed on its own; its first assertion is the gate assertion that was observed failing above.
+  The builder already raised CheckpointMalformedError for these forms through asked_item_problems.
+
+GREEN, after the fix: `tests/test_demo3_run_request_gate.py` and
+`tests/test_demo3_run_request_ruling_builder.py` together `50 passed in 14.45s`.

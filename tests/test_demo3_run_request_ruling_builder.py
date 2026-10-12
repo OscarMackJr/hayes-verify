@@ -624,3 +624,16 @@ def test_a_typed_slot_text_off_one_line_is_refused_not_bound() -> None:
             typed = TEST_INPUT + " first" + breaker + "second"
             row = _slots(_build(_answered({item: ("Other", typed)})))[slot]
             assert (row["state"], row["value"]) == ("UNBOUND_VALUE_REFUSED", slot), (item, breaker)
+
+
+def test_the_ruling_builder_refuses_a_malformed_record_state() -> None:
+    skeleton = _skeleton()
+    lines = skeleton.split("\n")
+    cut = lines.index(g._heading_line(g.ITEM_IDS[3]))
+    forms = {"empty text": "", "cut after the third item": "\n".join(lines[:cut])}
+    for label, form in forms.items():
+        assert g.checkpoint_state(form) == "MALFORMED", label
+        assert _refusal_of(form) == "CheckpointMalformedError", label
+        with pytest.raises(rb.CheckpointMalformedError):
+            _build(form)
+    assert _refusal_of(skeleton) == "CheckpointNotPerformedError"

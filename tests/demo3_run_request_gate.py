@@ -449,6 +449,11 @@ _NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
 SYNTHETIC_PROVENANCE_DATE: Final[str] = "2026-01-01"
 _DATE_RE: Final[re.Pattern[str]] = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
+MALFORMED: Final[str] = "MALFORMED"
+MALFORMED_PROBLEM: Final[str] = (
+    "record: item headings are not exactly the pinned items, each once (state MALFORMED)"
+)
+
 NOT_ASKED: Final[str] = "NOT_ASKED"
 ASKED_UNANSWERED: Final[str] = "ASKED_UNANSWERED"
 OFFERED_OPTION: Final[str] = "OFFERED_OPTION"
@@ -782,11 +787,14 @@ def asked_item_problems(text: str) -> list[str]:
 
 
 def checkpoint_state(text: str) -> str:
-    """NOT_PERFORMED only when every item has exactly one recognised heading and a ruling body
-    equal to the sentinel, and no ruling line lies outside its item's ruling body, else
+    """MALFORMED when the item headings are not exactly ITEM_IDS, each once (an empty or
+    truncated text, a duplicated heading). Else NOT_PERFORMED only when every item has a ruling
+    body equal to the sentinel and no ruling line lies outside its item's ruling body, else
     PERFORMED."""
     bodies = _item_bodies(text)
     lines = _normalise(text).split("\n")
+    if any(_heading_problem(lines, item) is not None for item in ITEM_IDS):
+        return MALFORMED
     unruled = all(
         _heading_problem(lines, item) is None
         and bodies.get(item, "").strip() == NOT_YET_RULED_SENTINEL
@@ -1062,6 +1070,8 @@ def record_problems(text: str) -> list[str]:
     skeleton = render_checkpoint_skeleton()
     if checkpoint_header(text) != checkpoint_header(skeleton):
         problems.append("record: header differs from the skeleton's header")
+    if checkpoint_state(text) == MALFORMED:
+        problems.append(MALFORMED_PROBLEM)
     problems.extend(asked_item_problems(text))
     selections = ruled_selection(text)
     found = _blocks_of(text)

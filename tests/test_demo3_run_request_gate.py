@@ -901,3 +901,37 @@ def test_the_performed_state_reading_is_load_bearing(monkeypatch) -> None:
     assert g.checkpoint_state(ruled) == "NOT_PERFORMED"
     monkeypatch.undo()
     assert g.checkpoint_state(ruled) == "PERFORMED"
+
+
+# ---------------------------------------------------------------------------------------------
+# Pre-gate review-fix round (CR38-W4): a damaged record is MALFORMED, never PERFORMED
+# ---------------------------------------------------------------------------------------------
+
+
+def _damaged_forms() -> dict[str, str]:
+    skeleton = _skeleton()
+    lines = skeleton.split("\n")
+    headings = [g._heading_line(item) for item in g.ITEM_IDS]
+    cut = lines.index(headings[3])
+    twice = lines.index(headings[2])
+    duplicated = lines[: twice + 1] + [headings[2]] + lines[twice + 1 :]
+    ruled = _applied("OWNER", NOT_RULING_NOW).split("\n")
+    ruled_cut = ruled[: ruled.index(headings[3]) + 4]
+    return {
+        "empty text": "",
+        "cut after the third item": "\n".join(lines[:cut]),
+        "duplicated item heading": "\n".join(duplicated),
+        "ruled record cut mid-item": "\n".join(ruled_cut),
+    }
+
+
+def test_a_damaged_record_reads_malformed_never_performed() -> None:
+    for label, form in _damaged_forms().items():
+        assert g.checkpoint_state(form) == "MALFORMED", label
+        assert g.record_problems(form) != [], label
+        assert g.MALFORMED_PROBLEM in g.record_problems(form), label
+    assert g.MALFORMED == "MALFORMED"
+    assert g.checkpoint_state(_skeleton()) == "NOT_PERFORMED"
+    assert g.checkpoint_state(_applied("OWNER", NOT_RULING_NOW)) == "PERFORMED"
+    assert g.MALFORMED_PROBLEM not in g.record_problems(_skeleton())
+    assert g.MALFORMED_PROBLEM not in g.record_problems(_applied("OWNER", NOT_RULING_NOW))

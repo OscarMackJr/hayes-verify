@@ -201,6 +201,8 @@ def build_ruling_record(
 ) -> dict:
     if g.checkpoint_state(checkpoint_text) == "NOT_PERFORMED":
         raise CheckpointNotPerformedError("the checkpoint carries no ruling; nothing is built")
+    if g.checkpoint_state(checkpoint_text) == g.MALFORMED:
+        raise CheckpointMalformedError(g.MALFORMED_PROBLEM)
     problems = g.asked_item_problems(checkpoint_text)
     if problems:
         raise CheckpointMalformedError("; ".join(problems))

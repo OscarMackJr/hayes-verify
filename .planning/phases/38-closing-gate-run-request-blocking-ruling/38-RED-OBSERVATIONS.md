@@ -375,3 +375,12 @@ RED, before the fix (`-rf --tb=short`):
 
 GREEN, after the fix: `tests/test_demo3_run_request_gate.py` and
 `tests/test_demo3_run_request_ruling_builder.py` together `50 passed in 14.45s`.
+
+### CR38-W5 (asked_on: full match and a real calendar date)
+
+RED, before the fix (`-rf --tb=short`):
+- `FAILED tests/test_demo3_run_request_gate.py::test_apply_answers_refuses_a_malformed_or_impossible_date_before_rendering`
+  at the first refusal case (`2026-10-12` followed by a line feed): `Failed: DID NOT RAISE
+  <class 'demo3_run_request_gate.AnswerRefusedError'>`. Summary line: `1 failed in 0.37s`.
+
+GREEN, after the fix: both touched test files together `51 passed in 14.84s`.

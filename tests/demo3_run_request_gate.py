@@ -16,6 +16,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import re
@@ -447,7 +448,7 @@ _RULING_LINE_PREFIXES: Final[tuple[str, ...]] = (
 _HEADER_RULING_PROBLEM: Final[str] = "record: ruling line outside every item's ruling body"
 _NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
 SYNTHETIC_PROVENANCE_DATE: Final[str] = "2026-01-01"
-_DATE_RE: Final[re.Pattern[str]] = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATE_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 MALFORMED: Final[str] = "MALFORMED"
 MALFORMED_PROBLEM: Final[str] = (
@@ -836,11 +837,12 @@ def _is_unruled(body: str | None) -> bool:
 
 
 def _check_date(asked_on: str) -> None:
-    if not isinstance(asked_on, str) or _DATE_RE.match(asked_on) is None:
+    if not isinstance(asked_on, str) or _DATE_RE.fullmatch(asked_on) is None:
         raise AnswerRefusedError("asked_on is not shaped YYYY-MM-DD")
-    year, month, day = (int(part) for part in asked_on.split("-"))
-    if not (1 <= month <= 12 and 1 <= day <= 31 and year >= 1):
-        raise AnswerRefusedError("asked_on is not a calendar date")
+    try:
+        datetime.date.fromisoformat(asked_on)
+    except ValueError as error:
+        raise AnswerRefusedError("asked_on is not a calendar date") from error
 
 
 def _notes_line_for(

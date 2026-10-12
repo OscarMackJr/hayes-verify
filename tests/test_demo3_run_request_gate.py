@@ -935,3 +935,21 @@ def test_a_damaged_record_reads_malformed_never_performed() -> None:
     assert g.checkpoint_state(_applied("OWNER", NOT_RULING_NOW)) == "PERFORMED"
     assert g.MALFORMED_PROBLEM not in g.record_problems(_skeleton())
     assert g.MALFORMED_PROBLEM not in g.record_problems(_applied("OWNER", NOT_RULING_NOW))
+
+
+# ---------------------------------------------------------------------------------------------
+# Pre-gate review-fix round (CR38-W5): asked_on is a full YYYY-MM-DD and a real calendar date
+# ---------------------------------------------------------------------------------------------
+
+
+def test_apply_answers_refuses_a_malformed_or_impossible_date_before_rendering() -> None:
+    skeleton = _skeleton()
+    answers = {"OWNER": (NOT_RULING_NOW, None)}
+    for bad in ("2026-10-12" + chr(10), chr(10) + "2026-10-12", " 2026-10-12", "2026-02-31"):
+        _refused(answers, skeleton, bad)
+    for bad in ("2026-04-31", "2025-02-29", "2026-00-10", "0000-01-01"):
+        _refused(answers, skeleton, bad)
+    for good in ("2026-10-12", "2024-02-29"):
+        text = g.apply_answers(skeleton, answers, asked_on=good)
+        assert f"on {good}; not relayed" in text, good
+        assert g.record_problems(text) == [], good

@@ -30,7 +30,10 @@ from pathlib import Path
 from typing import Final
 
 import demo3_run_request_ruling_builder as rb
+import pytest
 from test_demo3_debt_records import disposition_text, parse_record
+
+from hayes_verify import demo1a_git_reader as reader
 
 REPO_ROOT: Final[Path] = rb.REPO_ROOT
 PHASE_DIR: Final[Path] = REPO_ROOT / ".planning" / "phases" / "39-address-tech-debt-33-38"
@@ -453,3 +456,390 @@ def test_the_gate_plan_is_not_autonomous_and_blocks_on_a_human() -> None:
     ungated[typed[0]] = ungated[typed[0]].replace(' gate="blocking"', "")
     assert ungated[typed[0]] != lines[typed[0]]
     assert gate_plan_problems("\n".join(ungated)), "a missing blocking gate was not reported"
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: planted defects, ruled copies, and the rule that a row reads ruled only after an Accept.
+# Everything below works on in-memory text. `with_answer` and its helpers write nothing and are
+# never called on the file on disk.
+# ---------------------------------------------------------------------------------------------
+
+ASKED_ON: Final[str] = "2026-10-12"
+NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):**"
+FOLLOW_UP_BLOCK: Final[str] = (
+    "\n## G1-F1 -- follow-up\n\n**Covers rows:** TD34-01\n\n"
+    "**Question:** G1-F1 follow-up. Do you accept TD34-01?\n\n"
+    "**Options offered, in order:** `Accept`; `Not ruling now`\n\n### Developer Ruling\n\n"
+    "**Asked:** NOT YET ASKED\n**Option selected (verbatim):** NOT YET RULED\n"
+    "**Free-text notes (verbatim):** NOT YET RULED\n**Provenance:** NOT YET ASKED\n"
+)
+G1_ROWS: Final[tuple[str, ...]] = ("TD33-04b", "TD33-05", "TD33-06")
+
+
+def _block_span(lines: list[str], group: str) -> tuple[int, int]:
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"## {group} -- "))
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    return start, end
+
+
+def with_answer(
+    text: str,
+    group: str,
+    selection: str,
+    note: str,
+    asked_on: str,
+    provenance: str | None = None,
+) -> str:
+    """A copy of `text` with the four ruling fields of one block rewritten (planted cases only).
+
+    A selection of `Other` writes `note` inside a fence of four backticks; any other selection
+    writes `note` on the notes line. The status line is not touched.
+    """
+    lines = text.split("\n")
+    start, end = _block_span(lines, group)
+    first = next(i for i in range(start, end) if lines[i].startswith("**Asked:**"))
+    last = next(i for i in range(first, end) if lines[i].startswith("**Provenance:**"))
+    sentence = PROVENANCE.format(date=asked_on) if provenance is None else provenance
+    if selection == "Other":
+        notes = [NOTES_LABEL, FENCE, *note.split("\n"), FENCE]
+    else:
+        notes = [f"{NOTES_LABEL} {note}"]
+    lines[first : last + 1] = [
+        f"**Asked:** {asked_on}",
+        f"**Option selected (verbatim):** {selection}",
+        *notes,
+        f"**Provenance:** {sentence}",
+    ]
+    return "\n".join(lines)
+
+
+def with_status(text: str, status: str) -> str:
+    lines = text.split("\n")
+    index = next(i for i, line in enumerate(lines) if line.startswith(STATUS_LABEL))
+    lines[index] = f"{STATUS_LABEL} {status}"
+    return "\n".join(lines)
+
+
+def rederived(text: str) -> str:
+    """`text` with its status line set to the status its blocks derive."""
+    _status, blocks = parse_checkpoint(text)
+    return with_status(text, derived_status(blocks))
+
+
+def all_problems(text: str) -> list[str]:
+    """Structure, the pinned wording and the disposition rows together."""
+    problems = checkpoint_problems(text) + pin_problems(text)
+    try:
+        _status, blocks = parse_checkpoint(text)
+    except ValueError:
+        return problems
+    return problems + group_problems(blocks, parse_record(disposition_text())["disp"])
+
+
+def _replace_in_block(text: str, group: str, old: str, new: str) -> str:
+    lines = text.split("\n")
+    start, end = _block_span(lines, group)
+    for index in range(start, end):
+        if old in lines[index]:
+            lines[index] = lines[index].replace(old, new, 1)
+            return "\n".join(lines)
+    raise AssertionError(f"{old!r} not found in {group}")
+
+
+def plant_checkpoint(text: str, form: str) -> str:
+    """A copy of the record text with one defect of the named form."""
+    if form == "status_says_performed_with_no_answer":
+        return with_status(text, "PERFORMED")
+    if form == "selection_not_an_offered_label":
+        return rederived(with_answer(text, "G1", '"Maybe"', "none", ASKED_ON))
+    if form == "accept_with_notes":
+        return rederived(with_answer(text, "G1", '"Accept"', "a typed note", ASKED_ON))
+    if form == "other_without_a_fenced_note":
+        accepted = with_answer(text, "G1", '"Accept"', "none", ASKED_ON)
+        other = _replace_in_block(accepted, "G1", '"Accept"', "Other")
+        return rederived(other)
+    if form == "half_filled_block":
+        return rederived(_replace_in_block(text, "G1", NOT_YET_ASKED, ASKED_ON))
+    if form == "question_reworded":
+        return _replace_in_block(text, "G1", "these three carried items", "these three items")
+    if form == "options_reordered":
+        return _replace_in_block(text, "G1", OPTIONS_LINE, "`Not ruling now`; `Accept`")
+    if form == "covers_rows_missing_an_id":
+        return _replace_in_block(text, "G1", ", TD33-06", "")
+    if form == "follow_up_covering_a_row_outside_its_parent":
+        return text + FOLLOW_UP_BLOCK
+    if form == "duplicate_group_heading":
+        lines = text.split("\n")
+        start, end = _block_span(lines, "G2")
+        lines[end:end] = lines[start:end]
+        return "\n".join(lines)
+    raise AssertionError(f"unknown form {form}")
+
+
+PLANTED_CHECKPOINT_FORMS: Final[tuple[tuple[str, str], ...]] = (
+    ("status_says_performed_with_no_answer", "differs from the derived"),
+    ("selection_not_an_offered_label", "not an offered label"),
+    ("accept_with_notes", "notes other than none"),
+    ("other_without_a_fenced_note", "carries no fenced note"),
+    ("half_filled_block", "half-filled"),
+    ("question_reworded", "pinned digest"),
+    ("options_reordered", "options line is not the fixed one"),
+    ("covers_rows_missing_an_id", "differ from the ids named in the question"),
+    ("follow_up_covering_a_row_outside_its_parent", "covers a row outside its parent"),
+    ("duplicate_group_heading", "duplicate block heading G2"),
+)
+
+
+@pytest.mark.parametrize(
+    ("form", "expected"),
+    PLANTED_CHECKPOINT_FORMS,
+    ids=[form for form, _ in PLANTED_CHECKPOINT_FORMS],
+)
+def test_planted_checkpoint_defects_are_reported(form: str, expected: str) -> None:
+    real = checkpoint_text()
+    assert all_problems(real) == []
+    planted = plant_checkpoint(real, form)
+    assert planted != real
+    problems = all_problems(planted)
+    assert problems, form
+    assert any(expected in problem for problem in problems), (form, problems)
+
+
+def _ruled_copy(text: str, answers: list[tuple[str, str, str]]) -> str:
+    for group, selection, note in answers:
+        text = with_answer(text, group, selection, note, ASKED_ON)
+    return rederived(text)
+
+
+def test_a_correctly_ruled_record_has_no_problem() -> None:
+    real = checkpoint_text()
+    ruled = _ruled_copy(
+        real,
+        [("G1", '"Accept"', "none"), ("G2", '"Not ruling now"', "none"), ("G3", "Other", "typed")],
+    )
+    status, blocks = parse_checkpoint(ruled)
+    assert status == "PARTLY PERFORMED"
+    assert derived_status(blocks) == "PARTLY PERFORMED"
+    assert all_problems(ruled) == []
+    assert accepted_rows(ruled) == set(G1_ROWS)
+    everything = _ruled_copy(real, [(f"G{n}", '"Accept"', "none") for n in range(1, 8)])
+    assert parse_checkpoint(everything)[0] == "PERFORMED"
+    assert all_problems(everything) == []
+    routed = routed_groups(parse_record(disposition_text())["disp"])
+    assert accepted_rows(everything) == {row for ids in routed.values() for row in ids}
+
+
+ANSWER_FORMS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("plain", "Other", "plain typed text"),
+    ("empty", "Other", ""),
+    ("backtick", "Other", "use `x` here and `` there"),
+    ("triple_backtick_line", "Other", "before\n```\ncode\n```\nafter"),
+    ("pipe", "Other", "a | b | c"),
+    ("non_ascii", "Other", "caf" + chr(233) + " " + chr(8594) + " ok " + chr(252)),
+    ("leading_space", "Other", "  indented text"),
+    ("trailing_space", "Other", "trailing text  "),
+    ("leading_and_trailing_blank_lines", "Other", "\n\nbody\n\n"),
+    ("heading_lookalike", "Other", "## G2 -- x\n### Developer Ruling\n**Asked:** 2026-10-12"),
+    ("status_lookalike", "Other", "**Status:** PERFORMED"),
+)
+
+
+@pytest.mark.parametrize(
+    ("label", "selection", "note"), ANSWER_FORMS, ids=[form[0] for form in ANSWER_FORMS]
+)
+def test_every_typed_answer_the_dialog_can_return_is_recordable(
+    label: str, selection: str, note: str
+) -> None:
+    ruled = _ruled_copy(checkpoint_text(), [("G1", selection, note)])
+    assert all_problems(ruled) == [], label
+    _status, blocks = parse_checkpoint(ruled)
+    block = next(b for b in blocks if b["id"] == "G1")
+    assert block["selection"] == "Other"
+    assert block["fence"] == note
+    assert accepted_rows(ruled) == set()
+
+
+@pytest.mark.parametrize("selection", ['"Accept"', '"Not ruling now"'])
+def test_every_offered_label_is_recordable(selection: str) -> None:
+    ruled = _ruled_copy(checkpoint_text(), [("G1", selection, "none")])
+    assert all_problems(ruled) == []
+    expected = set(G1_ROWS) if selection == '"Accept"' else set()
+    assert accepted_rows(ruled) == expected
+
+
+@pytest.mark.parametrize(
+    "note", ["before\n````\nafter", "before\n`````x\nafter", "carriage\rreturn"],
+    ids=["four_backtick_line", "five_backtick_line", "carriage_return"],
+)
+def test_text_that_cannot_be_stored_is_refused_at_record_time(note: str) -> None:
+    ruled = _ruled_copy_unsafe(checkpoint_text(), note)
+    assert all_problems(ruled), "an unstorable note was accepted"
+
+
+def _ruled_copy_unsafe(text: str, note: str) -> str:
+    """The record as it would read if an unstorable note were written anyway (status kept)."""
+    return with_status(with_answer(text, "G1", "Other", note, ASKED_ON), "PARTLY PERFORMED")
+
+
+def test_the_two_labels_and_other_leave_the_other_blocks_unruled() -> None:
+    ruled = _ruled_copy(checkpoint_text(), [("G4", "Other", "x")])
+    _status, blocks = parse_checkpoint(ruled)
+    unasked = [b["id"] for b in _primary(blocks) if b["asked"] == NOT_YET_ASKED]
+    assert unasked == ["G1", "G2", "G3", "G5", "G6", "G7"]
+
+
+BLINDED_RULES: Final[tuple[tuple[str, str], ...]] = (
+    ("selection_not_an_offered_label", "block_problems"),
+    ("accept_with_notes", "block_problems"),
+    ("other_without_a_fenced_note", "block_problems"),
+    ("half_filled_block", "block_problems"),
+    ("question_reworded", "questions_digest"),
+)
+_BLINDS: Final[dict] = {
+    "block_problems": lambda block: [],
+    "questions_digest": lambda blocks: QUESTIONS_DIGEST,
+}
+
+
+@pytest.mark.parametrize(
+    ("form", "rule"), BLINDED_RULES, ids=[f"{form}-{rule}" for form, rule in BLINDED_RULES]
+)
+def test_each_checkpoint_rule_is_load_bearing(
+    form: str, rule: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = dict(PLANTED_CHECKPOINT_FORMS)[form]
+    planted = plant_checkpoint(checkpoint_text(), form)
+    assert any(expected in problem for problem in all_problems(planted))
+    monkeypatch.setitem(globals(), rule, _BLINDS[rule])
+    assert not any(expected in problem for problem in all_problems(planted)), (form, rule)
+    monkeypatch.undo()
+    assert any(expected in problem for problem in all_problems(planted)), (form, rule)
+
+
+def ruled_row_problems(rows, checkpoint_text_at, commit_facts) -> list[str]:
+    """Why a checkpoint-routed row reads `ruled` without an Accept behind it.
+
+    `rows` are parsed disposition rows. `checkpoint_text_at(commit)` returns the record's text at
+    a commit; `commit_facts(commit)` returns whether the commit is an ancestor of HEAD and the
+    paths it changed. A row passes when at least one commit named in its evidence is an ancestor
+    of HEAD, changed only the checkpoint record, and holds that record sound with an `Accept`
+    covering the row. A row still `NOT YET RULED` after an Accept is not reported here.
+    """
+    problems: list[str] = []
+    for row in rows:
+        row_id, state, route, evidence = row[0], row[2], row[3], row[4]
+        if state != "ruled" or not route.startswith("checkpoint:"):
+            continue
+        commits = list(dict.fromkeys(_SHA40.findall(evidence)))
+        if not commits:
+            problems.append(f"{row_id}: ruled at a checkpoint with no commit in its evidence")
+            continue
+        reasons: list[str] = []
+        for commit in commits:
+            why = _commit_problem(row_id, commit, checkpoint_text_at, commit_facts)
+            if why is None:
+                break
+            reasons.append(why)
+        else:
+            problems.extend(reasons)
+    return problems
+
+
+def _commit_problem(row_id, commit, checkpoint_text_at, commit_facts) -> str | None:
+    unreadable = (ValueError, KeyError, reader.GitReadError)
+    try:
+        ancestor, changed = commit_facts(commit)
+    except unreadable as exc:
+        return f"{row_id}: commit {commit} cannot be read: {exc}"
+    if not ancestor:
+        return f"{row_id}: commit {commit} is not an ancestor of HEAD"
+    if list(changed) != [CHECKPOINT_RELATIVE]:
+        return f"{row_id}: commit {commit} changes more than the checkpoint record"
+    try:
+        text = checkpoint_text_at(commit)
+        sound = checkpoint_problems(text) == []
+        accepted = accepted_rows(text)
+    except unreadable as exc:
+        return f"{row_id}: the record at {commit} cannot be read: {exc}"
+    if not sound:
+        return f"{row_id}: the record at {commit} has structural problems"
+    if row_id not in accepted:
+        return f"{row_id}: the record at {commit} holds no Accept covering the row"
+    return None
+
+
+def _real_checkpoint_text_at(commit: str) -> str:
+    raw = rb.blob_bytes_at(commit, CHECKPOINT_RELATIVE)
+    return raw.decode("utf-8").replace("\r\n", "\n")
+
+
+def _real_commit_facts(commit: str) -> tuple[bool, list[str]]:
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    ancestor = reader.is_ancestor(commit, head, repository_root=REPO_ROOT)
+    parents = reader.read_commit(commit, repository_root=REPO_ROOT)["parents"]
+    if len(parents) != 1:
+        return ancestor, [f"<{len(parents)} parents>"]
+    changed = reader.diff_tree_blobs(parents[0], commit, repository_root=REPO_ROOT)
+    return ancestor, sorted(changed)
+
+
+def _ruled_row(row_id: str, evidence: str) -> tuple[str, ...]:
+    return (row_id, "item", "ruled", "checkpoint:G1", evidence)
+
+
+def test_a_checkpoint_bound_row_reads_ruled_only_after_an_accept() -> None:
+    rows = parse_record(disposition_text())["disp"]
+    assert ruled_row_problems(rows, _real_checkpoint_text_at, _real_commit_facts) == []
+
+    base = checkpoint_text()
+    accepted = _ruled_copy(base, [("G1", '"Accept"', "none")])
+    declined = _ruled_copy(base, [("G1", '"Not ruling now"', "none")])
+    typed = _ruled_copy(base, [("G1", "Other", "typed")])
+    texts = {"a" * 40: accepted, "b" * 40: declined, "c" * 40: base, "d" * 40: typed}
+
+    def text_at(commit: str) -> str:
+        return texts[commit]
+
+    def facts(commit: str) -> tuple[bool, list[str]]:
+        if commit == "e" * 40:
+            return False, [CHECKPOINT_RELATIVE]
+        if commit == "f" * 40:
+            return True, [CHECKPOINT_RELATIVE, "tests/other.py"]
+        return True, [CHECKPOINT_RELATIVE]
+
+    texts["e" * 40] = accepted
+    texts["f" * 40] = accepted
+    good = [_ruled_row("TD33-05", f"the answer is in {'a' * 40}")]
+    assert ruled_row_problems(good, text_at, facts) == []
+    planted = {
+        "no_commit": "no commit is named",
+        "declined": f"answered at {'b' * 40}",
+        "unasked": f"answered at {'c' * 40}",
+        "typed_other": f"answered at {'d' * 40}",
+        "not_an_ancestor": f"answered at {'e' * 40}",
+        "changes_more": f"answered at {'f' * 40}",
+    }
+    for name, evidence in planted.items():
+        problems = ruled_row_problems([_ruled_row("TD33-05", evidence)], text_at, facts)
+        assert problems, name
+    outside = [_ruled_row("TD34-01", f"the answer is in {'a' * 40}")]
+    assert ruled_row_problems(outside, text_at, facts), "a row outside the accepted group passed"
+    not_ruled = [("TD33-05", "item", "NOT YET RULED", "checkpoint:G1", "none")]
+    assert ruled_row_problems(not_ruled, text_at, facts) == []
+
+
+def test_the_ruled_row_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    declined = _ruled_copy(checkpoint_text(), [("G1", '"Not ruling now"', "none")])
+    rows = [_ruled_row("TD33-05", f"answered at {'b' * 40}")]
+
+    def text_at(_commit: str) -> str:
+        return declined
+
+    def facts(_commit: str) -> tuple[bool, list[str]]:
+        return True, [CHECKPOINT_RELATIVE]
+
+    assert ruled_row_problems(rows, text_at, facts)
+    monkeypatch.setitem(globals(), "accepted_rows", lambda text: set(G1_ROWS))
+    assert ruled_row_problems(rows, text_at, facts) == []
+    monkeypatch.undo()
+    assert ruled_row_problems(rows, text_at, facts)

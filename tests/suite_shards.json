@@ -226,6 +226,7 @@
         "tests/test_demo3_criteria_gate.py",
         "tests/test_demo3_criteria_ruling_record.py",
         "tests/test_demo3_debt_checkout_independence.py",
+        "tests/test_demo3_debt_checkpoint.py",
         "tests/test_demo3_debt_closure_allowlist.py",
         "tests/test_demo3_debt_pins.py",
         "tests/test_demo3_debt_reader_callers.py",

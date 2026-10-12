@@ -186,11 +186,21 @@ def _primary(blocks: list[dict]) -> list[dict]:
     return [block for block in blocks if _PRIMARY.match(block["id"])]
 
 
+def _holds_an_answer(block: dict) -> bool:
+    return block["asked"] != NOT_YET_ASKED or block["selection"] != NOT_YET_RULED
+
+
 def derived_status(blocks: list[dict]) -> str:
-    """The status the primary blocks make: none asked, some asked, or all seven asked."""
+    """The status the primary blocks make: none asked, some asked, or all seven asked.
+
+    A follow-up that holds an asked date or a selection also counts as asked (CR39-C2), so no
+    record with an answer anywhere in it derives `NOT PERFORMED`.
+    """
     primary = _primary(blocks)
     asked = [block for block in primary if block["asked"] != NOT_YET_ASKED]
     if not asked:
+        if any(_holds_an_answer(block) for block in blocks):
+            return "PARTLY PERFORMED"
         return "NOT PERFORMED"
     if len(asked) == len(primary) == len(HEADERS):
         return "PERFORMED"
@@ -272,6 +282,11 @@ def checkpoint_problems(text: str) -> list[str]:
                 problems.append(f"{name}: the follow-up has no parent block")
             elif not set(covers) <= set(parent["covers"]):
                 problems.append(f"{name}: covers a row outside its parent")
+            # CR39-C2: a follow-up exists only behind a parent that was asked and answered Other.
+            if parent is not None and parent["asked"] == NOT_YET_ASKED:
+                problems.append(f"{name}: the follow-up's parent was never asked")
+            elif parent is not None and parent["selection"] != "Other":
+                problems.append(f"{name}: the follow-up's parent was not answered Other")
     return problems
 
 
@@ -546,8 +561,31 @@ def _replace_in_block(text: str, group: str, old: str, new: str) -> str:
     raise AssertionError(f"{old!r} not found in {group}")
 
 
+def follow_up_text(parent: str, number: int, rows: list[str]) -> str:
+    """An unruled follow-up block for `rows` of `parent`, in the record's shape."""
+    name = f"{parent}-F{number}"
+    return (
+        f"\n## {name} -- follow-up\n\n**Covers rows:** {', '.join(rows)}\n\n"
+        f"**Question:** {name} follow-up. Do you accept {', '.join(rows)}?\n\n"
+        f"**Options offered, in order:** {OPTIONS_LINE}\n\n### Developer Ruling\n\n"
+        f"**Asked:** {NOT_YET_ASKED}\n**Option selected (verbatim):** {NOT_YET_RULED}\n"
+        f"{NOTES_LABEL} {NOT_YET_RULED}\n**Provenance:** {NOT_YET_ASKED}\n"
+    )
+
+
+def _accepted_follow_up(text: str, parent: str, rows: list[str]) -> str:
+    """`text` plus one follow-up of `parent` answered `"Accept"`; the status line is kept."""
+    grown = text + follow_up_text(parent, 1, rows)
+    return with_answer(grown, f"{parent}-F1", '"Accept"', "none", ASKED_ON)
+
+
 def plant_checkpoint(text: str, form: str) -> str:
     """A copy of the record text with one defect of the named form."""
+    if form in ("follow_up_under_a_parent_never_asked", "answered_follow_up_status_kept"):
+        return _accepted_follow_up(text, "G3", ["TD35-03"])
+    if form == "follow_up_under_a_parent_not_answered_other":
+        accepted = with_answer(text, "G3", '"Accept"', "none", ASKED_ON)
+        return rederived(_accepted_follow_up(accepted, "G3", ["TD35-03"]))
     if form == "status_says_performed_with_no_answer":
         return with_status(text, "PERFORMED")
     if form == "selection_not_an_offered_label":
@@ -587,6 +625,16 @@ PLANTED_CHECKPOINT_FORMS: Final[tuple[tuple[str, str], ...]] = (
     ("covers_rows_missing_an_id", "differ from the ids named in the question"),
     ("follow_up_covering_a_row_outside_its_parent", "covers a row outside its parent"),
     ("duplicate_group_heading", "duplicate block heading G2"),
+    # CR39-C2
+    ("follow_up_under_a_parent_never_asked", "G3-F1: the follow-up's parent was never asked"),
+    (
+        "answered_follow_up_status_kept",
+        "status NOT PERFORMED differs from the derived PARTLY PERFORMED",
+    ),
+    (
+        "follow_up_under_a_parent_not_answered_other",
+        "G3-F1: the follow-up's parent was not answered Other",
+    ),
 )
 
 
@@ -1019,3 +1067,60 @@ def test_the_record_on_disk_must_equal_its_blob_at_the_cited_commit() -> None:
     problems = disk_record_problems(COMMIT_A, answered, unreadable)
     assert len(problems) == 1
     assert problems[0].startswith(f"the record's blob at {COMMIT_A} cannot be read: ")
+
+
+def test_a_follow_up_accepts_nothing_behind_a_parent_that_was_not_answered_other() -> None:
+    # CR39-C2, first input: one follow-up with "Accept" under G3, which was never asked.
+    base = checkpoint_text()
+    planted = _accepted_follow_up(base, "G3", ["TD35-03"])
+    status, blocks = parse_checkpoint(planted)
+    assert status == "NOT PERFORMED"
+    assert derived_status(blocks) == "PARTLY PERFORMED"
+    assert accepted_rows(planted) == {"TD35-03"}
+    assert all_problems(planted) == [
+        "status NOT PERFORMED differs from the derived PARTLY PERFORMED",
+        "G3-F1: the follow-up's parent was never asked",
+    ]
+    row = ("TD35-03", "item", "ruled", "checkpoint:G3", f"answered at {COMMIT_A}")
+    structural = f"TD35-03: the record at {COMMIT_A} has structural problems"
+    assert _problems_at(row, planted) == [structural]
+    # With the status line moved to match, the parent rule alone still refuses it.
+    assert all_problems(rederived(planted)) == ["G3-F1: the follow-up's parent was never asked"]
+    assert _problems_at(row, rederived(planted)) == [structural]
+
+    # Second input: one such follow-up per group, covering all 29 routed rows.
+    routed = routed_groups(parse_record(disposition_text())["disp"])
+    every = base
+    for group, ids in routed.items():
+        every += follow_up_text(group, 1, ids)
+        every = with_answer(every, f"{group}-F1", '"Accept"', "none", ASKED_ON)
+    assert parse_checkpoint(every)[0] == "NOT PERFORMED"
+    assert len(accepted_rows(every)) == 29
+    problems = all_problems(every)
+    assert "status NOT PERFORMED differs from the derived PARTLY PERFORMED" in problems
+    for group in routed:
+        assert f"{group}-F1: the follow-up's parent was never asked" in problems
+
+    # A parent answered with a label has no follow-up either.
+    for selection in ('"Accept"', '"Not ruling now"'):
+        labelled = with_answer(base, "G3", selection, "none", ASKED_ON)
+        labelled = rederived(_accepted_follow_up(labelled, "G3", ["TD35-03"]))
+        assert all_problems(labelled) == [
+            "G3-F1: the follow-up's parent was not answered Other"
+        ], selection
+
+    # The one valid shape: the parent was answered Other, then the rest was asked again.
+    other = with_answer(base, "G3", "Other", "take TD35-01b out", ASKED_ON)
+    valid = rederived(_accepted_follow_up(other, "G3", ["TD35-03", "TD36-02"]))
+    assert parse_checkpoint(valid)[0] == "PARTLY PERFORMED"
+    assert all_problems(valid) == []
+    assert accepted_rows(valid) == {"TD35-03", "TD36-02"}
+    assert accepting_groups(valid, "TD35-03") == ["G3"]
+    assert _problems_at(row, valid) == []
+    pulled = ("TD35-01b", "item", "ruled", "checkpoint:G3", f"answered at {COMMIT_A}")
+    assert _problems_at(pulled, valid) == [
+        f"TD35-01b: the record at {COMMIT_A} holds no Accept covering the row"
+    ]
+    # An unanswered follow-up behind an unasked parent is refused as well.
+    unanswered = base + follow_up_text("G3", 1, ["TD35-03"])
+    assert all_problems(unanswered) == ["G3-F1: the follow-up's parent was never asked"]

@@ -216,3 +216,32 @@ Both planned on-disk disarms of the gate module were attempted in the same way. 
 - Verify command output: `(True, 'NOT_PERFORMED', [], True, True, 0, 17)`.
 - Record sha256 at writing: 108b06ee0ba55eeb6e45ae74fe9d6344edb33fcd7e19e016dfca994e2e14d5c0; eleven `**Question as asked:** NOT YET ASKED` lines; 0 carriage returns.
 - ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns. Commit 1900894a98; porcelain count 267.
+
+## 38-06 Task 2 -- RED
+
+No on-disk disarm was attempted for Task 2: the runtime had denied the Task 1 on-disk disarm as `[Security Test Removal]` earlier in this plan, and dispatch rule 3 forbids retrying that class of action on disk. The leg was replaced by an in-memory test, `test_the_exactly_once_requirement_is_load_bearing`, which blinds the one helper `_matching` (patched to return only its first match, so a marker that matches eight lines reads as unique). Detector sense: the ambiguous start marker `### CR37-W` is refused with `QuoteMarkerError` before; while blinded `slice_quote` returns a slice starting `### CR37-W1:`; after `monkeypatch.undo()` it is refused again. The plan's `4 passed` floor is raised by the one added test to at least 5.
+
+## 38-06 Task 2 -- GREEN
+
+- `tests/test_demo3_run_request_packet.py` with `-rA`: `5 passed in 0.41s`; all four behavior-block nodes and the load-bearing node on PASSED lines.
+- Acceptance command: `13 10 [] 1`. `git diff --quiet 293c49892d HEAD -- .planning/phases/37-fixture-end-to-end-package`: EXIT=0 (checked below).
+- ruff on both files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns.
+- Background run (gate, packet, shard partition, consumption record, line-length regression, criteria gate): `94 passed in 142.25s (0:02:22)`, 0 failed. Commit 1ce74fdcf8; porcelain count 267.
+
+### Quote digests (figures for plan 38-07 to compare; lines, sha256 of the UTF-8 text; no quote text here)
+
+| Quote id | Lines | sha256 |
+|----------|-------|--------|
+| CR37-W2 | 26 | 8c8d6673d28567dd9cd894d2dca3b3fba1d1e61d14dda721e0c01c7674459066 |
+| CR37-W3 | 28 | 989153b4c5a20f6018885f024e57dacda4be63d11d39bf107ee3d306cf77251b |
+| CR37-W7 | 26 | 590dbf76f724b94411a5d68ce77c9e38a6724a21bb69a7a2ea0ece7b1d2cac31 |
+| KNOWN-ITEMS | 12 | 05f4b920842c27554ce3bee52c82d35f07f7ef8d06bb736aee85f84b79bf0469 |
+| CR37G-W1 | 45 | 7911715d14045b0fc7ebf4986273102ca6dd18ebaf8033a7048ed39103cb6a3f |
+| CR37G-I3 | 19 | af6cfe1e3f94fe414e2f38ab485de675468df504dc3bff5027ac6277274b8fd4 |
+| G5-CARRIED | 11 | 2a043609c14f0d4b0fa0937eaa04c36f15a51bc517d48a46dcb0f983c40467b6 |
+| E4 | 18 | 32194322fffccbcd501991ced4e280bde28261e00f302231fa51aa809643101b |
+| ORCHESTRATOR-DECISIONS | 11 | 88ab6f3f179d17de3ebcee1a3d9b58dac7cee26f560eda93f92a8eca1681ebb2 |
+| SUITE-RESULTS | 16 | 3f6c5e068c362f8910f330c5ae7eb605b2c672b6927dc828fd888640b692af5c |
+| KNOWN-FAILURES | 22 | efcf2f6353c69f68d9d9873af6725baf8520a91ac4ace1d0ed9a5f7f137bd53d |
+| REPAIR-NOTE | 16 | 40c97ac95945aafe948dfac99748964c91444d382c126f56179e9fd111a43a55 |
+| RESHARD-NOTE | 11 | d5b50131ea00c3452d33cff165a8ef349f79727058c67f41acf91164e76db99a |

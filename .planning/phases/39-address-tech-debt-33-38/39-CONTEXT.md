@@ -150,6 +150,13 @@ measurement), TD-04 (acceptance checkpoint), TD-05 (bookkeeping and hand-off), w
 criteria.
 
 ### Orchestrator notes (not asked; stated so they can be corrected)
+- **D39-03 may already be closed.** Found after the discussion: commit `8e4ff75af8` (Phase 38 validation)
+  added `test_each_history_limb_of_the_binding_check_is_load_bearing` to
+  `tests/test_demo3_run_request_ruling_record.py`, and its message says it closes the test half of
+  CR38R3-W2. The audit at `87b5711700` still lists the item as open and says it was not re-run after
+  that commit. The researcher must read that test and state which history conditions it covers. Phase 39
+  adds only what is missing; if nothing is missing, the disposition row reads closed and names that test.
+  The developer was not told this when selecting the item.
 - **Order of work.** Audit commit and `35-UAT.md` commit; the fix plans; the disposition record; the
   checkpoint; any gap plan for pulled items; the close run; the measurement record and its test; the
   re-audit. The measurement record's test needs the record, so it lands after the close run. If that

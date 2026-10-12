@@ -174,7 +174,7 @@ blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rul
   byte-identically offline, the acceptance packet discloses per-state counts with no
   aggregate score, and a blocking checkpoint records the developer's own acceptance ruling
 
-### 🚧 v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution (Phases 33–38, in progress)
+### 🚧 v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution (Phases 33–39, in progress)
 
 **Milestone Goal:** Make the approved 21-control profile machine-evaluable end to end on fixtures,
 extend the reusable acquisition to the four evidence classes v4.1 lacked (service, organizational,
@@ -206,6 +206,8 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 38: Closing Gate -- Run Request & Blocking Ruling** - A prepared run-authorization request
   and draft Scope amendment authorize nothing, and a blocking checkpoint records the developer's own
   ruling on them
+- [ ] **Phase 39: Address Tech Debt 33-38** - The debt the v5.0 milestone audit carried from Phases
+  33 to 38 is closed or explicitly accepted before the milestone closes, fixtures only
 
 ### 📋 Deferred — not yet planned
 
@@ -1834,6 +1836,28 @@ alone. A partial ruling closes only what was ruled on, and no run follows from i
      record says it has not been performed.
 **Plans**: 11 plans, waves 1-11 sequential: 38-01 D38-04 live_reachable rule tightened RED-first, comparison bytes unchanged; 38-02 import-closure predicate, List A by ast over the transport's source text, the eleven source codes in three labelled groups; 38-03 run-authorization request record, schema and view, built by code; 38-04 draft Scope amendment by code, not-applied test and CLAUDE.md prefix pin; 38-05 gate module: eleven pinned items in three calls, free-text grammar; 38-06 skeleton checkpoint record and the quote table; 38-07 review packet by code, figure fidelity, no agent conclusion; 38-08 ruling-record builder, schema and binding check, no record written; 38-09 Phase 38 file hygiene sweep and pre-gate run; 38-10 the blocking GATE-02 checkpoint (autonomous false; asked only by the orchestrator; R holds only the record); 38-11 post-R ruling record bound to R or nothing built, requirement ticks by hand. The three-shard close run and final DEMO-0 pass are the orchestrator's.
 
+### Phase 39: Address Tech Debt 33-38
+**Goal**: The tech debt recorded in `.planning/v5.0-MILESTONE-AUDIT.md` (audited 2026-10-12 at
+`87b5711700`, status `tech_debt`) for Phases 33 to 38 is either closed by a named executable check or
+explicitly accepted by the developer, so the milestone can close without unreviewed carried items.
+**Depends on**: Phase 38
+**Requirements**: TD-01, TD-02, TD-03, TD-04, TD-05
+**Scope**: Fixtures only (CLAUDE.md § Scope, unamended for v5.0). No run is prepared or started, and
+the GATE-02 ruling record at `d667f67bda` is not re-opened, rewritten or re-ruled.
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Each gap selected for a fix (G4, G5, I4, CR38R3-W1, CR38R3-W2, CR38-W3, the CLAUDE.md citation,
+     the two 37-SECURITY rows) has a named test with a negative control, and `git diff --quiet` shows
+     the GATE-02 ruling record, the goldens, `src/hayes_verify/demo1a_git_reader.py` and the recorded
+     figures of `tests/suite_shards.json` unchanged.
+  2. A committed suite measurement record holds the Phase 39 close run's per-shard figures, and a named
+     test asserts each shard is under 7200 s and pins the manifest's untracked files.
+  3. A disposition record lists every item of the committed audit exactly once as closed, ruled or
+     NOT YET RULED; a named test proves the coverage and that each cited ruling matches its source
+     bytes; the records of Phases 33 to 38 are byte-unchanged.
+  4. The acceptance checkpoint is performed by the developer, recorded verbatim and committed alone; if
+     it has not been performed, the record says it has not been performed.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -1879,6 +1903,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
+| 39. Address Tech Debt 33-38 | v5.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

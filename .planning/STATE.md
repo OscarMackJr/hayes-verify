@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v5.0
 milestone_name: DEMO-2+3 — Reusable Acquisition and Supported Control Execution
 status: phase_complete
-stopped_at: PHASE 38 COMPLETE 2026-10-12 (/gsd-execute-phase 38; 11 of 11 plans executed; 38-VERIFICATION.md passed, 3/3 criteria, GATE-01 and GATE-02 ticked by hand at 4972f0ca6b). GATE-02 PERFORMED by the developer on 2026-10-12: eleven of eleven items asked at the orchestrator's own AskUserQuestion in three calls and answered with offered labels; freeze commit K 565dd1c750, ruling commit R d667f67bdae58ed821e0758f7c6423d7d730e7a7 holding only 38-CHECKPOINT-RUN-REQUEST-GATE.md (sha256 6655ae5c...33d6eae); the answers are in that record and in docs/demo3/RUN_REQUEST_RULING_RECORD.json, built by code from the blob at R (92723e957c) and bound to R; they are not restated here. The ruling is only a decision whether to request a new authorization: no run was prepared or started, CLAUDE.md is byte-unchanged, the transport allowlist is unchanged and no agent sent the W1 request; applying an adopted Scope amendment belongs to a later milestone's opening, append-only. Phase-close run at 5043876838 (38-SUITE-RUN.md): 11 failed, 6880 passed, 1 skipped, the 11 being exactly the known ids; standalone DEMO-0 pass 2 failed, 1117 passed; all three shards over 3600 s. Reviews: 38-REVIEW.md, 38-REVIEW-R2.md (CR38R2-C1 closed at 5a0c75f32e before the gate), 38-REVIEW-R3.md. Carried, not fixed: CR38-W2, W3, W6, W8, CR38R2-W1 (CR38R3-W1), CR38R3-W2, CR38R3-W3 and the Info items; the 38-10 verify-before-R step order; the in-memory disarm substitutions (developer 2026-10-11: 'leave it as is, keep going'). Not yet run for Phase 38: /gsd-secure-phase, /gsd-validate-phase (38-VALIDATION.md is still draft). v5.0 has all six phases complete and is NOT closed: the milestone close is by hand, on the developer's instruction. Next: /gsd-secure-phase 38, /gsd-validate-phase 38, then the v5.0 close.)
+stopped_at: PHASE 39 CONTEXT GATHERED 2026-10-12 (/gsd-discuss-phase 39; 39-CONTEXT.md, D39-01..26, from the developer's selections at the orchestrator's own AskUserQuestion, verbatim in 39-DISCUSSION-LOG.md; no acceptance of any debt item was given, that is the Phase 39 checkpoint's; ROADMAP Phase 39 Requirements TD-01..05 and four Success Criteria and REQUIREMENTS.md TD-01..05 (unticked, 25/25 mapped) written by hand on the developer's selection 'Write them as drafted', no state.* or roadmap.* helper; REQUIREMENTS.md is in every verification report's covered set, so the digests of Phases 33 to 38 may read stale, disclosed and not recomputed; the 'Next: /gsd-discuss-phase 39' below is superseded. Next: /gsd-plan-phase 39.) Prior stop, retained as written: PHASE 39 ADDED 2026-10-12 (/gsd-phase --insert 39 "Address tech debt 33-38"; Phase 39 did not exist, so no decimal insertion was possible and it was added by hand as integer Phase 39 at the end of v5.0; no state.* or roadmap.* helper was used; not planned, 0 plans; ROADMAP Requirements and Success Criteria TBD until /gsd-discuss-phase 39). Milestone audit re-run 2026-10-12 at 87b5711700: .planning/v5.0-MILESTONE-AUDIT.md, status tech_debt, 20/20 requirements, 0 missing or broken connections; it is untracked. /gsd-secure-phase 38 (2f2a06d4ee) and /gsd-validate-phase 38 (8e4ff75af8, 87b5711700) HAVE been run since the text that follows was written; its 'Not yet run' and 'Next' sentences are superseded. Next: /gsd-discuss-phase 39. Prior stop, retained as written: PHASE 38 COMPLETE 2026-10-12 (/gsd-execute-phase 38; 11 of 11 plans executed; 38-VERIFICATION.md passed, 3/3 criteria, GATE-01 and GATE-02 ticked by hand at 4972f0ca6b). GATE-02 PERFORMED by the developer on 2026-10-12: eleven of eleven items asked at the orchestrator's own AskUserQuestion in three calls and answered with offered labels; freeze commit K 565dd1c750, ruling commit R d667f67bdae58ed821e0758f7c6423d7d730e7a7 holding only 38-CHECKPOINT-RUN-REQUEST-GATE.md (sha256 6655ae5c...33d6eae); the answers are in that record and in docs/demo3/RUN_REQUEST_RULING_RECORD.json, built by code from the blob at R (92723e957c) and bound to R; they are not restated here. The ruling is only a decision whether to request a new authorization: no run was prepared or started, CLAUDE.md is byte-unchanged, the transport allowlist is unchanged and no agent sent the W1 request; applying an adopted Scope amendment belongs to a later milestone's opening, append-only. Phase-close run at 5043876838 (38-SUITE-RUN.md): 11 failed, 6880 passed, 1 skipped, the 11 being exactly the known ids; standalone DEMO-0 pass 2 failed, 1117 passed; all three shards over 3600 s. Reviews: 38-REVIEW.md, 38-REVIEW-R2.md (CR38R2-C1 closed at 5a0c75f32e before the gate), 38-REVIEW-R3.md. Carried, not fixed: CR38-W2, W3, W6, W8, CR38R2-W1 (CR38R3-W1), CR38R3-W2, CR38R3-W3 and the Info items; the 38-10 verify-before-R step order; the in-memory disarm substitutions (developer 2026-10-11: 'leave it as is, keep going'). Not yet run for Phase 38: /gsd-secure-phase, /gsd-validate-phase (38-VALIDATION.md is still draft). v5.0 has all six phases complete and is NOT closed: the milestone close is by hand, on the developer's instruction. Next: /gsd-secure-phase 38, /gsd-validate-phase 38, then the v5.0 close.)
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-10-12
-last_activity_desc: Phase 38 complete (11/11, verified 3/3); GATE-02 performed, R d667f67bda; v5.0 not yet closed
+last_activity_desc: Phase 39 context gathered (D39-01..26, TD-01..05), not planned; v5.0 audit tech_debt; v5.0 not closed
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
-  total_phases: 6
+  total_phases: 7
   completed_phases: 6
   total_plans: 63
   completed_plans: 63
-  percent: 100
+  percent: 85
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.
 # 2026-10-04: Phase 33 planned, 3 plans (33-01..03) -> plans 0/3; percent unchanged (phases).
@@ -35,6 +35,8 @@ progress:
 # 2026-10-11: Phase 38 planned, 11 plans (38-01..11) -> plans 52/63; percent unchanged (phases).
 # 2026-10-12: 38-01..38-09 executed (SUMMARYs committed; ROADMAP 9/11 In Progress) -> plans 61/63; percent unchanged (phases).
 # 2026-10-12: Phase 38 Complete (11/11, ROADMAP Progress row) -> completed_phases 6 of 6, plans 63/63, percent 6/6 = 100.
+# 2026-10-12: Phase 39 added by hand (tech debt 33-38), plans TBD -> total_phases 7, completed 6,
+# plans 63/63 unchanged, percent 6/7 = 85.7 -> 85.
 # The v4.1 derivation below is history (shipped 5/5, 35/35).
 # v4.1 opened 2026-09-27: progress derived by hand from the ROADMAP Progress table -- phases 28-32, all Not
 # started, plans TBD -> total_phases 5, completed 0, plans 0/0, percent 0. The v4.0 derivation below is history.
@@ -105,10 +107,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 38 of 33-38 (Closing Gate -- Run Request & Blocking Ruling) — context gathered; Phases 33 to 37 complete; Phase 38 ends at the blocking GATE-02 checkpoint, which only the developer rules
-Plan: 11 of 11 executed (38-01..38-11); GATE-02 performed at R d667f67bda
-Status: Phase 38 complete (verified 3/3; phase-close run 11 known failures, none new); GATE-02 PERFORMED 2026-10-12; secure-phase and validate-phase not yet run; v5.0 not closed
-Last activity: 2026-10-12 — Phase 38 complete; GATE-02 performed by the developer (R d667f67bda)
+Phase: 39 of 33-39 (Address Tech Debt 33-38) — added 2026-10-12, not planned; Phases 33 to 38 complete
+Plan: none yet; context gathered 2026-10-12 (39-CONTEXT.md) (Phase 38: 11 of 11 executed; GATE-02 performed at R d667f67bda)
+Status: Phase 39 not started; Phase 38 complete (verified 3/3, security 122/122 closed, validation compliant); v5.0 audit tech_debt (20/20) at 87b5711700; v5.0 not closed
+Last activity: 2026-10-12 — Phase 39 added after the v5.0 milestone audit (tech_debt)
 
 *Prior position (v4.1), retained as written:*
 

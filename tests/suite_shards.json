@@ -141,6 +141,7 @@
         "tests/test_demo3_expected_counts.py",
         "tests/test_demo3_field_measurement.py",
         "tests/test_demo3_live_reachable_rule.py",
+        "tests/test_demo3_run_request_endpoints.py",
         "tests/test_demo3_support_derivation.py",
         "tests/test_demo3_w1_reach.py",
         "tests/test_demo3_w1_request.py",

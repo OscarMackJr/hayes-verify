@@ -27,6 +27,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+import inspect
 import sys
 from pathlib import Path
 from typing import Final
@@ -246,3 +247,111 @@ def test_the_closure_walk_is_not_vacuous() -> None:
     assert any(
         function_local_import_sites(builder_path(b), REPO_ROOT) for b in BUILDERS
     )
+
+
+IMP: Final[str] = "im" + "port "
+FRM: Final[str] = "fr" + "om "
+DYN: Final[str] = "__im" + "port__"
+CLEAN_ALLOWED: Final[frozenset[str]] = frozenset({"json", "os", "re"})
+PKG_DIR: Final[str] = "src/hayes_verify"
+
+
+def plant_tree(
+    base: Path,
+    *,
+    root_extra: str = "",
+    sibling_extra: str = "",
+    module_extra: str = "",
+    extra_files: dict[str, str] | None = None,
+) -> tuple[Path, frozenset[str]]:
+    """A repository-shaped tree under `base`; returns the root file and the clean allowlist."""
+    files = {
+        "tests/planted_root.py": (
+            f"{IMP}json\n{FRM}planted_sibling {IMP}helper\n"
+            f"{FRM}hayes_verify {IMP}planted_module\n" + root_extra
+        ),
+        "tests/planted_sibling.py": f"{IMP}os\n\n\ndef helper():\n    return 1\n" + sibling_extra,
+        f"{PKG_DIR}/planted_module.py": f"{IMP}re\n" + module_extra,
+    }
+    files.update(extra_files or {})
+    for relative, text in files.items():
+        target = base / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+    return base / "tests" / "planted_root.py", CLEAN_ALLOWED
+
+
+PLANT_FORMS: Final[dict[str, tuple[dict[str, object], str]]] = {
+    "unlisted_network_head": ({"root_extra": IMP + "urllib3\n"}, "urllib3"),
+    "function_local_in_sibling": (
+        {"sibling_extra": "\n\ndef late():\n    " + IMP + "ctypes\n"},
+        "ctypes",
+    ),
+    "dynamic_in_sibling": ({"sibling_extra": "\n" + DYN + '("sock' + 'et")\n'}, "__import__"),
+    "hayes_side_module": ({"module_extra": IMP + "xmlrpc.client\n"}, "xmlrpc"),
+    "relative_sibling": (
+        {
+            "sibling_extra": FRM + ". " + IMP + "planted_rel\n",
+            "extra_files": {"tests/planted_rel.py": IMP + "multiprocessing\n"},
+        },
+        "multiprocessing",
+    ),
+    "new_third_party_top": ({"root_extra": FRM + "aiohttp.client " + IMP + "x\n"}, "aiohttp"),
+    "package_directory": (
+        {
+            "module_extra": FRM + "hayes_verify " + IMP + "planted_pkg\n",
+            "extra_files": {f"{PKG_DIR}/planted_pkg/__init__.py": IMP + "socket\n"},
+        },
+        "socket",
+    ),
+    "relative_level_two": (
+        {
+            "module_extra": FRM + "hayes_verify " + IMP + "planted_pkg2\n",
+            "extra_files": {
+                f"{PKG_DIR}/planted_pkg2/__init__.py": FRM + ". " + IMP + "inner\n",
+                f"{PKG_DIR}/planted_pkg2/inner.py": FRM + ".. " + IMP + "planted_up\n",
+                f"{PKG_DIR}/planted_up.py": IMP + "ssl\n",
+            },
+        },
+        "ssl",
+    ),
+    "aliased_dynamic_reference": ({"sibling_extra": "\nfn = " + DYN + "\n"}, "__import__"),
+    "aliased_importlib": (
+        {"root_extra": FRM + "importlib " + IMP + "import_module as q\n"},
+        "importlib",
+    ),
+}
+
+
+def test_a_clean_planted_tree_is_not_reported(tmp_path: Path) -> None:
+    root, allowed = plant_tree(tmp_path)
+    assert closure_tops(root, tmp_path) == CLEAN_ALLOWED
+    assert len(closure_files(root, tmp_path)) == 3
+    assert allowlist_problems(root, allowed, tmp_path) == []
+
+
+@pytest.mark.parametrize("form", sorted(PLANT_FORMS))
+def test_a_planted_import_outside_the_allowlist_is_refused(form: str, tmp_path: Path) -> None:
+    kwargs, expected = PLANT_FORMS[form]
+    root, allowed = plant_tree(tmp_path, **kwargs)  # type: ignore[arg-type]
+    problems = allowlist_problems(root, allowed, tmp_path)
+    assert problems != []
+    assert any(expected in message for message in problems), (form, problems)
+
+
+def test_the_allowlist_comparison_is_load_bearing(tmp_path: Path, monkeypatch) -> None:
+    kwargs, expected = PLANT_FORMS["unlisted_network_head"]
+    root, allowed = plant_tree(tmp_path, **kwargs)  # type: ignore[arg-type]
+    module = sys.modules[__name__]
+    assert any(expected in m for m in module.allowlist_problems(root, allowed, tmp_path))
+    source = inspect.getsource(allowlist_problems)
+    limb = "tops - allowed"
+    assert source.count(limb) == 1
+    namespace = dict(vars(module))
+    exec(source.replace(limb, "frozenset()"), namespace)  # noqa: S102
+    monkeypatch.setattr(module, "allowlist_problems", namespace["allowlist_problems"])
+    blind = module.allowlist_problems(root, allowed, tmp_path)
+    assert not any(expected in message for message in blind), blind
+    monkeypatch.undo()
+    restored = module.allowlist_problems(root, allowed, tmp_path)
+    assert any(expected in message for message in restored), restored

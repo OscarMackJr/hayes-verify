@@ -202,3 +202,17 @@ No on-disk disarm was attempted for Task 2. The runtime had denied the Task 1 on
 - `tests/test_demo3_run_request_gate.py`: `20 passed in 1.32s`.
 - ruff on the test file: `All checks passed!`; `_reach_offenders` on both files: `{}`; no line over 100 columns, no tab, no non-ASCII character.
 - Background run of the six files (gate, criteria gate, design gate, suite shard partition, consumption record, line-length regression): `95 passed in 253.53s (0:04:13)`, 0 failed. Commit f68abc27e1; porcelain count 267.
+
+## 38-06 Task 1 -- RED
+
+Both planned on-disk disarms of the gate module were attempted in the same way. Before the first, the module was copied to the scratchpad and its sha256 recorded: cf4e865e77a17f9fb17c67fe44b3b3f6bafb74da04d01a3056f9aef46339b82e, equal for the copy. The first edit (the refusal condition in `write_skeleton` replaced by `False and (...)`) was DENIED by the runtime, verbatim: `Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Security Test Removal].` The edit was not applied (the file's sha256 stayed equal to the backup's). It was not retried in any form, and the second on-disk disarm (`checkpoint_state` returning `NOT_PERFORMED` unconditionally) was not attempted. Dispatch rule 3 substitution, in memory through the `monkeypatch` def parameter, blinding one name each:
+- (1) `test_the_ruling_overwrite_refusal_is_load_bearing` blinds the one helper `checkpoint_state` (patched to return `NOT_PERFORMED`): `write_skeleton` over a ruled file, refused before, then overwrites it with the skeleton; after `monkeypatch.undo()` the ruled bytes are written back and it is refused again.
+- (2) `test_the_performed_state_reading_is_load_bearing` blinds the one helper `_item_bodies` (patched to return the sentinel for every item): a ruled form reads `NOT_PERFORMED` while blinded and `PERFORMED` before and after the undo.
+- The plan's `22 passed` floor is raised by the two added tests to at least 24 (nine new tests in all over the 20 of plan 38-05).
+
+## 38-06 Task 1 -- GREEN
+
+- `tests/test_demo3_run_request_gate.py` with `-rA`: `29 passed in 1.93s`; all seven behavior-block nodes and both load-bearing nodes on PASSED lines.
+- Verify command output: `(True, 'NOT_PERFORMED', [], True, True, 0, 17)`.
+- Record sha256 at writing: 108b06ee0ba55eeb6e45ae74fe9d6344edb33fcd7e19e016dfca994e2e14d5c0; eleven `**Question as asked:** NOT YET ASKED` lines; 0 carriage returns.
+- ruff on both Python files: `All checks passed!`; `_reach_offenders` on each: `{}`; no line over 100 columns. Commit 1900894a98; porcelain count 267.

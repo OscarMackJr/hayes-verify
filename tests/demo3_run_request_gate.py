@@ -391,6 +391,12 @@ def encode_notes(text: str) -> str:
             out.append(_ENCODE_ESCAPES[char])
         elif code < 0x20 or code in _NEVER_REPRESENTABLE:
             raise NotesNotRepresentableError(f"U+{code:04X} at index {index} is not representable")
+        elif char.isspace() and char != " " and index in (0, last):
+            # A non-ASCII edge space would be stored raw and the pinned notes pattern refuses it,
+            # after the ruling commit; refuse it here instead (CR38R2-C1). Never trimmed.
+            raise NotesNotRepresentableError(
+                f"U+{code:04X} at index {index} is edge whitespace and is not representable"
+            )
         elif char == " " and index in (0, last):
             out.append("\\s")
         else:

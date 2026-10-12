@@ -410,3 +410,17 @@ RED, before the fix (`-rf --tb=short`, three nodes selected):
   the schema assertion was then limited to the two ASCII-space forms.
 
 GREEN, after the fix: both touched test files together `54 passed in 15.29s`.
+
+### CR38R2-C1 (non-ASCII edge whitespace refused at record time)
+
+RED, before the fix (`-rf --tb=short`):
+- `FAILED tests/test_demo3_run_request_ruling_builder.py::test_a_non_ascii_edge_space_is_refused_at_record_time_not_after_the_ruling`
+  on the first assertion, `with pytest.raises(g.NotesNotRepresentableError): g.encode_notes(typed)`:
+  `Failed: DID NOT RAISE <class 'demo3_run_request_gate.NotesNotRepresentableError'>`.
+  Summary line: `1 failed, 25 passed in 14.80s`. The interior no-break-space control and the
+  thirteen-class property test `test_every_recorded_typed_text_class_builds_and_validates_against_the_schema`
+  were already green (they state the invariant; they were not expected to fail).
+- The revision of `test_an_edge_whitespace_slot_value_is_refused_and_the_record_validates` was made
+  together with the fix and its RED was not observed separately.
+
+GREEN, after the fix: both touched test files together `57 passed in 19.27s`.

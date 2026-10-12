@@ -688,6 +688,11 @@ def test_an_edge_whitespace_slot_value_is_refused_and_the_record_validates() -> 
         "trailing ideographic space": TEST_INPUT + " wide" + chr(0x3000),
     }
     for label, typed in forms.items():
+        if not (typed[0] == " " or typed[-1] == " "):
+            # A non-ASCII edge space is refused at record time (CR38R2-C1).
+            with pytest.raises(g.AnswerRefusedError):
+                _answered({"OWNER": ("Other", typed)})
+            continue
         text = _answered({"OWNER": ("Other", typed)})
         record = _build(text)
         row = _slots(record)[draft.SLOT_OWNER]
@@ -695,10 +700,7 @@ def test_an_edge_whitespace_slot_value_is_refused_and_the_record_validates() -> 
         assert g.decoded_notes(text, "OWNER") == typed, label
         stored = _entries(record)["OWNER"]["free_text_notes_verbatim"]
         assert g.decode_notes(stored) == typed, label
-        # A non-ASCII edge space stays raw in the stored notes field, which the pinned pattern
-        # refuses; that is the stored form's limit, reported, not changed here.
-        if label in ("leading space", "trailing space"):
-            assert _errors(record) == [], label
+        assert _errors(record) == [], label
 
 
 def test_other_plausible_typed_values_bind_and_validate_against_the_slot_schema() -> None:
@@ -713,3 +715,79 @@ def test_other_plausible_typed_values_bind_and_validate_against_the_slot_schema(
         row = _slots(record)[draft.SLOT_OWNER]
         assert (row["state"], row["value"]) == ("BOUND_FROM_TYPED_TEXT", typed), label
         assert _errors(record) == [], label
+
+
+# ---------------------------------------------------------------------------------------------
+# Round 2 (CR38R2-C1): what apply_answers records must build and validate against the schema
+# ---------------------------------------------------------------------------------------------
+
+NON_ASCII_EDGE_SPACES: Final[tuple[int, ...]] = (
+    0xA0,
+    0x1680,
+    *range(0x2000, 0x200B),
+    0x202F,
+    0x205F,
+    0x3000,
+)
+EDGE_ITEMS: Final[tuple[str, ...]] = ("OWNER", "TARGET", "CARRIED_CODE")
+
+
+def test_a_non_ascii_edge_space_is_refused_at_record_time_not_after_the_ruling() -> None:
+    for code in NON_ASCII_EDGE_SPACES:
+        space = chr(code)
+        assert space.isspace() and space != " ", hex(code)
+        for edge, typed in (("leading", space + TEST_INPUT), ("trailing", TEST_INPUT + space)):
+            with pytest.raises(g.NotesNotRepresentableError):
+                g.encode_notes(typed)
+            for item in EDGE_ITEMS:
+                label = (hex(code), edge, item)
+                with pytest.raises(g.AnswerRefusedError) as caught:
+                    _answered({item: ("Other", typed)})
+                assert isinstance(caught.value.__cause__, g.NotesNotRepresentableError), label
+                flagged = _answered({item: ("Other", typed)}, not_representable=frozenset({item}))
+                assert g.selection_kind(flagged, item) == "OTHER_NOT_REPRESENTABLE", label
+                assert g.ruled_value(flagged, item) == "NOT_RULED", label
+                assert g.record_problems(flagged) == [], label
+                record = _build(flagged)
+                assert _errors(record) == [], label
+                assert item in record["open_items"], label
+
+
+def test_an_interior_no_break_space_is_recorded_builds_and_validates() -> None:
+    typed = TEST_INPUT + " a" + chr(0xA0) + "b"
+    for item in EDGE_ITEMS:
+        text = _answered({item: ("Other", typed)})
+        assert g.record_problems(text) == [], item
+        assert g.decoded_notes(text, item) == typed, item
+        assert _errors(_build(text)) == [], item
+
+
+def _typed_classes(item: str) -> dict[str, str]:
+    backslash = chr(92)
+    return {
+        "double quotes": TEST_INPUT + ' says "yes" and "no"',
+        "backslash": TEST_INPUT + " a " + backslash + " b " + backslash + backslash,
+        "interior newline": TEST_INPUT + " one" + chr(10) + "two",
+        "interior tab": TEST_INPUT + " one" + chr(9) + "two",
+        "ASCII leading space": " " + TEST_INPUT + " lead",
+        "ASCII trailing space": TEST_INPUT + " trail ",
+        "accented": TEST_INPUT + " caf" + chr(0xE9) + " na" + chr(0xEF) + "ve",
+        "curly quotes": TEST_INPUT + " " + chr(0x201C) + "q" + chr(0x201D) + " " + chr(0x2019),
+        "5000 characters": (TEST_INPUT + " ").ljust(4999, "x") + "z",
+        "offered label": g.OFFERED_OPTIONS[item][0],
+        "literal backslash s": TEST_INPUT + " " + backslash + "s literal",
+        "literal backslash n": TEST_INPUT + " " + backslash + "n literal",
+        "interior no-break space": TEST_INPUT + " a" + chr(0xA0) + "b",
+    }
+
+
+def test_every_recorded_typed_text_class_builds_and_validates_against_the_schema() -> None:
+    for item in ("REQUEST", "TARGET", "SHA", "OWNER", "SCOPE", "CARRIED_CODE"):
+        classes = _typed_classes(item)
+        assert len(classes) == 13
+        for label, typed in classes.items():
+            text = _answered({item: ("Other", typed)})
+            assert g.record_problems(text) == [], (item, label)
+            assert g.decoded_notes(text, item) == typed, (item, label)
+            record = _build(text)
+            assert _errors(record) == [], (item, label)

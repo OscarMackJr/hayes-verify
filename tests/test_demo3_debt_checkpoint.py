@@ -2224,6 +2224,8 @@ def _planted_problems(form: str) -> list[str]:
         carried.remove("TD34-01")
     elif form == "carried_but_accepted":
         carried.append("TD33-05")
+    elif form == "listed_twice":  # CR39R4-W6
+        carried.append("TD34-01")
     return consistency_problems(
         rows,
         carried,
@@ -2255,6 +2257,8 @@ PLANTED_DISPOSITIONS: Final[tuple[tuple[str, str, int | None], ...]] = (
     ),
     ("two_commits", f"TD33-06: cites {COMMIT_B} where TD33-04b cites {COMMIT_A}", 1),
     ("disk_one_byte", f"the record on disk differs from its blob at {COMMIT_A}", 1),
+    # CR39R4-W6
+    ("listed_twice", "TD34-01: is listed 2 times in the carried-forward list", 1),
 )
 
 
@@ -2382,6 +2386,45 @@ def test_the_evidence_of_a_checkpoint_row_ends_with_its_generated_sentence() -> 
         "block G2,",
         'line `**Option selected (verbatim):** "Not ruling now"`.',
     ]
+
+
+def test_each_limb_of_the_carried_forward_reader_has_a_planted_control() -> None:
+    # CR39R4-W6: three limbs of `carried_forward` that no test named. The fourth, an id listed
+    # twice, is the form `listed_twice` of PLANTED_DISPOSITIONS.
+    lines, at, item_lines, _tally = _section_plants()
+    text = "\n".join(lines)
+    items, tallies, defects = carried_forward(text)
+    assert defects == [] and items and tallies
+    # The heading absent, and the heading twice.
+    absent = "\n".join(line for line in lines if line != CARRIED_HEADING)
+    assert carried_forward(absent) == (
+        [],
+        [],
+        [f"the heading {CARRIED_HEADING!r} appears 0 times, expected 1"],
+    )
+    twice = "\n".join(lines + [CARRIED_HEADING, ""])
+    assert carried_forward(twice) == (
+        [],
+        [],
+        [f"the heading {CARRIED_HEADING!r} appears 2 times, expected 1"],
+    )
+    # Another section after it.
+    later = "\n".join(lines + ["## Planted section", "", "Planted prose.", ""])
+    assert carried_forward(later) == (
+        items,
+        tallies,
+        ["the carried-forward section is not the final section"],
+    )
+    # A list item that does not read as an id and a route.
+    end = item_lines[-1]
+    for item in ("- not an item", "- TD33-01 route close-run", "- TD99-01: route close-run; x."):
+        planted = "\n".join(lines[: end + 1] + [item] + lines[end + 1 :])
+        assert carried_forward(planted) == (
+            items,
+            tallies,
+            [f"a list item of the carried-forward section is unreadable: {item}"],
+        ), item
+    assert at < item_lines[0]
 
 
 def _section_plants() -> tuple[list[str], int, list[int], int]:

@@ -271,6 +271,32 @@ def table_shape_problems(text: str) -> list[str]:
     return problems
 
 
+def continuation_problems(text: str) -> list[str]:
+    """One message per line that would render as a table row although it starts with no pipe.
+
+    CR39R4-W3: in a rendered table the leading pipe is optional, and the table ends only at a
+    blank line or a heading. So in the three table sections, once a row-shaped line has been
+    seen, every non-blank line that is not row-shaped is reported until the next blank line.
+    `parse_record` and `table_shape_problems` read none of these lines.
+    """
+    problems: list[str] = []
+    section = ""
+    in_table = False
+    for number, line in enumerate(text.split("\n"), start=1):
+        stripped = line.strip()
+        if line.startswith("## "):
+            section, in_table = line.rstrip(), False
+        elif section not in TABLE_HEADERS:
+            continue
+        elif not stripped:
+            in_table = False
+        elif stripped.startswith("|"):
+            in_table = True
+        elif in_table:
+            problems.append(f"line {number}: a line with no leading pipe continues the table")
+    return problems
+
+
 def _expected_leaves(parent: str, count: int) -> list[str]:
     if count == 1:
         return [parent]
@@ -504,6 +530,7 @@ def test_every_audit_item_is_dispositioned_exactly_once() -> None:
     assert len(record["disp"]) == LEAF_COUNT
     assert coverage_problems(items, record) == []
     assert table_shape_problems(disposition_text()) == []  # CR39R3-W1
+    assert continuation_problems(disposition_text()) == []  # CR39R4-W3
 
 
 def test_closed_rows_name_existing_test_nodes() -> None:
@@ -1696,3 +1723,41 @@ def test_the_record_as_the_later_plans_will_write_it_has_no_shape_problem() -> N
     assert table_shape_problems("\n".join(tabled)) == [
         f"line {at + 3}: a table row outside the three tables"
     ]
+
+
+def test_a_table_row_with_no_leading_pipe_is_reported() -> None:
+    # CR39R4-W3: the reviewer's two plants. Each passed every earlier check, shape check included.
+    text = disposition_text()
+    assert continuation_problems(text) == []
+    base = text.split("\n")
+    rows = [row[0] for row in parse_record(text)["disp"]]
+    message = "a line with no leading pipe continues the table"
+
+    def found(lines: list[str]) -> list[str]:
+        planted = "\n".join(lines)
+        record = parse_record(planted)
+        assert [row[0] for row in record["disp"]] == rows
+        assert cites_digest(record["cites"]) == CITES_DIGEST
+        assert table_shape_problems(planted) == []
+        return continuation_problems(planted)
+
+    at = _line_of(base, "## Dispositions", "| TD34-01 |")
+    extra = "TD34-01 | superseding row | ruled | checkpoint:G2 | planted evidence |"
+    assert found(base[: at + 1] + [extra] + base[at + 1 :]) == [f"line {at + 2}: {message}"]
+    at = _line_of(base, "## Cited rulings", "| C14 |")
+    assert found(base[: at + 1] + ["C15 TD34-01 planted"] + base[at + 1 :]) == [
+        f"line {at + 2}: {message}"
+    ]
+    at = _line_of(base, "## Row-ID map", "| TDMS-04 |")
+    indented = "  TDMS-05 | milestone | planted | TDMS-05"
+    assert found(base[: at + 1] + [indented] + base[at + 1 :]) == [f"line {at + 2}: {message}"]
+    # Prose that is separated from a table by a blank line, in a table section, is not a row.
+    at = _line_of(base, "## Cited rulings", "| C14 |")
+    assert found(base[: at + 1] + ["", "Planted prose | with a pipe."] + base[at + 1 :]) == []
+    # The record as plan 39-12 will write it: four rows closed, the list items and prose after.
+    lines = list(base)
+    for row_id in sorted(CLOSE_RUN_ROWS):
+        _edit_cell(lines, row_id, 2, "closed")
+        _edit_cell(lines, row_id, 3, "check")
+        _edit_cell(lines, row_id, 4, _UNRELATED_NODE + " (plan 39-12).")
+    assert continuation_problems("\n".join(lines) + "\nTally after plan 39-12: planted.\n") == []

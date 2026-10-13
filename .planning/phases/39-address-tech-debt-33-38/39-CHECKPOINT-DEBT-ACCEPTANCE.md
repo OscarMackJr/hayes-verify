@@ -1,6 +1,6 @@
 # Phase 39 -- Debt Acceptance Checkpoint Record
 
-**Status:** NOT PERFORMED
+**Status:** PERFORMED
 
 **What this record is.** This is the committed record for Phase 39's blocking checkpoint: the developer's answers on whether seven groups of carried debt items are accepted as they stand at the v5.0 close. It holds seven blocks, G1 to G7, one question each. Each question names every row id of its group, and the rows are in `39-DISPOSITION.md`. An acceptance covers only the rows its question names. It starts no run and edits no other record.
 
@@ -26,10 +26,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Accept"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.
 
 ## G2 -- Bookkeeping
 
@@ -41,10 +41,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Not ruling now"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.
 
 ## G3 -- Fixture-only
 
@@ -56,10 +56,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Accept"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.
 
 ## G4 -- Residual
 
@@ -71,10 +71,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Accept"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.
 
 ## G5 -- Test checks
 
@@ -86,10 +86,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Accept"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.
 
 ## G6 -- Decisions
 
@@ -101,10 +101,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Accept"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.
 
 ## G7 -- Known nine
 
@@ -116,7 +116,7 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-12
+**Option selected (verbatim):** "Accept"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-12; not relayed through any subagent.

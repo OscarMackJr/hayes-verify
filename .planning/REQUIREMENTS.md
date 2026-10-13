@@ -1,182 +1,169 @@
-# Requirements: Hayes Verify — DEMO-2+3 Reusable Acquisition and Supported Control Execution
+# Requirements: Hayes Verify — DEMO-4 Generalized Assessment Run Service
 
-**Defined:** 2026-10-03
-**Milestone:** v5.0 DEMO-2+3 — Reusable Acquisition and Supported Control Execution
+**Defined:** 2026-10-13
+**Milestone:** v6.0 DEMO-4 — Generalized Assessment Run Service
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 
-The v4.1 requirements are archived at `.planning/milestones/v4.1-REQUIREMENTS.md`.
+The v5.0 requirements are archived at `.planning/milestones/v5.0-REQUIREMENTS.md`.
 
 ## Where these come from
 
 | Source | What is drawn from it |
 |---|---|
-| v5.0 start rulings Q1-Q9, `.planning/v5.0-MILESTONE-START-RULINGS.md` (78af255e27) | **Binding.** AA4/Bluto recovery out (Q1); the approved 21-control profile (Q2); service, organizational, application and EMS classes (Q3); end at a gate with a run request, no run (Q4); W1 as a request to EMS, applicability left UNRESOLVED (Q5); a suite-runtime phase first (Q6); research first (Q8) |
-| `.planning/research/v5.0/SUMMARY.md` and its four research files (29071660fa) | Design input only. Forks it names are either decided below by the orchestrator (design questions, standing instruction) or routed to a developer checkpoint (DESIGN-03, GATE-02) |
+| v6.0 start rulings Q1-Q12, `.planning/v6.0-MILESTONE-START-RULINGS.md` (ba327723bc, b8cacba65a) | **Binding.** Re-sharding is the first phase (Q1); fixture-only, the GATE-02 draft amendment not appended (Q2); all four DEMO-4 parts (Q3); a library with one CLI entry, no listener (Q4); end at a blocking gate (Q6); the live entry is "retain, then evaluate" (Q9); BLOCKED and FAILED both final (Q10); hash-chained event log, rejected-request journal, closing re-measurement and crash matrix in scope (Q11); every other design fork ruled at its phase (Q12) |
+| Re-sharding rulings RS1-RS4, `.planning/RESHARD-RULINGS-2026-10-13.md` (f798092f00) | **Binding, not re-opened.** Six shards (RS2); Phase 39 close-run timings, no new unsharded baseline (RS3) |
+| `.planning/research/v6.0/SUMMARY.md` and its four research files (94365b3c10) | Design input only. Its fifteen disagreements and its open items are not decided here; each is put to the developer in its phase (Q12) |
 | CLAUDE.md § Scope (unamended) | **Binding.** No live run, live acquisition, push, merge, dispatch, activation or promotion in any phase |
-| The Phase 23 approved profile `DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json` | **Binding, not re-opened.** The 21 control ids and their evidence classes |
+| The 2026-09-09 roadmap's DEMO-4 section | Planning context, non-normative. Its exit criteria are restated below as requirements where the rulings adopt them |
 
-**Requirements scoping.** Derived by the orchestrator from the start rulings under the developer's
-in-session instruction "keep going, run unattended to the roadmap"; not re-asked category by category.
-The list is presented to the developer with the roadmap for approval.
+**Requirements scoping.** Categories and optional items were selected by the developer (Q3, Q9-Q11).
+The wording of each requirement is the orchestrator's and is presented to the developer for approval.
 
-**Design decisions taken by the orchestrator (not developer rulings; stated so they can be corrected):**
-- **Suite split (research Fork 1):** a committed manifest of explicit test-file lists run as serial shard
-  commands; no `conftest.py`, no `pyproject.toml` change (`tests/test_aa4_suite_lint.py` pins both).
-- **Layering (Forks 5, 10):** new `demo2_*` acquisition and `demo3_*` collector/evaluator modules by
-  pattern-copy; demo1a and demo1b code, schemas and records stay byte-stable; where content lives is
-  designed in its own phase before any provider or evaluator.
-- **Transport and network (Fork 6):** no allowlist growth and no network-capable import in v5.0; any
-  endpoint a future run would need is only named in the run request.
-- **Decomposition (Fork 11):** the W1 request rides with the design phase.
-- **Fixture realism (Fork 12):** degraded-input fixtures for every control; a control whose real
-  evidence shape is unknown is recorded UNSUPPORTED with that reason, never given an invented shape.
+**Written to state behaviour, not mechanism (Q12).** No requirement below fixes the request identity
+model, the run-store location, the state or accounting vocabulary, the exact consumption boundary,
+the module names or count, or how a pinned assertion is superseded. Each is a developer ruling in its
+phase. An edit to any existing pinned assertion or certified file is a named developer stop.
 
-## v5.0 Requirements
+**Two meanings of "authority", kept apart.** *Run authorization* is the permission to run (SVC-04,
+IDEM-03). *EMS authority* is the pinned EMS source that applicability is read from (SVC-01). Neither
+stands in for the other.
 
-### Suite runtime — start ruling Q6
+## v6.0 Requirements
 
-- [x] **SUITE-01**: The governed full suite runs as serial shards defined by one committed manifest of
-      explicit test-file lists, each shard a separate `./.venv/Scripts/python.exe -m pytest -p
-      tests.aa4_suite_netblock` command that finishes inside the 2-hour in-session limit with measured
-      headroom, with no pytest configuration change.
-- [x] **SUITE-02**: A named test proves the manifest partitions the suite: shards are disjoint, their union
-      is every `tests/test_*.py` file, nothing is unassigned, per-shard collected counts sum to the
-      unsharded count, and a planted negative control makes it fail.
-- [x] **SUITE-03**: The sharded run reproduces the unsharded baseline once, measured both ways: the same
-      passed count and the same nine known-failure node ids.
+### Re-sharding — start ruling Q1; RS1-RS4
 
-### Per-control evidence design — start rulings Q2, Q5
+- [ ] **SHARD-01**: The governed full suite runs as six serial shards from one committed manifest. Every
+      collected test file is assigned to exactly one shard, and a named test fails on a dropped or a
+      duplicated file.
+- [ ] **SHARD-02**: Shard assignment uses the Phase 39 close-run timings (RS3). Every test file with no
+      measured time carries a recorded estimate under one stated rule, and assignment refuses an untimed
+      file that has no estimate.
+- [ ] **SHARD-03**: All six shards are measured at one frozen commit, each under 3600 s, with the failed
+      ids equal to the known failing ids. The result is a new measurement record;
+      `SUITE-MEASURE-PHASE-39.json` is byte-unchanged.
+- [ ] **SHARD-04**: Every existing pinned assertion, procedure document or record the six-shard change
+      touches is named in the plan and superseded under a recorded developer ruling. The Phase 39
+      measurement record, `39-DISPOSITION.md` and the GATE-02 record stay byte-identical.
+- [ ] **SHARD-05**: After the last build phase and before the closing gate, all six shards are measured
+      again at one frozen commit with their own record (Q11). A shard over 3600 s is reported to the gate
+      as measured, never adjusted.
 
-- [x] **DESIGN-01**: A per-control evidence-design record holds exactly the 21 approved-profile controls
-      (read from the profile), each row labelled a Hayes proposal by a schema constant, naming its
-      evidence class, required evidence slots, the observation it would read, and either a proposed
-      criterion or a recorded unsupported reason.
-- [x] **DESIGN-02**: "Fixture-evaluable" and "live-reachable" are defined before any evaluator code, and one
-      function derives every control's state and reason from the rows; the counts sum to 21 and the
-      expected counts are pre-registered before the evaluator phase.
-- [x] **DESIGN-03**: A blocking developer checkpoint, asked only through the orchestrator's own
-      AskUserQuestion and recorded verbatim, rules the open design forks before any evaluator code:
-      whether a test-only applicability seam is admitted; whether criteria are developer-ruled or
-      Hayes-proposed and what a control with no ruled criterion emits; the admissible outcome vocabulary
-      and whether presence-only controls count; how EMS-class evidence is acquired; and CTRL-033.
-- [x] **DESIGN-04**: Real value shapes are measured from committed sources before any schema caps a field,
-      and every cap is pinned against the measured values (the Phase 32 31-character lesson).
+### Service contract and entry — start rulings Q3, Q4
 
-### W1 — start ruling Q5
+- [ ] **SVC-01**: A run request has one closed schema. It binds the target repository, an exact 40-hex
+      commit SHA, the profile digest, the EMS authority pin and the run authorization id. A request with
+      any of these missing or empty is refused with that field's own reason code.
+- [ ] **SVC-02**: The service is a Python library with exactly one `-m` command and JSON output. It opens
+      no network listener and adds no dependency (`pyproject.toml` byte-unchanged).
+- [ ] **SVC-03**: The requested profile and control set are validated against the approved 21-control
+      profile before any side effect. A mismatch is refused with its own reason code.
+- [ ] **SVC-04**: A run authorization that is absent, malformed, expired, out of scope for the request, or
+      already consumed is refused, each with a distinct reason code. EMS applicability authority is checked
+      separately and is never read as run authorization.
+- [ ] **SVC-05**: Every new service module is swept by a network-import gate and a purity gate created in
+      the same plan as the module. The AA4 sealed-record schema, the `aa4_*` modules and the certified
+      demo1a, demo1b, demo2 and demo3 code are byte-unchanged, each proven by a named pin test.
 
-- [x] **W1-01**: A W1 request to EMS governance for `not_applicable_rule`, covering the 21 controls, bound
-      to the v4.1 measurement and filed in a new file marked not transmitted; transmitting it is the
-      developer's act, and Hayes states no answer.
-- [x] **W1-02**: A named test proves that under real EMS authority every one of the 21 controls still
-      refuses at applicability (`EMS_NOT_APPLICABLE_RULE_ABSENT`), and that no Hayes code or fixture on the
-      live path supplies an EMS value.
+### Run lifecycle and store — start rulings Q3, Q11
 
-### Acquisition for the four classes — start ruling Q3
+- [ ] **LIFE-01**: A run has a declared set of states and legal transitions. An illegal transition is
+      refused, and the current state is derived from the run's write-once records, never from a mutable
+      status file.
+- [ ] **LIFE-02**: An immutable run manifest is written once when a request is accepted. It binds the
+      digest of every input the run reads; a second write of the manifest is refused.
+- [ ] **LIFE-03**: Lifecycle events form an append-only, hash-chained log (Q11). A verification function
+      reports a removed, reordered or altered event.
+- [ ] **LIFE-04**: The run store root is an explicit argument. The service refuses a root inside a
+      protected tree, tests use temporary directories only, and a named test proves a test run leaves no
+      file in the repository.
+- [ ] **LIFE-05**: A request refused before a run exists is recorded in an append-only rejected-request
+      journal with its reason code (Q11). A journal entry is never a run and consumes no authorization.
 
-- [x] **ACQ-01**: Service-class evidence (CTRL-030) is acquired through a typed seam that ingests a
-      supplied, digest-bound artifact with provenance, proven on recorded fixtures only.
-- [x] **ACQ-02**: Organizational-class evidence (CTRL-052) is acquired the same way, with the catalog/scope
-      evidence-authority disagreement disclosed rather than resolved by remapping the class.
-- [x] **ACQ-03**: Application-class evidence (CTRL-062) is acquired the same way.
-- [x] **ACQ-04**: EMS-class evidence (CTRL-075) is acquired in the form DESIGN-03 rules, with no fabricated
-      EMS-issued record in any fixture.
-- [x] **ACQ-05**: A six-class orchestrator in the new layer represents an unavailable source and an
-      incomplete acquisition distinctly from missing evidence, refuses evidence stamped with the wrong
-      class, imports no network-capable module, and leaves the demo1a and demo1b orchestrators byte-stable.
+### Terminal records and accounting — start ruling Q3
 
-### Supported control execution — start ruling Q2
+- [ ] **TERM-01**: Every accepted run ends in exactly one terminal record — completed, blocked or failed —
+      sealed once. A second seal is refused.
+- [ ] **TERM-02**: Every terminal record accounts for each of the 21 profile controls exactly once, built
+      from the profile and not from whatever results exist. A control that was not evaluated carries a
+      state distinct from every evaluator outcome.
+- [ ] **TERM-03**: A blocked record and a failed record are distinguishable by a field, and each carries
+      its reason code and the stage it stopped at. A missing source appears as a named condition; it is
+      never absent from the record and never PASS or FAIL.
+- [ ] **TERM-04**: A completed run's sealed package replays byte for byte from its manifest. No terminal
+      record carries an aggregate score or a compliance claim.
 
-- [x] **EVAL-01**: Each of the 21 controls has a per-control collector and an evaluator that compares
-      observed content against its criterion as DESIGN-03 rules, or emits its recorded unsupported reason;
-      no outcome is derived from artifact presence alone unless a ruling admits it.
-- [x] **EVAL-02**: A named degraded-input test shows that for every control, missing, malformed,
-      conflicting, insufficient, unsupported and tampered inputs never yield a positive outcome.
-- [x] **EVAL-03**: If DESIGN-03 admits a test-only applicability seam, an import-closure test with a
-      negative control proves it is structurally unreachable from the live path.
-- [x] **EVAL-04**: A fixture end-to-end entry runs all 21 controls through acquisition, collectors and
-      evaluators into a package valid under a new sibling package schema, replays byte-identically, and
-      its derived support matrix is compared with the pre-registered counts, a difference being reported.
+### Idempotency, single use, retry and resume — start rulings Q3, Q10, Q11
 
-### Closing gate — start ruling Q4
+- [ ] **IDEM-01**: A request's identity is derived from every field the run decision reads and from no
+      volatile field. A named test changes each bound field in turn and shows a different identity, and
+      shows the same identity across two submissions at different times.
+- [ ] **IDEM-02**: A duplicate request returns the existing run's record and creates no new record, no
+      second consumption and no other side effect.
+- [ ] **IDEM-03**: A run authorization is consumed at most once, by a record that cannot be overwritten.
+      An expired or consumed authorization cannot start a run, and a run blocked before consumption
+      consumes nothing.
+- [ ] **IDEM-04**: BLOCKED and FAILED are both final for their request (Q10). A further attempt is a new
+      request with a new identity, and a failed run's authorization is spent.
+- [ ] **IDEM-05**: A run may be resumed only before its authorization is consumed. Resume re-verifies
+      every digest bound in the manifest and refuses if any input has changed.
+- [ ] **IDEM-06**: A crash matrix stops a run at every write boundary and asserts, for each, what is left
+      on disk and what the next invocation does (Q11). No crash point yields a second consumption or a
+      run with no terminal outcome on the next invocation.
 
-- [x] **GATE-01**: A prepared run-authorization request and a draft Scope amendment name the target, every
-      endpoint and evidence class a live run could reach, and the pre-registered expected outcome
-      (live-reachable count), and state that no run is authorized by them.
-- [x] **GATE-02**: A blocking human checkpoint, never auto-approved and never answered by agent text, records
-      the developer's ruling on the request verbatim, committed alone, with a structural test binding any
-      record built from it to its ruling commit.
+### Live entry for the demo3 layer, on recorded responses only — start rulings Q3, Q9
 
-### Tech debt closure — v5.0 milestone audit (added 2026-10-12, Phase 39)
+- [ ] **LIVE-01**: Stage 1 reads repository and platform evidence through the existing transport's fetch
+      seam and retains each response with its content. The transport's method and path allowlist is
+      byte-unchanged.
+- [ ] **LIVE-02**: Stage 2 evaluates the retained copy with the demo3 chain unchanged. Each record it
+      evaluates is bound one-to-one to a retained response, with digest equality proven by a named test.
+- [ ] **LIVE-03**: The service manifest records the true origin of the evidence and the digest of the
+      retained set. The inner fixture-run document is never emitted without that outer record.
+- [ ] **LIVE-04**: The recorded-response proof runs the same code path a live read would run below the
+      opener seam. A named gate proves no network call is reachable in tests, and the one `-m` command has
+      no mode that starts a live read. The four classes with no live transport stay supplied artifacts,
+      disclosed as such.
 
-Set in `/gsd-discuss-phase 39` from the developer's selections (`39-CONTEXT.md`, `39-DISCUSSION-LOG.md`).
-Fixtures only. The GATE-02 ruling record at `d667f67bda` is not re-opened.
+### Closing gate — start ruling Q6
 
-- [x] **TD-01**: A disposition record lists every item of the committed v5.0 milestone audit's
-      `tech_debt` block exactly once, as closed (naming its enforcing check), ruled (citing the ruling's
-      file and commit) or NOT YET RULED; a named test proves the coverage and that every cited ruling
-      matches its source bytes.
-- [x] **TD-02**: The enforcement gaps selected for a fix (G4, G5, I4, CR38R3-W1, CR38R3-W2, CR38-W3, the
-      CLAUDE.md citation, and the two 37-SECURITY rows) are each closed by a named test with a negative
-      control, with no change to the bytes of a certified, pinned or bound file.
-- [x] **TD-03**: A committed suite measurement record holds the Phase 39 close run's per-shard collected
-      counts and seconds, bound to its commit; a named test asserts each shard is inside the 2-hour
-      in-session limit and pins the manifest's untracked files.
-- [x] **TD-04**: A blocking human checkpoint, never auto-approved and never answered by agent text,
-      records the developer's acceptance of the remaining items verbatim, one question per group with
-      every id named, committed alone.
-- [x] **TD-05**: The audit file and `35-UAT.md` enter history unchanged, the shipped records of Phases 33
-      to 38 are superseded and never edited, the CR38R3-W3 hand-off is written, and the milestone audit
-      is re-run after the close run.
+- [ ] **SGATE-01**: A review packet is prepared for the developer: the service as built, every measured
+      figure with the command that measured it, the forks ruled in each phase, and the debt carried. It is
+      labelled as agent-prepared and holds no ruling.
+- [ ] **SGATE-02**: The blocking checkpoint is performed by the developer and its record is committed
+      alone. No answer starts a run, edits CLAUDE.md or changes the transport allowlist.
 
 ## Future Requirements
 
-- **A second live run** — only under a new CLAUDE.md Scope amendment, if GATE-02 requests one.
-- **Transport allowlist growth** for the platform endpoints the per-control design names — with a run.
-- **AA4/Bluto runtime recovery** — under its own approved scope (start ruling Q1).
-- **Criterion thresholds** (freshness windows, sample sizes, review counts) not ruled at DESIGN-03.
-- **CTRL-033 rebuild-and-compare**, unless DESIGN-03 rules a narrower claim.
-- **DEMO-4..9** and the **D9 Request Package** — still deferred.
+- **The three Hayes-side EMS changes** — supplying the classification facts, reading the new
+  not-applicable rule shape, and re-pinning the EMS authority — in the Hayes milestone after v6.0
+  (developer, 2026-10-13). Nothing in v6.0 assumes the unpublished shape.
+- **A live run** — only under a CLAUDE.md Scope amendment appended at a later opening, with owner
+  approval, expiry and milestone given by the developer then.
+- **Transport allowlist growth** and **a live transport for the service, organizational, application
+  and EMS classes** — with a run.
+- **Retry of a failed run** under the same identity — ruled out for v6.0 (Q10).
+- **A local HTTP API** and the **DEMO-6 review console** — ruled out for v6.0 (Q4).
+- **AA4/Bluto runtime recovery** — under its own approved scope.
+- **DEMO-5..9** and the **D9 Request Package** — still deferred.
 
 ## Out of Scope
 
 | Excluded | Why |
 |---|---|
-| Any live run, live acquisition, push, merge, dispatch, activation or promotion | CLAUDE.md § Scope, unamended (start ruling Q4) |
-| AA4/Bluto runtime recovery | Start ruling Q1 |
-| Hayes setting any EMS value (applicability rules, classification, evidence class, thresholds) | Hayes files requests, never values (start ruling Q5) |
-| Editing certified, digest-pinned or ruled files (demo1a/demo1b code, schemas and records, the approved profile, `.gitignore`, `pyproject.toml`, any `conftest.py`) | Extend by adding files; a forced change is a developer ruling |
-| Adding a dependency | Research found none needed; `pyproject.toml` is byte-pinned |
-| Treating artifact presence as effectiveness, or an aggregate score | DEMO-3 exit criterion; anti-feature in the research |
+| Any live run, live acquisition, push, merge, dispatch, activation or promotion | CLAUDE.md § Scope, unamended (start ruling Q2) |
+| Appending the GATE-02 draft Scope amendment to CLAUDE.md, or changing the two tests that pin its absence | Start ruling Q2 |
+| Hayes setting any EMS value, or assuming the unpublished not-applicable rule shape | Hayes files requests, never values; EMS has published nothing new |
+| Editing certified, digest-pinned or ruled files (demo1a/demo1b/demo2/demo3 code, schemas and records, the AA4 sealed-record schema, the approved profile, `.gitignore`, `pyproject.toml`, any `conftest.py`) | Extend by adding files; a forced change is a developer ruling |
+| Adding a dependency, a database or a network listener | Research found none needed; start ruling Q4 |
+| Changing AA4's exact-cardinality contract | DEMO-4 exit criterion; the service uses its own record kind |
+| An aggregate score, a compliance claim, or treating artifact presence as effectiveness | Standing anti-feature |
+| Re-opening RS2 or RS3, or the GATE-02 answers | Recorded rulings |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| SUITE-01 | Phase 33 | Complete |
-| SUITE-02 | Phase 33 | Complete |
-| SUITE-03 | Phase 33 | Complete |
-| DESIGN-01 | Phase 34 | Complete |
-| DESIGN-02 | Phase 34 | Complete |
-| DESIGN-03 | Phase 34 | Complete |
-| DESIGN-04 | Phase 34 | Complete |
-| W1-01 | Phase 34 | Complete |
-| W1-02 | Phase 34 | Complete |
-| ACQ-01 | Phase 35 | Complete |
-| ACQ-02 | Phase 35 | Complete |
-| ACQ-03 | Phase 35 | Complete |
-| ACQ-04 | Phase 35 | Complete |
-| ACQ-05 | Phase 35 | Complete |
-| EVAL-01 | Phase 36 | Complete |
-| EVAL-02 | Phase 36 | Complete |
-| EVAL-03 | Phase 36 | Complete |
-| EVAL-04 | Phase 37 | Complete |
-| GATE-01 | Phase 38 | Complete |
-| GATE-02 | Phase 38 | Complete |
-| TD-01 | Phase 39 | Complete |
-| TD-02 | Phase 39 | Complete |
-| TD-03 | Phase 39 | Complete |
-| TD-04 | Phase 39 | Complete |
-| TD-05 | Phase 39 | Complete |
 
-**Coverage:** 25/25 mapped, each to exactly one phase (33: 3, 34: 6, 35: 5, 36: 3, 37: 1, 38: 2, 39: 5).
+**Coverage:** to be filled by the roadmap. 31 requirements (SHARD 5, SVC 5, LIFE 5, TERM 4, IDEM 6,
+LIVE 4, SGATE 2).

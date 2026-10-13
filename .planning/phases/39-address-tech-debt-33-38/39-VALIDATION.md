@@ -61,8 +61,8 @@ own summary figure. Pass/fail is read from the summary line in each output file.
 | `tests/test_demo3_debt_reader_callers.py` | 1.8 | `15 passed in 1.32s` | no |
 | `tests/test_demo3_debt_security_rows.py` | 4.3 | `18 passed in 3.86s` | no |
 | `tests/test_demo3_debt_checkout_independence.py` | 40.8 | `18 passed in 39.92s` | no |
-| `tests/test_demo3_debt_pins.py` | 21.2 | `15 passed in 20.83s` | no |
-| `tests/test_demo3_debt_records.py` | 52.9 | `39 passed in 51.79s` | no |
+| `tests/test_demo3_debt_pins.py` | 21.2 (first audit); 42.9 after the gap fill | `15 passed in 20.83s`; now `18 passed in 42.44s` | no |
+| `tests/test_demo3_debt_records.py` | 52.9 (first audit); 57.6 after the gap fill | `39 passed in 51.79s`; now `40 passed in 56.46s` | no, but 2.4 s from the limit |
 | `tests/test_demo3_debt_checkpoint.py` | 62.5 | `105 passed in 61.92s (0:01:01)` | **yes** |
 | `tests/test_demo3_debt_suite_measurement.py` | 44.1 | `42 passed in 43.26s` | no |
 
@@ -86,7 +86,7 @@ a one-time command or observation, or a stated sub-clause has no standing test.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 39-01-01, 39-01-02 | 01 | 1 | TD-05 | T-39-01..03 | the audit and `35-UAT.md` are committed byte-unchanged, one file per commit | command (+ one standing test for the UAT) | the plans' verify: blob-id comparison of HEAD's blob with the working file, then `git show --name-status --format= HEAD`. The comparison half is runnable at HEAD (audit blob `a43fe76146` equals the working file; UAT blob `b676614dc3` equals the working file, both read 2026-10-13); the `git show HEAD` half held only at each commit. Standing: `tests/test_demo3_debt_pins.py::test_the_uat_record_is_tracked_and_unchanged` | yes (UAT); none for the audit file | **partial** (UAT: covered; audit: see Gap G-1) |
+| 39-01-01, 39-01-02 | 01 | 1 | TD-05 | T-39-01..03 | the audit and `35-UAT.md` are committed byte-unchanged, one file per commit | command (+ one standing test for the UAT) | the plans' verify: blob-id comparison of HEAD's blob with the working file, then `git show --name-status --format= HEAD`. The comparison half is runnable at HEAD (audit blob `a43fe76146` equals the working file; UAT blob `b676614dc3` equals the working file, both read 2026-10-13); the `git show HEAD` half held only at each commit. Standing: `tests/test_demo3_debt_pins.py::test_the_uat_record_is_tracked_and_unchanged` | yes (UAT and, since the gap fill, the audit file: `::test_the_milestone_audit_is_tracked_and_unchanged`, and `::test_the_single_file_commits_changed_one_path_each` for "one file per commit") | green after the gap fill (commit 973b1f04a6; first audit: partial, G-1 and G-2) |
 | 39-02-01 | 02 | 2 | TD-02 (D39-01) | T-39-05 | no `src` module reaches or spells any tests-side `demo3_*` module; a planted import of each stem is reported | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_seam_and_schema.py`; nodes `test_every_tests_side_demo3_module_is_in_the_banned_set`, `test_no_src_closure_reaches_any_tests_side_demo3_module`, `test_no_src_file_spells_any_tests_side_demo3_module_name`, controls `test_a_module_missing_from_the_banned_set_is_reported`, `test_the_hand_kept_list_alone_misses_a_planted_later_module` | yes | green (10 passed) |
 | 39-02-02 | 02 | 2 | TD-02 (D39-02) | 39-02 block | the Phase 37 entry's acquisition output is valid under `ACQUISITION_OUTPUT.schema.json`; an undeclared key is refused | unit | same file; nodes `test_the_entry_acquisition_output_is_valid_under_its_schema`, `test_an_undeclared_key_in_the_entry_acquisition_output_is_refused`, `test_the_schema_under_test_is_the_committed_closed_one` | yes | green |
 | 39-03-01, 39-03-02 | 03 | 3 | TD-02 (D39-06) | T-39-10..16 | the Phase 38 builders' full import closure equals an explicit allowlist; planted extra imports are refused | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo3_debt_closure_allowlist.py`; nodes `test_the_phase_38_builders_import_closure_is_allowlisted`, `test_the_closure_walk_is_not_vacuous`, `test_a_planted_import_outside_the_allowlist_is_refused`, `test_the_allowlist_comparison_is_load_bearing`, `test_the_package_init_resolution_is_load_bearing` | yes | green (28 passed) |
@@ -105,9 +105,11 @@ a one-time command or observation, or a stated sub-clause has no standing test.
 
 *Status: pending / green / red / flaky / partial*
 
-Classification of the 16 rows: 13 green (including 39-10-02's structure tests), 2 partial (39-01 and
-39-10-01), 0 red, 0 missing; 39-10-02 is also manual-only and performed. Of the 13, one (the D39-03
-row) is green on the orchestrator's gate, not on a run in this audit.
+Classification of the 16 rows at the first audit: 13 green (including 39-10-02's structure tests), 2
+partial (39-01 and 39-10-01), 0 red, 0 missing; 39-10-02 is also manual-only and performed. Of the 13,
+one (the D39-03 row) is green on the orchestrator's gate, not on a run in this audit.
+After the gap fill (second audit, below): 14 green, 1 partial (39-10-01, G-4, no test recommended),
+0 red, 0 missing; row 39-01 moved to green.
 
 ---
 
@@ -129,23 +131,25 @@ Tests named here were grepped in the test files at HEAD and passed in the runs a
 | TD-02 | CR38-W3 (TD38-02) | `test_demo3_debt_closure_allowlist.py::test_the_phase_38_builders_import_closure_is_allowlisted`, `::test_a_planted_import_outside_the_allowlist_is_refused`, `::test_the_allowlist_comparison_is_load_bearing` | no |
 | TD-02 | the CLAUDE.md citation (TD38-03) | `test_demo3_debt_pins.py::test_the_cited_scope_amendment_section_is_pinned`, `::test_the_section_pin_survives_an_appended_section`, `::test_the_section_pin_refuses_an_edit` | no |
 | TD-02 | the two 37-SECURITY rows (TD37-09 and its pair) | `test_demo3_debt_security_rows.py::test_the_loopback_legs_address_only_loopback_hosts`, `::test_a_planted_remote_host_is_refused`, `::test_the_four_existing_sweep_modules_are_unchanged_since_phase_37`, `::test_a_changed_sweep_module_is_reported` | no |
-| TD-02 | no change to the bytes of a certified, pinned or bound file | standing, narrow: `test_demo3_debt_checkout_independence.py::test_the_ruling_record_bytes_are_unmoved`, `test_demo3_debt_pins.py::test_the_manifest_recorded_figures_equal_the_base_blob`, `::test_the_shipped_records_of_phases_33_to_38_are_unchanged`, `test_demo3_debt_security_rows.py::test_the_four_existing_sweep_modules_are_unchanged_since_phase_37` | **partial (Gap G-3):** no standing test that the reader, the goldens and the other bound files are unchanged by Phase 39. The verifier checked it once with `git diff --name-status` against base; the two tests-side builders were edited by design |
+| TD-02 | no change to the bytes of a certified, pinned or bound file | standing, narrow: `test_demo3_debt_checkout_independence.py::test_the_ruling_record_bytes_are_unmoved`, `test_demo3_debt_pins.py::test_the_manifest_recorded_figures_equal_the_base_blob`, `::test_the_shipped_records_of_phases_33_to_38_are_unchanged`, `test_demo3_debt_security_rows.py::test_the_four_existing_sweep_modules_are_unchanged_since_phase_37` | first audit: partial (G-3). Gap fill: `test_demo3_debt_pins.py::test_the_reader_the_bound_record_and_the_goldens_are_unchanged_since_base` now pins `src/hayes_verify/demo1a_git_reader.py`, `docs/demo3/RUN_REQUEST_RULING_RECORD.json`, the two Phase 37 goldens `docs/demo3/FIXTURE_RUN_PACKAGE.json` and `docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json`, and the four files under `tests/fixtures/demo1a/golden/` (8 paths) to their blobs at base 87b5711700. **Still uncovered:** every other certified, pinned or bound file the requirement's wording could reach (schemas, the approved profile, the pre-registrations, the earlier ruling records, `.gitignore`, `pyproject.toml`): the ROADMAP criterion 1 names only the four items above, so only those are pinned. The two tests-side builders were edited by design |
 | TD-03 | the record holds per-shard collected counts and seconds, bound to its commit | `test_demo3_debt_suite_measurement.py::test_the_measurement_record_holds_the_close_run_figures`, `::test_each_shards_counts_equal_its_summary_line_and_its_files_the_manifests`, `::test_the_measured_run_commit_is_in_history`, `::test_the_record_names_the_measured_commit_and_is_absent_from_it` | no (judges the committed record; raw outputs not in the repository) |
 | TD-03 | a named test asserts each shard inside the 2-hour limit | `::test_every_measured_shard_is_inside_the_two_hour_limit`, `::test_the_two_hour_limit_is_exclusive_and_the_shard_limbs_fire_alone`, `::test_a_planted_over_limit_shard_is_refused` | no |
 | TD-03 | pins the manifest's untracked files | `::test_the_manifest_untracked_files_are_pinned`, `::test_a_planted_tracked_or_extra_file_moves_the_untracked_set` | no |
 | TD-04 | a blocking human checkpoint, never auto-approved | `test_demo3_debt_checkpoint.py::test_the_gate_plan_is_not_autonomous_and_blocks_on_a_human` | no (the performing of it is manual-only) |
 | TD-04 | never answered by agent text; answers recorded verbatim | `::test_the_record_on_disk_must_equal_its_blob_at_the_cited_commit`, `::test_typed_text_cannot_close_its_fence_and_forge_an_accept`, `::test_every_typed_answer_the_dialog_can_return_is_recordable`, `::test_a_reworded_question_at_the_cited_commit_does_not_rule_a_row` | no for the structure; whether a given answer was genuine is not testable and is not judged here |
 | TD-04 | one question per group with every id named | `::test_each_checkpoint_question_names_exactly_its_groups_ids`, `::test_the_checkpoint_questions_are_pinned` | no |
-| TD-04 | committed alone | `::test_the_record_names_the_measured_commit_and_is_absent_from_it` is a different record; "alone" for the checkpoint commit `ac4940634d` is checked only by hand (`39-VERIFICATION.md`: one parent, changes only the checkpoint file) | **partial (Gap G-2)** |
-| TD-05 | the audit file enters history unchanged | none that compares the audit file to its committed blob. `test_demo3_debt_records.py` reads the blob at `AUDIT_COMMIT` and checks the 43 digests against that blob, so a later edit of the working file or of HEAD's copy would not fail it | **no (Gap G-1)** |
-| TD-05 | `35-UAT.md` enters history unchanged | `test_demo3_debt_pins.py::test_the_uat_record_is_tracked_and_unchanged` | no (committed alone is not tested; same shape as G-2) |
+| TD-04 | committed alone | `::test_the_record_names_the_measured_commit_and_is_absent_from_it` is a different record; "alone" for the checkpoint commit `ac4940634d` was checked only by hand at the first audit (`39-VERIFICATION.md`: one parent, changes only the checkpoint file). Gap fill: `test_demo3_debt_pins.py::test_the_single_file_commits_changed_one_path_each` asserts, for `ac4940634d`, one parent, exactly the checkpoint record changed, and an ancestor of HEAD | no (G-2 resolved) |
+| TD-05 | the audit file enters history unchanged | none that compares the audit file to its committed blob. `test_demo3_debt_records.py` reads the blob at `AUDIT_COMMIT` and checks the 43 digests against that blob, so a later edit of the working file or of HEAD's copy would not fail it (first audit: none). Gap fill: `test_demo3_debt_pins.py::test_the_milestone_audit_is_tracked_and_unchanged` pins blob `a43fe761465f7a35cca3fbf6696511f9d1a14e9a` at HEAD and compares the working file with it, a CRLF checkout excepted, with planted untracked, changed-blob and changed-byte controls; `::test_the_single_file_commits_changed_one_path_each` covers `a5fa4d30c6` | no (G-1 resolved) |
+| TD-05 | `35-UAT.md` enters history unchanged | `test_demo3_debt_pins.py::test_the_uat_record_is_tracked_and_unchanged`; committed alone: `::test_the_single_file_commits_changed_one_path_each` for `4d51311281` | no (G-2 resolved) |
 | TD-05 | the shipped records of Phases 33 to 38 are superseded and never edited | `test_demo3_debt_pins.py::test_the_shipped_records_of_phases_33_to_38_are_unchanged`, `::test_a_changed_shipped_record_is_reported` | no |
 | TD-05 | the CR38R3-W3 hand-off is written | `test_demo3_debt_records.py::test_the_handoff_names_the_authorizes_nothing_test` | no |
-| TD-05 | the milestone audit is re-run after the close run | none. `.planning/v5.0-MILESTONE-AUDIT-R2.md` exists (commit `db7a20de49`), and the verifier ran the comparison by hand (29 messages). `test_a_later_audit_item_absent_from_the_record_is_reported` tests only the comparison helper on in-memory text; no test asserts that R2 exists, post-dates `run_commit`, or was compared | **no (Gap G-5)** |
+| TD-05 | the milestone audit is re-run after the close run | none. `.planning/v5.0-MILESTONE-AUDIT-R2.md` exists (commit `db7a20de49`), and the verifier ran the comparison by hand (29 messages). `test_a_later_audit_item_absent_from_the_record_is_reported` tests only the comparison helper on in-memory text; no test asserts that R2 exists, post-dates `run_commit`, or was compared (first audit). Gap fill: `test_demo3_debt_records.py::test_the_reaudit_file_exists_and_was_committed_after_the_close_run` asserts R2 is tracked at HEAD, added by the pinned commit `db7a20de49826d1ac30b6adca95612eaea5295b0` (one parent), an ancestor of HEAD, a descendant of `d0667e2278268d5721d66490372c3da5a63e0a42`, and parses with `audit_items` to a non-empty list; it does not assert `reaudit_problems` is empty (it returns 29 messages, the true result) | no (G-5 resolved) |
 
-Clauses with no or only partial automated verification: TD-02 "no change to bound bytes" (G-3,
-partial), TD-04 "committed alone" (G-2, partial), TD-05 "audit file unchanged" (G-1, none) and TD-05
-"re-run after the close run" (G-5, none).
+First audit: clauses with no or only partial automated verification were TD-02 "no change to bound
+bytes" (G-3, partial), TD-04 "committed alone" (G-2, partial), TD-05 "audit file unchanged" (G-1,
+none) and TD-05 "re-run after the close run" (G-5, none). After the gap fill, the only clause still
+short of full automated verification is TD-02 "no change to the bytes of a certified, pinned or
+bound file", beyond the eight paths pinned for ROADMAP criterion 1 (see its row).
 
 ---
 
@@ -180,11 +184,12 @@ partial), TD-04 "committed alone" (G-2, partial), TD-05 "audit file unchanged" (
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify (0 tasks lack one; the longest run without is 0)
 - [x] Wave 0 covers all MISSING references (no row is MISSING)
 - [x] No watch-mode flags
-- [ ] Feedback latency < 60 s for each task's own file (NOT met: `test_demo3_debt_checkpoint.py` measured 62.5 s wall, 61.92 s by pytest; records 52.9 s; the other seven are under 45 s)
-- [ ] `nyquist_compliant: true` set in frontmatter (NOT set: four requirement clauses have no or only partial automated verification, G-1 to G-3 and G-5, and G-4 is a partial row; no new test is written in this audit)
+- [ ] Feedback latency < 60 s for each task's own file (NOT met: `test_demo3_debt_checkpoint.py` measured 62.5 s wall, 61.92 s by pytest; after the gap fill records 57.6 s and pins 42.9 s, the other six are under 45 s)
+- [ ] `nyquist_compliant: true` set in frontmatter (NOT set: TD-02 "no change to the bytes of a certified, pinned or bound file" is pinned only for the eight paths of ROADMAP criterion 1, and row 39-10-01 stays partial under G-4; the other clauses now have green automated verification)
 
-**Approval:** not approved. Audited 2026-10-13 by gsd-nyquist-auditor (agent) in an audit-and-record-only
-pass; no test was written and no developer ruling was asked for or given at this step.
+**Approval:** not approved. Audited 2026-10-13 by gsd-nyquist-auditor (agent); the gap-fill tests were
+written at the developer's selection of "Fix all gaps" (relayed by the orchestrator) for G-1, G-2, G-3
+and G-5. No other developer ruling was asked for or given at this step.
 
 ---
 
@@ -232,3 +237,59 @@ passed in 247.33s` at the same test bytes were cited, not repeated. No shard, no
   of G5, the five rows left NOT YET RULED, and the re-audit's 26 new items are the developer's
   questions (`39-VERIFICATION.md` § human_verification); they are not Nyquist gaps and are not
   answered here.
+
+---
+
+## Validation Audit 2026-10-13 (gap fill)
+
+| Metric | Count |
+|--------|-------|
+| Gaps taken to the developer | 5 |
+| Resolved (test written, green) | 4 (G-1, G-2, G-3, G-5) |
+| Not tested by recommendation | 1 (G-4) |
+| Escalated | 0 |
+
+At the orchestrator's question the developer selected "Fix all gaps" for G-1, G-2, G-3 and G-5;
+G-4 gets no test. Four tests were added, additively, to two existing files (no new file, so
+`tests/suite_shards.json` is untouched), in commit `973b1f04a6cd7a097c4c04ef93665934c1179fd3`
+(name-status: `M tests/test_demo3_debt_pins.py`, `M tests/test_demo3_debt_records.py`; porcelain
+count 265 before and after).
+
+**These tests were added after the measured commit `d0667e2278`.** They ran in a gate (the runs
+below) and not inside a shard run; the close run in `39-SUITE-RUN.md` does not include them, and
+`39-SUITE-MEASURE-PHASE-39.json` was not changed.
+
+| Gap | Test | Asserts | Control messages |
+|-----|------|---------|------------------|
+| G-1 | `test_demo3_debt_pins.py::test_the_milestone_audit_is_tracked_and_unchanged` | the audit is tracked at HEAD with blob `a43fe761465f7a35cca3fbf6696511f9d1a14e9a`, and its working bytes equal that blob's (CRLF checkout excepted when the blob holds no CR) | `<path> is not tracked at HEAD`; `<path> blob <x> != pinned <y>`; `<path> on disk differs from its blob at HEAD`; a CRLF checkout reports nothing |
+| G-2 | `test_demo3_debt_pins.py::test_the_single_file_commits_changed_one_path_each` | `ac4940634d` (checkpoint record), `a5fa4d30c6` (audit), `4d51311281` (35-UAT.md): one parent, exactly the one expected path changed, ancestor of HEAD, read through `read_commit`, `diff_tree_blobs` and `is_ancestor` | `<label>: expected one parent, got 2`; `<label>: expected only <path> changed, got [...]` (two paths, and the wrong path); `<label>: commit is not an ancestor of HEAD` |
+| G-3 | `test_demo3_debt_pins.py::test_the_reader_the_bound_record_and_the_goldens_are_unchanged_since_base` | the blobs at HEAD of 8 paths equal their blobs at base `87b5711700`: `src/hayes_verify/demo1a_git_reader.py`; `docs/demo3/RUN_REQUEST_RULING_RECORD.json`; `docs/demo3/FIXTURE_RUN_PACKAGE.json`; `docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json`; the four `package.json` files under `tests/fixtures/demo1a/golden/` (exactly 8 pinned at base, so the pin cannot go vacuous) | `pinned file changed since base: ...`; `pinned file removed since base: ...`; `pinned path added since base: ...`; an unrelated added path reports nothing |
+| G-5 | `test_demo3_debt_records.py::test_the_reaudit_file_exists_and_was_committed_after_the_close_run` | the re-audit file is tracked at HEAD, added by the pinned commit `db7a20de49826d1ac30b6adca95612eaea5295b0` (one parent), an ancestor of HEAD, a descendant of `d0667e2278268d5721d66490372c3da5a63e0a42`, and parses to a non-empty `audit_items` list; `reaudit_problems` is deliberately not asserted empty (29 messages is the true result) | `the re-audit file is not tracked at HEAD`; `... was not added by the pinned commit`; `... commit is not an ancestor of HEAD`; `... commit is not a descendant of the close run commit`; `the re-audit holds no tech_debt items` |
+
+Which paths are "the goldens" was read from ROADMAP Phase 39 criterion 1 ("the GATE-02 ruling
+record, the goldens, `src/hayes_verify/demo1a_git_reader.py` and the recorded figures"), D39-09 and
+`39-CONTEXT.md` ("the goldens stay as they are"), and from `tests/test_demo3_fixture_run_goldens.py`
+("the two committed goldens", `docs/demo3/FIXTURE_RUN_PACKAGE.json` and
+`FIXTURE_RUN_TEST_ONLY_ARTIFACT.json`, the paths named by the Phase 37 driver) and the four
+`tests/fixtures/demo1a/golden/*/package.json` golden packages of Phases 21 and 26. Both sets are pinned
+because the roadmap word does not pick one. The recorded manifest figures were already pinned.
+
+**Runs after the commit, one process each, pytest's own final line:**
+
+| Target | Final line | Wall s |
+|--------|-----------|--------|
+| `tests/test_demo3_debt_pins.py` | `18 passed in 42.44s` | 42.9 |
+| `tests/test_demo3_debt_records.py` | `40 passed in 56.46s` | 57.6 |
+| `tests/test_demo3_debt_reader_callers.py` | `15 passed in 1.61s` | 2.6 |
+| `tests/test_suite_shard_partition.py` | `11 passed in 1.08s` | 1.7 |
+| `tests/test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_over_length_line` | `1 passed in 0.27s` | 0.6 |
+| `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record` | `1 passed in 18.44s` | 18.8 |
+| `tests/test_aa4_suite_credential_sweep.py` | `29 passed in 4.36s` | 4.9 |
+
+All read 0 failed. Ruff check of the two edited files: `All checks passed!` (no `--fix`, no format).
+
+**State after the gap fill.** Gaps G-1, G-2, G-3 and G-5 are resolved. Open: G-4 (a one-time
+observation, no test recommended) and the TD-02 clause "no change to the bytes of a certified, pinned
+or bound file" for every file outside the eight pinned paths. `nyquist_compliant` stays `false` for
+that reason, and the latency box stays unticked because `test_demo3_debt_checkpoint.py` is 62.5 s.
+Not run here: the three-shard close run, which does not cover these tests.

@@ -271,3 +271,165 @@ def test_a_moved_recorded_figure_is_reported(form: str) -> None:
     else:
         moved["unsharded_collected"] += 1
     assert recorded_figure_problems(base, moved) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# Nyquist gap fill (39-VALIDATION.md G-1, G-2, G-3). Added after the measured commit d0667e2278.
+# ---------------------------------------------------------------------------------------------
+# The milestone audit's path is built from fragments so that no string constant names the file.
+AUDIT_PATH: Final[str] = ".planning/" + "v5.0-MILESTONE-" + "AUDIT" + ".md"
+AUDIT_BLOB: Final[str] = "a43fe761465f7a35cca3fbf6696511f9d1a14e9a"
+CHECKPOINT_PATH: Final[str] = (
+    ".planning/phases/39-address-tech-debt-33-38/39-CHECKPOINT-DEBT-ACCEPTANCE.md"
+)
+SINGLE_FILE_COMMITS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("checkpoint ruling", "ac4940634d5f80a7b71095f336d69a8ca6329503", CHECKPOINT_PATH),
+    ("milestone audit", "a5fa4d30c6877956920c68ae233140cc9f13a18e", AUDIT_PATH),
+    ("Phase 35 acceptance record", "4d513112819fcb21d9eebad0811b31c69cd61e1c", UAT_PATH),
+)
+# The goldens, from ROADMAP Phase 39 criterion 1 and D39-09: the two Phase 37 goldens and the four
+# Phase 21 and 26 golden packages, beside the reader and the GATE-02 ruling record.
+PINNED_PATHS: Final[tuple[str, ...]] = (
+    "src/hayes_verify/demo1a_git_reader.py",
+    "docs/demo3/RUN_REQUEST_RULING_RECORD.json",
+    "docs/demo3/FIXTURE_RUN_PACKAGE.json",
+    "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.json",
+)
+PINNED_PREFIX: Final[str] = "tests/fixtures/demo1a/golden/"
+PINNED_COUNT: Final[int] = 8
+
+
+def record_unchanged_problems(
+    path: str, head_blob: str | None, pinned_blob: str, committed: bytes, on_disk: bytes
+) -> list[str]:
+    """Empty when a tracked record has its pinned blob at HEAD and the same bytes on disk."""
+    problems: list[str] = []
+    if head_blob is None:
+        problems.append(f"{path} is not tracked at HEAD")
+    elif head_blob != pinned_blob:
+        problems.append(f"{path} blob {head_blob} != pinned {pinned_blob}")
+    if b"\r" not in committed:
+        on_disk = on_disk.replace(b"\r\n", b"\n")
+    if on_disk != committed:
+        problems.append(f"{path} on disk differs from its blob at HEAD")
+    return problems
+
+
+def test_the_milestone_audit_is_tracked_and_unchanged() -> None:
+    head = _head()
+    blobs = reader.walk_blobs(head, repository_root=REPO_ROOT)
+    head_blob = blobs[AUDIT_PATH][1] if AUDIT_PATH in blobs else None
+    committed = rb.blob_bytes_at(head, AUDIT_PATH, repository_root=REPO_ROOT)
+    on_disk = (REPO_ROOT / AUDIT_PATH).read_bytes()
+    assert record_unchanged_problems(AUDIT_PATH, head_blob, AUDIT_BLOB, committed, on_disk) == []
+    # Controls, in memory: an untracked file, a changed blob, a changed byte on disk, and a
+    # CRLF checkout that must not be reported.
+    assert record_unchanged_problems(AUDIT_PATH, None, AUDIT_BLOB, committed, on_disk) == [
+        f"{AUDIT_PATH} is not tracked at HEAD"
+    ]
+    other = "0" * 40
+    assert record_unchanged_problems(AUDIT_PATH, other, AUDIT_BLOB, committed, on_disk) == [
+        f"{AUDIT_PATH} blob {other} != pinned {AUDIT_BLOB}"
+    ]
+    changed = committed[:-1] + (b"X" if committed[-1:] != b"X" else b"Y")
+    assert record_unchanged_problems(AUDIT_PATH, AUDIT_BLOB, AUDIT_BLOB, committed, changed) == [
+        f"{AUDIT_PATH} on disk differs from its blob at HEAD"
+    ]
+    crlf = committed.replace(b"\n", b"\r\n")
+    assert record_unchanged_problems(AUDIT_PATH, AUDIT_BLOB, AUDIT_BLOB, committed, crlf) == []
+
+
+def single_file_commit_problems(
+    label: str, facts: tuple[bool, int, list[str]], expected_path: str
+) -> list[str]:
+    """Empty when a commit is an ancestor of HEAD, has one parent and changed only one path."""
+    is_ancestor, parent_count, changed = facts
+    problems: list[str] = []
+    if not is_ancestor:
+        problems.append(f"{label}: commit is not an ancestor of HEAD")
+    if parent_count != 1:
+        problems.append(f"{label}: expected one parent, got {parent_count}")
+    elif changed != [expected_path]:
+        problems.append(f"{label}: expected only {expected_path} changed, got {changed}")
+    return problems
+
+
+def _single_file_facts(commit: str) -> tuple[bool, int, list[str]]:
+    head = _head()
+    ancestor = reader.is_ancestor(commit, head, repository_root=REPO_ROOT)
+    parents = reader.read_commit(commit, repository_root=REPO_ROOT)["parents"]
+    if len(parents) != 1:
+        return ancestor, len(parents), []
+    changed = reader.diff_tree_blobs(parents[0], commit, repository_root=REPO_ROOT)
+    return ancestor, 1, sorted(changed)
+
+
+def test_the_single_file_commits_changed_one_path_each() -> None:
+    for label, commit, path in SINGLE_FILE_COMMITS:
+        facts = _single_file_facts(commit)
+        assert single_file_commit_problems(label, facts, path) == [], label
+    label, _commit, path = SINGLE_FILE_COMMITS[0]
+    good = (True, 1, [path])
+    assert single_file_commit_problems(label, good, path) == []
+    assert single_file_commit_problems(label, (True, 2, []), path) == [
+        f"{label}: expected one parent, got 2"
+    ]
+    assert single_file_commit_problems(label, (True, 1, [path, "a/b.md"]), path) == [
+        f"{label}: expected only {path} changed, got {[path, 'a/b.md']}"
+    ]
+    assert single_file_commit_problems(label, (True, 1, ["a/b.md"]), path) == [
+        f"{label}: expected only {path} changed, got {['a/b.md']}"
+    ]
+    assert single_file_commit_problems(label, (False, 1, [path]), path) == [
+        f"{label}: commit is not an ancestor of HEAD"
+    ]
+
+
+def _is_pinned(path: str) -> bool:
+    return path in PINNED_PATHS or path.startswith(PINNED_PREFIX)
+
+
+def pinned_since_base_problems(base_map: dict[str, str], head_map: dict[str, str]) -> list[str]:
+    """Differences, over the pinned paths only, between two path-to-blob maps."""
+    base = {p: b for p, b in base_map.items() if _is_pinned(p)}
+    head = {p: b for p, b in head_map.items() if _is_pinned(p)}
+    problems: list[str] = []
+    for path, blob in sorted(base.items()):
+        if path not in head:
+            problems.append(f"pinned file removed since base: {path}")
+        elif head[path] != blob:
+            problems.append(f"pinned file changed since base: {path} {blob} -> {head[path]}")
+    for path in sorted(set(head) - set(base)):
+        problems.append(f"pinned path added since base: {path}")
+    return problems
+
+
+def _blob_map(commit: str) -> dict[str, str]:
+    blobs = reader.walk_blobs(commit, repository_root=REPO_ROOT)
+    return {p: b for p, (_mode, b) in blobs.items()}
+
+
+def test_the_reader_the_bound_record_and_the_goldens_are_unchanged_since_base() -> None:
+    head = _head()
+    assert reader.is_ancestor(BASE_COMMIT, head, repository_root=REPO_ROOT)
+    base_map = _blob_map(BASE_COMMIT)
+    head_map = _blob_map(head)
+    pinned_at_base = [p for p in base_map if _is_pinned(p)]
+    assert len(pinned_at_base) == PINNED_COUNT, sorted(pinned_at_base)
+    assert set(PINNED_PATHS) <= set(pinned_at_base)
+    assert pinned_since_base_problems(base_map, head_map) == []
+    first = PINNED_PATHS[0]
+    changed = dict(head_map, **{first: "9" * 40})
+    assert pinned_since_base_problems(base_map, changed) == [
+        f"pinned file changed since base: {first} {base_map[first]} -> {'9' * 40}"
+    ]
+    removed = {p: b for p, b in head_map.items() if p != PINNED_PATHS[1]}
+    assert pinned_since_base_problems(base_map, removed) == [
+        f"pinned file removed since base: {PINNED_PATHS[1]}"
+    ]
+    added = dict(head_map, **{PINNED_PREFIX + "planted/package.json": "5" * 40})
+    assert pinned_since_base_problems(base_map, added) == [
+        f"pinned path added since base: {PINNED_PREFIX}planted/package.json"
+    ]
+    unrelated = dict(head_map, **{"docs/demo3/UNRELATED.md": "5" * 40})
+    assert pinned_since_base_problems(base_map, unrelated) == []

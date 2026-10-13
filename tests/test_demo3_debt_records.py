@@ -1761,3 +1761,68 @@ def test_a_table_row_with_no_leading_pipe_is_reported() -> None:
         _edit_cell(lines, row_id, 3, "check")
         _edit_cell(lines, row_id, 4, _UNRELATED_NODE + " (plan 39-12).")
     assert continuation_problems("\n".join(lines) + "\nTally after plan 39-12: planted.\n") == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Nyquist gap fill (39-VALIDATION.md G-5). Added after the measured commit d0667e2278, so it ran
+# in a gate and not in a shard run.
+# ---------------------------------------------------------------------------------------------
+# The re-audit's path is built from fragments so that no string constant names the file.
+REAUDIT_PATH: Final[str] = ".planning/" + "v5.0-MILESTONE-" + "AUDIT" + "-R2.md"
+REAUDIT_COMMIT: Final[str] = "db7a20de49826d1ac30b6adca95612eaea5295b0"
+CLOSE_RUN_COMMIT: Final[str] = "d0667e2278268d5721d66490372c3da5a63e0a42"
+
+
+def reaudit_commit_problems(
+    tracked: bool, added_by_commit: bool, is_ancestor_of_head: bool, after_run: bool, items: int
+) -> list[str]:
+    """Empty when the re-audit is tracked, was added by a commit after the close run, and parses."""
+    problems: list[str] = []
+    if not tracked:
+        problems.append("the re-audit file is not tracked at HEAD")
+    if not added_by_commit:
+        problems.append("the re-audit file was not added by the pinned commit")
+    if not is_ancestor_of_head:
+        problems.append("the re-audit commit is not an ancestor of HEAD")
+    if not after_run:
+        problems.append("the re-audit commit is not a descendant of the close run commit")
+    if items < 1:
+        problems.append("the re-audit holds no tech_debt items")
+    return problems
+
+
+def test_the_reaudit_file_exists_and_was_committed_after_the_close_run() -> None:
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    blobs = reader.walk_blobs(head, repository_root=REPO_ROOT)
+    parents = reader.read_commit(REAUDIT_COMMIT, repository_root=REPO_ROOT)["parents"]
+    assert len(parents) == 1
+    changed = reader.diff_tree_blobs(parents[0], REAUDIT_COMMIT, repository_root=REPO_ROOT)
+    added = sorted(path for path, change in changed.items() if change["status"] == "ADDED")
+    text = rb.blob_bytes_at(head, REAUDIT_PATH, repository_root=REPO_ROOT)
+    items = audit_items(text.decode("utf-8").replace("\r\n", "\n"))
+    facts = (
+        REAUDIT_PATH in blobs,
+        REAUDIT_PATH in added,
+        reader.is_ancestor(REAUDIT_COMMIT, head, repository_root=REPO_ROOT),
+        REAUDIT_COMMIT != CLOSE_RUN_COMMIT
+        and reader.is_ancestor(CLOSE_RUN_COMMIT, REAUDIT_COMMIT, repository_root=REPO_ROOT),
+        len(items),
+    )
+    assert reaudit_commit_problems(*facts) == []
+    # Controls through the pure function, fed planted facts. The result of `reaudit_problems` on
+    # this file is not asserted: it is a non-empty list, and that is the true result.
+    assert reaudit_commit_problems(False, True, True, True, 3) == [
+        "the re-audit file is not tracked at HEAD"
+    ]
+    assert reaudit_commit_problems(True, False, True, True, 3) == [
+        "the re-audit file was not added by the pinned commit"
+    ]
+    assert reaudit_commit_problems(True, True, False, True, 3) == [
+        "the re-audit commit is not an ancestor of HEAD"
+    ]
+    assert reaudit_commit_problems(True, True, True, False, 3) == [
+        "the re-audit commit is not a descendant of the close run commit"
+    ]
+    assert reaudit_commit_problems(True, True, True, True, 0) == [
+        "the re-audit holds no tech_debt items"
+    ]

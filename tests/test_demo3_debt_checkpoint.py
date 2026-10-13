@@ -1180,7 +1180,9 @@ def disk_record_problems(commit: str, on_disk: bytes, blob_at=None) -> list[str]
     For plan 39-11: a row may cite a commit whose record holds the answer while a later commit
     puts other bytes on disk. Nothing is normalised here, line endings included: `on_disk` is the
     raw file content. `blob_at(commit, path)` returns bytes; by default it is the builder's blob
-    read. No test applies this to the real record while no row is ruled at a commit.
+    read. Since plan 39-11, `test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted`
+    applies this to the real record at the commit its ruled rows cite, so that test fails on a
+    checkout that converts line endings.
     """
     read = rb.blob_bytes_at if blob_at is None else blob_at
     try:
@@ -2159,6 +2161,14 @@ def evidence_problems(rows, checkpoint_text_at) -> list[str]:
 
 
 def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> None:
+    """The disposition rows and the carried-forward section agree with the checkpoint record.
+
+    Checkout dependence, by design (CR39R4-W4): this test compares the working-tree bytes of
+    the checkpoint record, read raw and not normalised, with the record's blob at the ruling
+    commit the rows cite (`disk_record_problems`). A checkout that converts line endings, or
+    any other change to the file's bytes, fails it. That is the point of the comparison: the
+    record on disk must be the committed ruling, byte for byte.
+    """
     text = disposition_text()
     rows = parse_record(text)["disp"]
     items, tallies, defects = carried_forward(text)

@@ -2188,6 +2188,7 @@ def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> No
     assert evidence_problems(rows, _real_checkpoint_text_at) == []  # CR39R4-W1
     assert carried_section_problems(text, _real_checkpoint_text_at) == []  # CR39R4-W2
     assert tally_order_problems(text) == []  # CR39R5-W4
+    assert prefix_problems(rows) == []  # CR39R5-W3
 
 
 def _planted_rows(carried_state: str = "NOT YET RULED") -> list[tuple[str, ...]]:
@@ -2644,3 +2645,107 @@ def test_the_tally_lines_are_one_per_plan_in_order_and_the_earlier_ones_pinned()
         "a tally line of plan 39-08 above the last one is not the pinned line",
     ]
 
+
+# CR39R5-W3: the Evidence text before the generated sentence of each checkpoint-routed row,
+# pinned by sha256 (measured by script from the record as committed; the text runs from the
+# start of the cell to its last `After the checkpoint:`). The sentence itself is generated and
+# compared by `evidence_problems`; this pins the wording no check could read.
+PINNED_PREFIX_SHA256: Final[dict[str, str]] = {
+    "TD33-04b": "567cba773cf293fbed4771433d37fd6ed9945e54a71f82fa584c90d31445eb27",
+    "TD33-05": "4511bc11fd5d19c007590cc7c8d6633f64ec9c80b95c4c5cc9c9596a5888d49c",
+    "TD33-06": "b77c48d32fad0c8c8feb0aadb10e4e9035268405a0345718c6a08d72543035eb",
+    "TD34-01": "19665a7200423afe202718527d30b44e808ef26b165662594c45b0ff414e0c09",
+    "TD34-02b": "b33f5033d11c31e168a68c78d0c655fba51f9d1a4736d53d02b869c9a794233a",
+    "TD35-01b": "d3a6926a7535dc95b394c9b202f5fe964c65baa99ffc05c7df3bd6425a72bf93",
+    "TD35-02": "0196429b26b39e8ab5bc6b45189005c95ea0bd50ad3970ad08c43178f31ab3d2",
+    "TD35-03": "572228625071f085f21a02bb8fe6e8bb5161274ebfc41d20a3c3bf0665f490e6",
+    "TD35-05": "1c50f09413fed45b3a37cd638f9fd2694cc5124bda385fc13abfc208cd3fb5f5",
+    "TD35-06c": "f8077071a47a1b7715af0764e9cac689bed9894ecdca0030e892a55110fad061",
+    "TD36-02": "572228625071f085f21a02bb8fe6e8bb5161274ebfc41d20a3c3bf0665f490e6",
+    "TD36-03": "277d14a0466bd2eb19ac51dffd9324d242b100994c28d45c713b085508c82151",
+    "TD36-04": "56d7331d7cd1a909269c3e4b30203bd15aa2d500f639f25185ab8cb28e982946",
+    "TD37-04": "64cf85ce16958df92cb73e492e46b4198607d2e3e9e8aa5caecd6c847abcda7c",
+    "TD37-06": "c7ba9571b390fcda8e53efd2f94a73bfd4c1637cec1675ee734d3b2839129e7c",
+    "TD37-07b": "1aaff6cd0b53bca99107281af7cd8abc838549c9f01f2239fb8840cce09407b3",
+    "TD37-10": "ee928c6c9b17b076685c1c4a84635795840d81d51ee5b31b6a97eeb21ef4c365",
+    "TD38-01b": "9afd614066df248027e4effc4b4dd4d0068b7fb547d4e9ff0815b8c532a9ba89",
+    "TD38-05b": "ad854e60fd0fd8a4f18f0829be85ee00c2285f1942ef821388c4bd5ad27b628d",
+    "TD38-06a": "05f5a0504401958d560041c8c8406f61f96f2223454c07bc2b41513063d7b6ed",
+    "TD38-06b": "1aaff6cd0b53bca99107281af7cd8abc838549c9f01f2239fb8840cce09407b3",
+    "TD38-07b": "a9af7e55e9c8e7446856691d0b11e77f3002f4888d9b0e069bc37ec26be3fff0",
+    "TD38-08": "f288f6d3084f432f2d5f84c756d4d4e6f706a8362de9a2d8e8bbcaddab22d940",
+    "TD38-09": "c7a973abb7a26e04de1263e96470a636289c3ed14e7ad7df0f8bd1ccb6d9f956",
+    "TD38-10": "31f6c80bf448c201c7b9b33f91cdffa6afb910a29f8a6b4e156d43cce285454f",
+    "TDMS-01b": "34e34898ec3929fa481b2eda7c8592dfac3c1e1484a7daf610afad9056af0ab8",
+    "TDMS-02": "16e1737cf52dd612157325d8859d10b4f92d8f984b904aa2aa961ea05aa40e33",
+    "TDMS-03": "04b58025878348f9eac7a3dc47b591b4825bcc1c57877229c29567d9d667dcfc",
+    "TDMS-04b": "60291617f43593d2df24c8c0f94e6bcafcd41bd5b33f3d1d5a8a92d48976a996",
+}
+_SENTENCE_START: Final[str] = "After the checkpoint:"
+
+
+def prefix_problems(rows) -> list[str]:
+    """One message per checkpoint-routed row whose Evidence before the sentence is not pinned."""
+    problems: list[str] = []
+    routed = [row for row in rows if row[3].startswith("checkpoint:")]
+    for row in routed:
+        row_id, evidence = row[0], row[4]
+        at = evidence.rfind(_SENTENCE_START)
+        prefix = evidence if at < 0 else evidence[:at]
+        if row_id not in PINNED_PREFIX_SHA256:
+            problems.append(f"{row_id}: a checkpoint-routed row with no pinned Evidence wording")
+        elif hashlib.sha256(prefix.encode("utf-8")).hexdigest() != PINNED_PREFIX_SHA256[row_id]:
+            problems.append(
+                f"{row_id}: the Evidence before the generated sentence is not the pinned wording"
+            )
+    for row_id in sorted(set(PINNED_PREFIX_SHA256) - {row[0] for row in routed}):
+        problems.append(f"{row_id}: a pinned row is no longer routed to a checkpoint")
+    return problems
+
+
+def test_the_evidence_wording_before_the_generated_sentence_is_pinned() -> None:
+    # CR39R5-W3: the reviewer's planted wordings. Each passed `evidence_problems`.
+    rows = parse_record(disposition_text())["disp"]
+    assert len(PINNED_PREFIX_SHA256) == 29
+    assert prefix_problems(rows) == []
+    real = {row[0]: row for row in rows}
+    read: dict[str, str] = {}
+
+    def text_at(commit: str) -> str:
+        if commit not in read:
+            read[commit] = _real_checkpoint_text_at(commit)
+        return read[commit]
+
+    def found(row_id: str, wording: str) -> list[str]:
+        evidence = real[row_id][4]
+        sentence = evidence[evidence.rfind(_SENTENCE_START) :]
+        planted = _with_row(rows, row_id, real[row_id][2], wording + sentence)
+        assert evidence_problems(planted, text_at) == [], row_id
+        return prefix_problems(planted)
+
+    def message(row_id: str) -> str:
+        return f"{row_id}: the Evidence before the generated sentence is not the pinned wording"
+
+    # 1 and 2: other words before the sentence, on a ruled row and on an open one.
+    assert found("TD33-05", "Planted wording that the record does not hold. ") == [
+        message("TD33-05")
+    ]
+    assert found("TD34-01", "Planted wording on 2026-10-12. ") == [message("TD34-01")]
+    # 3. A second sentence of the same opening before the real one.
+    assert found("TD33-05", "After the checkpoint: planted, in full. ") == [message("TD33-05")]
+    # 4. A short commit id, which is not counted as a commit by the other check.
+    assert found("TD33-05", "Superseded at 0013312c13, planted. ") == [message("TD33-05")]
+    # 5. The earlier wording removed entirely, or changed by one character.
+    assert found("TD33-05", "") == [message("TD33-05")]
+    wording = real["TD33-05"][4][: real["TD33-05"][4].rfind(_SENTENCE_START)]
+    assert found("TD33-05", wording) == []
+    assert found("TD33-05", wording.replace("D39-16", "D39-17", 1)) == [message("TD33-05")]
+    # A row that leaves its checkpoint route, and a routed row that has no pin.
+    moved = [
+        row[:3] + ("close-run",) + row[4:] if row[0] == "TD33-05" else row for row in rows
+    ]
+    assert prefix_problems(moved) == ["TD33-05: a pinned row is no longer routed to a checkpoint"]
+    extra = [*rows, ("TD39-99", "item", "ruled", "checkpoint:G1", "planted")]
+    assert prefix_problems(extra) == [
+        "TD39-99: a checkpoint-routed row with no pinned Evidence wording"
+    ]

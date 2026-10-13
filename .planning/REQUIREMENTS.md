@@ -116,7 +116,7 @@ Fixtures only. The GATE-02 ruling record at `d667f67bda` is not re-opened.
       `tech_debt` block exactly once, as closed (naming its enforcing check), ruled (citing the ruling's
       file and commit) or NOT YET RULED; a named test proves the coverage and that every cited ruling
       matches its source bytes.
-- [ ] **TD-02**: The enforcement gaps selected for a fix (G4, G5, I4, CR38R3-W1, CR38R3-W2, CR38-W3, the
+- [x] **TD-02**: The enforcement gaps selected for a fix (G4, G5, I4, CR38R3-W1, CR38R3-W2, CR38-W3, the
       CLAUDE.md citation, and the two 37-SECURITY rows) are each closed by a named test with a negative
       control, with no change to the bytes of a certified, pinned or bound file.
 - [x] **TD-03**: A committed suite measurement record holds the Phase 39 close run's per-shard collected
@@ -174,7 +174,7 @@ Fixtures only. The GATE-02 ruling record at `d667f67bda` is not re-opened.
 | GATE-01 | Phase 38 | Complete |
 | GATE-02 | Phase 38 | Complete |
 | TD-01 | Phase 39 | Complete |
-| TD-02 | Phase 39 | Pending |
+| TD-02 | Phase 39 | Complete |
 | TD-03 | Phase 39 | Complete |
 | TD-04 | Phase 39 | Complete |
 | TD-05 | Phase 39 | Complete |

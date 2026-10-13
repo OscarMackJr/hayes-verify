@@ -16,9 +16,18 @@ sweep modules are compared with their blobs at the Phase 37 baseline, with the b
 with the bytes on disk.
 
 A host given where it cannot be read as a literal is reported rather than skipped (review fix
-CR39-W6): a `host` keyword or default that is not a string constant, and an f-string share path
-whose host comes from a replacement field. A host passed by position, a share path joined with `+`
-and a path spelled with forward slashes are still not seen.
+CR39-W6) in three forms only: a `host` keyword that is not a string constant, a `host` default of a
+`def` or `lambda` that is not a string constant, and an f-string that begins with two literal
+backslashes and takes its host from a replacement field.
+
+What is read, in full (review fix CR39R2-W3): a literal `host=` keyword, a literal `host` default,
+and a string literal of the form two backslashes, host, backslash. Every other way of giving a host
+gives no site and no problem. Known examples, not a complete list: a host passed by position; a
+share path joined with `+`; a path spelled with forward slashes; an f-string that begins with a
+replacement field or takes its two backslashes from one; a bytes literal; pieces passed to a join
+call; `**{"host": ...}`; a keyword with another name such as `hostname`; a dict key; an attribute
+assignment; a host bound to a variable first; `functools.partial`. `HOST_FLOOR` catches an existing
+literal leg that is retargeted through one of these, not a new leg.
 
 Not shown: the loopback check reads literals in two test files and cannot see an operating-system
 share access. The baseline check pins four files to one commit; a later milestone that edits one of
@@ -32,6 +41,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import Final
 
@@ -55,6 +65,12 @@ SWEEP_MODULES: Final[tuple[str, ...]] = (
     "tests/test_aa4_run_record_sink.py",
     "tests/test_demo3_layer_hygiene.py",
 )
+
+
+# CR39R2-W3: a `lambda` has parameter defaults too, so its `host` default is read like a `def`'s.
+_WITH_DEFAULTS: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+# A device path to a local drive (two backslashes, `?` or `.`, a drive letter): it has no host.
+_LOCAL_DEVICE: Final = re.compile("^" + re.escape(BS + BS) + "[?.]" + re.escape(BS) + "[A-Za-z]:")
 
 
 def _share_host(value: str) -> str | None:
@@ -85,7 +101,7 @@ def host_sites(source_text: str) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
     claimed: set[int] = set()
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, _WITH_DEFAULTS):
             args = node.args
             positional = [*args.posonlyargs, *args.args]
             pairs = list(zip(positional[len(positional) - len(args.defaults) :], args.defaults))
@@ -127,13 +143,13 @@ def unread_host_sites(source_text: str) -> list[tuple[int, str]]:
 
     Three forms: a keyword argument named `host` whose value is not a string constant, a
     default of a parameter named `host` that is not a string constant, and an f-string that
-    begins with two backslashes and takes its host from a replacement field. Not covered: a
-    host passed by position, a share path built with `+`, and a path spelled with forward
-    slashes.
+    begins with two backslashes and takes its host from a replacement field. A `lambda` default
+    counts as a default. An f-string device path to a local drive is not a host. The forms that
+    are not read at all are listed, as examples, in the module docstring.
     """
     found: list[tuple[int, str]] = []
     for node in ast.walk(ast.parse(source_text)):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, _WITH_DEFAULTS):
             args = node.args
             positional = [*args.posonlyargs, *args.args]
             pairs = list(zip(positional[len(positional) - len(args.defaults) :], args.defaults))
@@ -148,6 +164,8 @@ def unread_host_sites(source_text: str) -> list[tuple[int, str]]:
         elif isinstance(node, ast.JoinedStr):
             first = node.values[0] if node.values else None
             if _is_text(first) and first.value.startswith(BS + BS):
+                if _LOCAL_DEVICE.match(first.value):
+                    continue  # CR39R2-W3: the literal names a local drive, so no host follows
                 host = _share_host(first.value)
                 # The literal part must hold the whole host segment, closed by a backslash.
                 if host is None or (BS + host + BS) not in first.value:
@@ -324,3 +342,40 @@ def test_a_cr_bearing_baseline_is_compared_with_the_disk_by_raw_bytes() -> None:
     # The four real baselines hold no CR, so the real comparison is the LF-form one.
     for module in SWEEP_MODULES:
         assert b"\r" not in rb.blob_bytes_at(PHASE_37_BASELINE, module), module
+
+
+def test_a_lambda_host_default_is_read_like_a_def_default() -> None:
+    # CR39R2-W3: before, a literal remote host as a `lambda` default gave no site and no problem.
+    remote = f'share = lambda path, host="{_REMOTE}": path\n'
+    assert host_sites(remote) == [(1, _REMOTE)]
+    assert loopback_problems({"planted.py": remote}) == [
+        f"planted.py:1: host {_REMOTE!r} is not loopback"
+    ]
+    keyword_only = f'share = lambda path, *, host="{_REMOTE}": path\n'
+    assert loopback_problems({"planted.py": keyword_only}) == [
+        f"planted.py:1: host {_REMOTE!r} is not loopback"
+    ]
+    local = 'share = lambda path, host="localhost": path\n'
+    assert host_sites(local) == [(1, "localhost")]
+    assert loopback_problems({"planted.py": local}) == []
+    named = "share = lambda path, host=REMOTE: path\n"
+    assert loopback_problems({"planted.py": named}) == [
+        "planted.py:1: a host given as a non-literal default cannot be read"
+    ]
+
+
+def test_a_local_device_path_f_string_is_not_reported_as_an_unread_host() -> None:
+    # CR39R2-W3: the false positive. A device path to a drive letter has no host segment.
+    for mark in ("?", "."):
+        device = 'value = f"' + BS * 4 + mark + BS * 2 + "C:" + BS * 2 + '{name}"\n'
+        assert ast.parse(device).body
+        assert unread_host_sites(device) == [], mark
+        assert loopback_problems({"planted.py": device}) == [], mark
+    # The same prefix without a literal drive letter can still take a host from the field.
+    message = "planted.py:1: a host given as a non-literal f-string cannot be read"
+    open_device = 'value = f"' + BS * 4 + "?" + BS * 2 + '{rest}"\n'
+    assert loopback_problems({"planted.py": open_device}) == [message]
+    unc = 'value = f"' + BS * 4 + "?" + BS * 2 + "UNC" + BS * 2 + "{h}" + BS * 2 + 'c$"\n'
+    assert loopback_problems({"planted.py": unc}) == [message]
+    drive_like_host = 'value = f"' + BS * 4 + "C:{h}" + BS * 2 + 'x"\n'
+    assert loopback_problems({"planted.py": drive_like_host})[-1] == message

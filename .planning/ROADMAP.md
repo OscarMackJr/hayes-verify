@@ -8,7 +8,7 @@
 - ✅ **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (shipped 2026-09-15)
 - ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
 - ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
-- 🚧 **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–38 (in progress)
+- ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -174,7 +174,7 @@ blocking checkpoint. Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rul
   byte-identically offline, the acceptance packet discloses per-state counts with no
   aggregate score, and a blocking checkpoint records the developer's own acceptance ruling
 
-### 🚧 v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution (Phases 33–39, in progress)
+### ✅ v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution (Phases 33–39, shipped 2026-10-13)
 
 **Milestone Goal:** Make the approved 21-control profile machine-evaluable end to end on fixtures,
 extend the reusable acquisition to the four evidence classes v4.1 lacked (service, organizational,

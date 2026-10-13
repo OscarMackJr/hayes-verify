@@ -1,5 +1,47 @@
 # Milestones
 
+## v5.0 DEMO-2+3 — Reusable Acquisition and Supported Control Execution (Shipped: 2026-10-13)
+
+**Phases completed:** 7 phases (33-39), 75 plans
+**Requirements:** 25/25 ticked (SUITE, DESIGN, W1, ACQ, EVAL, GATE, TD)
+**Timeline:** 2026-10-03 → 2026-10-13, 501 commits from `v4.1` to 8dd3b32485 (the close commits not counted)
+**Audit:** `v5.0-MILESTONE-AUDIT.md` (43 items) and `v5.0-MILESTONE-AUDIT-R2.md` (64 items) — both status `tech_debt`; the close rests on R2 plus the addendum below (C2); neither file is edited or moved
+
+**Delivered:** on fixtures only, the approved 21-control profile made machine-evaluable end to end: a
+sharded governed suite, a per-control evidence design labelled as Hayes proposals, a W1 request to EMS
+filed untransmitted, acquisition seams for the service, organizational, application and EMS classes,
+a collector and an evaluator for each of the 21 controls, and one fixture entry whose sealed package
+replays byte for byte. Under real EMS authority the package reads 21 of 21 UNSUPPORTED (live-reachable
+0); under the test-only applicability seam 16 controls are fixture-evaluable. The milestone ended at
+GATE-02, performed by the developer (R d667f67bda): a decision whether to request a new authorization.
+No run was prepared or started, CLAUDE.md § Scope is unamended, no network or target contact was
+made and no credential was used. Phase 39 then took the first audit's 43 debt items to a disposition record and a debt
+acceptance checkpoint performed by the developer (R39 ac4940634d: six groups "Accept", one, G2, "Not
+ruling now"), followed on 2026-10-13 by three rulings (cbdfe24f31): "Accept the five", "Counts as
+met", "Carry as recorded".
+
+**After the re-audit:** R2 (db7a20de49) was written before these, so where it differs they are the
+later facts. `/gsd-secure-phase 39` ran: 80 of 80 threat rows closed, 11 with a stated limit.
+`/gsd-validate-phase 39` ran: `partial`, `nyquist_compliant: false`; five gaps found, four tests added
+at 973b1f04a6 after the developer selected "Fix all gaps", one gap given no test. The three rulings at
+cbdfe24f31 were given. All 25 requirement boxes are ticked (R2 reads 24/25, TD-05 partial). Phase 39
+was marked complete by hand at 4cf4208119, so phases read 7/7 (R2 reads 6/7). Nothing else in R2's
+`tech_debt` list was closed by any of this, apart from its items about the secure and validate passes
+not having been run and its tracking item.
+
+**Known gaps at close:** carried by developer ruling, not fixed. The 64 items of R2 as it states
+them, including four rows that read `closed` while the condition each names still holds (TD33-01,
+TD33-02, TD37-02, TD38-04). Phase 39 validation partial (C3). Eleven known failing tests in every
+full-suite run (11 failed, 7129 passed, 1 skipped of 7141 at d0667e2278). Every shard over the 3600 s
+re-sharding threshold, re-sharding still an open developer decision. Tests added after d0667e2278 ran
+in gates and in no shard run, and the last fix round and the gap-fill tests had no review round. The
+standalone DEMO-0 pass was not repeated. The Phase 35 UAT was not performed. Eleven Phase 39
+`mitigate` rows name no test (ten name a command or a one-time step; one is the human
+checkpoint row). The certified reader still applies replace refs. The full list is in
+the archive.
+
+**Archive:** `milestones/v5.0-ROADMAP.md`, `milestones/v5.0-REQUIREMENTS.md`; close rulings `v5.0-CLOSE-RULINGS.md`. Next milestone: not defined.
+
 ## v4.1 DEMO-1B — One-Run Acceptance (Shipped: 2026-10-03)
 
 **Phases completed:** 5 phases (28-32), 35 plans

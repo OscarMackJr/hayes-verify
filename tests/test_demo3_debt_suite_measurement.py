@@ -29,6 +29,7 @@ import runpy
 from pathlib import Path
 from typing import Final
 
+import demo3_run_request_ruling_builder as rb
 import pytest
 
 from hayes_verify import demo1a_git_reader as reader
@@ -455,3 +456,89 @@ def test_a_planted_tracked_or_extra_file_moves_the_untracked_set(form: str, mess
     planted = untracked_manifest_files(manifest, tracked)
     assert planted != PINNED_UNTRACKED_MANIFEST_FILES
     assert untracked_problems(planted, PINNED_UNTRACKED_MANIFEST_FILES) == [message]
+
+
+# ---------------------------------------------------------------------------------------------
+# Round-5 review fixes (39-REVIEW-R5.md, ids CR39R5-*). Every plant is an in-memory copy.
+# ---------------------------------------------------------------------------------------------
+
+# CR39R5-C1: the commit the close run measured, as a literal. "In history" alone is true of any
+# ancestor and of HEAD. Limit: a literal makes a change deliberate; it cannot prove which commit
+# was measured once the run's output files are gone. 39-SUITE-RUN.md is the second written source.
+RUN_COMMIT: Final[str] = "d0667e2278268d5721d66490372c3da5a63e0a42"
+BASE_COMMIT: Final[str] = "87b5711700d9c5446c81c4686210d3860d4d17b8"
+RECORD_RELATIVE: Final[str] = ".planning/suite-runtime/SUITE-MEASURE-PHASE-39.json"
+THIS_RELATIVE: Final[str] = "tests/test_demo3_debt_suite_measurement.py"
+MANIFEST_RELATIVE: Final[str] = "tests/suite_shards.json"
+
+
+def tree_at(commit: str) -> set[str]:
+    """The paths of the tree at a commit."""
+    return set(reader.walk_blobs(commit, repository_root=ROOT))
+
+
+def manifest_files_at(commit: str) -> dict[str, list[str]]:
+    """Each shard's file list, as the manifest's blob at a commit holds it."""
+    manifest = json.loads(rb.blob_bytes_at(commit, MANIFEST_RELATIVE).decode("utf-8"))
+    return {shard["name"]: shard["files"] for shard in manifest["shards"]}
+
+
+def files_problems(record: dict, manifest_files: dict[str, list[str]], commit: str) -> list[str]:
+    """Why a shard's `files` are not the manifest's list for that shard, in the manifest's order."""
+    return [
+        f"{shard['name']}: files differ from the manifest's at {commit}"
+        for shard in record["shards"]
+        if shard["files"] != manifest_files.get(shard["name"])
+    ]
+
+
+def run_commit_problems(record: dict, measured: str, tree, manifest_files) -> list[str]:
+    """Why the record is not bound to the measured commit.
+
+    `measured` is the pinned commit; `tree(commit)` returns that commit's paths and
+    `manifest_files(commit)` its manifest's file lists. The record must name `measured`; the
+    tree it names must hold neither the record nor this test file, because a test that reads
+    the record cannot be inside the tree the run measured; and each shard's `files` must be the
+    manifest's at that commit.
+    """
+    commit = record["run_commit"]
+    problems: list[str] = []
+    if commit != measured:
+        problems.append(f"run_commit {commit} is not the measured commit {measured}")
+    paths = tree(commit)
+    for relative in (RECORD_RELATIVE, THIS_RELATIVE):
+        if relative in paths:
+            problems.append(f"{relative} exists in the tree at {commit}, so it was not measured")
+    return problems + files_problems(record, manifest_files(commit), commit)
+
+
+def test_the_record_names_the_measured_commit_and_is_absent_from_it() -> None:
+    record = _record()
+    assert record["run_commit"] == RUN_COMMIT
+    assert run_commit_problems(record, RUN_COMMIT, tree_at, manifest_files_at) == []
+    at_run = tree_at(RUN_COMMIT)
+    assert RECORD_RELATIVE not in at_run
+    assert THIS_RELATIVE not in at_run
+    assert MANIFEST_RELATIVE in at_run
+    files = manifest_files_at(RUN_COMMIT)
+    assert [shard["files"] for shard in record["shards"]] == [files[name] for name in SHARD_NAMES]
+    # Another ancestor, the Phase 39 base: in history, and not the commit measured.
+    base = dict(record, run_commit=BASE_COMMIT)
+    assert commit_form_problems(BASE_COMMIT) == []
+    problems = run_commit_problems(base, RUN_COMMIT, tree_at, manifest_files_at)
+    assert problems[0] == f"run_commit {BASE_COMMIT} is not the measured commit {RUN_COMMIT}"
+    # Even if the pin were moved to the base, its manifest does not hold the files the run ran.
+    moved = run_commit_problems(base, BASE_COMMIT, tree_at, manifest_files_at)
+    assert moved and all("files differ from the manifest's at " + BASE_COMMIT in p for p in moved)
+    assert problems[1:] == moved
+    # HEAD itself: in history too, but its tree holds the record and this file.
+    head = reader.resolve_head_commit(repository_root=ROOT)
+    assert head != RUN_COMMIT
+    at_head = dict(record, run_commit=head)
+    problems = run_commit_problems(at_head, RUN_COMMIT, tree_at, manifest_files_at)
+    assert problems[:3] == [
+        f"run_commit {head} is not the measured commit {RUN_COMMIT}",
+        f"{RECORD_RELATIVE} exists in the tree at {head}, so it was not measured",
+        f"{THIS_RELATIVE} exists in the tree at {head}, so it was not measured",
+    ]
+    assert run_commit_problems(at_head, head, tree_at, manifest_files_at) == problems[1:]

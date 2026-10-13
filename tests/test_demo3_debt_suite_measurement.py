@@ -23,6 +23,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 import runpy
@@ -31,6 +32,7 @@ from typing import Final
 
 import demo3_run_request_ruling_builder as rb
 import pytest
+import test_demo3_debt_records as debt_records
 
 from hayes_verify import demo1a_git_reader as reader
 
@@ -631,4 +633,109 @@ def test_each_shards_counts_equal_its_summary_line_and_its_files_the_manifests()
     replaced["shards"][0]["files"] = list(reversed(files["shard-1"]))
     assert files_problems(replaced, files, RUN_COMMIT) == [
         f"shard-1: files differ from the manifest's at {RUN_COMMIT}"
+    ]
+
+
+# CR39R5-W2: the Evidence cells of the four rows the close run closed, pinned by the sha256 of
+# the cell as the disposition record holds it (measured by script after the wording edits of
+# CR39R5-W5 and W6). Three of the four name the run commit; TD33-04a names no commit, because
+# its set was not measured by the run.
+CLOSED_EVIDENCE_SHA256: Final[dict[str, str]] = {
+    "TD33-01": "ae23f9947f53e338859ca5ce914ca56bb85b4bd16f71da860e1f0ac413bfc2f0",
+    "TD33-02": "1e73db70faaf22c2da4b16b3257454e802f3f50339b2ecefbd18ee319f2aa0e9",
+    "TD33-04a": "50b9e5d6cd060f281f82b9dc1513bc980763491c20fda7c42d576e5fa73114f8",
+    "TDMS-01c": "c2e88c78acbcddfbb195f2664fe0cdb9a7006e13f2e8a37d2dc3c9f2e2791601",
+}
+ROWS_NAMING_THE_RUN_COMMIT: Final[frozenset[str]] = frozenset({"TD33-01", "TD33-02", "TDMS-01c"})
+_ANY_SHA40: Final = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
+
+
+def totals_sentence(record: dict) -> str:
+    """The run's totals as row TDMS-01c states them, built from the record."""
+    shards = record["shards"]
+    keys = ("failed", "passed", "skipped")
+    failed, passed, skipped = (sum(shard[key] for shard in shards) for key in keys)
+    total = record["collected_total"]
+    return f"The run collected {total}: {failed} failed, {passed} passed, {skipped} skipped"
+
+
+def closed_evidence_problems(rows, record: dict, measured: str) -> list[str]:
+    """Why the Evidence of a row the close run closed is not what the record and the pins hold.
+
+    `rows` are parsed disposition rows. Each of the four cells equals its pinned text and names
+    the measurement record's path; the three that state run figures hold `measured` and no
+    other commit id, and TD33-04a holds none; TDMS-01c states the record's own totals.
+    """
+    problems: list[str] = []
+    by_id = {row[0]: row for row in rows}
+    for row_id, pinned in sorted(CLOSED_EVIDENCE_SHA256.items()):
+        if row_id not in by_id:
+            problems.append(f"{row_id}: the row is absent")
+            continue
+        evidence = by_id[row_id][4]
+        if hashlib.sha256(evidence.encode("utf-8")).hexdigest() != pinned:
+            problems.append(f"{row_id}: the Evidence cell is not the pinned text")
+        if f"`{RECORD_RELATIVE}`" not in evidence:
+            problems.append(f"{row_id}: the Evidence does not name the measurement record")
+        commits = list(dict.fromkeys(_ANY_SHA40.findall(evidence)))
+        expected = [measured] if row_id in ROWS_NAMING_THE_RUN_COMMIT else []
+        if commits != expected:
+            why = f"the Evidence holds the commit ids {commits}, not {expected}"
+            problems.append(f"{row_id}: {why}")
+        if row_id == "TDMS-01c" and totals_sentence(record) not in evidence:
+            problems.append(f"{row_id}: the Evidence does not state the record's totals")
+    return problems
+
+
+def test_the_evidence_of_the_four_rows_the_close_run_closed_is_pinned() -> None:
+    # CR39R5-W2: the reviewer's inputs. Each passed every earlier check.
+    record = _record()
+    rows = debt_records.parse_record(debt_records.disposition_text())["disp"]
+    assert closed_evidence_problems(rows, record, RUN_COMMIT) == []
+    assert set(CLOSED_EVIDENCE_SHA256) == set(debt_records.CLOSE_RUN_ROWS)
+    assert totals_sentence(record) == "The run collected 7141: 11 failed, 7129 passed, 1 skipped"
+    real = {row[0]: row for row in rows}
+    for row_id in CLOSED_EVIDENCE_SHA256:
+        assert real[row_id][2:4] == ("closed", "check"), row_id
+        assert "|" not in real[row_id][4]
+
+    def found(row_id: str, old: str, new: str) -> list[str]:
+        evidence = real[row_id][4]
+        assert evidence.count(old) >= 1
+        planted = [
+            row[:4] + (evidence.replace(old, new),) if row[0] == row_id else row for row in rows
+        ]
+        return closed_evidence_problems(planted, record, RUN_COMMIT)
+
+    # 1. The totals of TDMS-01c replaced by other figures.
+    assert found("TDMS-01c", "11 failed, 7129 passed", "0 failed, 7140 passed") == [
+        "TDMS-01c: the Evidence cell is not the pinned text",
+        "TDMS-01c: the Evidence does not state the record's totals",
+    ]
+    # 2. The run commit of TD33-01 replaced by another ancestor.
+    assert found("TD33-01", RUN_COMMIT, BASE_COMMIT) == [
+        "TD33-01: the Evidence cell is not the pinned text",
+        f"TD33-01: the Evidence holds the commit ids {[BASE_COMMIT]}, not {[RUN_COMMIT]}",
+    ]
+    # 3. The record's path replaced by a file that does not exist.
+    assert found("TD33-01", "SUITE-MEASURE-PHASE-39.json", "SUITE-MEASURE-PHASE-40.json") == [
+        "TD33-01: the Evidence cell is not the pinned text",
+        "TD33-01: the Evidence does not name the measurement record",
+    ]
+    # 4. A sentence appended to TD33-02 that the record does not hold.
+    assert found("TD33-02", "(row TD33-03).", "(row TD33-03). Planted sentence.") == [
+        "TD33-02: the Evidence cell is not the pinned text"
+    ]
+    # A commit id added to the row that names none, and a row that is gone.
+    assert found("TD33-04a", "(D39-15).", f"(D39-15). At {RUN_COMMIT}.") == [
+        "TD33-04a: the Evidence cell is not the pinned text",
+        f"TD33-04a: the Evidence holds the commit ids {[RUN_COMMIT]}, not []",
+    ]
+    fewer = [row for row in rows if row[0] != "TD33-02"]
+    assert closed_evidence_problems(fewer, record, RUN_COMMIT) == ["TD33-02: the row is absent"]
+    # The record's own totals moved: the row no longer states them.
+    other = copy.deepcopy(record)
+    other["collected_total"] += 1
+    assert closed_evidence_problems(rows, other, RUN_COMMIT) == [
+        "TDMS-01c: the Evidence does not state the record's totals"
     ]

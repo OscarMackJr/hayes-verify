@@ -1864,3 +1864,261 @@ def test_the_skeleton_is_pinned_before_and_after_any_answer() -> None:
 def test_every_planted_checkpoint_form_has_a_one_limb_leg() -> None:
     assert {leg[0] for leg in LIMB_LEGS} == {form for form, _ in PLANTED_CHECKPOINT_FORMS}
     assert len({(leg[1], leg[2]) for leg in LIMB_LEGS}) == len(LIMB_LEGS)
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 39-11: the disposition rows after the checkpoint, judged against the committed record.
+# Every plant below is in-memory data; nothing on disk is changed.
+# ---------------------------------------------------------------------------------------------
+
+CARRIED_HEADING: Final[str] = "## Carried forward (NOT YET RULED)"
+COMMIT_B: Final[str] = "b" * 40
+_CARRIED_ITEM: Final = re.compile(
+    r"^- ((?:TD3[3-8]|TDMS)-\d\d[a-z]?): route (checkpoint:G[1-7]|close-run)\b"
+)
+_TALLY: Final = re.compile(
+    r"^Tally after plan (39-\d\d): (\d+) closed, (\d+) ruled, (\d+) NOT YET RULED "
+    r"\((\d+) routed to a checkpoint group, (\d+) to the close run\)\."
+)
+
+
+def carried_forward(text: str) -> tuple[list[tuple[str, str]], list[str], list[str]]:
+    """The (id, route) list items, `Tally after plan` lines and defects of the final section."""
+    lines = text.split("\n")
+    at = [number for number, line in enumerate(lines) if line.rstrip() == CARRIED_HEADING]
+    if len(at) != 1:
+        return [], [], [f"the heading {CARRIED_HEADING!r} appears {len(at)} times, expected 1"]
+    items: list[tuple[str, str]] = []
+    tallies: list[str] = []
+    problems: list[str] = []
+    for line in lines[at[0] + 1 :]:
+        if line.startswith("## "):
+            problems.append("the carried-forward section is not the final section")
+        elif line.startswith("- "):
+            found = _CARRIED_ITEM.match(line)
+            if found:
+                items.append((found.group(1), found.group(2)))
+            else:
+                problems.append(f"a list item of the carried-forward section is unreadable: {line}")
+        elif line.startswith("Tally after plan"):
+            tallies.append(line)
+    return items, tallies, problems
+
+
+def tally_problems(rows, tallies: list[str]) -> list[str]:
+    """Why the LATEST `Tally after plan` line does not state the counted states of `rows`."""
+    if not tallies:
+        return ["the carried-forward section has no tally line"]
+    found = _TALLY.match(tallies[-1])
+    if not found:
+        return [f"the latest tally line does not parse: {tallies[-1]}"]
+    states = [row[2] for row in rows]
+    open_rows = [row for row in rows if row[2] == "NOT YET RULED"]
+    counted = (
+        states.count("closed"),
+        states.count("ruled"),
+        len(open_rows),
+        sum(1 for row in open_rows if row[3].startswith("checkpoint:")),
+        sum(1 for row in open_rows if row[3] == "close-run"),
+    )
+    stated = tuple(int(found.group(number)) for number in range(2, 7))
+    if stated != counted:
+        return [f"the latest tally line (plan {found.group(1)}) states {stated}, counted {counted}"]
+    return []
+
+
+def consistency_problems(
+    disposition_rows,
+    carried_ids,
+    checkpoint_text,
+    checkpoint_text_at,
+    commit_facts,
+    on_disk=None,
+    blob_at=None,
+) -> list[str]:
+    """Where the disposition rows and the carried-forward list disagree with the checkpoint record.
+
+    A checkpoint-routed row reads `ruled` exactly when `checkpoint_text` accepts it; every `ruled`
+    one passes `ruled_row_problems` and cites one and the same commit; when `on_disk` is given,
+    those bytes equal the record's blob at that commit; and `carried_ids` are exactly the rows
+    that read NOT YET RULED, the open close-run rows included.
+    """
+    problems: list[str] = []
+    accepted = accepted_rows(checkpoint_text)
+    cited: list[tuple[str, list[str]]] = []
+    for row in disposition_rows:
+        row_id, state, route, evidence = row[0], row[2], row[3], row[4]
+        if not route.startswith("checkpoint:"):
+            continue
+        if state == "ruled" and row_id not in accepted:
+            problems.append(f"{row_id}: reads ruled but the record holds no Accept covering it")
+        if state == "NOT YET RULED" and row_id in accepted:
+            problems.append(f"{row_id}: the record accepts it but it reads NOT YET RULED")
+        if state == "ruled":
+            cited.append((row_id, list(dict.fromkeys(_SHA40.findall(evidence)))))
+    problems.extend(
+        ruled_row_problems(
+            disposition_rows, checkpoint_text_at, commit_facts, disposition_rows=disposition_rows
+        )
+    )
+    cited = [(row_id, commits) for row_id, commits in cited if commits]
+    for row_id, commits in cited:
+        if commits != cited[0][1]:
+            problems.append(
+                f"{row_id}: cites {', '.join(commits)} where {cited[0][0]} cites "
+                f"{', '.join(cited[0][1])}"
+            )
+    if cited and on_disk is not None:
+        problems.extend(disk_record_problems(cited[0][1][0], on_disk, blob_at))
+    open_ids = [row[0] for row in disposition_rows if row[2] == "NOT YET RULED"]
+    listed = collections.Counter(carried_ids)
+    for row_id in open_ids:
+        if row_id not in listed:
+            problems.append(
+                f"{row_id}: reads NOT YET RULED but is missing from the carried-forward list"
+            )
+    for row_id, count in sorted(listed.items()):
+        if row_id not in open_ids:
+            problems.append(
+                f"{row_id}: is in the carried-forward list but does not read NOT YET RULED"
+            )
+        elif count > 1:
+            problems.append(f"{row_id}: is listed {count} times in the carried-forward list")
+    return problems
+
+
+def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> None:
+    text = disposition_text()
+    rows = parse_record(text)["disp"]
+    items, tallies, defects = carried_forward(text)
+    assert defects == []
+    problems = consistency_problems(
+        rows,
+        [row_id for row_id, _route in items],
+        checkpoint_text(),
+        _real_checkpoint_text_at,
+        _real_commit_facts,
+        on_disk=CHECKPOINT_PATH.read_bytes(),
+    )
+    assert problems == []
+    still_open = sorted((row[0], row[3]) for row in rows if row[2] == "NOT YET RULED")
+    assert sorted(items) == still_open
+    assert tally_problems(rows, tallies) == []
+
+
+def _planted_rows(carried_state: str = "NOT YET RULED") -> list[tuple[str, ...]]:
+    """The real rows with the checkpoint-routed ones reset: G1 ruled at COMMIT_A, the rest open."""
+    rows: list[tuple[str, ...]] = []
+    for row in parse_record(disposition_text())["disp"]:
+        if row[3].startswith("checkpoint:"):
+            state, evidence = carried_state, "planted evidence."
+            if row[3] == "checkpoint:G1":
+                state, evidence = "ruled", f"planted, answered at {COMMIT_A}."
+            row = (row[0], row[1], state, row[3], evidence)
+        rows.append(row)
+    return rows
+
+
+def _with_row(rows, row_id: str, state: str, evidence: str | None = None):
+    return [
+        (row[0], row[1], state, row[3], row[4] if evidence is None else evidence)
+        if row[0] == row_id
+        else row
+        for row in rows
+    ]
+
+
+def _planted_problems(form: str) -> list[str]:
+    answered = _ruled_copy(skeleton_text(), [("G1", '"Accept"', "none")])
+    record, rows = answered, _planted_rows()
+    blob = answered.encode("utf-8")
+    on_disk = blob
+    if form == "declined_but_ruled":
+        record = _ruled_copy(skeleton_text(), [("G1", '"Not ruling now"', "none")])
+        blob = on_disk = record.encode("utf-8")
+    elif form == "other_but_ruled":
+        record = _ruled_copy(skeleton_text(), [("G1", "Other", "typed")])
+        blob = on_disk = record.encode("utf-8")
+    elif form == "accepted_left_open":
+        rows = _with_row(rows, "TD33-05", "NOT YET RULED")
+    elif form == "two_commits":
+        rows = _with_row(rows, "TD33-06", "ruled", f"planted, answered at {COMMIT_B}.")
+    elif form == "disk_one_byte":
+        on_disk = blob.replace(b"Accept", b"accept", 1)
+        assert on_disk != blob and len(on_disk) == len(blob)
+    carried = [row[0] for row in rows if row[2] == "NOT YET RULED"]
+    if form == "missing_from_carried":
+        carried.remove("TD34-01")
+    elif form == "carried_but_accepted":
+        carried.append("TD33-05")
+    return consistency_problems(
+        rows,
+        carried,
+        record,
+        lambda _commit: record,
+        _only_the_record,
+        on_disk=on_disk,
+        blob_at=lambda _commit, _path: blob,
+    )
+
+
+PLANTED_DISPOSITIONS: Final[tuple[tuple[str, str, int | None], ...]] = (
+    (
+        "declined_but_ruled",
+        "TD33-05: reads ruled but the record holds no Accept covering it",
+        None,
+    ),
+    ("other_but_ruled", "TD33-05: reads ruled but the record holds no Accept covering it", None),
+    ("accepted_left_open", "TD33-05: the record accepts it but it reads NOT YET RULED", 1),
+    (
+        "missing_from_carried",
+        "TD34-01: reads NOT YET RULED but is missing from the carried-forward list",
+        1,
+    ),
+    (
+        "carried_but_accepted",
+        "TD33-05: is in the carried-forward list but does not read NOT YET RULED",
+        1,
+    ),
+    ("two_commits", f"TD33-06: cites {COMMIT_B} where TD33-04b cites {COMMIT_A}", 1),
+    ("disk_one_byte", f"the record on disk differs from its blob at {COMMIT_A}", 1),
+)
+
+
+@pytest.mark.parametrize(("form", "expected", "total"), PLANTED_DISPOSITIONS)
+def test_a_disposition_that_disagrees_with_the_checkpoint_is_reported(
+    form: str, expected: str, total: int | None
+) -> None:
+    assert _planted_problems("clean") == []
+    problems = _planted_problems(form)
+    assert expected in problems, (form, problems)
+    if total is not None:
+        assert len(problems) == total, (form, problems)
+
+
+def _tally_line(rows, plan: str, ruled_extra: int = 0) -> str:
+    states = [row[2] for row in rows]
+    open_rows = [row for row in rows if row[2] == "NOT YET RULED"]
+    checkpoint = sum(1 for row in open_rows if row[3].startswith("checkpoint:"))
+    return (
+        f"Tally after plan {plan}: {states.count('closed')} closed, "
+        f"{states.count('ruled') + ruled_extra} ruled, {len(open_rows)} NOT YET RULED "
+        f"({checkpoint} routed to a checkpoint group, "
+        f"{len(open_rows) - checkpoint} to the close run)."
+    )
+
+
+def test_the_latest_tally_line_must_equal_the_counted_states() -> None:
+    rows = _planted_rows()
+    good = _tally_line(rows, "39-11")
+    stale = _tally_line(rows, "39-07", ruled_extra=1)
+    assert tally_problems(rows, [good]) == []
+    assert tally_problems(rows, []) == ["the carried-forward section has no tally line"]
+    assert tally_problems(rows, ["Tally after plan 39-11: some prose."]) == [
+        "the latest tally line does not parse: Tally after plan 39-11: some prose."
+    ]
+    # An earlier line goes stale when a later plan adds its own; only the latest is judged.
+    assert tally_problems(rows, [stale, good]) == []
+    problems = tally_problems(rows, [good, stale])
+    assert len(problems) == 1
+    assert problems[0].startswith("the latest tally line (plan 39-07) states")

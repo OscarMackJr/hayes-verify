@@ -1987,6 +1987,89 @@ def consistency_problems(
     return problems
 
 
+def _routed_block(text: str, row_id: str, group: str) -> dict:
+    """The block of `group` that answers for `row_id`: an accepting follow-up, else the group."""
+    _status, blocks = parse_checkpoint(text)
+    mine = [b for b in blocks if b["id"] == group or b["id"].startswith(group + "-F")]
+    for block in mine:
+        if block["selection"] == '"Accept"' and row_id in block["covers"]:
+            return block
+    return next(block for block in mine if block["id"] == group)
+
+
+def evidence_sentence(row_id: str, state: str, route: str, commit: str, text_at) -> list[str]:
+    """The four parts, in order, of the sentence a checkpoint-routed row's Evidence ends with.
+
+    Built from the record's text at `commit` (CR39R4-W1): what the row reads after the
+    checkpoint, the record's path at the commit, the block that answers for the row, and that
+    block's selection line as the record holds it. Joined by single spaces they are the sentence.
+    """
+    group = route.split(":", 1)[1]
+    block = _routed_block(text_at(commit), row_id, group)
+    lead = "ruled" if state == "ruled" else "still NOT YET RULED"
+    return [
+        f"After the checkpoint: {lead}.",
+        f"Source: `{CHECKPOINT_RELATIVE}` at {commit},",
+        f"block {block['id']},",
+        f"line `**Option selected (verbatim):** {block['selection']}`.",
+    ]
+
+
+_SENTENCE_PARTS: Final[tuple[str, ...]] = (
+    "states something other than what the row reads after the checkpoint",
+    "does not name the record's path at the cited commit",
+    "does not name the block that answers for the row",
+    "does not quote that block's selection line as the record holds it",
+)
+
+
+def evidence_problems(rows, checkpoint_text_at) -> list[str]:
+    """Why a checkpoint-routed row's Evidence does not end with its generated sentence.
+
+    Every such row, ruled or still open, cites exactly one commit, the same one for all of
+    them, and its Evidence ends with exactly `evidence_sentence` for that row. The wording
+    before the sentence is not read.
+    """
+    problems: list[str] = []
+    first: tuple[str, str] | None = None
+    texts: dict[str, str] = {}
+
+    def text_at(commit: str) -> str:
+        if commit not in texts:
+            texts[commit] = checkpoint_text_at(commit)
+        return texts[commit]
+
+    for row in rows:
+        row_id, state, route, evidence = row[0], row[2], row[3], row[4]
+        if not route.startswith("checkpoint:"):
+            continue
+        commits = list(dict.fromkeys(_SHA40.findall(evidence)))
+        if len(commits) != 1:
+            problems.append(f"{row_id}: the Evidence holds {len(commits)} commit ids, expected 1")
+            continue
+        if first is None:
+            first = (row_id, commits[0])
+        elif commits[0] != first[1]:
+            problems.append(f"{row_id}: cites {commits[0]} where {first[0]} cites {first[1]}")
+            continue
+        try:
+            parts = evidence_sentence(row_id, state, route, commits[0], text_at)
+        except (ValueError, KeyError, StopIteration, reader.GitReadError) as exc:
+            problems.append(f"{row_id}: the record at {commits[0]} cannot be read: {exc}")
+            continue
+        if evidence.endswith(" ".join(parts)):
+            continue
+        at = evidence.rfind("After the checkpoint:")
+        if at < 0:
+            problems.append(f"{row_id}: the Evidence has no sentence after the checkpoint")
+            continue
+        missing = [why for part, why in zip(parts, _SENTENCE_PARTS) if part not in evidence[at:]]
+        if not missing:
+            missing = ["does not end with exactly the generated sentence"]
+        problems.extend(f"{row_id}: the Evidence sentence {why}" for why in missing)
+    return problems
+
+
 def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> None:
     text = disposition_text()
     rows = parse_record(text)["disp"]
@@ -2004,6 +2087,7 @@ def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> No
     still_open = sorted((row[0], row[3]) for row in rows if row[2] == "NOT YET RULED")
     assert sorted(items) == still_open
     assert tally_problems(rows, tallies) == []
+    assert evidence_problems(rows, _real_checkpoint_text_at) == []  # CR39R4-W1
 
 
 def _planted_rows(carried_state: str = "NOT YET RULED") -> list[tuple[str, ...]]:
@@ -2122,3 +2206,90 @@ def test_the_latest_tally_line_must_equal_the_counted_states() -> None:
     problems = tally_problems(rows, [good, stale])
     assert len(problems) == 1
     assert problems[0].startswith("the latest tally line (plan 39-07) states")
+
+
+# ---------------------------------------------------------------------------------------------
+# Round-4 review fixes (39-REVIEW-R4.md, ids CR39R4-*). Every plant is in-memory data; the
+# checkpoint record and the disposition record on disk are read and never written.
+# ---------------------------------------------------------------------------------------------
+
+RULING_COMMIT: Final[str] = "ac4940634d5f80a7b71095f336d69a8ca6329503"
+
+
+def test_the_evidence_of_a_checkpoint_row_ends_with_its_generated_sentence() -> None:
+    # CR39R4-W1: the reviewer's six inputs. Each passed every earlier check.
+    rows = parse_record(disposition_text())["disp"]
+    text_at = _real_checkpoint_text_at
+    routed = [row for row in rows if row[3].startswith("checkpoint:")]
+    assert len(routed) == 29
+    assert evidence_problems(rows, text_at) == []
+    for row in routed:
+        assert _SHA40.findall(row[4]) == [RULING_COMMIT], row[0]
+    real = {row[0]: row for row in rows}
+    path = f"`{CHECKPOINT_RELATIVE}` at {RULING_COMMIT}"
+    assert real["TD33-05"][4].count(path) == 1
+
+    def found(row_id: str, evidence: str) -> list[str]:
+        assert evidence != real[row_id][4]
+        return evidence_problems(_with_row(rows, row_id, real[row_id][2], evidence), text_at)
+
+    lead = "TD33-05: the Evidence sentence "
+    # 1. The path removed from the sentence.
+    assert found("TD33-05", real["TD33-05"][4].replace(path, f"commit {RULING_COMMIT}")) == [
+        lead + "does not name the record's path at the cited commit"
+    ]
+    # 2. A row routed to G1 naming block G2.
+    assert found("TD33-05", real["TD33-05"][4].replace("block G1,", "block G2,")) == [
+        lead + "does not name the block that answers for the row"
+    ]
+    # 3. A selection line the record does not hold.
+    reworded = real["TD33-05"][4].replace('"Accept"`.', '"Accept all, without reservation"`.')
+    assert found("TD33-05", reworded) == [
+        lead + "does not quote that block's selection line as the record holds it"
+    ]
+    # 4. An open G2 row whose sentence says something else and quotes "Accept" as G2's line.
+    opened = real["TD34-01"][4].replace("still NOT YET RULED.", "planted wording.")
+    opened = opened.replace('"Not ruling now"`.', '"Accept"`.')
+    open_lead = "TD34-01: the Evidence sentence "
+    assert found("TD34-01", opened) == [
+        open_lead + "states something other than what the row reads after the checkpoint",
+        open_lead + "does not quote that block's selection line as the record holds it",
+    ]
+    # 5. The whole Evidence replaced by other words and the commit.
+    assert found("TD33-05", f"Planted wording. {RULING_COMMIT}") == [
+        "TD33-05: the Evidence has no sentence after the checkpoint"
+    ]
+    # 6. A second commit beside the ruling commit, before or after it; and another commit alone.
+    for evidence in (
+        real["TD33-05"][4] + f" See also {COMMIT_B}.",
+        f"Also {COMMIT_B}. " + real["TD33-05"][4],
+    ):
+        assert found("TD33-05", evidence) == [
+            "TD33-05: the Evidence holds 2 commit ids, expected 1"
+        ]
+    moved = real["TD33-05"][4].replace(RULING_COMMIT, COMMIT_B)
+    assert found("TD33-05", moved) == [
+        f"TD33-05: cites {COMMIT_B} where TD33-04b cites {RULING_COMMIT}"
+    ]
+    assert found("TD33-05", "Planted wording with no commit.") == [
+        "TD33-05: the Evidence holds 0 commit ids, expected 1"
+    ]
+    # Text after the sentence, and the sentence with its last character gone.
+    assert found("TD33-05", real["TD33-05"][4] + " Planted addition.") == [
+        lead + "does not end with exactly the generated sentence"
+    ]
+    assert found("TD33-05", real["TD33-05"][4][:-1]) == [
+        lead + "does not quote that block's selection line as the record holds it"
+    ]
+    # The wording before the sentence is not read, and other rows are not judged by this rule.
+    sentence = real["TD33-05"][4][real["TD33-05"][4].rfind("After the checkpoint:") :]
+    assert found("TD33-05", "Other earlier wording. " + sentence) == []
+    others = [row for row in rows if not row[3].startswith("checkpoint:")]
+    assert evidence_problems(others, text_at) == []
+    parts = evidence_sentence("TD34-01", "NOT YET RULED", "checkpoint:G2", RULING_COMMIT, text_at)
+    assert parts == [
+        "After the checkpoint: still NOT YET RULED.",
+        f"Source: {path},",
+        "block G2,",
+        'line `**Option selected (verbatim):** "Not ruling now"`.',
+    ]

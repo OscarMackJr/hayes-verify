@@ -9,6 +9,7 @@
 - ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
 - ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
 - ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
+- 🚧 **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -208,6 +209,44 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
   ruling on them
 - [x] **Phase 39: Address Tech Debt 33-38** - The debt the v5.0 milestone audit carried from Phases
   33 to 38 is closed or explicitly accepted before the milestone closes, fixtures only
+
+### 🚧 v6.0 — DEMO-4: Generalized Assessment Run Service (Phases 40–46, in progress)
+
+**Milestone Goal:** On fixtures only, turn the existing acquisition, collector, evaluator and package
+primitives into one run-service transaction with a persistent, auditable run lifecycle, and end at a
+blocking human gate. The service is a Python library with one `-m` command and JSON output; it opens no
+listener and adds no dependency. Nothing in this milestone runs live: CLAUDE.md § Scope governs
+unamended, the GATE-02 draft amendment is not appended, and every success criterion is checkable by
+fixture test, code inspection, or written record. Order is fixed by the start rulings: re-sharding first
+(Q1); then the contract and pure core, store and lifecycle persistence, terminal records and the entry,
+idempotency and the crash matrix, and the live entry on recorded responses ("retain, then evaluate", Q9;
+BLOCKED and FAILED both final, Q10); and finally the closing blocking gate (Q6). Every design fork not
+ruled in the start rulings (request identity model, run-store location, state and accounting
+vocabulary, consumption boundary, module names and count, how each pinned assertion is superseded) is
+ruled by the developer in the phase that meets it (Q12). Requirements at
+[`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.0-MILESTONE-START-RULINGS.md` and
+`.planning/RESHARD-RULINGS-2026-10-13.md`.
+
+- [ ] **Phase 40: Six-Shard Governed Suite** - The full suite runs as six serial shards from one
+  committed manifest built on the Phase 39 close-run timings, each measured under 3600 s, with every
+  superseded pin named and ruled by the developer
+- [ ] **Phase 41: Run Request Contract & Pure Lifecycle Core** - A run request is a closed schema whose
+  every missing field, profile mismatch and bad authorization is refused with its own reason code, and
+  the lifecycle's legal transitions are a pure, total table, with no I/O and no edit to certified code
+- [ ] **Phase 42: Run Store & Persistent Lifecycle** - Accepted runs persist an immutable manifest and a
+  hash-chained write-once event log under an explicit, protected-tree-refusing store root, and
+  pre-run refusals land in a rejected-request journal
+- [ ] **Phase 43: Terminal Records & the Run Entry** - Every accepted run seals exactly one terminal
+  record that accounts for all 21 controls, distinguishes BLOCKED from FAILED, and replays byte for byte
+  through the one `-m` command
+- [ ] **Phase 44: Idempotency, Single Use, Resume & Crash Matrix** - A duplicate request creates nothing
+  new, an authorization is consumed at most once, resume is possible only before consumption, and a
+  crash at any write boundary leaves a state the next invocation handles safely
+- [ ] **Phase 45: Live Entry on Recorded Responses & Closing Re-measurement** - The 21-control layer is
+  reachable from the transport's fetch seam through retain-then-evaluate, proven on recorded responses
+  with no network reachable, and all six shards are measured again at the final build commit
+- [ ] **Phase 46: Closing Gate -- Review Packet & Blocking Ruling** - An agent-prepared review packet
+  holds no ruling, and a blocking checkpoint records the developer's own decision on what is next
 
 ### 📋 Deferred — not yet planned
 
@@ -1858,6 +1897,179 @@ the GATE-02 ruling record at `d667f67bda` is not re-opened, rewritten or re-rule
      it has not been performed, the record says it has not been performed.
 **Plans**: 12 plans, waves 1-12 sequential (eight plans add a manifest row, three edit the disposition record, and one pytest process runs at a time): 39-01 audit and 35-UAT.md committed byte-unchanged; 39-02 D39-01 derived banned set, D39-02 output schema; 39-03 D39-06 closure allowlist, seven superseding rows; 39-04 D39-07 reader callers (digest branch only), D39-08 loopback and T-37-90 rows; 39-05 D39-05 RED-first checkout-independent comparisons; 39-06 D39-04 section pin, shipped-record and manifest-figure pins; 39-07 39-DISPOSITION.md (43 parents, 56 leaf rows) and the CR38R3-W3 hand-off; 39-08 record tests; 39-09 unruled checkpoint record and its tests; 39-10 BLOCKING HUMAN CHECKPOINT (autonomous: false, seven questions, orchestrator asks); 39-11 rows updated from the ruling, pre-close readiness; 39-12 suite measurement record, held until the orchestrator's three-shard close run. Not planned: gap plans for pulled items (D39-20), the close run, the re-audit, tracking writes (orchestrator, by hand)
 
+### Phase 40: Six-Shard Governed Suite
+**Goal**: Every later full-suite run in this milestone fits the 2-hour in-session limit with headroom,
+because the suite runs as six serial shards from one committed manifest, assigned from the Phase 39
+close-run timings, and the six-shard run is measured and proven to be the same suite. Each existing
+pinned assertion, procedure document or record the change touches (the partition test's three-name
+constants, the shard tool commands, the manifest-figure pin, the Phase 39 measurement test, the procedure
+and dispatch documents, the TD33 disposition rows) is named in the plan and superseded under a recorded
+developer ruling, made in this phase's discussion or at a checkpoint; no pinned edit is decided by the
+planner or the executor.
+**Depends on**: Nothing (first phase of v6.0; follows Phase 39)
+**Requirements**: SHARD-01, SHARD-02, SHARD-03, SHARD-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. One committed manifest lists explicit test files for six shards, and a named partition test fails
+     on a planted dropped file and on a planted duplicated file (negative controls), while the
+     union of the six shards equals every collected test file.
+  2. Every test file has a measured time from the Phase 39 close-run junit files or a recorded estimate
+     under one stated rule, and a named test fails when assignment is given an untimed file with no
+     estimate (planted negative control).
+  3. A new measurement record shows all six shards run serially at one frozen commit, each under 3600 s,
+     with the failed ids equal to the eleven known ids; `SUITE-MEASURE-PHASE-39.json`,
+     `39-DISPOSITION.md` and the GATE-02 record are byte-identical, proven by named pin tests, and
+     `git diff --quiet -- pyproject.toml` exits 0.
+  4. A written record, signed off by the developer's own answer, lists every pinned assertion and
+     document the change touches and how each is superseded; any touched item missing from that list
+     makes a named completeness test fail.
+**Plans**: TBD
+
+### Phase 41: Run Request Contract & Pure Lifecycle Core
+**Goal**: A run request is accepted or refused on its own terms before any side effect: the closed
+request schema, the profile and control-set check and the run-authorization check each refuse with a
+distinct reason code, EMS applicability authority is kept apart from run authorization, and the
+lifecycle's states and legal transitions exist as a pure, total table that touches no disk, network or
+certified code. The request identity model, the state vocabulary, the module names and count, and any
+tripwire or pinned-count bump are ruled by the developer in this phase's discussion or at a checkpoint.
+**Depends on**: Phase 40
+**Requirements**: SVC-01, SVC-03, SVC-04, SVC-05, LIFE-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A request missing or empty in any one of target repository, 40-hex commit SHA, profile digest, EMS
+     authority pin or run authorization id is refused with that field's own reason code, and a named
+     test mutates each field in turn; a request with an extra unknown field is refused by the closed
+     schema (negative control).
+  2. A requested profile or control set that differs from the approved 21-control profile is refused with
+     its own reason code before any side effect, proven by a test that asserts no file is created.
+  3. An authorization that is absent, malformed, expired, out of scope, or already consumed (given a
+     ledger state as an input) is refused with five distinct reason codes, and a planted case where EMS
+     applicability authority is supplied in place of a run authorization is refused.
+  4. A transition-table totality test enumerates every state and event pair and fails when a pair is
+     unclassified or an illegal transition is accepted; current state is derived from write-once record
+     inputs, never read from a status file.
+  5. Every new module has a network-import gate and a purity gate created by a task in the same plan as
+     the module; named pin tests prove the AA4 sealed-record schema, the `aa4_*` modules and the
+     certified demo1a, demo1b, demo2 and demo3 code are byte-unchanged, and each gate fails on a planted
+     violation.
+**Plans**: TBD
+
+### Phase 42: Run Store & Persistent Lifecycle
+**Goal**: An accepted request becomes a persisted run whose history cannot be silently rewritten: an
+immutable manifest binding every input digest, an append-only hash-chained event log, an explicit
+store root that refuses protected trees, and a rejected-request journal for requests refused before a
+run exists. The terminal record's schema is fixed before the event-log layout is frozen, because the
+last event cites its digest. The run-store location, the on-disk layout, the event vocabulary and the
+module names are ruled by the developer in this phase's discussion or at a checkpoint.
+**Depends on**: Phase 41
+**Requirements**: LIFE-02, LIFE-03, LIFE-04, LIFE-05
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The manifest is written once when a request is accepted and binds the digest of every input the run
+     reads; a named test shows a second write is refused and leaves the first byte-identical.
+  2. A named verification function reports a removed, a reordered and an altered event in a chained log
+     (three planted negative controls), and reports a clean log as intact.
+  3. The store root is a required argument; a root inside a protected tree is refused, a named test using
+     temporary directories proves a test run leaves no new file in the repository, and an AST test
+     fails if the store module offers a delete or overwrite of a written record.
+  4. A request refused before a run exists appends one journal entry with its reason code, the entry is
+     not a run and consumes no authorization, and the journal rejects a rewrite of a past entry.
+**Plans**: TBD
+
+### Phase 43: Terminal Records & the Run Entry
+**Goal**: Every accepted run, whatever stops it, ends in exactly one sealed terminal record that
+accounts for all 21 controls from the profile, says whether it was blocked or failed and where, and
+never carries a score or a compliance claim, reachable through one `-m` command that opens no listener.
+The state and accounting vocabulary, the terminal record's field names, the exit-code table and the
+module names are ruled by the developer in this phase's discussion or at a checkpoint.
+**Depends on**: Phase 42
+**Requirements**: SVC-02, TERM-01, TERM-02, TERM-03, TERM-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named test drives every refusal and stop path of the entry on fixtures and shows each ends in
+     exactly one sealed record; a second seal is refused, and a path that exits without sealing fails
+     the test (planted negative control).
+  2. Each terminal record holds 21 control rows built from the profile, one per control; a control not
+     evaluated carries a state distinct from every evaluator outcome, and a planted record with 20 or
+     22 rows is rejected by the schema.
+  3. A blocked and a failed record differ by a field and each carries a reason code and a stopped-at
+     stage; a missing source appears as a named condition, and a test shows no missing source yields
+     PASS or FAIL.
+  4. A completed run's sealed package replays byte for byte from its manifest, compared against a
+     golden; no terminal record contains a score or compliance field (planted-field control).
+  5. The one `-m` command emits JSON, a gate proves its module closure imports no network module and
+     reads no environment variable, and `git diff --quiet -- pyproject.toml` exits 0.
+**Plans**: TBD
+
+### Phase 44: Idempotency, Single Use, Resume & Crash Matrix
+**Goal**: Repeating, retrying or interrupting a run can never create a second consumption or a run
+with no outcome. A duplicate request returns the existing record, an authorization is consumed at most
+once by a record that cannot be overwritten, BLOCKED and FAILED are both final for their request (Q10),
+resume works only before consumption, and a crash matrix proves what every write boundary leaves behind.
+The request identity model, the consumption boundary, the crash-point set and the resume rules are ruled
+by the developer in this phase's discussion or at a checkpoint.
+**Depends on**: Phase 43
+**Requirements**: IDEM-01, IDEM-02, IDEM-03, IDEM-04, IDEM-05, IDEM-06
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named test changes each bound field in turn and shows a different request identity, and shows the
+     same identity across two submissions at different times; a planted volatile field in the identity
+     makes it fail.
+  2. A duplicate request returns the existing record, and a named test shows the store is byte-identical
+     before and after it, with no second consumption.
+  3. A second consumption attempt, an expired authorization and a consumed authorization are each refused
+     and leave the store byte-identical; a run blocked before consumption consumes nothing; a FAILED
+     run's authorization is spent and a further attempt is a new request with a new identity.
+  4. Resume before consumption re-verifies every manifest digest and refuses when one input is changed
+     (planted drift control); resume after consumption is refused.
+  5. A table-driven crash matrix stops a run at every write boundary on a counting fixture transport and
+     asserts for each the on-disk residue and the next invocation's action; no row yields a second
+     consumption or an accepted run without a terminal outcome, and removing one boundary from the
+     matrix makes a completeness test fail.
+**Plans**: TBD
+
+### Phase 45: Live Entry on Recorded Responses & Closing Re-measurement
+**Goal**: The 21-control demo3 layer is reachable from the existing transport's fetch seam by retain-then-
+evaluate (Q9): stage 1 reads and retains each response with its content, stage 2 evaluates the retained
+copy with the demo3 chain unchanged, and the service manifest records the true origin. It is proven on
+recorded responses only, with no network reachable and no mode that starts a live read. As the last build
+phase it ends with the SHARD-05 closing re-measurement of all six shards at one frozen commit, so the gate
+sees current figures; it sits here rather than in the gate phase so the gate stays a pure human
+checkpoint, and any later code change in this phase voids the measurement and forces a repeat. The
+consumption of the retained set, module names and any pinned-count bump are ruled by the developer in this
+phase's discussion or at a checkpoint.
+**Depends on**: Phase 44
+**Requirements**: LIVE-01, LIVE-02, LIVE-03, LIVE-04, SHARD-05
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Stage 1 reads through the transport's fetch seam and retains each response with its content; a pin
+     test shows the transport's method and path allowlist is byte-unchanged.
+  2. Each record stage 2 evaluates is bound one-to-one to a retained response, with digest equality proven
+     by a named test, and a planted record with no retained response is refused.
+  3. The service manifest records the true evidence origin and the digest of the retained set, and a test
+     fails if the inner fixture-run document is emitted without that outer record.
+  4. A named gate proves no network call is reachable in tests, the one `-m` command has no mode that
+     starts a live read (mode enumeration test), the same code path runs below the opener seam, and the
+     four classes with no live transport remain disclosed supplied artifacts.
+  5. A new record shows all six shards measured again at one frozen commit with their own record file;
+     any shard over 3600 s is reported as measured, never adjusted, and the record names the commit the
+     gate's review packet will cite.
+**Plans**: TBD
+
+### Phase 46: Closing Gate -- Review Packet & Blocking Ruling
+**Goal**: The developer, not an agent, decides what is next after reviewing the service as built. An
+agent-prepared review packet shows the service, every measured figure with its command, the forks ruled
+in each phase and the debt carried, labelled as agent-prepared and holding no ruling; a blocking
+checkpoint records the developer's own answers. No run is prepared or started, CLAUDE.md is not edited,
+and the transport allowlist is unchanged. This checkpoint is never auto-approvable and is never satisfied
+by agent-authored text; until performed, the correct record is that it has not been performed.
+**Depends on**: Phase 45
+**Requirements**: SGATE-01, SGATE-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The review packet exists, is labelled agent-prepared, cites every measured figure with the command
+     that produced it, lists the forks ruled in each phase and the debt carried, and a named test fails
+     if it contains a ruling or an unmeasured figure.
+  2. A gate test fails while the checkpoint is unperformed and passes only when a verbatim developer
+     answer, relayed from the orchestrator's own `AskUserQuestion`, is recorded; the answered form is
+     rehearsed in memory before the question is asked.
+  3. The developer's record is committed alone, and `git diff --quiet <v6.0 opening commit> -- CLAUDE.md`
+     and a pin on the transport allowlist both pass; no answer is recorded as starting a run.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -1904,6 +2116,13 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
+| 40. Six-Shard Governed Suite | v6.0 | 0/TBD | Not started | - |
+| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 0/TBD | Not started | - |
+| 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
+| 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
+| 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |
+| 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |
+| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
@@ -1921,6 +2140,9 @@ planned — run `/gsd:plan-phase 15` to begin.
 
 **v4.0 in progress:** 8 phases roadmapped (20–27) · 38/38 requirements mapped, 0 verified. Not yet
 planned — run `/gsd:plan-phase 20` to begin.
+
+**v6.0 in progress:** 7 phases roadmapped (40–46) · 31/31 requirements mapped, 0 verified. Not yet
+planned — `/gsd-discuss-phase 40` or `/gsd-plan-phase 40` to begin.
 
 ## Standing Scope Constraint
 

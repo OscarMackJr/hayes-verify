@@ -164,6 +164,37 @@ stands in for the other.
 
 | Requirement | Phase | Status |
 |---|---|---|
+| SHARD-01 | Phase 40 | Pending |
+| SHARD-02 | Phase 40 | Pending |
+| SHARD-03 | Phase 40 | Pending |
+| SHARD-04 | Phase 40 | Pending |
+| SHARD-05 | Phase 45 | Pending |
+| SVC-01 | Phase 41 | Pending |
+| SVC-02 | Phase 43 | Pending |
+| SVC-03 | Phase 41 | Pending |
+| SVC-04 | Phase 41 | Pending |
+| SVC-05 | Phase 41 | Pending |
+| LIFE-01 | Phase 41 | Pending |
+| LIFE-02 | Phase 42 | Pending |
+| LIFE-03 | Phase 42 | Pending |
+| LIFE-04 | Phase 42 | Pending |
+| LIFE-05 | Phase 42 | Pending |
+| TERM-01 | Phase 43 | Pending |
+| TERM-02 | Phase 43 | Pending |
+| TERM-03 | Phase 43 | Pending |
+| TERM-04 | Phase 43 | Pending |
+| IDEM-01 | Phase 44 | Pending |
+| IDEM-02 | Phase 44 | Pending |
+| IDEM-03 | Phase 44 | Pending |
+| IDEM-04 | Phase 44 | Pending |
+| IDEM-05 | Phase 44 | Pending |
+| IDEM-06 | Phase 44 | Pending |
+| LIVE-01 | Phase 45 | Pending |
+| LIVE-02 | Phase 45 | Pending |
+| LIVE-03 | Phase 45 | Pending |
+| LIVE-04 | Phase 45 | Pending |
+| SGATE-01 | Phase 46 | Pending |
+| SGATE-02 | Phase 46 | Pending |
 
-**Coverage:** to be filled by the roadmap. 31 requirements (SHARD 5, SVC 5, LIFE 5, TERM 4, IDEM 6,
-LIVE 4, SGATE 2).
+**Coverage:** 31/31 requirements mapped, none orphaned, none duplicated. Per phase: Phase 40 = 4,
+Phase 41 = 5, Phase 42 = 4, Phase 43 = 5, Phase 44 = 6, Phase 45 = 5, Phase 46 = 2 (total 31).

@@ -28,6 +28,7 @@ import ast
 import collections
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from typing import Final
@@ -369,7 +370,21 @@ def closed_row_problems(record: dict, repository_root: Path) -> list[str]:
                 problems.append(f"{row[0]}: missing test file {relative}")
             elif name not in functions:
                 problems.append(f"{row[0]}: missing test function {relative}::{name}")
+            # CR39R3-W2: a file system that ignores case opens another spelling of the name,
+            # so the name is also required to be the one its directory lists.
+            if functions is not None and not _spelled_as_listed(repository_root, relative):
+                problems.append(f"{row[0]}: test file {relative} is not spelled as on disk")
     return problems
+
+
+def _spelled_as_listed(repository_root: Path, relative: str) -> bool:
+    """Whether every segment of `relative` is spelled exactly as its directory lists it."""
+    here = repository_root
+    for segment in relative.split("/"):
+        if segment not in os.listdir(here):
+            return False
+        here = here / segment
+    return True
 
 
 def handoff_problems(text: str, repository_root: Path) -> list[str]:
@@ -1307,6 +1322,42 @@ def test_a_close_run_row_closes_only_on_a_test_it_did_not_name_while_open() -> N
         assert closed_pin_problems(_moved(text, row_id, "closed", "check", ceiling)) == []
     # An open close-run row is not held to this rule.
     assert closed_pin_problems(_moved(text, "TD33-02", "NOT YET RULED", "close-run")) == []
+    # CR39R3-W2: the ceiling test under another spelling of its file name is a "new" node to
+    # the rule above. Where the file system ignores case the file opens, and the spelling rule
+    # reports it; where it does not, the file is missing. Either way the row does not close.
+    for spelled in ("tests/TEST_suite_shard_partition.py", "tests/Test_Suite_Shard_Partition.py"):
+        node = "`" + spelled + "::test_every_measured_shard_is_under_the_sixty_minute_ceiling`"
+        respelled = _moved(text, "TD33-02", "closed", "check", node)
+        assert closed_pin_problems(respelled) == []
+        if (REPO_ROOT / spelled).is_file():
+            expected = f"TD33-02: test file {spelled} is not spelled as on disk"
+        else:
+            expected = f"TD33-02: missing test file {spelled}"
+        assert closed_row_problems(respelled, REPO_ROOT) == [expected]
+
+
+def test_a_test_file_named_under_another_case_is_reported(tmp_path: Path) -> None:
+    # CR39R3-W2, on a planted tree so that both kinds of file system are covered.
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "planted_checks.py").write_bytes(b"def test_planted():\n    pass\n")
+
+    def found(relative: str) -> list[str]:
+        row = ("TD33-02", "item", "closed", "check", f"`{relative}::test_planted`")
+        return closed_row_problems({"disp": [row]}, tmp_path)
+
+    assert found("tests/planted_checks.py") == []
+    assert _spelled_as_listed(tmp_path, "tests/planted_checks.py")
+    for relative in ("tests/PLANTED_checks.py", "tests/Planted_Checks.py"):
+        assert not _spelled_as_listed(tmp_path, relative)
+        if (tmp_path / relative).is_file():
+            assert found(relative) == [f"TD33-02: test file {relative} is not spelled as on disk"]
+        else:
+            assert found(relative) == [f"TD33-02: missing test file {relative}"]
+    # The eleven closed rows of the real record are spelled as their directories list them.
+    record = parse_record(disposition_text())
+    for row in record["disp"]:
+        for relative, _name in _NODE.findall(row[4]) if row[2] == "closed" else []:
+            assert _spelled_as_listed(REPO_ROOT, relative), (row[0], relative)
 
 
 def _edit_cite(lines: list[str], cite: str, cell: int, value: str) -> None:

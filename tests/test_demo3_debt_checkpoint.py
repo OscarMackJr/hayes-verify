@@ -1927,6 +1927,94 @@ def tally_problems(rows, tallies: list[str]) -> list[str]:
     return []
 
 
+# CR39R4-W2: the carried-forward section is generated, so every line of it is one of a few
+# forms. The two prose lines are pinned by the sha256 of their bytes as committed by plan 39-11
+# (measured by script, lines 227 and 239 of the record); plan 39-12 leaves both unedited.
+CARRIED_PROSE_SHA256: Final[frozenset[str]] = frozenset(
+    {
+        "1014f46806815c8ff109a724567625e2afd4172ec925679854b3fd2839561780",
+        "07f887348a7593c09a28a535d17b18033333363ac9beb86fe177e69a87e27cbd",
+    }
+)
+_TALLY_TAILS: Final[tuple[str, ...]] = (
+    "",
+    " The tally in the preamble is the plan 39-07 figure and is not edited.",
+)
+_ROW_ID: Final[str] = r"(?:TD3[3-8]|TDMS)-\d\d[a-z]?"
+_ITEM_CLOSE_RUN: Final = re.compile(rf"^- {_ROW_ID}: route close-run; open until plan 39-12\.$")
+_ITEM_CHECKPOINT: Final = re.compile(
+    rf"^- {_ROW_ID}: route checkpoint:(G[1-7]); "
+    r'the record at ([0-9a-f]{40}) holds ("[^"]+") for block (G[1-7])\.$'
+)
+_ANY_HEADING: Final = re.compile(r"^#{1,6}(?:\s|$)")
+_OTHER_LIST: Final = re.compile(r"^\s*(?:[-*+]|\d+[.)])(?:\s|$)")
+
+
+def _carried_line_problem(line: str, checkpoint_text_at) -> str | None:
+    """Why one line under the carried-forward heading is not a generated form, or `None`."""
+    if line == "" or "<!--" in line or "-->" in line or line.strip().startswith(("```", "~~~")):
+        return None  # blank, or reported once for the whole record by the caller
+    if not line.strip():
+        return "a line of white space only"
+    if _ANY_HEADING.match(line):
+        return "a heading after the carried-forward heading"
+    if hashlib.sha256(line.encode("utf-8")).hexdigest() in CARRIED_PROSE_SHA256:
+        return None
+    if line.startswith("- "):
+        if _ITEM_CLOSE_RUN.match(line):
+            return None
+        found = _ITEM_CHECKPOINT.match(line)
+        if not found or found.group(1) != found.group(4):
+            return "a list item that is not in a generated form"
+        if checkpoint_text_at is not None:
+            _status, blocks = parse_checkpoint(checkpoint_text_at(found.group(2)))
+            held = [b["selection"] for b in blocks if b["id"] == found.group(4)]
+            if held != [found.group(3)]:
+                return "a list item whose quoted label is not the record's for its block"
+        return None
+    if line.startswith("Tally after plan"):
+        found = _TALLY.match(line)
+        if not found:
+            return "a tally line that does not parse"
+        if line[found.end() :] not in _TALLY_TAILS:
+            return "a tally line with text after its closing form"
+        return None
+    if _OTHER_LIST.match(line):
+        return "another list marker or an indented list item"
+    if "tally" in line.lower():
+        return "a tally that is not a `Tally after plan` line at column one"
+    return "a line that is none of the generated forms"
+
+
+def carried_section_problems(text: str, checkpoint_text_at=None) -> list[str]:
+    """One message per line that would render other than what `carried_forward` reads.
+
+    From the record's first `## ` heading to its end no line holds an HTML comment marker or
+    opens a code fence, so nothing can hide the section or a part of it. Under the section's
+    heading every line is blank, one of the two pinned prose lines, a generated list item, or a
+    `Tally after plan` line that ends at its closing form or with the one pinned sentence after
+    it. When `checkpoint_text_at(commit)` is given, a checkpoint item's quoted label must be
+    the selection the record at its commit holds for its block.
+    """
+    problems: list[str] = []
+    lines = text.split("\n")
+    first = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+    for number, line in enumerate(lines[first:], start=first + 1):
+        if "<!--" in line or "-->" in line:
+            problems.append(f"line {number}: an HTML comment marker")
+        elif line.strip().startswith(("```", "~~~")):
+            problems.append(f"line {number}: a code fence")
+    at = [number for number, line in enumerate(lines) if line.rstrip() == CARRIED_HEADING]
+    if len(at) != 1:
+        problems.append(f"the heading {CARRIED_HEADING!r} appears {len(at)} times, expected 1")
+        return problems
+    for number, line in enumerate(lines[at[0] + 1 :], start=at[0] + 2):
+        why = _carried_line_problem(line, checkpoint_text_at)
+        if why:
+            problems.append(f"line {number}: {why}")
+    return problems
+
+
 def consistency_problems(
     disposition_rows,
     carried_ids,
@@ -2088,6 +2176,7 @@ def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> No
     assert sorted(items) == still_open
     assert tally_problems(rows, tallies) == []
     assert evidence_problems(rows, _real_checkpoint_text_at) == []  # CR39R4-W1
+    assert carried_section_problems(text, _real_checkpoint_text_at) == []  # CR39R4-W2
 
 
 def _planted_rows(carried_state: str = "NOT YET RULED") -> list[tuple[str, ...]]:
@@ -2293,3 +2382,110 @@ def test_the_evidence_of_a_checkpoint_row_ends_with_its_generated_sentence() -> 
         "block G2,",
         'line `**Option selected (verbatim):** "Not ruling now"`.',
     ]
+
+
+def _section_plants() -> tuple[list[str], int, list[int], int]:
+    """The record's lines, the heading's index, the list items' indexes, the last tally's."""
+    lines = disposition_text().split("\n")
+    at = lines.index(CARRIED_HEADING)
+    items = [i for i in range(at + 1, len(lines)) if lines[i].startswith("- ")]
+    tally = max(i for i in range(at + 1, len(lines)) if lines[i].startswith("Tally after plan"))
+    return lines, at, items, tally
+
+
+def test_every_line_of_the_carried_forward_section_is_a_generated_form() -> None:
+    # CR39R4-W2: the reviewer's nine inputs. Each passed every earlier check.
+    read: dict[str, str] = {}
+
+    def text_at(commit: str) -> str:
+        """The record's blob text at a commit, read from the object store once per commit."""
+        if commit not in read:
+            read[commit] = _real_checkpoint_text_at(commit)
+        return read[commit]
+
+    lines, at, items, tally = _section_plants()
+    assert carried_section_problems("\n".join(lines), text_at) == []
+    assert items and items == list(range(items[0], items[-1] + 1))
+
+    def found(planted: list[str]) -> list[str]:
+        assert planted != lines
+        return carried_section_problems("\n".join(planted), text_at)
+
+    def after(index: int, *added: str) -> list[str]:
+        return lines[: index + 1] + list(added) + lines[index + 1 :]
+
+    comment = "an HTML comment marker"
+    other_list = "another list marker or an indented list item"
+    start, end = items[0], items[-1]
+    # 1. The real list items inside an HTML comment, then a starred item saying there are none.
+    hidden = lines[:start] + ["<!--", *lines[start : end + 1], "-->", "* None."] + lines[end + 1 :]
+    assert found(hidden) == [
+        f"line {start + 1}: {comment}",
+        f"line {end + 3}: {comment}",
+        f"line {end + 4}: {other_list}",
+    ]
+    # 2. The real tally line inside a comment, then a tally in another form.
+    planted = lines[:tally] + ["<!--", lines[tally], "-->", "**Tally:** 11 closed."]
+    assert found(planted + lines[tally + 1 :]) == [
+        f"line {tally + 1}: {comment}",
+        f"line {tally + 3}: {comment}",
+        f"line {tally + 4}: a tally that is not a `Tally after plan` line at column one",
+    ]
+    # 3. An extra item under another list marker, indented, or numbered.
+    extra = ("  - TD33-05: route checkpoint:G1; planted.", "* TD33-05: planted.", "+ TD39-77: x.")
+    for item in (*extra, "1. TD33-05: planted.", "\t- TD33-05: planted."):
+        assert found(after(end, item)) == [f"line {end + 2}: {other_list}"], item
+    # 4. A second tally with one leading space, or under another name.
+    wrong = lines[tally].replace(" closed,", "1 closed,", 1)
+    assert found(after(tally, " " + wrong)) == [
+        f"line {tally + 2}: a tally that is not a `Tally after plan` line at column one"
+    ]
+    assert found(after(tally, "Final tally: 11 closed, 45 ruled.")) == [
+        f"line {tally + 2}: a tally that is not a `Tally after plan` line at column one"
+    ]
+    # 5. A sentence after the tally's closing form, on the same line.
+    planted = list(lines)
+    planted[tally] = lines[tally] + " Planted sentence."
+    assert found(planted) == [f"line {tally + 1}: a tally line with text after its closing form"]
+    planted[tally] = "Tally after plan 39-11: planted prose."
+    assert found(planted) == [f"line {tally + 1}: a tally line that does not parse"]
+    # 6. A list item whose route or tail is not a generated one.
+    sha = RULING_COMMIT
+    bad_items = (
+        "- TD33-01: route close-run-accepted; open until plan 39-12.",
+        "- TD33-01: route close-run; open until plan 39-12. Planted sentence.",
+        f'- TD34-01: route checkpoint:G2; the record at {sha} holds "Not ruling now" for block G3.',
+        "- TD34-01: route checkpoint:G2; planted tail.",
+        "- not an item",
+    )
+    for item in bad_items:
+        assert found(after(end, item)) == [
+            f"line {end + 2}: a list item that is not in a generated form"
+        ], item
+    label = f'- TD34-01: route checkpoint:G2; the record at {sha} holds "Accept" for block G2.'
+    assert found(after(end, label)) == [
+        f"line {end + 2}: a list item whose quoted label is not the record's for its block"
+    ]
+    # 7. A heading of any level after the section's heading, and prose that is not pinned.
+    last = len(lines) - 1
+    for heading in ("### Planted", "# Planted", "## Planted"):
+        assert found(after(last, heading, "", "Planted prose.")) == [
+            f"line {last + 2}: a heading after the carried-forward heading",
+            f"line {last + 4}: a line that is none of the generated forms",
+        ], heading
+    assert found(after(at, " ")) == [f"line {at + 2}: a line of white space only"]
+    # 8. A comment closed and reopened on one line of an earlier section.
+    limits = lines.index("## Limits and residuals")
+    assert found(after(limits + 1, "--> <!--")) == [f"line {limits + 3}: {comment}"]
+    # 9. The list inside a code fence.
+    fenced = lines[:start] + ["```", *lines[start : end + 1], "```"] + lines[end + 1 :]
+    assert found(fenced) == [f"line {start + 1}: a code fence", f"line {end + 3}: a code fence"]
+    # The heading absent or repeated is reported here as `carried_forward` reports it.
+    renamed = [line + " x" if line == CARRIED_HEADING else line for line in lines]
+    assert found(renamed)[-1] == f"the heading {CARRIED_HEADING!r} appears 0 times, expected 1"
+    # A later plan's tally line, added after the latest one, is a generated form.
+    later = "Tally after plan 39-12: 15 closed, 36 ruled, 5 NOT YET RULED "
+    later += "(5 routed to a checkpoint group, 0 to the close run)."
+    assert found(after(tally, later)) == []
+    assert found(after(tally, "", later)) == []
+    assert found([line for i, line in enumerate(lines) if i != items[0]]) == []

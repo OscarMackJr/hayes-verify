@@ -206,7 +206,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 38: Closing Gate -- Run Request & Blocking Ruling** - A prepared run-authorization request
   and draft Scope amendment authorize nothing, and a blocking checkpoint records the developer's own
   ruling on them
-- [ ] **Phase 39: Address Tech Debt 33-38** - The debt the v5.0 milestone audit carried from Phases
+- [x] **Phase 39: Address Tech Debt 33-38** - The debt the v5.0 milestone audit carried from Phases
   33 to 38 is closed or explicitly accepted before the milestone closes, fixtures only
 
 ### 📋 Deferred — not yet planned
@@ -1903,7 +1903,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 36. Collectors & Evaluators (21 Controls) | v5.0 | 19/19 | Complete | 2026-10-08 |
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
-| 39. Address Tech Debt 33-38 | v5.0 | 12/12 | In Progress | - |
+| 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

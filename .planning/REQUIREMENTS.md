@@ -112,20 +112,20 @@ The list is presented to the developer with the roadmap for approval.
 Set in `/gsd-discuss-phase 39` from the developer's selections (`39-CONTEXT.md`, `39-DISCUSSION-LOG.md`).
 Fixtures only. The GATE-02 ruling record at `d667f67bda` is not re-opened.
 
-- [ ] **TD-01**: A disposition record lists every item of the committed v5.0 milestone audit's
+- [x] **TD-01**: A disposition record lists every item of the committed v5.0 milestone audit's
       `tech_debt` block exactly once, as closed (naming its enforcing check), ruled (citing the ruling's
       file and commit) or NOT YET RULED; a named test proves the coverage and that every cited ruling
       matches its source bytes.
 - [ ] **TD-02**: The enforcement gaps selected for a fix (G4, G5, I4, CR38R3-W1, CR38R3-W2, CR38-W3, the
       CLAUDE.md citation, and the two 37-SECURITY rows) are each closed by a named test with a negative
       control, with no change to the bytes of a certified, pinned or bound file.
-- [ ] **TD-03**: A committed suite measurement record holds the Phase 39 close run's per-shard collected
+- [x] **TD-03**: A committed suite measurement record holds the Phase 39 close run's per-shard collected
       counts and seconds, bound to its commit; a named test asserts each shard is inside the 2-hour
       in-session limit and pins the manifest's untracked files.
-- [ ] **TD-04**: A blocking human checkpoint, never auto-approved and never answered by agent text,
+- [x] **TD-04**: A blocking human checkpoint, never auto-approved and never answered by agent text,
       records the developer's acceptance of the remaining items verbatim, one question per group with
       every id named, committed alone.
-- [ ] **TD-05**: The audit file and `35-UAT.md` enter history unchanged, the shipped records of Phases 33
+- [x] **TD-05**: The audit file and `35-UAT.md` enter history unchanged, the shipped records of Phases 33
       to 38 are superseded and never edited, the CR38R3-W3 hand-off is written, and the milestone audit
       is re-run after the close run.
 
@@ -173,10 +173,10 @@ Fixtures only. The GATE-02 ruling record at `d667f67bda` is not re-opened.
 | EVAL-04 | Phase 37 | Complete |
 | GATE-01 | Phase 38 | Complete |
 | GATE-02 | Phase 38 | Complete |
-| TD-01 | Phase 39 | Pending |
+| TD-01 | Phase 39 | Complete |
 | TD-02 | Phase 39 | Pending |
-| TD-03 | Phase 39 | Pending |
-| TD-04 | Phase 39 | Pending |
-| TD-05 | Phase 39 | Pending |
+| TD-03 | Phase 39 | Complete |
+| TD-04 | Phase 39 | Complete |
+| TD-05 | Phase 39 | Complete |
 
 **Coverage:** 25/25 mapped, each to exactly one phase (33: 3, 34: 6, 35: 5, 36: 3, 37: 1, 38: 2, 39: 5).

@@ -638,6 +638,27 @@ def skeleton_text() -> str:
     return unruled_form(checkpoint_text())
 
 
+# CR39R2-I4: sha256 of the skeleton's UTF-8 bytes, measured while the committed record was
+# unruled and so was the skeleton itself. A follow-up block is not part of the skeleton.
+SKELETON_SHA256: Final[str] = "b6d3b6efa5f872f27fb10ff61af8eb444a0918910719e3aaac7e60be86931e29"
+
+
+def skeleton_problems(text: str) -> list[str]:
+    """Why the unruled form of `text` is not, byte for byte, the pinned skeleton.
+
+    Holds before and after the developer rules: a ruled record may differ from the skeleton
+    only in its status line, the four ruling fields of its primary blocks, and follow-up
+    blocks, all of which `unruled_form` takes back out.
+    """
+    try:
+        form = unruled_form(text)
+    except (ValueError, StopIteration, IndexError) as exc:
+        return [f"the record has no unruled form: {type(exc).__name__}"]
+    if hashlib.sha256(form.encode("utf-8")).hexdigest() != SKELETON_SHA256:
+        return ["the unruled form of the record differs from the pinned skeleton"]
+    return []
+
+
 OFFERED_LABELS: Final[tuple[str, ...]] = ("Accept", "Not ruling now")
 
 
@@ -1731,6 +1752,9 @@ def test_the_unruled_form_is_the_skeleton_whatever_was_answered() -> None:
     status, blocks = parse_checkpoint(real)
     if status == "NOT PERFORMED" and len(blocks) == len(HEADERS):
         assert skeleton == real
+    # CR39R2-I4: this leg does not go quiet once the record is ruled.
+    assert skeleton_problems(real) == []
+    assert hashlib.sha256(skeleton.encode("utf-8")).hexdigest() == SKELETON_SHA256
     assert all_problems(skeleton) == []
     assert parse_checkpoint(skeleton)[0] == "NOT PERFORMED"
     assert [block["id"] for block in parse_checkpoint(skeleton)[1]] == PRIMARY_IDS
@@ -1754,6 +1778,87 @@ def test_the_unruled_form_is_the_skeleton_whatever_was_answered() -> None:
     assert unruled_form(everything) == skeleton
     # It is a copy in memory: the answered text it was made from is unchanged.
     assert parse_checkpoint(everything)[0] == "PERFORMED"
+
+
+def answer_patterns(skeleton: str) -> dict[str, str]:
+    """Five answered forms of the record, built in memory through the two renderers only."""
+    accepted = declined = typed = part = skeleton
+    for group in PRIMARY_IDS:
+        accepted = record_answer(accepted, group, ASKED_ON, label="Accept")
+        declined = record_answer(declined, group, ASKED_ON, label="Not ruling now")
+        typed = record_answer(typed, group, ASKED_ON, typed=f"typed for {group}\n\n")
+    for group in PRIMARY_IDS[:4]:
+        part = record_answer(part, group, ASKED_ON, label="Accept")
+    mixed = record_answer(skeleton, "G1", ASKED_ON, typed=forged_note(counted=True))
+    mixed = add_follow_up(mixed, "G1", ["TD33-05", "TD33-06"], "Do you accept TD33-05, TD33-06?")
+    mixed = record_answer(mixed, "G1-F1", ASKED_ON, label="Accept")
+    mixed = record_answer(mixed, "G2", ASKED_ON, label="Accept")
+    mixed = record_answer(mixed, "G3", ASKED_ON, label="Not ruling now")
+    mixed = record_answer(mixed, "G4", ASKED_ON, typed="## G5 -- Test checks\n````\n")
+    return {
+        "all_accept": accepted,
+        "all_not_ruling_now": declined,
+        "first_four_only": part,
+        "mixed_with_other_and_follow_up": mixed,
+        "all_other": typed,
+    }
+
+
+def test_the_skeleton_is_pinned_before_and_after_any_answer() -> None:
+    # CR39R2-I4
+    skeleton = skeleton_text()
+    message = "the unruled form of the record differs from the pinned skeleton"
+    assert skeleton_problems(checkpoint_text()) == []
+    assert skeleton_problems(skeleton) == []
+    patterns = answer_patterns(skeleton)
+    assert len(patterns) == 5
+    for name, answered in patterns.items():
+        assert answered != skeleton, name
+        assert all_problems(answered) == [], name
+        assert skeleton_problems(answered) == [], name
+    mixed = patterns["mixed_with_other_and_follow_up"]
+    assert [b["id"] for b in parse_checkpoint(mixed)[1]] == [*PRIMARY_IDS, "G1-F1"]
+    assert accepted_rows(mixed) == {"TD33-05", "TD33-06", *parse_checkpoint(mixed)[1][1]["covers"]}
+
+    def edits(text: str) -> dict[str, str]:
+        lines = text.split("\n")
+        start, end = _block_span(lines, "G2")
+        return {
+            "question_reworded": _replace_in_block(text, "G1", "carried items", "items"),
+            "blank_line_before_each_question_removed": text.replace(
+                "\n\n**Question:** G", "\n**Question:** G"
+            ),
+            "trailing_blank_lines": text + "\n\n",
+            "block_duplicated": "\n".join(lines[:end] + lines[start:end] + lines[end:]),
+            "covers_changed": _replace_in_block(text, "G1", ", TD33-06", ""),
+            "preamble_line_added": text.replace("\n## G1 -- S", "\nA line.\n\n## G1 -- S", 1),
+        }
+
+    # Each edit is reported on the unruled record and on every answered form of it.
+    for base_name, base in {"unruled": skeleton, **patterns}.items():
+        for name, edited in edits(base).items():
+            assert edited != base, (base_name, name)
+            if (base_name, name) == ("mixed_with_other_and_follow_up", "trailing_blank_lines"):
+                # Here the blank lines follow a follow-up block, and are left out with it.
+                assert skeleton_problems(edited) == [], (base_name, name)
+                continue
+            assert skeleton_problems(edited) == [message], (base_name, name)
+    # The two layout edits pass every earlier check of the real text; only this pin sees them.
+    layout = edits(skeleton)
+    for name in ("blank_line_before_each_question_removed", "trailing_blank_lines"):
+        assert all_problems(layout[name]) == [], name
+    # What `unruled_form` takes out is not judged here, and is judged where the real text is
+    # read: a follow-up block is left out of the skeleton whatever it holds, and a heading
+    # that is not a group block makes the record fail to parse.
+    forged = skeleton + follow_up_text("G3", 1, ["TD35-03"])
+    assert skeleton_problems(forged) == []
+    assert all_problems(forged) == ["G3-F1: the follow-up's parent was never asked"]
+    stray = skeleton + "\n## Notes\n\nfree text\n"
+    assert skeleton_problems(stray) == []
+    assert checkpoint_problems(stray) == [
+        "the record does not parse: line 124: the heading does not parse"
+    ]
+    assert skeleton_problems("no block at all\n") == ["the record has no unruled form: IndexError"]
 
 
 def test_every_planted_checkpoint_form_has_a_one_limb_leg() -> None:

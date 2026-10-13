@@ -675,6 +675,82 @@ def ruled_pin_problems(record: dict) -> list[str]:
     return problems
 
 
+# CR39R2-C2: which cites each citation-ruled row names, and every cell of the Cited rulings
+# table, pinned. Pinning the row ids alone let two rows swap rulings, and a floor on the quote
+# length let a cite quote any 12 characters of any committed file. Later plans edit neither.
+CITATION_ROUTES: Final[dict[str, str]] = {
+    "TD33-03": "citation:C01",
+    "TD34-03": "citation:C10",
+    "TD35-06a": "citation:C11,C12",
+    "TD35-06b": "citation:C13,C14",
+    "TD37-01": "citation:C04",
+    "TD37-03": "citation:C04",
+    "TD37-05": "citation:C06",
+    "TD37-07a": "citation:C04",
+    "TD37-08": "citation:C02",
+    "TD38-07a": "citation:C07,C08",
+    "TDMS-01a": "citation:C09",
+    "TDMS-04a": "citation:C02,C03,C04,C05",
+}
+# sha256 over the 14 parsed rows of the table: cells joined by U+001F, one LF after each row.
+CITES_DIGEST: Final[str] = "6ed7bc05359d71e21c3726227132510d28f3e556b73306134401ffefd8ea7b4e"
+# The first 16 hex characters of the same digest per row, so that a moved cite is named.
+CITE_ROW_DIGESTS: Final[dict[str, str]] = {
+    "C01": "2cff2284059afee1",
+    "C02": "f091b0bbaaae13e2",
+    "C03": "3d62b637f290ec19",
+    "C04": "9c9614b8b855aef1",
+    "C05": "ae43f9699285e5e3",
+    "C06": "317c26acd372152b",
+    "C07": "dfdbd98be43b5170",
+    "C08": "3847541b662bf0e7",
+    "C09": "cd7e2bdf55c3aa69",
+    "C10": "2c66ed6baa82b550",
+    "C11": "f32ec679f2977482",
+    "C12": "593133ce3c839692",
+    "C13": "d493addfbfad8e7e",
+    "C14": "f81fc0941cef1940",
+}
+
+
+def _cite_row_bytes(row: tuple[str, ...]) -> bytes:
+    return (chr(31).join(row) + "\n").encode("utf-8")
+
+
+def cites_digest(cites: list[tuple[str, ...]]) -> str:
+    """sha256 over every cell of every row of the Cited rulings table, in table order."""
+    digest = hashlib.sha256()
+    for row in cites:
+        digest.update(_cite_row_bytes(row))
+    return digest.hexdigest()
+
+
+def citation_pin_problems(record: dict) -> list[str]:
+    """One message per pinned row whose cites moved and per cite row whose cells moved."""
+    problems: list[str] = []
+    routes = {row[0]: row[3] for row in record["disp"]}
+    for row_id, pinned in sorted(CITATION_ROUTES.items()):
+        route = routes.get(row_id, "")
+        named = None
+        if route.startswith("citation:"):
+            named = set(route[len("citation:") :].split(","))
+        if named != set(pinned[len("citation:") :].split(",")):
+            problems.append(f"{row_id}: route {route!r} differs from the pinned {pinned!r}")
+    found = {
+        row[0]: hashlib.sha256(_cite_row_bytes(row)).hexdigest()[:16] for row in record["cites"]
+    }
+    for cite in sorted(set(CITE_ROW_DIGESTS) - set(found)):
+        problems.append(f"{cite}: a pinned cite is absent from the table")
+    for cite in sorted(set(found) - set(CITE_ROW_DIGESTS)):
+        problems.append(f"{cite}: a cite that is not one of the pinned 14")
+    for cite in sorted(set(found) & set(CITE_ROW_DIGESTS)):
+        if found[cite] != CITE_ROW_DIGESTS[cite]:
+            problems.append(f"{cite}: the cite row differs from its pinned digest")
+    if cites_digest(record["cites"]) != CITES_DIGEST:
+        problems.append("the Cited rulings table differs from its pinned digest")
+    return problems
+
+
 # CR39-W4: which rows are closed, and on which test nodes, pinned. The four close-run rows may
 # also become closed (plan 39-12, on nodes that do not exist yet); no other row may.
 _DESIGN: Final[str] = "tests/test_demo3_design_ruling_record.py"
@@ -790,6 +866,8 @@ def test_cited_rulings_match_their_source_bytes() -> None:
         assert row[5] == GATE_QUOTE_CELL, cite_id  # CR39-C5
     for row in cites:
         assert len(_unwrap(row[5])) >= QUOTE_FLOOR, row[0]
+    assert citation_pin_problems(record) == []  # CR39R2-C2
+    assert cites_digest(cites) == CITES_DIGEST
     assert anchor_pin_problems(cites) == []  # CR39-W5
     anchored = {row[0] for row in cites if _unwrap(row[4]) != "-"}
     assert anchored == set(PINNED_ANCHORS)
@@ -1107,6 +1185,123 @@ def test_a_row_ruled_on_a_citation_that_does_not_list_it_is_reported() -> None:
     assert coverage_problems(items, later) == []
     assert citation_route_problems(later) == []
     assert ruled_pin_problems(later) == []
+
+
+def _edit_cite(lines: list[str], cite: str, cell: int, value: str) -> None:
+    start = lines.index("## Cited rulings")
+    index = next(i for i in range(start, len(lines)) if lines[i].startswith(f"| {cite} |"))
+    cells = list(_split_row(lines[index]))
+    cells[cell] = value
+    lines[index] = "| " + " | ".join(cells) + " |"
+
+
+_TABLE_MOVED: Final[str] = "the Cited rulings table differs from its pinned digest"
+
+
+def _row_moved(cite: str) -> str:
+    return f"{cite}: the cite row differs from its pinned digest"
+
+
+def test_a_citation_ruled_row_keeps_its_own_cites_and_the_cite_table_its_cells() -> None:
+    # CR39R2-C2: the reviewer's four inputs. Each passed every earlier check.
+    text = disposition_text()
+    real = parse_record(text)
+    assert citation_pin_problems(real) == []
+    assert set(CITATION_ROUTES) == CITATION_RULED_ROWS
+    assert {row[0]: row[3] for row in real["disp"] if row[0] in CITATION_ROUTES} == CITATION_ROUTES
+    assert [row[0] for row in real["cites"]] == sorted(CITE_ROW_DIGESTS)
+    assert len(CITE_ROW_DIGESTS) == 14
+    checks = {"blob_at": rb.blob_bytes_at, "is_ancestor": _real_is_ancestor, "head": _head()}
+
+    def earlier(record: dict) -> list[str]:
+        """The round-1 checks, which each of these inputs passed.
+
+        Only the cite rows that differ from the real table are read against their blobs; the
+        unchanged rows are read by `test_cited_rulings_match_their_source_bytes`.
+        """
+        changed = [row for row in record["cites"] if row not in real["cites"]]
+        return (
+            citation_route_problems(record)
+            + ruled_pin_problems(record)
+            + closed_pin_problems(record)
+            + anchor_pin_problems(record["cites"])
+            + citation_problems(changed, **checks)
+        )
+
+    # 1. TD34-03 and TD37-01 swap their cites, and the two Rows cells are swapped to match.
+    lines = text.split("\n")
+    _edit_cell(lines, "TD34-03", 3, "citation:C04")
+    _edit_cell(lines, "TD37-01", 3, "citation:C10")
+    _edit_cite(lines, "C10", 1, "TD37-01")
+    _edit_cite(lines, "C04", 1, "TD34-03 TD37-03 TD37-07a TDMS-04a")
+    swapped = parse_record("\n".join(lines))
+    assert earlier(swapped) == []
+    assert citation_pin_problems(swapped) == [
+        "TD34-03: route 'citation:C04' differs from the pinned 'citation:C10'",
+        "TD37-01: route 'citation:C10' differs from the pinned 'citation:C04'",
+        _row_moved("C04"),
+        _row_moved("C10"),
+        _TABLE_MOVED,
+    ]
+    # 2. A cite is added to TD33-03's route and the row is added to that cite's Rows cell.
+    lines = text.split("\n")
+    _edit_cell(lines, "TD33-03", 3, "citation:C01,C06")
+    _edit_cite(lines, "C06", 1, "TD37-05 TD33-03")
+    added = parse_record("\n".join(lines))
+    assert earlier(added) == []
+    assert citation_pin_problems(added) == [
+        "TD33-03: route 'citation:C01,C06' differs from the pinned 'citation:C01'",
+        _row_moved("C06"),
+        _TABLE_MOVED,
+    ]
+    # 3. C10 is replaced by a quote from another committed file (here, the source of C09).
+    c09 = _cite_row(real, "C09")
+    lines = text.split("\n")
+    for cell in (2, 3, 4, 5):
+        _edit_cite(lines, "C10", cell, c09[cell])
+    replaced = parse_record("\n".join(lines))
+    assert _cite_row(replaced, "C10") != _cite_row(real, "C10")
+    assert earlier(replaced) == []
+    assert citation_pin_problems(replaced) == [_row_moved("C10"), _TABLE_MOVED]
+    # 4. A 12-character fragment as the quote of each cite outside GATE-02.
+    for cite in ("C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14"):
+        lines = text.split("\n")
+        _edit_cite(lines, cite, 5, "`the develope`")
+        fragment = parse_record("\n".join(lines))
+        assert citation_pin_problems(fragment) == [_row_moved(cite), _TABLE_MOVED], cite
+    lines = text.split("\n")
+    _edit_cite(lines, "C06", 5, "`the develope`")
+    assert earlier(parse_record("\n".join(lines))) == []
+    # A cite removed, a cite added and two rows reordered are each named.
+    lines = text.split("\n")
+    start = lines.index("## Cited rulings")
+    at = next(i for i in range(start, len(lines)) if lines[i].startswith("| C14 |"))
+    assert citation_pin_problems(parse_record("\n".join(lines[:at] + lines[at + 1 :]))) == [
+        "C14: a pinned cite is absent from the table",
+        _TABLE_MOVED,
+    ]
+    extra = lines[at].replace("| C14 |", "| C15 |", 1)
+    grown = parse_record("\n".join(lines[: at + 1] + [extra] + lines[at + 1 :]))
+    assert citation_pin_problems(grown) == [
+        "C15: a cite that is not one of the pinned 14",
+        _TABLE_MOVED,
+    ]
+    reordered = lines[: at - 1] + [lines[at], lines[at - 1]] + lines[at + 1 :]
+    assert citation_pin_problems(parse_record("\n".join(reordered))) == [_TABLE_MOVED]
+    # The two movements later plans make leave every pin alone.
+    lines = text.split("\n")
+    for row in real["disp"]:
+        if row[3].startswith("checkpoint:"):
+            _edit_cell(lines, row[0], 2, "ruled")
+            _edit_cell(lines, row[0], 4, "Answered at " + "a" * 40 + ".")
+    for row_id in sorted(CLOSE_RUN_ROWS):
+        _edit_cell(lines, row_id, 2, "closed")
+        _edit_cell(lines, row_id, 3, "check")
+        _edit_cell(lines, row_id, 4, _UNRELATED_NODE)
+    later = parse_record("\n".join(lines))
+    assert citation_pin_problems(later) == []
+    assert earlier(later) == []
+    assert coverage_problems(audit_items(audit_text()), later) == []
 
 
 def test_an_anchor_widened_to_the_whole_file_is_reported() -> None:

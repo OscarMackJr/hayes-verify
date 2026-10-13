@@ -2187,6 +2187,7 @@ def test_every_accepted_row_reads_ruled_and_every_ruled_row_was_accepted() -> No
     assert tally_problems(rows, tallies) == []
     assert evidence_problems(rows, _real_checkpoint_text_at) == []  # CR39R4-W1
     assert carried_section_problems(text, _real_checkpoint_text_at) == []  # CR39R4-W2
+    assert tally_order_problems(text) == []  # CR39R5-W4
 
 
 def _planted_rows(carried_state: str = "NOT YET RULED") -> list[tuple[str, ...]]:
@@ -2542,3 +2543,104 @@ def test_every_line_of_the_carried_forward_section_is_a_generated_form() -> None
     assert found(after(tally, later)) == []
     assert found(after(tally, "", later)) == []
     assert found([line for i, line in enumerate(lines) if i != items[0]]) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Round-5 review fixes (39-REVIEW-R5.md, ids CR39R5-*). Every plant is in-memory data.
+# ---------------------------------------------------------------------------------------------
+
+# CR39R5-W4: only the last tally line is compared with the counted rows, so every earlier one is
+# pinned by the sha256 of its bytes, measured by script from the record as committed. A later
+# plan that adds its own line pins the line that stops being the last.
+PINNED_TALLY_SHA256: Final[dict[str, str]] = {
+    "39-11": "e06e01a6482af8c8388e724934ac5cf25ad51730644707e810021c9554624371",
+}
+_TALLY_PLAN: Final = re.compile(r"^Tally after plan (\d\d-\d\d):")
+
+
+def tally_order_problems(text: str) -> list[str]:
+    """Why the `Tally after plan` lines are not one per plan, in plan order, earlier ones pinned.
+
+    Whether an earlier line was true when it was written cannot be checked now. What is checked:
+    no plan has two tally lines, the plan ids increase down the section, every pinned line is
+    present, and every line but the last is, byte for byte, the pinned line of its plan. So no
+    line can be added above the last one, and no earlier line altered, without a failure.
+    """
+    _items, tallies, _defects = carried_forward(text)
+    problems: list[str] = []
+    plans: list[str] = []
+    for line in tallies:
+        found = _TALLY_PLAN.match(line)
+        if not found:
+            problems.append(f"a tally line names no plan: {line}")
+            continue
+        plans.append(found.group(1))
+    for plan, count in sorted(collections.Counter(plans).items()):
+        if count > 1:
+            problems.append(f"plan {plan} has {count} tally lines, expected 1")
+    if plans != sorted(plans):
+        problems.append(f"the tally lines are not in plan order: {', '.join(plans)}")
+    for plan in sorted(set(PINNED_TALLY_SHA256) - set(plans)):
+        problems.append(f"the pinned tally line of plan {plan} is absent")
+    for line in tallies[:-1]:
+        found = _TALLY_PLAN.match(line)
+        digest = hashlib.sha256(line.encode("utf-8")).hexdigest()
+        if found and PINNED_TALLY_SHA256.get(found.group(1)) != digest:
+            problems.append(
+                f"a tally line of plan {found.group(1)} above the last one is not the pinned line"
+            )
+    return problems
+
+
+def test_the_tally_lines_are_one_per_plan_in_order_and_the_earlier_ones_pinned() -> None:
+    # CR39R5-W4
+    lines, _at, _items, last = _section_plants()
+    text = "\n".join(lines)
+    assert tally_order_problems(text) == []
+    tallies = [i for i, line in enumerate(lines) if line.startswith("Tally after plan")]
+    assert len(tallies) >= 2 and tallies[-1] == last
+    earlier = tallies[-2]
+    plan = _TALLY_PLAN.match(lines[last]).group(1)
+    before = _TALLY_PLAN.match(lines[earlier]).group(1)
+    assert before in PINNED_TALLY_SHA256
+    rows = parse_record(text)["disp"]
+    not_pinned = f"a tally line of plan {plan} above the last one is not the pinned line"
+
+    def found(planted: list[str]) -> list[str]:
+        joined = "\n".join(planted)
+        # The last line is still the true one, so the count check alone sees nothing.
+        assert tally_problems(rows, carried_forward(joined)[1]) == []
+        assert carried_section_problems(joined) == []
+        return tally_order_problems(joined)
+
+    # 1. The reviewer's input: a false line for the newest plan directly above the real one.
+    false_line = f"Tally after plan {plan}: 56 closed, 0 ruled, 0 NOT YET RULED "
+    false_line += "(0 routed to a checkpoint group, 0 to the close run)."
+    assert found(lines[:last] + [false_line] + lines[last:]) == [
+        f"plan {plan} has 2 tally lines, expected 1",
+        not_pinned,
+    ]
+    # 2. The earlier line duplicated.
+    assert found(lines[: earlier + 1] + [lines[earlier]] + lines[earlier + 1 :]) == [
+        f"plan {before} has 2 tally lines, expected 1"
+    ]
+    # 3. The earlier line altered: one figure, with its form kept.
+    altered = list(lines)
+    altered[earlier] = lines[earlier].replace(" ruled,", "0 ruled,", 1)
+    assert altered[earlier] != lines[earlier]
+    assert found(altered) == [
+        f"a tally line of plan {before} above the last one is not the pinned line"
+    ]
+    # The earlier line removed, the two lines swapped, and a false line under an older plan id.
+    assert found(lines[:earlier] + lines[earlier + 1 :]) == [
+        f"the pinned tally line of plan {before} is absent"
+    ]
+    older = false_line.replace(f"plan {plan}:", "plan 39-08:", 1)
+    assert found(lines[:earlier] + [older] + lines[earlier:]) == [
+        "a tally line of plan 39-08 above the last one is not the pinned line"
+    ]
+    assert found(lines[:last] + [older] + lines[last:]) == [
+        f"the tally lines are not in plan order: {before}, 39-08, {plan}",
+        "a tally line of plan 39-08 above the last one is not the pinned line",
+    ]
+

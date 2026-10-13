@@ -802,6 +802,15 @@ CLOSED_ROW_NODES: Final[dict[str, tuple[tuple[str, str], ...]]] = {
     ),
 }
 CLOSE_RUN_ROWS: Final[frozenset[str]] = frozenset({"TD33-01", "TD33-02", "TD33-04a", "TDMS-01c"})
+# CR39R2-W1: the test nodes each close-run row's Evidence cell named while the row was open, as
+# committed at 8b03519d1c. TD33-02 names the test its own cell says does not close it.
+_PARTITION: Final[str] = "tests/test_suite_shard_partition.py"
+CLOSE_RUN_NODES_TODAY: Final[dict[str, tuple[tuple[str, str], ...]]] = {
+    "TD33-01": (),
+    "TD33-02": ((_PARTITION, "test_every_measured_shard_is_under_the_sixty_minute_ceiling"),),
+    "TD33-04a": (),
+    "TDMS-01c": (),
+}
 _CLOSE_RUN_PAIRS: Final[tuple[tuple[str, str], ...]] = (
     ("NOT YET RULED", "close-run"),
     ("closed", "check"),
@@ -826,6 +835,10 @@ def closed_pin_problems(record: dict) -> list[str]:
         elif row_id in CLOSE_RUN_ROWS:
             if (state, route) not in _CLOSE_RUN_PAIRS:
                 problems.append(f"{row_id}: a close-run row is neither waiting nor closed")
+            # CR39R2-W1: a closed row must name a test it did not already name while it was open.
+            new_nodes = set(_NODE.findall(row[4])) - set(CLOSE_RUN_NODES_TODAY[row_id])
+            if (state, route) == ("closed", "check") and not new_nodes:
+                problems.append(f"{row_id}: closed on no test node beyond those it named open")
         elif state == "closed":
             problems.append(f"{row_id}: closed but neither a pinned closed row nor a close-run row")
         elif row_id not in CITATION_RULED_ROWS and not _CHECKPOINT_ROUTE.match(route):
@@ -1185,6 +1198,39 @@ def test_a_row_ruled_on_a_citation_that_does_not_list_it_is_reported() -> None:
     assert coverage_problems(items, later) == []
     assert citation_route_problems(later) == []
     assert ruled_pin_problems(later) == []
+
+
+def test_a_close_run_row_closes_only_on_a_test_it_did_not_name_while_open() -> None:
+    # CR39R2-W1: TD33-02 could be closed with its Evidence cell unchanged.
+    text = disposition_text()
+    real = parse_record(text)
+    assert set(CLOSE_RUN_NODES_TODAY) == CLOSE_RUN_ROWS
+    cells = {row[0]: row for row in real["disp"] if row[0] in CLOSE_RUN_ROWS}
+    for row_id, row in cells.items():
+        if row[2] == "NOT YET RULED":
+            assert tuple(sorted(set(_NODE.findall(row[4])))) == CLOSE_RUN_NODES_TODAY[row_id]
+    message = "TD33-02: closed on no test node beyond those it named open"
+    unchanged = _moved(text, "TD33-02", "closed", "check")
+    if cells["TD33-02"][2] == "NOT YET RULED":
+        assert closed_row_problems(unchanged, REPO_ROOT) == []
+        assert closed_pin_problems(unchanged) == [message]
+    ceiling = "`" + _PARTITION + "::test_every_measured_shard_is_under_the_sixty_minute_ceiling`"
+    only_the_old = _moved(text, "TD33-02", "closed", "check", "Closed by " + ceiling + ".")
+    assert closed_row_problems(only_the_old, REPO_ROOT) == []
+    assert closed_pin_problems(only_the_old) == [message]
+    both = _moved(text, "TD33-02", "closed", "check", ceiling + " and " + _UNRELATED_NODE)
+    assert closed_pin_problems(both) == []
+    new_only = _moved(text, "TD33-02", "closed", "check", _UNRELATED_NODE)
+    assert closed_pin_problems(new_only) == []
+    # A row that named no test while open cannot close on no test either.
+    for row_id in ("TD33-01", "TD33-04a", "TDMS-01c"):
+        bare = _moved(text, row_id, "closed", "check", "Closed by the close run.")
+        assert closed_pin_problems(bare) == [
+            f"{row_id}: closed on no test node beyond those it named open"
+        ]
+        assert closed_pin_problems(_moved(text, row_id, "closed", "check", ceiling)) == []
+    # An open close-run row is not held to this rule.
+    assert closed_pin_problems(_moved(text, "TD33-02", "NOT YET RULED", "close-run")) == []
 
 
 def _edit_cite(lines: list[str], cite: str, cell: int, value: str) -> None:

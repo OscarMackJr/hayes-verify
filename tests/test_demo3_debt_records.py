@@ -195,6 +195,81 @@ def parse_record(text: str) -> dict[str, list[tuple[str, ...]]]:
     return record
 
 
+# CR39R3-W1: the header row of each table, pinned. `parse_record` reads only lines that start
+# with a pipe, outside a fence, under one of the three headings, and skips the header rows; the
+# function below reports every row-shaped line that falls outside what it reads, so that what a
+# person sees rendered is what the pins cover.
+TABLE_HEADERS: Final[dict[str, str]] = {
+    "## Row-ID map": "| Parent | Audit group | Item digest | Leaves |",
+    "## Dispositions": "| Row | Item | State | Route | Evidence |",
+    "## Cited rulings": "| Cite | Rows | File | Commit | Anchor | Quote |",
+}
+
+
+_HEADER_ROW_STARTS: Final[tuple[tuple[str, ...], ...]] = (("Parent",), ("Row",), ("Cite",))
+
+
+def _is_separator(line: str) -> bool:
+    cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+    return bool(cells) and all(re.fullmatch(r":?-+:?", cell) for cell in cells)
+
+
+def table_shape_problems(text: str) -> list[str]:
+    """One message per row-shaped line, anywhere in the record, that `parse_record` does not read.
+
+    A row-shaped line is one whose first non-blank character is a pipe. It must start at column
+    one, outside any code fence and HTML comment, under one of the three table headings. In each
+    table the first such line is the pinned header, the second is the separator, and no later
+    line is a header or separator again. Each of the three headings appears once, and their
+    sections hold no code fence and no HTML comment. List items and prose are not in scope.
+    """
+    problems: list[str] = []
+    lines = text.split("\n")
+    for heading in TABLE_HEADERS:
+        count = sum(1 for line in lines if line.rstrip() == heading)
+        if count != 1:
+            problems.append(f"the heading {heading!r} appears {count} times, expected 1")
+    section = ""
+    fenced = commented = False
+    seen = 0
+    for number, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        in_table = section in TABLE_HEADERS
+        if not fenced and "<!--" in line:
+            commented = True
+            if in_table:
+                problems.append(f"line {number}: an HTML comment in the section {section!r}")
+        row_shaped = stripped.startswith("|")
+        if stripped.startswith(("```", "~~~")) and not commented:
+            fenced = not fenced
+            if in_table:
+                problems.append(f"line {number}: a code fence in the section {section!r}")
+        elif row_shaped and commented:
+            problems.append(f"line {number}: a table row inside an HTML comment")
+        elif row_shaped and fenced:
+            problems.append(f"line {number}: a table row inside a code fence")
+        elif row_shaped and not line.startswith("|"):
+            problems.append(f"line {number}: a table row that does not start at column one")
+        elif row_shaped and not in_table:
+            problems.append(f"line {number}: a table row outside the three tables")
+        elif row_shaped:
+            seen += 1
+            first = _split_row(line.rstrip())[:1]
+            at = f"line {number}:"
+            if seen == 1 and line.rstrip() != TABLE_HEADERS[section]:
+                problems.append(f"{at} the header row of {section!r} is not the pinned one")
+            elif seen == 2 and not _is_separator(line):
+                problems.append(f"{at} the second row of {section!r} is not the separator")
+            elif seen > 2 and (_is_separator(line) or first in _HEADER_ROW_STARTS):
+                problems.append(f"{at} a second header row in the section {section!r}")
+        elif line.startswith("## ") and not fenced and not commented:
+            section = line.rstrip()
+            seen = 0
+        if commented and "-->" in line:
+            commented = False
+    return problems
+
+
 def _expected_leaves(parent: str, count: int) -> list[str]:
     if count == 1:
         return [parent]
@@ -413,6 +488,7 @@ def test_every_audit_item_is_dispositioned_exactly_once() -> None:
     assert len(record["map"]) == PARENT_COUNT
     assert len(record["disp"]) == LEAF_COUNT
     assert coverage_problems(items, record) == []
+    assert table_shape_problems(disposition_text()) == []  # CR39R3-W1
 
 
 def test_closed_rows_name_existing_test_nodes() -> None:
@@ -1438,3 +1514,134 @@ def test_the_closed_rows_and_their_test_nodes_are_pinned() -> None:
     assert found("TD33-05", "ruled", "checkpoint:G1", "answered at " + "a" * 40) == []
     for row_id in sorted(CLOSE_RUN_ROWS):
         assert found(row_id, "closed", "check", _UNRELATED_NODE) == [], row_id
+
+
+# ---------------------------------------------------------------------------------------------
+# Round-3 review fix CR39R3-W1: row-shaped lines the parser does not read.
+# ---------------------------------------------------------------------------------------------
+
+_CITES: Final[str] = "'## Cited rulings'"
+_INDENTED: Final[str] = "a table row that does not start at column one"
+
+
+def _line_of(lines: list[str], heading: str, prefix: str) -> int:
+    """The index of the first line starting with `prefix` under `heading`."""
+    start = lines.index(heading)
+    return next(i for i in range(start, len(lines)) if lines[i].startswith(prefix))
+
+
+def test_a_row_shaped_line_the_parser_skips_is_reported() -> None:
+    text = disposition_text()
+    assert table_shape_problems(text) == []
+    base = text.split("\n")
+    real_digest = cites_digest(parse_record(text)["cites"])
+
+    def planted(lines: list[str]) -> list[str]:
+        """The shape problems of a plant that every parsed pin still passes."""
+        record = parse_record("\n".join(lines))
+        assert cites_digest(record["cites"]) == real_digest
+        assert citation_pin_problems(record) + ruled_pin_problems(record) == []
+        assert closed_pin_problems(record) + citation_route_problems(record) == []
+        assert [row[0] for row in record["disp"]] == [r[0] for r in parse_record(text)["disp"]]
+        return table_shape_problems("\n".join(lines))
+
+    # 1. The reviewer's first input: the real C10 row inside an HTML comment, then a row for
+    #    C10 with one leading space that quotes something else. Rendered, only the second shows.
+    at = _line_of(base, "## Cited rulings", "| C10 |")
+    fake = " | C10 | TD34-03 | `.planning/STATE.md` | " + "5" * 40 + " | - | `planted quote` |"
+    lines = base[:at] + ["<!--", base[at], "-->", fake] + base[at + 1 :]
+    assert planted(lines) == [
+        f"line {at + 1}: an HTML comment in the section {_CITES}",
+        f"line {at + 2}: a table row inside an HTML comment",
+        f"line {at + 4}: {_INDENTED}",
+    ]
+    # 2. The reviewer's second input: a leading-space TD33-05 row that reads ruled.
+    at = _line_of(base, "## Dispositions", "| TD33-05 |")
+    fake = " | TD33-05 | superseding row | ruled | checkpoint:G1 | planted evidence |"
+    assert planted(base[: at + 1] + [fake] + base[at + 1 :]) == [f"line {at + 2}: {_INDENTED}"]
+    assert planted(base[: at + 1] + ["\t" + fake.strip()] + base[at + 1 :]) == [
+        f"line {at + 2}: {_INDENTED}"
+    ]
+    # 3. A header cell reworded.
+    at = _line_of(base, "## Cited rulings", "| Cite |")
+    lines = list(base)
+    lines[at] = lines[at].replace("| Quote |", "| Planted heading |")
+    assert lines[at] != base[at]
+    assert planted(lines) == [f"line {at + 1}: the header row of {_CITES} is not the pinned one"]
+    # 4. A second header-shaped row, which the parser skips as a header, in two tables.
+    at = _line_of(base, "## Cited rulings", "| C14 |")
+    extra = "| Cite | TD33-05 TD33-06 | planted | - | - | planted |"
+    assert planted(base[: at + 1] + [extra] + base[at + 1 :]) == [
+        f"line {at + 2}: a second header row in the section {_CITES}"
+    ]
+    at = _line_of(base, "## Dispositions", "| TD33-05 |")
+    extra = "| Row | TD33-05 | ruled | planted | see above |"
+    assert planted(base[: at + 1] + [extra] + base[at + 1 :]) == [
+        f"line {at + 2}: a second header row in the section '## Dispositions'"
+    ]
+    separator = base[_line_of(base, "## Dispositions", "|--")]
+    assert planted(base[: at + 1] + [separator] + base[at + 1 :]) == [
+        f"line {at + 2}: a second header row in the section '## Dispositions'"
+    ]
+    # 5. A row inside a code fence in a table section.
+    at = _line_of(base, "## Cited rulings", "| C14 |")
+    hidden = "| C14 | TD35-06b | `planted` | " + "6" * 40 + " | - | `planted quote` |"
+    assert planted(base[: at + 1] + ["```", hidden, "```"] + base[at + 1 :]) == [
+        f"line {at + 2}: a code fence in the section {_CITES}",
+        f"line {at + 3}: a table row inside a code fence",
+        f"line {at + 4}: a code fence in the section {_CITES}",
+    ]
+    # 6. A second table outside the three sections, and a table heading repeated.
+    at = base.index("## Superseding statements")
+    second = ["## Cited rulings (corrected)", "", TABLE_HEADERS["## Cited rulings"], hidden, ""]
+    assert planted(base[:at] + second + base[at:]) == [
+        f"line {at + 3}: a table row outside the three tables",
+        f"line {at + 4}: a table row outside the three tables",
+    ]
+    repeated = table_shape_problems("\n".join(base[:at] + ["## Cited rulings", ""] + base[at:]))
+    assert repeated == ["the heading '## Cited rulings' appears 2 times, expected 1"]
+    missing = table_shape_problems(text.replace("## Row-ID map", "## Row-ID table", 1))
+    assert "the heading '## Row-ID map' appears 0 times, expected 1" in missing
+    # A row-shaped line in any other section, in the opening text or in a list is reported too.
+    assert table_shape_problems("| a | b |\n" + text) == [
+        "line 1: a table row outside the three tables"
+    ]
+    assert table_shape_problems(text + "  | a | b |\n") == [
+        f"line {len(base)}: {_INDENTED}"
+    ]
+
+
+def test_the_record_as_the_later_plans_will_write_it_has_no_shape_problem() -> None:
+    # CR39R3-W1: list items and prose are not in scope, in any section.
+    text = disposition_text()
+    lines = text.split("\n")
+    accepted = [row for row in parse_record(text)["disp"] if row[3].startswith("checkpoint:")]
+    for row in accepted[:16]:
+        _edit_cell(lines, row[0], 2, "ruled")
+        _edit_cell(lines, row[0], 4, row[4] + " Answered at " + "a" * 40 + " (block G1).")
+    carried = [
+        "## Carried forward (NOT YET RULED)",
+        "",
+        "Tally after plan 39-11: 11 closed, 28 ruled, 17 NOT YET RULED | planted figures.",
+        "",
+        *[f"- {row[0]}: not ruled; carried by name | route {row[3]}." for row in accepted[16:]],
+        "",
+    ]
+    after_39_11 = "\n".join(lines) + "\n".join(carried)
+    assert after_39_11 != text
+    assert table_shape_problems(after_39_11) == []
+    assert coverage_problems(audit_items(audit_text()), parse_record(after_39_11)) == []
+    lines = after_39_11.split("\n")
+    for row_id in sorted(CLOSE_RUN_ROWS):
+        _edit_cell(lines, row_id, 2, "closed")
+        _edit_cell(lines, row_id, 3, "check")
+        _edit_cell(lines, row_id, 4, _UNRELATED_NODE + " (plan 39-12).")
+    after_39_12 = "\n".join(lines)
+    assert table_shape_problems(after_39_12) == []
+    assert closed_pin_problems(parse_record(after_39_12)) == []
+    # A table in the new section would be reported: only list items and prose belong there.
+    at = lines.index("## Carried forward (NOT YET RULED)")
+    tabled = lines[: at + 2] + ["| TD33-05 | ruled |"] + lines[at + 2 :]
+    assert table_shape_problems("\n".join(tabled)) == [
+        f"line {at + 3}: a table row outside the three tables"
+    ]

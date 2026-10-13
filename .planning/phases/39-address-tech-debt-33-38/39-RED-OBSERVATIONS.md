@@ -70,3 +70,53 @@ Builders after the fix: sha256 of `tests/demo3_run_request_ruling_builder.py` is
 `tests/demo3_run_request_gate.py` is
 `75e7c08c43d39404d50845cf2341c0031090b5964e1373868bf4dd71a4a6441f`. The ruling record's sha256 is
 still `38074b89a7cd0c744d1a3cfcaa5a117b2021ca044c0ff09d08e174d836549bf0`.
+
+## 39-10 Task 1 -- the checkpoint is reached and not performed
+
+K39 (HEAD at start) is `43d27c59ee919251b61a872d1ea064da244d5ec1`. N0 (`git status --porcelain | wc -l`) is 265.
+
+Step 1, preconditions on K39, outputs verbatim:
+
+```
+git ls-files --error-unmatch .planning/phases/39-address-tech-debt-33-38/39-09-SUMMARY.md
+.planning/phases/39-address-tech-debt-33-38/39-09-SUMMARY.md
+EXIT=0
+git diff --quiet -- tests <record> <disposition>; echo EXIT=$?
+EXIT=0
+git status --porcelain -- CLAUDE.md | wc -l
+0
+```
+
+Step 2, the two checkpoint test files, final summary line of pytest verbatim. Three review
+rounds changed tests/test_demo3_debt_*.py after 39-09, so the count may exceed 39-09-SUMMARY.md:
+
+```
+128 passed in 55.64s
+```
+
+Step 3, the task verify command, printed tuple verbatim (exit 0):
+
+```
+([], 'NOT PERFORMED', 7, [], ['NOT YET ASKED', 'NOT YET ASKED', 'NOT YET ASKED', 'NOT YET ASKED', 'NOT YET ASKED', 'NOT YET ASKED', 'NOT YET ASKED'])
+```
+
+Step 4, tracking since K39:
+
+```
+K39=43d27c59ee919251b61a872d1ea064da244d5ec1
+T=43d27c59ee919251b61a872d1ea064da244d5ec1
+git rev-list --count "$K39..$T"
+0
+```
+
+Step 5, the two ask calls as group ids with headers, in ask order:
+
+```
+call 1: G1 Suite; G2 Bookkeeping; G3 Fixture-only; G4 Residual
+call 2: G5 Test checks; G6 Decisions; G7 Known nine
+QUESTIONS_DIGEST=12438817f8cfed53a5fa0f2160921b201db3d1135af1ad7811739ab0b1d8d641
+checkpoint record blob id=92635f63a6ffd0295045f02ae3dabaca35fd4792
+```
+
+Task 2 is a blocking human checkpoint. It has not been performed. The executor asked nothing
+and recorded nothing.

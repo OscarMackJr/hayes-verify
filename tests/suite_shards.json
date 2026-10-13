@@ -74,6 +74,7 @@
         "tests/test_repository_filesystem_registry_promotion.py",
         "tests/test_stream_adapter_cpp3.py",
         "tests/test_stream_portfolio_envelope_schema.py",
+        "tests/test_suite_shard_completeness.py",
         "tests/test_suite_shard_signed_list.py",
         "tests/test_suite_shard_six_tools.py",
         "tests/test_test_quality_family.py"

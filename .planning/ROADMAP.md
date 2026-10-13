@@ -1922,7 +1922,7 @@ planner or the executor.
   4. A written record, signed off by the developer's own answer, lists every pinned assertion and
      document the change touches and how each is superseded; any touched item missing from that list
      makes a named completeness test fail.
-**Plans**: TBD
+**Plans**: 8 plans, waves 1-8 sequential (every plan runs pytest and one pytest process runs at a time; 40-03 and 40-07 are not autonomous): 40-01 additive tool functions, the tools test file, the estimates file and one manifest row; 40-02 the unruled checkpoint record built by code, the signed-list test file and the D40-06 completeness comparator; 40-03 the blocking human checkpoint (D40-05, D40-08; questions D1-D5, G1-G5, GM), recorded verbatim and committed alone; 40-04 the tool commands under G3 (shard count, repeatable junit, estimates, union-check, measure-record) and the real completeness assertion; 40-05 one commit holding the six-shard `measured: false` manifest, the re-keyed pinned nodes and the weights record; 40-06 the procedure document and, if ruled, the dispatch template; 40-07 the orchestrator-run measurement at a frozen commit (collect-only, six serial shards, union-check, the 3600 s route of D40-14); 40-08 the measurement record and `measured: true` by code, the late judging test and the supersession record
 
 ### Phase 41: Run Request Contract & Pure Lifecycle Core
 **Goal**: A run request is accepted or refused on its own terms before any side effect: the closed
@@ -2116,7 +2116,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
-| 40. Six-Shard Governed Suite | v6.0 | 0/TBD | Not started | - |
+| 40. Six-Shard Governed Suite | v6.0 | 0/8 | Planned | - |
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 0/TBD | Not started | - |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |

@@ -235,6 +235,149 @@ def collection_partition_problems(whole_ids, shard_id_lists):
     return problems
 
 
+S13_TIMEOUT_IDS = (
+    (
+        "tests/test_demo0_terminal_determinism.py::"
+        "test_a_non_volatile_or_sibling_difference_between_builds_is_detected"
+    ),
+    (
+        "tests/test_demo0_terminal_determinism.py::"
+        "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist"
+    ),
+)
+EXPECTED_FAILED_IDS = KNOWN_FAILED_IDS + S13_TIMEOUT_IDS
+ESTIMATE_RULE = "the seconds of the file's own single-file run, with its summary line"
+ESTIMATE_KEYS = {"estimates_version", "rule", "entries"}
+ESTIMATE_ENTRY_KEYS = {"path", "seconds", "summary_line"}
+
+
+class EstimateError(ValueError):
+    """An estimates file or an untimed file that cannot be weighed."""
+
+
+def file_case_counts_from_xml(xml_text, known_files):
+    """Count junit testcases per file; every known file is seeded at 0."""
+    stems = {Path(path).stem: path for path in known_files}
+    counts = {path: 0 for path in known_files}
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise RunOutputError(f"junit XML does not parse: {exc}") from exc
+    for case in root.iter("testcase"):
+        classname = case.get("classname") or ""
+        stem = next((part for part in classname.split(".") if part in stems), None)
+        if stem is None:
+            raise RunOutputError(f"testcase maps to no known file: {classname!r}")
+        counts[stems[stem]] += 1
+    return counts
+
+
+def merged_junit(xml_texts, known_files):
+    """Per-file seconds and testcase counts summed over every junit text."""
+    seconds = {path: 0.0 for path in known_files}
+    cases = {path: 0 for path in known_files}
+    for text in xml_texts:
+        for path, value in file_seconds_from_xml(text, known_files).items():
+            seconds[path] += value
+        for path, value in file_case_counts_from_xml(text, known_files).items():
+            cases[path] += value
+    return seconds, cases
+
+
+def load_estimates(text, known_files):
+    """Read the estimates file; refuse any shape or figure that does not hold."""
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise EstimateError(f"estimates do not parse: {exc}") from exc
+    if not isinstance(data, dict) or set(data) != ESTIMATE_KEYS:
+        raise EstimateError("estimates keys differ")
+    if data["estimates_version"] != 1 or isinstance(data["estimates_version"], bool):
+        raise EstimateError("estimates_version is not 1")
+    if data["rule"] != ESTIMATE_RULE:
+        raise EstimateError("rule is not the stated rule")
+    entries = data["entries"]
+    if not isinstance(entries, list):
+        raise EstimateError("entries is not a list")
+    known = set(known_files)
+    result = {}
+    paths = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or set(entry) != ESTIMATE_ENTRY_KEYS:
+            label = entry.get("path", index) if isinstance(entry, dict) else index
+            raise EstimateError(f"entry keys differ: {label}")
+        path = entry["path"]
+        if path not in known:
+            raise EstimateError(f"entry for an unknown file: {path}")
+        if path in result:
+            raise EstimateError(f"duplicate entry: {path}")
+        figure = entry["seconds"]
+        if isinstance(figure, bool) or not isinstance(figure, (int, float)) or figure <= 0:
+            raise EstimateError(f"seconds is not a positive number: {path}")
+        line = entry["summary_line"]
+        found = _FINAL_RE.match(line) if isinstance(line, str) else None
+        if found is None:
+            raise EstimateError(f"summary line has no seconds figure: {path}")
+        if float(found.group(2)) != float(entry["seconds"]):
+            raise EstimateError(f"seconds differ from the summary line: {path}")
+        paths.append(path)
+        result[path] = float(entry["seconds"])
+    if paths != sorted(paths):
+        raise EstimateError("entries are not sorted by path")
+    return result
+
+
+def weigh(seconds, cases, estimates):
+    """Weight per file: junit seconds when it has a testcase, else its estimate."""
+    weights = {}
+    for path in sorted(seconds):
+        if cases.get(path, 0) >= 1:
+            if path in estimates:
+                raise EstimateError(f"estimate for a timed file: {path}")
+            weights[path] = round(seconds[path], 3)
+        else:
+            if path not in estimates:
+                raise EstimateError(f"untimed file with no estimate: {path}")
+            weights[path] = round(estimates[path], 3)
+    return weights
+
+
+def union_problems(whole_ids, run_texts, expected_failed=EXPECTED_FAILED_IDS):
+    """Problems with the union of several runs against the whole-tree id set."""
+    parsed = []
+    refused = []
+    for number, text in enumerate(run_texts, start=1):
+        try:
+            parsed.append(parse_run_output(text))
+        except RunOutputError as exc:
+            refused.append(f"run {number} refused: {exc}")
+    if refused:
+        return refused
+    kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
+    id_lists = [sorted(set().union(*(run[kind] for kind in kinds))) for run in parsed]
+    problems = collection_partition_problems(whole_ids, id_lists)
+    failed = set().union(*(run["failed"] for run in parsed)) if parsed else set()
+    expected = set(expected_failed)
+    if failed != expected:
+        problems.append(
+            f"failed set differs: unexpected {sorted(failed - expected)} "
+            f"absent {sorted(expected - failed)}"
+        )
+    for run in parsed:
+        for node in sorted(run["error"]):
+            problems.append(f"error id: {node}")
+    return problems
+
+
+def lightest_shard(manifest):
+    """Name of the shard with the lowest recorded seconds; lowest index on a tie."""
+    if manifest.get("measured") is not True:
+        raise EstimateError("the manifest is not measured")
+    shards = manifest["shards"]
+    index = min(range(len(shards)), key=lambda k: (shards[k]["seconds"], k))
+    return shards[index]["name"]
+
+
 def _read(path):
     return Path(path).read_text(encoding="utf-8")
 

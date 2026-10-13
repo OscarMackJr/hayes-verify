@@ -1,0 +1,11 @@
+{
+  "estimates_version": 1,
+  "rule": "the seconds of the file's own single-file run, with its summary line",
+  "entries": [
+    {
+      "path": "tests/test_demo3_debt_suite_measurement.py",
+      "seconds": 43.26,
+      "summary_line": "42 passed in 43.26s"
+    }
+  ]
+}

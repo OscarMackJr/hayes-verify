@@ -43,14 +43,20 @@ result: [pending]
 expected: `/gsd-secure-phase 39` and `/gsd-validate-phase 39` are run. `39-VALIDATION.md` is still
 draft and no `39-SECURITY.md` exists; the 80 threat rows of the twelve plans are unaudited by a
 security pass.
-result: [pending]
+result: [done 2026-10-13, on the developer's instruction "run secure and validate" in the main
+session. `39-SECURITY.md` (6f705c07e7): 80 of 80 threat rows closed, 11 of them with a stated
+limit, 0 open. `39-VALIDATION.md` (a51004cdf7, then the gap-fill update): status partial,
+`nyquist_compliant: false`. Five gaps were found; at the orchestrator's own question the developer
+selected "Fix all gaps", and four tests were added at 973b1f04a6 (G-1, G-2, G-3, G-5; G-4 gets no
+test). Still not compliant: the TD-02 clause on bound bytes is pinned for eight named paths only,
+and the K39 tracking observation has no standing test. Both passes ran; neither came back clean.]
 
 ## Summary
 
 total: 4
-passed: 0
+passed: 1
 issues: 0
-pending: 4
+pending: 3
 skipped: 0
 blocked: 0
 

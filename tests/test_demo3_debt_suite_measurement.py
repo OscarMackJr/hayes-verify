@@ -739,3 +739,130 @@ def test_the_evidence_of_the_four_rows_the_close_run_closed_is_pinned() -> None:
     assert closed_evidence_problems(rows, other, RUN_COMMIT) == [
         "TDMS-01c: the Evidence does not state the record's totals"
     ]
+
+
+# CR39R5-W7: one planted dict edit and one exact message for each limb of
+# `measurement_problems` that had no control. Each row is (form, path into the record, the
+# value planted there or a function of the old value, the message).
+_S1: Final[tuple] = ("shards", 0)
+MORE_PLANTS: Final[tuple[tuple[str, tuple, object, str], ...]] = (
+    ("record_kind", ("record_kind",), "x", "record_kind is 'x', expected 'suite_measurement'"),
+    ("schema_version", ("schema_version",), 2, "schema_version is 2, expected 1"),
+    ("phase", ("phase",), "40", "phase is '40', expected '39'"),
+    ("procedure", ("procedure",), "x", f"procedure is 'x', expected {PROCEDURE!r}"),
+    ("limit_seconds", ("limit_seconds",), 7201, "limit_seconds is 7201, expected 7200"),
+    (
+        "resharding_threshold",
+        ("resharding_threshold_seconds",),
+        3601,
+        "resharding_threshold_seconds is 3601, expected 3600",
+    ),
+    (
+        "run_commit_form",
+        ("run_commit",),
+        str.upper,
+        "run_commit is not 40 lowercase hex characters",
+    ),
+    ("measured_on", ("measured_on",), "13 October 2026", "measured_on is not a date"),
+    ("shard_extra_key", (*_S1, "extra"), 1, "shard-1: shard keys differ: ['extra']"),
+    (
+        "files_shape",
+        (*_S1, "files"),
+        [],
+        "shard-1: files is not a non-empty sorted list without repeats",
+    ),
+    ("files_unsorted", (*_S1, "files"), lambda old: old[::-1], "shard-1: files is not a non-empty"),
+    ("count_negative", (*_S1, "passed"), -1, "shard-1: a count is not a non-negative integer"),
+    ("count_float", (*_S1, "failed"), 5.5, "shard-1: a count is not a non-negative integer"),
+    ("seconds_text", (*_S1, "seconds"), "5959.28", "shard-1: seconds is not a number"),
+    ("seconds_boolean", (*_S1, "seconds"), True, "shard-1: seconds is not a number"),
+    (
+        "line_without_seconds",
+        (*_S1, "summary_line"),
+        "5 failed, 2133 passed",
+        "shard-1: the summary line carries no seconds figure",
+    ),
+    ("output_sha256", (*_S1, "output_sha256"), "x", "shard-1: output_sha256 is not 64 hex"),
+    (
+        "collected_total",
+        ("collected_total",),
+        lambda old: old + 1,
+        "collected_total 7142 is not the sum 7141",
+    ),
+    (
+        "failed_ids_unsorted",
+        ("failed_ids",),
+        lambda old: old[::-1],
+        "failed_ids is not a sorted list without repeats",
+    ),
+    (
+        "failed_ids_repeated",
+        ("failed_ids",),
+        lambda old: [old[0], *old[:-1]],
+        "failed_ids is not a sorted list without repeats",
+    ),
+    (
+        "known_not_eleven",
+        ("known_failed_ids",),
+        lambda old: old[1:],
+        "known_failed_ids is not a sorted list of eleven distinct ids",
+    ),
+    (
+        "over_threshold_list",
+        ("shards_over_resharding_threshold",),
+        [],
+        "shards_over_resharding_threshold differs from the shards' seconds",
+    ),
+    (
+        "statement_missing",
+        ("statements",),
+        lambda old: {key: value for key, value in old.items() if key != "suite03"},
+        "statements are not exactly manifest, ceiling_test and suite03",
+    ),
+    ("statement_blank", ("statements", "manifest"), "  ", "statement manifest is empty"),
+    ("at_the_limit", (*_S1, "seconds"), 7200.0, "shard-1 seconds 7200.0 not in (0, 7200)"),
+)
+
+
+def _planted_at(record: dict, path: tuple, value: object) -> dict:
+    planted = copy.deepcopy(record)
+    holder = planted
+    for key in path[:-1]:
+        holder = holder[key]
+    old = holder.get(path[-1]) if isinstance(holder, dict) else holder[path[-1]]
+    holder[path[-1]] = value(old) if callable(value) else value
+    return planted
+
+
+@pytest.mark.parametrize(
+    ("form", "path", "value", "message"), MORE_PLANTS, ids=[plant[0] for plant in MORE_PLANTS]
+)
+def test_each_limb_of_the_measurement_check_has_a_planted_control(
+    form: str, path: tuple, value: object, message: str
+) -> None:
+    record = _record()
+    assert measurement_problems(record) == []
+    planted = _planted_at(record, path, value)
+    assert planted != record, form
+    problems = measurement_problems(planted)
+    assert any(message in problem for problem in problems), (form, problems)
+
+
+def test_the_two_hour_limit_is_exclusive_and_the_shard_limbs_fire_alone() -> None:
+    # CR39R5-W7: the boundary itself, and two limbs `measurement_problems` cannot reach because
+    # it checks the shard names first.
+    record = _record()
+    shard = copy.deepcopy(record["shards"][0])
+    assert _shard_problems(shard, "shard-1") == []
+    for seconds, clock in ((7199.99, "1:59:59"), (0.01, "0:00:00")):
+        inside = dict(shard, seconds=seconds, summary_line=f"5 failed, 2133 passed in {seconds}s")
+        assert _shard_problems(inside, "shard-1") == [], (seconds, clock)
+    for seconds in (7200.0, 7200, 7200.01, 0, 0.0, -1.0):
+        outside = dict(shard, seconds=seconds, summary_line=f"5 failed, 2133 passed in {seconds}s")
+        problems = _shard_problems(outside, "shard-1")
+        assert f"shard-1 seconds {seconds} not in (0, 7200)" in problems, (seconds, problems)
+    assert _shard_problems("x", "shard-1") == ["shard-1: the shard entry is not an object"]
+    assert _shard_problems(shard, "shard-2") == ["shard-2: the shard is named 'shard-1'"]
+    for value in (float("nan"), float("inf")):
+        odd = dict(shard, seconds=value)
+        assert any("seconds" in problem for problem in _shard_problems(odd, "shard-1")), value

@@ -542,3 +542,93 @@ def test_the_record_names_the_measured_commit_and_is_absent_from_it() -> None:
         f"{THIS_RELATIVE} exists in the tree at {head}, so it was not measured",
     ]
     assert run_commit_problems(at_head, head, tree_at, manifest_files_at) == problems[1:]
+
+
+# CR39R5-W1: pytest's own final line, read whole:
+# `[N failed, ]N passed[, N skipped] in S (H:MM:SS)`.
+_SUMMARY_LINE: Final = re.compile(
+    r"^(?:(\d+) failed, )?(\d+) passed(?:, (\d+) skipped)? "
+    r"in ([0-9]+\.[0-9]+)s \((\d+):(\d\d):(\d\d)\)$"
+)
+
+
+def summary_problems(record: dict) -> list[str]:
+    """Why a shard's counts are not the ones its own summary line and the failed ids state.
+
+    The whole line is parsed: its failed, passed and skipped figures equal the shard's counts
+    (an absent word is 0), its seconds equal the shard's seconds, and its clock is those seconds
+    in whole hours, minutes and seconds. The number of the record's failed ids whose file is in
+    the shard's `files` equals the shard's `failed`, and `files` is not empty.
+    """
+    problems: list[str] = []
+    for shard in record["shards"]:
+        name = shard["name"]
+        counts = (shard["failed"], shard["passed"], shard["skipped"])
+        found = _SUMMARY_LINE.match(shard["summary_line"])
+        if not found:
+            problems.append(f"{name}: the summary line does not parse")
+        else:
+            stated = tuple(int(found.group(number) or 0) for number in (1, 2, 3))
+            if stated != counts:
+                why = f"the summary line states {stated}, the counts are {counts}"
+                problems.append(f"{name}: {why}")
+            if float(found.group(4)) != shard["seconds"]:
+                problems.append(f"{name}: the summary line's seconds differ from the shard's")
+            clock = int(found.group(5)) * 3600 + int(found.group(6)) * 60 + int(found.group(7))
+            if clock != int(float(found.group(4))):
+                problems.append(f"{name}: the summary line's clock is not its seconds")
+        if not shard["files"]:
+            problems.append(f"{name}: files is empty")
+        inside = sum(1 for node in record["failed_ids"] if node.split("::")[0] in shard["files"])
+        if inside != shard["failed"]:
+            why = f"failed is {shard['failed']} but {inside} failed ids are in its files"
+            problems.append(f"{name}: {why}")
+    return problems
+
+
+def test_each_shards_counts_equal_its_summary_line_and_its_files_the_manifests() -> None:
+    record = _record()
+    assert summary_problems(record) == []
+    files = manifest_files_at(RUN_COMMIT)
+    assert files_problems(record, files, RUN_COMMIT) == []
+    for shard in record["shards"]:
+        assert shard["files"] and shard["files"] == files[shard["name"]]
+    # 1. Counts moved between two shards with every total kept; both lines left as they were.
+    moved = copy.deepcopy(record)
+    moved["shards"][0]["failed"] -= 1
+    moved["shards"][0]["passed"] += 1
+    moved["shards"][1]["failed"] += 1
+    moved["shards"][1]["passed"] -= 1
+    assert measurement_problems(moved) == []
+    assert summary_problems(moved) == [
+        "shard-1: the summary line states (5, 2133, 0), the counts are (4, 2134, 0)",
+        "shard-1: failed is 4 but 5 failed ids are in its files",
+        "shard-2: the summary line states (2, 2211, 1), the counts are (3, 2210, 1)",
+        "shard-2: failed is 3 but 2 failed ids are in its files",
+    ]
+    # 2. A summary line that disagrees with the counts, or is not pytest's line at all.
+    wrong = copy.deepcopy(record)
+    wrong["shards"][0]["summary_line"] = "500 failed, 1638 passed in 5959.28s (1:39:19)"
+    assert measurement_problems(wrong) == []
+    assert summary_problems(wrong) == [
+        "shard-1: the summary line states (500, 1638, 0), the counts are (5, 2133, 0)"
+    ]
+    wrong["shards"][0]["summary_line"] = "anything at all in 5959.28s"
+    assert measurement_problems(wrong) == []
+    assert summary_problems(wrong) == ["shard-1: the summary line does not parse"]
+    wrong["shards"][0]["summary_line"] = "5 failed, 2133 passed in 5959.28s (0:10:00)"
+    assert summary_problems(wrong) == ["shard-1: the summary line's clock is not its seconds"]
+    # 3. `files` replaced, emptied, or reordered.
+    replaced = copy.deepcopy(record)
+    replaced["shards"][0]["files"] = ["x"]
+    assert measurement_problems(replaced) == []
+    assert files_problems(replaced, files, RUN_COMMIT) == [
+        f"shard-1: files differ from the manifest's at {RUN_COMMIT}"
+    ]
+    assert summary_problems(replaced) == ["shard-1: failed is 5 but 0 failed ids are in its files"]
+    replaced["shards"][0]["files"] = []
+    assert summary_problems(replaced)[0] == "shard-1: files is empty"
+    replaced["shards"][0]["files"] = list(reversed(files["shard-1"]))
+    assert files_problems(replaced, files, RUN_COMMIT) == [
+        f"shard-1: files differ from the manifest's at {RUN_COMMIT}"
+    ]

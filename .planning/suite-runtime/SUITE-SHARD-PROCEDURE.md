@@ -15,8 +15,10 @@ command that a person or an executor types and runs, one at a time. The helper
 measurement record from it. It never starts a test run, and the manifest, not the script, is the
 contract.
 
-Notation: `$SP` is the session scratchpad directory, outside the repository. Output text files and
-junit XML files are written only under `$SP` and are never committed or copied into the repository.
+Notation: `$SP` is the session scratchpad directory, outside the repository. Run outputs (the
+collect-only and shard output text files, the junit XML files) and the durations table are written
+only under `$SP` and are never committed or copied into the repository. The weights record of
+§ Assignment is not a run output: it is written into the phase directory and committed.
 `<FILES>` stands for the sorted file list of one shard, printed by the one-liner in the shard
 section.
 
@@ -51,20 +53,38 @@ not repeated.
 ## Assignment (manifest file only)
 
 Assign files to six shards from the recorded junit files, one `--junit` per file, weighing any
-untimed file from the committed estimates, and write the manifest and nothing else:
+untimed file from the committed estimates. The command writes the manifest and the weights record
+of this assignment in the repository, and the durations table under `$SP`.
+
+The tool refuses an estimate for a timed file. So before assigning from a measurement newer than
+the estimates file, first cut `tests/suite_estimates.json` down, by code, to the entries for files
+that have no testcase in that measurement's junit files (as plan 40-07 does in its second pass,
+step (2)). Run this with one argument per junit file:
 
 ```
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --shards 6 --junit "<JUNIT_1>" --junit "<JUNIT_2>" --junit "<JUNIT_3>" --estimates tests/suite_estimates.json --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --weights-out "$SP/weights.json" --table-out "$SP/durations.txt"
+./.venv/Scripts/python.exe -c "import json,runpy,sys; t=runpy.run_path('scripts/suite_shard_tools.py'); p='tests/suite_estimates.json'; m=json.load(open('tests/suite_shards.json')); k=sorted({f for s in m['shards'] for f in s['files']}); c=t['merged_junit']([open(x,encoding='utf-8').read() for x in sys.argv[1:]],k)[1]; e=json.load(open(p,encoding='utf-8')); e['entries']=[x for x in e['entries'] if c.get(x['path'],0)==0]; open(p,'w',encoding='utf-8',newline='\n').write(json.dumps(e,indent=2)+'\n')" "<JUNIT_1>" "<JUNIT_2>" "<JUNIT_3>"
+```
+
+Then assign:
+
+```
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --shards 6 --junit "<JUNIT_1>" --junit "<JUNIT_2>" --junit "<JUNIT_3>" --estimates tests/suite_estimates.json --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --weights-out "<WEIGHTS_RECORD>" --table-out "$SP/durations.txt"
 ```
 
 `<JUNIT_1>` and the others are the junit files of the last recorded measurement, read where they
-are; there is one `--junit` argument per file, as many as that measurement wrote. The estimate rule
+are; there is one `--junit` argument per file, as many as that measurement wrote.
+`<WEIGHTS_RECORD>` is the phase's committed weights record in its phase directory, for example
+`.planning/phases/40-six-shard-governed-suite/40-ASSIGNMENT-WEIGHTS.json` (a second pass writes a
+second one, `40-ASSIGNMENT-WEIGHTS-PASS2.json`). The estimate rule
 (D40-09): an untimed file is weighed at the seconds pytest reports when that file is run alone,
 recorded in `tests/suite_estimates.json` with the summary line it came from. A file is timed when
 the junit files hold at least one testcase for it, whatever its seconds (D40-11). For an untimed
 file with no estimates entry the command prints `REFUSED` and exits 1, and no manifest is written.
-The command prints each shard's predicted seconds and file count. The manifest is committed alone,
-in its own commit.
+The command prints each shard's predicted seconds and file count. The manifest is not committed
+alone: it is committed by explicit path in one commit with the weights record of the same
+assignment, and with the estimates file when that changed. The phase's plan may name other paths
+for the same commit; at Phase 40 the first manifest commit also held three test files, and a
+second-pass commit also holds the run pre-registration.
 
 ## A new test file between measurements
 
@@ -147,8 +167,14 @@ the tool for the history of Phase 33; it needs an unsharded baseline and is not 
 
 ## Record
 
-After the union check, the figures are written by code from the output files (D40-15), in the
-commit after the frozen one:
+The figures are written by code from the output files (D40-15), in the commit after the last
+frozen one. `measure-record` runs only after the last pass, never between passes: nothing is
+written into the repository between the end of one pass and the start of the next, other than the
+re-assignment commit of § Re-sharding rule. Whether a second pass applies is read from the six
+summary lines, not from a record. After the last pass the command runs once for every pass, in
+order: `--pass-number 1` first, then, if a second pass ran, `--pass-number 2` with
+`--prior-record` naming the record the first call wrote. `--write-manifest` is given only on the
+call for the measured (last) pass. The command for pass 1:
 
 ```
 ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --manifest tests/suite_shards.json --whole "$SP/collect-whole.txt" --run "$SP/shard-1.txt" --run "$SP/shard-2.txt" --run "$SP/shard-3.txt" --run "$SP/shard-4.txt" --run "$SP/shard-5.txt" --run "$SP/shard-6.txt" --run-commit <FROZEN_COMMIT> --run-order "<RUN_ORDER>" --measured-on <YYYY-MM-DD> --pass-number 1 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-manifest tests/suite_shards.json
@@ -161,17 +187,19 @@ its shard's files, or the shard counts do not sum to the collect-only total. Oth
 the record and prints `RECORD pass <N> collected <M>`. When no shard is at or over 3600 s it also
 writes the manifest with `measured: true`, the six collected counts, the six seconds and the
 collect-only total, and prints `MANIFEST measured`. When a shard is at or over 3600 s it prints
-`CEILING <shard names>` and exits 1: the record is written and the manifest is not, and
-§ Re-sharding rule applies. The order is: the frozen commit, the six runs, then the record and
-the manifest's `measured: true` in the following commit.
+`CEILING <shard names>` and exits 1: the record is written and the manifest is not. On the pass-1
+call of a two-pass measurement that `CEILING` is the expected result, and the pass-2 call follows.
+The order is: the frozen commit of each pass and its six runs, then, after the last pass, the
+record and the manifest's `measured: true` in one following commit.
 
 ## Re-sharding rule
 
 A shard measured at 3600 seconds or more gets one automatic re-assignment, from the new six-shard
-timings (§ Assignment with the six junit files of that measurement), and one re-run of all six
-shards at a new frozen commit. Both runs are recorded as measured, never adjusted: the second
-record is built with `--pass-number 2` and `--prior-record` naming the first. A shard still at or
-over 3600 s after that re-run is a stop for the developer (D40-14).
+timings (§ Assignment with the six junit files of that measurement, the estimates file first cut
+down to untimed files), and one re-run of all six shards at a new frozen commit. Both runs are
+recorded as measured, never adjusted, by the two `measure-record` calls of § Record made after the
+re-run: the second is built with `--pass-number 2` and `--prior-record` naming the first. A shard
+still at or over 3600 s after that re-run is a stop for the developer (D40-14).
 
 D4 answer: "Every case"
 

@@ -25,7 +25,8 @@ section.
 Each pass writes its outputs under its own directory: `$SP/pass-1/` for the first pass and
 `$SP/pass-2/` for a second pass, if one runs. `$P` below stands for the directory of the pass
 being run. A pass never writes into another pass's directory, so the pass-1 outputs are still
-there, unchanged, when § Record reads them after the last pass.
+there, unchanged, when § Record reads them after the last pass. No command below creates `$P`:
+run `mkdir -p "$P"` before the first command of each pass, and before a pass-2 assignment.
 
 ## Preconditions (before every collection or shard run)
 
@@ -76,7 +77,8 @@ Then assign:
 ./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --shards 6 --junit "<JUNIT_1>" --junit "<JUNIT_2>" --junit "<JUNIT_3>" --estimates tests/suite_estimates.json --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --weights-out "<WEIGHTS_RECORD>" --table-out "$P/durations.txt"
 ```
 
-Here `$P` is the directory of the pass this assignment is for.
+Here `$P` is the directory of the pass this assignment is for; create it first with
+`mkdir -p "$P"`.
 
 `<JUNIT_1>` and the others are the junit files of the last recorded measurement, read where they
 are; there is one `--junit` argument per file, as many as that measurement wrote.
@@ -202,9 +204,9 @@ git show <FROZEN_COMMIT_1>:tests/suite_shards.json > "$SP/manifest-pass-1.json"
 When no second pass ran, pass 1 is the measured pass: the pass-1 command is run with
 `--write-manifest tests/suite_shards.json` added at its end, and there is no second call. When a
 second pass ran, the pass-1 command is run exactly as fenced, without `--write-manifest`; its
-`CEILING` is the expected result, and the pass-2 call follows. Nothing is committed between the
-end of pass 2 and the record, so the live `tests/suite_shards.json` is the manifest of pass 2's
-frozen commit. The command for pass 2:
+`CEILING` is the expected result, and the pass-2 call follows. No commit between the end of
+pass 2 and the record changes `tests/suite_shards.json` (a summary or tracking commit may fall
+between them), so the live file is the manifest of pass 2's frozen commit. The command for pass 2:
 
 ```
 ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --manifest tests/suite_shards.json --whole "$SP/pass-2/collect-whole.txt" --run "$SP/pass-2/shard-1.txt" --run "$SP/pass-2/shard-2.txt" --run "$SP/pass-2/shard-3.txt" --run "$SP/pass-2/shard-4.txt" --run "$SP/pass-2/shard-5.txt" --run "$SP/pass-2/shard-6.txt" --run-commit <FROZEN_COMMIT_2> --run-order "<RUN_ORDER_2>" --measured-on <YYYY-MM-DD> --pass-number 2 --prior-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-manifest tests/suite_shards.json

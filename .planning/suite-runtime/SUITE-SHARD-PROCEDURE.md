@@ -1,22 +1,26 @@
 # Suite shard procedure
 
-Exact commands for measuring the full suite as one unsharded baseline and then as three serial
-shards from the committed manifest `tests/suite_shards.json`. Written for Phase 33
-(SUITE-01, SUITE-02, SUITE-03; D33-02, D33-04, D33-06, D33-11, D33-12).
+Exact commands for measuring the full suite as six serial shards from the committed manifest
+`tests/suite_shards.json`. Written for Phase 33 (SUITE-01, SUITE-02, SUITE-03; D33-02, D33-04,
+D33-06, D33-11, D33-12) and revised by Phase 40 (SHARD-01 to SHARD-04; D40-09 to D40-16) under the
+developer's ruling commit R40 `c9efeddc2761a241fb669a3c3b95a364d1ff3bcb`, item E9, block G4. The
+shard count is six (RS2), and the assignment comes from recorded timings with no new unsharded
+baseline (RS3).
 
 ## Purpose and the no-launcher rule
 
 Nothing in this repository launches pytest on anyone's behalf. Every command below is a plain
 command that a person or an executor types and runs, one at a time. The helper
-`scripts/suite_shard_tools.py` assigns files to shards and compares captured text. It never starts
-a test run, and the manifest, not the script, is the contract.
+`scripts/suite_shard_tools.py` assigns files to shards, checks captured text and builds the
+measurement record from it. It never starts a test run, and the manifest, not the script, is the
+contract.
 
 Notation: `$SP` is the session scratchpad directory, outside the repository. Output text files and
 junit XML files are written only under `$SP` and are never committed or copied into the repository.
 `<FILES>` stands for the sorted file list of one shard, printed by the one-liner in the shard
 section.
 
-## Preconditions (before every collection, baseline or shard run)
+## Preconditions (before every collection or shard run)
 
 Record the porcelain count `N0` once, at the very start of the work, and require the same number
 before every run and after every commit. The count includes untracked paths.
@@ -37,34 +41,43 @@ a deselect option, an ignore option, a last-failed option, a stop-at-first-failu
 disable option) and the base-temp override flag. Selecting less than the whole shard silently loses
 coverage, and the base-temp location belongs to the pinned pytest configuration.
 
-## The unsharded baseline
+## No unsharded baseline (RS3)
 
-One command, no file arguments, so the configured `testpaths` drives it. Run it in the background
-through the Bash tool with a 7200000 ms timeout, with output redirected to a file in `$SP`. Read the
-final summary line from the file, never from an exit code.
+No unsharded run of the whole suite is made. The reference for the same-suite proof is one
+whole-tree collect-only at the frozen commit (§ Collection check): it gives the reference id set
+and the collected total. The Phase 33 unsharded baseline and its comparison are history and are
+not repeated.
 
-```
-./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped --durations=0 --junitxml="$SP/baseline.xml" -p tests.aa4_suite_netblock > "$SP/baseline.txt" 2>&1
-```
+## Assignment (manifest file only)
 
-Cut-off rule: an output without pytest's final summary line (`N failed, M passed, K skipped in S s`)
-is cut off and is never a result. A cut-off baseline is a stop for the developer: the developer runs
-the same command in their own terminal and supplies the output path. It is never an agent step.
-
-## Rebalance (manifest file only)
-
-Assign files from the baseline's per-file seconds, then write the manifest and nothing else:
+Assign files to six shards from the recorded junit files, one `--junit` per file, weighing any
+untimed file from the committed estimates, and write the manifest and nothing else:
 
 ```
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --junit "$SP/baseline.xml" --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --table-out "$SP/durations.txt"
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --shards 6 --junit "<JUNIT_1>" --junit "<JUNIT_2>" --junit "<JUNIT_3>" --estimates tests/suite_estimates.json --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --weights-out "$SP/weights.json" --table-out "$SP/durations.txt"
 ```
 
-The rebalanced manifest is committed alone, in its own commit. Prove that the baseline commit and
-the shard commit differ only in the manifest:
+`<JUNIT_1>` and the others are the junit files of the last recorded measurement, read where they
+are; there is one `--junit` argument per file, as many as that measurement wrote. The estimate rule
+(D40-09): an untimed file is weighed at the seconds pytest reports when that file is run alone,
+recorded in `tests/suite_estimates.json` with the summary line it came from. A file is timed when
+the junit files hold at least one testcase for it, whatever its seconds (D40-11). For an untimed
+file with no estimates entry the command prints `REFUSED` and exits 1, and no manifest is written.
+The command prints each shard's predicted seconds and file count. The manifest is committed alone,
+in its own commit.
 
-```
-git diff --name-only <BASELINE_COMMIT> <SHARD_COMMIT>
-```
+## A new test file between measurements
+
+Once the manifest is measured, a new test file goes to the shard whose recorded seconds are lowest,
+the lowest index on a tie, and gets an estimates entry from the file's own single-file run under
+D40-09 (D40-12). Existing files are not re-assigned between measurements. A measured shard's
+recorded count must stay at or above the AST floor of its files, so the lightest shard can lack
+room for the new file. What happens then is the developer's D5 answer:
+
+D5 answer: "Next lightest"
+
+That is, the file goes to the shard with the lowest recorded seconds among the shards that have
+room, the lowest index on a tie.
 
 ## Pre-shard checks
 
@@ -72,20 +85,21 @@ Run the precondition commands again before each shard and before the collection 
 
 ## Collection check
 
-Collect the whole tree and each shard without running tests, then compare the node-id sets. This is
-the only check that catches a recorded count that is stale but above the floor of the AST count.
+Collect the whole tree and each of the six shards without running tests, then compare the node-id
+sets. This is the only check that catches a recorded count that is stale but above the floor of
+the AST count, and the whole-tree collection is the reference of § Union check.
 
 ```
 ./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock > "$SP/collect-whole.txt" 2>&1
 ./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock <FILES> > "$SP/collect-shard-1.txt" 2>&1
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py collect-check --whole "$SP/collect-whole.txt" --shard "$SP/collect-shard-1.txt" --shard "$SP/collect-shard-2.txt" --shard "$SP/collect-shard-3.txt"
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py collect-check --whole "$SP/collect-whole.txt" --shard "$SP/collect-shard-1.txt" --shard "$SP/collect-shard-2.txt" --shard "$SP/collect-shard-3.txt" --shard "$SP/collect-shard-4.txt" --shard "$SP/collect-shard-5.txt" --shard "$SP/collect-shard-6.txt"
 ```
 
-The second command is repeated for shards 2 and 3 with their own file lists and output names.
-`collect-check` prints `PROBLEMS 0` when the shard sets are disjoint and their union equals the
+The second command is repeated for shards 2 to 6 with their own file lists and output names.
+`collect-check` prints `PROBLEMS 0` when the six shard sets are disjoint and their union equals the
 whole tree.
 
-## The three shards
+## The six shards
 
 Print one shard's file list from the manifest (change the index for each shard):
 
@@ -93,34 +107,81 @@ Print one shard's file list from the manifest (change the index for each shard):
 ./.venv/Scripts/python.exe -c "import json; m=json.load(open('tests/suite_shards.json')); print(' '.join(m['shards'][0]['files']))"
 ```
 
-Run the shards one after another, never two at once, each in the background with a 7200000 ms
-timeout:
+The run for one shard, in the background with a 7200000 ms timeout:
 
 ```
 ./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped --durations=0 --junitxml="$SP/shard-1.xml" -p tests.aa4_suite_netblock <FILES> > "$SP/shard-1.txt" 2>&1
 ```
 
-The same command is run for `shard-2` and `shard-3` with their own file lists and output names.
-If a shard run is killed while the mutation-harness test is running, compare the sha256 of the
-tracked modules it edits against HEAD before any further run.
+The same command is run for each of the six shards, with its own file list and output names.
 
-## Compare
+- Who runs them (D40-16): the orchestrator, in session, never an executor subagent. One process at
+  a time, each through the Bash tool's background mode, never two at once.
+- Before each launch: the pre-shard checks. After each launch: confirm the output file exists and
+  is not empty, and that a live process exists.
+- Run order: the order of the six shards is registered in writing before the first launch.
+- Freeze: no repository edit and no commit between the first launch and the end of the sixth
+  shard. The commit the shards run at is the frozen commit, and its manifest reads
+  `measured: false`.
+- Cut-off rule: an output without pytest's final summary line (`N failed, M passed, K skipped in
+  S s`) is cut off and is never a result. Read the summary line from the file, never from an exit
+  code.
+- If a shard run is killed while the mutation-harness test is running, compare the sha256 of the
+  tracked modules it edits against HEAD before any further run.
+
+## Union check
+
+The same-suite proof (D40-13) compares the six run outputs with the whole-tree collect-only of the
+frozen commit:
 
 ```
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py compare --baseline "$SP/baseline.txt" --shard "$SP/shard-1.txt" --shard "$SP/shard-2.txt" --shard "$SP/shard-3.txt"
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py union-check --whole "$SP/collect-whole.txt" --run "$SP/shard-1.txt" --run "$SP/shard-2.txt" --run "$SP/shard-3.txt" --run "$SP/shard-4.txt" --run "$SP/shard-5.txt" --run "$SP/shard-6.txt"
 ```
 
-The comparison is by exact node id: the passed sets are equal, the failed set equals the nine known
-ids, the skipped sets are equal, and no id appears in two shard runs. It refuses any output that
-lacks the final summary line. It prints `PROBLEMS 0` and exits 0 only when the runs are equal.
+It requires, by exact node id: the union of the six runs' ids equals the whole-tree id set; no id
+appears in two runs; the failed set equals the eleven expected ids (the nine ids of the tool's
+`KNOWN_FAILED_IDS` plus the two S13 timeout ids of `tests/test_demo0_terminal_determinism.py`);
+and no error id appears. It refuses any output that lacks the final summary line. It prints
+`PROBLEMS 0` and exits 0 only when every requirement holds. The older `compare` command remains in
+the tool for the history of Phase 33; it needs an unsharded baseline and is not used here.
+
+## Record
+
+After the union check, the figures are written by code from the output files (D40-15), in the
+commit after the frozen one:
+
+```
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --manifest tests/suite_shards.json --whole "$SP/collect-whole.txt" --run "$SP/shard-1.txt" --run "$SP/shard-2.txt" --run "$SP/shard-3.txt" --run "$SP/shard-4.txt" --run "$SP/shard-5.txt" --run "$SP/shard-6.txt" --run-commit <FROZEN_COMMIT> --run-order "<RUN_ORDER>" --measured-on <YYYY-MM-DD> --pass-number 1 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-manifest tests/suite_shards.json
+```
+
+`<FROZEN_COMMIT>` is the full 40-character id; `<RUN_ORDER>` is the registered order as
+comma-separated shard names. The `--run` arguments are given in manifest shard order. The command
+refuses (`REFUSED`, exit 1, nothing written) when the union check fails, a run holds an id outside
+its shard's files, or the shard counts do not sum to the collect-only total. Otherwise it writes
+the record and prints `RECORD pass <N> collected <M>`. When no shard is at or over 3600 s it also
+writes the manifest with `measured: true`, the six collected counts, the six seconds and the
+collect-only total, and prints `MANIFEST measured`. When a shard is at or over 3600 s it prints
+`CEILING <shard names>` and exits 1: the record is written and the manifest is not, and
+§ Re-sharding rule applies. The order is: the frozen commit, the six runs, then the record and
+the manifest's `measured: true` in the following commit.
 
 ## Re-sharding rule
 
-A shard measured at 3600 seconds or more means re-sharding is due. That is a developer decision and
-is never settled by an agent.
+A shard measured at 3600 seconds or more gets one automatic re-assignment, from the new six-shard
+timings (§ Assignment with the six junit files of that measurement), and one re-run of all six
+shards at a new frozen commit. Both runs are recorded as measured, never adjusted: the second
+record is built with `--pass-number 2` and `--prior-record` naming the first. A shard still at or
+over 3600 s after that re-run is a stop for the developer (D40-14).
+
+D4 answer: "Every case"
+
+That is, the one pass runs whichever shard is at 3600 s or more, including a shard that holds a
+single file.
 
 ## Stated limits
 
 - The AST floor in the partition test does not catch a stale recorded count above the floor. Only
   the recorded collection check does.
 - The 60-minute ceiling is judged on the last measurement recorded in the manifest, not live.
+- No test ties the manifest's recorded figures to the measurement record (D40-02).
+- Tests added after the frozen commit run in gates and in no shard run until the next measurement.

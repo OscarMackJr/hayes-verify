@@ -8,7 +8,7 @@ own text.
 ## Rules
 
 1. First step. Record the full porcelain count before anything else:
-   `git status --porcelain | wc -l`. That figure is `N0`. Before every collection, baseline or shard
+   `git status --porcelain | wc -l`. That figure is `N0`. Before every collection or shard
    run, and after every commit, the same command prints `N0`. Before any other test run it prints
    `N0` plus the number of files this task has edited or created and not yet committed. Never use
    `--untracked-files=no` for this count. A task's SUMMARY.md is committed by the orchestrator by
@@ -23,7 +23,8 @@ own text.
    Scratch scripts and logs live in the session scratchpad, never in the repository.
 4. Never edit `pyproject.toml`, `.gitignore`, any `conftest.py` or `tests/__init__.py`, anything
    under `src/`, `schemas/`, `contracts/` or `generated/`, any existing file under `tests/` or
-   `scripts/`, or anything in the sibling `../ems` tree. In particular never touch `.gitignore`.
+   `scripts/` except an edit the signed record of Phase 40 names, or anything in the sibling
+   `../ems` tree. In particular never touch `.gitignore`.
 5. Running tests. One test process at a time, always with `-p tests.aa4_suite_netblock`, never a
    base-temp override. Never judge a run through a pipe, because a piped exit code is the last
    command's. Before launching, confirm none is running:
@@ -76,6 +77,6 @@ ps -W | grep -i venv | grep -ic "pytho[n]"
     and seconds only when any of these occur: a forced change to an existing file or assertion; a
     needed edit to an off-limits file; a measured figure that differs from the figure registered
     before the run; a cut-off run. An agent explains no divergence away and rules on nothing.
-15. Freeze. Between a baseline launch and the last shard, no repository file is edited, because a
-    modified tracked file moves the porcelain count off `N0`. Observations go to scratchpad notes and
-    are committed afterwards.
+15. Freeze. Between a collection or shard run and the last shard, no repository file is edited,
+    because a modified tracked file moves the porcelain count off `N0`. Observations go to
+    scratchpad notes and are committed afterwards.

@@ -2116,7 +2116,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 37. Fixture End-to-End Package | v5.0 | 10/10 | Complete | 2026-10-10 |
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
-| 40. Six-Shard Governed Suite | v6.0 | 2/8 | In Progress | - |
+| 40. Six-Shard Governed Suite | v6.0 | 3/8 | In Progress | - |
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 0/TBD | Not started | - |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |

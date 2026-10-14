@@ -876,3 +876,83 @@ def test_the_measure_record_command_refuses_a_prior_record_that_does_not_recheck
     assert TOOLS["main"](again) == 1
     assert capsys.readouterr().out == "REFUSED the prior record's measured pass is not 1: 2\n"
     assert (out / "record-2.json").read_bytes() == second
+
+
+# Review round 5 (CR40R5-02): one forged prior record per limb of each compound re-check.
+
+
+def _forged(good: dict, change) -> dict:
+    data = json.loads(json.dumps(good))
+    change(data)
+    return data
+
+
+def test_the_measure_record_command_refuses_a_prior_record_forged_in_one_limb(
+    tmp_path, capsys
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    forged_dir = tmp_path / "forged"
+    forged_dir.mkdir()
+    plant = _record_plant(tmp_path)
+    assert TOOLS["main"](_record_argv(plant, out)) == 0
+    capsys.readouterr()
+    good = json.loads((out / "record-1.json").read_bytes())
+    total = good["unsharded_collected"]
+    eleven = len(TOOLS["EXPECTED_FAILED_IDS"])
+    assert good["runs"][0]["shards"][0]["failed"] == eleven
+
+    def unshard(data: dict) -> None:
+        data["unsharded_collected"] = total + 1
+
+    def run_total(data: dict) -> None:
+        data["runs"][0]["collected_total"] = total + 1
+
+    def known(data: dict) -> None:
+        data["known_failed_ids"] = []
+
+    def shard_failed(data: dict) -> None:
+        row = data["runs"][0]["shards"][0]
+        row["failed"], row["passed"] = 0, row["passed"] + eleven
+
+    def only_sha(data: dict) -> None:
+        data["runs"][0]["collect_only"]["output_sha256"] = "x"
+
+    def swapped(data: dict) -> None:
+        rows = data["runs"][0]["shards"]
+        rows[0], rows[1] = rows[1], rows[0]
+
+    def only_extra(data: dict) -> None:
+        data["runs"][0]["collect_only"]["extra"] = 1
+
+    def pass_true(data: dict) -> None:
+        data["measured_pass"] = True
+
+    def dropped(data: dict) -> None:
+        data["runs"][0]["shards"][5]["files"] = []
+
+    def stray(data: dict) -> None:
+        data["runs"][0]["shards"][5]["files"].append("tests/test_not_listed.py")
+
+    recheck = "the prior run does not re-check: "
+    cases = (
+        ("unsharded", unshard, recheck + "the collected total"),
+        ("runtotal", run_total, recheck + "the collected total"),
+        ("known", known, recheck + "the failed ids"),
+        ("shardfailed", shard_failed, recheck + "the failed ids"),
+        ("onlysha", only_sha, recheck + "the sha256 values"),
+        ("swapped", swapped, recheck + "the six shards"),
+        ("onlyextra", only_extra, "the prior run's shape does not match a run"),
+        ("passtrue", pass_true, "the prior record's measured pass is not 1: True"),
+        ("dropped", dropped, "pass 1 shards do not cover the manifest's files"),
+        ("stray", stray, "pass 1 shards do not cover the manifest's files"),
+    )
+    for name, change, message in cases:
+        path = _write(forged_dir / f"{name}.json", json.dumps(_forged(good, change)))
+        assert TOOLS["main"](_record_argv(plant, out, number=2, prior=path)) == 1, name
+        assert capsys.readouterr().out == f"REFUSED {message}\n", name
+        assert sorted(p.name for p in out.iterdir()) == ["manifest-1.json", "record-1.json"], name
+    # Control: the unforged copy, written the same way, re-checks and builds pass 2.
+    path = _write(forged_dir / "unforged.json", json.dumps(_forged(good, lambda data: None)))
+    assert TOOLS["main"](_record_argv(plant, out, number=2, prior=path)) == 0
+    assert capsys.readouterr().out.startswith("RECORD pass 2 collected ")

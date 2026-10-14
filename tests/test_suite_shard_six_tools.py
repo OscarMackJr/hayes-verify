@@ -176,12 +176,14 @@ def test_the_estimates_file_is_closed_and_each_seconds_matches_its_summary_line(
     known = _manifest_files()
     real = ESTIMATES_PATH.read_text(encoding="utf-8")
     assert real.endswith("\n") and "\r" not in real
+    # The real file is closed and well-formed; its entries may be any untimed files, or none
+    # (the pass-2 trim of plan 40-07 can leave `entries: []`), so no live entry is read.
     loaded = load(real, known)
-    assert loaded[MEASURE_FILE] == 43.26
+    assert set(json.loads(real)) == TOOLS["ESTIMATE_KEYS"]
     assert all(type(v) is float and math.isfinite(v) and v > 0 for v in loaded.values())
-    base = json.loads(real)
-    entry = next(e for e in base["entries"] if e["path"] == MEASURE_FILE)
-    base = dict(base, entries=[entry])
+    entry = {"path": MEASURE_FILE, "seconds": 43.26, "summary_line": "42 passed in 43.26s"}
+    base = dict(json.loads(real), entries=[entry])
+    assert load(json.dumps(base), known) == {MEASURE_FILE: 43.26}
     other = {"path": PINS_FILE, "seconds": 42.44, "summary_line": "18 passed in 42.44s"}
 
     def plant(**changes) -> str:

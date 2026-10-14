@@ -711,3 +711,26 @@ def test_a_skipped_id_is_collected_in_its_shard_and_partitioned(tmp_path, capsys
     texts[4] = _run(passed=["tests/test_p5.py::test_ok_4"]).replace("1.50s (0:00:01)", "10.0s")
     assert union(whole, plant["texts"]) == []
     assert union(whole, texts) == [f"id in no shard: {KNOWN_SKIP}"]
+
+
+def test_union_check_refuses_a_skipped_id_outside_the_known_set(tmp_path, capsys) -> None:
+    union = TOOLS["union_problems"]
+    (tmp_path / "known").mkdir()
+    (tmp_path / "new").mkdir()
+    known = _skip_plant(tmp_path / "known")
+    assert union(TOOLS["_ids"](known["whole"]), known["texts"]) == []
+    new = "tests/test_p5.py::test_skipped_here"
+    fresh = _skip_plant(tmp_path / "new", skipped=new)
+    problems = union(TOOLS["_ids"](fresh["whole"]), fresh["texts"])
+    assert problems == [f"skipped id outside the known set: {new}"]
+    argv = ["union-check", "--whole", fresh["whole"]]
+    for path in fresh["runs"]:
+        argv += ["--run", path]
+    assert TOOLS["main"](argv) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == f"skipped id outside the known set: {new}" and out[-1] == "PROBLEMS 1"
+    record_out = tmp_path / "out"
+    record_out.mkdir()
+    assert TOOLS["main"](_record_argv(fresh, record_out)) == 1
+    assert capsys.readouterr().out.startswith("REFUSED union check: 1 problems")
+    assert sorted(p.name for p in record_out.iterdir()) == []

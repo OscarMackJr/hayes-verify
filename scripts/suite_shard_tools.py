@@ -399,6 +399,16 @@ def union_problems(whole_ids, run_texts, expected_failed=EXPECTED_FAILED_IDS):
     for run in parsed:
         for node in sorted(run["error"]):
             problems.append(f"error id: {node}")
+    # The skipped ids of the Phase 39 close run; any other skip is a stop, not a pass.
+    known_skips = {
+        (
+            "tests/test_demo1a_run_entrypoint.py::"
+            "test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed"
+        ),
+    }
+    for run in parsed:
+        for node in sorted(run["skipped"] - known_skips):
+            problems.append(f"skipped id outside the known set: {node}")
     return problems
 
 

@@ -1191,7 +1191,10 @@ def _find(text: str, block: str) -> dict:
 
 
 def decision(text: str, block: str) -> str | None:
-    """The selected label of a block, or `None` when it is unruled or answered `Other`."""
+    """The selected label of a block, or `None` when it is unruled or answered `Other`.
+
+    An unsound record raises."""
+    _sound(text)
     selection = _find(text, block)["selection"]
     if len(selection) >= 2 and selection.startswith('"') and selection.endswith('"'):
         return selection[1:-1]
@@ -1199,7 +1202,10 @@ def decision(text: str, block: str) -> str | None:
 
 
 def asked(text: str, block: str) -> bool:
-    """True when the block holds an answer, a label or typed text; False when NOT YET ASKED."""
+    """True when the block holds an answer, a label or typed text; False when NOT YET ASKED.
+
+    An unsound record raises."""
+    _sound(text)
     return _find(text, block)["asked"] != NOT_YET_ASKED
 
 
@@ -1611,6 +1617,18 @@ def test_routing_approves_only_what_was_ruled() -> None:
         pass
     else:
         raise AssertionError("an unsound record was read")
+    # `decision` and `asked` refuse an unsound record too, whatever the defect.
+    reworded = _replace_in_block(skeleton, "D1", "requires every file", "requires each file")
+    unasked, asked_line = f"**Asked:** {NOT_YET_ASKED}", f"**Asked:** {ASKED_ON}"
+    half = _replace_in_block(skeleton, "D1", unasked, asked_line)
+    for unsound in (broken, reworded, half, _drop_block(skeleton, "D5")):
+        assert checkpoint_problems(unsound), "the plant is sound"
+        for read in (decision, asked):
+            try:
+                read(unsound, "D1")
+            except ValueError:
+                continue
+            raise AssertionError(f"{read.__name__} read an unsound record")
 
 
 def _drop_block(text: str, block: str) -> str:

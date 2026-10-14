@@ -22,6 +22,11 @@ only under `$SP` and are never committed or copied into the repository. The weig
 `<FILES>` stands for the sorted file list of one shard, printed by the one-liner in the shard
 section.
 
+Each pass writes its outputs under its own directory: `$SP/pass-1/` for the first pass and
+`$SP/pass-2/` for a second pass, if one runs. `$P` below stands for the directory of the pass
+being run. A pass never writes into another pass's directory, so the pass-1 outputs are still
+there, unchanged, when § Record reads them after the last pass.
+
 ## Preconditions (before every collection or shard run)
 
 Record the porcelain count `N0` once, at the very start of the work, and require the same number
@@ -68,8 +73,10 @@ step (2)). Run this with one argument per junit file:
 Then assign:
 
 ```
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --shards 6 --junit "<JUNIT_1>" --junit "<JUNIT_2>" --junit "<JUNIT_3>" --estimates tests/suite_estimates.json --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --weights-out "<WEIGHTS_RECORD>" --table-out "$SP/durations.txt"
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py assign --shards 6 --junit "<JUNIT_1>" --junit "<JUNIT_2>" --junit "<JUNIT_3>" --estimates tests/suite_estimates.json --manifest tests/suite_shards.json --write-manifest tests/suite_shards.json --weights-out "<WEIGHTS_RECORD>" --table-out "$P/durations.txt"
 ```
+
+Here `$P` is the directory of the pass this assignment is for.
 
 `<JUNIT_1>` and the others are the junit files of the last recorded measurement, read where they
 are; there is one `--junit` argument per file, as many as that measurement wrote.
@@ -110,9 +117,9 @@ sets. This is the only check that catches a recorded count that is stale but abo
 the AST count, and the whole-tree collection is the reference of § Union check.
 
 ```
-./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock > "$SP/collect-whole.txt" 2>&1
-./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock <FILES> > "$SP/collect-shard-1.txt" 2>&1
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py collect-check --whole "$SP/collect-whole.txt" --shard "$SP/collect-shard-1.txt" --shard "$SP/collect-shard-2.txt" --shard "$SP/collect-shard-3.txt" --shard "$SP/collect-shard-4.txt" --shard "$SP/collect-shard-5.txt" --shard "$SP/collect-shard-6.txt"
+./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock > "$P/collect-whole.txt" 2>&1
+./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock <FILES> > "$P/collect-shard-1.txt" 2>&1
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py collect-check --whole "$P/collect-whole.txt" --shard "$P/collect-shard-1.txt" --shard "$P/collect-shard-2.txt" --shard "$P/collect-shard-3.txt" --shard "$P/collect-shard-4.txt" --shard "$P/collect-shard-5.txt" --shard "$P/collect-shard-6.txt"
 ```
 
 The second command is repeated for shards 2 to 6 with their own file lists and output names.
@@ -130,7 +137,7 @@ Print one shard's file list from the manifest (change the index for each shard):
 The run for one shard, in the background with a 7200000 ms timeout:
 
 ```
-./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped --durations=0 --junitxml="$SP/shard-1.xml" -p tests.aa4_suite_netblock <FILES> > "$SP/shard-1.txt" 2>&1
+./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped --durations=0 --junitxml="$P/shard-1.xml" -p tests.aa4_suite_netblock <FILES> > "$P/shard-1.txt" 2>&1
 ```
 
 The same command is run for each of the six shards, with its own file list and output names.
@@ -155,7 +162,7 @@ The same-suite proof (D40-13) compares the six run outputs with the whole-tree c
 frozen commit:
 
 ```
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py union-check --whole "$SP/collect-whole.txt" --run "$SP/shard-1.txt" --run "$SP/shard-2.txt" --run "$SP/shard-3.txt" --run "$SP/shard-4.txt" --run "$SP/shard-5.txt" --run "$SP/shard-6.txt"
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py union-check --whole "$P/collect-whole.txt" --run "$P/shard-1.txt" --run "$P/shard-2.txt" --run "$P/shard-3.txt" --run "$P/shard-4.txt" --run "$P/shard-5.txt" --run "$P/shard-6.txt"
 ```
 
 It requires, by exact node id: the union of the six runs' ids equals the whole-tree id set; no id
@@ -172,16 +179,40 @@ frozen one. `measure-record` runs only after the last pass, never between passes
 written into the repository between the end of one pass and the start of the next, other than the
 re-assignment commit of § Re-sharding rule. Whether a second pass applies is read from the six
 summary lines, not from a record. After the last pass the command runs once for every pass, in
-order: `--pass-number 1` first, then, if a second pass ran, `--pass-number 2` with
-`--prior-record` naming the record the first call wrote. `--write-manifest` is given only on the
-call for the measured (last) pass. The command for pass 1:
+order, and each call reads only its own pass's directory: `--pass-number 1` first, then, if a
+second pass ran, `--pass-number 2` with `--prior-record` naming the record the first call wrote.
+Each call's `--manifest` is the manifest its pass ran from. A re-assignment commit changes
+`tests/suite_shards.json` after pass 1, so the pass-1 call never reads the live file: it reads the
+manifest from pass 1's frozen commit, written out of `git show` into a scratch file first.
+`--write-manifest` is given only on the call for the measured (last) pass: on the pass-1 call
+when no second pass ran, and otherwise only on the pass-2 call.
+
+For pass 1, write its manifest from its frozen commit, then record it:
 
 ```
-./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --manifest tests/suite_shards.json --whole "$SP/collect-whole.txt" --run "$SP/shard-1.txt" --run "$SP/shard-2.txt" --run "$SP/shard-3.txt" --run "$SP/shard-4.txt" --run "$SP/shard-5.txt" --run "$SP/shard-6.txt" --run-commit <FROZEN_COMMIT> --run-order "<RUN_ORDER>" --measured-on <YYYY-MM-DD> --pass-number 1 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-manifest tests/suite_shards.json
+git show <FROZEN_COMMIT_1>:tests/suite_shards.json > "$SP/manifest-pass-1.json"
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --manifest "$SP/manifest-pass-1.json" --whole "$SP/pass-1/collect-whole.txt" --run "$SP/pass-1/shard-1.txt" --run "$SP/pass-1/shard-2.txt" --run "$SP/pass-1/shard-3.txt" --run "$SP/pass-1/shard-4.txt" --run "$SP/pass-1/shard-5.txt" --run "$SP/pass-1/shard-6.txt" --run-commit <FROZEN_COMMIT_1> --run-order "<RUN_ORDER_1>" --measured-on <YYYY-MM-DD> --pass-number 1 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json
 ```
 
-`<FROZEN_COMMIT>` is the full 40-character id; `<RUN_ORDER>` is the registered order as
-comma-separated shard names. The `--run` arguments are given in manifest shard order. The command
+When no second pass ran, pass 1 is the measured pass: the pass-1 command is run with
+`--write-manifest tests/suite_shards.json` added at its end, and there is no second call. When a
+second pass ran, the pass-1 command is run exactly as fenced, without `--write-manifest`; its
+`CEILING` is the expected result, and the pass-2 call follows. Nothing is committed between the
+end of pass 2 and the record, so the live `tests/suite_shards.json` is the manifest of pass 2's
+frozen commit. The command for pass 2:
+
+```
+./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --manifest tests/suite_shards.json --whole "$SP/pass-2/collect-whole.txt" --run "$SP/pass-2/shard-1.txt" --run "$SP/pass-2/shard-2.txt" --run "$SP/pass-2/shard-3.txt" --run "$SP/pass-2/shard-4.txt" --run "$SP/pass-2/shard-5.txt" --run "$SP/pass-2/shard-6.txt" --run-commit <FROZEN_COMMIT_2> --run-order "<RUN_ORDER_2>" --measured-on <YYYY-MM-DD> --pass-number 2 --prior-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-40.json --write-manifest tests/suite_shards.json
+```
+
+The pass-2 call keeps pass 1's run in the record as the pass-1 call wrote it, with its own seconds
+and its own ceiling list. The tool cannot tell one pass's outputs from the other's: a pass-1 call
+given pass 2's outputs would record them as pass 1. The separate pass directories and the pass-1
+manifest from its frozen commit are what keep the two passes apart.
+
+`<FROZEN_COMMIT_1>` and `<FROZEN_COMMIT_2>` are the full 40-character ids of each pass's frozen
+commit; `<RUN_ORDER_1>` and `<RUN_ORDER_2>` are each pass's registered order as comma-separated
+shard names. The `--run` arguments are given in manifest shard order. The command
 refuses (`REFUSED`, exit 1, nothing written) when the union check fails, a run holds an id outside
 its shard's files, or the shard counts do not sum to the collect-only total. Otherwise it writes
 the record and prints `RECORD pass <N> collected <M>`. When no shard is at or over 3600 s it also
@@ -195,11 +226,12 @@ record and the manifest's `measured: true` in one following commit.
 ## Re-sharding rule
 
 A shard measured at 3600 seconds or more gets one automatic re-assignment, from the new six-shard
-timings (§ Assignment with the six junit files of that measurement, the estimates file first cut
-down to untimed files), and one re-run of all six shards at a new frozen commit. Both runs are
-recorded as measured, never adjusted, by the two `measure-record` calls of § Record made after the
-re-run: the second is built with `--pass-number 2` and `--prior-record` naming the first. A shard
-still at or over 3600 s after that re-run is a stop for the developer (D40-14).
+timings (§ Assignment with the six junit files of that measurement, `$SP/pass-1/shard-<n>.xml`,
+the estimates file first cut down to untimed files), and one re-run of all six shards at a new
+frozen commit, its outputs under `$SP/pass-2/`. Both runs are recorded as measured, never
+adjusted, by the two `measure-record` calls of § Record made after the re-run: the second is built
+with `--pass-number 2` and `--prior-record` naming the first. A shard still at or over 3600 s
+after that re-run is a stop for the developer (D40-14).
 
 D4 answer: "Every case"
 

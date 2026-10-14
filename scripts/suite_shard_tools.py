@@ -8,6 +8,7 @@ the committed manifest tests/suite_shards.json is the contract.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -422,6 +423,91 @@ def lightest_shard(manifest):
     return shards[index]["name"]
 
 
+def weight_table(seconds, cases, estimates):
+    """Each file's weight, its junit testcase count and the source that set the weight."""
+    weights = weigh(seconds, cases, estimates)
+    return {
+        path: {
+            "seconds": weights[path],
+            "cases": int(cases.get(path, 0)),
+            "source": "junit" if cases.get(path, 0) >= 1 else "estimate",
+        }
+        for path in sorted(weights)
+    }
+
+
+def measured_manifest(manifest, collected, seconds, unsharded):
+    """A copy of the manifest with `measured` true and the given figures set."""
+    shards = manifest.get("shards") if isinstance(manifest, dict) else None
+    if not isinstance(shards, list) or not shards:
+        raise RunOutputError("the manifest has no shards")
+    if len(collected) != len(shards) or len(seconds) != len(shards):
+        raise RunOutputError(
+            f"{len(shards)} shards but {len(collected)} counts and {len(seconds)} seconds"
+        )
+    result = json.loads(json.dumps(manifest))
+    result["measured"] = True
+    result["unsharded_collected"] = unsharded
+    for shard, count, secs in zip(result["shards"], collected, seconds):
+        shard["collected"] = count
+        shard["seconds"] = secs
+    return result
+
+
+def measurement_record(runs, manifest_files, measured_on, procedure, under_counted):
+    """The measurement record over the passes in order; the last pass is the measured one."""
+    if not runs:
+        raise RunOutputError("no run to record")
+    listed = set(manifest_files)
+    stray = sorted(set(under_counted) - listed)
+    if stray:
+        raise RunOutputError(f"under-counted file not listed: {stray}")
+    built = []
+    for number, run in enumerate(runs, start=1):
+        if run.get("pass") != number:
+            raise RunOutputError(f"pass {run.get('pass')!r} is not pass {number}")
+        files = {path for shard in run["shards"] for path in shard["files"]}
+        if files != listed:
+            raise RunOutputError(f"pass {number} shards do not cover the manifest's files")
+        row = json.loads(json.dumps(run))
+        row["collected_total"] = sum(shard["collected"] for shard in row["shards"])
+        row["shards_at_or_over_ceiling"] = [
+            shard["name"] for shard in row["shards"] if shard["seconds"] >= 3600
+        ]
+        built.append(row)
+    statements = {
+        "baseline": (
+            "No unsharded baseline run was made (RS3); the shards were assigned from recorded "
+            "junit files and the estimates file."
+        ),
+        "reference": (
+            "The reference id set and unsharded_collected come from one whole-tree "
+            "--collect-only at the run commit, never from the shard sum."
+        ),
+        "run_order": "The run order was the orchestrator's choice, registered before the runs.",
+        "demo0_pass": "The standalone DEMO-0 pass was not repeated, by orchestrator decision.",
+        "seconds": "Each shard's seconds is its own summary line's figure; nothing is adjusted.",
+        "manifest": (
+            "This record holds no snapshot of the manifest's figures, and nothing compares "
+            "the two (D40-02)."
+        ),
+    }
+    return {
+        "record_kind": "suite-shard-measurement",
+        "schema_version": 1,
+        "phase": "40",
+        "measured_on": measured_on,
+        "procedure": procedure,
+        "ceiling_seconds": 3600,
+        "known_failed_ids": sorted(EXPECTED_FAILED_IDS),
+        "under_counted_files": sorted(under_counted),
+        "runs": built,
+        "measured_pass": built[-1]["pass"],
+        "unsharded_collected": built[-1]["collect_only"]["collected"],
+        "statements": statements,
+    }
+
+
 def _read(path):
     return Path(path).read_text(encoding="utf-8")
 
@@ -446,8 +532,23 @@ def _write_text(path, text):
 def _cmd_assign(args):
     manifest = json.loads(_read(args.manifest))
     known = sorted({f for shard in manifest["shards"] for f in shard["files"]})
-    seconds = file_seconds_from_xml(_read(args.junit), known)
-    shards, loads = assign(seconds)
+    if args.shards < 1:
+        print(f"REFUSED the shard count is not at least 1: {args.shards}")
+        return 1
+    table = None
+    try:
+        seconds, cases = merged_junit([_read(path) for path in args.junit], known)
+        estimates = None
+        if args.estimates is not None:
+            estimates = load_estimates(_read(args.estimates), known)
+        if args.weights_out:
+            table = weight_table(seconds, cases, estimates or {})
+        if estimates is not None:
+            seconds = weigh(seconds, cases, estimates)
+    except (EstimateError, RunOutputError) as exc:
+        print(f"REFUSED {exc}")
+        return 1
+    shards, loads = assign(seconds, args.shards)
     for i, load in enumerate(loads, start=1):
         print(f"shard-{i} predicted seconds {load:.2f} files {len(shards[i - 1])}")
     print(f"largest file seconds {max(seconds.values()):.2f}")
@@ -459,6 +560,8 @@ def _cmd_assign(args):
     if args.write_manifest:
         text = json.dumps(_manifest_dict(shards), indent=2, ensure_ascii=True) + "\n"
         _write_text(args.write_manifest, text)
+    if table is not None:
+        _write_text(args.weights_out, json.dumps(table, indent=2, sort_keys=True) + "\n")
     return 0
 
 
@@ -495,14 +598,139 @@ def _cmd_collect_check(args):
     return 1 if problems else 0
 
 
+def _cmd_union_check(args):
+    whole = _ids(args.whole)
+    texts = [_read(p) for p in args.run]
+    problems = union_problems(whole, texts)
+    kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
+    counts = []
+    failed = set()
+    for text in texts:
+        try:
+            parsed = parse_run_output(text)
+        except RunOutputError:
+            counts.append(None)
+            continue
+        counts.append(len(set().union(*(parsed[kind] for kind in kinds))))
+        failed |= parsed["failed"]
+    for problem in problems:
+        print(problem)
+    print(f"whole {len(whole)} runs {counts} failed {len(failed)}")
+    print(f"PROBLEMS {len(problems)}")
+    return 1 if problems else 0
+
+
+def _cmd_measure_record(args):
+    procedure = ".planning/suite-runtime/SUITE-SHARD-PROCEDURE.md"
+    under_counted = (
+        "tests/test_demo3_debt_checkpoint.py",
+        "tests/test_demo3_debt_pins.py",
+        "tests/test_demo3_debt_records.py",
+    )
+    kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
+    try:
+        manifest = json.loads(_read(args.manifest))
+        shards = manifest["shards"]
+        names = [shard["name"] for shard in shards]
+        order = [name.strip() for name in args.run_order.split(",")]
+        if sorted(order) != sorted(names) or len(set(order)) != len(names):
+            raise RunOutputError(f"run order {order} is not the manifest's shard names")
+        if len(args.run) != len(shards):
+            raise RunOutputError(f"{len(args.run)} runs for {len(shards)} shards")
+        if not re.fullmatch(r"[0-9a-f]{40}", args.run_commit):
+            raise RunOutputError("run commit is not 40 lowercase hex characters")
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", args.measured_on):
+            raise RunOutputError("measured-on is not a date")
+        whole = _ids(args.whole)
+        raws = [Path(path).read_bytes() for path in args.run]
+        texts = [raw.decode("utf-8") for raw in raws]
+        problems = union_problems(whole, texts)
+        if problems:
+            raise RunOutputError(f"union check: {len(problems)} problems, first: {problems[0]}")
+        rows = []
+        failed = set()
+        for shard, raw, text in zip(shards, raws, texts):
+            parsed = parse_run_output(text)
+            ids = set().union(*(parsed[kind] for kind in kinds))
+            outside = sorted(n for n in ids if n.split("::", 1)[0] not in set(shard["files"]))
+            if outside:
+                raise RunOutputError(f"{shard['name']} ran an id outside its files: {outside[0]}")
+            lines = [line.rstrip() for line in text.splitlines()]
+            start = next(i for i, line in enumerate(lines) if _SUMMARY_HEADER in line)
+            final = [line for line in lines[start + 1:] if _FINAL_RE.match(line)][-1]
+            counts = parsed["counts"]
+            rows.append(
+                {
+                    "name": shard["name"],
+                    "files": list(shard["files"]),
+                    "collected": counts["passed"] + counts["failed"] + counts["skipped"],
+                    "passed": counts["passed"],
+                    "failed": counts["failed"],
+                    "skipped": counts["skipped"],
+                    "seconds": parsed["seconds"],
+                    "summary_line": final,
+                    "output_sha256": hashlib.sha256(raw).hexdigest(),
+                }
+            )
+            failed |= parsed["failed"]
+        total = sum(row["collected"] for row in rows)
+        if total != len(whole):
+            raise RunOutputError(f"shard counts sum to {total}, collect-only to {len(whole)}")
+        run = {
+            "pass": args.pass_number,
+            "run_commit": args.run_commit,
+            "run_order": order,
+            "collect_only": {
+                "source": "collect-only",
+                "collected": len(whole),
+                "output_sha256": hashlib.sha256(Path(args.whole).read_bytes()).hexdigest(),
+            },
+            "shards": rows,
+            "failed_ids": sorted(failed),
+        }
+        prior = []
+        if args.prior_record:
+            old = json.loads(_read(args.prior_record))
+            if old.get("record_kind") != "suite-shard-measurement":
+                raise RunOutputError("the prior record is not a suite-shard-measurement record")
+            prior = old["runs"]
+            if not isinstance(prior, list):
+                raise RunOutputError("the prior record's runs is not a list")
+        listed = sorted({path for shard in shards for path in shard["files"]})
+        record = measurement_record(
+            prior + [run], listed, args.measured_on, procedure, under_counted
+        )
+        over = record["runs"][-1]["shards_at_or_over_ceiling"]
+        updated = None
+        if args.write_manifest and not over:
+            seconds = [row["seconds"] for row in rows]
+            collected = [row["collected"] for row in rows]
+            updated = measured_manifest(manifest, collected, seconds, len(whole))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+        print(f"REFUSED {exc}")
+        return 1
+    _write_text(args.write_record, json.dumps(record, indent=2, sort_keys=True) + "\n")
+    print(f"RECORD pass {record['measured_pass']} collected {record['unsharded_collected']}")
+    if over:
+        print(f"CEILING {' '.join(over)}")
+        return 1
+    if updated is not None:
+        _write_text(args.write_manifest, json.dumps(updated, indent=2, ensure_ascii=True) + "\n")
+        print("MANIFEST measured")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     p_assign = sub.add_parser("assign")
-    p_assign.add_argument("--junit", required=True)
+    p_assign.add_argument("--junit", action="append", required=True)
     p_assign.add_argument("--manifest", required=True)
     p_assign.add_argument("--write-manifest")
     p_assign.add_argument("--table-out")
+    p_assign.add_argument("--shards", type=int, default=3)
+    p_assign.add_argument("--estimates")
+    p_assign.add_argument("--weights-out")
     p_assign.set_defaults(func=_cmd_assign)
     p_sum = sub.add_parser("summarize")
     p_sum.add_argument("--run", required=True)
@@ -515,6 +743,22 @@ def main(argv=None):
     p_col.add_argument("--whole", required=True)
     p_col.add_argument("--shard", action="append", required=True)
     p_col.set_defaults(func=_cmd_collect_check)
+    p_uni = sub.add_parser("union-check")
+    p_uni.add_argument("--whole", required=True)
+    p_uni.add_argument("--run", action="append", required=True)
+    p_uni.set_defaults(func=_cmd_union_check)
+    p_rec = sub.add_parser("measure-record")
+    p_rec.add_argument("--manifest", required=True)
+    p_rec.add_argument("--whole", required=True)
+    p_rec.add_argument("--run", action="append", required=True)
+    p_rec.add_argument("--run-commit", required=True)
+    p_rec.add_argument("--run-order", required=True)
+    p_rec.add_argument("--measured-on", required=True)
+    p_rec.add_argument("--pass-number", type=int, required=True)
+    p_rec.add_argument("--prior-record")
+    p_rec.add_argument("--write-record", required=True)
+    p_rec.add_argument("--write-manifest")
+    p_rec.set_defaults(func=_cmd_measure_record)
     args = parser.parse_args(argv)
     return args.func(args)
 

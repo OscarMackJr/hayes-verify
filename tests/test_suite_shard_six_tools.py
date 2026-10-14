@@ -6,7 +6,10 @@ junit texts by sums, assign six shards deterministically, refuse a malformed est
 with one message per fault (D40-10), pick the lightest shard (D40-12), report an overlap, a gap,
 a wrong failed set, an error id and a cut-off run in a union of runs (D40-13), keep the eleven
 expected failed ids equal to the measurement test's known ids, and pin three records to their
-blobs. Every refusal is exercised by an in-memory plant inside the test itself.
+blobs. Every refusal is exercised by an in-memory plant inside the test itself. Plan 40-04 adds
+command-level controls: `main` in process over files under `tmp_path` for `assign` (six shards,
+estimates, `REFUSED` with exit 1), `union-check` and `measure-record` (canonical record, the
+collect-only count, the ceiling hold).
 
 What this does not prove. It starts no pytest run, reads no real junit file and does not show
 that six real shards are node-id equal to the whole tree; that is a later plan's measurement.
@@ -18,6 +21,7 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import runpy
@@ -355,3 +359,272 @@ def test_the_three_records_are_byte_identical_to_their_pinned_blobs() -> None:
     crlf = committed.replace(b"\n", b"\r\n")
     if b"\r" not in committed:
         assert record_unchanged_problems(path, pinned, pinned, committed, crlf) == []
+
+
+# Command-level controls (plan 40-04): `main` is called in process over files under `tmp_path`.
+
+ASSIGN_FILES: Final[tuple[str, ...]] = ("tests/test_a.py", "tests/test_b.py", "tests/test_c.py")
+
+
+def _write(path: Path, text: str) -> str:
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return str(path)
+
+
+def _assign_plant(tmp_path: Path, entries: list) -> dict[str, str]:
+    """Two junit files timing a and b, c untimed, a three-shard manifest, an estimates file."""
+    shards = [{"name": f"shard-{k + 1}", "files": [path]} for k, path in enumerate(ASSIGN_FILES)]
+    estimates = {"estimates_version": 1, "rule": TOOLS["ESTIMATE_RULE"], "entries": entries}
+    return {
+        "j1": _write(tmp_path / "one.xml", _xml(_case("test_a", "2.0"), _case("test_a", "0.5"))),
+        "j2": _write(tmp_path / "two.xml", _xml(_case("test_b", "1.0"))),
+        "manifest": _write(tmp_path / "manifest.json", json.dumps({"shards": shards})),
+        "estimates": _write(tmp_path / "estimates.json", json.dumps(estimates)),
+        "out": str(tmp_path / "out.json"),
+        "weights": str(tmp_path / "weights.json"),
+    }
+
+
+def _six_assign_argv(plant: dict[str, str]) -> list[str]:
+    return [
+        "assign",
+        "--junit",
+        plant["j1"],
+        "--junit",
+        plant["j2"],
+        "--manifest",
+        plant["manifest"],
+        "--shards",
+        "6",
+        "--estimates",
+        plant["estimates"],
+        "--write-manifest",
+        plant["out"],
+        "--weights-out",
+        plant["weights"],
+    ]
+
+
+C_ENTRY: Final[dict] = {
+    "path": "tests/test_c.py",
+    "seconds": 3.5,
+    "summary_line": "2 passed in 3.50s",
+}
+
+
+def test_the_assign_command_refuses_and_exits_one_without_an_estimate(tmp_path, capsys) -> None:
+    plant = _assign_plant(tmp_path, [])
+    assert TOOLS["main"](_six_assign_argv(plant)) == 1
+    out = capsys.readouterr().out
+    assert out == "REFUSED untimed file with no estimate: tests/test_c.py\n"
+    assert not Path(plant["out"]).exists() and not Path(plant["weights"]).exists()
+    plant = _assign_plant(tmp_path, [C_ENTRY])
+    assert TOOLS["main"](_six_assign_argv(plant)) == 0
+    out = capsys.readouterr().out
+    assert "REFUSED" not in out and out.count(" predicted seconds ") == 6
+    manifest = json.loads(Path(plant["out"]).read_text(encoding="utf-8"))
+    assert [s["name"] for s in manifest["shards"]] == [f"shard-{k}" for k in range(1, 7)]
+    flat = [path for shard in manifest["shards"] for path in shard["files"]]
+    assert sorted(flat) == list(ASSIGN_FILES) and len(flat) == len(set(flat))
+    assert manifest["measured"] is False and manifest["unsharded_collected"] is None
+    raw = Path(plant["weights"]).read_bytes()
+    weights = json.loads(raw)
+    assert raw.decode("utf-8") == json.dumps(weights, indent=2, sort_keys=True) + "\n"
+    assert {path: row["source"] for path, row in weights.items()} == {
+        "tests/test_a.py": "junit",
+        "tests/test_b.py": "junit",
+        "tests/test_c.py": "estimate",
+    }
+    assert weights["tests/test_c.py"] == {"seconds": 3.5, "cases": 0, "source": "estimate"}
+    assert weights["tests/test_a.py"] == {"seconds": 2.5, "cases": 2, "source": "junit"}
+    # A bad junit text and a malformed estimates file are refused the same way, with exit 1.
+    _write(Path(plant["j2"]), "<not xml")
+    assert TOOLS["main"](_six_assign_argv(plant)) == 1
+    assert capsys.readouterr().out.startswith("REFUSED junit XML does not parse")
+    plant = _assign_plant(tmp_path, [dict(C_ENTRY, seconds=4.0)])
+    assert TOOLS["main"](_six_assign_argv(plant)) == 1
+    out = capsys.readouterr().out
+    assert out == "REFUSED seconds differ from the summary line: tests/test_c.py\n"
+    zero = _six_assign_argv(_assign_plant(tmp_path, [C_ENTRY]))
+    zero[zero.index("--shards") + 1] = "0"
+    assert TOOLS["main"](zero) == 1
+    assert capsys.readouterr().out.startswith("REFUSED")
+
+
+def test_the_old_one_junit_assign_command_still_writes_three_shards(tmp_path, capsys) -> None:
+    plant = _assign_plant(tmp_path, [])
+    argv = ["assign", "--junit", plant["j1"], "--manifest", plant["manifest"]]
+    assert TOOLS["main"](argv + ["--write-manifest", plant["out"]]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [
+        "shard-1 predicted seconds 2.50 files 1",
+        "shard-2 predicted seconds 0.00 files 2",
+        "shard-3 predicted seconds 0.00 files 0",
+        "largest file seconds 2.50",
+    ]
+    # Untimed c weighs 0.0 with no refusal, as before; both zero files tie onto shard-2.
+    manifest = json.loads(Path(plant["out"]).read_text(encoding="utf-8"))
+    assert [shard["files"] for shard in manifest["shards"]] == [
+        ["tests/test_a.py"],
+        ["tests/test_b.py", "tests/test_c.py"],
+        [],
+    ]
+    assert not Path(plant["weights"]).exists()
+
+
+def _timed_run(passed=(), failed=(), seconds: str = "1.50") -> str:
+    return _run(passed=passed, failed=failed).replace("1.50s (0:00:01)", f"{seconds}s")
+
+
+def _record_plant(tmp_path: Path, seconds=("10.0",) * 6, drop: bool = False) -> dict:
+    """A six-shard manifest, a collect-only text and six run texts that are the same suite."""
+    expected = TOOLS["EXPECTED_FAILED_IDS"]
+    failing_files = sorted({node.split("::", 1)[0] for node in expected})
+    others = [
+        "tests/test_demo3_debt_checkpoint.py",
+        "tests/test_demo3_debt_pins.py",
+        "tests/test_demo3_debt_records.py",
+        "tests/test_p5.py",
+        "tests/test_p6.py",
+    ]
+    files = [failing_files] + [[path] for path in others]
+    shards = [
+        {"name": f"shard-{k + 1}", "files": group, "collected": None, "seconds": None}
+        for k, group in enumerate(files)
+    ]
+    manifest = {"manifest_version": 1, "measured": False, "unsharded_collected": None}
+    manifest["shards"] = shards
+    passed = [[f"{group[0]}::test_ok_{k}"] for k, group in enumerate(files)]
+    whole = [node for ids in passed for node in ids] + sorted(expected)
+    if drop:
+        whole.append("tests/test_p6.py::test_never_run")
+    texts = [
+        _timed_run(passed=passed[k], failed=sorted(expected) if k == 0 else (), seconds=seconds[k])
+        for k in range(6)
+    ]
+    collect = "\n".join(whole + [f"{len(whole)} tests collected in 0.42s"]) + "\n"
+    runs = [_write(tmp_path / f"shard-{k + 1}.txt", text) for k, text in enumerate(texts)]
+    return {
+        "manifest": _write(tmp_path / "manifest.json", json.dumps(manifest, indent=2) + "\n"),
+        "whole": _write(tmp_path / "collect-whole.txt", collect),
+        "runs": runs,
+        "count": len(whole),
+        "texts": texts,
+    }
+
+
+def _record_argv(plant: dict, out: Path, number: int = 1, prior: str | None = None) -> list[str]:
+    argv = ["measure-record", "--manifest", plant["manifest"], "--whole", plant["whole"]]
+    for path in plant["runs"]:
+        argv += ["--run", path]
+    argv += ["--run-commit", "a" * 40, "--measured-on", "2026-10-14"]
+    argv += ["--run-order", "shard-6,shard-3,shard-1,shard-5,shard-2,shard-4"]
+    argv += ["--pass-number", str(number), "--write-record", str(out / f"record-{number}.json")]
+    argv += ["--write-manifest", str(out / f"manifest-{number}.json")]
+    return argv + (["--prior-record", prior] if prior else [])
+
+
+def test_the_union_check_command_prints_problems_and_exits_one(tmp_path, capsys) -> None:
+    plant = _record_plant(tmp_path)
+    argv = ["union-check", "--whole", plant["whole"]]
+    for path in plant["runs"]:
+        argv += ["--run", path]
+    assert TOOLS["main"](argv) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [f"whole {plant['count']} runs [12, 1, 1, 1, 1, 1] failed 11", "PROBLEMS 0"]
+    dropped = _record_plant(tmp_path, drop=True)
+    assert TOOLS["main"](["union-check", "--whole", dropped["whole"]] + argv[3:]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "id in no shard: tests/test_p6.py::test_never_run"
+    assert out[-1] == "PROBLEMS 1"
+
+
+def test_the_measure_record_command_builds_a_canonical_record_from_the_outputs(
+    tmp_path, capsys
+) -> None:
+    seconds = ("12.5", "3.25", "7.0", "1.5", "9.75", "2.0")
+    plant = _record_plant(tmp_path, seconds=seconds)
+    out = tmp_path / "out"
+    out.mkdir()
+    assert TOOLS["main"](_record_argv(plant, out)) == 0
+    printed = capsys.readouterr().out
+    assert "MANIFEST measured" in printed and "CEILING" not in printed
+    raw = (out / "record-1.json").read_bytes()
+    record = json.loads(raw)
+    assert b"\r" not in raw
+    assert raw.decode("utf-8") == json.dumps(record, indent=2, sort_keys=True) + "\n"
+    assert record["record_kind"] == "suite-shard-measurement" and record["phase"] == "40"
+    assert record["unsharded_collected"] == plant["count"] == 17
+    run = record["runs"][0]
+    whole_sha = hashlib.sha256(Path(plant["whole"]).read_bytes()).hexdigest()
+    assert run["collect_only"] == {
+        "source": "collect-only",
+        "collected": 17,
+        "output_sha256": whole_sha,
+    }
+    for shard, text, figure in zip(run["shards"], plant["texts"], seconds):
+        assert shard["seconds"] == float(figure)
+        assert shard["summary_line"] == text.splitlines()[-1]
+        assert shard["summary_line"].endswith(f" in {figure}s")
+    assert run["failed_ids"] == sorted(TOOLS["EXPECTED_FAILED_IDS"])
+    assert record["known_failed_ids"] == sorted(TOOLS["EXPECTED_FAILED_IDS"])
+    assert run["shards_at_or_over_ceiling"] == [] and run["collected_total"] == 17
+    assert record["measured_pass"] == 1 and record["ceiling_seconds"] == 3600
+    assert len(record["under_counted_files"]) == 3
+    manifest = json.loads((out / "manifest-1.json").read_text(encoding="utf-8"))
+    assert manifest["measured"] is True and manifest["unsharded_collected"] == 17
+    assert [s["seconds"] for s in manifest["shards"]] == [float(f) for f in seconds]
+    assert [s["collected"] for s in manifest["shards"]] == [12, 1, 1, 1, 1, 1]
+    assert "manifest_snapshot" not in record
+    # A second pass appends to the prior record and keeps the first pass byte for byte.
+    argv = _record_argv(plant, out, number=2, prior=str(out / "record-1.json"))
+    assert TOOLS["main"](argv) == 0
+    second = json.loads((out / "record-2.json").read_bytes())
+    assert [r["pass"] for r in second["runs"]] == [1, 2] and second["measured_pass"] == 2
+    assert second["runs"][0] == record["runs"][0]
+    capsys.readouterr()
+    assert TOOLS["main"](_record_argv(plant, out, number=3, prior=str(out / "record-1.json"))) == 1
+    assert capsys.readouterr().out.startswith("REFUSED")
+
+
+def test_the_measure_record_command_refuses_a_bad_union_and_holds_the_manifest_at_the_ceiling(
+    tmp_path, capsys
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    plant = _record_plant(tmp_path, drop=True)
+    assert TOOLS["main"](_record_argv(plant, out)) == 1
+    assert capsys.readouterr().out.startswith("REFUSED union check: 1 problems")
+    assert sorted(p.name for p in out.iterdir()) == []
+    # An id run in a shard that does not list its file is refused.
+    plant = _record_plant(tmp_path)
+    pins, five = "tests/test_demo3_debt_pins.py::test_ok_2", "tests/test_p5.py::test_ok_4"
+    _write(Path(plant["runs"][2]), plant["texts"][2].replace(pins, five))
+    _write(Path(plant["runs"][4]), plant["texts"][4].replace(five, pins))
+    assert TOOLS["main"](_record_argv(plant, out)) == 1
+    assert capsys.readouterr().out == f"REFUSED shard-3 ran an id outside its files: {five}\n"
+    assert sorted(p.name for p in out.iterdir()) == []
+    plant = _record_plant(tmp_path, seconds=("10.0", "10.0", "10.0", "3600.0", "10.0", "10.0"))
+    assert TOOLS["main"](_record_argv(plant, out)) == 1
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[-1] == "CEILING shard-4"
+    record = json.loads((out / "record-1.json").read_bytes())
+    assert record["runs"][0]["shards_at_or_over_ceiling"] == ["shard-4"]
+    assert not (out / "manifest-1.json").exists()
+
+
+def test_the_weight_table_reproduces_the_assignment(tmp_path, capsys) -> None:
+    plant = _assign_plant(tmp_path, [C_ENTRY])
+    assert TOOLS["main"](_six_assign_argv(plant)) == 0
+    capsys.readouterr()
+    written = json.loads(Path(plant["weights"]).read_text(encoding="utf-8"))
+    manifest = json.loads(Path(plant["out"]).read_text(encoding="utf-8"))
+    xml = [Path(plant[key]).read_text(encoding="utf-8") for key in ("j1", "j2")]
+    seconds, cases = TOOLS["merged_junit"](xml, list(ASSIGN_FILES))
+    table = TOOLS["weight_table"](seconds, cases, {"tests/test_c.py": 3.5})
+    assert table == written
+    shards = TOOLS["assign"]({path: row["seconds"] for path, row in table.items()}, 6)[0]
+    assert shards == [shard["files"] for shard in manifest["shards"]]
+    assert _message(TOOLS["weight_table"], seconds, cases, {}) == (
+        "untimed file with no estimate: tests/test_c.py"
+    )

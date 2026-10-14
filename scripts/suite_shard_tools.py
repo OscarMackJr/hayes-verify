@@ -286,13 +286,15 @@ def merged_junit(xml_texts, known_files):
 
 def load_estimates(text, known_files):
     """Read the estimates file; refuse any shape or figure that does not hold."""
+    import math
+
     try:
         data = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, TypeError, RecursionError) as exc:
         raise EstimateError(f"estimates do not parse: {exc}") from exc
     if not isinstance(data, dict) or set(data) != ESTIMATE_KEYS:
         raise EstimateError("estimates keys differ")
-    if data["estimates_version"] != 1 or isinstance(data["estimates_version"], bool):
+    if type(data["estimates_version"]) is not int or data["estimates_version"] != 1:
         raise EstimateError("estimates_version is not 1")
     if data["rule"] != ESTIMATE_RULE:
         raise EstimateError("rule is not the stated rule")
@@ -307,18 +309,33 @@ def load_estimates(text, known_files):
             label = entry.get("path", index) if isinstance(entry, dict) else index
             raise EstimateError(f"entry keys differ: {label}")
         path = entry["path"]
-        if path not in known:
+        if type(path) is not str or path not in known:
             raise EstimateError(f"entry for an unknown file: {path}")
         if path in result:
             raise EstimateError(f"duplicate entry: {path}")
         figure = entry["seconds"]
-        if isinstance(figure, bool) or not isinstance(figure, (int, float)) or figure <= 0:
+        try:
+            positive = type(figure) in (int, float) and math.isfinite(figure) and figure > 0
+        except OverflowError:
+            positive = False
+        if not positive:
             raise EstimateError(f"seconds is not a positive number: {path}")
         line = entry["summary_line"]
         found = _FINAL_RE.match(line) if isinstance(line, str) else None
         if found is None:
             raise EstimateError(f"summary line has no seconds figure: {path}")
-        if float(found.group(2)) != float(entry["seconds"]):
+        pairs = re.findall(r"(\d+) ([a-z]+)", found.group(1))
+        allowed = {"passed", "skipped", "xfailed", "xpassed", "deselected", "warning", "warnings"}
+        passed = sum(int(number) for number, word in pairs if word == "passed")
+        if passed < 1 or {word for _, word in pairs} - allowed:
+            raise EstimateError(f"summary line is not a passing run: {path}")
+        try:
+            shown = float(found.group(2))
+        except ValueError as exc:
+            raise EstimateError(f"summary line has no seconds figure: {path}") from exc
+        if not math.isfinite(shown):
+            raise EstimateError(f"summary line has no seconds figure: {path}")
+        if shown != float(figure):
             raise EstimateError(f"seconds differ from the summary line: {path}")
         paths.append(path)
         result[path] = float(entry["seconds"])
@@ -329,7 +346,22 @@ def load_estimates(text, known_files):
 
 def weigh(seconds, cases, estimates):
     """Weight per file: junit seconds when it has a testcase, else its estimate."""
+    import math
+
+    def sound(value, floor_open):
+        try:
+            ok = type(value) in (int, float) and math.isfinite(value) and value >= 0
+            return ok and (not floor_open or round(value, 3) > 0)
+        except OverflowError:
+            return False
+
     weights = {}
+    for path in sorted(seconds):
+        if not sound(seconds[path], False):
+            raise EstimateError(f"junit seconds is not a finite non-negative number: {path}")
+    for path in sorted(estimates):
+        if not sound(estimates[path], True):
+            raise EstimateError(f"estimate is not a finite positive number: {path}")
     for path in sorted(seconds):
         if cases.get(path, 0) >= 1:
             if path in estimates:
@@ -371,9 +403,21 @@ def union_problems(whole_ids, run_texts, expected_failed=EXPECTED_FAILED_IDS):
 
 def lightest_shard(manifest):
     """Name of the shard with the lowest recorded seconds; lowest index on a tie."""
-    if manifest.get("measured") is not True:
+    import math
+
+    if not isinstance(manifest, dict) or manifest.get("measured") is not True:
         raise EstimateError("the manifest is not measured")
-    shards = manifest["shards"]
+    shards = manifest.get("shards")
+    if not isinstance(shards, list) or not shards:
+        raise EstimateError("the manifest has no shards")
+    for number, shard in enumerate(shards, start=1):
+        value = shard.get("seconds") if isinstance(shard, dict) else None
+        try:
+            ok = type(value) in (int, float) and math.isfinite(value) and value >= 0
+        except OverflowError:
+            ok = False
+        if not ok or type(shard.get("name")) is not str:
+            raise EstimateError(f"shard {number} has no finite non-negative seconds and a name")
     index = min(range(len(shards)), key=lambda k: (shards[k]["seconds"], k))
     return shards[index]["name"]
 

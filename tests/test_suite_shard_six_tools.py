@@ -19,6 +19,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import json
+import math
 import runpy
 from pathlib import Path
 from typing import Final
@@ -102,6 +103,20 @@ def test_assign_refuses_an_untimed_file_with_no_estimate() -> None:
     assert weights == {"tests/test_a.py": 2.5, "tests/test_b.py": 43.26}
     refusal = _message(weigh, seconds, cases, {"tests/test_a.py": 9.0, "tests/test_b.py": 1.0})
     assert refusal == "estimate for a timed file: tests/test_a.py"
+    # A figure on either side that is not a finite, non-negative (estimate: positive) number.
+    nan, inf = float("nan"), float("inf")
+    for bad in (nan, inf, -inf, -7.0, True, None, "3", 10**400):
+        refusal = _message(weigh, dict(seconds, **{"tests/test_a.py": bad}), cases, {})
+        assert refusal == "junit seconds is not a finite non-negative number: tests/test_a.py", bad
+    for bad in (0, -5, nan, inf, True, None, 0.0004, "3", 10**400):
+        refusal = _message(weigh, seconds, cases, {"tests/test_b.py": bad})
+        assert refusal == "estimate is not a finite positive number: tests/test_b.py", bad
+    stray_time = TOOLS["merged_junit"]([_xml(_case("test_a", "nan"))], known)
+    assert _message(weigh, stray_time[0], stray_time[1], {"tests/test_b.py": 1.0}) is not None
+    assert weigh(seconds, cases, {"tests/test_b.py": 1}) == {
+        "tests/test_a.py": 2.5,
+        "tests/test_b.py": 1,
+    }
 
 
 def test_a_file_with_cases_at_zero_seconds_is_timed() -> None:
@@ -158,9 +173,11 @@ def test_the_estimates_file_is_closed_and_each_seconds_matches_its_summary_line(
     real = ESTIMATES_PATH.read_text(encoding="utf-8")
     assert real.endswith("\n") and "\r" not in real
     loaded = load(real, known)
-    assert loaded == {MEASURE_FILE: 43.26}
+    assert loaded[MEASURE_FILE] == 43.26
+    assert all(type(v) is float and math.isfinite(v) and v > 0 for v in loaded.values())
     base = json.loads(real)
-    entry = base["entries"][0]
+    entry = next(e for e in base["entries"] if e["path"] == MEASURE_FILE)
+    base = dict(base, entries=[entry])
     other = {"path": PINS_FILE, "seconds": 42.44, "summary_line": "18 passed in 42.44s"}
 
     def plant(**changes) -> str:
@@ -202,6 +219,34 @@ def test_the_estimates_file_is_closed_and_each_seconds_matches_its_summary_line(
     assert refuse(plant(entry_seconds=44.0)) == (
         f"seconds differ from the summary line: {MEASURE_FILE}"
     )
+    # Fail closed: a version, a figure, a path or a summary line that is not a passing run.
+    for version in (1.0, True, "1", None):
+        assert refuse(plant(estimates_version=version)) == "estimates_version is not 1", version
+    positive = f"seconds is not a positive number: {MEASURE_FILE}"
+    for bad in (float("inf"), float("-inf"), float("nan"), 10**400, "43.26", None, [43.26]):
+        assert refuse(plant(entry_seconds=bad)) == positive, bad
+    no_figure = f"summary line has no seconds figure: {MEASURE_FILE}"
+    assert refuse(plant(entry_summary_line="42 passed in " + "9" * 400 + "s")) == no_figure
+    overflow = "42 passed in " + "9" * 400 + "s"
+    both = plant(entry_seconds=float("inf"), entry_summary_line=overflow)
+    assert refuse(both) in (positive, no_figure)
+    assert refuse(plant(entry_summary_line="42 passed in 1.2.3s")) == no_figure
+    not_passing = f"summary line is not a passing run: {MEASURE_FILE}"
+    for words in (
+        "3 failed, 1 passed",
+        "1 error",
+        "1 passed, 1 error",
+        "0 passed",
+        "42 deselected",
+        "42 bananas",
+        "5 skipped",
+    ):
+        assert refuse(plant(entry_summary_line=f"{words} in 43.26s")) == not_passing, words
+    assert refuse(plant(entry_summary_line="42 passed, 2 warnings in 43.26s")) is None
+    unknown = f"entry for an unknown file: ['{MEASURE_FILE}']"
+    assert refuse(plant(entry_path=[MEASURE_FILE])) == unknown
+    for text in (None, 5, b"{}", "[", "[" * 100000):
+        assert _message(load, text, known) is not None, text
 
 
 def test_a_new_file_goes_to_the_lightest_shard_lowest_index_on_a_tie() -> None:
@@ -216,11 +261,25 @@ def test_a_new_file_goes_to_the_lightest_shard_lowest_index_on_a_tie() -> None:
     assert lightest(manifest(True, [5.0, 5.0, 5.0])) == "shard-1"
     refusal = _message(lightest, manifest(False, [None, None, None]))
     assert refusal == "the manifest is not measured"
-    assert lightest(json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))) in {
-        "shard-1",
-        "shard-2",
-        "shard-3",
-    }
+    real = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    if real.get("measured") is True:
+        assert lightest(real) in {shard["name"] for shard in real["shards"]}
+    else:
+        assert _message(lightest, real) == "the manifest is not measured"
+    assert lightest(manifest(True, [5, 5.0, 7])) == "shard-1"
+    # A shard figure that is not a finite non-negative number, or no shards at all, is refused.
+    nan, inf = float("nan"), float("inf")
+    for bad in (None, "9.0", nan, inf, -1.0, True, 10**400):
+        assert _message(lightest, manifest(True, [bad, 5.0, 1.0])) is not None, bad
+        assert _message(lightest, manifest(True, [5.0, 1.0, bad])) is not None, bad
+    assert _message(lightest, manifest(True, [])) == "the manifest has no shards"
+    assert _message(lightest, {"measured": True}) == "the manifest has no shards"
+    assert _message(lightest, {"measured": True, "shards": [{"name": "shard-1"}]}) is not None
+    assert _message(lightest, {"measured": True, "shards": [{"seconds": 1.0}]}) is not None
+    assert _message(lightest, {"measured": True, "shards": ["shard-1"]}) is not None
+    for unmeasured in (None, 1, "True", [True]):
+        assert _message(lightest, dict(manifest(True, [1.0]), measured=unmeasured)) is not None
+    assert _message(lightest, []) == "the manifest is not measured"
 
 
 def test_union_check_reports_overlap_gap_failed_set_and_error_id() -> None:

@@ -1,6 +1,6 @@
 # Phase 40 -- Shard Edits Checkpoint Record
 
-**Status:** NOT PERFORMED
+**Status:** PERFORMED
 
 **Opening commit.** `409ceff8a261ff3277b10a16daf0138bcebef48b`. Every comparison of this record is made against that commit.
 
@@ -52,10 +52,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "B1 pinned closing commit"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## D2 -- Manifest
 
@@ -71,10 +71,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Sixth group"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## D3 -- Template
 
@@ -88,10 +88,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Edit it"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## D4 -- Second pass
 
@@ -105,10 +105,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Every case"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## D5 -- Slack rule
 
@@ -122,10 +122,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Next lightest"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## G1 -- Partition
 
@@ -139,10 +139,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## G2 -- Phase 39 pin
 
@@ -156,10 +156,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## G3 -- Shard tool
 
@@ -173,10 +173,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## G4 -- Procedure
 
@@ -190,10 +190,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## G5 -- TD33 rows
 
@@ -207,10 +207,10 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.
 
 ## GM -- Manifest set
 
@@ -224,7 +224,7 @@
 
 ### Developer Ruling
 
-**Asked:** NOT YET ASKED
-**Option selected (verbatim):** NOT YET RULED
-**Free-text notes (verbatim):** NOT YET RULED
-**Provenance:** NOT YET ASKED
+**Asked:** 2026-10-14
+**Option selected (verbatim):** "Approve"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-10-14; not relayed through any subagent.

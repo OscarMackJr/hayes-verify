@@ -6,18 +6,21 @@ developer's answer to D1.
 
 How it works. `tree_facts` reads two commits through the git reader and returns three inputs:
 the sorted list of touched paths under the watched directories, a mapping from each touched
-path to the sorted list of its changed pre-existing top-level nodes, and the kind of the
-manifest change. `completeness_problems` matches those inputs with the items of the signed
+path to the sorted list of its changed or new top-level nodes, and the kind of the manifest
+change. `completeness_problems` matches those inputs with the items of the signed
 list and the set of approved item ids, by the three-step rule documented on that function.
 
 Limits, stated. Only Python is parsed. A node is a top-level function, class or assignment
-target, plus the two pseudo-nodes `<imports>` and `<module docstring>`. Nodes are compared by
-`ast.dump`, so a comment-only edit is seen at file level only. Every other top-level statement
-(a conditional block, a `del`, a bare call, an assignment with no plain-name target) is joined
-into the one pseudo-node `<other statements>`, so an added, removed or edited one of them is
-reported as a change to that node. A node added to a pre-existing file is not
-compared node by node: the file must be on an approved item, and no test checks that an `added`
-item names every new node. A listed item whose file did not change is not a problem.
+target (through tuples, lists, starred elements and walrus targets), plus the two pseudo-nodes
+`<imports>` and `<module docstring>`. Nodes are compared by `ast.dump`, so a comment-only edit
+is seen at file level only. Every other top-level statement (a conditional block, a `del`, a
+bare call, an assignment with no plain-name target or with a store into an attribute or a
+subscript, a star import) is joined, in order, into the one pseudo-node `<other statements>`,
+so an added, removed, edited or reordered one of them is reported as a change to that node.
+A new name is reported like a changed one, and only an `added` item that names it (or a
+whole-file item) signs it. An import that binds a name a def, class or assignment also binds
+is attributed to that name. A listed item whose file did not change is not a problem. A
+comment-only edit, and code inside a function body that is not run at import, are not seen.
 
 Reproduction (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -63,37 +66,95 @@ def touched_paths(before: dict, after: dict) -> list[str]:
     return sorted(touched)
 
 
-def _target_names(node: ast.stmt) -> list[str]:
-    names: list[str] = []
+def _walrus_names(*trees: ast.AST | None) -> list[str]:
+    """Every `ast.NamedExpr` target found anywhere under the given trees."""
+    found: list[str] = []
+    for tree in trees:
+        if tree is None:
+            continue
+        for sub in ast.walk(tree):
+            if isinstance(sub, ast.NamedExpr) and isinstance(sub.target, ast.Name):
+                found.append(sub.target.id)
+    return found
+
+
+def _binding_names(node: ast.stmt) -> tuple[list[str], bool]:
+    """The names an assignment statement binds, and whether it also stores to a non-name.
+
+    Names are every `ast.Name` in Store context in the targets (through Tuple, List and
+    Starred) plus every walrus target found in the statement. A store into an attribute or a
+    subscript sets the flag.
+    """
     if isinstance(node, ast.Assign):
-        stack = list(node.targets)
-    elif isinstance(node, ast.AnnAssign):
-        stack = [node.target]
+        targets = list(node.targets)
+    elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+        targets = [node.target]
     else:
-        return names
-    while stack:
-        target = stack.pop(0)
-        if isinstance(target, ast.Name):
-            names.append(target.id)
-        elif isinstance(target, (ast.Tuple, ast.List)):
-            stack = list(target.elts) + stack
+        return [], False
+    names: list[str] = []
+    impure = False
+    for target in targets:
+        for sub in ast.walk(target):
+            if isinstance(getattr(sub, "ctx", None), ast.Store):
+                if isinstance(sub, ast.Name):
+                    names.append(sub.id)
+                elif isinstance(sub, (ast.Attribute, ast.Subscript)):
+                    impure = True
+    names += _walrus_names(node)
+    return list(dict.fromkeys(names)), impure
+
+
+def _definition_walrus_names(node: ast.stmt) -> list[str]:
+    """Walrus targets in a def or class header: decorators, defaults, bases and keywords."""
+    parts: list[ast.AST | None] = list(node.decorator_list)
+    if isinstance(node, ast.ClassDef):
+        parts += node.bases + node.keywords
+    else:
+        parts += node.args.defaults + node.args.kw_defaults
+    return _walrus_names(*parts)
+
+
+def _import_bound_names(node: ast.stmt) -> list[str]:
+    """The names an import statement binds; a star import binds none that can be named."""
+    names = []
+    for alias in node.names:
+        if alias.name != "*":
+            names.append(alias.asname or alias.name.split(".")[0])
     return names
 
 
 def node_table(source: str) -> dict[str, str]:
-    """Top-level node name to the `ast.dump` of its definition, plus the two pseudo-nodes."""
+    """Top-level node name to the `ast.dump` of everything that binds it, plus pseudo-nodes.
+
+    A def or class binds its own name, and its header's walrus targets (decorators, defaults,
+    bases, keywords). An assignment of any kind binds every plain name stored in its targets
+    (through tuples, lists and starred elements) and every walrus target in the statement; one
+    that also stores to an attribute or a subscript is further an `<other statements>` entry,
+    as is one that binds no name. An import joins `<imports>`, and also the entry of any name it
+    binds that a def, class or assignment in the same source binds too; a plain new import
+    makes no entry of its own. A star import also joins `<other statements>`.
+    """
     tree = ast.parse(source)
     table: dict[str, str] = {}
-    imports: list[str] = []
+    imports: list[ast.stmt] = []
     other: list[str] = []
+
+    def attribute(names: list[str], node: ast.stmt) -> None:
+        for name in dict.fromkeys(names):
+            table[name] = table.get(name, "") + ast.dump(node)
+
     for index, node in enumerate(tree.body):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            table[node.name] = table.get(node.name, "") + ast.dump(node)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _target_names(node):
-            for name in _target_names(node):
-                table[name] = table.get(name, "") + ast.dump(node)
+            attribute([node.name, *_definition_walrus_names(node)], node)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            names, impure = _binding_names(node)
+            attribute(names, node)
+            if impure or not names:
+                other.append(ast.dump(node))
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            imports.append(ast.dump(node))
+            imports.append(node)
+            if any(alias.name == "*" for alias in node.names):
+                other.append(ast.dump(node))
         elif (
             index == 0
             and isinstance(node, ast.Expr)
@@ -103,24 +164,30 @@ def node_table(source: str) -> dict[str, str]:
             continue
         else:
             other.append(ast.dump(node))
-    table[IMPORTS] = "".join(imports)
+    for node in imports:
+        attribute([name for name in _import_bound_names(node) if name in table], node)
+    table[IMPORTS] = "".join(ast.dump(node) for node in imports)
     table[DOCSTRING] = ast.get_docstring(tree, clean=False) or ""
     table[OTHER] = "".join(other)
     return table
 
 
 def changed_nodes(old_source: str, new_source: str, path: str | None = None) -> list[str]:
-    """The sorted names of pre-existing top-level nodes that changed or were removed.
+    """The sorted names of top-level nodes that changed, were removed, or are new.
 
-    A new node is not named. When `path` is given and does not end in `.py`, nothing is read or
-    parsed and the answer is empty; with `path` omitted or ending in `.py` both sources are
-    parsed, and a source that does not parse raises `SyntaxError`.
+    A pre-existing node is named when its dump changed or it is gone. A name present in the
+    new source and absent from the old is named too: a new node can carry a side effect, so the
+    caller must see it. The pseudo-nodes are in both tables and are named only when they
+    changed. When `path` is given and does not end in `.py`, nothing is read or parsed and the
+    answer is empty; with `path` omitted or ending in `.py` both sources are parsed, and a
+    source that does not parse raises `SyntaxError`.
     """
     if path is not None and not path.endswith(".py"):
         return []
     old = node_table(old_source)
     new = node_table(new_source)
-    return sorted(name for name, dump in old.items() if new.get(name) != dump)
+    changed = {name for name, dump in old.items() if new.get(name) != dump}
+    return sorted(changed | (set(new) - set(old)))
 
 
 def manifest_change(old: dict, new: dict) -> str:
@@ -148,10 +215,10 @@ def completeness_problems(
     `rows` needs M4 approved, `content` needs M1 or M3 approved, `none` needs nothing. (2) For
     every other touched path, `F` is the items on that file of kind named, added or whole-file:
     none gives `touched file is on no item` and skips step 3; no approved one gives `touched
-    file has no approved item`. (3) For every changed node `n` of that path, `C` is the items of
-    `F` that are whole-file, or named with `n` in their nodes: none gives `changed node is named
-    by no item`; no approved one gives `changed node's item is not approved`. An `added` item
-    matches its file only and never signs a node. The result is ordered: the manifest, then the
+    file has no approved item`. (3) For every changed or new node `n` of that path, `C` is the
+    items of `F` that are whole-file, or named or added with `n` in their nodes: none gives
+    `changed node is named by no item`; no approved one gives `changed node's item is not
+    approved`. The result is ordered: the manifest, then the
     other paths sorted, each path's file message before its node messages, nodes sorted.
     """
     problems: list[str] = []
@@ -172,7 +239,8 @@ def completeness_problems(
             matching = [
                 i
                 for i in on_file
-                if i["kind"] == "whole-file" or (i["kind"] == "named" and name in i["nodes"])
+                if i["kind"] == "whole-file"
+                or (i["kind"] in ("named", "added") and name in i["nodes"])
             ]
             if not matching:
                 problems.append(f"changed node is named by no item: {path}::{name}")
@@ -275,8 +343,10 @@ def test_the_comparator_finds_touched_paths_and_changed_nodes() -> None:
         "a changed class": (_edited("size = 1", "size = 2"), ["Box"]),
         "a changed import block": (_edited("import os", "import os\nimport re"), [IMPORTS]),
         "a changed module docstring": (_edited('"""Doc."""', '"""Other."""'), [DOCSTRING]),
-        "a new function": (OLD_SOURCE + "\n\ndef added():\n    return 3\n", []),
-        "a new constant": (OLD_SOURCE + "\nW = 5\n", []),
+        "a new function": (OLD_SOURCE + "\n\ndef added():\n    return 3\n", ["added"]),
+        "a new constant": (OLD_SOURCE + "\nW = 5\n", ["W"]),
+        "a new tuple target": (OLD_SOURCE + "\nV, *U = 1, 2\n", ["U", "V"]),
+        "a new plain import": (_edited("import os", "import os\nimport hashlib"), [IMPORTS]),
         "a comment only": (_edited("X = 1", "X = 1  # note"), []),
     }
     for name, (source, expected) in planted.items():
@@ -306,6 +376,34 @@ def test_the_comparator_finds_touched_paths_and_changed_nodes() -> None:
         raise AssertionError(f"an unparseable source was not refused: {call}")
     # A statement that is not a def, class, plain-name assignment or import is one pseudo-node.
     assert node_table("x = 1\n")[OTHER] == ""
+    # CR40R2-02: the order of the other statements is part of the comparison.
+    two_ifs, swapped = "if A:\n    pass\nif B:\n    pass\n", "if B:\n    pass\nif A:\n    pass\n"
+    assert changed_nodes(two_ifs, swapped) == [OTHER]
+    # CR40R2-04: only a first-statement string is the docstring; a later one is an other.
+    assert changed_nodes('import os\n"a"\n', 'import os\n"b"\n') == [OTHER]
+    assert changed_nodes('"""a"""\nimport os\n', '"""b"""\nimport os\n') == [DOCSTRING]
+    # CR40R2-01: a binding the old attribution dropped, and a new name with a side effect.
+    for source, names in (
+        ("_a, *T = [0]", {"_a", "T"}),
+        ("_y = (T := None)", {"_y", "T"}),
+        ("_q = T[0] = None", {"_q"}),
+        ("def _f(a=(T := 1)):\n    pass", {"_f", "T"}),
+        ("@dec(T := 1)\ndef _f():\n    pass", {"_f", "T"}),
+        ("class _K(object, metaclass=(T := type)):\n    pass", {"_K", "T"}),
+        ("def _f():\n    return (T := 1)", {"_f"}),
+        ("_v += 1", {"_v"}),
+    ):
+        assert set(node_table(source)) - {IMPORTS, DOCSTRING, OTHER} == names, source
+    assert OTHER in changed_nodes("", "_q = T[0] = None\n")
+    assert OTHER in changed_nodes("", "from os import *\n")
+    # An import that rebinds a name a def or assignment binds is attributed to that name; a
+    # plain new import (such as `hashlib`, plan 40-04) makes no entry of its own.
+    bound = "def assign():\n    pass\n"
+    for alias in ("from os.path import join as assign", "import assign", "import a.b as assign"):
+        found = changed_nodes(bound, bound + alias + "\n")
+        assert found == ["<imports>", "assign"], (alias, found)
+    assert "hashlib" not in node_table(bound + "import hashlib\n")
+    assert changed_nodes(bound, bound + "import hashlib\n") == [IMPORTS]
     for statement in ("a.b = 1", "c[0] = 1", "del X", "print(1)", "if X:\n    pass"):
         found = changed_nodes(OLD_SOURCE, OLD_SOURCE + "\n" + statement + "\n")
         assert found == [OTHER], (statement, found)
@@ -331,6 +429,26 @@ def test_the_comparator_finds_touched_paths_and_changed_nodes() -> None:
         assert _problems([PARTITION], nodes, "none", _approved("E3")) == [
             f"changed node is named by no item: {PARTITION}::{OTHER}"
         ], name
+    # CR40R2-01: a rebinding that rides on a new name, a dropped binding form or an import.
+    rider = {
+        "a new name that pops a test": (f"_ = globals().pop({gone!r})", ["_"]),
+        "a new class body that pops": (f"class _K:\n    globals().pop({gone!r})", ["_K"]),
+        "a new default that pops": (f"def _f(a=globals().pop({gone!r})):\n    pass", ["_f"]),
+        "a starred rebinding of a test": (f"_a, *{gone} = [0]", ["_a", gone]),
+        "a walrus rebinding of a test": (f"_y = ({gone} := None)", ["_y", gone]),
+        "a subscript co-target": (f"_q = globals()[{gone!r}] = None", [OTHER, "_q"]),
+    }
+    for name, (tail, expected) in rider.items():
+        found = changed_nodes(part, part + "\n\n" + tail + "\n")
+        assert found == sorted(expected), (name, found)
+        problems = _problems([PARTITION], {PARTITION: found}, "none", _approved("E3"))
+        assert f"changed node is named by no item: {PARTITION}::{found[0]}" in problems, name
+    aliased = tool + "\nfrom os.path import join as assign\n"
+    found = changed_nodes(tool, aliased)
+    assert found == [IMPORTS, "assign"], found
+    assert _problems([TOOL], {TOOL: found}, "none", _approved("E6", "E7", "E7a")) == [
+        f"changed node is named by no item: {TOOL}::assign"
+    ]
     edited = tool.replace("    sys.exit(main())", "    sys.exit(0)", 1)
     assert edited != tool and changed_nodes(tool, edited) == [OTHER]
     assert _problems([TOOL], {TOOL: [OTHER]}, "none", _approved("E7a")) == [
@@ -381,8 +499,12 @@ def test_a_touched_item_missing_from_the_signed_list_is_reported() -> None:
     assert _problems([TOOL], docstring, "none", _approved("E6", "E7", "E7a")) == [
         f"changed node is named by no item: {TOOL}::<module docstring>"
     ]
-    # (b) a new additive node in a touched pre-existing file; an added item signs no node.
+    # (b) a new additive node in a touched pre-existing file; an added item signs its names.
     assert _problems([TOOL], {TOOL: []}, "none", _approved("E7a")) == []
+    assert _problems([TOOL], {TOOL: ["weigh"]}, "none", _approved("E7a")) == []
+    assert _problems([TOOL], {TOOL: ["weigh"]}, "none", _approved("E6", "E7")) == [
+        f"changed node's item is not approved: {TOOL}::weigh (E7a)",
+    ]
     assert _problems([TOOL], {TOOL: []}, "none", _approved()) == [
         f"touched file has no approved item: {TOOL} (E6, E7, E7a)"
     ]
@@ -517,4 +639,11 @@ def test_the_opening_commit_is_in_history_and_holds_the_watched_trees() -> None:
     assert reader.is_ancestor(later, head, repository_root=ROOT)
     touched, nodes, kind = tree_facts(OPENING_COMMIT, later)
     assert touched == [TOOL, MANIFEST] and kind == "rows"
-    assert nodes == {TOOL: [], MANIFEST: []} and all(OTHER not in v for v in nodes.values())
+    # Its new tool names are reported, E7a signs them, and no pre-existing node changed.
+    assert nodes[MANIFEST] == [] and OTHER not in nodes[TOOL]
+    assert nodes[TOOL] and not set(nodes[TOOL]) & set(node_table(_blob_text(blobs, TOOL)))
+    assert _problems(touched, nodes, kind, {"E7a", "M4"}) == []
+    assert _problems(touched, nodes, kind, set()) == [
+        "manifest rows changed without item M4 approved",
+        f"touched file has no approved item: {TOOL} (E6, E7, E7a)",
+    ] + [f"changed node's item is not approved: {TOOL}::{n} (E7a)" for n in nodes[TOOL]]

@@ -311,7 +311,7 @@ def test_the_measurement_record_holds_the_close_run_figures() -> None:
     assert canonical_problems(raw) == []
     assert set(record) == RECORD_KEYS
     assert measurement_problems(record) == []
-    assert snapshot_problems(record, _manifest()) == []
+    assert snapshot_problems(record, manifest_at(RUN_COMMIT)) == []
     assert all(isinstance(record["statements"][key], str) for key in STATEMENT_KEYS)
     assert [s["seconds"] for s in record["shards"]] == [
         summary_seconds(s["summary_line"]) for s in record["shards"]
@@ -329,7 +329,7 @@ def test_the_measurement_record_holds_the_close_run_figures() -> None:
     )
     moved = copy.deepcopy(record)
     moved["manifest_snapshot"]["unsharded_collected"] += 1
-    assert snapshot_problems(moved, _manifest())[0].startswith("manifest_snapshot {")
+    assert snapshot_problems(moved, manifest_at(RUN_COMMIT))[0].startswith("manifest_snapshot {")
     assert canonical_problems(raw.replace(b"\n", b"\r\n")) == ["the record holds a CR byte"]
     loose = json.dumps(record, indent=4, sort_keys=True).encode("utf-8") + b"\n"
     assert canonical_problems(loose) == [
@@ -483,6 +483,11 @@ def manifest_files_at(commit: str) -> dict[str, list[str]]:
     """Each shard's file list, as the manifest's blob at a commit holds it."""
     manifest = json.loads(rb.blob_bytes_at(commit, MANIFEST_RELATIVE).decode("utf-8"))
     return {shard["name"]: shard["files"] for shard in manifest["shards"]}
+
+
+def manifest_at(commit: str) -> dict:
+    """The parsed manifest, as its blob at a commit holds it."""
+    return json.loads(rb.blob_bytes_at(commit, MANIFEST_RELATIVE).decode("utf-8"))
 
 
 def files_problems(record: dict, manifest_files: dict[str, list[str]], commit: str) -> list[str]:

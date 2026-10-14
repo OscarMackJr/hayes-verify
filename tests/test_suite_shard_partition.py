@@ -31,7 +31,7 @@ CEILING_SECONDS = 3600
 NORECURSE_PATTERNS = (".*", "build", "dist", "CVS", "_darcs", "{arch}", "*.egg", "venv")
 MANIFEST_KEYS = {"manifest_version", "measured", "unsharded_collected", "shards"}
 SHARD_KEYS = {"name", "files", "collected", "seconds"}
-SHARD_NAMES = ["shard-1", "shard-2", "shard-3"]
+SHARD_NAMES = ["shard-1", "shard-2", "shard-3", "shard-4", "shard-5", "shard-6"]
 INTERPRETER = "./.venv/Scripts/python.exe"
 FENCE = "`" * 3
 ALLOWED_PYTEST_TOKENS = {
@@ -96,7 +96,7 @@ def manifest_shape_problems(manifest):
         return problems
     shards = manifest["shards"]
     if not isinstance(shards, list) or [s.get("name") for s in shards] != SHARD_NAMES:
-        problems.append("shards are not exactly shard-1, shard-2, shard-3")
+        problems.append("shards are not exactly shard-1 to shard-6")
         return problems
     if measured and not _is_count(manifest["unsharded_collected"]):
         problems.append("measured manifest lacks a positive unsharded_collected")
@@ -321,18 +321,18 @@ def test_the_manifest_has_the_pinned_shape_and_three_shards():
     manifest = _load_manifest()
     assert manifest_shape_problems(manifest) == []
     assert [s["name"] for s in manifest["shards"]] == SHARD_NAMES
-    good = _manifest(False, [([], None, None)] * 3, None)
+    good = _manifest(False, [([], None, None)] * 6, None)
     assert manifest_shape_problems(good) == []
     extra_top = dict(good, extra=1)
     assert manifest_shape_problems(extra_top) != []
-    extra_shard = _manifest(False, [([], None, None)] * 3, None)
+    extra_shard = _manifest(False, [([], None, None)] * 6, None)
     extra_shard["shards"][0]["note"] = "x"
     assert manifest_shape_problems(extra_shard) != []
-    assert manifest_shape_problems(_manifest(False, [([], None, 5.0)] * 3, None)) != []
-    assert manifest_shape_problems(_manifest(False, [([], None, None)] * 3, 10)) != []
-    assert manifest_shape_problems(_manifest(True, [([], None, None)] * 3, 10)) != []
-    assert manifest_shape_problems(_manifest(True, [([], 3, 5.0)] * 3, 9)) == []
-    assert manifest_shape_problems(_manifest(True, [([], 3, 5.0)] * 2, 6)) != []
+    assert manifest_shape_problems(_manifest(False, [([], None, 5.0)] * 6, None)) != []
+    assert manifest_shape_problems(_manifest(False, [([], None, None)] * 6, 10)) != []
+    assert manifest_shape_problems(_manifest(True, [([], None, None)] * 6, 10)) != []
+    assert manifest_shape_problems(_manifest(True, [([], 3, 5.0)] * 6, 18)) == []
+    assert manifest_shape_problems(_manifest(True, [([], 3, 5.0)] * 5, 15)) != []
 
 
 def test_every_test_file_is_assigned_to_exactly_one_shard():

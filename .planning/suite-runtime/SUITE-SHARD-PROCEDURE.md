@@ -168,7 +168,12 @@ frozen commit:
 It requires, by exact node id: the union of the six runs' ids equals the whole-tree id set; no id
 appears in two runs; the failed set equals the eleven expected ids (the nine ids of the tool's
 `KNOWN_FAILED_IDS` plus the two S13 timeout ids of `tests/test_demo0_terminal_determinism.py`);
-and no error id appears. It refuses any output that lacks the final summary line. It prints
+no error id appears; and no id is skipped other than the one Phase 39 id held in a literal set
+inside `union_problems`,
+`tests/test_demo1a_run_entrypoint.py::test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed`
+(the developer's round-4 ruling Q4, "Skips = known set (Recommended)"). A skipped id outside
+that set is reported as `skipped id outside the known set: <id>`, and a new skip anywhere is a
+stop for the developer, not a pass. It refuses any output that lacks the final summary line. It prints
 `PROBLEMS 0` and exits 0 only when every requirement holds. The older `compare` command remains in
 the tool for the history of Phase 33; it needs an unsharded baseline and is not used here.
 
@@ -214,8 +219,19 @@ manifest from its frozen commit are what keep the two passes apart.
 commit; `<RUN_ORDER_1>` and `<RUN_ORDER_2>` are each pass's registered order as comma-separated
 shard names. The `--run` arguments are given in manifest shard order. The command
 refuses (`REFUSED`, exit 1, nothing written) when the union check fails, a run holds an id outside
-its shard's files, or the shard counts do not sum to the collect-only total. Otherwise it writes
-the record and prints `RECORD pass <N> collected <M>`. When no shard is at or over 3600 s it also
+its shard's files, or the shard counts do not sum to the collect-only total. It also refuses, the
+same way, the inputs named by the developer's round-4 ruling Q3 ("Validate inputs
+(Recommended)"): a pass number other than 1 or 2; a run order that is not the manifest's shard
+names or not a permutation of `shard-1` to `shard-6`; a run commit that is not 40 lowercase hex
+characters or that the repository does not resolve to a commit (`git cat-file -e
+<id>^{commit}`); a measured-on date that is not `YYYY-MM-DD` or not a valid ISO date; a pass-2
+call with no `--prior-record`; and a prior record that is not a pass-1 record whose run
+re-checks. The prior-record refusals cover its kind, its record and run shapes, a measured pass
+other than 1, a runs list that is not exactly pass 1, and a run that does not re-check: the six
+shard names in order, the collect-only source, the sha256 values, the seconds against each
+summary line, the shard counts, the collected total, the failed ids, the ceiling list, the run
+order and the run commit. A prior run whose shards do not cover the manifest's files is refused
+too. Otherwise it writes the record and prints `RECORD pass <N> collected <M>`. When no shard is at or over 3600 s it also
 writes the manifest with `measured: true`, the six collected counts, the six seconds and the
 collect-only total, and prints `MANIFEST measured`. When a shard is at or over 3600 s it prints
 `CEILING <shard names>` and exits 1: the record is written and the manifest is not. On the pass-1

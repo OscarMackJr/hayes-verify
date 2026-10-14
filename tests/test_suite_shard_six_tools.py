@@ -630,3 +630,84 @@ def test_the_weight_table_reproduces_the_assignment(tmp_path, capsys) -> None:
     assert _message(TOOLS["weight_table"], seconds, cases, {}) == (
         "untimed file with no estimate: tests/test_c.py"
     )
+
+
+# Review round 4 (CR40R4-06): the shard-sum refusal, the collect-only count and the skipped term.
+
+KNOWN_SKIP: Final[str] = (
+    "tests/test_demo1a_run_entrypoint.py::"
+    "test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed"
+)
+
+
+def _skip_plant(tmp_path: Path, skipped: str = KNOWN_SKIP) -> dict:
+    """The record plant with one skipped id added to shard-5, its file listed in that shard."""
+    plant = _record_plant(tmp_path)
+    manifest = json.loads(Path(plant["manifest"]).read_text(encoding="utf-8"))
+    files = manifest["shards"][4]["files"]
+    manifest["shards"][4]["files"] = sorted(set(files) | {skipped.split("::", 1)[0]})
+    _write(Path(plant["manifest"]), json.dumps(manifest, indent=2) + "\n")
+    text = _run(passed=["tests/test_p5.py::test_ok_4"], skipped=[skipped])
+    text = text.replace("1.50s (0:00:01)", "10.0s")
+    _write(Path(plant["runs"][4]), text)
+    plant["texts"][4] = text
+    lines = Path(plant["whole"]).read_text(encoding="utf-8").splitlines()
+    ids = [line for line in lines if "::" in line] + [skipped]
+    _write(Path(plant["whole"]), "\n".join(ids + [f"{len(ids)} tests collected in 0.42s"]) + "\n")
+    plant["count"] = len(ids)
+    return plant
+
+
+def test_the_measure_record_command_refuses_shard_counts_that_miss_the_collect_only_count(
+    tmp_path, capsys
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    plant = _record_plant(tmp_path)
+    text = Path(plant["whole"]).read_text(encoding="utf-8")
+    doubled = text.splitlines()[0] + "\n" + text
+    _write(Path(plant["whole"]), doubled)
+    assert TOOLS["main"](_record_argv(plant, out)) == 1
+    assert capsys.readouterr().out == "REFUSED shard counts sum to 17, collect-only to 18\n"
+    assert sorted(p.name for p in out.iterdir()) == []
+    # Control: the same plant without the doubled line is recorded from the collect-only lines.
+    _write(Path(plant["whole"]), text)
+    assert TOOLS["main"](_record_argv(plant, out)) == 0
+    capsys.readouterr()
+    record = json.loads((out / "record-1.json").read_bytes())
+    own = sum(1 for line in text.splitlines() if "::" in line)
+    assert record["unsharded_collected"] == own == record["runs"][0]["collect_only"]["collected"]
+
+
+def test_unsharded_collected_is_the_collect_only_count_not_the_shard_sum() -> None:
+    manifest = {"manifest_version": 1, "measured": False, "unsharded_collected": None}
+    manifest["shards"] = [
+        {"name": f"shard-{k}", "files": [f"tests/test_{k}.py"], "collected": None, "seconds": None}
+        for k in (1, 2)
+    ]
+    built = TOOLS["measured_manifest"](manifest, [3, 4], [1.0, 2.0], 9)
+    assert sum(s["collected"] for s in built["shards"]) == 7
+    assert built["unsharded_collected"] == 9
+    assert [s["collected"] for s in built["shards"]] == [3, 4]
+
+
+def test_a_skipped_id_is_collected_in_its_shard_and_partitioned(tmp_path, capsys) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    plant = _skip_plant(tmp_path)
+    assert plant["count"] == 18
+    assert TOOLS["main"](_record_argv(plant, out)) == 0
+    assert "MANIFEST measured" in capsys.readouterr().out
+    record = json.loads((out / "record-1.json").read_bytes())
+    shard = record["runs"][0]["shards"][4]
+    assert (shard["collected"], shard["passed"], shard["skipped"]) == (2, 1, 1)
+    assert record["runs"][0]["collected_total"] == 18 == record["unsharded_collected"]
+    manifest = json.loads((out / "manifest-1.json").read_text(encoding="utf-8"))
+    assert [s["collected"] for s in manifest["shards"]] == [12, 1, 1, 1, 2, 1]
+    # The skipped id run in no shard is a gap in the union, not a pass.
+    union = TOOLS["union_problems"]
+    whole = TOOLS["_ids"](plant["whole"])
+    texts = list(plant["texts"])
+    texts[4] = _run(passed=["tests/test_p5.py::test_ok_4"]).replace("1.50s (0:00:01)", "10.0s")
+    assert union(whole, plant["texts"]) == []
+    assert union(whole, texts) == [f"id in no shard: {KNOWN_SKIP}"]

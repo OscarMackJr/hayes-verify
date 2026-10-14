@@ -638,19 +638,53 @@ def _cmd_measure_record(args):
         "tests/test_demo3_debt_records.py",
     )
     kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
+    import datetime
+    import subprocess
+
+    six = [f"shard-{k}" for k in range(1, 7)]
+    root = Path(__file__).resolve().parent.parent
+
+    def commit_ok(commit):
+        """A 40 lowercase hex id that the repository resolves as a commit."""
+        if type(commit) is not str or not re.fullmatch(r"[0-9a-f]{40}", commit):
+            return False
+        found = subprocess.run(
+            ["git", "cat-file", "-e", commit + "^{commit}"],
+            cwd=root,
+            capture_output=True,
+            check=False,
+        )
+        return found.returncode == 0
+
+    def order_ok(order):
+        """A permutation of the six shard names."""
+        if not isinstance(order, list) or not all(type(name) is str for name in order):
+            return False
+        return len(order) == len(six) and sorted(order) == six
+
     try:
+        if type(args.pass_number) is not int or args.pass_number not in (1, 2):
+            raise RunOutputError(f"pass number {args.pass_number!r} is not 1 or 2")
         manifest = json.loads(_read(args.manifest))
         shards = manifest["shards"]
         names = [shard["name"] for shard in shards]
         order = [name.strip() for name in args.run_order.split(",")]
         if sorted(order) != sorted(names) or len(set(order)) != len(names):
             raise RunOutputError(f"run order {order} is not the manifest's shard names")
+        if not order_ok(order):
+            raise RunOutputError(f"run order {order} is not a permutation of the six shard names")
         if len(args.run) != len(shards):
             raise RunOutputError(f"{len(args.run)} runs for {len(shards)} shards")
         if not re.fullmatch(r"[0-9a-f]{40}", args.run_commit):
             raise RunOutputError("run commit is not 40 lowercase hex characters")
-        if not re.fullmatch(r"\d{4}-\d\d-\d\d", args.measured_on):
+        if not commit_ok(args.run_commit):
+            raise RunOutputError(f"run commit is not a commit in the repository: {args.run_commit}")
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", args.measured_on):
             raise RunOutputError("measured-on is not a date")
+        try:
+            datetime.date.fromisoformat(args.measured_on)
+        except ValueError as exc:
+            raise RunOutputError(f"measured-on is not a valid date: {args.measured_on}") from exc
         whole = _ids(args.whole)
         raws = [Path(path).read_bytes() for path in args.run]
         texts = [raw.decode("utf-8") for raw in raws]
@@ -701,11 +735,80 @@ def _cmd_measure_record(args):
         prior = []
         if args.prior_record:
             old = json.loads(_read(args.prior_record))
-            if old.get("record_kind") != "suite-shard-measurement":
+            if not isinstance(old, dict) or old.get("record_kind") != "suite-shard-measurement":
                 raise RunOutputError("the prior record is not a suite-shard-measurement record")
+            record_keys = {
+                "record_kind", "schema_version", "phase", "measured_on", "procedure",
+                "ceiling_seconds", "known_failed_ids", "under_counted_files", "runs",
+                "measured_pass", "unsharded_collected", "statements",
+            }
+            if set(old) != record_keys or old["schema_version"] != 1:
+                raise RunOutputError("the prior record's shape does not match a record")
+            if type(old["measured_pass"]) is not int or old["measured_pass"] != 1:
+                raise RunOutputError(
+                    f"the prior record's measured pass is not 1: {old['measured_pass']!r}"
+                )
             prior = old["runs"]
             if not isinstance(prior, list):
                 raise RunOutputError("the prior record's runs is not a list")
+            if len(prior) != 1 or not isinstance(prior[0], dict) or prior[0].get("pass") != 1:
+                raise RunOutputError("the prior record does not hold exactly pass 1")
+            one = prior[0]
+            run_keys = {
+                "pass", "run_commit", "run_order", "collect_only", "shards", "failed_ids",
+                "collected_total", "shards_at_or_over_ceiling",
+            }
+            shard_keys = {
+                "name", "files", "collected", "passed", "failed", "skipped", "seconds",
+                "summary_line", "output_sha256",
+            }
+            only = one.get("collect_only")
+            old_rows = one.get("shards")
+            shaped = (
+                set(one) == run_keys
+                and isinstance(only, dict)
+                and set(only) == {"source", "collected", "output_sha256"}
+                and isinstance(old_rows, list)
+                and all(isinstance(row, dict) and set(row) == shard_keys for row in old_rows)
+            )
+            if not shaped:
+                raise RunOutputError("the prior run's shape does not match a run")
+            sha = re.compile(r"[0-9a-f]{64}")
+            lines = [_FINAL_RE.match(row["summary_line"]) for row in old_rows]
+            checks = {
+                "the six shards": [row["name"] for row in old_rows] == six,
+                "the collect-only source": only["source"] == "collect-only",
+                "the sha256 values": all(
+                    type(value) is str and sha.fullmatch(value)
+                    for value in [only["output_sha256"]] + [r["output_sha256"] for r in old_rows]
+                ),
+                "the seconds": all(
+                    line is not None and row["seconds"] == float(line.group(2))
+                    for row, line in zip(old_rows, lines)
+                ),
+                "the shard counts": all(
+                    row["collected"] == row["passed"] + row["failed"] + row["skipped"]
+                    for row in old_rows
+                ),
+                "the collected total": (
+                    one["collected_total"]
+                    == sum(row["collected"] for row in old_rows)
+                    == only["collected"]
+                    == old["unsharded_collected"]
+                ),
+                "the failed ids": (
+                    one["failed_ids"] == sorted(EXPECTED_FAILED_IDS)
+                    == old["known_failed_ids"]
+                    and sum(row["failed"] for row in old_rows) == len(EXPECTED_FAILED_IDS)
+                ),
+                "the ceiling list": one["shards_at_or_over_ceiling"]
+                == [row["name"] for row in old_rows if row["seconds"] >= 3600],
+                "the run order": order_ok(one["run_order"]),
+                "the run commit": commit_ok(one["run_commit"]),
+            }
+            failing = [label for label, ok in checks.items() if not ok]
+            if failing:
+                raise RunOutputError(f"the prior run does not re-check: {', '.join(failing)}")
         listed = sorted({path for shard in shards for path in shard["files"]})
         record = measurement_record(
             prior + [run], listed, args.measured_on, procedure, under_counted

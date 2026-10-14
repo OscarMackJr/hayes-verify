@@ -515,11 +515,16 @@ def _record_plant(tmp_path: Path, seconds=("10.0",) * 6, drop: bool = False) -> 
     }
 
 
+# measure-record refuses a run commit the repository does not resolve as a commit (CR40R4-07),
+# so the plants name the Phase 40 opening commit, which is in this repository's history.
+RUN_COMMIT: Final[str] = "409ceff8a261ff3277b10a16daf0138bcebef48b"
+
+
 def _record_argv(plant: dict, out: Path, number: int = 1, prior: str | None = None) -> list[str]:
     argv = ["measure-record", "--manifest", plant["manifest"], "--whole", plant["whole"]]
     for path in plant["runs"]:
         argv += ["--run", path]
-    argv += ["--run-commit", "a" * 40, "--measured-on", "2026-10-14"]
+    argv += ["--run-commit", RUN_COMMIT, "--measured-on", "2026-10-14"]
     argv += ["--run-order", "shard-6,shard-3,shard-1,shard-5,shard-2,shard-4"]
     argv += ["--pass-number", str(number), "--write-record", str(out / f"record-{number}.json")]
     argv += ["--write-manifest", str(out / f"manifest-{number}.json")]
@@ -734,3 +739,140 @@ def test_union_check_refuses_a_skipped_id_outside_the_known_set(tmp_path, capsys
     assert TOOLS["main"](_record_argv(fresh, record_out)) == 1
     assert capsys.readouterr().out.startswith("REFUSED union check: 1 problems")
     assert sorted(p.name for p in record_out.iterdir()) == []
+
+
+# Review round 4 (CR40R4-07): measure-record's inputs are validated, each with a planted control.
+
+
+def _with(argv: list[str], flag: str, value: str) -> list[str]:
+    changed = list(argv)
+    changed[changed.index(flag) + 1] = value
+    return changed
+
+
+def test_the_measure_record_command_refuses_a_bad_date_commit_order_or_pass_number(
+    tmp_path, capsys
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    plant = _record_plant(tmp_path)
+    argv = _record_argv(plant, out)
+    blob = PINNED_RECORDS[0][1]
+    zeros = "0" * 40
+    cases = (
+        ("--measured-on", "2026-99-99", "measured-on is not a valid date: 2026-99-99"),
+        ("--measured-on", "2026-02-30", "measured-on is not a valid date: 2026-02-30"),
+        ("--measured-on", "20261014", "measured-on is not a date"),
+        ("--run-commit", zeros, f"run commit is not a commit in the repository: {zeros}"),
+        ("--run-commit", blob, f"run commit is not a commit in the repository: {blob}"),
+        ("--run-commit", RUN_COMMIT.upper(), "run commit is not 40 lowercase hex characters"),
+        ("--pass-number", "3", "pass number 3 is not 1 or 2"),
+        ("--pass-number", "0", "pass number 0 is not 1 or 2"),
+        ("--pass-number", "2", "pass 2 is not pass 1"),
+    )
+    for flag, value, message in cases:
+        assert TOOLS["main"](_with(argv, flag, value)) == 1, value
+        assert capsys.readouterr().out == f"REFUSED {message}\n", value
+        assert sorted(p.name for p in out.iterdir()) == [], value
+    # Six shards whose names are not the six shard names: the order matches them and is refused.
+    manifest = json.loads(Path(plant["manifest"]).read_text(encoding="utf-8"))
+    letters = list("abcdef")
+    for shard, letter in zip(manifest["shards"], letters):
+        shard["name"] = letter
+    renamed = _write(tmp_path / "renamed.json", json.dumps(manifest, indent=2) + "\n")
+    odd = _with(_with(argv, "--manifest", renamed), "--run-order", ",".join(letters))
+    assert TOOLS["main"](odd) == 1
+    message = f"run order {letters} is not a permutation of the six shard names"
+    assert capsys.readouterr().out == f"REFUSED {message}\n"
+    assert sorted(p.name for p in out.iterdir()) == []
+    # Control: the unchanged arguments are recorded.
+    assert TOOLS["main"](argv) == 0
+    assert "MANIFEST measured" in capsys.readouterr().out
+
+
+def test_the_measure_record_command_refuses_a_prior_record_that_does_not_recheck(
+    tmp_path, capsys
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    forged_dir = tmp_path / "forged"
+    forged_dir.mkdir()
+    plant = _record_plant(tmp_path)
+    assert TOOLS["main"](_record_argv(plant, out)) == 0
+    capsys.readouterr()
+    good = json.loads((out / "record-1.json").read_bytes())
+
+    def set_in(*path_and_value):
+        *path, value = path_and_value
+
+        def change(data: dict) -> None:
+            target = data
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+
+        return change
+
+    def drop(*path):
+        def change(data: dict) -> None:
+            target = data
+            for key in path[:-1]:
+                target = target[key]
+            del target[path[-1]]
+
+        return change
+
+    def twice(data: dict) -> None:
+        data["runs"].append(dict(data["runs"][0], **{"pass": 2}))
+
+    first = good["runs"][0]["shards"][0]
+    cases = (
+        ("kind", set_in("record_kind", "other"), (
+            "the prior record is not a suite-shard-measurement record"
+        )),
+        ("extra", set_in("extra", 1), "the prior record's shape does not match a record"),
+        ("nostmt", drop("statements"), "the prior record's shape does not match a record"),
+        ("schema", set_in("schema_version", 2), "the prior record's shape does not match a record"),
+        ("pass", set_in("measured_pass", 2), "the prior record's measured pass is not 1: 2"),
+        ("tworuns", twice, "the prior record does not hold exactly pass 1"),
+        ("runextra", set_in("runs", 0, "extra", 1), "the prior run's shape does not match a run"),
+        ("shardkey", drop("runs", 0, "shards", 0, "output_sha256"), (
+            "the prior run's shape does not match a run"
+        )),
+        ("failed", set_in("runs", 0, "failed_ids", ["anything"]), "the failed ids"),
+        ("total", set_in("runs", 0, "collect_only", "collected", 1), "the collected total"),
+        ("source", set_in("runs", 0, "collect_only", "source", "shard sum"), (
+            "the collect-only source"
+        )),
+        ("seconds", set_in("runs", 0, "shards", 0, "seconds", 1.0), "the seconds"),
+        ("count", set_in("runs", 0, "shards", 0, "collected", first["collected"] + 1), (
+            "the shard counts, the collected total"
+        )),
+        ("sha", set_in("runs", 0, "shards", 0, "output_sha256", "x"), "the sha256 values"),
+        ("name", set_in("runs", 0, "shards", 0, "name", "shard-9"), "the six shards"),
+        ("ceiling", set_in("runs", 0, "shards_at_or_over_ceiling", ["shard-1"]), (
+            "the ceiling list"
+        )),
+        ("order", set_in("runs", 0, "run_order", ["shard-1"] * 6), "the run order"),
+        ("zeros", set_in("runs", 0, "run_commit", "0" * 40), "the run commit"),
+        ("notcommit", set_in("runs", 0, "run_commit", "not a commit"), "the run commit"),
+    )
+    for name, change, message in cases:
+        data = json.loads(json.dumps(good))
+        change(data)
+        path = _write(forged_dir / f"{name}.json", json.dumps(data))
+        assert TOOLS["main"](_record_argv(plant, out, number=2, prior=path)) == 1, name
+        printed = capsys.readouterr().out
+        if message.startswith("the prior"):
+            assert printed == f"REFUSED {message}\n", name
+        else:
+            assert printed == f"REFUSED the prior run does not re-check: {message}\n", name
+        assert sorted(p.name for p in out.iterdir()) == ["manifest-1.json", "record-1.json"]
+    # Control: the real pass-1 record re-checks, and its pass-2 record is not a pass-1 prior.
+    assert TOOLS["main"](_record_argv(plant, out, number=2, prior=str(out / "record-1.json"))) == 0
+    capsys.readouterr()
+    second = (out / "record-2.json").read_bytes()
+    again = _record_argv(plant, out, number=2, prior=str(out / "record-2.json"))
+    assert TOOLS["main"](again) == 1
+    assert capsys.readouterr().out == "REFUSED the prior record's measured pass is not 1: 2\n"
+    assert (out / "record-2.json").read_bytes() == second

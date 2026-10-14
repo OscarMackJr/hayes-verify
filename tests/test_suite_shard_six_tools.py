@@ -956,3 +956,70 @@ def test_the_measure_record_command_refuses_a_prior_record_forged_in_one_limb(
     path = _write(forged_dir / "unforged.json", json.dumps(_forged(good, lambda data: None)))
     assert TOOLS["main"](_record_argv(plant, out, number=2, prior=path)) == 0
     assert capsys.readouterr().out.startswith("RECORD pass 2 collected ")
+
+
+# 40-RULINGS-PASS1-VOID Q1/Q3: union-check and measure-record decode run outputs and the
+# collect-only output with errors='replace', so a cp1252 byte a failing test prints is read.
+
+TRACEBACK_LINE: Final[bytes] = b'E       assert "\xa7 1" == "x"'
+
+
+def _byte_plant(base: Path, bad: bytes) -> dict:
+    """The record plant, with one traceback line holding `bad` in every run and collect file."""
+    base.mkdir()
+    plant = _record_plant(base)
+    line = TRACEBACK_LINE.replace(b"\xa7", bad)
+    for path in plant["runs"] + [plant["whole"]]:
+        raw = Path(path).read_bytes()
+        Path(path).write_bytes(line + b"\n" + raw)
+    return plant
+
+
+def test_union_check_and_measure_record_read_a_non_utf8_byte_in_a_traceback_line(
+    tmp_path, capsys
+) -> None:
+    bad = _byte_plant(tmp_path / "bad", b"\xa7")
+    clean = _byte_plant(tmp_path / "clean", b"S")
+    raw = Path(bad["runs"][0]).read_bytes()
+    assert b"\xa7" in raw and b"\xa7" in Path(bad["whole"]).read_bytes()
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        strict_refuses = True
+    else:
+        strict_refuses = False
+    assert strict_refuses
+    lines = {}
+    for name, plant in (("bad", bad), ("clean", clean)):
+        argv = ["union-check", "--whole", plant["whole"]]
+        for path in plant["runs"]:
+            argv += ["--run", path]
+        assert TOOLS["main"](argv) == 0, name
+        lines[name] = capsys.readouterr().out.splitlines()
+    assert lines["bad"] == lines["clean"]
+    summary = f"whole {bad['count']} runs [12, 1, 1, 1, 1, 1] failed 11"
+    assert lines["bad"] == [summary, "PROBLEMS 0"]
+    records = {}
+    for name, plant in (("bad", bad), ("clean", clean)):
+        out = tmp_path / f"out-{name}"
+        out.mkdir()
+        assert TOOLS["main"](_record_argv(plant, out)) == 0, name
+        assert capsys.readouterr().out.startswith("RECORD pass 1 collected 17"), name
+        records[name] = json.loads((out / "record-1.json").read_bytes())
+    run = records["bad"]["runs"][0]
+    assert run["collect_only"]["output_sha256"] == hashlib.sha256(
+        Path(bad["whole"]).read_bytes()
+    ).hexdigest()
+    for row, path in zip(run["shards"], bad["runs"]):
+        assert row["output_sha256"] == hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    def figures(record: dict) -> dict:
+        data = json.loads(json.dumps(record))
+        for one in data["runs"]:
+            one["collect_only"].pop("output_sha256")
+            for row in one["shards"]:
+                row.pop("output_sha256")
+        return data
+
+    assert figures(records["bad"]) == figures(records["clean"])
+    assert records["bad"]["unsharded_collected"] == records["clean"]["unsharded_collected"] == 17

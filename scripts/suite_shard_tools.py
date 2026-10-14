@@ -609,8 +609,9 @@ def _cmd_collect_check(args):
 
 
 def _cmd_union_check(args):
-    whole = _ids(args.whole)
-    texts = [_read(p) for p in args.run]
+    whole_text = Path(args.whole).read_bytes().decode("utf-8", errors="replace")
+    whole = [line.strip() for line in whole_text.splitlines() if "::" in line]
+    texts = [Path(p).read_bytes().decode("utf-8", errors="replace") for p in args.run]
     problems = union_problems(whole, texts)
     kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
     counts = []
@@ -685,9 +686,10 @@ def _cmd_measure_record(args):
             datetime.date.fromisoformat(args.measured_on)
         except ValueError as exc:
             raise RunOutputError(f"measured-on is not a valid date: {args.measured_on}") from exc
-        whole = _ids(args.whole)
+        whole_text = Path(args.whole).read_bytes().decode("utf-8", errors="replace")
+        whole = [line.strip() for line in whole_text.splitlines() if "::" in line]
         raws = [Path(path).read_bytes() for path in args.run]
-        texts = [raw.decode("utf-8") for raw in raws]
+        texts = [raw.decode("utf-8", errors="replace") for raw in raws]
         problems = union_problems(whole, texts)
         if problems:
             raise RunOutputError(f"union check: {len(problems)} problems, first: {problems[0]}")

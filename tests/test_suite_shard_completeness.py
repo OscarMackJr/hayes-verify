@@ -12,8 +12,10 @@ list and the set of approved item ids, by the three-step rule documented on that
 
 Limits, stated. Only Python is parsed. A node is a top-level function, class or assignment
 target, plus the two pseudo-nodes `<imports>` and `<module docstring>`. Nodes are compared by
-`ast.dump`, so a comment-only edit is seen at file level only; other top-level statements (a
-conditional block, an expression) are not nodes. A node added to a pre-existing file is not
+`ast.dump`, so a comment-only edit is seen at file level only. Every other top-level statement
+(a conditional block, a `del`, a bare call, an assignment with no plain-name target) is joined
+into the one pseudo-node `<other statements>`, so an added, removed or edited one of them is
+reported as a change to that node. A node added to a pre-existing file is not
 compared node by node: the file must be on an approved item, and no test checks that an `added`
 item names every new node. A listed item whose file did not change is not a problem.
 
@@ -39,6 +41,7 @@ WATCHED: Final[tuple[str, ...]] = ("tests/", "scripts/", ".planning/suite-runtim
 MANIFEST: Final[str] = "tests/suite_shards.json"
 IMPORTS: Final[str] = "<imports>"
 DOCSTRING: Final[str] = "<module docstring>"
+OTHER: Final[str] = "<other statements>"
 TOOL: Final[str] = "scripts/suite_shard_tools.py"
 PARTITION: Final[str] = "tests/test_suite_shard_partition.py"
 PROCEDURE: Final[str] = ".planning/suite-runtime/SUITE-SHARD-PROCEDURE.md"
@@ -82,16 +85,27 @@ def node_table(source: str) -> dict[str, str]:
     tree = ast.parse(source)
     table: dict[str, str] = {}
     imports: list[str] = []
-    for node in tree.body:
+    other: list[str] = []
+    for index, node in enumerate(tree.body):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             table[node.name] = table.get(node.name, "") + ast.dump(node)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _target_names(node):
             for name in _target_names(node):
                 table[name] = table.get(name, "") + ast.dump(node)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             imports.append(ast.dump(node))
+        elif (
+            index == 0
+            and isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        ):
+            continue
+        else:
+            other.append(ast.dump(node))
     table[IMPORTS] = "".join(imports)
     table[DOCSTRING] = ast.get_docstring(tree, clean=False) or ""
+    table[OTHER] = "".join(other)
     return table
 
 
@@ -141,6 +155,8 @@ def completeness_problems(
     other paths sorted, each path's file message before its node messages, nodes sorted.
     """
     problems: list[str] = []
+    if manifest_kind not in ("none", "rows", "content"):
+        problems.append(f"unknown manifest kind: {manifest_kind!r}")
     if manifest_kind == "rows" and "M4" not in approved:
         problems.append("manifest rows changed without item M4 approved")
     if manifest_kind == "content" and not ({"M1", "M3"} & set(approved)):
@@ -268,10 +284,11 @@ def test_the_comparator_finds_touched_paths_and_changed_nodes() -> None:
         assert isinstance(found, list), name
         assert found == expected, (name, found)
     assert changed_nodes("", "") == []
-    assert changed_nodes(OLD_SOURCE, "") == sorted(node_table(OLD_SOURCE))
+    assert changed_nodes(OLD_SOURCE, "") == sorted(set(node_table(OLD_SOURCE)) - {OTHER})
     assert set(node_table(OLD_SOURCE)) == {
         IMPORTS,
         DOCSTRING,
+        OTHER,
         "X",
         "Y",
         "Z",
@@ -287,6 +304,39 @@ def test_the_comparator_finds_touched_paths_and_changed_nodes() -> None:
         except SyntaxError:
             continue
         raise AssertionError(f"an unparseable source was not refused: {call}")
+    # A statement that is not a def, class, plain-name assignment or import is one pseudo-node.
+    assert node_table("x = 1\n")[OTHER] == ""
+    for statement in ("a.b = 1", "c[0] = 1", "del X", "print(1)", "if X:\n    pass"):
+        found = changed_nodes(OLD_SOURCE, OLD_SOURCE + "\n" + statement + "\n")
+        assert found == [OTHER], (statement, found)
+        assert changed_nodes("", statement + "\n") == [OTHER], statement
+        assert changed_nodes(statement + "\n", "") == [OTHER], statement
+    opening = reader.walk_blobs(OPENING_COMMIT, repository_root=ROOT)
+    part, tool = _blob_text(opening, PARTITION), _blob_text(opening, TOOL)
+    shape = "manifest_shape_problems(*args, **kwargs)"
+    gone = "test_the_manifest_has_the_pinned_shape_and_three_shards"
+    appended = {
+        "a conditional redefinition": f"if True:\n    def {shape}:\n        return []\n",
+        "a del of an existing test": f"del {gone}\n",
+        "a try-block redefinition": f"try:\n    def {shape}:\n        return []\nexcept OSError:\n"
+        "    pass\n",
+        "a globals() rebinding": f"globals()[{gone!r}] = lambda: None\n",
+        "a for loop deleting tests": "for _n in [k for k in globals() if k.startswith('test_')]:\n"
+        "    del globals()[_n]\n",
+    }
+    for name, tail in appended.items():
+        found = changed_nodes(part, part + "\n\n" + tail)
+        assert found == [OTHER], (name, found)
+        nodes = {PARTITION: found}
+        assert _problems([PARTITION], nodes, "none", _approved("E3")) == [
+            f"changed node is named by no item: {PARTITION}::{OTHER}"
+        ], name
+    edited = tool.replace("    sys.exit(main())", "    sys.exit(0)", 1)
+    assert edited != tool and changed_nodes(tool, edited) == [OTHER]
+    assert _problems([TOOL], {TOOL: [OTHER]}, "none", _approved("E7a")) == [
+        f"changed node is named by no item: {TOOL}::{OTHER}"
+    ]
+    assert changed_nodes(tool, tool) == []
 
 
 def _approved(*ids: str) -> set[str]:
@@ -379,6 +429,11 @@ def test_a_touched_item_missing_from_the_signed_list_is_reported() -> None:
     assert _problems([planted_md], markdown, "none", _approved("E9", "E10")) == [
         f"touched file is on no item: {planted_md}"
     ]
+    # A manifest kind that is not exactly none, rows or content is a problem of its own.
+    for kind in ("contents", "Rows", None, "row", "", 1):
+        assert _problems([], {}, kind, _approved("M1", "M3", "M4")) == [
+            f"unknown manifest kind: {kind!r}"
+        ], kind
     # The manifest is judged by its kind and by nothing else.
     assert _problems([MANIFEST], {MANIFEST: []}, "none", _approved()) == []
     assert _problems([MANIFEST, TOOL], {TOOL: []}, "rows", _approved("E7a", "M4")) == []
@@ -455,3 +510,11 @@ def test_the_opening_commit_is_in_history_and_holds_the_watched_trees() -> None:
             assert item["nodes"] == ()
     assert checked == sum(len(i["nodes"]) for i in ITEMS if i["kind"] in ("named", "added"))
     assert checked > 20
+    # `tree_facts` reads two real trees: the same commit twice sees nothing; the 40-01 commit
+    # touched the tool and the manifest rows and changed no pre-existing node.
+    assert tree_facts(OPENING_COMMIT, OPENING_COMMIT) == ([], {}, "none")
+    later = "0bee44c6cd0aa21bb48475c21baa95f618753b5d"
+    assert reader.is_ancestor(later, head, repository_root=ROOT)
+    touched, nodes, kind = tree_facts(OPENING_COMMIT, later)
+    assert touched == [TOOL, MANIFEST] and kind == "rows"
+    assert nodes == {TOOL: [], MANIFEST: []} and all(OTHER not in v for v in nodes.values())

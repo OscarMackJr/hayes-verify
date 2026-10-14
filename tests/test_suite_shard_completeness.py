@@ -19,8 +19,17 @@ subscript, a star import) is joined, in order, into the one pseudo-node `<other 
 so an added, removed, edited or reordered one of them is reported as a change to that node.
 A new name is reported like a changed one, and only an `added` item that names it (or a
 whole-file item) signs it. An import that binds a name a def, class or assignment also binds
-is attributed to that name. A listed item whose file did not change is not a problem. A
-comment-only edit, and code inside a function body that is not run at import, are not seen.
+is attributed to that name. A listed item whose file did not change is not a problem.
+
+Residual, stated (CR40R3-01). The comparison is of top-level source as `ast.dump`. Code that
+runs at import inside a node an approved item signs (a default, a decorator, a class body, a
+module-level call, or an assignment value) is not judged, and can rebind or delete other
+names. A comment-only edit shows at file level only.
+
+Standing check (CR40R3-05, D40-07). `removed_tests` names every top-level `def test_*` of an
+old source that is no longer a top-level def of the new one; the real-tree assertion in
+`test_the_opening_commit_is_in_history_and_holds_the_watched_trees` runs it over every `.py`
+file under `tests/` and `scripts/` at the opening commit against HEAD.
 
 Reproduction (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -200,6 +209,37 @@ def manifest_change(old: dict, new: dict) -> str:
         return {**{k: v for k, v in manifest.items() if k != "shards"}, "shards": shards}
 
     return "rows" if stripped(old) == stripped(new) else "content"
+
+
+def _top_level_defs(source: str) -> tuple[list[str], set[str]]:
+    """The top-level `def test_*` names of a source (in order), and every top-level def name."""
+    body = ast.parse(source).body
+    defs = [n.name for n in body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    rebound: set[str] = set()
+    for node in body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Delete)):
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Name) and isinstance(sub.ctx, (ast.Store, ast.Del)):
+                    rebound.add(sub.id)
+    return [name for name in defs if name.startswith("test_")], set(defs) - rebound
+
+
+def removed_tests(old_source: str, new_source: str) -> list[str]:
+    """Top-level test defs of the old source that are not top-level defs of the new one.
+
+    D40-07: no test is renamed or deleted. A name rebound by an assignment, deleted by `del`,
+    or defined only inside a block is reported. An old source that does not parse holds no
+    known test; a new source that does not parse reports every old test.
+    """
+    try:
+        old_tests, _ = _top_level_defs(old_source)
+    except SyntaxError:
+        return []
+    try:
+        _, new_defs = _top_level_defs(new_source)
+    except SyntaxError:
+        return list(dict.fromkeys(old_tests))
+    return [name for name in dict.fromkeys(old_tests) if name not in new_defs]
 
 
 def _ids(selected: list[dict]) -> str:
@@ -441,6 +481,8 @@ def test_the_comparator_finds_touched_paths_and_changed_nodes() -> None:
     for name, (tail, expected) in rider.items():
         found = changed_nodes(part, part + "\n\n" + tail + "\n")
         assert found == sorted(expected), (name, found)
+        if "starred" in name or "walrus" in name:
+            assert gone in found, (name, found)  # CR40R3-05: the test's own name is reported
         problems = _problems([PARTITION], {PARTITION: found}, "none", _approved("E3"))
         assert f"changed node is named by no item: {PARTITION}::{found[0]}" in problems, name
     aliased = tool + "\nfrom os.path import join as assign\n"
@@ -647,3 +689,42 @@ def test_the_opening_commit_is_in_history_and_holds_the_watched_trees() -> None:
         "manifest rows changed without item M4 approved",
         f"touched file has no approved item: {TOOL} (E6, E7, E7a)",
     ] + [f"changed node's item is not approved: {TOOL}::{n} (E7a)" for n in nodes[TOOL]]
+    # CR40R3-05: planted controls for `removed_tests`, then the standing real-tree assertion.
+    two = "def test_a():\n    pass\n\nasync def test_b():\n    pass\n\ndef helper():\n    pass\n"
+    assert removed_tests(two, two) == []
+    assert removed_tests(two, two + "\ndef test_c():\n    pass\n") == []
+    assert removed_tests(two, "async def test_b():\n    pass\n\ndef helper():\n    pass\n") == [
+        "test_a"
+    ]
+    assert removed_tests(two, two.replace("def test_a():", "def test_a2():")) == ["test_a"]
+    assert removed_tests(two, two.replace("def test_a():\n    pass", "test_a = 1")) == ["test_a"]
+    assert removed_tests(two, two + "\ndel test_b\n") == ["test_b"]
+    assert removed_tests(two, two + "\ntest_a = None\n") == ["test_a"]
+    assert removed_tests(two.replace("async def test_b():\n    pass", "del test_b"), two) == []
+    assert removed_tests(two, two.replace("async def test_b():\n    pass", "del test_b")) == [
+        "test_b"
+    ]
+    assert removed_tests(two, two.replace("def test_a():", "if True:\n  def test_a():")) == [
+        "test_a"
+    ]
+    assert removed_tests(two, "def (:\n") == ["test_a", "test_b"]
+    assert removed_tests("def (:\n", two) == []
+    # The real trees: one walk of the opening commit (already read above), one of HEAD.
+    after_head = reader.walk_blobs(head, repository_root=ROOT)
+    # A path whose blob id is the same at both commits cannot have lost a test, so only the
+    # changed or removed ones are read (one subprocess per blob read is slow).
+    missing = []
+    for path in touched_paths(blobs, after_head):
+        if path.endswith(".py") and path.startswith(("tests/", "scripts/")):
+            new_source = _blob_text(after_head, path) if path in after_head else ""
+            old_source = _blob_text(blobs, path)
+            missing += [f"{path}::{n}" for n in removed_tests(old_source, new_source)]
+    assert missing == [], missing
+    # The control that a later deletion would fail the standing assertion.
+    gone = "test_the_manifest_has_the_pinned_shape_and_three_shards"
+    part_old = _blob_text(blobs, PARTITION)
+    assert gone in part_old
+    start = part_old.index(f"def {gone}")
+    part_new = part_old[:start] + "\n\n\n_removed = 1\n"
+    assert gone in removed_tests(part_old, part_new)
+    assert removed_tests(part_old, part_old) == []

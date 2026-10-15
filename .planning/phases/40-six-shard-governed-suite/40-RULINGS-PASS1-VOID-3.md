@@ -96,3 +96,11 @@ shard-4's 4655.14 s has no recorded cause.
 - No second pass is run on this pass's route line.
 - A fresh pass 1 starts only on the developer's word, with the machine kept awake and EMS commits
   held for the run. Its frozen commit is the HEAD at that time.
+
+## Addendum, 2026-10-15 (after 6af8f8a908)
+
+Asked in the orchestrator's report whether the machine was suspended during shard-4 (18:13 to
+19:30), the developer typed (verbatim): "yes, shard-4 was suspended too"
+
+Shard-4's 4655.14 s therefore includes suspended time, as do shard-1's and shard-6's. The sentence
+above saying shard-4 has no recorded cause is left as written; this addendum supersedes it.

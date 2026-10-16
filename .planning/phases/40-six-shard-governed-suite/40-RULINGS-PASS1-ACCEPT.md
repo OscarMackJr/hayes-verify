@@ -1,0 +1,76 @@
+# Phase 40 — Developer rulings on the fourth pass-1 attempt (plan 40-07)
+
+Asked 2026-10-15 and 2026-10-16 by the orchestrator's own AskUserQuestion in the main session, one
+question per call; every selection is an offered label. One typed developer statement is quoted as
+written. This record does not edit, re-rule or re-verify `40-CHECKPOINT-SHARD-EDITS.md` (R40
+`c9efeddc27`) or the earlier Phase 40 ruling records (`40-RULINGS-PASS1-VOID.md`,
+`40-RULINGS-PASS1-VOID-3.md`, `40-RULING-PLAN-GATES-DECODE.md`, `40-RULING-D3-WORDING.md`).
+
+## Developer statement (typed, verbatim)
+
+After `40-RULINGS-PASS1-VOID-3.md` and its addendum were committed: "start the fresh pass 1 now"
+
+## Q1, header "Keep awake" (verbatim)
+
+The laptop is on battery (80%, ~133 min) and the Balanced plan sleeps after 3 min idle on battery and 60 min idle on mains. How should I keep it awake for the 5-6 hour pass? (Plugging in is needed either way.)
+
+Options offered: "Keep-awake process (Recommended)"; "Change power plan"; "I'll handle it".
+
+**Selection (verbatim):** "Keep-awake process (Recommended)"
+
+## The run, as measured (orchestrator's record; outputs outside the repository)
+
+- Frozen commit F `6b75962fe6d59a9bb4b34ca8ba8e6df8e940830f`, N0 266, run order shard-6, shard-3,
+  shard-1, shard-5, shard-2, shard-4. Mains power; a background process held
+  `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` from before the run gate until the
+  pass ended; the EMS session (ems-71) confirmed it held commits in the EMS checkout for the pass.
+- Collect-only: whole 7225; shards 46, 1491, 1151, 1497, 1305, 1735; collect-check `PROBLEMS 0`.
+- Summary lines, in run order:
+  - shard-6 `2 failed, 1732 passed, 1 skipped in 3458.57s (0:57:38)`: expected ids only.
+  - shard-3 `6 failed, 1145 passed in 3293.75s (0:54:53)`: expected ids only.
+  - shard-1 `46 passed in 2929.38s (0:48:49)`.
+  - shard-5 `1 failed, 1304 passed in 2995.95s (0:49:55)`: expected ids only.
+  - shard-2 `2 failed, 1489 passed in 2921.04s (0:48:41)`: two failures not on the expected list
+    (`tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected`,
+    `::test_every_provenance_entry_resolves_to_the_emitted_value`; mismatches `ems_commit`,
+    `EXTERNAL_REPOSITORIES_MODIFIED`), the same two as in the third attempt.
+  - shard-4 `2 failed, 1495 passed in 2991.00s (0:49:51)`: expected ids only.
+- union-check: `whole 7225 runs [46, 1491, 1151, 1497, 1305, 1735] failed 13`, `PROBLEMS 1`.
+- Route command `pass-1`: `PASS pass-1 OVER [] M2 True D4 Every case TYPED False SINGLE False SECOND_PASS False EXIT 3`, `EXIT=3`.
+- Task 2 verify: first half exit 1 (one problem); output-hash assertion `(19, [], [], 0)` exit 0.
+- At every pre-flight and after the sixth shard, HEAD was F and porcelain was 266; `STATE.md` and
+  `40-CHECKPOINT-SHARD-EDITS.md` matched HEAD.
+
+## Q2, header "Shard-2" (verbatim)
+
+Shard-2 ended '2 failed, 1489 passed in 2921.04s' with the same two unexpected test_demo0_summary provenance failures as last time ('ems_commit' and 'EXTERNAL_REPOSITORIES_MODIFIED' differ). ems-71 has held commits during this pass, so the EMS checkout probably moved before the pass started, on 2026-10-15. If so, these two failures will now occur in every pass until the committed DEMO-0 summary or the plan's expected list changes, and union-check will report PROBLEMS 1. Shards 6, 3, 1 and 5 were clean, and HEAD and porcelain 266 have not changed. Only shard-4 is left (about 50 min). How should I proceed?
+
+Options offered: "Run shard-4, decide at end (Recommended)"; "Stop now".
+
+**Selection (verbatim):** "Run shard-4, decide at end (Recommended)"
+
+## Q3, header "Pass 1" (verbatim)
+
+The fourth pass 1 at F 6b75962fe6 has finished, with no suspension and the tree unchanged throughout. All six shards ran under 3600 s (2929, 2921, 3294, 2991, 2996, 3459 s). The route command printed 'OVER [] ... SECOND_PASS False EXIT 3', which by itself would complete the measurement. But union-check gives PROBLEMS 1: 13 failed instead of 11, the extra two being shard-2's test_demo0_summary provenance ids, which read the EMS checkout's live HEAD. The plan requires PROBLEMS 0, so this is a stop. The hash check passed (19, [], [], 0). ems-71 is still holding EMS commits. What next?
+
+Options offered:
+1. "Accept as measured pass (Recommended)": Rule this as the measured pass even though union-check reports PROBLEMS 1. The two extra failures are disclosed as caused by the EMS checkout moving, not by Hayes. I record your ruling, write 40-07-SUMMARY.md, release ems-71, stop the keep-awake process and go on to 40-08. A deviation from the plan's PROBLEMS 0 criterion, made only on your word.
+2. "Fix the input, re-run later": Keep this pass as it stands, then plan a change (refresh the committed DEMO-0 summary, or add the two ids to the expected list) and run a fifth pass 1 at the new HEAD, about 5 hours.
+3. "Stop for now": Record the outcome, release ems-71, stop the keep-awake process and leave the phase waiting for your instruction.
+
+**Selection (verbatim):** "Accept as measured pass (Recommended)"
+
+## What it routes to (orchestrator's reading; the selections above are the authority)
+
+- The fourth attempt, `C:/temp/standars/hayes-verify-run40-outputs/pass-1`, is the measured pass of
+  plan 40-07. Its route line ended `EXIT 3` with `EXIT=3`, so no second pass is run.
+- The plan's acceptance criterion "`$RUN/union-check.txt` ends with `PROBLEMS 0` and its `failed`
+  count is 11" is **not met**; it ends `PROBLEMS 1` with 13 failed. It is superseded for this pass by
+  the Q3 selection, and only for the two `test_demo0_summary` provenance ids named above. Task 2's
+  verify first half (exit 1) is likewise not met. Threat T-40-49's enforcing check fired as
+  designed; the developer accepted its finding.
+- The cause of those two failures is the orchestrator's reading, not confirmed: the guard denies
+  commands that touch the EMS checkout, so its HEAD was not read from here.
+- The ruling does not add the two ids to the expected-failure list, does not refresh the DEMO-0
+  summary, and does not decide how plan 40-08 treats them. If 40-08 needs a further decision
+  because of them, it goes to the developer.

@@ -92,3 +92,27 @@ Orchestrator's reading: the Q4 selection supersedes "go on to 40-08" in the Q3 r
 is left as written. A fifth pass 1, at a new frozen commit after the input fix, becomes the measured
 pass if it reaches `PROBLEMS 0` and the route reads `EXIT 3`; the fourth attempt's outputs are kept
 unchanged. The fix itself is reported to the developer before any edit.
+
+## Addendum 2, 2026-10-16 (after c3c752ecc7)
+
+Before any edit, the orchestrator found that `generated/demo/demo_0_summary.json` is pinned by blob
+id `6c4c2632006453179efa759059e4c3ffc5946275` in `tests/test_demo1a_demo0_byte_unchanged.py`
+(RECON-04), and that it records `ems_commit` `62a8955dc28d9458cd1167fad314926e057c31fc` and
+`EXTERNAL_REPOSITORIES_MODIFIED` 0.
+
+### Q5, header "Input fix" (verbatim)
+
+I checked before editing, as promised. Refreshing the DEMO-0 summary is not a small change. generated/demo/demo_0_summary.json is pinned by blob id in tests/test_demo1a_demo0_byte_unchanged.py (RECON-04: DEMO-0 artifacts must stay byte-identical to v3.0, 'never a reason to move a pin'), and other tests read it too. The summary records ems_commit 62a8955dc2, which is the EMS commit Hayes is pinned to today. The two tests fail because the EMS checkout's HEAD is no longer 62a8955. How should the input be fixed?
+
+Options offered:
+1. "EMS at 62a8955 for the pass (Recommended)": No Hayes change. You (or the EMS session, on your word) put C:\temp\standars\ems on 62a8955dc2 with a clean tree for the fifth pass, then restore it afterwards. I can't touch the EMS checkout myself (the guard denies it). Before the pass I run tests/test_demo0_summary.py on its own and expect 0 failed.
+2. "Change the Hayes test": Plan an edit to tests/test_demo0_summary.py so its provenance check doesn't depend on the live EMS HEAD. This weakens a provenance check, so it needs a plan, a review round and a new frozen commit before the fifth pass.
+3. "Amend 40-08 instead": Go back to changing measure-record and 40-08's tests to accept these two named ids. This needs signed-code rulings and review rounds.
+4. "Stop for now": Phase 40 waits for your instruction.
+
+**Selection (verbatim):** "EMS at 62a8955 for the pass (Recommended)"
+
+Orchestrator's reading: no Hayes file changes for the input fix, so the fifth pass's frozen commit
+is HEAD when it starts. The orchestrator does not move the EMS checkout and does not ask the EMS
+session to; the developer does that, or tells the EMS session to. The fifth pass 1 starts only after
+`tests/test_demo0_summary.py` run alone reads 0 failed, and on the developer's word.

@@ -74,3 +74,21 @@ Options offered:
 - The ruling does not add the two ids to the expected-failure list, does not refresh the DEMO-0
   summary, and does not decide how plan 40-08 treats them. If 40-08 needs a further decision
   because of them, it goes to the developer.
+
+## Addendum, 2026-10-16 (after 6997bfda85)
+
+### Q4, header "40-08" (verbatim)
+
+I've recorded your 'Accept as measured pass' ruling (54ea270226) and written 40-07-SUMMARY.md (6997bfda85). One thing I should have checked before asking: plan 40-08 cannot use this pass as written. Its measure-record command refuses on any union-check problem (suite_shard_tools.py:693-695), and its tests require exactly the eleven expected failed ids. Getting past this means changing either the input or 40-08 and its tool. How should 40-08 proceed?
+
+Options offered:
+1. "Fix input, fifth pass (Recommended)": Plan a small change so the two test_demo0_summary tests pass against today's EMS HEAD (for example, refresh the committed DEMO-0 summary; I haven't yet checked whether that is safe to regenerate, and will report before editing). Then run a fifth pass 1 (about 5 h, kept awake, EMS held) for PROBLEMS 0, and run 40-08 unchanged.
+2. "Amend 40-08 and the tool": Change measure-record and 40-08's tests to accept these two named ids for this pass. That touches signed and approved code, so it needs your rulings and review rounds.
+3. "Stop for now": Phase 40 waits at 40-08 for your instruction. Nothing else changes.
+
+**Selection (verbatim):** "Fix input, fifth pass (Recommended)"
+
+Orchestrator's reading: the Q4 selection supersedes "go on to 40-08" in the Q3 reading above, which
+is left as written. A fifth pass 1, at a new frozen commit after the input fix, becomes the measured
+pass if it reaches `PROBLEMS 0` and the route reads `EXIT 3`; the fourth attempt's outputs are kept
+unchanged. The fix itself is reported to the developer before any edit.

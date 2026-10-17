@@ -10,6 +10,7 @@ key-files:
   created:
     - .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md
     - .planning/phases/40-six-shard-governed-suite/40-REVIEW-R8.md
+    - .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-FIFTH.md
   modified:
     - scripts/suite_shard_tools.py
     - tests/test_suite_shard_six_tools.py
@@ -17,12 +18,14 @@ key-files:
     - .planning/phases/40-six-shard-governed-suite/40-08-PLAN.md
     - .planning/suite-runtime/SUITE-SHARD-PROCEDURE.md
     - .planning/ROADMAP.md
+    - .planning/phases/40-six-shard-governed-suite/40-07-SUMMARY.md
+    - .planning/STATE.md
 decisions:
   - "The two DEMO-0 provenance ids join EXPECTED_FAILED_IDS (thirteen), by the developer's selections Q1-Q4 \"Approve\" in 40-RULINGS-EXPECTED-IDS.md (76c8e683f3)"
   - "The fifth pass writes a fresh pass-1 after the fourth attempt is renamed aside, by Q5 \"Rename pass-1 aside\""
   - "If the fifth pass is clean, 40-08 records it, by Q6 \"Approve\""
 metrics:
-  completed: in progress (Tasks 1-4 and Task 5 steps 1-3 done; the pass gate, conditions, pre-check, rename and fifth pass remain)
+  completed: 2026-10-17
   tasks: 5
 ---
 
@@ -112,3 +115,38 @@ PREDICT failed 0 2 6 2 1 2
 PREDICT union failed 13 PROBLEMS 0
 
 A measured figure that differs is a stop for the developer.
+
+## Task 5, steps 4-11
+
+- Pass gate (mode `pass`) exited 0 before the rename and again immediately before it; the record
+  check printed `EXIT=0`.
+- Conditions and the "Launch" go-ahead: `40-RULINGS-PASS1-FIFTH.md`, written after the sixth shard
+  (committed in `f4d7f5b7e9`). The EMS checkout was not restored to its branch; the pass ran under
+  the selection "Launch with EMS as is".
+- Pre-check: `2 failed, 42 passed in 1552.63s (0:25:52)`; verify first half printed 2 and the two
+  ids, `[]`, exit 0.
+- Rename: `fourth-before.sha` and `fourth-after.sha` byte-equal, 23 files (verify second half
+  `True True 23`).
+- Fifth pass at F `0ea7d9c5b2`: union `whole 7227 runs [46, 1493, 1151, 1497, 1305, 1735] failed 13`,
+  `PROBLEMS 0`; route `... SECOND_PASS False EXIT 3`, `EXIT=3`; slowest shard-4 3586.83 s. Full
+  record in `40-07-SUMMARY.md` § The fifth attempt (plan 40-09).
+- Comparison command: `DIFFER {}`, exit 0. Every registered prediction was met.
+- Ruling gate, mode `measured`: `RULED measured ...`, exit 0; record check `EXIT=0`.
+- STATE.md (`0fe7592d59`): `stopped_at` holds `MODE measured` with the 40-08 DISPATCH GATE comment
+  line below it; the STATE check printed `(True, True, True, True, True, True)`.
+- Task 5 verify, all six halves: exit 0. The records diff against `566b831073`: `EXIT=0`.
+
+### Deviations in steps 4-11
+
+1. `stopped_at` used to hold every earlier stop after the new one. That text has colon-space
+   sequences the STATE check forbids, so the field now holds only this stop and a pointer to the
+   STATE.md blob of `f4d7f5b7e9`, which keeps the earlier text byte-for-byte.
+2. Scratch runners took each command's code from the plan's bytes; two early runner bugs (cutting
+   at the wrong quote) gave a syntax error, not a verdict, and were fixed before the reported runs.
+3. The union-check was first called without `--whole` (exit 2, argparse usage), then re-run as
+   written.
+
+## Next
+
+Plan 40-08, after the DISPATCH GATE line in STATE.md exits 0. Its dispatch prompt must say the
+failed-id count is `len(EXPECTED_FAILED_IDS)` (CR40R8-03).

@@ -1916,7 +1916,7 @@ planner or the executor.
      under one stated rule, and a named test fails when assignment is given an untimed file with no
      estimate (planted negative control).
   3. A new measurement record shows all six shards run serially at one frozen commit, each under 3600 s,
-     with the failed ids equal to the eleven known ids; `SUITE-MEASURE-PHASE-39.json`,
+     with the failed ids equal to the eleven known ids and the two DEMO-0 provenance ids (40-09); `SUITE-MEASURE-PHASE-39.json`,
      `39-DISPOSITION.md` and the GATE-02 record are byte-identical, proven by named pin tests, and
      `git diff --quiet -- pyproject.toml` exits 0.
   4. A written record, signed off by the developer's own answer, lists every pinned assertion and

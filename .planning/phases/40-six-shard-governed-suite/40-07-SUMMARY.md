@@ -5,7 +5,7 @@ subsystem: suite-runtime measurement
 tags: [six-shard, measurement, union-check, route, D40-13, D40-14, SHARD-03]
 requires: ["40-06", "R40 c9efeddc2761a241fb669a3c3b95a364d1ff3bcb", "40-RULINGS-PASS1-ACCEPT.md at 54ea270226"]
 provides: [measured pass 1 outputs at C:/temp/standars/hayes-verify-run40-outputs/pass-1]
-affects: [40-08 (measure-record refuses on this pass as written; see "What blocks 40-08")]
+affects: [40-08 (measure-record refuses on the fourth attempt as written; see "What blocks 40-08"); 40-08 runs on the fifth attempt (plan 40-09)]
 key-files:
   created:
     - .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-ACCEPT.md
@@ -14,8 +14,9 @@ decisions:
   - "Pass 1 at F 6b75962fe6 is the measured pass, by the developer's selection \"Accept as measured pass (Recommended)\" (40-RULINGS-PASS1-ACCEPT.md, 54ea270226)"
   - "The acceptance criterion `union-check.txt` ends `PROBLEMS 0` with 11 failed is NOT met (PROBLEMS 1, 13 failed); superseded for this pass by that selection, for the two test_demo0_summary ids only"
   - "Three earlier pass-1 attempts are void and are not measured passes"
+  - "The fifth pass-1 attempt (plan 40-09) at F 0ea7d9c5b2 is the measured pass: union PROBLEMS 0 with the thirteen expected failed ids, route EXIT 3, every registered prediction met; by Q6 \"Approve\" of 40-RULINGS-EXPECTED-IDS.md"
 metrics:
-  completed: 2026-10-16
+  completed: 2026-10-17 (fifth attempt; the fourth attempt 2026-10-16)
   tasks: 2
   files: 1
 ---
@@ -165,3 +166,105 @@ CR40R5-06..10, CR40R7-02..04.
   `collect-shard-{1..6}.txt`, `collect-check.txt`, `shard-{1..6}.txt`, `shard-{1..6}.xml`,
   `union-check.txt`, `run-commit.txt`, `notes.txt`; the 19-line hash assertion exits 0.
 - Commit 54ea270226 exists and adds only `40-RULINGS-PASS1-ACCEPT.md`.
+
+## The fifth attempt (plan 40-09)
+
+Written by hand by the orchestrator after the sixth shard, under 40-09 Task 5 steps 8-9. This is
+the measured pass for 40-08. Everything above this section describes the fourth attempt and is
+left as written.
+
+- F `0ea7d9c5b20864fd8ddee73b753c400d2562c287`, N0 266. Every pre-flight (seven collect-only runs,
+  the collect-check and six shards) read HEAD F, porcelain 266 and no test process.
+- Run order `shard-6,shard-3,shard-1,shard-5,shard-2,shard-4` (registered).
+- Run gate, printed line:
+  `MISSING [] [] MANIFEST ['shard-1', 'shard-2', 'shard-3', 'shard-4', 'shard-5', 'shard-6'] False (True, True, True)`
+- Collect-only: whole 7227; shards 46 1493 1151 1497 1305 1735; collect-check `PROBLEMS 0`.
+- Conditions (`40-RULINGS-PASS1-FIFTH.md`): the keep-awake process, by the selection "Keep-awake
+  process"; the EMS checkout detached at 62a8955 with its stash not popped, by the selection
+  "Launch with EMS as is" (the earlier "Restored and held" did not hold); ems-71 held commits and
+  was told when the pass ended. The "Over 3600 s" selection was "Stop for my ruling"; it did not
+  come into play.
+- DEMO-0 pre-check, before the rename: `2 failed, 42 passed in 1552.63s (0:25:52)`; the pre-check
+  assertion printed 2 and the two ids, `[]` errors, exit 0.
+- The fourth attempt was moved aside by the rename command of 40-09 Task 5 step 7, allowed by the
+  selection Q5 "Rename pass-1 aside" of `40-RULINGS-EXPECTED-IDS.md`, to
+  `C:/temp/standars/hayes-verify-run40-outputs/pass-1-fourth-ems-drift`, with
+  `C:/temp/standars/hayes-verify-run40-outputs/fourth-before.sha` and
+  `C:/temp/standars/hayes-verify-run40-outputs/fourth-after.sha` byte-equal (23 files). It is not
+  void.
+- The selection Q6 of `40-RULINGS-EXPECTED-IDS.md`, verbatim: "Approve".
+
+### Summary lines, verbatim, in run order
+
+| Shard | Summary line | Check |
+|-------|--------------|-------|
+| shard-6 | `2 failed, 1732 passed, 1 skipped in 2923.06s (0:48:43)` | expected ids only |
+| shard-3 | `6 failed, 1145 passed in 3074.73s (0:51:14)` | expected ids only |
+| shard-1 | `46 passed in 2992.53s (0:49:52)` | OK |
+| shard-5 | `1 failed, 1304 passed in 3241.42s (0:54:01)` | expected ids only |
+| shard-2 | `2 failed, 1491 passed in 3296.49s (0:54:56)` | expected ids only |
+| shard-4 | `2 failed, 1495 passed in 3586.83s (0:59:46)` | expected ids only |
+
+Shard-2's two failures are the two DEMO-0 provenance ids, now in `EXPECTED_FAILED_IDS`. Slowest
+shard: shard-4, 3586.83 s, 13.17 s under the ceiling.
+
+### The nineteen SHA256 lines, verbatim
+
+```
+SHA256 collect-whole.txt 67ffcf4260013d57ad1a54bf05e634054dacd3a7c868f2fd95da88499cff2d2b
+SHA256 collect-shard-1.txt 3221769bcc06ef6eda17c8ac9b032546adfc7b1d2b38a12487062ffab30ffff3
+SHA256 collect-shard-2.txt f4ee32e1d7bef5a73fbbf657f8cafd1344d6db9c6ab15cbed5e29d9ebb22d33f
+SHA256 collect-shard-3.txt 0252601b3c7c0293f88e480e07ec5d4a5112dd85c371ed227da57edc9f7a2c52
+SHA256 collect-shard-4.txt a4e647f99d4ce85b815e49b2b43ea75d97685d292902da2d4b99219d593cecf6
+SHA256 collect-shard-5.txt dac7542b829028f9338c1da359ee12ee2dcef1f46fea682e1c498c6cc37f73d6
+SHA256 collect-shard-6.txt 73ab00577e207f39e72d0dbed467eacc6467242877a84a3e1094087226fc6e69
+SHA256 shard-6.txt 1c8ae9fc595abc2320f7e4e6f6abf54dd6ac46f67adde79b6e33481ce4bb012f
+SHA256 shard-6.xml 5ccac9f4fd594c1a12c3beb37559b48114fb62c50f621c3940df29f11b35b212
+SHA256 shard-3.txt b1a1756b2015e7117bb4200523bb0942107a73ba36d08438a022048720632d12
+SHA256 shard-3.xml 275142ffc28e9441ad8a275bd4450150515f2c97313c387cf7f13c3f08ab3cb4
+SHA256 shard-1.txt aa890cf5f5d1d1c51e9f23616a2fe3ca42d57b35b52b125a1d65896e598a421c
+SHA256 shard-1.xml a789135c275e0b525c4fbf6ba6b74ec89e970c1344590356a3d368fe1fe39a32
+SHA256 shard-5.txt 50aba3e1055d9c716e44d598a6f018187c22bbd4e9d2387724a73b75a6a2b39e
+SHA256 shard-5.xml 70929111a6e1f697181793ab2669cad4f237ffdf7e0a9012ffe4be23c2130087
+SHA256 shard-2.txt 5c423d9a5674a8da14d4b753097cf709418f2588c0f49402bfee7571a38e0364
+SHA256 shard-2.xml 0ad2df34c7466685833bdd6bcabacd5ec4067dfe1e5db6eb1dc18364a7ecc3f2
+SHA256 shard-4.txt 97b5bd7652c5441e6325d7397a9045e450339ed04d0255abafdd17e9bab52b33
+SHA256 shard-4.xml ad24f2a79c192aa87f695d31aa5418dd7f9404fb3b085753be32107f41ff07fd
+```
+
+### Union check, route, verify and comparison
+
+- `union-check.txt`:
+  ```
+  whole 7227 runs [46, 1493, 1151, 1497, 1305, 1735] failed 13
+  PROBLEMS 0
+  ```
+- Route command `pass-1`, printed line and exit line:
+  ```
+  PASS pass-1 OVER [] M2 True D4 Every case TYPED False SINGLE False SECOND_PASS False EXIT 3
+  EXIT=3
+  ```
+- Task 2 verify, first half: `7227 0 [2992.53, 3296.49, 3074.73, 3586.83, 3241.42, 2923.06]`, exit 0.
+  Second half: `(19, [], [], 0)`, exit 0.
+- After the sixth shard: HEAD F, porcelain 266, `git diff --quiet HEAD --` exit 0 for `STATE.md`
+  and `40-CHECKPOINT-SHARD-EDITS.md`.
+- 40-09 comparison command (`pass-1` against the `PREDICT` lines of `40-09-SUMMARY.md`):
+  ```
+  {'whole': '7227', 'collect': '46 1493 1151 1497 1305 1735', 'failed': '0 2 6 2 1 2', 'union': 'failed 13 PROBLEMS 0'}
+  DIFFER {}
+  ```
+  exit 0.
+
+### Route taken and stops
+
+All six under 3600 s, one pass (exit 3); no second pass. No stop was reached during the pass.
+
+### Deviations
+
+1. As for the fourth attempt: PowerShell with `cmd /c` launches; the collect-only runs ran one
+   after another in one call.
+2. The union-check was first called without `--whole` and exited 2 on argparse usage; it was
+   re-run as the plan says, and the kept `union-check.txt` is from the re-run.
+3. The plan's commands were run by a scratch script that takes each command's `-c` code from the
+   plan's bytes (up to the last `" `, with `\"` unescaped), not retyped.
+4. `notes.txt` holds one extra `LAUNCH shard-4` time line.

@@ -3,24 +3,26 @@ gsd_state_version: "1.0"
 milestone: v6.0
 milestone_name: DEMO-4 — Generalized Assessment Run Service
 status: executing
-stopped_at: PHASE 40 PLAN 40-09 FIFTH PASS 1 MEASURED 2026-10-17, MODE measured (F 0ea7d9c5b2; union PROBLEMS 0 with 13 expected failed ids; route EXIT 3; slowest shard-4 3586.83 s; predictions DIFFER {}; ruling gate mode measured exit 0; 40-07-SUMMARY and RULINGS-PASS1-FIFTH at f4d7f5b7e9). Next plan 40-08 - before dispatching it run the 40-08 DISPATCH GATE comment line directly below and dispatch only on exit 0; the dispatch prompt says the failed-id count is len(EXPECTED_FAILED_IDS) (CR40R8-03). This file written by hand, no state.* helper. The earlier stops, held in this field until now, are not repeated because their text holds colon-space sequences the 40-09 STATE check forbids; they are kept byte-for-byte in the STATE.md blob of commit f4d7f5b7e9.)
+stopped_at: PHASE 40 COMPLETE 2026-10-17 (9 of 9 plans; 40-VERIFICATION.md passed 4/4; SHARD-01 to SHARD-04 ticked by hand at 2a4f9a8047; ROADMAP row 9/9 Complete). 40-08 was dispatched after the MODE measured gate in the comment line directly below exited 0; it wrote SUITE-MEASURE-PHASE-40.json (f632eedfac), the late tests (e052f4612d, 5a8f9a18dd) and 40-SHARD-SUPERSESSION.md (ef7b3ba7d7). Next - the developer swaps the pending CLAUDE.md checkpoint entry, the agent then re-pins the prefix; then /gsd-secure-phase 40 and /gsd-validate-phase 40 if wanted, and /gsd-discuss-phase 41. Not done - the deferred EMS re-pin request (31addfa), planned as a later phase. This file written by hand, no state.* helper. The earlier stops are kept byte-for-byte in the STATE.md blob of commit f4d7f5b7e9.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-10-15
-last_activity_desc: Phase 40 plans 40-04..40-06 executed, review rounds 4-6 closed, 6 of 8.
+last_activity: 2026-10-17
+last_activity_desc: Phase 40 complete, 9 of 9 plans, verification passed 4/4.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 7
-  completed_phases: 0
-  total_plans: 8
-  completed_plans: 6
-  percent: 0
+  completed_phases: 1
+  total_plans: 9
+  completed_plans: 9
+  percent: 14
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
 # 2026-10-13: Phase 40 planned, 8 plans (40-01..08) -> plans 0/8; percent unchanged (phases).
 # 2026-10-13: 40-01, 40-02 executed (SUMMARYs committed; ROADMAP 2/8 In Progress; 40-03 checkpoint not performed) -> plans 2/8; percent unchanged (phases).
 # 2026-10-14: 40-03 checkpoint performed, R40 c9efeddc27 (SUMMARY committed; ROADMAP 3/8 In Progress) -> plans 3/8; percent unchanged (phases).
 # 2026-10-14: 40-04, 40-05, 40-06 executed (SUMMARYs committed; ROADMAP 6/8 In Progress) -> plans 6/8; percent unchanged (phases).
+# 2026-10-16: 40-09 added (ROADMAP 9 plans) -> plans 6/9; 40-07 fifth pass 1 measured 2026-10-17 -> plans 8/9 (40-07, 40-09); percent unchanged (phases).
+# 2026-10-17: 40-08 executed; Phase 40 Complete (9/9, ROADMAP Progress row; 40-VERIFICATION.md passed 4/4) -> completed_phases 1 of 7, plans 9/9, percent 1/7 = 14.3 -> 14.
 # The v5.0 derivation below is history (shipped 7/7, 75/75).
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.

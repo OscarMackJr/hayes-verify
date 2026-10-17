@@ -1,11 +1,11 @@
-"""Phase 40 plan 01: the estimate rule, the union check, the eleven ids and the blob pins.
+"""Phase 40 plan 01: the estimate rule, the union check, the thirteen ids and the blob pins.
 
 What this proves. The pure functions added to scripts/suite_shard_tools.py refuse an untimed
 file with no estimate (D40-09), count a file with testcases at 0.0 s as timed (D40-11), merge
 junit texts by sums, assign six shards deterministically, refuse a malformed estimates file
 with one message per fault (D40-10), pick the lightest shard (D40-12), report an overlap, a gap,
-a wrong failed set, an error id and a cut-off run in a union of runs (D40-13), keep the eleven
-expected failed ids equal to the measurement test's known ids, and pin three records to their
+a wrong failed set, an error id and a cut-off run in a union of runs (D40-13), keep the thirteen
+expected failed ids equal to the eleven known ids and two DEMO-0 ids, and pin three records to their
 blobs. Every refusal is exercised by an in-memory plant inside the test itself. Plan 40-04 adds
 command-level controls: `main` in process over files under `tmp_path` for `assign` (six shards,
 estimates, `REFUSED` with exit 1), `union-check` and `measure-record` (canonical record, the
@@ -21,7 +21,9 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import inspect
 import json
 import math
 import runpy
@@ -29,7 +31,7 @@ from pathlib import Path
 from typing import Final
 
 import demo3_run_request_ruling_builder as rb
-from test_demo3_debt_suite_measurement import S13_TIMEOUT_IDS
+from test_demo3_debt_suite_measurement import S13_TIMEOUT_IDS, _known_ids
 
 from hayes_verify import demo1a_git_reader as reader
 
@@ -55,6 +57,16 @@ PINNED_RECORDS: Final[tuple[tuple[str, str], ...]] = (
             "38-CHECKPOINT-RUN-REQUEST-GATE.md"
         ),
         "1a62803a69036396552b6aaf19e7f8d9ca25e650",
+    ),
+)
+DEMO0_PROVENANCE_IDS: Final[tuple[str, ...]] = (
+    (
+        "tests/test_demo0_summary.py::"
+        "test_a_stale_provenance_value_is_detected"
+    ),
+    (
+        "tests/test_demo0_summary.py::"
+        "test_every_provenance_entry_resolves_to_the_emitted_value"
     ),
 )
 PINS_FILE: Final[str] = "tests/test_demo3_debt_pins.py"
@@ -316,10 +328,47 @@ def test_the_eleven_expected_failed_ids_equal_the_measurement_tests_known_ids() 
     known = TOOLS["KNOWN_FAILED_IDS"]
     expected = TOOLS["EXPECTED_FAILED_IDS"]
     assert len(known) == 9
-    assert len(expected) == 11
-    assert set(expected) == set(known) | set(S13_TIMEOUT_IDS)
-    assert len(set(expected)) == 11
+    assert len(expected) == 13
+    assert set(expected) == set(known) | set(S13_TIMEOUT_IDS) | set(DEMO0_PROVENANCE_IDS)
+    assert len(set(expected)) == 13
     assert tuple(TOOLS["S13_TIMEOUT_IDS"]) == tuple(S13_TIMEOUT_IDS)
+
+
+def test_the_expected_ids_add_exactly_the_two_demo0_provenance_ids() -> None:
+    expected = tuple(TOOLS["EXPECTED_FAILED_IDS"])
+    assert expected == (
+        tuple(TOOLS["KNOWN_FAILED_IDS"]) + tuple(TOOLS["S13_TIMEOUT_IDS"]) + DEMO0_PROVENANCE_IDS
+    )
+    source = (ROOT / "tests" / "test_demo0_summary.py").read_text(encoding="utf-8")
+    defs = {node.name for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)}
+    for node in DEMO0_PROVENANCE_IDS:
+        path, name = node.split("::", 1)
+        assert path == "tests/test_demo0_summary.py"
+        assert name in defs
+    assert len(_known_ids()) == 11
+    assert _known_ids().isdisjoint(DEMO0_PROVENANCE_IDS)
+
+
+def test_the_demo0_provenance_ids_rule_is_load_bearing() -> None:
+    union = TOOLS["union_problems"]
+    eleven = tuple(TOOLS["KNOWN_FAILED_IDS"]) + tuple(TOOLS["S13_TIMEOUT_IDS"])
+    thirteen = eleven + DEMO0_PROVENANCE_IDS
+    two = sorted(DEMO0_PROVENANCE_IDS)
+    ids = [f"tests/test_a.py::t{k}" for k in range(1, 7)]
+    whole = ids + sorted(thirteen)
+    runs = [_run(passed=[ids[0]], failed=sorted(thirteen))]
+    runs += [_run(passed=[ids[k]]) for k in range(1, 6)]
+    assert union(whole, runs) == []
+    assert union(whole, runs, eleven) == [f"failed set differs: unexpected {two} absent []"]
+    passing = [_run(passed=[ids[0], *two], failed=sorted(eleven))] + runs[1:]
+    assert union(whole, passing) == [f"failed set differs: unexpected [] absent {two}"]
+    unknown = "tests/test_a.py::t_unknown"
+    extra = [_run(passed=[ids[0]], failed=sorted(thirteen) + [unknown])] + runs[1:]
+    assert union(whole + [unknown], extra) == [
+        f"failed set differs: unexpected {[unknown]} absent []"
+    ]
+    default = inspect.signature(union).parameters["expected_failed"].default
+    assert default == TOOLS["EXPECTED_FAILED_IDS"]
 
 
 def record_unchanged_problems(
@@ -538,7 +587,7 @@ def test_the_union_check_command_prints_problems_and_exits_one(tmp_path, capsys)
         argv += ["--run", path]
     assert TOOLS["main"](argv) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out == [f"whole {plant['count']} runs [12, 1, 1, 1, 1, 1] failed 11", "PROBLEMS 0"]
+    assert out == [f"whole {plant['count']} runs [14, 1, 1, 1, 1, 1] failed 13", "PROBLEMS 0"]
     dropped = _record_plant(tmp_path, drop=True)
     assert TOOLS["main"](["union-check", "--whole", dropped["whole"]] + argv[3:]) == 1
     out = capsys.readouterr().out.splitlines()
@@ -561,12 +610,12 @@ def test_the_measure_record_command_builds_a_canonical_record_from_the_outputs(
     assert b"\r" not in raw
     assert raw.decode("utf-8") == json.dumps(record, indent=2, sort_keys=True) + "\n"
     assert record["record_kind"] == "suite-shard-measurement" and record["phase"] == "40"
-    assert record["unsharded_collected"] == plant["count"] == 17
+    assert record["unsharded_collected"] == plant["count"] == 19
     run = record["runs"][0]
     whole_sha = hashlib.sha256(Path(plant["whole"]).read_bytes()).hexdigest()
     assert run["collect_only"] == {
         "source": "collect-only",
-        "collected": 17,
+        "collected": 19,
         "output_sha256": whole_sha,
     }
     for shard, text, figure in zip(run["shards"], plant["texts"], seconds):
@@ -575,13 +624,13 @@ def test_the_measure_record_command_builds_a_canonical_record_from_the_outputs(
         assert shard["summary_line"].endswith(f" in {figure}s")
     assert run["failed_ids"] == sorted(TOOLS["EXPECTED_FAILED_IDS"])
     assert record["known_failed_ids"] == sorted(TOOLS["EXPECTED_FAILED_IDS"])
-    assert run["shards_at_or_over_ceiling"] == [] and run["collected_total"] == 17
+    assert run["shards_at_or_over_ceiling"] == [] and run["collected_total"] == 19
     assert record["measured_pass"] == 1 and record["ceiling_seconds"] == 3600
     assert len(record["under_counted_files"]) == 3
     manifest = json.loads((out / "manifest-1.json").read_text(encoding="utf-8"))
-    assert manifest["measured"] is True and manifest["unsharded_collected"] == 17
+    assert manifest["measured"] is True and manifest["unsharded_collected"] == 19
     assert [s["seconds"] for s in manifest["shards"]] == [float(f) for f in seconds]
-    assert [s["collected"] for s in manifest["shards"]] == [12, 1, 1, 1, 1, 1]
+    assert [s["collected"] for s in manifest["shards"]] == [14, 1, 1, 1, 1, 1]
     assert "manifest_snapshot" not in record
     # A second pass appends to the prior record and keeps the first pass byte for byte.
     argv = _record_argv(plant, out, number=2, prior=str(out / "record-1.json"))
@@ -673,7 +722,7 @@ def test_the_measure_record_command_refuses_shard_counts_that_miss_the_collect_o
     doubled = text.splitlines()[0] + "\n" + text
     _write(Path(plant["whole"]), doubled)
     assert TOOLS["main"](_record_argv(plant, out)) == 1
-    assert capsys.readouterr().out == "REFUSED shard counts sum to 17, collect-only to 18\n"
+    assert capsys.readouterr().out == "REFUSED shard counts sum to 19, collect-only to 20\n"
     assert sorted(p.name for p in out.iterdir()) == []
     # Control: the same plant without the doubled line is recorded from the collect-only lines.
     _write(Path(plant["whole"]), text)
@@ -700,15 +749,15 @@ def test_a_skipped_id_is_collected_in_its_shard_and_partitioned(tmp_path, capsys
     out = tmp_path / "out"
     out.mkdir()
     plant = _skip_plant(tmp_path)
-    assert plant["count"] == 18
+    assert plant["count"] == 20
     assert TOOLS["main"](_record_argv(plant, out)) == 0
     assert "MANIFEST measured" in capsys.readouterr().out
     record = json.loads((out / "record-1.json").read_bytes())
     shard = record["runs"][0]["shards"][4]
     assert (shard["collected"], shard["passed"], shard["skipped"]) == (2, 1, 1)
-    assert record["runs"][0]["collected_total"] == 18 == record["unsharded_collected"]
+    assert record["runs"][0]["collected_total"] == 20 == record["unsharded_collected"]
     manifest = json.loads((out / "manifest-1.json").read_text(encoding="utf-8"))
-    assert [s["collected"] for s in manifest["shards"]] == [12, 1, 1, 1, 2, 1]
+    assert [s["collected"] for s in manifest["shards"]] == [14, 1, 1, 1, 2, 1]
     # The skipped id run in no shard is a gap in the union, not a pass.
     union = TOOLS["union_problems"]
     whole = TOOLS["_ids"](plant["whole"])
@@ -997,14 +1046,14 @@ def test_union_check_and_measure_record_read_a_non_utf8_byte_in_a_traceback_line
         assert TOOLS["main"](argv) == 0, name
         lines[name] = capsys.readouterr().out.splitlines()
     assert lines["bad"] == lines["clean"]
-    summary = f"whole {bad['count']} runs [12, 1, 1, 1, 1, 1] failed 11"
+    summary = f"whole {bad['count']} runs [14, 1, 1, 1, 1, 1] failed 13"
     assert lines["bad"] == [summary, "PROBLEMS 0"]
     records = {}
     for name, plant in (("bad", bad), ("clean", clean)):
         out = tmp_path / f"out-{name}"
         out.mkdir()
         assert TOOLS["main"](_record_argv(plant, out)) == 0, name
-        assert capsys.readouterr().out.startswith("RECORD pass 1 collected 17"), name
+        assert capsys.readouterr().out.startswith("RECORD pass 1 collected 19"), name
         records[name] = json.loads((out / "record-1.json").read_bytes())
     run = records["bad"]["runs"][0]
     assert run["collect_only"]["output_sha256"] == hashlib.sha256(
@@ -1022,4 +1071,4 @@ def test_union_check_and_measure_record_read_a_non_utf8_byte_in_a_traceback_line
         return data
 
     assert figures(records["bad"]) == figures(records["clean"])
-    assert records["bad"]["unsharded_collected"] == records["clean"]["unsharded_collected"] == 17
+    assert records["bad"]["unsharded_collected"] == records["clean"]["unsharded_collected"] == 19

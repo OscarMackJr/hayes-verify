@@ -116,3 +116,29 @@ Orchestrator's reading: no Hayes file changes for the input fix, so the fifth pa
 is HEAD when it starts. The orchestrator does not move the EMS checkout and does not ask the EMS
 session to; the developer does that, or tells the EMS session to. The fifth pass 1 starts only after
 `tests/test_demo0_summary.py` run alone reads 0 failed, and on the developer's word.
+
+## Addendum 3, 2026-10-16 (after 7bfb0c6aa1)
+
+The EMS session reported the EMS checkout detached at `62a8955dc28d9458cd1167fad314926e057c31fc`
+with three modified tracked files stashed and 115 untracked entries, set up on the developer's
+direct instruction. The orchestrator's pre-check of the two ids alone read `2 failed in 751.16s
+(0:12:31)`, with mismatches now `ems_branch` and `EXTERNAL_REPOSITORIES_MODIFIED`. The committed
+authority record's `ems` block reads branch `feature/ems-aa3-archive-applicability-authority`, tag
+`ems-v0.6.0-wave2c`, `dirty_path_count_raw` 116, `dirty_path_count_filtered` 108 (pattern `.pytest*`).
+No pass was launched.
+
+### Q6, header "DEMO-0 ids" (verbatim)
+
+With EMS at 62a8955 the commit now matches, but both tests still fail (2 failed in 751 s), now on 'ems_branch' and 'EXTERNAL_REPOSITORIES_MODIFIED'. The DEMO-0 record expects EMS on branch feature/ems-aa3-archive-applicability-authority (not detached) at 62a8955, tag ems-v0.6.0-wave2c, and exactly 116 untracked entries (108 not .pytest*). That branch now points at a5d25f5, and ems-71 counts 115 untracked. Matching would mean moving an EMS branch and reproducing an exact untracked-file count, which is staging EMS to fit the test. I don't recommend that. The pass has not started. How should this go?
+
+Options offered:
+1. "List them as known failures (Recommended)": Treat these two ids as known failures caused by real EMS drift, alongside the eleven: a governed change to EXPECTED_FAILED_IDS and 40-08's expected count. This needs your rulings on the signed items and a review round, then a new frozen commit and the fifth pass. EMS goes back to its branch and the stash is restored first.
+2. "Recreate the recorded EMS state": You set EMS so its branch name points at 62a8955 and the untracked counts are exactly 116 and 108. Then I re-check and run the pass. This is fiddly, and it shapes the input to fit the test.
+3. "Change the Hayes test": Plan an edit so the provenance check doesn't depend on the live EMS identity. This weakens AUTH-01 drift detection, and needs a plan and a review round.
+4. "Stop for now": No pass and no change. EMS goes back to its branch on your word, and Phase 40 waits.
+
+**Selection (verbatim):** "List them as known failures (Recommended)"
+
+Orchestrator's reading: Q6 supersedes the Q5 route (EMS at 62a8955 for the pass). The change to
+`EXPECTED_FAILED_IDS` and to 40-08's expected count is not made until its scope is reported and the
+developer rules on the signed items it touches; nothing in this addendum is that ruling.

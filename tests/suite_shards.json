@@ -284,7 +284,8 @@
         "tests/test_portfolio_purity.py",
         "tests/test_release_integrity_family.py",
         "tests/test_repository_filesystem_family.py",
-        "tests/test_stream_adapter_aa4.py"
+        "tests/test_stream_adapter_aa4.py",
+        "tests/test_suite_shard_six_measurement.py"
       ],
       "collected": 1735,
       "seconds": 2923.06

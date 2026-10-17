@@ -33,16 +33,16 @@ stands in for the other.
 
 ### Re-sharding — start ruling Q1; RS1-RS4
 
-- [ ] **SHARD-01**: The governed full suite runs as six serial shards from one committed manifest. Every
+- [x] **SHARD-01**: The governed full suite runs as six serial shards from one committed manifest. Every
       collected test file is assigned to exactly one shard, and a named test fails on a dropped or a
       duplicated file.
-- [ ] **SHARD-02**: Shard assignment uses the Phase 39 close-run timings (RS3). Every test file with no
+- [x] **SHARD-02**: Shard assignment uses the Phase 39 close-run timings (RS3). Every test file with no
       measured time carries a recorded estimate under one stated rule, and assignment refuses an untimed
       file that has no estimate.
-- [ ] **SHARD-03**: All six shards are measured at one frozen commit, each under 3600 s, with the failed
+- [x] **SHARD-03**: All six shards are measured at one frozen commit, each under 3600 s, with the failed
       ids equal to the known failing ids. The result is a new measurement record;
       `SUITE-MEASURE-PHASE-39.json` is byte-unchanged.
-- [ ] **SHARD-04**: Every existing pinned assertion, procedure document or record the six-shard change
+- [x] **SHARD-04**: Every existing pinned assertion, procedure document or record the six-shard change
       touches is named in the plan and superseded under a recorded developer ruling. The Phase 39
       measurement record, `39-DISPOSITION.md` and the GATE-02 record stay byte-identical.
 - [ ] **SHARD-05**: After the last build phase and before the closing gate, all six shards are measured
@@ -164,10 +164,10 @@ stands in for the other.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| SHARD-01 | Phase 40 | Pending |
-| SHARD-02 | Phase 40 | Pending |
-| SHARD-03 | Phase 40 | Pending |
-| SHARD-04 | Phase 40 | Pending |
+| SHARD-01 | Phase 40 | Complete (2026-10-17, by hand: six-shard manifest at 40-05; `tests/test_suite_shard_partition.py` planted dropped and doubled files; fifth pass union equals collect-only, `PROBLEMS 0`) |
+| SHARD-02 | Phase 40 | Complete (2026-10-17, by hand: close-run junit timings plus `tests/suite_estimates.json`; `tests/test_suite_shard_six_tools.py` refuses an untimed file with no estimate) |
+| SHARD-03 | Phase 40 | Complete (2026-10-17, by hand: `SUITE-MEASURE-PHASE-40.json` at f632eedfac, six shards at 0ea7d9c5b2, slowest 3586.83 s; failed ids the 13 of `EXPECTED_FAILED_IDS`, the 11 known plus the 2 DEMO-0 provenance ids by developer ruling `40-RULINGS-EXPECTED-IDS.md`; Phase 39 record unchanged) |
+| SHARD-04 | Phase 40 | Complete (2026-10-17, by hand: signed list R40 c9efeddc27; `tests/test_suite_shard_completeness_bound.py` at BOUND e052f4612d; `40-SHARD-SUPERSESSION.md` under G5; 39-DISPOSITION and GATE-02 unchanged) |
 | SHARD-05 | Phase 45 | Pending |
 | SVC-01 | Phase 41 | Pending |
 | SVC-02 | Phase 43 | Pending |

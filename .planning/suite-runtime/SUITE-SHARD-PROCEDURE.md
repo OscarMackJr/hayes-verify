@@ -168,8 +168,8 @@ frozen commit:
 ```
 
 It requires, by exact node id: the union of the six runs' ids equals the whole-tree id set; no id
-appears in two runs; the failed set equals the eleven expected ids (the nine ids of the tool's
-`KNOWN_FAILED_IDS` plus the two S13 timeout ids of `tests/test_demo0_terminal_determinism.py`);
+appears in two runs; the failed set equals the thirteen ids of the tool's `EXPECTED_FAILED_IDS` (the
+nine `KNOWN_FAILED_IDS`, two S13 timeout ids, two provenance ids of `tests/test_demo0_summary.py`);
 no error id appears; and no id is skipped other than the one Phase 39 id held in a literal set
 inside `union_problems`,
 `tests/test_demo1a_run_entrypoint.py::test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed`

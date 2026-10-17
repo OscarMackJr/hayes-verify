@@ -1,15 +1,15 @@
 {
   "manifest_version": 1,
-  "measured": false,
-  "unsharded_collected": null,
+  "measured": true,
+  "unsharded_collected": 7227,
   "shards": [
     {
       "name": "shard-1",
       "files": [
         "tests/test_demo0_summary_mutation_kills.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 46,
+      "seconds": 2992.53
     },
     {
       "name": "shard-2",
@@ -62,8 +62,8 @@
         "tests/test_test_quality_ctrl026_ctrl032_ctrl060.py",
         "tests/test_test_quality_family.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1493,
+      "seconds": 3296.49
     },
     {
       "name": "shard-3",
@@ -117,8 +117,8 @@
         "tests/test_suite_shard_completeness.py",
         "tests/test_suite_shard_partition.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1151,
+      "seconds": 3074.73
     },
     {
       "name": "shard-4",
@@ -173,8 +173,8 @@
         "tests/test_governance_gate_mutation_kills.py",
         "tests/test_stream_mutation_proof.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1497,
+      "seconds": 3586.83
     },
     {
       "name": "shard-5",
@@ -230,8 +230,8 @@
         "tests/test_stream_git_object_provider.py",
         "tests/test_stream_identity_authority.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1305,
+      "seconds": 3241.42
     },
     {
       "name": "shard-6",
@@ -286,8 +286,8 @@
         "tests/test_repository_filesystem_family.py",
         "tests/test_stream_adapter_aa4.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1735,
+      "seconds": 2923.06
     }
   ]
 }

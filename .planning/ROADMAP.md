@@ -230,7 +230,7 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
 - [x] **Phase 40: Six-Shard Governed Suite** - The full suite runs as six serial shards from one
   committed manifest built on the Phase 39 close-run timings, each measured under 3600 s, with every
   superseded pin named and ruled by the developer
-- [ ] **Phase 41: Run Request Contract & Pure Lifecycle Core** - A run request is a closed schema whose
+- [x] **Phase 41: Run Request Contract & Pure Lifecycle Core** - A run request is a closed schema whose
   every missing field, profile mismatch and bad authorization is refused with its own reason code, and
   the lifecycle's legal transitions are a pure, total table, with no I/O and no edit to certified code
 - [ ] **Phase 42: Run Store & Persistent Lifecycle** - Accepted runs persist an immutable manifest and a
@@ -2117,7 +2117,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
-| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | In Progress | - |
+| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |

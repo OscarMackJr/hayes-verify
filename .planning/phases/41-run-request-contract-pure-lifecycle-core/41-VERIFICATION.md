@@ -1,7 +1,7 @@
 ---
 phase: 41-run-request-contract-pure-lifecycle-core
 verified: 2026-10-18T00:00:00Z
-status: human_needed
+status: passed
 score: 5/5 roadmap success criteria verified
 overrides_applied: 0
 human_verification:
@@ -22,7 +22,7 @@ lifecycle's states and legal transitions exist as a pure, total table that touch
 certified code. The request identity model, the state vocabulary, the module names and count, and any
 tripwire or pinned-count bump are ruled by the developer in this phase's discussion or at a checkpoint.
 **Verified:** 2026-10-18
-**Status:** human_needed
+**Status:** passed (was human_needed; both human items resolved 2026-10-18, see the end of this report)
 **Re-verification:** No (initial verification; no prior 41-VERIFICATION.md existed)
 
 ## Goal Achievement
@@ -146,3 +146,20 @@ No success criterion failed. All five roadmap success criteria and all five requ
 
 _Verified: 2026-10-18_
 _Verifier: Claude (gsd-verifier)_
+
+## Human verification resolved (2026-10-18, appended by the orchestrator)
+
+Both items above are resolved. Everything earlier in this report is unchanged.
+
+1. **WR41-01..04 ruled** by the developer at the orchestrator's own AskUserQuestion, one question per
+   call, recorded verbatim in `41-RULINGS-WR.md` (c78276808f). WR41-01 is fixed at c295c2396f.
+   WR41-02 is deferred to Phase 44. WR41-03 is declared at 8fbc6ab2df (test-only). WR41-04 is
+   accepted as EXPIRED. The applied evidence is in `41-REVIEW-DISPOSITION.md` (a353365f67).
+2. **Governed six-shard full suite run** at the developer's instruction, frozen at a353365f67:
+   7336 passed, 13 failed, 1 skipped of 7350. The collection check and the union check both print
+   `PROBLEMS 0`, the failed set equals the thirteen `EXPECTED_FAILED_IDS`, and the slowest shard ran
+   2094.80 s. The record is `41-FULL-SUITE.md`. `measure-record` was not run, so the Phase 40
+   measurement and the manifest are unchanged.
+
+The two post-verification code changes (c295c2396f src+test, 8fbc6ab2df test) are inside the
+full-suite frozen commit. Criteria 1-5 remain VERIFIED. Status: passed.

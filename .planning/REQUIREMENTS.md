@@ -51,23 +51,23 @@ stands in for the other.
 
 ### Service contract and entry — start rulings Q3, Q4
 
-- [ ] **SVC-01**: A run request has one closed schema. It binds the target repository, an exact 40-hex
+- [x] **SVC-01**: A run request has one closed schema. It binds the target repository, an exact 40-hex
       commit SHA, the profile digest, the EMS authority pin and the run authorization id. A request with
       any of these missing or empty is refused with that field's own reason code.
 - [ ] **SVC-02**: The service is a Python library with exactly one `-m` command and JSON output. It opens
       no network listener and adds no dependency (`pyproject.toml` byte-unchanged).
-- [ ] **SVC-03**: The requested profile and control set are validated against the approved 21-control
+- [x] **SVC-03**: The requested profile and control set are validated against the approved 21-control
       profile before any side effect. A mismatch is refused with its own reason code.
-- [ ] **SVC-04**: A run authorization that is absent, malformed, expired, out of scope for the request, or
+- [x] **SVC-04**: A run authorization that is absent, malformed, expired, out of scope for the request, or
       already consumed is refused, each with a distinct reason code. EMS applicability authority is checked
       separately and is never read as run authorization.
-- [ ] **SVC-05**: Every new service module is swept by a network-import gate and a purity gate created in
+- [x] **SVC-05**: Every new service module is swept by a network-import gate and a purity gate created in
       the same plan as the module. The AA4 sealed-record schema, the `aa4_*` modules and the certified
       demo1a, demo1b, demo2 and demo3 code are byte-unchanged, each proven by a named pin test.
 
 ### Run lifecycle and store — start rulings Q3, Q11
 
-- [ ] **LIFE-01**: A run has a declared set of states and legal transitions. An illegal transition is
+- [x] **LIFE-01**: A run has a declared set of states and legal transitions. An illegal transition is
       refused, and the current state is derived from the run's write-once records, never from a mutable
       status file.
 - [ ] **LIFE-02**: An immutable run manifest is written once when a request is accepted. It binds the
@@ -169,12 +169,12 @@ stands in for the other.
 | SHARD-03 | Phase 40 | Complete (2026-10-17, by hand: `SUITE-MEASURE-PHASE-40.json` at f632eedfac, six shards at 0ea7d9c5b2, slowest 3586.83 s; failed ids the 13 of `EXPECTED_FAILED_IDS`, the 11 known plus the 2 DEMO-0 provenance ids by developer ruling `40-RULINGS-EXPECTED-IDS.md`; Phase 39 record unchanged) |
 | SHARD-04 | Phase 40 | Complete (2026-10-17, by hand: signed list R40 c9efeddc27; `tests/test_suite_shard_completeness_bound.py` at BOUND e052f4612d; `40-SHARD-SUPERSESSION.md` under G5; 39-DISPOSITION and GATE-02 unchanged) |
 | SHARD-05 | Phase 45 | Pending |
-| SVC-01 | Phase 41 | Pending |
+| SVC-01 | Phase 41 | Complete (2026-10-18, by hand: closed `schemas/run_service_request.schema.json`; `tests/test_run_service_request.py::test_each_field_degenerate_value_is_refused_with_its_own_code`; 41-VERIFICATION.md SC1) |
 | SVC-02 | Phase 43 | Pending |
-| SVC-03 | Phase 41 | Pending |
-| SVC-04 | Phase 41 | Pending |
-| SVC-05 | Phase 41 | Pending |
-| LIFE-01 | Phase 41 | Pending |
+| SVC-03 | Phase 41 | Complete (2026-10-18, by hand: stage 2 `SVC_PROFILE_DIGEST_MISMATCH` / `SVC_CONTROL_SET_MISMATCH`; `::test_no_refusal_path_creates_a_file`; 41-VERIFICATION.md SC2) |
+| SVC-04 | Phase 41 | Complete (2026-10-18, by hand: five codes, `tests/test_run_service_authorization.py::test_five_defects_give_five_distinct_codes`, EMS-as-authorization refused, CR41-01 per-scope-member test; 41-VERIFICATION.md SC3) |
+| SVC-05 | Phase 41 | Complete (2026-10-18, by hand: gates for both Phase 41 modules created in their plans; `tests/test_run_service_pins.py` 45 files byte-unchanged at ba327723bc; 41-VERIFICATION.md SC5. Every later `run_service_*` module must keep the rule: `tests/test_run_service_gates.py` sweeps the glob) |
+| LIFE-01 | Phase 41 | Complete (2026-10-18, by hand: nine states, 12 legal pairs, 81-pair totality test, `derive_state` fold, no status field; 41-VERIFICATION.md SC4. The write-once records the fold reads arrive in Phase 42 (LIFE-02..05)) |
 | LIFE-02 | Phase 42 | Pending |
 | LIFE-03 | Phase 42 | Pending |
 | LIFE-04 | Phase 42 | Pending |

@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v6.0
 milestone_name: DEMO-4 — Generalized Assessment Run Service
 status: executing
-stopped_at: PHASE 41 EXECUTED 2026-10-18, VERIFIED human_needed 5/5 (/gsd-execute-phase 41, run unattended at the developer's instruction 'go as far as you can unattended'; 4/4 plans by sequential executors: 41-01 0d70e257aa..22443b17d3, 41-02 1309144b78..77b863a1a7, 41-03 02a22c5732..f0539252dc, 41-04 8c093f6f78..4d1b1d76f7; orchestrator re-ran the phase files after each wave, 123 then 126 passed; pinned set byte-unchanged vs ba327723bc; phase-gate affected sweep 4 failed / 1584 passed, all 4 in EXPECTED_FAILED_IDS; code review 89652af98b: CR41-01 critical fixed additively at 25140402d3 (mutant 69 passed -> 2 failed), disposition da0d9571e7; verification + 41-HUMAN-UAT.md 7c36f597fc). STOPPED AT THE HUMAN GATE, phase NOT Complete: the developer must (1) rule on WR41-01..04 (41-REVIEW-DISPOSITION.md) and (2) decide whether to run the governed six-shard full suite (41-VALIDATION.md:24). Neither has been ruled; nothing here records a ruling. REQUIREMENTS.md boxes not ticked. Still pending and not Phase 41's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
+stopped_at: PHASE 41 COMPLETE 2026-10-18 (4/4 plans; verification passed 5/5 after both human items resolved). The developer ruled WR41-01..04 at the orchestrator's own AskUserQuestion, one question per call (41-RULINGS-WR.md c78276808f): WR41-01 fixed c295c2396f, WR41-02 deferred to Phase 44 (URL case/.git canonicalisation is a Phase 44 idempotency input), WR41-03 declared 8fbc6ab2df, WR41-04 accepted EXPIRED. Governed six-shard full suite at the developer's instruction, frozen a353365f67: 7336 passed / 13 failed (exactly EXPECTED_FAILED_IDS) / 1 skipped (known) of 7350, collect-check and union-check PROBLEMS 0, slowest shard 2094.80 s; measure-record NOT run (Phase 40 measurement and manifest unchanged) - 41-FULL-SUITE.md. REQUIREMENTS SVC-01/03/04/05 and LIFE-01 ticked by hand. No SECURITY.md yet - /gsd-secure-phase 41 before Phase 42. Next - /gsd-discuss-phase 42 or /gsd-plan-phase 42. Still pending and not Phase 41's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-10-18
-last_activity_desc: Phase 41 executed 4/4 and verified human_needed 5/5; awaiting WR41-01..04 rulings and the full-suite decision.
+last_activity_desc: Phase 41 complete (4/4, verified passed 5/5; WR41 rulings applied; full suite 7336/13/1 PROBLEMS 0).
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 7
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 13
   completed_plans: 13
-  percent: 14
+  percent: 29
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
 # 2026-10-13: Phase 40 planned, 8 plans (40-01..08) -> plans 0/8; percent unchanged (phases).
@@ -25,6 +25,7 @@ progress:
 # 2026-10-17: 40-08 executed; Phase 40 Complete (9/9, ROADMAP Progress row; 40-VERIFICATION.md passed 4/4) -> completed_phases 1 of 7, plans 9/9, percent 1/7 = 14.3 -> 14.
 # 2026-10-17: Phase 41 planned, 4 plans (41-01..04) -> plans 9/13; percent unchanged (phases).
 # 2026-10-18: 41-01..41-04 executed (SUMMARYs committed; ROADMAP 4/4 In Progress; verified human_needed, not Complete) -> plans 13/13; percent unchanged (phases).
+# 2026-10-18: Phase 41 Complete (4/4, ROADMAP Progress row; 41-VERIFICATION.md passed 5/5) -> completed_phases 2 of 7, plans 13/13, percent 2/7 = 28.6 -> 29.
 # The v5.0 derivation below is history (shipped 7/7, 75/75).
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.

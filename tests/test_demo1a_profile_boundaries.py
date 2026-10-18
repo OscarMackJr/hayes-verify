@@ -1133,10 +1133,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_lifecycle.py",
             "run_service_request.py",
             "run_service_chain.py",
+            "run_service_store.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 55
+    assert len(outside) == 56
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

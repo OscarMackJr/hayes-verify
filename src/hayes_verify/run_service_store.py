@@ -1,0 +1,582 @@
+"""The run store's impure half: root refusals, exclusive publishes, submit, append and read.
+
+Decisions D42-01..D42-06, D42-17 and D42-19, and rulings R42-01, R42-02 and R42-03, are carried out
+here. The pure half, `run_service_chain`, builds every record and verifies every log; this module
+only places those bytes on disk and reads them back.
+
+Layout below the injected store root:
+
+* `<store_root>/runs/<run_id>/manifest.json`
+* `<store_root>/runs/<run_id>/events/NNNN-<STATE>.json`
+* `<store_root>/journal/NNNNNN-<REASON_CODE>.json`
+
+The store root must already exist; it is never created (D42-02). It is refused, before anything is
+created, when it is at or under `evidence/` or `generated/` of the repository root, at or under
+`.planning/`, equal to the repository root, absent, or itself a link or junction (D42-01). The
+check runs as a first-match chain of `(CODE, predicate_name)` pairs whose predicates are looked up
+by name at call time, and the protected-tree identity walk is copied from the demo3 fixture entry
+and the certified package writer, never imported (D42-03).
+
+`store_root` and `repository_root` are required keyword-only arguments of every public function.
+Nothing is discovered from the environment, the module location or the working directory (D42-04,
+T-1-28). Every instant and the Hayes code commit are injected too (D42-13).
+
+A written record is never deleted or overwritten (D42-06, R42-01). Each record is published by
+`tempfile.mkstemp` in the target directory, an `os.write` loop, `os.fsync`, `os.close`, then
+`os.link` to its final name: an existing name refuses with `STORE_RECORD_EXISTS`, and there is no
+rename or replace fallback and no existence pre-check, because the link is the enforcement. The
+only removal in this module is of the temporary name `mkstemp` returned, in `_remove_temporary`.
+
+An accepted request opens a run: its manifest, then RECEIVED, VALIDATED and AUTHORIZED, all at the
+one injected `now` (D42-17). A refused request writes one journal entry and no run directory
+(D42-19); the entry records the request's `run_authorization_id` when well formed (R42-03). An
+invalid `now`, a ledger that is not a `frozenset` and a malformed Hayes commit are caller errors,
+raised before anything is written and never journaled (R42-02).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+from typing import Final
+
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_lifecycle as lifecycle
+from hayes_verify import run_service_request as request_contract
+
+PROTECTED_DIRECTORY_NAMES: Final[tuple[str, ...]] = ("evidence", "generated")
+PLANNING_DIRECTORY_NAMES: Final[tuple[str, ...]] = (".planning",)
+
+RUNS_DIRECTORY_NAME: Final[str] = "runs"
+EVENTS_DIRECTORY_NAME: Final[str] = "events"
+JOURNAL_DIRECTORY_NAME: Final[str] = "journal"
+MANIFEST_FILE_NAME: Final[str] = "manifest.json"
+
+# Copied from the certified package writer: the Windows mount-point (junction) reparse tag and the
+# two extended-length prefixes that `os.path.realpath` never strips on its own.
+_WINDOWS_MOUNT_POINT_TAG: Final[int] = 0xA0000003
+_UNC_EXTENDED_PREFIX: Final[str] = "\\\\?\\UNC\\"
+_EXTENDED_PREFIX: Final[str] = "\\\\?\\"
+
+STORE_ROOT_UNDER_PROTECTED_TREE: Final[str] = "STORE_ROOT_UNDER_PROTECTED_TREE"
+STORE_ROOT_UNDER_PLANNING: Final[str] = "STORE_ROOT_UNDER_PLANNING"
+STORE_ROOT_IS_REPOSITORY_ROOT: Final[str] = "STORE_ROOT_IS_REPOSITORY_ROOT"
+STORE_ROOT_ABSENT: Final[str] = "STORE_ROOT_ABSENT"
+STORE_ROOT_IS_A_LINK: Final[str] = "STORE_ROOT_IS_A_LINK"
+
+_ROOT_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (STORE_ROOT_UNDER_PROTECTED_TREE, "_root_outside_protected_trees"),
+    (STORE_ROOT_UNDER_PLANNING, "_root_outside_planning"),
+    (STORE_ROOT_IS_REPOSITORY_ROOT, "_root_is_not_the_repository_root"),
+    (STORE_ROOT_ABSENT, "_root_exists"),
+    (STORE_ROOT_IS_A_LINK, "_root_unlinked"),
+)
+ROOT_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _ROOT_CHECKS)
+
+STORE_RECORD_EXISTS: Final[str] = "STORE_RECORD_EXISTS"
+STORE_WRITE_FAILED: Final[str] = "STORE_WRITE_FAILED"
+STORE_RUN_ABSENT: Final[str] = "STORE_RUN_ABSENT"
+STORE_LOG_NOT_INTACT: Final[str] = "STORE_LOG_NOT_INTACT"
+STORE_TRANSITION_ILLEGAL: Final[str] = "STORE_TRANSITION_ILLEGAL"
+STORE_SEQUENCE_TAKEN: Final[str] = "STORE_SEQUENCE_TAKEN"
+STORE_JOURNAL_NOT_INTACT: Final[str] = "STORE_JOURNAL_NOT_INTACT"
+STORE_JOURNAL_SEQUENCE_TAKEN: Final[str] = "STORE_JOURNAL_SEQUENCE_TAKEN"
+
+_APPEND_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (STORE_LOG_NOT_INTACT, "_log_intact"),
+    (STORE_TRANSITION_ILLEGAL, "_step_legal"),
+    (STORE_SEQUENCE_TAKEN, "_sequence_free"),
+)
+APPEND_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _APPEND_CHECKS)
+
+_JOURNAL_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (STORE_JOURNAL_NOT_INTACT, "_journal_intact"),
+    (STORE_JOURNAL_SEQUENCE_TAKEN, "_journal_sequence_free"),
+)
+JOURNAL_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _JOURNAL_CHECKS)
+
+WRITE_REFUSAL_CODES: Final[tuple[str, ...]] = (
+    STORE_RECORD_EXISTS,
+    STORE_WRITE_FAILED,
+    STORE_RUN_ABSENT,
+    *APPEND_REFUSAL_CODES,
+    *JOURNAL_REFUSAL_CODES,
+)
+
+SUBMISSION_RUN_OPENED: Final[str] = "RUN_OPENED"
+SUBMISSION_JOURNALED: Final[str] = "REQUEST_JOURNALED"
+
+_TEMPORARY_PREFIX: Final[str] = ".record-"
+_TEMPORARY_SUFFIX: Final[str] = ".tmp"
+_RECORD_SUFFIX: Final[str] = ".json"
+
+
+class StoreRefusedError(RuntimeError):
+    """A store refusal: `code` is one of this module's `STORE_*` codes.
+
+    The detail never carries an operating-system error message, only its type name.
+    """
+
+    def __init__(self, code: str, *, detail: str = "") -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _write_failed(operation: str, exc: OSError) -> StoreRefusedError:
+    return StoreRefusedError(STORE_WRITE_FAILED, detail=f"{operation}: {type(exc).__name__}")
+
+
+# ---------------------------------------------------------------------------------------------
+# Root refusal (D42-01..D42-04): helpers copied from the certified writer and the demo3 fixture
+# entry, never imported (D42-03)
+# ---------------------------------------------------------------------------------------------
+
+
+def _is_path_like(value: object) -> bool:
+    return isinstance(value, (str, Path))
+
+
+def _strip_extended_prefix(text: str) -> str:
+    """Map a leading extended UNC prefix to a share prefix and drop a leading extended prefix."""
+    if text.startswith(_UNC_EXTENDED_PREFIX):
+        return "\\\\" + text[len(_UNC_EXTENDED_PREFIX) :]
+    if text.startswith(_EXTENDED_PREFIX):
+        return text[len(_EXTENDED_PREFIX) :]
+    return text
+
+
+def _normalised(path: object) -> Path:
+    """`os.path.realpath(path)` (non-strict), with the extended-length prefix stripped."""
+    return Path(_strip_extended_prefix(os.path.realpath(path)))
+
+
+def _is_reparse_link(path: object) -> bool:
+    """True for a directory junction or a symlink; False, never raising, when it cannot be read.
+
+    `os.path.islink` is False for a junction, so the mount-point reparse tag is checked too.
+    """
+    try:
+        if os.path.islink(path):
+            return True
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == _WINDOWS_MOUNT_POINT_TAG
+    except OSError:
+        return False
+
+
+def _folded_parts(path: Path) -> tuple[str, ...]:
+    """The parts of `path` after the writer's resolution, each folded for comparison."""
+    return tuple(part.casefold() for part in _normalised(path).parts)
+
+
+def _identity_of(path: Path) -> tuple[int, int] | None:
+    """The (device, index) identity of what `path` names, links followed; None when absent."""
+    try:
+        found = path.stat()
+    except FileNotFoundError:
+        return None
+    return (found.st_dev, found.st_ino)
+
+
+def _identity_walk_forms(store_root: Path) -> tuple[Path, ...]:
+    """The two forms whose ancestors are read for identity: absolute with links kept, and as the
+    certified writer resolves it."""
+    return (Path(store_root).absolute(), _normalised(Path(store_root)))
+
+
+def _identity_reaches(store_root: Path, repository_root: Path, names: tuple[str, ...]) -> bool:
+    """True (refuse) when the store root is, or lies under, an existing directory `names` of the
+    repository root by filesystem identity, or when identity cannot be decided."""
+    namespace = globals()
+    try:
+        held: list[tuple[int, int]] = []
+        for name in names:
+            identity = namespace["_identity_of"](Path(repository_root) / name)
+            if identity is not None:
+                held.append(identity)
+        if not held:
+            return False
+        if any(identity[1] == 0 for identity in held):
+            return True
+        for form in namespace["_identity_walk_forms"](store_root):
+            for location in (form, *form.parents):
+                found = namespace["_identity_of"](location)
+                if found is None:
+                    continue
+                if found in held or found[1] == 0:
+                    return True
+    except (OSError, ValueError):
+        return True
+    return False
+
+
+def _resolved_location_is_not_local(store_root: Path) -> bool:
+    """True (refuse) unless the resolved path starts with one ASCII drive letter and a colon. A
+    share, an extended share and a form with no drive cannot be decided by identity."""
+    drive = _normalised(Path(store_root)).drive
+    return not (len(drive) == 2 and drive[1] == ":" and drive[0].isascii() and drive[0].isalpha())
+
+
+def _root_outside_named_trees(
+    store_root: object, repository_root: object, names: tuple[str, ...]
+) -> bool:
+    """True when the store root is neither one of the `names` directories of the repository root
+    nor inside one, by folded text, locality and identity. A non-path argument refuses."""
+    if not _is_path_like(store_root) or not _is_path_like(repository_root):
+        return False
+    try:
+        root = _folded_parts(Path(store_root))
+        for name in names:
+            named = _folded_parts(Path(repository_root) / name)
+            if root[: len(named)] == named:
+                return False
+        if globals()["_resolved_location_is_not_local"](store_root):
+            return False
+        if globals()["_identity_reaches"](store_root, repository_root, names):
+            return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def _root_outside_protected_trees(store_root: object, repository_root: object) -> bool:
+    """True when the store root is outside `evidence/` and `generated/` (D42-01)."""
+    return _root_outside_named_trees(store_root, repository_root, PROTECTED_DIRECTORY_NAMES)
+
+
+def _root_outside_planning(store_root: object, repository_root: object) -> bool:
+    """True when the store root is outside `.planning/` (D42-01)."""
+    return _root_outside_named_trees(store_root, repository_root, PLANNING_DIRECTORY_NAMES)
+
+
+def _root_is_not_the_repository_root(store_root: object, repository_root: object) -> bool:
+    """False when the store root is the repository root by folded resolved text or by identity."""
+    if not _is_path_like(store_root) or not _is_path_like(repository_root):
+        return False
+    try:
+        if _folded_parts(Path(store_root)) == _folded_parts(Path(repository_root)):
+            return False
+        mine = _identity_of(Path(store_root))
+        theirs = _identity_of(Path(repository_root))
+        if mine is not None and mine == theirs:
+            return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def _root_exists(store_root: object, repository_root: object) -> bool:
+    """True when the store root exists and is a directory. The store never creates it."""
+    if not _is_path_like(store_root):
+        return False
+    try:
+        return Path(store_root).is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
+def _root_unlinked(store_root: object, repository_root: object) -> bool:
+    """True when the store root, as given and made absolute, is not itself a link or junction."""
+    if not _is_path_like(store_root):
+        return False
+    try:
+        candidate = Path(store_root).absolute()
+        return not _is_link(candidate) and not _is_reparse_link(candidate)
+    except (OSError, ValueError):
+        return False
+
+
+def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> str | None:
+    """The code of the first predicate in `checks` that does not hold, or None."""
+    namespace = globals()
+    for code, predicate_name in checks:
+        if not namespace[predicate_name](*arguments):
+            return code
+    return None
+
+
+def store_root_refusal(*, store_root: Path, repository_root: Path) -> str | None:
+    """The first root refusal code, or None. Reads only; creates nothing (D42-01, D42-04)."""
+    return globals()["_first_refusal"](_ROOT_CHECKS, store_root, repository_root)
+
+
+def _require_root(store_root: Path, repository_root: Path) -> Path:
+    code = store_root_refusal(store_root=store_root, repository_root=repository_root)
+    if code is not None:
+        raise StoreRefusedError(code, detail="the store root is refused")
+    return Path(store_root)
+
+
+# ---------------------------------------------------------------------------------------------
+# Exclusive publish (D42-06, R42-01)
+# ---------------------------------------------------------------------------------------------
+
+
+def _remove_temporary(tmp_name: str) -> None:
+    """Remove the temporary name `mkstemp` returned; the module's only removal. Never raises."""
+    try:
+        os.unlink(tmp_name)
+    except OSError:
+        return
+
+
+def _publish_exclusive(data: bytes, *, record_path: Path) -> None:
+    """Publish `data` at `record_path`, which must not exist. The link is the enforcement."""
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=_TEMPORARY_PREFIX, suffix=_TEMPORARY_SUFFIX, dir=record_path.parent
+        )
+    except OSError as exc:
+        raise _write_failed("create a temporary file", exc) from exc
+    try:
+        try:
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(fd, view) :]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError as exc:
+            raise _write_failed("write and fsync", exc) from exc
+        try:
+            os.link(tmp_name, record_path)
+        except FileExistsError as exc:
+            raise StoreRefusedError(STORE_RECORD_EXISTS, detail=record_path.name) from exc
+        except OSError as exc:
+            raise _write_failed("publish", exc) from exc
+    finally:
+        _remove_temporary(tmp_name)
+
+
+# ---------------------------------------------------------------------------------------------
+# Directories and listings
+# ---------------------------------------------------------------------------------------------
+
+
+def _run_directory(store_root: Path, run_id: object) -> Path:
+    """The run directory; a run id that is not `SVC-` and 64 lowercase hex is refused first."""
+    if type(run_id) is not str or re.fullmatch(chain.RUN_ID_PATTERN, run_id) is None:
+        raise ValueError("run_id is not SVC- followed by 64 lowercase hex")
+    return Path(store_root) / RUNS_DIRECTORY_NAME / run_id
+
+
+def _is_record_name(name: str) -> bool:
+    return not name.startswith(".") and name.endswith(_RECORD_SUFFIX)
+
+
+def _records_in(directory: Path) -> tuple[tuple[str, bytes], ...]:
+    """The record files of `directory` as sorted `(name, bytes)` pairs; `()` when absent."""
+    if not directory.is_dir():
+        return ()
+    names = sorted(entry.name for entry in directory.iterdir() if _is_record_name(entry.name))
+    return tuple((name, (directory / name).read_bytes()) for name in names)
+
+
+def _name_taken(directory: object, prefix: str) -> bool:
+    """True when any name in `directory` starts with `prefix`, or the listing cannot be read."""
+    try:
+        return any(entry.name.startswith(prefix) for entry in Path(directory).iterdir())
+    except (OSError, TypeError, ValueError):
+        return True
+
+
+# ---------------------------------------------------------------------------------------------
+# Append checks (RESEARCH Pitfall 1): an exclusive name is not an exclusive sequence number
+# ---------------------------------------------------------------------------------------------
+
+
+def _log_intact(
+    events_directory: object, manifest: object, events: object, entered_state: object
+) -> bool:
+    """True when the run's log verifies with no finding."""
+    return chain.verify_chain(manifest, events) == ()
+
+
+def _step_legal(
+    events_directory: object, manifest: object, events: object, entered_state: object
+) -> bool:
+    """True when entering `entered_state` after the log's last state is a ruled transition."""
+    try:
+        if len(events) == 0:
+            return entered_state == lifecycle.RECEIVED
+        last = json.loads(events[-1][1].decode("utf-8"))
+        return lifecycle.is_legal(last["entered_state"], entered_state) is True
+    except (TypeError, ValueError, KeyError, IndexError, AttributeError, RecursionError):
+        return False
+
+
+def _sequence_free(
+    events_directory: object, manifest: object, events: object, entered_state: object
+) -> bool:
+    """True when no name in the events directory already holds the next sequence number."""
+    try:
+        prefix = f"{len(events) + 1:04d}-"
+    except TypeError:
+        return False
+    return not _name_taken(events_directory, prefix)
+
+
+def _journal_intact(journal_directory: object, entries: object) -> bool:
+    """True when the journal verifies with no finding."""
+    return chain.verify_journal(entries) == ()
+
+
+def _journal_sequence_free(journal_directory: object, entries: object) -> bool:
+    """True when no name in the journal directory already holds the next sequence number."""
+    try:
+        prefix = f"{len(entries) + 1:06d}-"
+        if not Path(journal_directory).is_dir():
+            return True
+    except (OSError, TypeError, ValueError):
+        return False
+    return not _name_taken(journal_directory, prefix)
+
+
+# ---------------------------------------------------------------------------------------------
+# Public functions: the roots are required keyword-only arguments of every one (D42-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def write_manifest(manifest: dict, *, store_root: Path, repository_root: Path) -> str:
+    """Publish a run manifest at `runs/<run_id>/manifest.json`; returns the run id."""
+    root = _require_root(store_root, repository_root)
+    if type(manifest) is not dict or manifest.get("record_kind") != chain.MANIFEST_RECORD_KIND:
+        raise ValueError("manifest is not a run-service manifest record")
+    run_id = manifest.get("run_id")
+    run_directory = _run_directory(root, run_id)
+    data = chain.record_bytes(manifest)
+    try:
+        (run_directory / EVENTS_DIRECTORY_NAME).mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise _write_failed("create the run directory", exc) from exc
+    _publish_exclusive(data, record_path=run_directory / MANIFEST_FILE_NAME)
+    return run_id
+
+
+def append_event(
+    *,
+    run_id: str,
+    entered_state: str,
+    entered_at_utc: str,
+    store_root: Path,
+    repository_root: Path,
+    terminal_record_sha256: str | None = None,
+    reason_code: str | None = None,
+) -> str:
+    """Append the next event of a run after the fork guard; returns the event's file name."""
+    root = _require_root(store_root, repository_root)
+    run_directory = _run_directory(root, run_id)
+    manifest_path = run_directory / MANIFEST_FILE_NAME
+    if not manifest_path.is_file():
+        raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
+    manifest = manifest_path.read_bytes()
+    events_directory = run_directory / EVENTS_DIRECTORY_NAME
+    events = _records_in(events_directory)
+    code = _first_refusal(_APPEND_CHECKS, events_directory, manifest, events, entered_state)
+    if code is not None:
+        raise StoreRefusedError(code, detail=run_id)
+    sequence = len(events) + 1
+    previous = chain.sha256_hex(events[-1][1] if events else manifest)
+    event = chain.event_for(
+        run_id=run_id,
+        sequence=sequence,
+        entered_state=entered_state,
+        entered_at_utc=entered_at_utc,
+        previous_sha256=previous,
+        terminal_record_sha256=terminal_record_sha256,
+        reason_code=reason_code,
+    )
+    name = chain.event_name(sequence, entered_state)
+    _publish_exclusive(chain.record_bytes(event), record_path=events_directory / name)
+    return name
+
+
+def read_run(
+    *, run_id: str, store_root: Path, repository_root: Path
+) -> tuple[bytes, tuple[tuple[str, bytes], ...]]:
+    """The manifest bytes and the sorted `(name, bytes)` events of a run."""
+    root = _require_root(store_root, repository_root)
+    run_directory = _run_directory(root, run_id)
+    manifest_path = run_directory / MANIFEST_FILE_NAME
+    if not manifest_path.is_file():
+        raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
+    return manifest_path.read_bytes(), _records_in(run_directory / EVENTS_DIRECTORY_NAME)
+
+
+def read_journal(*, store_root: Path, repository_root: Path) -> tuple[tuple[str, bytes], ...]:
+    """The sorted `(name, bytes)` entries of the rejected-request journal; `()` when none."""
+    root = _require_root(store_root, repository_root)
+    return _records_in(root / JOURNAL_DIRECTORY_NAME)
+
+
+def submit_request(
+    request: object,
+    authorization: object,
+    *,
+    consumed_ids: frozenset,
+    now: str,
+    hayes_code_commit: str,
+    store_root: Path,
+    repository_root: Path,
+) -> tuple[str, str]:
+    """Open a run for an accepted request, or journal a refused one (D42-17, D42-19).
+
+    Returns `(SUBMISSION_RUN_OPENED, run_id)` or `(SUBMISSION_JOURNALED, entry_name)`. The
+    authorization record is never written anywhere, and nothing is consumed here.
+    """
+    root = _require_root(store_root, repository_root)
+    if not request_contract.is_utc_instant(now):
+        raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
+    if type(consumed_ids) is not frozenset:
+        raise TypeError(
+            "consumed_ids must be a frozenset of consumed authorization ids, not "
+            + type(consumed_ids).__name__
+        )
+    if (
+        type(hayes_code_commit) is not str
+        or re.fullmatch(request_contract.COMMIT_SHA_PATTERN, hayes_code_commit) is None
+    ):
+        raise ValueError("hayes_code_commit must be a 40-hex lowercase commit")
+    code = request_contract.evaluate_request(request, authorization, consumed_ids, now)
+    if code is None:
+        manifest = chain.manifest_for(request, authorization, hayes_code_commit=hayes_code_commit)
+        run_id = write_manifest(manifest, store_root=root, repository_root=repository_root)
+        for state in (lifecycle.RECEIVED, lifecycle.VALIDATED, lifecycle.AUTHORIZED):
+            append_event(
+                run_id=run_id,
+                entered_state=state,
+                entered_at_utc=now,
+                store_root=root,
+                repository_root=repository_root,
+            )
+        return (SUBMISSION_RUN_OPENED, run_id)
+    journal_directory = root / JOURNAL_DIRECTORY_NAME
+    entries = _records_in(journal_directory)
+    refusal = _first_refusal(_JOURNAL_CHECKS, journal_directory, entries)
+    if refusal is not None:
+        raise StoreRefusedError(refusal, detail=code)
+    previous = chain.sha256_hex(entries[-1][1]) if entries else chain.JOURNAL_GENESIS_SHA256
+    sequence = len(entries) + 1
+    entry = chain.journal_entry_for(
+        sequence=sequence,
+        reason_code=code,
+        submitted=request,
+        entered_at_utc=now,
+        previous_sha256=previous,
+    )
+    data = chain.record_bytes(entry)
+    name = chain.journal_entry_name(sequence, code)
+    try:
+        journal_directory.mkdir(exist_ok=True)
+    except OSError as exc:
+        raise _write_failed("create the journal directory", exc) from exc
+    _publish_exclusive(data, record_path=journal_directory / name)
+    return (SUBMISSION_JOURNALED, name)

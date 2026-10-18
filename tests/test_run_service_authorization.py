@@ -798,3 +798,23 @@ def test_the_module_reads_no_clock(tmp_path: Path) -> None:
     imported = tmp_path / "time_plant.py"
     imported.write_bytes(b"import time\n")
     assert clock_reads(imported) == ["time_plant.py:1: import time"]
+
+
+# CR41-01 (41-REVIEW.md): every other OUT_OF_SCOPE case mutates scope.commit_sha only, so a
+# comparison that dropped target_repository or profile_digest stayed green. One well-formed
+# mismatch per scope member; the mapping has no default, so a fourth member raises KeyError.
+OTHER_SCOPE_VALUES: Final[dict[str, str]] = {
+    "target_repository": "https://github.com/oscarmackjr-twg/OtherRepository",
+    "commit_sha": OTHER_COMMIT,
+    "profile_digest": OTHER_DIGEST,
+}
+
+
+@pytest.mark.parametrize("member", sorted(SCOPE_FIELDS))
+def test_each_scope_member_mismatch_is_out_of_scope(member: str) -> None:
+    record = _mutated(("scope", member), OTHER_SCOPE_VALUES[member])
+    assert record["scope"][member] != _request()[member]
+    assert Draft202012Validator(SCHEMA).is_valid(record)
+    refused = SVC_AUTHORIZATION_OUT_OF_SCOPE
+    assert check_authorization(_request(), record, frozenset(), NOW) == refused
+    assert evaluate_request(_request(), record, frozenset(), NOW) == refused

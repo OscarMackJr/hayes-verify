@@ -2117,7 +2117,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
-| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 0/4 | Planned | - |
+| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | In Progress | - |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |

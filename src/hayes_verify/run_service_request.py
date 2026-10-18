@@ -199,12 +199,17 @@ def _control_set_matches(request: object) -> bool:
 
 
 def _ems_pin_matches(request: object) -> bool:
+    # WR41-01 (developer ruling, 41-RULINGS-WR.md): the path is compared here as well as in stage 1,
+    # so stage 2 fails closed when it is called on its own.
     commit = _pin_field(request, "ems_commit")
+    path = _pin_field(request, "authority_path")
     blob = _pin_field(request, "authority_blob")
     return (
         type(commit) is str
+        and type(path) is str
         and type(blob) is str
         and commit == CONFIRMED_EMS_COMMIT
+        and path == AUTHORITY_PATH
         and blob == CONFIRMED_AUTHORITY_BLOB
     )
 

@@ -786,3 +786,12 @@ def test_is_utc_instant_accepts_only_the_zulu_form_and_real_dates() -> None:
     )
     for value in refused:
         assert is_utc_instant(value) is False, repr(value)
+
+
+def test_stage_two_alone_refuses_a_wrong_authority_path() -> None:
+    # WR41-01 (developer ruling, 41-RULINGS-WR.md): stage 2 compares the whole pin, path included,
+    # so a direct caller of check_profile_and_control_set cannot pass a wrong path through.
+    assert check_profile_and_control_set(copy.deepcopy(VALID)) is None
+    for wrong in ("x", "registry/other.json", AUTHORITY_PATH.upper(), AUTHORITY_PATH + "\n"):
+        request = _with(("ems_authority_pin", "authority_path"), wrong)
+        assert check_profile_and_control_set(request) == SVC_EMS_PIN_MISMATCH, repr(wrong)

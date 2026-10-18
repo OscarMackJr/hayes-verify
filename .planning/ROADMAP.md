@@ -1950,7 +1950,7 @@ tripwire or pinned-count bump are ruled by the developer in this phase's discuss
      the module; named pin tests prove the AA4 sealed-record schema, the `aa4_*` modules and the
      certified demo1a, demo1b, demo2 and demo3 code are byte-unchanged, and each gate fails on a planted
      violation.
-**Plans**: TBD
+**Plans**: 4 plans, waves 1-4 sequential (every plan edits the shard manifest and the estimates file, and one pytest process runs at a time): 41-01 D41-15/P41-02 certified-code blob pins (45 files); 41-02 lifecycle table and fold, purity and network gates, tripwire 52->53; 41-03 request schema, stages 1-2, identity, exact-closure gate, tripwire 53->54; 41-04 authorization schema, stage 3 (five defect codes plus the P41-03 clock code), evaluate_request, phase-gate affected sweep
 
 ### Phase 42: Run Store & Persistent Lifecycle
 **Goal**: An accepted request becomes a persisted run whose history cannot be silently rewritten: an
@@ -2117,7 +2117,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 38. Closing Gate -- Run Request & Blocking Ruling | v5.0 | 11/11 | Complete | 2026-10-12 |
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
-| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 0/TBD | Not started | - |
+| 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 0/4 | Planned | - |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |

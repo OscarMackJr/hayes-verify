@@ -1095,7 +1095,13 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     Phase 37 (R37-P1, developer selection 2026-10-09, 'Pre-register 2, 50 -> 52 (Recommended)'):
     the fixture entry demo3_fixture_run.py and the launcher fixture_package_launcher.py are
     pre-registered, and each lands in the same commit as its bump. The count goes from 50 to 51
-    with the entry and from 51 to 52 with the launcher."""
+    with the entry and from 51 to 52 with the launcher.
+
+    Phase 41 (D41-13 and P41-01, developer selections 2026-10-17, 'Two steps 52->53->54
+    (Recommended)'): the lifecycle module run_service_lifecycle.py and the request module
+    run_service_request.py are pre-registered, and each lands in the same commit as its bump. The
+    count goes from 52 to 53 with the lifecycle module (plan 41-02) and from 53 to 54 with the
+    request module (plan 41-03); the count outside new_since_phase_23 stays 35."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1118,10 +1124,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo3_control_evaluators.py",
             "demo3_fixture_run.py",
             "fixture_package_launcher.py",
+            "run_service_lifecycle.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 52
+    assert len(outside) == 53
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

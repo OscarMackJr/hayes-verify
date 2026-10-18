@@ -13,6 +13,11 @@
       "summary_line": "14 passed in 1.56s"
     },
     {
+      "path": "tests/test_run_service_lifecycle.py",
+      "seconds": 0.23,
+      "summary_line": "6 passed in 0.23s"
+    },
+    {
       "path": "tests/test_run_service_pins.py",
       "seconds": 5.23,
       "summary_line": "6 passed in 5.23s"

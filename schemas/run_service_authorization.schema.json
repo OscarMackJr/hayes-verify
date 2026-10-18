@@ -1,0 +1,72 @@
+{
+  "$comment": "Closed record (D41-14); no status or consumed field: both are derived.",
+  "$id": "https://hayes-verify.local/schemas/run_service_authorization.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The permission to run (D41-05). EMS applicability authority is never accepted.",
+  "properties": {
+    "authorization_id": {
+      "description": "The id a request names as its run_authorization_id.",
+      "maxLength": 67,
+      "minLength": 7,
+      "pattern": "^(?!.*\\n)RSA-[A-Z0-9][A-Z0-9-]{2,62}$",
+      "type": "string"
+    },
+    "record_kind": {
+      "const": "RUN_SERVICE_AUTHORIZATION",
+      "type": "string"
+    },
+    "scope": {
+      "additionalProperties": false,
+      "description": "Out of scope means this differs from the request.",
+      "properties": {
+        "commit_sha": {
+          "maxLength": 40,
+          "minLength": 40,
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "profile_digest": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "target_repository": {
+          "maxLength": 200,
+          "pattern": "^(?!.*\\n)https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit_sha",
+        "profile_digest",
+        "target_repository"
+      ],
+      "type": "object"
+    },
+    "window_end_utc": {
+      "description": "Exclusive end, Z form.",
+      "maxLength": 20,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "type": "string"
+    },
+    "window_start_utc": {
+      "description": "Inclusive start, Z form.",
+      "maxLength": 20,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "authorization_id",
+    "record_kind",
+    "scope",
+    "window_end_utc",
+    "window_start_utc"
+  ],
+  "title": "Run-service authorization",
+  "type": "object"
+}

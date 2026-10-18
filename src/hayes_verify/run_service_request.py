@@ -17,6 +17,15 @@ returns the first refusal code, or None when every check in its chain passes. Th
 request is the sha256 of the canonical text of its six fields, with the control ids sorted and
 no volatile field (D41-01); its run id carries the whole digest (D41-02). This module writes
 nothing and reads nothing.
+
+Stage 3, run authorization (`check_authorization`, plan 41-04), takes the clock as the `now`
+argument and never reads one (D41-07). The window is start-inclusive and end-exclusive, and the
+chain is first-match: this deliberately diverges from aa4 `evaluate_run_authorization`, whose end
+is inclusive and which reports every applicable code. The consumed set is a `frozenset` argument,
+and Phase 41 takes no position on how it is read (D41-08); any other ledger type is a caller
+error raised as `TypeError`, so a missing ledger never reads as an empty one. The clock code is a
+caller error outside the five authorization defects (P41-03). `evaluate_request` runs the three
+stages in the ruled order: request shape, then profile and control set, then authorization.
 """
 
 from __future__ import annotations
@@ -288,3 +297,158 @@ def request_digest(request: object) -> str:
 def run_id_for(request: object) -> str:
     """`RUN_ID_PREFIX` followed by the full 64-hex request digest (D41-02)."""
     return RUN_ID_PREFIX + request_digest(request)
+
+
+AUTHORIZATION_RECORD_KIND: Final[str] = "RUN_SERVICE_AUTHORIZATION"
+AUTHORIZATION_FIELDS: Final[frozenset[str]] = frozenset(
+    {"record_kind", "authorization_id", "window_start_utc", "window_end_utc", "scope"}
+)
+SCOPE_FIELDS: Final[frozenset[str]] = frozenset(
+    {"target_repository", "commit_sha", "profile_digest"}
+)
+
+SVC_CLOCK_INSTANT_INVALID: Final[str] = "SVC_CLOCK_INSTANT_INVALID"
+SVC_AUTHORIZATION_ABSENT: Final[str] = "SVC_AUTHORIZATION_ABSENT"
+SVC_AUTHORIZATION_MALFORMED: Final[str] = "SVC_AUTHORIZATION_MALFORMED"
+SVC_AUTHORIZATION_EXPIRED: Final[str] = "SVC_AUTHORIZATION_EXPIRED"
+SVC_AUTHORIZATION_OUT_OF_SCOPE: Final[str] = "SVC_AUTHORIZATION_OUT_OF_SCOPE"
+SVC_AUTHORIZATION_ALREADY_CONSUMED: Final[str] = "SVC_AUTHORIZATION_ALREADY_CONSUMED"
+
+
+def _authorization_field(authorization: object, name: str) -> object:
+    if type(authorization) is not dict:
+        return _ABSENT
+    return authorization.get(name, _ABSENT)
+
+
+def _scope_field(authorization: object, name: str) -> object:
+    scope = _authorization_field(authorization, "scope")
+    if type(scope) is not dict:
+        return _ABSENT
+    return scope.get(name, _ABSENT)
+
+
+def _now_ok(request: object, authorization: object, consumed_ids: object, now: object) -> bool:
+    return is_utc_instant(now)
+
+
+def _authorization_supplied_for_request(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> bool:
+    """False for no authorization, and for a record naming a different request's id (P41-03)."""
+    if authorization is None:
+        return False
+    identifier = _authorization_field(authorization, "authorization_id")
+    if type(identifier) is not str:
+        return True
+    wanted = _field(request, "run_authorization_id")
+    return type(wanted) is str and identifier == wanted
+
+
+def _scope_well_formed(scope: object) -> bool:
+    if type(scope) is not dict or set(scope) != SCOPE_FIELDS:
+        return False
+    target = scope["target_repository"]
+    return (
+        type(target) is str
+        and len(target) <= TARGET_REPOSITORY_MAX_LENGTH
+        and _matches(TARGET_REPOSITORY_PATTERN, target)
+        and _matches(COMMIT_SHA_PATTERN, scope["commit_sha"])
+        and _matches(DIGEST_PATTERN, scope["profile_digest"])
+    )
+
+
+def _authorization_well_formed(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> bool:
+    if type(authorization) is not dict or set(authorization) != AUTHORIZATION_FIELDS:
+        return False
+    kind = authorization["record_kind"]
+    return (
+        type(kind) is str
+        and kind == AUTHORIZATION_RECORD_KIND
+        and _matches(AUTHORIZATION_ID_PATTERN, authorization["authorization_id"])
+        and is_utc_instant(authorization["window_start_utc"])
+        and is_utc_instant(authorization["window_end_utc"])
+        and _scope_well_formed(authorization["scope"])
+    )
+
+
+def _authorization_in_window(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> bool:
+    """`start <= now < end` on fixed-width `Z` strings, whose order is time order (D41-07)."""
+    start = _authorization_field(authorization, "window_start_utc")
+    end = _authorization_field(authorization, "window_end_utc")
+    if not (is_utc_instant(now) and is_utc_instant(start) and is_utc_instant(end)):
+        return False
+    return start <= now < end
+
+
+def _authorization_in_scope(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> bool:
+    for name in sorted(SCOPE_FIELDS):
+        granted = _scope_field(authorization, name)
+        asked = _field(request, name)
+        if type(granted) is not str or type(asked) is not str or granted != asked:
+            return False
+    return True
+
+
+def _authorization_not_consumed(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> bool:
+    identifier = _authorization_field(authorization, "authorization_id")
+    return (
+        type(consumed_ids) is frozenset
+        and type(identifier) is str
+        and identifier not in consumed_ids
+    )
+
+
+_AUTHORIZATION_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (SVC_CLOCK_INSTANT_INVALID, "_now_ok"),
+    (SVC_AUTHORIZATION_ABSENT, "_authorization_supplied_for_request"),
+    (SVC_AUTHORIZATION_MALFORMED, "_authorization_well_formed"),
+    (SVC_AUTHORIZATION_EXPIRED, "_authorization_in_window"),
+    (SVC_AUTHORIZATION_OUT_OF_SCOPE, "_authorization_in_scope"),
+    (SVC_AUTHORIZATION_ALREADY_CONSUMED, "_authorization_not_consumed"),
+)
+AUTHORIZATION_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(
+    code for code, _name in _AUTHORIZATION_CHECKS
+)
+AUTHORIZATION_DEFECT_CODES: Final[tuple[str, ...]] = AUTHORIZATION_REFUSAL_CODES[1:]
+REFUSAL_CODES: Final[tuple[str, ...]] = (
+    REQUEST_REFUSAL_CODES + PROFILE_REFUSAL_CODES + AUTHORIZATION_REFUSAL_CODES
+)
+
+
+def _require_ledger(consumed_ids: object) -> None:
+    if type(consumed_ids) is not frozenset:
+        raise TypeError(
+            "consumed_ids must be a frozenset of consumed authorization ids, not "
+            + type(consumed_ids).__name__
+        )
+
+
+def check_authorization(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> str | None:
+    """Stage 3: the first run-authorization refusal code, or None (D41-07, D41-08, P41-03)."""
+    _require_ledger(consumed_ids)
+    return _first_refusal(_AUTHORIZATION_CHECKS, request, authorization, consumed_ids, now)
+
+
+def evaluate_request(
+    request: object, authorization: object, consumed_ids: object, now: object
+) -> str | None:
+    """The first refusal of stage 1, then stage 2, then stage 3, or None (D41-06)."""
+    _require_ledger(consumed_ids)
+    code = check_request(request)
+    if code is not None:
+        return code
+    code = check_profile_and_control_set(request)
+    if code is not None:
+        return code
+    return check_authorization(request, authorization, consumed_ids, now)

@@ -2,7 +2,7 @@
 phase: 42-run-store-persistent-lifecycle
 date: 2026-10-18
 source: the orchestrator's own AskUserQuestion, one question per call, in the /gsd-plan-phase 42 session
-covers: R42-01..R42-05, the open questions of 42-RESEARCH.md (Open Questions 1-4 and Assumption A5), and nothing else
+covers: R42-01..R42-05, the open questions of 42-RESEARCH.md (Open Questions 1-4 and Assumption A5); R42-06, the planner's revision-1 observation on roots under a junction; and nothing else
 ---
 
 # Phase 42 — developer rulings on the research open questions
@@ -80,3 +80,21 @@ for a root at or under .git/, under every spelling, with its own leg test. This 
 D42-21.
 
 **Selection (verbatim):** "Keep D42-01 as ruled (Recommended)"
+
+## R42-06, header "Under-link" (verbatim)
+
+Raised by the planner's revision 1, not by the research.
+
+**Question:** D42-01 refuses a store root that IS a link or junction. Measured: a root that is not
+itself a link but sits UNDER a junction (e.g. <junction to repo root>/docs) is accepted, for both the
+real and the fake repository. Protected targets reached through a junction (…/evidence, …/.planning,
+the root itself) are still refused, because the walk resolves identity. How should this be ruled?
+
+**Options offered:** "Accept as ruled, pin it (Recommended)" — This is D42-01 as written: only the
+final component is checked for being a link, and identity resolution still catches protected trees.
+Add the measured row (<junction>/docs gives None) to the pre-registered table, plus an `accept` threat
+row. / "Refuse any link on the path" — New ruling D42-21: refuse a root if any ancestor component
+is a link or junction, with its own code and leg test. tmp_path itself is under the in-repo
+.pytest-temp; that path is not a link, but this has to be measured.
+
+**Selection (verbatim):** "Accept as ruled, pin it (Recommended)"

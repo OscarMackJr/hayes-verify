@@ -111,8 +111,23 @@ VALID_AUTHORIZATION: Final[dict] = {
     },
 }
 
+# WR41-03 (developer ruling, 41-RULINGS-WR.md, "Declare all seven"): every window value the hand
+# check refuses and the schema's pattern admits, February 30 and the six the review found.
+OUT_OF_RANGE_INSTANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("leap_second", "2026-06-30T23:59:60Z"),
+    ("hour_24", "2026-10-01T24:00:00Z"),
+    ("second_61", "2026-10-01T00:00:61Z"),
+    ("year_zero", "0000-10-01T00:00:00Z"),
+    ("month_zero", "2026-00-01T00:00:00Z"),
+    ("day_91", "2026-10-91T00:00:00Z"),
+)
 HAND_STRICTER_THAN_SCHEMA: Final[frozenset[str]] = frozenset(
     {"window_start_utc:calendar_invalid", "window_end_utc:calendar_invalid"}
+    | {
+        field + ":" + label
+        for field in ("window_start_utc", "window_end_utc")
+        for label, _value in OUT_OF_RANGE_INSTANTS
+    }
 )
 
 UNICODE_ONE: Final[str] = chr(0x0661)
@@ -203,6 +218,7 @@ def _degenerate_values(path: tuple[str, ...]) -> tuple[tuple[str, object], ...]:
             ("date_only", "2026-10-01"),
             ("plus_offset", "2026-10-01T00:00:00+00:00"),
             ("calendar_invalid", CALENDAR_INVALID),
+            *OUT_OF_RANGE_INSTANTS,
             ("fractional", valid[:-1] + ".000Z"),
             ("lowercase_z", valid[:-1] + "z"),
             ("unicode_digit", valid[:3] + UNICODE_ONE + valid[4:]),

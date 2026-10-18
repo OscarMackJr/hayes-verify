@@ -1,0 +1,471 @@
+"""D42-08 / SC3: the run-service store offers no delete and no overwrite, and stays network-free.
+
+* `test_the_store_offers_no_delete_and_no_overwrite` is the SC3 AST gate in the R42-01 shape
+  (developer ruling "One gated unlink site"): exactly one unlink call in the store, spelled
+  `os.unlink(<parameter>)` inside `_remove_temporary`, whose one caller passes the second element
+  of `tempfile.mkstemp`'s return; no remove, rmtree, replace, rename, truncate, write_bytes,
+  write_text or fdopen call; no open in a writing mode. A clean synthetic store passes it and each
+  of fifteen planted controls turns it red.
+* The store's closure is exactly `STORE_TOPS` with no dynamic or I/O call site, and its own
+  first-party imports are exactly `STORE_FIRST_PARTY`.
+* The store is a member of the `run_service_*` network sweep, reads no clock, spells no Phase 15
+  discovery token and no control outcome token, and discovers no root from the module location,
+  the working directory or the environment (D42-04, T-1-28).
+* `import_closure`, `network_reach_problems`, `clock_reads`, `discovery_token_hits` and
+  `outcome_token_hits` are imported, as are `closure_problems` and `first_party_imports` from the
+  chain gates file; none is copied. Every planted text is assembled from fragments.
+
+Reproduction (never a bare `python`, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_run_service_store_gates.py
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Final
+
+import pytest
+from test_aa4_launcher_purity import import_closure
+from test_demo2_layer_confinement import DISCOVERY_TOKENS, network_reach_problems
+from test_run_service_authorization import clock_reads
+from test_run_service_chain_gates import closure_problems, first_party_imports
+from test_run_service_gates import discovery_token_hits, outcome_token_hits
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC = REPO_ROOT / "src" / "hayes_verify"
+STORE_MODULE = SRC / "run_service_store.py"
+STORE_MODULE_NAME = "hayes_verify.run_service_store"
+
+STORE_TOPS: Final[frozenset[str]] = frozenset(
+    {
+        "__future__",
+        "datetime",
+        "hashlib",
+        "hayes_verify",
+        "json",
+        "os",
+        "pathlib",
+        "re",
+        "tempfile",
+        "typing",
+    }
+)
+STORE_FIRST_PARTY: Final[frozenset[str]] = frozenset(
+    {
+        "hayes_verify.run_service_chain",
+        "hayes_verify.run_service_lifecycle",
+        "hayes_verify.run_service_request",
+    }
+)
+BANNED_CALLS: Final[frozenset[str]] = frozenset(
+    {
+        "remove",
+        "removedirs",
+        "rmdir",
+        "rmtree",
+        "replace",
+        "rename",
+        "truncate",
+        "write_bytes",
+        "write_text",
+        "fdopen",
+    }
+)
+_UNLINK: Final[str] = "un" + "link"
+_REMOVE_TEMPORARY: Final[str] = "_remove_" + "temporary"
+_WRITE_MODE_LETTERS: Final[str] = "wa+x"
+ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
+    {"get" + "cwd", "cw" + "d", "envi" + "ron", "get" + "env", "ho" + "me", "expand" + "user"}
+)
+_MODULE_LOCATION_NAME: Final[str] = "__fi" + "le__"
+
+
+def _callee_name(call: ast.Call) -> str | None:
+    function = call.func
+    if isinstance(function, ast.Name):
+        return function.id
+    if isinstance(function, ast.Attribute):
+        return function.attr
+    return None
+
+
+def _parents(tree: ast.AST) -> dict[ast.AST, ast.AST]:
+    found: dict[ast.AST, ast.AST] = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            found[child] = node
+    return found
+
+
+def _enclosing_function(
+    node: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return current
+        current = parents.get(current)
+    return None
+
+
+def _parameter_names(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+    arguments = function.args
+    names = [arg.arg for arg in arguments.posonlyargs + arguments.args + arguments.kwonlyargs]
+    if arguments.vararg is not None:
+        names.append(arguments.vararg.arg)
+    if arguments.kwarg is not None:
+        names.append(arguments.kwarg.arg)
+    return names
+
+
+def _open_mode(call: ast.Call) -> ast.expr | None:
+    for keyword in call.keywords:
+        if keyword.arg == "mode":
+            return keyword.value
+    if isinstance(call.func, ast.Attribute) and call.args:
+        first = call.args[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first
+    if len(call.args) >= 2:
+        return call.args[1]
+    return None
+
+
+def _is_mkstemp_call(value: ast.expr) -> bool:
+    return (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Attribute)
+        and value.func.attr == "mkstemp"
+        and isinstance(value.func.value, ast.Name)
+        and value.func.value.id == "tempfile"
+    )
+
+
+def _bound_by_mkstemp(name: str, function: ast.AST | None) -> bool:
+    """True when `name` is bound exactly once in `function`, as the second element of a
+    two-element tuple assigned from `tempfile.mkstemp(...)`."""
+    if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return False
+    if name in _parameter_names(function):
+        return False
+    stores = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Store)
+    ]
+    if len(stores) != 1:
+        return False
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+            continue
+        target = node.targets[0]
+        if (
+            isinstance(target, ast.Tuple)
+            and len(target.elts) == 2
+            and target.elts[1] is stores[0]
+            and _is_mkstemp_call(node.value)
+        ):
+            return True
+    return False
+
+
+def record_mutation_problems(path: Path) -> list[str]:
+    """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    parents = _parents(tree)
+    problems: list[str] = []
+    unlink_sites: list[ast.Call] = []
+    remove_calls: list[ast.Call] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name == _REMOVE_TEMPORARY and len(_parameter_names(node)) != 1:
+                problems.append(f"{_REMOVE_TEMPORARY} parameters: {len(_parameter_names(node))}")
+            continue
+        if not isinstance(node, ast.Call):
+            continue
+        name = _callee_name(node)
+        if name in BANNED_CALLS:
+            problems.append(f"banned call: {name}")
+        elif name == "open":
+            mode = _open_mode(node)
+            if mode is None:
+                pass
+            elif isinstance(mode, ast.Constant) and isinstance(mode.value, str):
+                if any(letter in mode.value for letter in _WRITE_MODE_LETTERS):
+                    problems.append(f"write-mode open: {mode.value!r}")
+            else:
+                problems.append("write-mode open: <dynamic>")
+        elif name == _UNLINK:
+            unlink_sites.append(node)
+        elif name == _REMOVE_TEMPORARY:
+            remove_calls.append(node)
+    if len(unlink_sites) != 1:
+        problems.append(f"{_UNLINK} sites: {len(unlink_sites)}")
+    for site in unlink_sites:
+        function = site.func
+        is_os_form = (
+            isinstance(function, ast.Attribute)
+            and isinstance(function.value, ast.Name)
+            and function.value.id == "os"
+            and len(site.args) == 1
+            and not site.keywords
+            and isinstance(site.args[0], ast.Name)
+        )
+        if not is_os_form:
+            problems.append(f"{_UNLINK} is not os.{_UNLINK}")
+        enclosing = _enclosing_function(site, parents)
+        if enclosing is None or enclosing.name != _REMOVE_TEMPORARY:
+            problems.append(f"{_UNLINK} outside {_REMOVE_TEMPORARY}")
+            continue
+        parameters = _parameter_names(enclosing)
+        argument = site.args[0] if len(site.args) == 1 else None
+        if (
+            len(parameters) != 1
+            or not isinstance(argument, ast.Name)
+            or argument.id != parameters[0]
+        ):
+            problems.append(f"{_UNLINK} argument is not the parameter")
+    if len(remove_calls) != 1:
+        problems.append(f"{_REMOVE_TEMPORARY} call sites: {len(remove_calls)}")
+    else:
+        call = remove_calls[0]
+        argument = call.args[0] if len(call.args) == 1 and not call.keywords else None
+        if not isinstance(argument, ast.Name) or not _bound_by_mkstemp(
+            argument.id, _enclosing_function(call, parents)
+        ):
+            problems.append(f"{_REMOVE_TEMPORARY} argument is not the mkstemp name")
+    return problems
+
+
+def environment_reads(path: Path) -> list[str]:
+    """Every read of the module location, the working directory or the environment, by AST."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    hits: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and (
+            node.id == _MODULE_LOCATION_NAME or node.id in ENVIRONMENT_NAMES
+        ):
+            hits.append(f"{path.name}:{node.lineno}: {node.id}")
+        elif isinstance(node, ast.Attribute) and node.attr in ENVIRONMENT_NAMES:
+            hits.append(f"{path.name}:{node.lineno}: {node.attr}")
+    return hits
+
+
+def _store_import_lines() -> str:
+    """The store module's own top-level import lines, so a plant differs by one item only."""
+    text = STORE_MODULE.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    kept = [
+        lines[node.lineno - 1]
+        for node in ast.parse(text).body
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    return "\n".join(kept) + "\n"
+
+
+def _plant(tmp_path: Path, name: str, extra: str) -> tuple[Path, str]:
+    path = tmp_path / f"{name}.py"
+    path.write_bytes((_store_import_lines() + extra).encode("utf-8"))
+    return path, f"planted.{name}"
+
+
+def test_the_helpers_are_imported_not_copied() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    def_keyword = "def" + " "
+    for helper_name in (
+        "import_closure",
+        "network_reach_problems",
+        "clock_reads",
+        "discovery_token_hits",
+        "outcome_token_hits",
+        "closure_problems",
+        "first_party_imports",
+    ):
+        assert def_keyword + helper_name not in source, helper_name
+    assert import_closure.__module__ == "test_aa4_launcher_purity"
+    assert network_reach_problems.__module__ == "test_demo2_layer_confinement"
+    assert clock_reads.__module__ == "test_run_service_authorization"
+    assert discovery_token_hits.__module__ == "test_run_service_gates"
+    assert outcome_token_hits.__module__ == "test_run_service_gates"
+    assert closure_problems.__module__ == "test_run_service_chain_gates"
+    assert first_party_imports.__module__ == "test_run_service_chain_gates"
+
+
+def test_the_store_closure_is_exactly_the_declared_set() -> None:
+    tops, dynamic = import_closure(STORE_MODULE, STORE_MODULE_NAME)
+    assert tops == STORE_TOPS, sorted(tops)
+    assert dynamic == [], dynamic
+    assert closure_problems(STORE_MODULE, STORE_MODULE_NAME, STORE_TOPS) == []
+    assert "subprocess" not in tops
+
+
+def test_the_store_first_party_imports_are_exactly_the_allowlist() -> None:
+    assert first_party_imports(STORE_MODULE) == set(STORE_FIRST_PARTY)
+
+
+def test_the_closure_checks_fire_on_planted_modules(tmp_path: Path) -> None:
+    assert closure_problems(STORE_MODULE, STORE_MODULE_NAME, STORE_TOPS) == []
+    path, module_name = _plant(tmp_path, "adds_shutil", "im" + "port " + "shu" + "til\n")
+    assert closure_problems(path, module_name, STORE_TOPS) == ["extra imports: ['shutil']"]
+    path, module_name = _plant(tmp_path, "calls_os_open", "fd = os.op" + "en('f', 0)\n")
+    assert closure_problems(path, module_name, STORE_TOPS) == ["dynamic/IO call sites: ['open']"]
+    entry_module = "demo3_" + "fixture_" + "run"
+    plant = "from hayes_verify " + "im" + "port " + entry_module + "\n"
+    path, _module_name = _plant(tmp_path, "adds_first_party", plant)
+    found = first_party_imports(path)
+    assert found - STORE_FIRST_PARTY == {"hayes_verify." + entry_module}, sorted(found)
+
+
+_CLEAN_STORE: Final[str] = (
+    "im" + "port os\n"
+    "im" + "port tempfile\n"
+    "from pathlib im" + "port Path\n"
+    "\n\n"
+    "def " + _REMOVE_TEMPORARY + "(tmp_name):\n"
+    "    try:\n"
+    "        os." + _UNLINK + "(tmp_name)\n"
+    "    except OSError:\n"
+    "        return\n"
+    "\n\n"
+    "def publish(data, record_path):\n"
+    "    fd, tmp_name = tempfile.mkstemp(dir=record_path.parent)\n"
+    "    try:\n"
+    "        os.write(fd, data)\n"
+    "        os.close(fd)\n"
+    "        os.link(tmp_name, record_path)\n"
+    "    finally:\n"
+    "        " + _REMOVE_TEMPORARY + "(tmp_name)\n"
+)
+_REMOVE_CALL: Final[str] = "        " + _REMOVE_TEMPORARY + "(tmp_name)\n"
+
+
+def _appended(body: str) -> str:
+    return _CLEAN_STORE + "\n\ndef extra(path, fd, other):\n" + body
+
+
+def _replaced(old: str, new: str) -> str:
+    assert _CLEAN_STORE.count(old) == 1, old
+    return _CLEAN_STORE.replace(old, new)
+
+
+MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
+    (
+        "unlink_of_another_name",
+        _replaced("os." + _UNLINK + "(tmp_name)", "os." + _UNLINK + "(other_name)"),
+        _UNLINK + " argument is not the parameter",
+    ),
+    (
+        "second_unlink_site",
+        _appended("    os." + _UNLINK + "(path)\n"),
+        _UNLINK + " sites: 2",
+    ),
+    ("os_remove", _appended("    os.re" + "move(path)\n"), "banned call: remove"),
+    (
+        "path_unlink",
+        _appended("    Path(path)." + _UNLINK + "()\n"),
+        _UNLINK + " is not os." + _UNLINK,
+    ),
+    ("shutil_rmtree", _appended("    shutil.rm" + "tree(path)\n"), "banned call: rmtree"),
+    ("os_replace", _appended("    os.re" + "place(path, other)\n"), "banned call: replace"),
+    ("os_rename", _appended("    os.re" + "name(path, other)\n"), "banned call: rename"),
+    (
+        "write_bytes",
+        _appended("    Path(path).write" + "_bytes(b'x')\n"),
+        "banned call: write_bytes",
+    ),
+    (
+        "write_text",
+        _appended("    Path(path).write" + "_text('x')\n"),
+        "banned call: write_text",
+    ),
+    ("open_w", _appended("    op" + "en(path, 'w')\n"), "write-mode open: 'w'"),
+    ("open_a", _appended("    op" + "en(path, 'a')\n"), "write-mode open: 'a'"),
+    ("open_r_plus", _appended("    op" + "en(path, 'r+')\n"), "write-mode open: 'r+'"),
+    ("fdopen_wb", _appended("    os.fd" + "open(fd, 'w" + "b')\n"), "banned call: fdopen"),
+    (
+        "second_remove_temporary_call",
+        _appended("    " + _REMOVE_TEMPORARY + "(path)\n"),
+        _REMOVE_TEMPORARY + " call sites: 2",
+    ),
+    (
+        "remove_temporary_of_record_path",
+        _replaced(_REMOVE_CALL, "        " + _REMOVE_TEMPORARY + "(record_path)\n"),
+        _REMOVE_TEMPORARY + " argument is not the mkstemp name",
+    ),
+)
+
+
+def test_the_store_offers_no_delete_and_no_overwrite() -> None:
+    assert record_mutation_problems(STORE_MODULE) == []
+
+
+def test_the_no_delete_gate_passes_a_clean_synthetic_store(tmp_path: Path) -> None:
+    clean = tmp_path / "clean_store.py"
+    clean.write_bytes(_CLEAN_STORE.encode("utf-8"))
+    assert record_mutation_problems(clean) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "expected"), MUTATION_PLANTS, ids=[plant[0] for plant in MUTATION_PLANTS]
+)
+def test_the_no_delete_gate_fires_on_planted_modules(
+    tmp_path: Path, name: str, text: str, expected: str
+) -> None:
+    assert text != _CLEAN_STORE, name
+    planted = tmp_path / f"{name}.py"
+    planted.write_bytes(text.encode("utf-8"))
+    problems = record_mutation_problems(planted)
+    assert expected in problems, (name, problems)
+
+
+def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:
+    swept = [(path, f"hayes_verify.{path.stem}") for path in sorted(SRC.glob("run_service_*.py"))]
+    stems = {path.stem for path, _name in swept}
+    assert stems >= {
+        "run_service_lifecycle",
+        "run_service_request",
+        "run_service_chain",
+        "run_service_store",
+    }, sorted(stems)
+    assert network_reach_problems(swept) == []
+    planted = _plant(tmp_path, "adds_socket", "im" + "port " + "sock" + "et\n")
+    problems = network_reach_problems([planted])
+    assert any("sock" + "et" in problem for problem in problems), problems
+
+
+def test_the_store_module_reads_no_clock(tmp_path: Path) -> None:
+    assert clock_reads(STORE_MODULE) == []
+    planted = tmp_path / "clock_plant.py"
+    planted.write_bytes(b"from datetime import datetime\n\nSTAMP = datetime.n" + b"ow()\n")
+    assert clock_reads(planted) == ["clock_plant.py:3: call now"]
+    imported = tmp_path / "time_plant.py"
+    imported.write_bytes(b"im" + b"port time\n")
+    assert clock_reads(imported) == ["time_plant.py:1: import time"]
+
+
+def test_the_store_module_spells_no_discovery_or_outcome_token(tmp_path: Path) -> None:
+    assert discovery_token_hits([STORE_MODULE]) == []
+    assert outcome_token_hits([STORE_MODULE]) == []
+    token_plant = tmp_path / "token_plant.py"
+    token_plant.write_bytes(("# " + DISCOVERY_TOKENS[2] + "\n").encode("utf-8"))
+    assert discovery_token_hits([token_plant]) == [f"token_plant.py: {DISCOVERY_TOKENS[2]}"]
+    outcome_plant = tmp_path / "outcome_plant.py"
+    outcome_plant.write_bytes(('X = "HUMAN_REVIEW' + '_REQUIRED"\n').encode("utf-8"))
+    assert outcome_token_hits([outcome_plant]) == [
+        "outcome_plant.py: constant " + "HUMAN_REVIEW" + "_REQUIRED"
+    ]
+
+
+def test_the_store_discovers_no_root_from_file_cwd_or_environment(tmp_path: Path) -> None:
+    assert environment_reads(STORE_MODULE) == []
+    plants = (
+        ("cwd_plant", "from pathlib im" + "port Path\nROOT = Path.cw" + "d()\n", "2: cw" + "d"),
+        ("environ_plant", "im" + "port os\nROOT = os.envi" + 'ron["X"]\n', "2: envi" + "ron"),
+        ("location_plant", "ROOT = __fi" + "le__\n", "1: " + _MODULE_LOCATION_NAME),
+    )
+    for name, text, expected in plants:
+        planted = tmp_path / f"{name}.py"
+        planted.write_bytes(text.encode("utf-8"))
+        assert environment_reads(planted) == [f"{name}.py:{expected}"], name

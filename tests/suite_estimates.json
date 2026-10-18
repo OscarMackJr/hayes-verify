@@ -23,6 +23,11 @@
       "summary_line": "6 passed in 5.23s"
     },
     {
+      "path": "tests/test_run_service_request.py",
+      "seconds": 0.42,
+      "summary_line": "38 passed in 0.42s"
+    },
+    {
       "path": "tests/test_run_service_request_gates.py",
       "seconds": 0.37,
       "summary_line": "5 passed in 0.37s"

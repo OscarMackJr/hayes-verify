@@ -237,3 +237,44 @@ consumption boundary (44).
 **Orchestrator-derived fact, not a ruling:** the v6.0 opening commit used by D41-15 is
 `ba327723bc234c68ba6e935f6d896cd445424098`. On 2026-10-17, `git diff --stat ba327723bc HEAD` over the
 pinned set was empty.
+
+## Planning-time rulings (2026-10-17, /gsd-plan-phase 41)
+
+After research, the orchestrator asked three questions, each by its own AskUserQuestion call in the
+main session. No subagent sat between any question and its answer. Options are quoted as offered; the
+selection is the developer's.
+
+### P41-01 Tripwire bump step
+Question: "D41-13 rules the tripwire end state (len(outside) 52 -> 54, new_since_phase_23 gains
+run_service_lifecycle.py and run_service_request.py, outside-new stays 35). The two modules land in
+different plans (41-02 lifecycle, 41-03 request), and the tripwire is red in any commit that adds a
+module without bumping. How should the bump be made?"
+- "Two steps 52->53->54 (Recommended)" -- 41-02 bumps to 53 adding run_service_lifecycle.py; 41-03
+  bumps to 54 adding run_service_request.py; one docstring paragraph citing D41-13.
+- "One step 52->54 in one plan"
+
+**Selected: "Two steps 52->53->54 (Recommended)"**
+
+### P41-02 Pin set extension
+Question: "D41-15's pin set is globbed as aa4_*, demo1a_*, demo1b_*, demo2_*, demo3_* plus
+schemas/aa4_sealed_run_record.schema.json (44 files). src/hayes_verify/fixture_package_launcher.py is
+Phase 37 certified demo3-layer code (it holds BOUND_AUTHORITY_BLOB) but matches none of those globs,
+so SC5 does not pin it as byte-unchanged. Extend the pin set?"
+- "Add it by name (Recommended)" -- the five globs plus fixture_package_launcher.py named explicitly
+  (45 files); the completeness leg covers the named file too.
+- "Keep D41-15 as ruled"
+
+**Selected: "Add it by name (Recommended)"**
+
+### P41-03 Unruled stage-3 inputs
+Question: "Stage 3 (authorization) keeps exactly five defect codes: ABSENT, MALFORMED, EXPIRED,
+OUT_OF_SCOPE, ALREADY_CONSUMED. Two inputs are unruled: an unparseable injected `now`, and an
+authorization record whose id differs from the request's run_authorization_id. How should they
+refuse?"
+- "Clock code + ABSENT (Recommended)" -- unparseable `now` -> a sixth caller-error code
+  SVC_CLOCK_INSTANT_INVALID, checked first and tested as outside the five; id mismatch ->
+  SVC_AUTHORIZATION_ABSENT.
+- "Fold both into the five"
+- "Clock code + OUT_OF_SCOPE"
+
+**Selected: "Clock code + ABSENT (Recommended)"**

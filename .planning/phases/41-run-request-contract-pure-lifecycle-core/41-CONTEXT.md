@@ -308,3 +308,20 @@ None. The discussion stayed within phase scope. The forks routed to later phases
 
 *Phase: 41-run-request-contract-pure-lifecycle-core*
 *Context gathered: 2026-10-17*
+
+## Planning-time rulings (appended 2026-10-17)
+
+Selected by the developer at the orchestrator's own AskUserQuestion during /gsd-plan-phase 41, one
+question per call; verbatim in `41-DISCUSSION-LOG.md` § Planning-time rulings. They extend, and do not
+re-open, D41-01..D41-15.
+
+- **P41-01 Tripwire in two steps.** 41-02 bumps `len(outside)` 52 -> 53 and adds
+  `run_service_lifecycle.py` to `new_since_phase_23`; 41-03 bumps 53 -> 54 and adds
+  `run_service_request.py`. `outside - new == 35` is untouched. The end state is D41-13's.
+- **P41-02 Pin set gains `fixture_package_launcher.py`.** The D41-15 pin test pins the five globs and
+  `schemas/aa4_sealed_run_record.schema.json` plus `src/hayes_verify/fixture_package_launcher.py`,
+  named explicitly (45 files). The completeness leg covers the named file.
+- **P41-03 Stage-3 unruled inputs.** An unparseable injected `now` is refused with a sixth,
+  caller-error code `SVC_CLOCK_INSTANT_INVALID`, checked first in stage 3 and tested as not one of the
+  five authorization defect codes. An authorization record whose id differs from the request's
+  `run_authorization_id` is refused `SVC_AUTHORIZATION_ABSENT`.

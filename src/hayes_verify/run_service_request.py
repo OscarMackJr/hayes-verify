@@ -1,0 +1,290 @@
+"""The run-service request contract: shape, profile and control set (D41-01..D41-04, D41-06).
+
+A request is refused in ordered stages, each a first-match chain of `(CODE, predicate_name)` pairs
+whose predicates are looked up by name at call time (D41-06):
+
+* stage 1, request shape (`check_request`): the request is an object holding exactly the six
+  bound fields, each well formed;
+* stage 2, profile and control set (`check_profile_and_control_set`): the profile digest, the
+  control list and the EMS authority pin equal the approved values injected below;
+* stage 3, run authorization, is added by plan 41-04.
+
+The EMS authority pin names the pinned applicability source. The run authorization id names the
+permission to run. The two are kept apart: neither stands in for the other.
+
+Every predicate is total: it returns a bool for any input and never raises. A stage function
+returns the first refusal code, or None when every check in its chain passes. The identity of a
+request is the sha256 of the canonical text of its six fields, with the control ids sorted and
+no volatile field (D41-01); its run id carries the whole digest (D41-02). This module writes
+nothing and reads nothing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime
+from typing import Final
+
+REQUEST_FIELDS: Final[frozenset[str]] = frozenset(
+    {
+        "target_repository",
+        "commit_sha",
+        "profile_digest",
+        "control_ids",
+        "ems_authority_pin",
+        "run_authorization_id",
+    }
+)
+EMS_PIN_FIELDS: Final[frozenset[str]] = frozenset(
+    {"ems_commit", "authority_path", "authority_blob"}
+)
+
+TARGET_REPOSITORY_PATTERN: Final[str] = (
+    "https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
+)
+TARGET_REPOSITORY_MAX_LENGTH: Final[int] = 200
+COMMIT_SHA_PATTERN: Final[str] = "[0-9a-f]{40}"
+DIGEST_PATTERN: Final[str] = "[0-9a-f]{64}"
+CONTROL_ID_PATTERN: Final[str] = "EMS-CTRL-[0-9]{3}"
+AUTHORIZATION_ID_PATTERN: Final[str] = "RSA-[A-Z0-9][A-Z0-9-]{2,62}"
+AUTHORITY_PATH: Final[str] = "registry/archive_assessment_applicability_authority.json"
+UTC_INSTANT_PATTERN: Final[str] = "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
+
+APPROVED_PROFILE_DIGEST: Final[str] = (
+    "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
+)
+APPROVED_CONTROL_IDS: Final[tuple[str, ...]] = (
+    "EMS-CTRL-009",
+    "EMS-CTRL-010",
+    "EMS-CTRL-011",
+    "EMS-CTRL-012",
+    "EMS-CTRL-013",
+    "EMS-CTRL-014",
+    "EMS-CTRL-015",
+    "EMS-CTRL-017",
+    "EMS-CTRL-018",
+    "EMS-CTRL-019",
+    "EMS-CTRL-020",
+    "EMS-CTRL-021",
+    "EMS-CTRL-022",
+    "EMS-CTRL-030",
+    "EMS-CTRL-033",
+    "EMS-CTRL-039",
+    "EMS-CTRL-042",
+    "EMS-CTRL-052",
+    "EMS-CTRL-062",
+    "EMS-CTRL-075",
+    "EMS-CTRL-079",
+)
+CONFIRMED_EMS_COMMIT: Final[str] = "62a8955dc28d9458cd1167fad314926e057c31fc"
+CONFIRMED_AUTHORITY_BLOB: Final[str] = "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b"
+RUN_ID_PREFIX: Final[str] = "SVC-"
+
+SVC_REQUEST_NOT_AN_OBJECT: Final[str] = "SVC_REQUEST_NOT_AN_OBJECT"
+SVC_REQUEST_UNKNOWN_FIELD: Final[str] = "SVC_REQUEST_UNKNOWN_FIELD"
+SVC_TARGET_REPOSITORY_INVALID: Final[str] = "SVC_TARGET_REPOSITORY_INVALID"
+SVC_COMMIT_SHA_INVALID: Final[str] = "SVC_COMMIT_SHA_INVALID"
+SVC_PROFILE_DIGEST_INVALID: Final[str] = "SVC_PROFILE_DIGEST_INVALID"
+SVC_CONTROL_IDS_INVALID: Final[str] = "SVC_CONTROL_IDS_INVALID"
+SVC_EMS_PIN_INVALID: Final[str] = "SVC_EMS_PIN_INVALID"
+SVC_EMS_PIN_UNKNOWN_FIELD: Final[str] = "SVC_EMS_PIN_UNKNOWN_FIELD"
+SVC_EMS_COMMIT_INVALID: Final[str] = "SVC_EMS_COMMIT_INVALID"
+SVC_EMS_AUTHORITY_PATH_INVALID: Final[str] = "SVC_EMS_AUTHORITY_PATH_INVALID"
+SVC_EMS_AUTHORITY_BLOB_INVALID: Final[str] = "SVC_EMS_AUTHORITY_BLOB_INVALID"
+SVC_RUN_AUTHORIZATION_ID_INVALID: Final[str] = "SVC_RUN_AUTHORIZATION_ID_INVALID"
+
+SVC_PROFILE_DIGEST_MISMATCH: Final[str] = "SVC_PROFILE_DIGEST_MISMATCH"
+SVC_CONTROL_SET_MISMATCH: Final[str] = "SVC_CONTROL_SET_MISMATCH"
+SVC_EMS_PIN_MISMATCH: Final[str] = "SVC_EMS_PIN_MISMATCH"
+
+_ABSENT: Final[object] = object()
+
+
+def _field(request: object, name: str) -> object:
+    """The value of `name` in `request`, or a private sentinel when it is absent or no object."""
+    if type(request) is not dict:
+        return _ABSENT
+    return request.get(name, _ABSENT)
+
+
+def _pin_field(request: object, name: str) -> object:
+    pin = _field(request, "ems_authority_pin")
+    if type(pin) is not dict:
+        return _ABSENT
+    return pin.get(name, _ABSENT)
+
+
+def _matches(pattern: str, value: object) -> bool:
+    return type(value) is str and re.fullmatch(pattern, value) is not None
+
+
+def _is_an_object(request: object) -> bool:
+    return type(request) is dict
+
+
+def _has_no_unknown_field(request: object) -> bool:
+    return type(request) is dict and all(key in REQUEST_FIELDS for key in request)
+
+
+def _target_repository_ok(request: object) -> bool:
+    value = _field(request, "target_repository")
+    return (
+        type(value) is str
+        and len(value) <= TARGET_REPOSITORY_MAX_LENGTH
+        and _matches(TARGET_REPOSITORY_PATTERN, value)
+    )
+
+
+def _commit_sha_ok(request: object) -> bool:
+    return _matches(COMMIT_SHA_PATTERN, _field(request, "commit_sha"))
+
+
+def _profile_digest_ok(request: object) -> bool:
+    return _matches(DIGEST_PATTERN, _field(request, "profile_digest"))
+
+
+def _control_ids_ok(request: object) -> bool:
+    value = _field(request, "control_ids")
+    return type(value) is list and all(_matches(CONTROL_ID_PATTERN, item) for item in value)
+
+
+def _ems_pin_is_an_object(request: object) -> bool:
+    pin = _field(request, "ems_authority_pin")
+    return type(pin) is dict and len(pin) > 0
+
+
+def _ems_pin_has_no_unknown_field(request: object) -> bool:
+    pin = _field(request, "ems_authority_pin")
+    return type(pin) is dict and all(key in EMS_PIN_FIELDS for key in pin)
+
+
+def _ems_commit_ok(request: object) -> bool:
+    return _matches(COMMIT_SHA_PATTERN, _pin_field(request, "ems_commit"))
+
+
+def _ems_authority_path_ok(request: object) -> bool:
+    value = _pin_field(request, "authority_path")
+    return type(value) is str and value == AUTHORITY_PATH
+
+
+def _ems_authority_blob_ok(request: object) -> bool:
+    return _matches(COMMIT_SHA_PATTERN, _pin_field(request, "authority_blob"))
+
+
+def _run_authorization_id_ok(request: object) -> bool:
+    return _matches(AUTHORIZATION_ID_PATTERN, _field(request, "run_authorization_id"))
+
+
+def _profile_digest_matches(request: object) -> bool:
+    value = _field(request, "profile_digest")
+    return type(value) is str and value == APPROVED_PROFILE_DIGEST
+
+
+def _control_set_matches(request: object) -> bool:
+    value = _field(request, "control_ids")
+    if type(value) is not list or not all(type(item) is str for item in value):
+        return False
+    return len(set(value)) == len(value) and sorted(value) == sorted(APPROVED_CONTROL_IDS)
+
+
+def _ems_pin_matches(request: object) -> bool:
+    commit = _pin_field(request, "ems_commit")
+    blob = _pin_field(request, "authority_blob")
+    return (
+        type(commit) is str
+        and type(blob) is str
+        and commit == CONFIRMED_EMS_COMMIT
+        and blob == CONFIRMED_AUTHORITY_BLOB
+    )
+
+
+_REQUEST_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (SVC_REQUEST_NOT_AN_OBJECT, "_is_an_object"),
+    (SVC_REQUEST_UNKNOWN_FIELD, "_has_no_unknown_field"),
+    (SVC_TARGET_REPOSITORY_INVALID, "_target_repository_ok"),
+    (SVC_COMMIT_SHA_INVALID, "_commit_sha_ok"),
+    (SVC_PROFILE_DIGEST_INVALID, "_profile_digest_ok"),
+    (SVC_CONTROL_IDS_INVALID, "_control_ids_ok"),
+    (SVC_EMS_PIN_INVALID, "_ems_pin_is_an_object"),
+    (SVC_EMS_PIN_UNKNOWN_FIELD, "_ems_pin_has_no_unknown_field"),
+    (SVC_EMS_COMMIT_INVALID, "_ems_commit_ok"),
+    (SVC_EMS_AUTHORITY_PATH_INVALID, "_ems_authority_path_ok"),
+    (SVC_EMS_AUTHORITY_BLOB_INVALID, "_ems_authority_blob_ok"),
+    (SVC_RUN_AUTHORIZATION_ID_INVALID, "_run_authorization_id_ok"),
+)
+REQUEST_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _REQUEST_CHECKS)
+
+_PROFILE_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (SVC_PROFILE_DIGEST_MISMATCH, "_profile_digest_matches"),
+    (SVC_CONTROL_SET_MISMATCH, "_control_set_matches"),
+    (SVC_EMS_PIN_MISMATCH, "_ems_pin_matches"),
+)
+PROFILE_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _PROFILE_CHECKS)
+
+
+def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> str | None:
+    """The code of the first check whose predicate, looked up by name now, returns False."""
+    namespace = globals()
+    for code, predicate_name in checks:
+        if not namespace[predicate_name](*arguments):
+            return code
+    return None
+
+
+def check_request(request: object) -> str | None:
+    """Stage 1: the first request-shape refusal code, or None."""
+    return _first_refusal(_REQUEST_CHECKS, request)
+
+
+def check_profile_and_control_set(request: object) -> str | None:
+    """Stage 2: the first profile, control-set or EMS-pin refusal code, or None."""
+    return _first_refusal(_PROFILE_CHECKS, request)
+
+
+def is_utc_instant(value: object) -> bool:
+    """True only for a calendar-valid instant in the one `Z` form, so string order is time
+    order (D41-07)."""
+    if not _matches(UTC_INSTANT_PATTERN, value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return False
+    return True
+
+
+def canonical_text(document: object) -> str:
+    """`json.dumps(indent=2, sort_keys=True)` plus one LF: the form of `serialize_record`."""
+    return json.dumps(document, indent=2, sort_keys=True) + "\n"
+
+
+def identity_of(request: object) -> dict:
+    """The six identity members of a stage-1-valid request, control ids sorted."""
+    code = check_request(request)
+    if code is not None:
+        raise ValueError(f"request refused before identity: {code}")
+    pin = request["ems_authority_pin"]
+    return {
+        "target_repository": request["target_repository"],
+        "commit_sha": request["commit_sha"],
+        "profile_digest": request["profile_digest"],
+        "control_ids": sorted(request["control_ids"]),
+        "ems_authority_pin": {
+            "ems_commit": pin["ems_commit"],
+            "authority_path": pin["authority_path"],
+            "authority_blob": pin["authority_blob"],
+        },
+        "run_authorization_id": request["run_authorization_id"],
+    }
+
+
+def request_digest(request: object) -> str:
+    """The sha256 hex of the canonical text of the request's identity, encoded as UTF-8."""
+    return hashlib.sha256(canonical_text(identity_of(request)).encode("utf-8")).hexdigest()
+
+
+def run_id_for(request: object) -> str:
+    """`RUN_ID_PREFIX` followed by the full 64-hex request digest (D41-02)."""
+    return RUN_ID_PREFIX + request_digest(request)

@@ -612,7 +612,7 @@ Measured: R,V,A → `AUTHORIZED`; R,V,A,BLOCKED → `BLOCKED`; the full happy pa
 | A5 | Tail truncation and last-event alteration may be accepted in Phase 42 and left to Phase 43 | Pitfall 2 | If the developer reads SC2 as covering the tail, a head anchor is needed now |
 | A6 | Store tests run well inside shard-6's headroom (recorded 2923.06 s of a 3600 s ceiling) | Validation | Re-measured at the closing six-shard run (Q11) |
 
-## Open Questions
+## Open Questions (RESOLVED: R42-01..05, 42-RULINGS-RESEARCH.md)
 
 1. **D42-06 temporary-name removal vs D42-08 "no `unlink`" (developer stop).**
    - What we know: D42-06 requires "removal of the temporary name". Both precedents remove it with `os.unlink` (`demo1a_assessment_package_writer.py:319`, `demo1b_run.py:255`), and write it through `os.fdopen(fd, "wb")`. D42-08's SC3 AST test lists "no `unlink`" and "no `"w"`/`"a"` open of a record path".

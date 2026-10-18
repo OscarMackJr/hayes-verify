@@ -1971,7 +1971,7 @@ module names are ruled by the developer in this phase's discussion or at a check
      fails if the store module offers a delete or overwrite of a written record.
   4. A request refused before a run exists appends one journal entry with its reason code, the entry is
      not a run and consumes no authorization, and the journal rejects a rewrite of a past entry.
-**Plans**: TBD
+**Plans**: 3 plans, waves 1-3 sequential (every plan edits the shard manifest and the estimates file, and one pytest process runs at a time): 42-01 pure run_service_chain module (manifest, event and journal builders, verify_chain, verify_journal), three closed schemas, chain gates, tripwire 54->55; 42-02 impure run_service_store module (root refusal chain, exclusive publish with the R42-01 single gated unlink, submit and append), SC3 no-delete/no-overwrite AST gate, root refusals and the no-new-file test, tripwire 55->56; 42-03 SC1 write-once manifest, append guards, SC4 rejected-request journal, phase-gate affected sweep with every DEMO-0 test
 
 ### Phase 43: Terminal Records & the Run Entry
 **Goal**: Every accepted run, whatever stops it, ends in exactly one sealed terminal record that
@@ -2118,7 +2118,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
-| 42. Run Store & Persistent Lifecycle | v6.0 | 0/TBD | Not started | - |
+| 42. Run Store & Persistent Lifecycle | v6.0 | 0/3 | Planned | - |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |

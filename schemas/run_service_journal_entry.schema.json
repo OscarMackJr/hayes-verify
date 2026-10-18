@@ -1,0 +1,94 @@
+{
+  "$comment": "Closed record (D42-10, D42-19); holds the refusal, never the request body.",
+  "$id": "https://hayes-verify.local/schemas/run_service_journal_entry.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One rejected-request journal entry, written before any run exists.",
+  "properties": {
+    "authorization_id": {
+      "description": "The request's run_authorization_id when well formed, else null (R42-03).",
+      "maxLength": 67,
+      "pattern": "^(?!.*\\n)RSA-[A-Z0-9][A-Z0-9-]{2,62}$",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "entered_at_utc": {
+      "description": "The injected instant the record was entered, Z form (D42-13).",
+      "maxLength": 20,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "type": "string"
+    },
+    "previous_sha256": {
+      "description": "The genesis constant (entry 1) or the sha256 of the entry before.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "reason_code": {
+      "description": "The refusal code; the clock code is never journaled (R42-02).",
+      "enum": [
+        "SVC_REQUEST_NOT_AN_OBJECT",
+        "SVC_REQUEST_UNKNOWN_FIELD",
+        "SVC_TARGET_REPOSITORY_INVALID",
+        "SVC_COMMIT_SHA_INVALID",
+        "SVC_PROFILE_DIGEST_INVALID",
+        "SVC_CONTROL_IDS_INVALID",
+        "SVC_EMS_PIN_INVALID",
+        "SVC_EMS_PIN_UNKNOWN_FIELD",
+        "SVC_EMS_COMMIT_INVALID",
+        "SVC_EMS_AUTHORITY_PATH_INVALID",
+        "SVC_EMS_AUTHORITY_BLOB_INVALID",
+        "SVC_RUN_AUTHORIZATION_ID_INVALID",
+        "SVC_PROFILE_DIGEST_MISMATCH",
+        "SVC_CONTROL_SET_MISMATCH",
+        "SVC_EMS_PIN_MISMATCH",
+        "SVC_AUTHORIZATION_ABSENT",
+        "SVC_AUTHORIZATION_MALFORMED",
+        "SVC_AUTHORIZATION_EXPIRED",
+        "SVC_AUTHORIZATION_OUT_OF_SCOPE",
+        "SVC_AUTHORIZATION_ALREADY_CONSUMED"
+      ],
+      "type": "string"
+    },
+    "record_kind": {
+      "const": "RUN_SERVICE_JOURNAL_ENTRY",
+      "type": "string"
+    },
+    "sequence": {
+      "maximum": 999999,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "stage": {
+      "enum": [
+        1,
+        2,
+        3
+      ],
+      "type": "integer"
+    },
+    "submitted_sha256": {
+      "description": "The sha256 of the canonical bytes of the submitted value.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "authorization_id",
+    "entered_at_utc",
+    "previous_sha256",
+    "reason_code",
+    "record_kind",
+    "sequence",
+    "stage",
+    "submitted_sha256"
+  ],
+  "title": "Run-service journal entry",
+  "type": "object"
+}

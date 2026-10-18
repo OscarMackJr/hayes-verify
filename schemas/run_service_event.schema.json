@@ -1,0 +1,186 @@
+{
+  "$comment": "Closed variants (D42-10, D42-11); the event kind is the state it enters.",
+  "$id": "https://hayes-verify.local/schemas/run_service_event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One write-once lifecycle event; exactly one of three closed variants.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "A non-final state: no terminal digest, no reason code.",
+      "properties": {
+        "entered_at_utc": {
+          "description": "The injected instant the record was entered, Z form (D42-13).",
+          "maxLength": 20,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "type": "string"
+        },
+        "entered_state": {
+          "enum": [
+            "RECEIVED",
+            "VALIDATED",
+            "AUTHORIZED",
+            "CONSUMED",
+            "ACQUIRING",
+            "EVALUATING"
+          ],
+          "type": "string"
+        },
+        "previous_sha256": {
+          "description": "The sha256 of the manifest (event 1) or of the event before.",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "record_kind": {
+          "const": "RUN_SERVICE_EVENT",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 68,
+          "minLength": 68,
+          "pattern": "^SVC-[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 9999,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "entered_at_utc",
+        "entered_state",
+        "previous_sha256",
+        "record_kind",
+        "run_id",
+        "sequence"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "SEALED: a terminal digest, no reason code.",
+      "properties": {
+        "entered_at_utc": {
+          "description": "The injected instant the record was entered, Z form (D42-13).",
+          "maxLength": 20,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "type": "string"
+        },
+        "entered_state": {
+          "const": "SEALED",
+          "type": "string"
+        },
+        "previous_sha256": {
+          "description": "The sha256 of the manifest (event 1) or of the event before.",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "record_kind": {
+          "const": "RUN_SERVICE_EVENT",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 68,
+          "minLength": 68,
+          "pattern": "^SVC-[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 9999,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "terminal_record_sha256": {
+          "description": "The sha256 of the terminal record (D42-14).",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entered_at_utc",
+        "entered_state",
+        "previous_sha256",
+        "record_kind",
+        "run_id",
+        "sequence",
+        "terminal_record_sha256"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "BLOCKED or FAILED: a terminal digest and a reason code.",
+      "properties": {
+        "entered_at_utc": {
+          "description": "The injected instant the record was entered, Z form (D42-13).",
+          "maxLength": 20,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "type": "string"
+        },
+        "entered_state": {
+          "enum": [
+            "BLOCKED",
+            "FAILED"
+          ],
+          "type": "string"
+        },
+        "previous_sha256": {
+          "description": "The sha256 of the manifest (event 1) or of the event before.",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "reason_code": {
+          "description": "The SVC_ reason (D42-15).",
+          "maxLength": 64,
+          "pattern": "^(?!.*\\n)SVC_[A-Z0-9_]{1,60}$",
+          "type": "string"
+        },
+        "record_kind": {
+          "const": "RUN_SERVICE_EVENT",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 68,
+          "minLength": 68,
+          "pattern": "^SVC-[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 9999,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "terminal_record_sha256": {
+          "description": "The sha256 of the terminal record (D42-14).",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entered_at_utc",
+        "entered_state",
+        "previous_sha256",
+        "reason_code",
+        "record_kind",
+        "run_id",
+        "sequence",
+        "terminal_record_sha256"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Run-service lifecycle event"
+}

@@ -1,0 +1,125 @@
+{
+  "$comment": "Closed record (D42-10, D41-14); written once on acceptance (D42-18).",
+  "$id": "https://hayes-verify.local/schemas/run_service_manifest.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The run manifest: binds the digest of every input the run reads.",
+  "properties": {
+    "authorization_record_sha256": {
+      "description": "The sha256 of the canonical bytes of the authorization record.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "commit_sha": {
+      "description": "The full 40-hex commit of the target.",
+      "maxLength": 40,
+      "minLength": 40,
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "control_ids": {
+      "description": "The 21 approved control ids, sorted.",
+      "items": {
+        "maxLength": 12,
+        "minLength": 12,
+        "pattern": "^EMS-CTRL-[0-9]{3}$",
+        "type": "string"
+      },
+      "maxItems": 21,
+      "minItems": 21,
+      "type": "array"
+    },
+    "ems_authority_pin": {
+      "$comment": "applicability_basis is in docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json.",
+      "additionalProperties": false,
+      "description": "ems_commit renames applicability_basis.ems_pin; resolver dropped (D41-03).",
+      "properties": {
+        "authority_blob": {
+          "maxLength": 40,
+          "minLength": 40,
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "authority_path": {
+          "const": "registry/archive_assessment_applicability_authority.json",
+          "type": "string"
+        },
+        "ems_commit": {
+          "maxLength": 40,
+          "minLength": 40,
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authority_blob",
+        "authority_path",
+        "ems_commit"
+      ],
+      "type": "object"
+    },
+    "hayes_code_commit": {
+      "description": "The injected Hayes code commit, never read (T-1-28).",
+      "maxLength": 40,
+      "minLength": 40,
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "profile_document_sha256": {
+      "const": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74",
+      "description": "The approved profile digest.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "record_kind": {
+      "const": "RUN_SERVICE_MANIFEST",
+      "type": "string"
+    },
+    "request_digest": {
+      "description": "The sha256 of the canonical request identity (D41-01).",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "request_record_sha256": {
+      "description": "The sha256 of the canonical bytes of the request record.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "run_id": {
+      "description": "RUN_ID_PREFIX followed by the request digest (D41-02).",
+      "maxLength": 68,
+      "minLength": 68,
+      "pattern": "^SVC-[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "target_repository": {
+      "description": "The target as the URL form https://github.com/<owner>/<name>.",
+      "maxLength": 200,
+      "pattern": "^(?!.*\\n)https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "authorization_record_sha256",
+    "commit_sha",
+    "control_ids",
+    "ems_authority_pin",
+    "hayes_code_commit",
+    "profile_document_sha256",
+    "record_kind",
+    "request_digest",
+    "request_record_sha256",
+    "run_id",
+    "target_repository"
+  ],
+  "title": "Run-service manifest",
+  "type": "object"
+}

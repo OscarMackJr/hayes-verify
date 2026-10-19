@@ -9,6 +9,7 @@
   each red: `globals()['_remove_temporary'](...)`, `getattr(os, 'unlink')(...)`, an aliased
   `os.unlink`, and `os.ftruncate`. Round-2 ruling R2-WR42-02 adds two more, each red:
   `from os import unlink as kill` and `os.renames`; twenty-one planted controls in all.
+  Round-3 ruling R3-WR42-01/04 (Q1) adds the os attribute allowlist and eleven more, each red.
 * The store's closure is exactly `STORE_TOPS` with no dynamic or I/O call site, and its own
   first-party imports are exactly `STORE_FIRST_PARTY`.
 * The store is a member of the `run_service_*` network sweep, reads no clock, spells no Phase 15
@@ -97,6 +98,13 @@ MUTATING_IMPORT_MODULES: Final[tuple[str, ...]] = ("os", "shu" + "til")
 # Read by `mutating_import_problems`; only `test_the_mutating_import_rule_is_load_bearing`
 # clears it, in memory, through the `monkeypatch` fixture.
 MUTATING_IMPORT_RULE_ARMED = True
+# R3-WR42-01/04 (ruling Q1): the only attributes the store may take of a name bound to `os`.
+OS_ATTRIBUTE_ALLOWLIST: Final[frozenset[str]] = frozenset(
+    {"un" + "link", "path", "link", "lstat", "fsync", "close", "write"}
+)
+# Read by `os_attribute_problems`; only `test_the_os_allowlist_rule_is_load_bearing` clears it,
+# in memory, through the `monkeypatch` fixture.
+OS_ATTRIBUTE_RULE_ARMED = True
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
     {"get" + "cwd", "cw" + "d", "envi" + "ron", "get" + "env", "ho" + "me", "expand" + "user"}
@@ -286,12 +294,57 @@ def mutating_import_problems(tree: ast.AST) -> list[str]:
     return problems
 
 
+def _os_bound_names(tree: ast.AST) -> set[str]:
+    """Every name an `import os` or `import os as X` binds to the `os` module, anywhere."""
+    return {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.name == "os"
+    }
+
+
+def os_attribute_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """R3-WR42-01/04 (ruling Q1): every attribute of an os-bound name is in
+    `OS_ATTRIBUTE_ALLOWLIST`; an os-bound name is loaded only as an attribute's value; no
+    `BANNED_CALLS` name is used as an attribute, called or not; and nothing is star-imported
+    from `os` or `shutil`."""
+    if not OS_ATTRIBUTE_RULE_ARMED:
+        return []
+    os_names = _os_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            module = node.module
+            if any(alias.name == "*" for alias in node.names) and any(
+                module == top or module.startswith(top + ".") for top in MUTATING_IMPORT_MODULES
+            ):
+                problems.append(f"star import from {module}")
+        if isinstance(node, ast.Attribute):
+            value = node.value
+            if (
+                isinstance(value, ast.Name)
+                and value.id in os_names
+                and node.attr not in OS_ATTRIBUTE_ALLOWLIST
+            ):
+                problems.append(f"os attribute outside the allowlist: {value.id}.{node.attr}")
+            if node.attr in BANNED_CALLS:
+                problems.append(f"banned attribute: {node.attr}")
+        if isinstance(node, ast.Name) and node.id in os_names and isinstance(node.ctx, ast.Load):
+            parent = parents.get(node)
+            if not (isinstance(parent, ast.Attribute) and parent.value is node):
+                problems.append(f"os loaded other than as an attribute's value: {node.id}")
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     parents = _parents(tree)
     problems: list[str] = dynamic_mutation_problems(tree, parents)
     problems.extend(mutating_import_problems(tree))
+    problems.extend(os_attribute_problems(tree, parents))
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -535,6 +588,64 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         "mutating import: os." + _UNLINK + " as kill",
     ),
     ("os_renames", _appended("    os.re" + "names(path, other)\n"), "banned call: renames"),
+    # R3-WR42-01/04 (ruling Q1, "Allowlist os attributes"): a renamed, referenced or shell-reaching
+    # os or Path function, each red under the os attribute allowlist.
+    (
+        "os_remove_bound_to_a_name",
+        _appended("    k = os.re" + "move\n    k(path)\n"),
+        "os attribute outside the allowlist: os.re" + "move",
+    ),
+    (
+        "path_write_text_bound_to_a_name",
+        _appended("    w = Path.write" + "_text\n    w(Path(path), 'x')\n"),
+        "banned attribute: write" + "_text",
+    ),
+    (
+        "map_over_os_remove",
+        _appended("    list(map(os.re" + "move, [path]))\n"),
+        "os attribute outside the allowlist: os.re" + "move",
+    ),
+    (
+        "os_remove_dunder_call",
+        _appended("    os.re" + "move.__call__(path)\n"),
+        "banned attribute: re" + "move",
+    ),
+    (
+        "from_os_import_star",
+        _appended("    k = re" + "move\n    k(path)\n") + "\nfrom os im" + "port *\n",
+        "star import from os",
+    ),
+    (
+        "os_system_shell_delete",
+        _appended("    os.sys" + "tem('del ' + path)\n"),
+        "os attribute outside the allowlist: os.sys" + "tem",
+    ),
+    (
+        "os_popen",
+        _appended("    os.po" + "pen(path)\n"),
+        "os attribute outside the allowlist: os.po" + "pen",
+    ),
+    (
+        "os_spawnl",
+        _appended("    os.spa" + "wnl(0, path)\n"),
+        "os attribute outside the allowlist: os.spa" + "wnl",
+    ),
+    (
+        "import_os_as_o_system",
+        _appended("    im" + "port os as o\n    o.sys" + "tem(path)\n"),
+        "os attribute outside the allowlist: o.sys" + "tem",
+    ),
+    (
+        "os_module_bound_to_a_name",
+        _appended("    m = os\n    m.re" + "move(path)\n"),
+        "os loaded other than as an attribute's value: os",
+    ),
+    # Not a ruling on R3-IN42-01: the Q1 allowlist refuses `os.open` as a consequence.
+    (
+        "os_open_write_flags",
+        _appended("    os.op" + "en(path, os.O_WR" + "ONLY)\n"),
+        "os attribute outside the allowlist: os.op" + "en",
+    ),
 )
 
 
@@ -574,6 +685,35 @@ def test_the_mutating_import_rule_is_load_bearing(
     monkeypatch.setattr(sys.modules[__name__], "MUTATING_IMPORT_RULE_ARMED", False)
     disarmed = record_mutation_problems(planted)
     assert not any(problem.startswith("mutating import:") for problem in disarmed), disarmed
+
+
+_OS_ATTRIBUTE_PREFIXES: Final[tuple[str, ...]] = (
+    "os attribute outside the allowlist:",
+    "banned attribute:",
+    "star import from",
+    "os loaded other than",
+)
+
+
+def test_the_os_allowlist_rule_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R3-WR42-01/04 disarm leg, in memory only: with the os attribute rule cleared, the
+    renamed-function, shell and star-import plants read none of its problems; armed, each does."""
+    plants = {name: (text, expected) for name, text, expected in MUTATION_PLANTS}
+    names = ("os_remove_bound_to_a_name", "os_system_shell_delete", "from_os_import_star")
+    planted: list[tuple[Path, str]] = []
+    for name in names:
+        text, expected = plants[name]
+        path = tmp_path / f"{name}.py"
+        path.write_bytes(text.encode("utf-8"))
+        assert expected in record_mutation_problems(path), name
+        planted.append((path, name))
+    monkeypatch.setattr(sys.modules[__name__], "OS_ATTRIBUTE_RULE_ARMED", False)
+    for path, name in planted:
+        disarmed = record_mutation_problems(path)
+        leaked = [problem for problem in disarmed if problem.startswith(_OS_ATTRIBUTE_PREFIXES)]
+        assert leaked == [], (name, disarmed)
 
 
 def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:

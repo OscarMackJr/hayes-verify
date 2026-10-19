@@ -14,6 +14,10 @@
   Round-4 ruling R4 Q1 (clarified Q2) adds three rules and fourteen more, each red: `from os
   import` only allowlisted names; no attribute or `from`-import named `os` or `_os`; and a
   namespace bound once, directly, and used only as a subscript value, with no method taken.
+  A namespace call with an argument (`vars(x)`, `locals(x)`, another object's `__dict__`) fails.
+  Round-5 ruling R5 Q1 "Close them, test-only" adds six more, each red: a literal `getattr` or
+  namespace key of `os` or `_os` fails, and `import os.<sub>` binds `os` under the allowlist.
+  R5-WR42-03 adds plants for rule (c)'s binding-count and fall-through refusals.
 * Accepted limit (T-42-52, developer ruling R4 Q1 "Close plain forms, accept the rest"): this
   gate is a static check of plain and plausible-by-accident forms. Deliberate obfuscation inside
   the store (runtime rebinding of dispatch tuples, match-capture or default-parameter shadowing,
@@ -126,6 +130,10 @@ LITERAL_LOOKUP_RULE_ARMED = True
 FROM_OS_IMPORT_RULE_ARMED = True  # (a) `from os import` only OS_ATTRIBUTE_ALLOWLIST names
 OS_REEXPORT_RULE_ARMED = True  # (b) no attribute or `from`-import named `os` or `_os`
 NAMESPACE_BINDING_RULE_ARMED = True  # (c) one direct binding, subscript use only
+# R5 (ruling R5 Q1). Each flag is read by one rule; only
+# `test_the_round_five_rules_are_load_bearing` clears them, in memory, through `monkeypatch`.
+OS_LOOKUP_KEY_RULE_ARMED = True  # (b) no literal `getattr` or namespace key `os` or `_os`
+OS_DOTTED_IMPORT_RULE_ARMED = True  # `import os.<sub>` binds `os`; the os allowlist applies
 _OS_MODULE_NAMES: Final[frozenset[str]] = frozenset({"os", "_os"})
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
@@ -656,6 +664,68 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
     return problems
 
 
+def os_lookup_key_problems(tree: ast.AST) -> list[str]:
+    """R5 Q1, rule (b): a literal lookup key that folds to `os` or `_os` fails, whether it is a
+    `getattr` second argument (`getattr(tempfile, '_os')`) or the key of a subscript of a
+    namespace call or a namespace-bound name (`globals()['os']`, `n = globals(); n['os']`)."""
+    if not OS_LOOKUP_KEY_RULE_ARMED:
+        return []
+    namespace_names = _namespace_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        key: str | None = None
+        if _is_namespace_lookup(node, namespace_names):
+            assert isinstance(node, ast.Subscript)
+            key = _folded_string(node.slice)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and len(node.args) >= 2
+        ):
+            key = _folded_string(node.args[1])
+        if key in _OS_MODULE_NAMES:
+            problems.append(f"os module reached by a literal lookup key: {key!r}")
+    return problems
+
+
+def _os_dotted_bound_names(tree: ast.AST) -> set[str]:
+    """R5 Q1: `import os.<sub>` with no `as` binds the name `os` to the os module. Names that
+    `_os_bound_names` already holds are left to `os_attribute_problems`."""
+    dotted = {
+        "os"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.asname is None and alias.name.startswith("os.")
+    }
+    return dotted - _os_bound_names(tree)
+
+
+def os_dotted_import_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """R5 Q1: on a name bound only by `import os.<sub>`, every attribute is in
+    `OS_ATTRIBUTE_ALLOWLIST` and the name is loaded only as an attribute's value."""
+    if not OS_DOTTED_IMPORT_RULE_ARMED:
+        return []
+    os_names = _os_dotted_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in os_names
+            and node.attr not in OS_ATTRIBUTE_ALLOWLIST
+        ):
+            problems.append(f"dotted os import outside the allowlist: {node.value.id}.{node.attr}")
+        if isinstance(node, ast.Name) and node.id in os_names and isinstance(node.ctx, ast.Load):
+            parent = parents.get(node)
+            if not (isinstance(parent, ast.Attribute) and parent.value is node):
+                problems.append(
+                    f"dotted os import loaded other than as an attribute's value: {node.id}"
+                )
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -667,6 +737,8 @@ def record_mutation_problems(path: Path) -> list[str]:
     problems.extend(from_os_import_problems(tree))
     problems.extend(os_reexport_problems(tree))
     problems.extend(namespace_binding_problems(tree, parents))
+    problems.extend(os_lookup_key_problems(tree))
+    problems.extend(os_dotted_import_problems(tree, parents))
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -839,6 +911,17 @@ def _appended(body: str) -> str:
 def _replaced(old: str, new: str) -> str:
     assert _CLEAN_STORE.count(old) == 1, old
     return _CLEAN_STORE.replace(old, new)
+
+
+def _swapped(text: str, old: str, new: str) -> str:
+    """`_replaced` for a planted text: `old` must occur in `text` exactly once."""
+    assert text.count(old) == 1, old
+    return text.replace(old, new)
+
+
+# R5 Q1: the store's own `import os` line, swapped for `import os.path` by the dotted plants.
+_IMPORT_OS_LINE: Final[str] = "im" + "port os\n"
+_IMPORT_OS_PATH_LINE: Final[str] = "im" + "port os.path\n"
 
 
 MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
@@ -1108,6 +1191,58 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _appended("    vars(tempfile)['_os'].sys" + "tem('del ' + path)\n"),
         "namespace call with an argument: vars",
     ),
+    # R5 (ruling R5 Q1 "Close them, test-only"): (b) also fails a literal lookup key of `os` or
+    # `_os`, as a `getattr` second argument or a namespace subscript; and `import os.<sub>` binds
+    # the name `os`, so the os allowlist applies to it.
+    (
+        "getattr_tempfile_os_system",
+        _appended("    getattr(tempfile, '_os').sys" + "tem('del ' + path)\n"),
+        "os module reached by a literal lookup key: '_os'",
+    ),
+    (
+        "getattr_os_path_os_system",
+        _appended("    getattr(os.path, 'os').sys" + "tem('del ' + path)\n"),
+        "os module reached by a literal lookup key: 'os'",
+    ),
+    (
+        "globals_subscript_os_system",
+        _appended("    globals()['os'].sys" + "tem('del ' + path)\n"),
+        "os module reached by a literal lookup key: 'os'",
+    ),
+    (
+        "namespace_name_subscript_os_system",
+        _appended("    n = globals()\n    n['os'].sys" + "tem('del ' + path)\n"),
+        "os module reached by a literal lookup key: 'os'",
+    ),
+    (
+        "import_os_path_os_system",
+        _swapped(
+            _appended("    os.sys" + "tem('del ' + path)\n"),
+            _IMPORT_OS_LINE,
+            _IMPORT_OS_PATH_LINE,
+        ),
+        "dotted os import outside the allowlist: os.sys" + "tem",
+    ),
+    (
+        "import_os_path_os_bound_to_a_name",
+        _swapped(
+            _appended("    x = os\n    x.sys" + "tem('del ' + path)\n"),
+            _IMPORT_OS_LINE,
+            _IMPORT_OS_PATH_LINE,
+        ),
+        "dotted os import loaded other than as an attribute's value: os",
+    ),
+    # R5-WR42-03 (implementing R4 Q1/Q2 as ruled): rule (c)'s two refusals with no plant.
+    (
+        "namespace_annotated_binding",
+        _appended("    n: dict = globals()\n    n.get('x')\n"),
+        "namespace call used other than as a subscript or one direct binding: globals",
+    ),
+    (
+        "namespace_bound_twice",
+        _appended("    n = globals()\n    n = globals()\n    n['x']\n"),
+        "namespace name bound more than once: n",
+    ),
 )
 
 
@@ -1258,6 +1393,78 @@ def test_the_round_four_rules_are_load_bearing(
             leaked = [problem for problem in disarmed if problem.startswith(prefixes)]
             assert leaked == [], (flag, name, disarmed)
         monkeypatch.setattr(sys.modules[__name__], flag, True)
+
+
+_ROUND_FIVE_LEGS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
+    (
+        "OS_LOOKUP_KEY_RULE_ARMED",
+        (
+            "getattr_tempfile_os_system",
+            "getattr_os_path_os_system",
+            "globals_subscript_os_system",
+            "namespace_name_subscript_os_system",
+        ),
+    ),
+    (
+        "OS_DOTTED_IMPORT_RULE_ARMED",
+        ("import_os_path_os_system", "import_os_path_os_bound_to_a_name"),
+    ),
+)
+_FALL_THROUGH_PREFIX: Final[str] = "namespace call used other than as a subscript or one direct"
+
+
+def _write_plants(tmp_path: Path, tag: str, names: tuple[str, ...]) -> list[tuple[Path, str, str]]:
+    plants = {name: (text, expected) for name, text, expected in MUTATION_PLANTS}
+    written: list[tuple[Path, str, str]] = []
+    for name in names:
+        text, expected = plants[name]
+        path = tmp_path / f"{tag}_{name}.py"
+        path.write_bytes(text.encode("utf-8"))
+        written.append((path, name, expected))
+    return written
+
+
+def test_the_round_five_rules_are_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R5 disarm leg (ruling R5 Q1, and R5-WR42-03), in memory only, through `monkeypatch`.
+
+    * Each R5 flag is cleared in turn, with every other rule armed. Armed, each of its plants
+      reads its expected problem; disarmed, each reads `[]`, so the new rule is the only thing
+      that catches it.
+    * Rule (c)'s two newly planted refusals are each disarmed alone: `_bindings_of` forced to 1
+      (the bound-once check), and the fall-through message dropped. Each plant then loses its
+      expected problem only under its own branch's mutant, and keeps it under the other's."""
+    module = sys.modules[__name__]
+    for flag, names in _ROUND_FIVE_LEGS:
+        planted = _write_plants(tmp_path, flag, names)
+        for path, name, expected in planted:
+            assert expected in record_mutation_problems(path), (flag, name)
+        monkeypatch.setattr(module, flag, False)
+        for path, name, _expected in planted:
+            assert record_mutation_problems(path) == [], (flag, name)
+        monkeypatch.setattr(module, flag, True)
+
+    (annotated, _, annotated_expected), (twice, _, twice_expected) = _write_plants(
+        tmp_path, "rule_c", ("namespace_annotated_binding", "namespace_bound_twice")
+    )
+    assert record_mutation_problems(annotated) == [annotated_expected]
+    assert set(record_mutation_problems(twice)) == {twice_expected}
+
+    monkeypatch.setattr(module, "_bindings_of", lambda name, scope: 1)
+    assert record_mutation_problems(twice) == []
+    assert annotated_expected in record_mutation_problems(annotated)
+    monkeypatch.undo()
+
+    original = namespace_binding_problems
+
+    def without_fall_through(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+        found = original(tree, parents)
+        return [problem for problem in found if not problem.startswith(_FALL_THROUGH_PREFIX)]
+
+    monkeypatch.setattr(module, "namespace_binding_problems", without_fall_through)
+    assert record_mutation_problems(annotated) == []
+    assert twice_expected in record_mutation_problems(twice)
 
 
 def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:

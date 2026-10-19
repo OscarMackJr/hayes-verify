@@ -58,3 +58,24 @@ correct today; the test behind T-42-47 is weaker than it claims. How should this
 Meaning of the selected option as offered: Test-only. Every public name in the store is resolved
 through aliases, lambdas and calls within the module, and only `submit_request` may reach
 `_write_manifest`. The three bypasses each become a planted example that must fail.
+
+## Q4, header "Q2 clarify" (verbatim)
+
+Asked after the 42-05 executor stopped Task 2 as blocked, and after the orchestrator confirmed the
+blocker: `_ROOT_CHECKS` (run_service_store.py:84) holds `"_root_unlinked"`, which contains `unlink`
+as a substring. Tasks 1 and 3 had been committed at 01a5249078 and 0902739d30.
+
+**Question:** R3-WR42-02 / Q2 can't be applied as worded. The option said dispatch-tuple entries are
+'checked for mutating parts', but the store's own `_ROOT_CHECKS` contains `"_root_unlinked"` (the
+is-not-a-link predicate), and the gate matches `unlink` as a substring, so the real store fails its own
+rule. How should the dispatch entries be checked?
+
+**Options offered:** "Exact names, test-only (Recommended)" / "Whole-token match, test-only" /
+"Rename the predicate (source)" / "Exempt it by name"
+
+**Selection (verbatim):** "Exact names, test-only (Recommended)"
+
+Meaning of the selected option as offered: A dispatched or looked-up string fails only if it exactly
+equals `_remove_temporary`, `unlink`, or a BANNED_CALLS name. That is sound: any other in-module
+function that deletes is already caught in its own body by the AST gate, and os/Path functions by the
+allowlist. No source change.

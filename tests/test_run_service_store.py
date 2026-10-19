@@ -382,6 +382,90 @@ def test_write_manifest_is_not_public() -> None:
     assert reaching == {"submit_request"}, sorted(reaching)
 
 
+def _module_bindings(tree: ast.Module) -> dict[str, list[ast.AST]]:
+    """Each module-level name and the nodes that bind it: a def or class, or an assignment's
+    value (an alias, a lambda or any other expression)."""
+    bindings: dict[str, list[ast.AST]] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bindings.setdefault(node.name, []).append(node)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                for name in ast.walk(target):
+                    if isinstance(name, ast.Name):
+                        bindings.setdefault(name.id, []).append(node.value)
+    return bindings
+
+
+def public_names_reaching(tree: ast.Module, target: str) -> set[str]:
+    """R3-WR42-03: the public module-level names (no leading underscore) from which `target` is
+    reachable over the in-module reference graph. A def, class, lambda or assigned value has an
+    edge to every module-level name it loads, and to every module-level name a string constant
+    in it spells exactly (a `globals()[...]` lookup)."""
+    bindings = _module_bindings(tree)
+    edges: dict[str, set[str]] = {}
+    for name, nodes in bindings.items():
+        referenced: set[str] = set()
+        for node in nodes:
+            for inner in ast.walk(node):
+                if isinstance(inner, ast.Name) and inner.id in bindings:
+                    referenced.add(inner.id)
+                elif isinstance(inner, ast.Constant) and inner.value in bindings:
+                    referenced.add(inner.value)
+        edges[name] = referenced
+    reaching: set[str] = set()
+    for start in bindings:
+        if start.startswith("_"):
+            continue
+        seen = {start}
+        pending = [start]
+        while pending:
+            for following in edges.get(pending.pop(), set()) - seen:
+                seen.add(following)
+                pending.append(following)
+        if target in seen - {start}:
+            reaching.add(start)
+    return reaching
+
+
+_MANIFEST_WRITER: Final[str] = "_write_manifest"
+PUBLIC_REACH_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("public_alias", "publish_manifest = " + _MANIFEST_WRITER + "\n"),
+    (
+        "public_lambda",
+        "publish_manifest = lambda m, **r: " + _MANIFEST_WRITER + "(m, **r)\n",
+    ),
+    (
+        "public_def_through_private_relay",
+        "def _relay(manifest, **roots):\n"
+        "    return " + _MANIFEST_WRITER + "(manifest, **roots)\n"
+        "\n\n"
+        "def publish_manifest(manifest, **roots):\n"
+        "    return _relay(manifest, **roots)\n",
+    ),
+)
+
+
+def test_only_submit_request_reaches_the_manifest_writer() -> None:
+    """R3-WR42-03 (round-3 ruling Q3): every public module-level name of the store, resolved
+    through in-module aliases, lambdas and calls, and only `submit_request` reaches
+    `_write_manifest`."""
+    tree = ast.parse(Path(store.__file__).read_text(encoding="utf-8"))
+    assert public_names_reaching(tree, _MANIFEST_WRITER) == {"submit_request"}
+
+
+@pytest.mark.parametrize(
+    ("name", "appended"), PUBLIC_REACH_PLANTS, ids=[plant[0] for plant in PUBLIC_REACH_PLANTS]
+)
+def test_the_public_reach_check_fires_on_planted_modules(name: str, appended: str) -> None:
+    """Each planted public route to `_write_manifest`, appended to the real store's text, is
+    reported by its public name."""
+    text = Path(store.__file__).read_text(encoding="utf-8") + "\n\n" + appended
+    reaching = public_names_reaching(ast.parse(text), _MANIFEST_WRITER)
+    assert reaching == {"publish_manifest", "submit_request"}, (name, sorted(reaching))
+
+
 def test_store_codes_equal_their_names_and_carry_no_outcome_token() -> None:
     assert store.ROOT_REFUSAL_CODES == EXPECTED_ROOT_CODES
     codes = EXPECTED_ROOT_CODES + EXPECTED_WRITE_CODES

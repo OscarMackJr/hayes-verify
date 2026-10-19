@@ -853,3 +853,135 @@ def test_the_repository_listing_reports_a_planted_file(tmp_path: Path) -> None:
     after = _repository_listing(stand_in)
     added = sorted(set(after) - set(before))
     assert added == sorted(f"entry:{relative}" for relative in planted_visible), added
+
+
+# ---------------------------------------------------------------------------------------------
+# CR42-01 (review ruling Q1, "Reuse STORE_ROOT_IS_A_LINK"): a link below the store root
+# ---------------------------------------------------------------------------------------------
+
+BELOW_ROOT_COMPONENTS: Final[tuple[str, ...]] = ("runs", "run", "events", "journal")
+
+
+def _tree_state(root: Path) -> list[tuple[str, bytes | None]]:
+    """Every path under `root` with its bytes, None for a directory; links are never followed."""
+    state: list[tuple[str, bytes | None]] = []
+    for current, directories, files in os.walk(root):
+        base = Path(current)
+        for name in directories:
+            state.append(((base / name).relative_to(root).as_posix(), None))
+        for name in files:
+            full = base / name
+            state.append((full.relative_to(root).as_posix(), full.read_bytes()))
+    return sorted(state, key=lambda item: item[0])
+
+
+def _copy_tree(source: Path, destination: Path) -> None:
+    """Copy the plain directory `source` into the existing directory `destination`, by bytes."""
+    for path in sorted(source.rglob("*")):
+        copied = destination / path.relative_to(source)
+        if path.is_dir():
+            copied.mkdir(parents=True, exist_ok=True)
+        else:
+            copied.write_bytes(path.read_bytes())
+
+
+def _planted_link_store(tmp_path: Path, component: str) -> tuple[Path, Path, str, Path]:
+    """A store whose `component` is a junction into the fake repository's `evidence/planted`.
+
+    The junction target holds a byte copy of what the plain component holds in a store that opened
+    one run and journaled one refusal. Returns `(store_root, repository, run_id, target)`; the
+    junction is registered for the autouse teardown.
+    """
+    repository = _fake_repository(tmp_path, present=True)
+    source = repository.parent / "source"
+    source.mkdir()
+    source_roots = {"store_root": source, "repository_root": repository}
+    submitted = {"consumed_ids": frozenset(), "now": NOW, "hayes_code_commit": HAYES_COMMIT}
+    opened = store.submit_request(_request(), _authorization(), **submitted, **source_roots)
+    journaled = store.submit_request(42, _authorization(), **submitted, **source_roots)
+    assert opened[0] == store.SUBMISSION_RUN_OPENED
+    assert journaled[0] == store.SUBMISSION_JOURNALED
+    run_id = opened[1]
+    store_root = repository.parent / "store"
+    store_root.mkdir()
+    target = repository / "evidence" / "planted"
+    target.mkdir()
+    if component == "runs":
+        _copy_tree(source / "runs", target)
+        _make_junction(target, store_root / "runs", registry=_LINKS)
+    elif component == "run":
+        (store_root / "runs").mkdir()
+        _copy_tree(source / "runs" / run_id, target)
+        _make_junction(target, store_root / "runs" / run_id, registry=_LINKS)
+    elif component == "events":
+        run_directory = store_root / "runs" / run_id
+        run_directory.mkdir(parents=True)
+        manifest = (source / "runs" / run_id / "manifest.json").read_bytes()
+        (run_directory / "manifest.json").write_bytes(manifest)
+        _copy_tree(source / "runs" / run_id / "events", target)
+        _make_junction(target, run_directory / "events", registry=_LINKS)
+    else:
+        _copy_tree(source / "journal", target)
+        _make_junction(target, store_root / "journal", registry=_LINKS)
+    return store_root, repository, run_id, target
+
+
+def _code_of(call) -> str:
+    try:
+        call()
+    except store.StoreRefusedError as refused:
+        return refused.code
+    return "NOT_REFUSED"
+
+
+def _read_outcome(store_root: Path, repository: Path, run_id: str, component: str) -> str:
+    roots = {"store_root": store_root, "repository_root": repository}
+    if component == "journal":
+        return _code_of(lambda: store.read_journal(**roots))
+    return _code_of(lambda: store.read_run(run_id=run_id, **roots))
+
+
+@pytest.mark.parametrize("component", BELOW_ROOT_COMPONENTS)
+def test_a_link_below_the_store_root_is_refused_on_every_path(
+    tmp_path: Path, component: str
+) -> None:
+    store_root, repository, run_id, target = _planted_link_store(tmp_path, component)
+    roots = {"store_root": store_root, "repository_root": repository}
+    submitted = {"consumed_ids": frozenset(), "now": NOW, "hayes_code_commit": HAYES_COMMIT}
+    before = _tree_state(target)
+    assert before != []
+    assert store.store_root_refusal(**roots) is None
+    calls = {
+        "read_journal": lambda: store.read_journal(**roots),
+        "submit_refused": lambda: store.submit_request(42, _authorization(), **submitted, **roots),
+    }
+    if component != "journal":
+        calls = {
+            "read_run": lambda: store.read_run(run_id=run_id, **roots),
+            "append_event": lambda: store.append_event(
+                run_id=run_id, entered_state=lifecycle.CONSUMED, entered_at_utc=NOW, **roots
+            ),
+            "write_manifest": lambda: store.write_manifest(_manifest(), **roots),
+            "submit_accepted": lambda: store.submit_request(
+                _request(), _authorization(), **submitted, **roots
+            ),
+        }
+    found = {label: _code_of(call) for label, call in calls.items()}
+    assert found == {label: LINK for label in calls}, found
+    assert _tree_state(target) == before
+    assert not any(name.startswith(".record-") for name, _data in _tree_state(target))
+
+
+@pytest.mark.parametrize("component", BELOW_ROOT_COMPONENTS)
+def test_the_link_below_root_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, component: str
+) -> None:
+    store_root, repository, run_id, target = _planted_link_store(tmp_path, component)
+    before_state = _tree_state(target)
+    before = _read_outcome(store_root, repository, run_id, component)
+    monkeypatch.setattr(store, "_link_free", lambda *_a, **_k: True)
+    disarmed = _read_outcome(store_root, repository, run_id, component)
+    monkeypatch.undo()
+    restored = _read_outcome(store_root, repository, run_id, component)
+    assert (before, disarmed, restored) == (LINK, "NOT_REFUSED", LINK)
+    assert _tree_state(target) == before_state

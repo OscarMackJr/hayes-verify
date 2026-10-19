@@ -15,7 +15,10 @@ created, when it is at or under `evidence/` or `generated/` of the repository ro
 `.planning/`, equal to the repository root, absent, or itself a link or junction (D42-01). The
 check runs as a first-match chain of `(CODE, predicate_name)` pairs whose predicates are looked up
 by name at call time, and the protected-tree identity walk is copied from the demo3 fixture entry
-and the certified package writer, never imported (D42-03).
+and the certified package writer, never imported (D42-03). Below the root, every write and read
+refuses with the same `STORE_ROOT_IS_A_LINK` when any existing component from the root down to the
+record (`runs`, `runs/<run_id>`, `events`, `journal`, the record itself) is a link or junction
+(review ruling CR42-01, "Reuse STORE_ROOT_IS_A_LINK").
 
 `store_root` and `repository_root` are required keyword-only arguments of every public function.
 Nothing is discovered from the environment, the module location or the working directory (D42-04,
@@ -314,6 +317,27 @@ def _require_root(store_root: Path, repository_root: Path) -> Path:
     return Path(store_root)
 
 
+def _link_free(store_root: object, path: object) -> bool:
+    """True when no existing component of `path` below the store root, `path` itself included,
+    is a link or junction; False when that cannot be decided (review ruling CR42-01)."""
+    try:
+        current = Path(store_root)
+        for part in Path(path).relative_to(current).parts:
+            current = current / part
+            if os.path.lexists(current) and (_is_link(current) or _is_reparse_link(current)):
+                return False
+    except (OSError, TypeError, ValueError):
+        return False
+    return True
+
+
+def _require_link_free(store_root: Path, *paths: Path) -> None:
+    """Refuse with `STORE_ROOT_IS_A_LINK` when a store-owned component of any path is a link."""
+    for path in paths:
+        if not _link_free(store_root, path):
+            raise StoreRefusedError(STORE_ROOT_IS_A_LINK, detail="a link below the store root")
+
+
 # ---------------------------------------------------------------------------------------------
 # Exclusive publish (D42-06, R42-01)
 # ---------------------------------------------------------------------------------------------
@@ -372,12 +396,18 @@ def _is_record_name(name: str) -> bool:
     return not name.startswith(".") and name.endswith(_RECORD_SUFFIX)
 
 
-def _records_in(directory: Path) -> tuple[tuple[str, bytes], ...]:
-    """The record files of `directory` as sorted `(name, bytes)` pairs; `()` when absent."""
+def _records_in(directory: Path, *, store_root: Path) -> tuple[tuple[str, bytes], ...]:
+    """The record files of `directory` as sorted `(name, bytes)` pairs; `()` when absent. A
+    link anywhere from the store root down to a record refuses (CR42-01)."""
+    _require_link_free(store_root, directory)
     if not directory.is_dir():
         return ()
     names = sorted(entry.name for entry in directory.iterdir() if _is_record_name(entry.name))
-    return tuple((name, (directory / name).read_bytes()) for name in names)
+    records: list[tuple[str, bytes]] = []
+    for name in names:
+        _require_link_free(store_root, directory / name)
+        records.append((name, (directory / name).read_bytes()))
+    return tuple(records)
 
 
 def _name_taken(directory: object, prefix: str) -> bool:
@@ -452,12 +482,16 @@ def write_manifest(manifest: dict, *, store_root: Path, repository_root: Path) -
         raise ValueError("manifest is not a run-service manifest record")
     run_id = manifest.get("run_id")
     run_directory = _run_directory(root, run_id)
+    events_directory = run_directory / EVENTS_DIRECTORY_NAME
+    manifest_path = run_directory / MANIFEST_FILE_NAME
     data = chain.record_bytes(manifest)
+    _require_link_free(root, events_directory, manifest_path)
     try:
-        (run_directory / EVENTS_DIRECTORY_NAME).mkdir(parents=True, exist_ok=True)
+        events_directory.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         raise _write_failed("create the run directory", exc) from exc
-    _publish_exclusive(data, record_path=run_directory / MANIFEST_FILE_NAME)
+    _require_link_free(root, events_directory, manifest_path)
+    _publish_exclusive(data, record_path=manifest_path)
     return run_id
 
 
@@ -475,11 +509,12 @@ def append_event(
     root = _require_root(store_root, repository_root)
     run_directory = _run_directory(root, run_id)
     manifest_path = run_directory / MANIFEST_FILE_NAME
+    events_directory = run_directory / EVENTS_DIRECTORY_NAME
+    _require_link_free(root, manifest_path, events_directory)
     if not manifest_path.is_file():
         raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
     manifest = manifest_path.read_bytes()
-    events_directory = run_directory / EVENTS_DIRECTORY_NAME
-    events = _records_in(events_directory)
+    events = _records_in(events_directory, store_root=root)
     code = _first_refusal(_APPEND_CHECKS, events_directory, manifest, events, entered_state)
     if code is not None:
         raise StoreRefusedError(code, detail=run_id)
@@ -495,6 +530,7 @@ def append_event(
         reason_code=reason_code,
     )
     name = chain.event_name(sequence, entered_state)
+    _require_link_free(root, events_directory)
     _publish_exclusive(chain.record_bytes(event), record_path=events_directory / name)
     return name
 
@@ -506,15 +542,18 @@ def read_run(
     root = _require_root(store_root, repository_root)
     run_directory = _run_directory(root, run_id)
     manifest_path = run_directory / MANIFEST_FILE_NAME
+    events_directory = run_directory / EVENTS_DIRECTORY_NAME
+    _require_link_free(root, manifest_path, events_directory)
     if not manifest_path.is_file():
         raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
-    return manifest_path.read_bytes(), _records_in(run_directory / EVENTS_DIRECTORY_NAME)
+    manifest = manifest_path.read_bytes()
+    return manifest, _records_in(events_directory, store_root=root)
 
 
 def read_journal(*, store_root: Path, repository_root: Path) -> tuple[tuple[str, bytes], ...]:
     """The sorted `(name, bytes)` entries of the rejected-request journal; `()` when none."""
     root = _require_root(store_root, repository_root)
-    return _records_in(root / JOURNAL_DIRECTORY_NAME)
+    return _records_in(root / JOURNAL_DIRECTORY_NAME, store_root=root)
 
 
 def submit_request(
@@ -559,7 +598,7 @@ def submit_request(
             )
         return (SUBMISSION_RUN_OPENED, run_id)
     journal_directory = root / JOURNAL_DIRECTORY_NAME
-    entries = _records_in(journal_directory)
+    entries = _records_in(journal_directory, store_root=root)
     refusal = _first_refusal(_JOURNAL_CHECKS, journal_directory, entries)
     if refusal is not None:
         raise StoreRefusedError(refusal, detail=code)
@@ -578,5 +617,6 @@ def submit_request(
         journal_directory.mkdir(exist_ok=True)
     except OSError as exc:
         raise _write_failed("create the journal directory", exc) from exc
+    _require_link_free(root, journal_directory)
     _publish_exclusive(data, record_path=journal_directory / name)
     return (SUBMISSION_JOURNALED, name)

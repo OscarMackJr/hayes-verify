@@ -20,7 +20,30 @@
       "type": "string"
     },
     "control_ids": {
-      "description": "The 21 approved control ids, sorted.",
+      "const": [
+        "EMS-CTRL-009",
+        "EMS-CTRL-010",
+        "EMS-CTRL-011",
+        "EMS-CTRL-012",
+        "EMS-CTRL-013",
+        "EMS-CTRL-014",
+        "EMS-CTRL-015",
+        "EMS-CTRL-017",
+        "EMS-CTRL-018",
+        "EMS-CTRL-019",
+        "EMS-CTRL-020",
+        "EMS-CTRL-021",
+        "EMS-CTRL-022",
+        "EMS-CTRL-030",
+        "EMS-CTRL-033",
+        "EMS-CTRL-039",
+        "EMS-CTRL-042",
+        "EMS-CTRL-052",
+        "EMS-CTRL-062",
+        "EMS-CTRL-075",
+        "EMS-CTRL-079"
+      ],
+      "description": "The 21 approved control ids, sorted, each once (WR42-04).",
       "items": {
         "maxLength": 12,
         "minLength": 12,
@@ -29,7 +52,8 @@
       },
       "maxItems": 21,
       "minItems": 21,
-      "type": "array"
+      "type": "array",
+      "uniqueItems": true
     },
     "ems_authority_pin": {
       "$comment": "applicability_basis is in docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json.",
@@ -47,6 +71,8 @@
           "type": "string"
         },
         "ems_commit": {
+          "const": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "description": "The confirmed EMS commit, pinned as the builder pins it (WR42-04).",
           "maxLength": 40,
           "minLength": 40,
           "pattern": "^[0-9a-f]{40}$",

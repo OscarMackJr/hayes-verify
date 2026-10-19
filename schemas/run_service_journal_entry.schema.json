@@ -3,6 +3,79 @@
   "$id": "https://hayes-verify.local/schemas/run_service_journal_entry.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "reason_code": {
+            "enum": [
+              "SVC_REQUEST_NOT_AN_OBJECT",
+              "SVC_REQUEST_UNKNOWN_FIELD",
+              "SVC_TARGET_REPOSITORY_INVALID",
+              "SVC_COMMIT_SHA_INVALID",
+              "SVC_PROFILE_DIGEST_INVALID",
+              "SVC_CONTROL_IDS_INVALID",
+              "SVC_EMS_PIN_INVALID",
+              "SVC_EMS_PIN_UNKNOWN_FIELD",
+              "SVC_EMS_COMMIT_INVALID",
+              "SVC_EMS_AUTHORITY_PATH_INVALID",
+              "SVC_EMS_AUTHORITY_BLOB_INVALID",
+              "SVC_RUN_AUTHORIZATION_ID_INVALID"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stage": {
+            "const": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason_code": {
+            "enum": [
+              "SVC_PROFILE_DIGEST_MISMATCH",
+              "SVC_CONTROL_SET_MISMATCH",
+              "SVC_EMS_PIN_MISMATCH"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stage": {
+            "const": 2
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason_code": {
+            "enum": [
+              "SVC_AUTHORIZATION_ABSENT",
+              "SVC_AUTHORIZATION_MALFORMED",
+              "SVC_AUTHORIZATION_EXPIRED",
+              "SVC_AUTHORIZATION_OUT_OF_SCOPE",
+              "SVC_AUTHORIZATION_ALREADY_CONSUMED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stage": {
+            "const": 3
+          }
+        }
+      }
+    }
+  ],
   "description": "One rejected-request journal entry, written before any run exists.",
   "properties": {
     "authorization_id": {

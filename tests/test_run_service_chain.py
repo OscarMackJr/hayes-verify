@@ -293,6 +293,55 @@ def test_the_manifest_builder_agrees_with_its_schema() -> None:
     assert len(mutations) == 11 + 1 + 8 + 2 + 1 + 1 + 1 + 1
 
 
+UNAPPROVED_CONTROL_IDS: Final[list[str]] = [f"EMS-CTRL-{number}" for number in range(100, 121)]
+OTHER_EMS_COMMIT: Final[str] = "1" * 40
+
+
+def test_the_manifest_schema_pins_the_control_set_and_the_ems_commit() -> None:
+    # WR42-04 (review ruling Q3): the schema refuses what stage 2 of the builder refuses.
+    validator = Draft202012Validator(MANIFEST_SCHEMA)
+    assert CONFIRMED_EMS_COMMIT != OTHER_EMS_COMMIT
+    assert len(UNAPPROVED_CONTROL_IDS) == 21
+    assert not set(UNAPPROVED_CONTROL_IDS) & set(APPROVED_CONTROL_IDS)
+    repeated = [min(APPROVED_CONTROL_IDS)] * 21
+    request_values: dict[str, tuple[str, object]] = {
+        "control_ids:repeated": ("control_ids", repeated),
+        "control_ids:unapproved": ("control_ids", UNAPPROVED_CONTROL_IDS),
+        "ems_commit:other": ("ems_commit", OTHER_EMS_COMMIT),
+    }
+    verdicts: dict[str, tuple[bool, bool, bool]] = {}
+    for label, (key, value) in request_values.items():
+        request = _request()
+        naive = _manifest()
+        if key == "ems_commit":
+            request["ems_authority_pin"]["ems_commit"] = value
+            naive["ems_authority_pin"]["ems_commit"] = value
+        else:
+            request[key] = value
+            naive[key] = value
+        try:
+            chain.manifest_for(request, _authorization(), hayes_code_commit=HAYES_COMMIT)
+        except ValueError:
+            builder = False
+        else:
+            builder = True
+        verdicts[label] = (
+            builder,
+            validator.is_valid(naive),
+            chain.manifest_is_well_formed(naive),
+        )
+    unsorted = _manifest()
+    unsorted["control_ids"] = list(reversed(unsorted["control_ids"]))
+    verdicts["control_ids:unsorted_document"] = (
+        False,
+        validator.is_valid(unsorted),
+        chain.manifest_is_well_formed(unsorted),
+    )
+    assert verdicts == {label: (False, False, False) for label in verdicts}, verdicts
+    manifest = _manifest()
+    assert (validator.is_valid(manifest), chain.manifest_is_well_formed(manifest)) == (True, True)
+
+
 def test_the_event_kinds_are_exactly_the_nine_states() -> None:
     assert chain.EVENT_KINDS == lifecycle.STATES
     assert len(chain.EVENT_KINDS) == 9

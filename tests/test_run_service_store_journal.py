@@ -366,6 +366,32 @@ def test_the_journal_builder_agrees_with_its_schema() -> None:
     assert validator.is_valid(derived)
 
 
+def test_the_journal_schema_ties_the_stage_to_the_reason_code() -> None:
+    # WR42-04 (review ruling Q3): a stage that is not its reason code's is refused by the schema,
+    # as `verify_journal` already refuses it (the `stage_changed` plant).
+    validator = Draft202012Validator(JOURNAL_SCHEMA)
+    verdicts: dict[tuple[str, int], tuple[bool, bool]] = {}
+    for code in chain.JOURNAL_REASON_CODES:
+        entry = chain.journal_entry_for(
+            sequence=1,
+            reason_code=code,
+            submitted=42,
+            entered_at_utc=NOW,
+            previous_sha256=GENESIS,
+        )
+        for stage in (1, 2, 3):
+            document = {**entry, "stage": stage}
+            pair = (chain.journal_entry_name(1, code), chain.record_bytes(document))
+            hand = chain.verify_journal((pair,)) == ()
+            verdicts[(code, stage)] = (validator.is_valid(document), hand)
+    disagreements = {key: pair for key, pair in verdicts.items() if pair[0] != pair[1]}
+    assert disagreements == {}, disagreements
+    accepted = sorted(key for key, pair in verdicts.items() if pair == (True, True))
+    ruled = sorted((code, chain.STAGE_OF_CODE[code]) for code in chain.JOURNAL_REASON_CODES)
+    assert accepted == ruled
+    assert len(verdicts) == 60 and len(accepted) == 20
+
+
 # ---------------------------------------------------------------------------------------------
 # verify_journal over planted defects (D42-19) and the tail limit (R42-04)
 # ---------------------------------------------------------------------------------------------

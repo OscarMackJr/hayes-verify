@@ -564,6 +564,95 @@ def test_read_run_returns_the_manifest_and_events_in_name_order(tmp_path: Path) 
 
 
 # ---------------------------------------------------------------------------------------------
+# CR42-02 (review ruling Q2): the manifest names its own run directory
+# ---------------------------------------------------------------------------------------------
+
+TRANSPLANT_RUN_ID: Final[str] = "SVC-" + "b" * 64
+UNBOUND_RUN_ID: Final[str] = "SVC-" + "d" * 64
+
+
+def _transplant(store_root: Path, run_id: str, other_run_id: str) -> None:
+    """Copy `runs/<run_id>/` to `runs/<other_run_id>/` by bytes, as an out-of-band edit would."""
+    source = store_root / "runs" / run_id
+    destination = store_root / "runs" / other_run_id
+    (destination / "events").mkdir(parents=True)
+    (destination / "manifest.json").write_bytes((source / "manifest.json").read_bytes())
+    for entry in sorted((source / "events").iterdir()):
+        (destination / "events" / entry.name).write_bytes(entry.read_bytes())
+
+
+def test_a_run_copied_under_another_run_id_is_refused(tmp_path: Path) -> None:
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_id = _accept(store_root, repository_root)
+    assert TRANSPLANT_RUN_ID != run_id
+    _transplant(store_root, run_id, TRANSPLANT_RUN_ID)
+    manifest_bytes, events = store.read_run(run_id=run_id, **roots)
+    assert chain.verify_chain(manifest_bytes, events) == ()
+    assert _outcome(lambda: store.read_run(run_id=TRANSPLANT_RUN_ID, **roots)) == (
+        "STORE_LOG_NOT_INTACT"
+    )
+    _refused_and_unchanged(
+        store_root,
+        repository_root,
+        TRANSPLANT_RUN_ID,
+        "STORE_LOG_NOT_INTACT",
+        lambda: _append(store_root, repository_root, TRANSPLANT_RUN_ID, "CONSUMED"),
+    )
+    assert _append(store_root, repository_root, run_id, "CONSUMED") == "0004-CONSUMED.json"
+
+
+def test_a_manifest_that_binds_nothing_roots_no_chain(tmp_path: Path) -> None:
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_directory = store_root / "runs" / UNBOUND_RUN_ID
+    (run_directory / "events").mkdir(parents=True)
+    unbound = {"record_kind": "RUN_SERVICE_MANIFEST", "run_id": UNBOUND_RUN_ID, "anything": [1, 2]}
+    (run_directory / "manifest.json").write_bytes(chain.record_bytes(unbound))
+    assert chain.verify_chain(chain.record_bytes(unbound), ()) == (("CHAIN_MANIFEST_MISMATCH", 1),)
+    assert _outcome(lambda: store.read_run(run_id=UNBOUND_RUN_ID, **roots)) == (
+        "STORE_LOG_NOT_INTACT"
+    )
+    _refused_and_unchanged(
+        store_root,
+        repository_root,
+        UNBOUND_RUN_ID,
+        "STORE_LOG_NOT_INTACT",
+        lambda: _append(store_root, repository_root, UNBOUND_RUN_ID, "RECEIVED"),
+    )
+
+
+def test_the_manifest_run_binding_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_id = _accept(store_root, repository_root)
+    _transplant(store_root, run_id, TRANSPLANT_RUN_ID)
+
+    def read() -> str:
+        return _outcome(lambda: store.read_run(run_id=TRANSPLANT_RUN_ID, **roots) and "READ")
+
+    def append() -> str:
+        return _outcome(lambda: _append(store_root, repository_root, TRANSPLANT_RUN_ID, "CONSUMED"))
+
+    before = (read(), append())
+    monkeypatch.setattr(store, "_manifest_names_run", lambda *_a, **_k: True)
+    disarmed = (read(), append())
+    monkeypatch.undo()
+    restored = (read(), append())
+    assert before == ("STORE_LOG_NOT_INTACT", "STORE_LOG_NOT_INTACT")
+    assert disarmed == ("READ", "0004-CONSUMED.json")
+    assert restored == ("STORE_LOG_NOT_INTACT", "STORE_LOG_NOT_INTACT")
+    # The disarmed append extended run A's history with an event naming B: the verifier sees it.
+    manifest_bytes, events = store.read_run(run_id=run_id, **roots)
+    transplanted = _events_directory(store_root, TRANSPLANT_RUN_ID)
+    mixed = tuple((name, (transplanted / name).read_bytes()) for name in _names(transplanted))
+    assert chain.verify_chain(manifest_bytes, mixed) == (("CHAIN_RUN_MISMATCH", 4),)
+    assert len(events) == 3
+
+
+# ---------------------------------------------------------------------------------------------
 # Schema agreement on disk (B1: reachable files only)
 # ---------------------------------------------------------------------------------------------
 

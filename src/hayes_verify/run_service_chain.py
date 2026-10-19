@@ -9,6 +9,8 @@ which are `run_service_request.canonical_text` encoded as UTF-8, and the sha256 
   it enters (D42-11).
 * Event 0001 cites the sha256 of the manifest bytes, and every later event cites the sha256 of the
   bytes of the event before it (D42-12). Journal entry 000001 cites `JOURNAL_GENESIS_SHA256`.
+* The log is bound to its manifest: the manifest must be a canonical, well-formed manifest and
+  every event must carry the manifest's run id (review ruling CR42-02).
 * The current state is never stored: it is `derive_state` over the states entered after event
   0001, whose state must be RECEIVED (IN41-04). There is no status field or status file (D41-11).
 * This module reads no file and no clock, and it reaches no network and no process. Every instant
@@ -57,6 +59,8 @@ CHAIN_EVENT_DUPLICATED: Final[str] = "CHAIN_EVENT_DUPLICATED"
 CHAIN_EVENT_ALTERED: Final[str] = "CHAIN_EVENT_ALTERED"
 CHAIN_MANIFEST_MISMATCH: Final[str] = "CHAIN_MANIFEST_MISMATCH"
 CHAIN_TRANSITION_ILLEGAL: Final[str] = "CHAIN_TRANSITION_ILLEGAL"
+# Review ruling CR42-02 ("New code, fix now"): an event whose run id is not the manifest's.
+CHAIN_RUN_MISMATCH: Final[str] = "CHAIN_RUN_MISMATCH"
 CHAIN_FINDING_CODES: Final[tuple[str, ...]] = (
     CHAIN_EVENT_MALFORMED,
     CHAIN_EVENT_MISSING,
@@ -65,6 +69,7 @@ CHAIN_FINDING_CODES: Final[tuple[str, ...]] = (
     CHAIN_EVENT_ALTERED,
     CHAIN_MANIFEST_MISMATCH,
     CHAIN_TRANSITION_ILLEGAL,
+    CHAIN_RUN_MISMATCH,
 )
 
 JOURNAL_ENTRY_MALFORMED: Final[str] = "JOURNAL_ENTRY_MALFORMED"
@@ -312,6 +317,53 @@ def _canonical_document(data: object) -> dict | None:
     return document
 
 
+def manifest_is_well_formed(document: object) -> bool:
+    """True when `document` has exactly the shape `manifest_for` emits (CR42-02, WR42-01).
+
+    That is: exactly the manifest fields; the record kind; a run id that is `SVC-` followed by
+    the request digest; 64-hex digests; the approved profile digest; the confirmed EMS pin; the
+    sorted approved control set; a well-formed target and two 40-hex commits.
+    """
+    if type(document) is not dict or set(document) != MANIFEST_FIELDS:
+        return False
+    digest = request_contract.DIGEST_PATTERN
+    commit = request_contract.COMMIT_SHA_PATTERN
+    pin = document["ems_authority_pin"]
+    control_ids = document["control_ids"]
+    target = document["target_repository"]
+    return (
+        document["record_kind"] == MANIFEST_RECORD_KIND
+        and _matches(RUN_ID_PATTERN, document["run_id"])
+        and _matches(digest, document["request_digest"])
+        and document["run_id"] == request_contract.RUN_ID_PREFIX + document["request_digest"]
+        and _matches(digest, document["request_record_sha256"])
+        and _matches(digest, document["authorization_record_sha256"])
+        and document["profile_document_sha256"] == request_contract.APPROVED_PROFILE_DIGEST
+        and type(pin) is dict
+        and pin
+        == {
+            "ems_commit": request_contract.CONFIRMED_EMS_COMMIT,
+            "authority_path": request_contract.AUTHORITY_PATH,
+            "authority_blob": request_contract.CONFIRMED_AUTHORITY_BLOB,
+        }
+        and type(control_ids) is list
+        and control_ids == sorted(request_contract.APPROVED_CONTROL_IDS)
+        and type(target) is str
+        and len(target) <= request_contract.TARGET_REPOSITORY_MAX_LENGTH
+        and _matches(request_contract.TARGET_REPOSITORY_PATTERN, target)
+        and _matches(commit, document["commit_sha"])
+        and _matches(commit, document["hayes_code_commit"])
+    )
+
+
+def manifest_document(data: object) -> dict | None:
+    """The manifest whose canonical bytes are exactly `data` when it is well formed, else None."""
+    document = _canonical_document(data)
+    if document is None or not manifest_is_well_formed(document):
+        return None
+    return document
+
+
 def _pair(item: object) -> tuple[object, object] | None:
     if type(item) is not tuple or len(item) != 2:
         return None
@@ -393,11 +445,19 @@ def verify_chain(
     duplicates are judged on the content sequence numbers. A link and a transition are judged only
     between consecutive present sequences, using the first well-formed event at each, so one
     planted defect gives one code. The tail limit of the module docstring applies (R42-04).
+
+    The log is bound to its manifest (review ruling CR42-02): manifest bytes that are not a
+    canonical, well-formed manifest are `CHAIN_MANIFEST_MISMATCH` at 1, reported first and also
+    for an empty log, and a well-formed event whose run id is not the manifest's is
+    `CHAIN_RUN_MISMATCH` at its 1-based position.
     """
     if type(events) is not tuple:
         return ((CHAIN_EVENT_MALFORMED, 0),)
-    manifest_sha256 = sha256_hex(manifest) if type(manifest) is bytes else None
+    manifest_doc = manifest_document(manifest)
     findings: list[tuple[str, int]] = []
+    if manifest_doc is None:
+        findings.append((CHAIN_MANIFEST_MISMATCH, 1))
+    manifest_sha256 = None if manifest_doc is None else sha256_hex(manifest)
     parsed: list[tuple[int, str, bytes]] = []
     for position, item in enumerate(events, start=1):
         pair = _pair(item)
@@ -405,6 +465,8 @@ def verify_chain(
         if document is None:
             findings.append((CHAIN_EVENT_MALFORMED, position))
             continue
+        if manifest_doc is not None and document["run_id"] != manifest_doc["run_id"]:
+            findings.append((CHAIN_RUN_MISMATCH, position))
         parsed.append((document["sequence"], document["entered_state"], pair[1]))
     findings.extend(
         _order_findings(
@@ -421,7 +483,7 @@ def verify_chain(
         state, data = first[sequence]
         cited = json.loads(data.decode("utf-8"))["previous_sha256"]
         if sequence == 1:
-            if manifest_sha256 is None or cited != manifest_sha256:
+            if manifest_sha256 is not None and cited != manifest_sha256:
                 findings.append((CHAIN_MANIFEST_MISMATCH, 1))
             if state != lifecycle.RECEIVED:
                 findings.append((CHAIN_TRANSITION_ILLEGAL, 1))

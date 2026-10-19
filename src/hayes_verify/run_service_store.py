@@ -423,11 +423,22 @@ def _name_taken(directory: object, prefix: str) -> bool:
 # ---------------------------------------------------------------------------------------------
 
 
+def _manifest_names_run(manifest: object, run_id: object) -> bool:
+    """True when `manifest` is a canonical, well-formed manifest naming `run_id` (CR42-02)."""
+    document = chain.manifest_document(manifest)
+    return document is not None and document["run_id"] == run_id
+
+
 def _log_intact(
     events_directory: object, manifest: object, events: object, entered_state: object
 ) -> bool:
-    """True when the run's log verifies with no finding."""
-    return chain.verify_chain(manifest, events) == ()
+    """True when the manifest names the run directory and the run's log verifies with no
+    finding (CR42-02)."""
+    try:
+        run_id = Path(events_directory).parent.name
+    except TypeError:
+        return False
+    return _manifest_names_run(manifest, run_id) and chain.verify_chain(manifest, events) == ()
 
 
 def _step_legal(
@@ -547,6 +558,8 @@ def read_run(
     if not manifest_path.is_file():
         raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
     manifest = manifest_path.read_bytes()
+    if not _manifest_names_run(manifest, run_id):
+        raise StoreRefusedError(STORE_LOG_NOT_INTACT, detail=run_id)
     return manifest, _records_in(events_directory, store_root=root)
 
 

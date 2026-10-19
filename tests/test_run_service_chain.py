@@ -496,6 +496,66 @@ def test_verify_chain_reports_each_planted_defect_with_its_own_code() -> None:
     assert chain.verify_chain(MANIFEST_BYTES, loose) == malformed_then_gap
 
 
+FOREIGN_RUN_ID: Final[str] = "SVC-" + "b" * 64
+MIXED_RUN_ID: Final[str] = "SVC-" + "c" * 64
+
+
+def _log_over(manifest: bytes, run_ids: tuple[str, ...]) -> tuple[tuple[str, bytes], ...]:
+    """A chained R, V, A... log from the digest of `manifest`, event N carrying `run_ids[N-1]`."""
+    states = (R, V, A, C)[: len(run_ids)]
+    previous = chain.sha256_hex(manifest)
+    events: list[tuple[str, bytes]] = []
+    for sequence, (state, run_id) in enumerate(zip(states, run_ids, strict=True), start=1):
+        event = chain.event_for(
+            run_id=run_id,
+            sequence=sequence,
+            entered_state=state,
+            entered_at_utc=_instant(sequence),
+            previous_sha256=previous,
+        )
+        data = chain.record_bytes(event)
+        events.append((chain.event_name(sequence, state), data))
+        previous = chain.sha256_hex(data)
+    return tuple(events)
+
+
+def test_verify_chain_binds_the_log_to_its_manifest() -> None:
+    # CR42-02 (review ruling Q2, "New code, fix now"): the manifest must parse as a canonical
+    # manifest, also when the log is empty, and every event must carry the manifest's run id.
+    assert chain.CHAIN_RUN_MISMATCH == "CHAIN_RUN_MISMATCH"
+    assert chain.CHAIN_RUN_MISMATCH in chain.CHAIN_FINDING_CODES
+    assert chain.verify_chain(MANIFEST_BYTES, ()) == ()
+    assert chain.verify_chain(MANIFEST_BYTES, _log_over(MANIFEST_BYTES, (RUN_ID,) * 3)) == ()
+
+    mismatch = (("CHAIN_MANIFEST_MISMATCH", 1),)
+    garbage = b"not a manifest at all"
+    assert chain.verify_chain(garbage, _log_over(garbage, (RUN_ID,) * 3)) == mismatch
+    assert chain.verify_chain(None, ()) == mismatch
+    assert chain.verify_chain(garbage, ()) == mismatch
+    assert chain.verify_chain(None, _log((R, V, A))) == mismatch
+    bound_nothing = chain.record_bytes(
+        {"record_kind": chain.MANIFEST_RECORD_KIND, "run_id": "SVC-" + "d" * 64, "anything": [1]}
+    )
+    assert chain.verify_chain(bound_nothing, _log_over(bound_nothing, (RUN_ID,) * 3)) == mismatch
+    assert chain.verify_chain(bound_nothing, ()) == mismatch
+    loose = json.dumps(json.loads(MANIFEST_BYTES), sort_keys=True).encode("utf-8")
+    assert loose != MANIFEST_BYTES
+    assert chain.verify_chain(loose, _log_over(loose, (RUN_ID,) * 3)) == mismatch
+    relabelled = _manifest()
+    relabelled["run_id"] = FOREIGN_RUN_ID
+    relabelled_bytes = chain.record_bytes(relabelled)
+    assert chain.verify_chain(relabelled_bytes, ()) == mismatch
+
+    foreign = _log_over(MANIFEST_BYTES, (FOREIGN_RUN_ID,) * 3)
+    assert chain.verify_chain(MANIFEST_BYTES, foreign) == (
+        ("CHAIN_RUN_MISMATCH", 1),
+        ("CHAIN_RUN_MISMATCH", 2),
+        ("CHAIN_RUN_MISMATCH", 3),
+    )
+    mixed = _log_over(MANIFEST_BYTES, (RUN_ID, MIXED_RUN_ID, RUN_ID))
+    assert chain.verify_chain(MANIFEST_BYTES, mixed) == (("CHAIN_RUN_MISMATCH", 2),)
+
+
 def test_the_tail_limit_of_the_chain_is_pinned() -> None:
     log = _log((R, V, A, C))
     last_altered = (*log[:3], _altered(log[3], "2026-10-18T14:00:00Z"))
@@ -520,7 +580,8 @@ def test_current_state_folds_the_entered_states_after_received() -> None:
 
 def test_chain_codes_equal_their_names_and_carry_no_outcome_token() -> None:
     codes = chain.CHAIN_FINDING_CODES + chain.JOURNAL_FINDING_CODES
-    assert len(codes) == 13
+    # 13 at 42-01; CHAIN_RUN_MISMATCH is the one code review ruling CR42-02 added.
+    assert len(codes) == 14
     assert len(set(codes)) == len(codes)
     for code in codes:
         assert getattr(chain, code) == code, code

@@ -203,7 +203,7 @@ def test_a_second_manifest_write_is_refused_and_the_first_is_unchanged(tmp_path:
     store_root, repository_root = _store(tmp_path)
     roots = _roots(store_root, repository_root)
     manifest = _manifest()
-    run_id = store.write_manifest(manifest, **roots)
+    run_id = store._write_manifest(manifest, **roots)
     run_directory = store_root / "runs" / run_id
     manifest_path = run_directory / "manifest.json"
     first = manifest_path.read_bytes()
@@ -213,7 +213,7 @@ def test_a_second_manifest_write_is_refused_and_the_first_is_unchanged(tmp_path:
     assert other != manifest
     for candidate in (manifest, other):
         with pytest.raises(store.StoreRefusedError) as raised:
-            store.write_manifest(candidate, **roots)
+            store._write_manifest(candidate, **roots)
         assert raised.value.code == "STORE_RECORD_EXISTS"
         assert manifest_path.read_bytes() == first
         assert manifest_path.stat().st_nlink == 1
@@ -296,7 +296,7 @@ def test_a_publish_failure_is_reported_and_never_falls_back(
 
     monkeypatch.setattr(store.os, "link", refuse_link)
     with pytest.raises(store.StoreRefusedError) as raised:
-        store.write_manifest(_manifest(), **_roots(store_root, repository_root))
+        store._write_manifest(_manifest(), **_roots(store_root, repository_root))
     monkeypatch.undo()
     assert raised.value.code == "STORE_WRITE_FAILED"
     assert "PermissionError" in raised.value.detail
@@ -353,7 +353,7 @@ def test_write_manifest_refuses_a_manifest_the_builder_could_not_emit(tmp_path: 
     published = []
     for label, manifest in _malformed_manifests().items():
         try:
-            store.write_manifest(manifest, **roots)
+            store._write_manifest(manifest, **roots)
         except ValueError:
             continue
         published.append(label)

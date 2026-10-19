@@ -329,7 +329,6 @@ def _manifest() -> dict:
 PUBLIC_FUNCTIONS: Final[tuple[str, ...]] = (
     "store_root_refusal",
     "submit_request",
-    "write_manifest",
     "append_event",
     "read_run",
     "read_journal",
@@ -347,6 +346,40 @@ def test_the_roots_are_required_keyword_arguments(tmp_path: Path) -> None:
         store.store_root_refusal(store_root=tmp_path)
     with pytest.raises(TypeError):
         store.read_journal(store_root=tmp_path)
+
+
+# Round-2 ruling R2-WR42-03: the manifest writer is private, and keeps both roots required.
+PRIVATE_ROOTED_FUNCTIONS: Final[tuple[str, ...]] = ("_write_manifest",)
+
+
+def test_the_private_manifest_writer_keeps_required_root_arguments() -> None:
+    for function_name in PRIVATE_ROOTED_FUNCTIONS:
+        parameters = inspect.signature(getattr(store, function_name)).parameters
+        for root_name in ("store_root", "repository_root"):
+            parameter = parameters[root_name]
+            assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, (function_name, root_name)
+            assert parameter.default is inspect.Parameter.empty, (function_name, root_name)
+
+
+def test_write_manifest_is_not_public() -> None:
+    """R2-WR42-03 / T-42-47: no public `write_manifest`, and `submit_request` is the only public
+    function of the store whose source reaches `_write_manifest` (by AST over the module)."""
+    assert not hasattr(store, "write_manifest")
+    tree = ast.parse(Path(store.__file__).read_text(encoding="utf-8"))
+    public = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and not node.name.startswith("_")
+    ]
+    assert {node.name for node in public} >= set(PUBLIC_FUNCTIONS)
+    reaching = {
+        node.name
+        for node in public
+        for inner in ast.walk(node)
+        if isinstance(inner, ast.Name) and inner.id == "_write_manifest"
+    }
+    assert reaching == {"submit_request"}, sorted(reaching)
 
 
 def test_store_codes_equal_their_names_and_carry_no_outcome_token() -> None:
@@ -491,7 +524,7 @@ def test_the_repository_root_check_is_load_bearing(
     assert (before, disarmed, restored) == (PROTECTED, None, PROTECTED)
     listing = _rglob_listing(root)
     with pytest.raises(store.StoreRefusedError) as raised:
-        store.write_manifest(_manifest(), store_root=store_root, repository_root=repository_root)
+        store._write_manifest(_manifest(), store_root=store_root, repository_root=repository_root)
     assert raised.value.code == PROTECTED
     assert _rglob_listing(root) == listing
 
@@ -705,7 +738,7 @@ def _call_every_public_write_and_read(store_root: Path, repository_root: Path) -
             hayes_code_commit=HAYES_COMMIT,
             **roots,
         ),
-        lambda: store.write_manifest(_manifest(), **roots),
+        lambda: store._write_manifest(_manifest(), **roots),
         lambda: store.append_event(
             run_id=run_id, entered_state=lifecycle.RECEIVED, entered_at_utc=NOW, **roots
         ),
@@ -846,7 +879,7 @@ def test_a_store_test_run_leaves_no_new_file_in_the_repository(tmp_path: Path) -
     )
     assert opened == (store.SUBMISSION_RUN_OPENED, _manifest()["run_id"])
     with pytest.raises(store.StoreRefusedError) as raised:
-        store.write_manifest(_manifest(), **roots)
+        store._write_manifest(_manifest(), **roots)
     assert raised.value.code == "STORE_RECORD_EXISTS"
     refused_request = _request()
     refused_request["unexpected_field"] = "x"
@@ -1010,7 +1043,7 @@ def test_a_link_below_the_store_root_is_refused_on_every_path(
             "append_event": lambda: store.append_event(
                 run_id=run_id, entered_state=lifecycle.CONSUMED, entered_at_utc=NOW, **roots
             ),
-            "write_manifest": lambda: store.write_manifest(_manifest(), **roots),
+            "_write_manifest": lambda: store._write_manifest(_manifest(), **roots),
             "submit_accepted": lambda: store.submit_request(
                 _request(), _authorization(), **submitted, **roots
             ),

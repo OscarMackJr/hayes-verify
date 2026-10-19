@@ -352,7 +352,12 @@ def _link_free(store_root: object, path: object) -> bool:
 
 
 def _require_link_free(store_root: Path, *paths: Path) -> None:
-    """Refuse with `STORE_ROOT_IS_A_LINK` when a store-owned component of any path is a link."""
+    """Refuse with `STORE_ROOT_IS_A_LINK` when a store-owned component of any path is a link.
+
+    The check is not atomic with the write that follows it: a link swapped in between them by a
+    same-host process racing the store is an accepted risk (threat T-42-44, round-2 ruling
+    R2-WR42-01), the same class as T-42-07.
+    """
     for path in paths:
         if not _link_free(store_root, path):
             raise StoreRefusedError(STORE_ROOT_IS_A_LINK, detail="a link below the store root")
@@ -521,15 +526,18 @@ def _journal_sequence_free(journal_directory: object, entries: object) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------
-# Public functions: the roots are required keyword-only arguments of every one (D42-04)
+# Manifest publish: private, reached only through `submit_request` (round-2 ruling R2-WR42-03)
 # ---------------------------------------------------------------------------------------------
 
 
-def write_manifest(manifest: dict, *, store_root: Path, repository_root: Path) -> str:
+def _write_manifest(manifest: dict, *, store_root: Path, repository_root: Path) -> str:
     """Publish a run manifest at `runs/<run_id>/manifest.json`; returns the run id.
 
-    A manifest that `manifest_for` could not have emitted, including one whose run id is not its
-    request digest, raises ValueError before anything is written (review ruling WR42-01).
+    A manifest whose shape `manifest_for` could not have emitted, including one whose run id is
+    not its own request digest, raises ValueError before anything is written (review ruling
+    WR42-01). It does not check that the manifest belongs to any submitted request. That is why
+    it is private and `submit_request`, which builds the manifest from the request itself, is the
+    only public entry (round-2 ruling R2-WR42-03).
     """
     root = _require_root(store_root, repository_root)
     if type(manifest) is not dict or manifest.get("record_kind") != chain.MANIFEST_RECORD_KIND:
@@ -551,6 +559,11 @@ def write_manifest(manifest: dict, *, store_root: Path, repository_root: Path) -
     return run_id
 
 
+# ---------------------------------------------------------------------------------------------
+# Public functions: the roots are required keyword-only arguments of every one (D42-04)
+# ---------------------------------------------------------------------------------------------
+
+
 def append_event(
     *,
     run_id: str,
@@ -561,7 +574,12 @@ def append_event(
     terminal_record_sha256: str | None = None,
     reason_code: str | None = None,
 ) -> str:
-    """Append the next event of a run after the fork guard; returns the event's file name."""
+    """Append the next event of a run after the fork guard; returns the event's file name.
+
+    The link check is not atomic with the publish: a link swapped in between them by a same-host
+    process racing the store is an accepted risk (threat T-42-44, round-2 ruling R2-WR42-01), the
+    same class as T-42-07.
+    """
     root = _require_root(store_root, repository_root)
     run_directory = _run_directory(root, run_id)
     manifest_path = run_directory / MANIFEST_FILE_NAME
@@ -643,7 +661,7 @@ def submit_request(
     code = request_contract.evaluate_request(request, authorization, consumed_ids, now)
     if code is None:
         manifest = chain.manifest_for(request, authorization, hayes_code_commit=hayes_code_commit)
-        run_id = write_manifest(manifest, store_root=root, repository_root=repository_root)
+        run_id = _write_manifest(manifest, store_root=root, repository_root=repository_root)
         for state in (lifecycle.RECEIVED, lifecycle.VALIDATED, lifecycle.AUTHORIZED):
             append_event(
                 run_id=run_id,

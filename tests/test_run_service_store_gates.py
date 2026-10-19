@@ -5,7 +5,9 @@
   `os.unlink(<parameter>)` inside `_remove_temporary`, whose one caller passes the second element
   of `tempfile.mkstemp`'s return; no remove, rmtree, replace, rename, truncate, write_bytes,
   write_text or fdopen call; no open in a writing mode. A clean synthetic store passes it and each
-  of fifteen planted controls turns it red.
+  of fifteen planted controls turns it red. Review ruling WR42-03 adds four more planted controls,
+  each red: `globals()['_remove_temporary'](...)`, `getattr(os, 'unlink')(...)`, an aliased
+  `os.unlink`, and `os.ftruncate`.
 * The store's closure is exactly `STORE_TOPS` with no dynamic or I/O call site, and its own
   first-party imports are exactly `STORE_FIRST_PARTY`.
 * The store is a member of the `run_service_*` network sweep, reads no clock, spells no Phase 15
@@ -68,6 +70,7 @@ BANNED_CALLS: Final[frozenset[str]] = frozenset(
         "replace",
         "rename",
         "truncate",
+        "f" + "truncate",
         "write_bytes",
         "write_text",
         "fdopen",
@@ -75,6 +78,17 @@ BANNED_CALLS: Final[frozenset[str]] = frozenset(
 )
 _UNLINK: Final[str] = "un" + "link"
 _REMOVE_TEMPORARY: Final[str] = "_remove_" + "temporary"
+# WR42-03: a name looked up by string through a namespace or `getattr` is judged by these parts.
+MUTATING_NAME_PARTS: Final[tuple[str, ...]] = (
+    "un" + "link",
+    "re" + "move",
+    "re" + "name",
+    "re" + "place",
+    "rm" + "tree",
+    "rm" + "dir",
+    "trun" + "cate",
+)
+NAMESPACE_CALLS: Final[frozenset[str]] = frozenset({"globals", "vars", "locals"})
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
     {"get" + "cwd", "cw" + "d", "envi" + "ron", "get" + "env", "ho" + "me", "expand" + "user"}
@@ -171,11 +185,72 @@ def _bound_by_mkstemp(name: str, function: ast.AST | None) -> bool:
     return False
 
 
+def _folded_string(node: ast.AST) -> str | None:
+    """The string a constant, or a `+` of constants, spells; None for anything else."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _folded_string(node.left), _folded_string(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def _is_namespace_call(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in NAMESPACE_CALLS
+    )
+
+
+def dynamic_mutation_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """WR42-03: a mutating name reached other than by a plain call. A string subscript of
+    `globals()`, `vars()` or `locals()` (or of a name bound to one), or a `getattr` string, that
+    holds a mutating part; and an `unlink` or `_remove_temporary` reference that is not a callee."""
+    namespace_names = {
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign) and _is_namespace_call(node.value)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        looked_up: str | None = None
+        if isinstance(node, ast.Subscript) and (
+            _is_namespace_call(node.value)
+            or (isinstance(node.value, ast.Name) and node.value.id in namespace_names)
+        ):
+            looked_up = _folded_string(node.slice)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and len(node.args) >= 2
+        ):
+            looked_up = _folded_string(node.args[1])
+        if looked_up is not None and any(
+            part in looked_up.casefold() for part in MUTATING_NAME_PARTS
+        ):
+            problems.append(f"dynamic lookup of a mutating name: {looked_up!r}")
+        name = None
+        if isinstance(node, ast.Name):
+            name = node.id
+        elif isinstance(node, ast.Attribute):
+            name = node.attr
+        if name in (_UNLINK, _REMOVE_TEMPORARY):
+            parent = parents.get(node)
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                problems.append(f"{name} referenced, not called")
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     parents = _parents(tree)
-    problems: list[str] = []
+    problems: list[str] = dynamic_mutation_problems(tree, parents)
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -394,6 +469,23 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _replaced(_REMOVE_CALL, "        " + _REMOVE_TEMPORARY + "(record_path)\n"),
         _REMOVE_TEMPORARY + " argument is not the mkstemp name",
     ),
+    # WR42-03 (review ruling Q3): the four forms the name-based callee check could not see.
+    (
+        "globals_remove_temporary",
+        _appended("    globals()['" + _REMOVE_TEMPORARY + "'](path)\n"),
+        "dynamic lookup of a mutating name: '" + _REMOVE_TEMPORARY + "'",
+    ),
+    (
+        "getattr_unlink",
+        _appended("    getattr(os, 'un' '" + "link')(path)\n"),
+        "dynamic lookup of a mutating name: '" + _UNLINK + "'",
+    ),
+    (
+        "aliased_unlink",
+        _appended("    kill = os." + _UNLINK + "\n    kill(path)\n"),
+        _UNLINK + " referenced, not called",
+    ),
+    ("os_ftruncate", _appended("    os.f" + "truncate(fd, 0)\n"), "banned call: ftruncate"),
 )
 
 

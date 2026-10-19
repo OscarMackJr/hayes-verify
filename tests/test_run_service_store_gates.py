@@ -7,7 +7,8 @@
   write_text or fdopen call; no open in a writing mode. A clean synthetic store passes it and each
   of fifteen planted controls turns it red. Review ruling WR42-03 adds four more planted controls,
   each red: `globals()['_remove_temporary'](...)`, `getattr(os, 'unlink')(...)`, an aliased
-  `os.unlink`, and `os.ftruncate`.
+  `os.unlink`, and `os.ftruncate`. Round-2 ruling R2-WR42-02 adds two more, each red:
+  `from os import unlink as kill` and `os.renames`; twenty-one planted controls in all.
 * The store's closure is exactly `STORE_TOPS` with no dynamic or I/O call site, and its own
   first-party imports are exactly `STORE_FIRST_PARTY`.
 * The store is a member of the `run_service_*` network sweep, reads no clock, spells no Phase 15
@@ -25,6 +26,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import sys
 from pathlib import Path
 from typing import Final
 
@@ -69,6 +71,7 @@ BANNED_CALLS: Final[frozenset[str]] = frozenset(
         "rmtree",
         "replace",
         "rename",
+        "rename" + "s",
         "truncate",
         "f" + "truncate",
         "write_bytes",
@@ -89,6 +92,11 @@ MUTATING_NAME_PARTS: Final[tuple[str, ...]] = (
     "trun" + "cate",
 )
 NAMESPACE_CALLS: Final[frozenset[str]] = frozenset({"globals", "vars", "locals"})
+# R2-WR42-02: `from os import <mutating name> [as alias]` and the same from `shutil`.
+MUTATING_IMPORT_MODULES: Final[tuple[str, ...]] = ("os", "shu" + "til")
+# Read by `mutating_import_problems`; only `test_the_mutating_import_rule_is_load_bearing`
+# clears it, in memory, through the `monkeypatch` fixture.
+MUTATING_IMPORT_RULE_ARMED = True
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
     {"get" + "cwd", "cw" + "d", "envi" + "ron", "get" + "env", "ho" + "me", "expand" + "user"}
@@ -246,11 +254,44 @@ def dynamic_mutation_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) ->
     return problems
 
 
+def _is_mutating_name(name: str) -> bool:
+    return (
+        name in BANNED_CALLS
+        or name == _UNLINK
+        or any(part in name.casefold() for part in MUTATING_NAME_PARTS)
+    )
+
+
+def mutating_import_problems(tree: ast.AST) -> list[str]:
+    """R2-WR42-02: a `from os import ...` or `from shutil import ...` (or a dotted module under
+    either) that imports a banned, unlink or mutating-part name, with or without an alias."""
+    if not MUTATING_IMPORT_RULE_ARMED:
+        return []
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or node.module is None:
+            continue
+        module = node.module
+        if not any(
+            module == top or module.startswith(top + ".") for top in MUTATING_IMPORT_MODULES
+        ):
+            continue
+        for alias in node.names:
+            if not _is_mutating_name(alias.name):
+                continue
+            problem = f"mutating import: {module}.{alias.name}"
+            if alias.asname is not None:
+                problem += f" as {alias.asname}"
+            problems.append(problem)
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     parents = _parents(tree)
     problems: list[str] = dynamic_mutation_problems(tree, parents)
+    problems.extend(mutating_import_problems(tree))
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -486,6 +527,14 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _UNLINK + " referenced, not called",
     ),
     ("os_ftruncate", _appended("    os.f" + "truncate(fd, 0)\n"), "banned call: ftruncate"),
+    # R2-WR42-02 (round-2 ruling Q1, "Fix now, test-only"): an imported, renamed os function and
+    # the `os.renames` form.
+    (
+        "from_os_import_unlink_as_kill",
+        _appended("    kill(path)\n") + "\nfrom os im" + "port " + _UNLINK + " as kill\n",
+        "mutating import: os." + _UNLINK + " as kill",
+    ),
+    ("os_renames", _appended("    os.re" + "names(path, other)\n"), "banned call: renames"),
 )
 
 
@@ -510,6 +559,21 @@ def test_the_no_delete_gate_fires_on_planted_modules(
     planted.write_bytes(text.encode("utf-8"))
     problems = record_mutation_problems(planted)
     assert expected in problems, (name, problems)
+
+
+def test_the_mutating_import_rule_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R2-WR42-02 disarm leg, in memory only: with the import rule cleared, the
+    `from_os_import_unlink_as_kill` plant reads no such problem; armed, it does."""
+    plants = {name: (text, expected) for name, text, expected in MUTATION_PLANTS}
+    text, expected = plants["from_os_import_unlink_as_kill"]
+    planted = tmp_path / "import_alias_plant.py"
+    planted.write_bytes(text.encode("utf-8"))
+    assert expected in record_mutation_problems(planted)
+    monkeypatch.setattr(sys.modules[__name__], "MUTATING_IMPORT_RULE_ARMED", False)
+    disarmed = record_mutation_problems(planted)
+    assert not any(problem.startswith("mutating import:") for problem in disarmed), disarmed
 
 
 def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:

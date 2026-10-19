@@ -911,7 +911,7 @@ def test_the_repository_listing_reports_a_planted_file(tmp_path: Path) -> None:
 BELOW_ROOT_COMPONENTS: Final[tuple[str, ...]] = ("runs", "run", "events", "journal")
 
 
-def _tree_state(root: Path) -> list[tuple[str, bytes | None]]:
+def _target_snapshot(root: Path) -> list[tuple[str, bytes | None]]:
     """Every path under `root` with its bytes, None for a directory; links are never followed."""
     state: list[tuple[str, bytes | None]] = []
     for current, directories, files in os.walk(root):
@@ -997,7 +997,7 @@ def test_a_link_below_the_store_root_is_refused_on_every_path(
     store_root, repository, run_id, target = _planted_link_store(tmp_path, component)
     roots = {"store_root": store_root, "repository_root": repository}
     submitted = {"consumed_ids": frozenset(), "now": NOW, "hayes_code_commit": HAYES_COMMIT}
-    before = _tree_state(target)
+    before = _target_snapshot(target)
     assert before != []
     assert store.store_root_refusal(**roots) is None
     calls = {
@@ -1017,8 +1017,8 @@ def test_a_link_below_the_store_root_is_refused_on_every_path(
         }
     found = {label: _code_of(call) for label, call in calls.items()}
     assert found == {label: LINK for label in calls}, found
-    assert _tree_state(target) == before
-    assert not any(name.startswith(".record-") for name, _data in _tree_state(target))
+    assert _target_snapshot(target) == before
+    assert not any(name.startswith(".record-") for name, _data in _target_snapshot(target))
 
 
 @pytest.mark.parametrize("component", BELOW_ROOT_COMPONENTS)
@@ -1026,11 +1026,11 @@ def test_the_link_below_root_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, component: str
 ) -> None:
     store_root, repository, run_id, target = _planted_link_store(tmp_path, component)
-    before_state = _tree_state(target)
+    before_state = _target_snapshot(target)
     before = _read_outcome(store_root, repository, run_id, component)
     monkeypatch.setattr(store, "_link_free", lambda *_a, **_k: True)
     disarmed = _read_outcome(store_root, repository, run_id, component)
     monkeypatch.undo()
     restored = _read_outcome(store_root, repository, run_id, component)
     assert (before, disarmed, restored) == (LINK, "NOT_REFUSED", LINK)
-    assert _tree_state(target) == before_state
+    assert _target_snapshot(target) == before_state

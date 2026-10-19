@@ -342,6 +342,50 @@ def test_the_manifest_schema_pins_the_control_set_and_the_ems_commit() -> None:
     assert (validator.is_valid(manifest), chain.manifest_is_well_formed(manifest)) == (True, True)
 
 
+def test_the_manifest_schema_pins_the_authority_blob() -> None:
+    # R2-WR42-04 (round-2 ruling Q4) / T-42-46: the schema refuses a non-confirmed authority_blob,
+    # as stage 2 of the builder and `manifest_is_well_formed` do.
+    validator = Draft202012Validator(MANIFEST_SCHEMA)
+    other_blob = "1" * 40
+    assert other_blob != CONFIRMED_AUTHORITY_BLOB
+    verdicts: dict[str, tuple[bool, bool, bool]] = {}
+    for label, blob in (("authority_blob:other", other_blob), ("confirmed", None)):
+        request = _request()
+        naive = _manifest()
+        if blob is not None:
+            request["ems_authority_pin"]["authority_blob"] = blob
+            naive["ems_authority_pin"]["authority_blob"] = blob
+        try:
+            chain.manifest_for(request, _authorization(), hayes_code_commit=HAYES_COMMIT)
+        except ValueError:
+            builder = False
+        else:
+            builder = True
+        verdicts[label] = (
+            builder,
+            validator.is_valid(naive),
+            chain.manifest_is_well_formed(naive),
+        )
+    assert verdicts == {
+        "authority_blob:other": (False, False, False),
+        "confirmed": (True, True, True),
+    }, verdicts
+
+
+def test_the_run_id_digest_binding_is_hand_stricter_than_the_schema() -> None:
+    # R2-WR42-04 (round-2 ruling Q4) / T-42-45: JSON Schema cannot compare two fields, so a run_id
+    # that is not its request digest is a declared hand-stricter case: the schema accepts it and
+    # `manifest_is_well_formed` refuses it.
+    validator = Draft202012Validator(MANIFEST_SCHEMA)
+    manifest = _manifest()
+    assert (validator.is_valid(manifest), chain.manifest_is_well_formed(manifest)) == (True, True)
+    mismatched = _manifest()
+    mismatched["run_id"] = "SVC-" + "0" * 64
+    assert mismatched["run_id"] != "SVC-" + mismatched["request_digest"]
+    verdict = (validator.is_valid(mismatched), chain.manifest_is_well_formed(mismatched))
+    assert verdict == (True, False), verdict
+
+
 def test_the_event_kinds_are_exactly_the_nine_states() -> None:
     assert chain.EVENT_KINDS == lifecycle.STATES
     assert len(chain.EVENT_KINDS) == 9

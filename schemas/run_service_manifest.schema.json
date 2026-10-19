@@ -61,6 +61,8 @@
       "description": "ems_commit renames applicability_basis.ems_pin; resolver dropped (D41-03).",
       "properties": {
         "authority_blob": {
+          "const": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "description": "The confirmed blob, pinned as the builder pins it (WR42-04, R2-WR42-04).",
           "maxLength": 40,
           "minLength": 40,
           "pattern": "^[0-9a-f]{40}$",

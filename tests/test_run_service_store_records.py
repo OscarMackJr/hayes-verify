@@ -307,6 +307,62 @@ def test_a_publish_failure_is_reported_and_never_falls_back(
     assert _no_temporary_name(store_root)
 
 
+def _malformed_manifests() -> dict[str, dict]:
+    """WR42-01: manifests that `manifest_for` could never emit, each one defect from a real one."""
+    cases: dict[str, dict] = {
+        "binds_nothing": {
+            "record_kind": "RUN_SERVICE_MANIFEST",
+            "run_id": "SVC-" + "d" * 64,
+            "anything": [1, 2],
+        }
+    }
+    changes: dict[str, tuple[str, object]] = {
+        "run_id_not_the_request_digest": ("run_id", "SVC-" + "e" * 64),
+        "duplicated_control_ids": ("control_ids", [_manifest()["control_ids"][0]] * 21),
+        "unapproved_control_ids": ("control_ids", [f"EMS-CTRL-{n}" for n in range(100, 121)]),
+        "unsorted_control_ids": ("control_ids", list(reversed(_manifest()["control_ids"]))),
+        "other_ems_commit": (
+            "ems_authority_pin",
+            {**_manifest()["ems_authority_pin"], "ems_commit": "1" * 40},
+        ),
+        "other_profile": ("profile_document_sha256", "f" * 64),
+        "upper_hayes_commit": ("hayes_code_commit", HAYES_COMMIT.upper()),
+        "short_request_record_sha256": ("request_record_sha256", "a" * 63),
+        "target_with_newline": ("target_repository", _manifest()["target_repository"] + "\n"),
+    }
+    for label, (key, value) in changes.items():
+        changed = _manifest()
+        assert changed[key] != value, label
+        changed[key] = value
+        cases[label] = changed
+    extra = _manifest()
+    extra["status"] = "RECEIVED"
+    cases["extra_field"] = extra
+    missing = _manifest()
+    del missing["commit_sha"]
+    cases["missing_field"] = missing
+    return cases
+
+
+def test_write_manifest_refuses_a_manifest_the_builder_could_not_emit(tmp_path: Path) -> None:
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    validator = Draft202012Validator(MANIFEST_SCHEMA)
+    assert validator.is_valid(_manifest())
+    published = []
+    for label, manifest in _malformed_manifests().items():
+        try:
+            store.write_manifest(manifest, **roots)
+        except ValueError:
+            continue
+        published.append(label)
+    assert published == []
+    assert _listing(store_root) == []
+    # The bogus run ids reserve nothing: the real request still opens its run.
+    opened = _submit(store_root, repository_root, _request())
+    assert opened == ("RUN_OPENED", run_id_for(VALID_REQUEST))
+
+
 # ---------------------------------------------------------------------------------------------
 # Appends: legal steps, refusals, final events (Pitfall 1, D42-14, D42-15, D41-10)
 # ---------------------------------------------------------------------------------------------

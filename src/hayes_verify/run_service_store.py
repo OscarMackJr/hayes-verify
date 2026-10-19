@@ -487,10 +487,16 @@ def _journal_sequence_free(journal_directory: object, entries: object) -> bool:
 
 
 def write_manifest(manifest: dict, *, store_root: Path, repository_root: Path) -> str:
-    """Publish a run manifest at `runs/<run_id>/manifest.json`; returns the run id."""
+    """Publish a run manifest at `runs/<run_id>/manifest.json`; returns the run id.
+
+    A manifest that `manifest_for` could not have emitted, including one whose run id is not its
+    request digest, raises ValueError before anything is written (review ruling WR42-01).
+    """
     root = _require_root(store_root, repository_root)
     if type(manifest) is not dict or manifest.get("record_kind") != chain.MANIFEST_RECORD_KIND:
         raise ValueError("manifest is not a run-service manifest record")
+    if not chain.manifest_is_well_formed(manifest):
+        raise ValueError("manifest does not have the shape manifest_for emits")
     run_id = manifest.get("run_id")
     run_directory = _run_directory(root, run_id)
     events_directory = run_directory / EVENTS_DIRECTORY_NAME

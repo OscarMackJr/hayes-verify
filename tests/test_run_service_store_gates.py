@@ -11,6 +11,14 @@
   `from os import unlink as kill` and `os.renames`; twenty-one planted controls in all.
   Round-3 ruling R3-WR42-01/04 (Q1) adds the os attribute allowlist and eleven more, each red.
   R3-WR42-02 (Q2, clarified Q4) adds the literal-lookup rule with exact names and nine more.
+  Round-4 ruling R4 Q1 (clarified Q2) adds three rules and fourteen more, each red: `from os
+  import` only allowlisted names; no attribute or `from`-import named `os` or `_os`; and a
+  namespace bound once, directly, and used only as a subscript value, with no method taken.
+* Accepted limit (T-42-52, developer ruling R4 Q1 "Close plain forms, accept the rest"): this
+  gate is a static check of plain and plausible-by-accident forms. Deliberate obfuscation inside
+  the store (runtime rebinding of dispatch tuples, match-capture or default-parameter shadowing,
+  module `__getattr__`, block-bound public aliases, a starred `getattr` argument, a renamed
+  builtin `open` or `Path.open`) is beyond its reach and is guarded by code review.
 * The store's closure is exactly `STORE_TOPS` with no dynamic or I/O call site, and its own
   first-party imports are exactly `STORE_FIRST_PARTY`.
 * The store is a member of the `run_service_*` network sweep, reads no clock, spells no Phase 15
@@ -113,6 +121,12 @@ _LOOKUP_FUNCTIONS: Final[frozenset[str]] = NAMESPACE_CALLS | {"getattr"}
 # Read by `literal_lookup_problems`; only `test_the_literal_lookup_rule_is_load_bearing` clears it,
 # in memory, through the `monkeypatch` fixture.
 LITERAL_LOOKUP_RULE_ARMED = True
+# R4 (ruling R4 Q1, clarified Q2). Each flag is read by one rule; only
+# `test_the_round_four_rules_are_load_bearing` clears them, in memory, through `monkeypatch`.
+FROM_OS_IMPORT_RULE_ARMED = True  # (a) `from os import` only OS_ATTRIBUTE_ALLOWLIST names
+OS_REEXPORT_RULE_ARMED = True  # (b) no attribute or `from`-import named `os` or `_os`
+NAMESPACE_BINDING_RULE_ARMED = True  # (c) one direct binding, subscript use only
+_OS_MODULE_NAMES: Final[frozenset[str]] = frozenset({"os", "_os"})
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
     {"get" + "cwd", "cw" + "d", "envi" + "ron", "get" + "env", "ho" + "me", "expand" + "user"}
@@ -524,6 +538,124 @@ def literal_lookup_problems(tree: ast.Module, parents: dict[ast.AST, ast.AST]) -
     return problems
 
 
+def from_os_import_problems(tree: ast.AST) -> list[str]:
+    """R4 (a), ruling R4 Q1: a `from os import ...` imports only `OS_ATTRIBUTE_ALLOWLIST` names,
+    aliased or not. The star form is left to `os_attribute_problems`."""
+    if not FROM_OS_IMPORT_RULE_ARMED:
+        return []
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or node.module != "os":
+            continue
+        for alias in node.names:
+            if alias.name == "*" or alias.name in OS_ATTRIBUTE_ALLOWLIST:
+                continue
+            problem = f"os import outside the allowlist: {alias.name}"
+            if alias.asname is not None:
+                problem += f" as {alias.asname}"
+            problems.append(problem)
+    return problems
+
+
+def os_reexport_problems(tree: ast.AST) -> list[str]:
+    """R4 (b), ruling R4 Q1: no attribute named `os` or `_os` on anything (`os.path.os`,
+    `tempfile._os`, `pathlib.os`), and no `from <module> import os` or `_os`."""
+    if not OS_REEXPORT_RULE_ARMED:
+        return []
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in _OS_MODULE_NAMES:
+            problems.append(f"os module reached as an attribute: {node.attr}")
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name in _OS_MODULE_NAMES:
+                    module = "." * node.level + (node.module or "")
+                    problems.append(f"os module imported by name: {module}.{alias.name}")
+    return problems
+
+
+def _binding_scope(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.AST:
+    """The function, lambda or module whose body binds a name at `node`."""
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module)):
+            return current
+        current = parents.get(current)
+    return node
+
+
+def _bound_names(node: ast.AST) -> list[str]:
+    """The names `node` binds, by any binding form."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+        return [node.id]
+    if isinstance(node, ast.arg):
+        return [node.arg]
+    if isinstance(node, ast.alias):
+        return [node.asname or node.name]
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return [node.name] if node.name is not None else []
+    if isinstance(node, ast.MatchMapping):
+        return [node.rest] if node.rest is not None else []
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        return list(node.names)
+    return []
+
+
+def _bindings_of(name: str, scope: ast.AST) -> int:
+    """How many times `name` is bound anywhere inside `scope`, by any binding form."""
+    return sum(_bound_names(node).count(name) for node in ast.walk(scope))
+
+
+def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """R4 (c), ruling R4 Q1 as clarified by Q2 "One direct binding OK": a `globals()`, `vars()`
+    or `locals()` call is either the value of a subscript or the value of one plain
+    `name = globals()` assignment. That name is bound once in its scope and never re-bound, and
+    it is loaded only as the value of a subscript, so no other name is bound to it. No attribute
+    of a namespace call or a namespace-bound name is taken (`.get`, `.copy`, `.update`, ...).
+    `vars(x)` or `locals(x)` with an argument is another object's namespace and fails."""
+    if not NAMESPACE_BINDING_RULE_ARMED:
+        return []
+    bound: set[str] = set()
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not _is_namespace_call(node):
+            continue
+        assert isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        if node.args or node.keywords:
+            problems.append(f"namespace call with an argument: {node.func.id}")
+        parent = parents.get(node)
+        if isinstance(parent, ast.Subscript) and parent.value is node:
+            continue
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            problems.append(f"attribute of a namespace: {parent.attr}")
+            continue
+        if (
+            isinstance(parent, ast.Assign)
+            and parent.value is node
+            and len(parent.targets) == 1
+            and isinstance(parent.targets[0], ast.Name)
+        ):
+            name = parent.targets[0].id
+            bound.add(name)
+            if _bindings_of(name, _binding_scope(parent, parents)) != 1:
+                problems.append(f"namespace name bound more than once: {name}")
+            continue
+        problems.append(
+            f"namespace call used other than as a subscript or one direct binding: {node.func.id}"
+        )
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Name) and node.id in bound and isinstance(node.ctx, ast.Load)):
+            continue
+        parent = parents.get(node)
+        if isinstance(parent, ast.Subscript) and parent.value is node:
+            continue
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            problems.append(f"attribute of a namespace: {parent.attr}")
+            continue
+        problems.append(f"namespace used other than as a subscript value: {node.id}")
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -532,6 +664,9 @@ def record_mutation_problems(path: Path) -> list[str]:
     problems.extend(mutating_import_problems(tree))
     problems.extend(os_attribute_problems(tree, parents))
     problems.extend(literal_lookup_problems(tree, parents))
+    problems.extend(from_os_import_problems(tree))
+    problems.extend(os_reexport_problems(tree))
+    problems.extend(namespace_binding_problems(tree, parents))
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -900,6 +1035,79 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _appended("    os.op" + "en(path, os.O_WR" + "ONLY)\n"),
         "os attribute outside the allowlist: os.op" + "en",
     ),
+    # R4 (ruling R4 Q1, clarified Q2): the plain, plausible-by-accident forms. (a) `from os
+    # import` only allowlisted names; (b) no attribute or `from`-import named `os` or `_os`;
+    # (c) a namespace bound once, directly, and used only as a subscript value.
+    (
+        "from_os_import_system_as_s",
+        _appended("    s('del ' + path)\n") + "\nfrom os im" + "port sys" + "tem as s\n",
+        "os import outside the allowlist: sys" + "tem as s",
+    ),
+    (
+        "from_os_import_popen_as_p",
+        _appended("    p(path)\n") + "\nfrom os im" + "port po" + "pen as p\n",
+        "os import outside the allowlist: po" + "pen as p",
+    ),
+    (
+        "from_os_import_open_as_o",
+        _appended("    os.close(o(path, 1))\n") + "\nfrom os im" + "port op" + "en as o\n",
+        "os import outside the allowlist: op" + "en as o",
+    ),
+    (
+        "os_path_os_system",
+        _appended("    os.path.os.sys" + "tem('del ' + path)\n"),
+        "os module reached as an attribute: os",
+    ),
+    (
+        "tempfile_os_system",
+        _appended("    tempfile._os.sys" + "tem('del ' + path)\n"),
+        "os module reached as an attribute: _os",
+    ),
+    (
+        "tempfile_os_startfile",
+        _appended("    tempfile._os.start" + "file(path, 'del" + "ete')\n"),
+        "os module reached as an attribute: _os",
+    ),
+    (
+        "from_tempfile_import_os_as_t",
+        _appended("    t.sys" + "tem('del ' + path)\n") + "\nfrom tempfile im" + "port _os as t\n",
+        "os module imported by name: tempfile._os",
+    ),
+    (
+        "import_os_path_as_p_os_system",
+        _appended("    im" + "port os.path as p\n    p.os.sys" + "tem('del ' + path)\n"),
+        "os module reached as an attribute: os",
+    ),
+    (
+        "pathlib_os_system",
+        _appended("    im" + "port pathlib\n    pathlib.os.sys" + "tem('del ' + path)\n"),
+        "os module reached as an attribute: os",
+    ),
+    (
+        "globals_get_remove_temporary",
+        _appended("    globals().get('_remove_' + 'temporary')(path)\n"),
+        "attribute of a namespace: get",
+    ),
+    (
+        "globals_copy_bound_to_a_name",
+        _appended("    ns = globals().copy()\n    ns['_remove_' + 'temporary'](path)\n"),
+        "attribute of a namespace: copy",
+    ),
+    (
+        "namespace_name_re_aliased",
+        _appended("    g = globals()\n    h = g\n    h['_remove_' + 'temporary'](path)\n"),
+        "namespace used other than as a subscript value: g",
+    ),
+    (
+        "globals_update",
+        _appended("    globals().update(x=1)\n"),
+        "attribute of a namespace: update",
+    ),
+    (
+        "vars_of_tempfile_os",
+        _appended("    vars(tempfile)['_os'].sys" + "tem('del ' + path)\n"),
+        "namespace call with an argument: vars",
+    ),
 )
 
 
@@ -1003,6 +1211,53 @@ def test_the_literal_lookup_rule_is_load_bearing(
         disarmed = record_mutation_problems(path)
         leaked = [problem for problem in disarmed if problem.startswith(_LITERAL_LOOKUP_PREFIXES)]
         assert leaked == [], (name, disarmed)
+
+
+_ROUND_FOUR_LEGS: Final[tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]] = (
+    (
+        "FROM_OS_IMPORT_RULE_ARMED",
+        ("from_os_import_system_as_s", "from_os_import_open_as_o"),
+        ("os import outside the allowlist:",),
+    ),
+    (
+        "OS_REEXPORT_RULE_ARMED",
+        ("tempfile_os_system", "os_path_os_system", "from_tempfile_import_os_as_t"),
+        ("os module reached as an attribute:", "os module imported by name:"),
+    ),
+    (
+        "NAMESPACE_BINDING_RULE_ARMED",
+        ("globals_get_remove_temporary", "namespace_name_re_aliased", "vars_of_tempfile_os"),
+        (
+            "attribute of a namespace:",
+            "namespace used other than",
+            "namespace call",
+            "namespace name bound more than once:",
+        ),
+    ),
+)
+
+
+def test_the_round_four_rules_are_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R4 disarm leg (ruling R4 Q1, clarified Q2), in memory only: each R4 flag is cleared in
+    turn, with the other two armed, and that rule's plants then read none of its problems;
+    armed, each reads its expected problem."""
+    plants = {name: (text, expected) for name, text, expected in MUTATION_PLANTS}
+    for flag, names, prefixes in _ROUND_FOUR_LEGS:
+        planted: list[tuple[Path, str]] = []
+        for name in names:
+            text, expected = plants[name]
+            path = tmp_path / f"{flag}_{name}.py"
+            path.write_bytes(text.encode("utf-8"))
+            assert expected in record_mutation_problems(path), (flag, name)
+            planted.append((path, name))
+        monkeypatch.setattr(sys.modules[__name__], flag, False)
+        for path, name in planted:
+            disarmed = record_mutation_problems(path)
+            leaked = [problem for problem in disarmed if problem.startswith(prefixes)]
+            assert leaked == [], (flag, name, disarmed)
+        monkeypatch.setattr(sys.modules[__name__], flag, True)
 
 
 def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:

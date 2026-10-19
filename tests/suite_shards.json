@@ -294,6 +294,7 @@
         "tests/test_run_service_request_gates.py",
         "tests/test_run_service_store.py",
         "tests/test_run_service_store_gates.py",
+        "tests/test_run_service_store_records.py",
         "tests/test_stream_adapter_aa4.py",
         "tests/test_suite_shard_completeness_bound.py",
         "tests/test_suite_shard_six_measurement.py"

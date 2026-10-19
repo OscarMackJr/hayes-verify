@@ -710,6 +710,57 @@ def test_the_manifest_run_binding_is_load_bearing(
 
 
 # ---------------------------------------------------------------------------------------------
+# WR42-05 (review rulings Q3, Q4): a read failure is a StoreRefusedError, never a raw OSError
+# ---------------------------------------------------------------------------------------------
+
+
+def _refusal_of(call) -> tuple[str, str]:
+    """`(code, detail)` of the `StoreRefusedError` that `call` raises; any other outcome fails."""
+    with pytest.raises(store.StoreRefusedError) as raised:
+        call()
+    return raised.value.code, raised.value.detail
+
+
+def test_an_unreadable_event_entry_refuses_with_store_log_not_intact(tmp_path: Path) -> None:
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_id = _accept(store_root, repository_root)
+    events_directory = _events_directory(store_root, run_id)
+    (events_directory / "0009-X.json").mkdir()
+    before = _names(events_directory)
+    read = _refusal_of(lambda: store.read_run(run_id=run_id, **roots))
+    append = _refusal_of(lambda: _append(store_root, repository_root, run_id, "CONSUMED"))
+    for code, detail in (read, append):
+        assert code == "STORE_LOG_NOT_INTACT"
+        assert detail.startswith("read: ") and "Error" in detail, detail
+        assert str(events_directory) not in detail and "0009" not in detail, detail
+    assert _names(events_directory) == before
+    assert _no_temporary_name(events_directory)
+
+
+def test_an_unreadable_manifest_refuses_with_store_log_not_intact(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_id = _accept(store_root, repository_root)
+    message = "a private operating-system message"
+    original = Path.read_bytes
+
+    def refuse_manifest(self: Path) -> bytes:
+        if self.name == "manifest.json":
+            raise PermissionError(message)
+        return original(self)
+
+    monkeypatch.setattr(Path, "read_bytes", refuse_manifest)
+    read = _refusal_of(lambda: store.read_run(run_id=run_id, **roots))
+    append = _refusal_of(lambda: _append(store_root, repository_root, run_id, "CONSUMED"))
+    monkeypatch.undo()
+    assert read == append == ("STORE_LOG_NOT_INTACT", "read: PermissionError")
+    assert _names(_events_directory(store_root, run_id)) == ACCEPTED_EVENT_NAMES
+
+
+# ---------------------------------------------------------------------------------------------
 # Schema agreement on disk (B1: reachable files only)
 # ---------------------------------------------------------------------------------------------
 

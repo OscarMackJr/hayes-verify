@@ -655,6 +655,29 @@ def test_the_journal_records_the_requests_authorization_id_only_when_well_formed
     assert chain.verify_journal(entries) == ()
 
 
+def test_an_unreadable_journal_entry_refuses_with_store_journal_not_intact(tmp_path: Path) -> None:
+    # WR42-05 (review rulings Q3, Q4): a read failure under journal/ is a StoreRefusedError.
+    store_root, repository_root = _store(tmp_path)
+    first = _refuse(store_root, repository_root, 42)
+    journal_directory = _journal_directory(store_root)
+    (journal_directory / "000009-X.json").mkdir()
+    before = _names(journal_directory)
+    outcomes = []
+    for call in (
+        lambda: _read_journal(store_root, repository_root),
+        lambda: _submit(store_root, repository_root, 42),
+    ):
+        with pytest.raises(store.StoreRefusedError) as raised:
+            call()
+        outcomes.append((raised.value.code, raised.value.detail))
+    for code, detail in outcomes:
+        assert code == "STORE_JOURNAL_NOT_INTACT"
+        assert detail.startswith("read: ") and "Error" in detail, detail
+        assert str(journal_directory) not in detail and "000009" not in detail, detail
+    assert _names(journal_directory) == before == sorted([first, "000009-X.json"])
+    assert not (store_root / "runs").exists()
+
+
 def test_a_non_json_request_raises_before_any_write(tmp_path: Path) -> None:
     store_root, repository_root = _store(tmp_path)
     with pytest.raises(TypeError):

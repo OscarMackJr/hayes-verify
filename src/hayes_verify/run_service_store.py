@@ -37,6 +37,10 @@ one injected `now` (D42-17). A refused request writes one journal entry and no r
 (D42-19); the entry records the request's `run_authorization_id` when well formed (R42-03). An
 invalid `now`, a ledger that is not a `frozenset` and a malformed Hayes commit are caller errors,
 raised before anything is written and never journaled (R42-02).
+
+A read that fails is a `StoreRefusedError` carrying only the error's type name, never a raw
+`OSError`: `STORE_LOG_NOT_INTACT` under `runs/<run_id>/` and `STORE_JOURNAL_NOT_INTACT` under
+`journal/` (review rulings WR42-05 and Q4).
 """
 
 from __future__ import annotations
@@ -412,18 +416,37 @@ def _is_record_name(name: str) -> bool:
     return not name.startswith(".") and name.endswith(_RECORD_SUFFIX)
 
 
-def _records_in(directory: Path, *, store_root: Path) -> tuple[tuple[str, bytes], ...]:
+def _read_failed(code: str, exc: OSError) -> StoreRefusedError:
+    """A read failure as the log's own refusal code, carrying only the error's type name."""
+    return StoreRefusedError(code, detail=f"read: {type(exc).__name__}")
+
+
+def _records_in(directory: Path, *, store_root: Path, code: str) -> tuple[tuple[str, bytes], ...]:
     """The record files of `directory` as sorted `(name, bytes)` pairs; `()` when absent. A
-    link anywhere from the store root down to a record refuses (CR42-01)."""
+    link anywhere from the store root down to a record refuses (CR42-01); a read failure
+    refuses with `code` (WR42-05)."""
     _require_link_free(store_root, directory)
-    if not directory.is_dir():
-        return ()
-    names = sorted(entry.name for entry in directory.iterdir() if _is_record_name(entry.name))
-    records: list[tuple[str, bytes]] = []
-    for name in names:
-        _require_link_free(store_root, directory / name)
-        records.append((name, (directory / name).read_bytes()))
+    try:
+        if not directory.is_dir():
+            return ()
+        names = sorted(entry.name for entry in directory.iterdir() if _is_record_name(entry.name))
+        records: list[tuple[str, bytes]] = []
+        for name in names:
+            _require_link_free(store_root, directory / name)
+            records.append((name, (directory / name).read_bytes()))
+    except OSError as exc:
+        raise _read_failed(code, exc) from exc
     return tuple(records)
+
+
+def _manifest_bytes(manifest_path: Path, run_id: str) -> bytes:
+    """The manifest's bytes; absent is `STORE_RUN_ABSENT`, unreadable `STORE_LOG_NOT_INTACT`."""
+    try:
+        if not manifest_path.is_file():
+            raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
+        return manifest_path.read_bytes()
+    except OSError as exc:
+        raise _read_failed(STORE_LOG_NOT_INTACT, exc) from exc
 
 
 def _name_taken(directory: object, prefix: str) -> bool:
@@ -544,10 +567,8 @@ def append_event(
     manifest_path = run_directory / MANIFEST_FILE_NAME
     events_directory = run_directory / EVENTS_DIRECTORY_NAME
     _require_link_free(root, manifest_path, events_directory)
-    if not manifest_path.is_file():
-        raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
-    manifest = manifest_path.read_bytes()
-    events = _records_in(events_directory, store_root=root)
+    manifest = _manifest_bytes(manifest_path, run_id)
+    events = _records_in(events_directory, store_root=root, code=STORE_LOG_NOT_INTACT)
     code = _first_refusal(_APPEND_CHECKS, events_directory, manifest, events, entered_state)
     if code is not None:
         raise StoreRefusedError(code, detail=run_id)
@@ -577,18 +598,18 @@ def read_run(
     manifest_path = run_directory / MANIFEST_FILE_NAME
     events_directory = run_directory / EVENTS_DIRECTORY_NAME
     _require_link_free(root, manifest_path, events_directory)
-    if not manifest_path.is_file():
-        raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
-    manifest = manifest_path.read_bytes()
+    manifest = _manifest_bytes(manifest_path, run_id)
     if not _manifest_names_run(manifest, run_id):
         raise StoreRefusedError(STORE_LOG_NOT_INTACT, detail=run_id)
-    return manifest, _records_in(events_directory, store_root=root)
+    return manifest, _records_in(events_directory, store_root=root, code=STORE_LOG_NOT_INTACT)
 
 
 def read_journal(*, store_root: Path, repository_root: Path) -> tuple[tuple[str, bytes], ...]:
     """The sorted `(name, bytes)` entries of the rejected-request journal; `()` when none."""
     root = _require_root(store_root, repository_root)
-    return _records_in(root / JOURNAL_DIRECTORY_NAME, store_root=root)
+    return _records_in(
+        root / JOURNAL_DIRECTORY_NAME, store_root=root, code=STORE_JOURNAL_NOT_INTACT
+    )
 
 
 def submit_request(
@@ -633,7 +654,7 @@ def submit_request(
             )
         return (SUBMISSION_RUN_OPENED, run_id)
     journal_directory = root / JOURNAL_DIRECTORY_NAME
-    entries = _records_in(journal_directory, store_root=root)
+    entries = _records_in(journal_directory, store_root=root, code=STORE_JOURNAL_NOT_INTACT)
     refusal = _first_refusal(_JOURNAL_CHECKS, journal_directory, entries)
     if refusal is not None:
         raise StoreRefusedError(refusal, detail=code)

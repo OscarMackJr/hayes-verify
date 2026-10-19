@@ -120,10 +120,12 @@ def _case(tmp_path: Path) -> Path:
 
 
 def _fake_repository(tmp_path: Path, *, present: bool) -> Path:
-    """A repository root of its own under `tmp_path`, with `docs/`, and with `evidence/`,
-    `generated/` and `.planning/` when `present`. Nothing here is the real tree."""
+    """A repository root of its own under `tmp_path`, with an empty `.git/` (WR42-02) and `docs/`,
+    and with `evidence/`, `generated/` and `.planning/` when `present`. Nothing here is the real
+    tree."""
     root = _case(tmp_path) / "root"
     (root / "docs").mkdir(parents=True)
+    (root / ".git").mkdir()
     if present:
         for name in ("evidence", "generated", ".planning"):
             (root / name).mkdir()
@@ -445,6 +447,53 @@ def test_store_root_refusals_against_the_real_repository_root() -> None:
     found = [(label, _refusal(path, REPO_ROOT), expected) for label, path, expected in rows]
     mismatches = [row for row in found if row[1] != row[2]]
     assert mismatches == [], mismatches
+
+
+def test_a_repository_root_that_is_not_a_repository_refuses(tmp_path: Path) -> None:
+    # WR42-02 (review ruling Q3): a repository root that is not an existing directory holding
+    # `.git` refuses with STORE_ROOT_UNDER_PROTECTED_TREE. Real-tree rows read only.
+    assert (REPO_ROOT / ".git").is_dir()
+    absent_root = Path(REPO_ROOT.anchor) / "does" / "not" / "exist"
+    assert not absent_root.exists()
+    rows: list[tuple[str, str | None, str | None]] = [
+        ("real, absent", _refusal(REPO_ROOT / "evidence", absent_root), PROTECTED),
+        ("real, src", _refusal(REPO_ROOT / "evidence", REPO_ROOT / "src"), PROTECTED),
+        ("real, a file", _refusal(REPO_ROOT / "evidence", REPO_ROOT / "CLAUDE.md"), PROTECTED),
+        ("real, the repository", _refusal(REPO_ROOT / "src", REPO_ROOT), None),
+    ]
+    root = _fake_repository(tmp_path, present=True)
+    outside = root.parent / "outside"
+    outside.mkdir()
+    rows.append(("fake with .git/", _refusal(outside, root), None))
+    without = _case(tmp_path) / "without"
+    (without / "docs").mkdir(parents=True)
+    rows.append(("fake without .git", _refusal(outside, without), PROTECTED))
+    worktree_form = _case(tmp_path) / "worktree"
+    worktree_form.mkdir()
+    (worktree_form / ".git").write_bytes(b"gitdir: stand-in\n")
+    rows.append(("fake with a .git file", _refusal(outside, worktree_form), None))
+    rows.append(("fake, docs/ as root", _refusal(outside, root / "docs"), PROTECTED))
+    mismatches = [row for row in rows if row[1] != row[2]]
+    assert mismatches == [], mismatches
+
+
+def test_the_repository_root_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = _fake_repository(tmp_path, present=True)
+    (root / "evidence" / "x").mkdir()
+    store_root, repository_root = root / "evidence" / "x", root / "docs"
+    before = _refusal(store_root, repository_root)
+    monkeypatch.setattr(store, "_is_repository_root", lambda *_a, **_k: True)
+    disarmed = _refusal(store_root, repository_root)
+    monkeypatch.undo()
+    restored = _refusal(store_root, repository_root)
+    assert (before, disarmed, restored) == (PROTECTED, None, PROTECTED)
+    listing = _rglob_listing(root)
+    with pytest.raises(store.StoreRefusedError) as raised:
+        store.write_manifest(_manifest(), store_root=store_root, repository_root=repository_root)
+    assert raised.value.code == PROTECTED
+    assert _rglob_listing(root) == listing
 
 
 def test_junction_relative_and_share_spellings_are_refused_against_the_real_root(

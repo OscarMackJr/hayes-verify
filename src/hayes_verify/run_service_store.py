@@ -12,7 +12,9 @@ Layout below the injected store root:
 
 The store root must already exist; it is never created (D42-02). It is refused, before anything is
 created, when it is at or under `evidence/` or `generated/` of the repository root, at or under
-`.planning/`, equal to the repository root, absent, or itself a link or junction (D42-01). The
+`.planning/`, equal to the repository root, absent, or itself a link or junction (D42-01). A
+repository root that is not an existing directory containing `.git` refuses with
+`STORE_ROOT_UNDER_PROTECTED_TREE`, because it cannot guard the protected trees (WR42-02). The
 check runs as a first-match chain of `(CODE, predicate_name)` pairs whose predicates are looked up
 by name at call time, and the protected-tree identity walk is copied from the demo3 fixture entry
 and the certified package writer, never imported (D42-03). Below the root, every write and read
@@ -245,8 +247,22 @@ def _root_outside_named_trees(
     return True
 
 
+def _is_repository_root(repository_root: object) -> bool:
+    """True when the repository root is an existing directory containing `.git` (WR42-02)."""
+    if not _is_path_like(repository_root):
+        return False
+    try:
+        return Path(repository_root).is_dir() and (Path(repository_root) / ".git").exists()
+    except (OSError, ValueError):
+        return False
+
+
 def _root_outside_protected_trees(store_root: object, repository_root: object) -> bool:
-    """True when the store root is outside `evidence/` and `generated/` (D42-01)."""
+    """True when the store root is outside `evidence/` and `generated/` (D42-01). A repository
+    root that is not an existing directory containing `.git` cannot guard those trees, so it
+    refuses too (review ruling WR42-02)."""
+    if not globals()["_is_repository_root"](repository_root):
+        return False
     return _root_outside_named_trees(store_root, repository_root, PROTECTED_DIRECTORY_NAMES)
 
 

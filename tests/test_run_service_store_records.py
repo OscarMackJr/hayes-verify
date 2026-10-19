@@ -78,13 +78,14 @@ _ORIGINAL_STEP_LEGAL = store._step_legal
 
 def _store(tmp_path: Path) -> tuple[Path, Path]:
     """A fresh `(store_root, repository_root)` pair in its own subdirectory of `tmp_path`. The
-    fake repository has `docs/`, `evidence/`, `generated/` and `.planning/`; the store root is a
-    sibling of it, so it is outside every protected tree."""
+    fake repository has an empty `.git/` (WR42-02), `docs/`, `evidence/`, `generated/` and
+    `.planning/`; the store root is a sibling of it, so it is outside every protected tree."""
     case = tmp_path / f"case{next(_UNIQUE)}"
     store_root = case / "store"
     repository_root = case / "repo"
     store_root.mkdir(parents=True)
     (repository_root / "docs").mkdir(parents=True)
+    (repository_root / ".git").mkdir()
     for name in ("evidence", "generated", ".planning"):
         (repository_root / name).mkdir()
     return store_root, repository_root

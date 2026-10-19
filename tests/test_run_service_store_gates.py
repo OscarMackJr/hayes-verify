@@ -10,6 +10,7 @@
   `os.unlink`, and `os.ftruncate`. Round-2 ruling R2-WR42-02 adds two more, each red:
   `from os import unlink as kill` and `os.renames`; twenty-one planted controls in all.
   Round-3 ruling R3-WR42-01/04 (Q1) adds the os attribute allowlist and eleven more, each red.
+  R3-WR42-02 (Q2, clarified Q4) adds the literal-lookup rule with exact names and nine more.
 * The store's closure is exactly `STORE_TOPS` with no dynamic or I/O call site, and its own
   first-party imports are exactly `STORE_FIRST_PARTY`.
 * The store is a member of the `run_service_*` network sweep, reads no clock, spells no Phase 15
@@ -105,6 +106,13 @@ OS_ATTRIBUTE_ALLOWLIST: Final[frozenset[str]] = frozenset(
 # Read by `os_attribute_problems`; only `test_the_os_allowlist_rule_is_load_bearing` clears it,
 # in memory, through the `monkeypatch` fixture.
 OS_ATTRIBUTE_RULE_ARMED = True
+# R3-WR42-02 (ruling Q2, clarified Q4 "Exact names"): a looked-up or dispatched name fails only
+# when it equals one of these exactly.
+EXACT_MUTATING_NAMES: Final[frozenset[str]] = BANNED_CALLS | {_UNLINK, _REMOVE_TEMPORARY}
+_LOOKUP_FUNCTIONS: Final[frozenset[str]] = NAMESPACE_CALLS | {"getattr"}
+# Read by `literal_lookup_problems`; only `test_the_literal_lookup_rule_is_load_bearing` clears it,
+# in memory, through the `monkeypatch` fixture.
+LITERAL_LOOKUP_RULE_ARMED = True
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
     {"get" + "cwd", "cw" + "d", "envi" + "ron", "get" + "env", "ho" + "me", "expand" + "user"}
@@ -338,6 +346,184 @@ def os_attribute_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> lis
     return problems
 
 
+def _namespace_bound_names(tree: ast.AST) -> set[str]:
+    return {
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign) and _is_namespace_call(node.value)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+
+
+def _is_namespace_lookup(node: ast.AST, namespace_names: set[str]) -> bool:
+    return isinstance(node, ast.Subscript) and (
+        _is_namespace_call(node.value)
+        or (isinstance(node.value, ast.Name) and node.value.id in namespace_names)
+    )
+
+
+def _names_function(node: ast.AST, name: str, namespace_names: set[str]) -> bool:
+    """True for `name` itself or a namespace lookup of the literal `name`."""
+    if isinstance(node, ast.Name):
+        return node.id == name
+    return (
+        _is_namespace_lookup(node, namespace_names)
+        and isinstance(node.slice, ast.Constant)
+        and node.slice.value == name
+    )
+
+
+def _module_tuple(tree: ast.Module, name: str) -> ast.Tuple | None:
+    """The tuple literal `name` is bound to, when that is its only binding and at module level."""
+    values = [
+        node.value
+        for node in tree.body
+        if (
+            isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == name for t in node.targets)
+        )
+        or (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == name
+        )
+    ]
+    stores = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Store)
+    ]
+    if len(values) != 1 or len(stores) != 1 or not isinstance(values[0], ast.Tuple):
+        return None
+    return values[0]
+
+
+def _dispatch_problems(
+    key: ast.Name, tree: ast.Module, parents: dict[ast.AST, ast.AST], namespace_names: set[str]
+) -> list[str] | None:
+    """For a key that is a loop target over a parameter of its function: the problems of every
+    in-module call site's tuple. None when the key is not such a loop target."""
+    function = _enclosing_function(key, parents)
+    if function is None:
+        return None
+    stores = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Name) and node.id == key.id and isinstance(node.ctx, ast.Store)
+    ]
+    if len(stores) != 1:
+        return None
+    target: ast.AST = stores[0]
+    position: int | None = None
+    loop = parents.get(target)
+    if isinstance(loop, ast.Tuple):
+        position = next(i for i, element in enumerate(loop.elts) if element is target)
+        target = loop
+        loop = parents.get(loop)
+    if not isinstance(loop, (ast.For, ast.comprehension)) or loop.target is not target:
+        return None
+    iterable = loop.iter
+    if not isinstance(iterable, ast.Name) or iterable.id not in _parameter_names(function):
+        return None
+    if any(
+        isinstance(node, ast.Name) and node.id == iterable.id and isinstance(node.ctx, ast.Store)
+        for node in ast.walk(function)
+    ):
+        return None
+    positional = [arg.arg for arg in function.args.posonlyargs + function.args.args]
+    problems: list[str] = []
+    sites: list[ast.Call] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _names_function(
+            node.func, function.name, namespace_names
+        ):
+            sites.append(node)
+        elif _names_function(node, function.name, namespace_names) and not (
+            isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+        ):
+            parent = parents.get(node)
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                problems.append(f"dispatcher referenced, not called: {function.name}")
+    if not sites:
+        problems.append(f"dispatcher has no in-module call site: {function.name}")
+    for site in sites:
+        argument: ast.expr | None = None
+        if iterable.id in positional:
+            index = positional.index(iterable.id)
+            leading = site.args[: index + 1]
+            if index < len(site.args) and not any(isinstance(a, ast.Starred) for a in leading):
+                argument = site.args[index]
+        for keyword in site.keywords:
+            if keyword.arg == iterable.id:
+                argument = keyword.value
+        rows = _module_tuple(tree, argument.id) if isinstance(argument, ast.Name) else None
+        if rows is None:
+            problems.append(f"dispatch argument is not a module-level tuple: {function.name}")
+            continue
+        for row in rows.elts:
+            entry: ast.expr | None = row
+            if position is not None:
+                width = len(target.elts) if isinstance(target, ast.Tuple) else 0
+                fits = isinstance(row, ast.Tuple) and len(row.elts) == width
+                entry = row.elts[position] if fits else None
+            if not (isinstance(entry, ast.Constant) and isinstance(entry.value, str)):
+                problems.append(f"dispatch row entry is not a literal: {argument.id}")
+            elif entry.value in EXACT_MUTATING_NAMES:
+                problems.append(f"exact mutating lookup: {entry.value!r}")
+    return problems
+
+
+def literal_lookup_problems(tree: ast.Module, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """R3-WR42-02 (ruling Q2, clarified Q4): a `getattr` second argument and a `globals()`,
+    `vars()` or `locals()` subscript (or one of a name bound to one) is a string literal, or a
+    loop target over a parameter whose every in-module call site passes a module-level tuple
+    literal whose looked-up entries are string literals. Each looked-up string fails only when it
+    is exactly in `EXACT_MUTATING_NAMES`. Any `__dict__` access fails, and so does `getattr` or a
+    namespace function used other than as a callee."""
+    if not LITERAL_LOOKUP_RULE_ARMED:
+        return []
+    namespace_names = _namespace_bound_names(tree)
+    problems: list[str] = []
+    keys: list[ast.expr] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+            problems.append("__dict__ access")
+        if (
+            isinstance(node, ast.Name)
+            and node.id in _LOOKUP_FUNCTIONS
+            and isinstance(node.ctx, ast.Load)
+        ):
+            parent = parents.get(node)
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                problems.append(f"lookup function bound or passed: {node.id}")
+        if _is_namespace_lookup(node, namespace_names):
+            keys.append(node.slice)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and len(node.args) >= 2
+        ):
+            keys.append(node.args[1])
+    for key in keys:
+        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+            if key.value in EXACT_MUTATING_NAMES:
+                problems.append(f"exact mutating lookup: {key.value!r}")
+            continue
+        found = (
+            _dispatch_problems(key, tree, parents, namespace_names)
+            if isinstance(key, ast.Name)
+            else None
+        )
+        if found is None:
+            text = key.id if isinstance(key, ast.Name) else type(key).__name__
+            problems.append(f"non-literal lookup key: {text}")
+        else:
+            problems.extend(found)
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -345,6 +531,7 @@ def record_mutation_problems(path: Path) -> list[str]:
     problems: list[str] = dynamic_mutation_problems(tree, parents)
     problems.extend(mutating_import_problems(tree))
     problems.extend(os_attribute_problems(tree, parents))
+    problems.extend(literal_lookup_problems(tree, parents))
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -640,6 +827,73 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _appended("    m = os\n    m.re" + "move(path)\n"),
         "os loaded other than as an attribute's value: os",
     ),
+    # R3-WR42-02 (ruling Q2, clarified Q4 "Exact names, test-only"): a lookup key is a literal or
+    # a dispatch-loop target over module-level tuples; looked-up names are judged exactly.
+    (
+        "globals_loop_over_a_local_tuple",
+        _appended(
+            "    ns = globals()\n"
+            "    for _c, fname in (('X', '" + _REMOVE_TEMPORARY + "'),):\n"
+            "        ns[fname](path)\n"
+        ),
+        "non-literal lookup key: fname",
+    ),
+    (
+        "module_checks_tuple_naming_remove_temporary",
+        _CLEAN_STORE + "\n\n_CHECKS = (('X', '" + _REMOVE_TEMPORARY + "'),)\n\n\n"
+        "def _dispatch(checks, *arguments):\n"
+        "    namespace = globals()\n"
+        "    for _code, fname in checks:\n"
+        "        namespace[fname](*arguments)\n"
+        "\n\n"
+        "def extra(path, fd, other):\n"
+        "    _dispatch(_CHECKS, path)\n",
+        "exact mutating lookup: '" + _REMOVE_TEMPORARY + "'",
+    ),
+    (
+        "dispatch_over_a_local_tuple",
+        _CLEAN_STORE + "\n\n"
+        "def _dispatch(checks, *arguments):\n"
+        "    namespace = globals()\n"
+        "    for _code, fname in checks:\n"
+        "        namespace[fname](*arguments)\n"
+        "\n\n"
+        "def extra(path, fd, other):\n"
+        "    _dispatch((('X', 'publish'),), path)\n",
+        "dispatch argument is not a module-level tuple: _dispatch",
+    ),
+    (
+        "getattr_computed_name_non_os",
+        _appended(
+            "    name = '_remove_' + 'temporary'\n    getattr(sys.modules[__name__], name)(path)\n"
+        ),
+        "non-literal lookup key: name",
+    ),
+    (
+        "getattr_join_non_os",
+        _appended("    getattr(tempfile, ''.join(['_remove_', 'temporary']))(path)\n"),
+        "non-literal lookup key: Call",
+    ),
+    (
+        "getattr_fstring_non_os",
+        _appended("    getattr(tempfile, f\"_remove_{'temporary'}\")(path)\n"),
+        "non-literal lookup key: JoinedStr",
+    ),
+    (
+        "getattr_bound_to_a_name_non_os",
+        _appended("    look = getattr\n    look(tempfile, 'x')(path)\n"),
+        "lookup function bound or passed: getattr",
+    ),
+    (
+        "globals_bound_to_a_name",
+        _appended("    g = globals\n    g()['x'](path)\n"),
+        "lookup function bound or passed: globals",
+    ),
+    (
+        "dunder_dict_non_os",
+        _appended("    tempfile.__dict__['x'](path)\n"),
+        "__dict__ access",
+    ),
     # Not a ruling on R3-IN42-01: the Q1 allowlist refuses `os.open` as a consequence.
     (
         "os_open_write_flags",
@@ -713,6 +967,41 @@ def test_the_os_allowlist_rule_is_load_bearing(
     for path, name in planted:
         disarmed = record_mutation_problems(path)
         leaked = [problem for problem in disarmed if problem.startswith(_OS_ATTRIBUTE_PREFIXES)]
+        assert leaked == [], (name, disarmed)
+
+
+_LITERAL_LOOKUP_PREFIXES: Final[tuple[str, ...]] = (
+    "non-literal lookup key:",
+    "exact mutating lookup:",
+    "dispatch",
+    "lookup function bound or passed:",
+    "__dict__ access",
+)
+
+
+def test_the_literal_lookup_rule_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R3-WR42-02 disarm leg, in memory only: with the literal-lookup rule cleared, the local
+    loop, module-level tuple and computed-name plants read none of its problems; armed, each
+    does."""
+    plants = {name: (text, expected) for name, text, expected in MUTATION_PLANTS}
+    names = (
+        "globals_loop_over_a_local_tuple",
+        "module_checks_tuple_naming_remove_temporary",
+        "getattr_computed_name_non_os",
+    )
+    planted: list[tuple[Path, str]] = []
+    for name in names:
+        text, expected = plants[name]
+        path = tmp_path / f"{name}.py"
+        path.write_bytes(text.encode("utf-8"))
+        assert expected in record_mutation_problems(path), name
+        planted.append((path, name))
+    monkeypatch.setattr(sys.modules[__name__], "LITERAL_LOOKUP_RULE_ARMED", False)
+    for path, name in planted:
+        disarmed = record_mutation_problems(path)
+        leaked = [problem for problem in disarmed if problem.startswith(_LITERAL_LOOKUP_PREFIXES)]
         assert leaked == [], (name, disarmed)
 
 

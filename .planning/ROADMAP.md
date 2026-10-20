@@ -233,7 +233,7 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
 - [x] **Phase 41: Run Request Contract & Pure Lifecycle Core** - A run request is a closed schema whose
   every missing field, profile mismatch and bad authorization is refused with its own reason code, and
   the lifecycle's legal transitions are a pure, total table, with no I/O and no edit to certified code
-- [ ] **Phase 42: Run Store & Persistent Lifecycle** - Accepted runs persist an immutable manifest and a
+- [x] **Phase 42: Run Store & Persistent Lifecycle** - Accepted runs persist an immutable manifest and a
   hash-chained write-once event log under an explicit, protected-tree-refusing store root, and
   pre-run refusals land in a rejected-request journal
 - [ ] **Phase 43: Terminal Records & the Run Entry** - Every accepted run seals exactly one terminal
@@ -2118,7 +2118,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 39. Address Tech Debt 33-38 | v5.0 | 12/12 | Complete | 2026-10-13 |
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
-| 42. Run Store & Persistent Lifecycle | v6.0 | 3/3 | In Progress | - |
+| 42. Run Store & Persistent Lifecycle | v6.0 | 9/9 | Complete | 2026-10-19 |
 | 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |

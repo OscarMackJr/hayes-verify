@@ -1,8 +1,8 @@
 ---
 phase: 42-run-store-persistent-lifecycle
 verified: 2026-10-20T00:24:14Z
-status: gaps_found
-score: 3/4 roadmap success criteria verified (SC3 FAILED on an unruled, unaccepted residual class; every ruled form is closed)
+status: passed
+score: 4/4 roadmap success criteria verified (SC3 (d) gap closed by 42-08/42-09 and accepted residuals per ruling; see Gap resolved)
 overrides_applied: 0
 re_verification:
   previous_status: human_needed
@@ -19,7 +19,7 @@ re_verification:
   regressions: []
 gaps:
   - truth: "SC3 (d): an AST test fails if the store module offers a delete or overwrite of a written record"
-    status: failed
+    status: closed
     reason: "Stdlib modules re-exported through the store's own allowed imports, other than os, reach delete and overwrite functions that neither record_mutation_problems nor closure_problems sees. The verifier appended each form to the real store's text, and each gave record [] and closure []: tempfile._shutil.copyfile(other, path), tempfile._shutil.move(other, path), `from tempfile import _shutil as s; s.copy2(other, path)`, getattr(tempfile, '_shutil').move(other, path), tempfile.TemporaryDirectory._rmtree(path), pathlib.io.FileIO(path, 'w') and tempfile._io.FileIO(path, 'w'). In a scratch directory, copyfile replaced a record's bytes, _rmtree removed a run directory, and FileIO 'w' truncated a record to b''. No ruling names this class: R4 Q1 (b) and R5 Q1 name only `os`/`_os`. T-42-52 does not list it either; its accept is limited to the deliberate-obfuscation forms it enumerates. 42-REVIEW-5.md 'Noted, not filed' calls `tempfile._shutil` 'a plain overwrite route that neither gate sees'. The R5 question did not put it to the developer, and R5-IN items carry no ruling. `_rmtree` and the `io` FileIO routes appear in no review."
     artifacts:
       - path: "tests/test_run_service_store_gates.py"
@@ -38,7 +38,7 @@ run exists. The terminal record's schema is fixed before the event-log layout is
 last event cites its digest. The run-store location, the on-disk layout, the event vocabulary and the
 module names are ruled by the developer in this phase's discussion or at a checkpoint.
 **Verified:** 2026-10-20T00:24:14Z (HEAD dd92fdd7d8)
-**Status:** gaps_found
+**Status:** passed (was gaps_found; gap closed 2026-10-19, see Gap resolved at the end)
 **Re-verification:** Yes. The previous report was at 84c050d22f: human_needed, 3/4, SC3 UNCERTAIN. All
 five of its human items have been ruled and applied. One new residual class keeps SC3 open, and it
 needs a developer disposition.
@@ -276,4 +276,40 @@ SC3 clauses (a)-(c) hold. For clause (d), the verifier planted every form named 
 ---
 
 _Verified: 2026-10-20T00:24:14Z_
+
+## Gap resolved (2026-10-19, appended by the orchestrator)
+
+Everything earlier in this report is unchanged except the status fields. The SC3 (d) gap above is
+closed by the developer's rulings and two test-only gap plans:
+
+1. **Re-verification ruling Q1** "Allowlist, test-only (Recommended)" and **Q2** "Plan + rule f;
+   accept O-2 (Recommended)" (`42-RULINGS-VERIFICATION.md`, 92b8338aa8, 385fcbe3b5). Plan 42-08
+   (222a867a2a) adds the tempfile/pathlib attribute allowlists and rule (f). The five O-2 forms and
+   their kind are accepted under the restated T-42-52; the gate does not catch them and no plant
+   claims it does.
+2. **Round-6 review** `42-REVIEW-6.md` (082c0c566e; 0 critical, 3 warnings, 3 info) and its ruling
+   "Close all 3 test-only, then close (Recommended)" (`42-RULINGS-REVIEW-6.md`, fb4650e40b). Plan
+   42-09 (ea5e11cf93) adds rule (g), imports only at module level, enforced by
+   `test_the_store_imports_only_at_module_level`, and adds `'open'` to `EXACT_MUTATING_NAMES`.
+   Per that ruling, there is no seventh review round.
+
+**Orchestrator's own reproduction at 3c8046e9bb** (scratch scripts, outside the repository):
+- the seven forms of this report's gap now each give 1 problem from `record_mutation_problems`
+  (they gave 0 before 42-08);
+- the round-6 forms `class H: import tempfile` / `import tempfile as t` / `import os as o` each give 1
+  problem from `module_level_import_problems`, and `getattr(Path(p), 'open')('w')` gives 1 from
+  `record_mutation_problems`;
+- the `os.remove` control gives 3, `_CLEAN_STORE` gives 0 and 0, and the real
+  `src/hayes_verify/run_service_store.py` gives `[]` and `[]`.
+
+`tests/test_run_service_store_gates.py`: `105 passed`. Phase files (`tests/test_run_service_*.py`,
+`tests/test_demo1a_profile_boundaries.py`, `tests/test_demo1b_consumption_record.py`), run by the
+orchestrator: `351 passed in 47.14s, EXIT=0 (the executor's 359 also counted the 8 line-length tests)`.
+
+**Full suite.** The governed six-shard suite (`42-FULL-SUITE.md`) ran at 6aba3568b4, before 42-08 and
+42-09. Both plans are test-only and edit one test file; the ruling Q1 option text says the full
+suite is not re-run. This report does not count the full suite as having run over 42-08/42-09.
+
+SC1, SC2 and SC4 remain VERIFIED. SC3 is VERIFIED: clauses (a)-(c) as above, and clause (d) with
+every ruled form closed and the remainder accepted by ruling. Status: passed, 4/4.
 _Verifier: Claude (gsd-verifier)_

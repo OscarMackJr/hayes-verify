@@ -18,6 +18,12 @@
   Round-5 ruling R5 Q1 "Close them, test-only" adds six more, each red: a literal `getattr` or
   namespace key of `os` or `_os` fails, and `import os.<sub>` binds `os` under the allowlist.
   R5-WR42-03 adds plants for rule (c)'s binding-count and fall-through refusals.
+  Re-verification ruling Q1 "Allowlist, test-only" gives tempfile (`{mkstemp}`) and pathlib
+  (`{Path}`) the os allowlist: an attribute, a literal `getattr` key and a `from`-import (star
+  included) off the list fail, and a bound name is loaded only as an attribute's value or a
+  literal-key `getattr` first argument; attributes named `os`/`_os` are left to rule (b).
+  Ruling Q2 adds (f): a literal namespace or `getattr` key `tempfile` or `pathlib` fails.
+  Fifteen more planted controls, each red.
 * Accepted limit (T-42-52, developer ruling R4 Q1 "Close plain forms, accept the rest"): this
   gate is a static check of plain and plausible-by-accident forms. Deliberate obfuscation inside
   the store (runtime rebinding of dispatch tuples, match-capture or default-parameter shadowing,
@@ -134,6 +140,21 @@ NAMESPACE_BINDING_RULE_ARMED = True  # (c) one direct binding, subscript use onl
 # `test_the_round_five_rules_are_load_bearing` clears them, in memory, through `monkeypatch`.
 OS_LOOKUP_KEY_RULE_ARMED = True  # (b) no literal `getattr` or namespace key `os` or `_os`
 OS_DOTTED_IMPORT_RULE_ARMED = True  # `import os.<sub>` binds `os`; the os allowlist applies
+# Re-verification ruling Q1 "Allowlist, test-only": the only attributes the store may take of a
+# name bound to `tempfile` or `pathlib`, the same allowlist os has (R3 Q1).
+TEMPFILE_ATTRIBUTE_ALLOWLIST: Final[frozenset[str]] = frozenset({"mkstemp"})
+PATHLIB_ATTRIBUTE_ALLOWLIST: Final[frozenset[str]] = frozenset({"Path"})
+MODULE_ATTRIBUTE_ALLOWLISTS: Final[dict[str, frozenset[str]]] = {
+    "tempfile": TEMPFILE_ATTRIBUTE_ALLOWLIST,
+    "pathlib": PATHLIB_ATTRIBUTE_ALLOWLIST,
+}
+# Each flag is read by one rule; only `test_the_module_allowlist_rules_are_load_bearing` clears
+# them, in memory, through the `monkeypatch` fixture.
+MODULE_ATTRIBUTE_RULE_ARMED = True  # (d1) attribute of a bound name off its allowlist
+MODULE_GETATTR_KEY_RULE_ARMED = True  # (d2) literal `getattr` key on a bound name off its list
+MODULE_LOADED_RULE_ARMED = True  # (d3) bound name loaded other than as an attribute's value
+MODULE_FROM_IMPORT_RULE_ARMED = True  # (e) `from tempfile/pathlib import` off the list, or `*`
+MODULE_LOOKUP_KEY_RULE_ARMED = True  # (f) literal namespace or `getattr` key tempfile/pathlib
 _OS_MODULE_NAMES: Final[frozenset[str]] = frozenset({"os", "_os"})
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
@@ -726,6 +747,145 @@ def os_dotted_import_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) ->
     return problems
 
 
+def _module_bound_names(tree: ast.AST) -> dict[str, str]:
+    """Re-verification ruling Q1: each name an `import tempfile`, `import pathlib` (with or
+    without `as`) or `import tempfile.<sub>` / `import pathlib.<sub>` (no `as`) binds, mapped to
+    its module. `import pathlib.<sub> as P` binds a submodule and is not tracked."""
+    bound: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Import):
+            continue
+        for alias in node.names:
+            if alias.name in MODULE_ATTRIBUTE_ALLOWLISTS:
+                bound[alias.asname or alias.name] = alias.name
+                continue
+            top = alias.name.split(".")[0]
+            if alias.asname is None and top in MODULE_ATTRIBUTE_ALLOWLISTS:
+                bound[top] = top
+    return bound
+
+
+def _literal_getattr_key(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str | None:
+    """The key when `node` is the first argument of a `getattr` call whose second argument folds
+    to a string; None otherwise. Shared by rules (d2) and (d3)."""
+    parent = parents.get(node)
+    if not (
+        isinstance(parent, ast.Call)
+        and isinstance(parent.func, ast.Name)
+        and parent.func.id == "getattr"
+        and len(parent.args) >= 2
+        and parent.args[0] is node
+    ):
+        return None
+    return _folded_string(parent.args[1])
+
+
+def module_attribute_problems(tree: ast.AST) -> list[str]:
+    """Ruling Q1 (d1): every attribute of a tempfile- or pathlib-bound name is on that module's
+    allowlist. Attributes named `os` or `_os` are left to rule (b)."""
+    if not MODULE_ATTRIBUTE_RULE_ARMED:
+        return []
+    bound = _module_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in bound
+        ):
+            continue
+        module = bound[node.value.id]
+        if node.attr in _OS_MODULE_NAMES or node.attr in MODULE_ATTRIBUTE_ALLOWLISTS[module]:
+            continue
+        problems.append(f"module attribute outside the allowlist: {module}.{node.attr}")
+    return problems
+
+
+def module_getattr_key_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """Ruling Q1 (d2): a literal `getattr` key on a tempfile- or pathlib-bound name is judged
+    like an attribute. Keys `os` and `_os` are left to the R5 key rule."""
+    if not MODULE_GETATTR_KEY_RULE_ARMED:
+        return []
+    bound = _module_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Name) and node.id in bound and isinstance(node.ctx, ast.Load)):
+            continue
+        key = _literal_getattr_key(node, parents)
+        if key is None:
+            continue
+        module = bound[node.id]
+        if key in _OS_MODULE_NAMES or key in MODULE_ATTRIBUTE_ALLOWLISTS[module]:
+            continue
+        problems.append(f"module attribute outside the allowlist: {module}.{key}")
+    return problems
+
+
+def module_loaded_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
+    """Ruling Q1 (d3): a tempfile- or pathlib-bound name is loaded only as an attribute's value
+    or as the first argument of a literal-key `getattr`."""
+    if not MODULE_LOADED_RULE_ARMED:
+        return []
+    bound = _module_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Name) and node.id in bound and isinstance(node.ctx, ast.Load)):
+            continue
+        parent = parents.get(node)
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            continue
+        if _literal_getattr_key(node, parents) is not None:
+            continue
+        problems.append(f"module loaded other than as an attribute's value: {node.id}")
+    return problems
+
+
+def module_from_import_problems(tree: ast.AST) -> list[str]:
+    """Ruling Q1 (e): a `from tempfile import` or `from pathlib import` (exact module, level 0)
+    imports only that module's allowlisted names, aliased or not; `*` fails. Names `os` and
+    `_os` are left to rule (b)."""
+    if not MODULE_FROM_IMPORT_RULE_ARMED:
+        return []
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or node.level != 0:
+            continue
+        module = node.module
+        if module is None or module not in MODULE_ATTRIBUTE_ALLOWLISTS:
+            continue
+        for alias in node.names:
+            if alias.name in _OS_MODULE_NAMES or alias.name in MODULE_ATTRIBUTE_ALLOWLISTS[module]:
+                continue
+            problem = f"module import outside the allowlist: {module}.{alias.name}"
+            if alias.asname is not None:
+                problem += f" as {alias.asname}"
+            problems.append(problem)
+    return problems
+
+
+def module_lookup_key_problems(tree: ast.AST) -> list[str]:
+    """Ruling Q2 (f): a literal namespace subscript key or `getattr` key that folds to
+    `tempfile` or `pathlib` fails."""
+    if not MODULE_LOOKUP_KEY_RULE_ARMED:
+        return []
+    namespace_names = _namespace_bound_names(tree)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        key: str | None = None
+        if isinstance(node, ast.Subscript) and _is_namespace_lookup(node, namespace_names):
+            key = _folded_string(node.slice)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and len(node.args) >= 2
+        ):
+            key = _folded_string(node.args[1])
+        if key is not None and key in MODULE_ATTRIBUTE_ALLOWLISTS:
+            problems.append(f"module reached by a literal lookup key: {key!r}")
+    return problems
+
+
 def record_mutation_problems(path: Path) -> list[str]:
     """Every way the module at `path` could delete or overwrite a written record (R42-01)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -739,6 +899,11 @@ def record_mutation_problems(path: Path) -> list[str]:
     problems.extend(namespace_binding_problems(tree, parents))
     problems.extend(os_lookup_key_problems(tree))
     problems.extend(os_dotted_import_problems(tree, parents))
+    problems.extend(module_attribute_problems(tree))
+    problems.extend(module_getattr_key_problems(tree, parents))
+    problems.extend(module_loaded_problems(tree, parents))
+    problems.extend(module_from_import_problems(tree))
+    problems.extend(module_lookup_key_problems(tree))
     unlink_sites: list[ast.Call] = []
     remove_calls: list[ast.Call] = []
     for node in ast.walk(tree):
@@ -1243,6 +1408,89 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _appended("    n = globals()\n    n = globals()\n    n['x']\n"),
         "namespace name bound more than once: n",
     ),
+    # Re-verification ruling Q1 "Allowlist, test-only (Recommended)": tempfile and pathlib take
+    # the os allowlist; plants 1-7 are the seven ruled forms, 8-12 cover each rule branch, and
+    # 13-15 are rule (f), per ruling Q2 "Plan + rule f; accept O-2 (Recommended)".
+    (
+        "tempfile_shutil_copyfile",
+        _appended("    tempfile._shu" + "til.copy" + "file(other, path)\n"),
+        "module attribute outside the allowlist: tempfile._shu" + "til",
+    ),
+    (
+        "tempfile_shutil_move",
+        _appended("    tempfile._shu" + "til.mo" + "ve(other, path)\n"),
+        "module attribute outside the allowlist: tempfile._shu" + "til",
+    ),
+    (
+        "from_tempfile_import_shutil_copy2",
+        _appended("    _shu" + "til.co" + "py2(other, path)\n")
+        + "\nfrom tempfile im"
+        + "port _shu"
+        + "til\n",
+        "module import outside the allowlist: tempfile._shu" + "til",
+    ),
+    (
+        "getattr_tempfile_shutil_copyfile",
+        _appended("    getattr(tempfile, '_shu" + "til').copy" + "file(other, path)\n"),
+        "module attribute outside the allowlist: tempfile._shu" + "til",
+    ),
+    (
+        "tempfile_temporarydirectory_rmtree",
+        _appended("    tempfile.TemporaryDirectory._rm" + "tree(path)\n"),
+        "module attribute outside the allowlist: tempfile.TemporaryDirectory",
+    ),
+    (
+        "import_pathlib_io_fileio_w",
+        _appended("    im" + "port pathlib\n    pathlib.io.File" + "IO(path, 'w')\n"),
+        "module attribute outside the allowlist: pathlib.io",
+    ),
+    (
+        "tempfile_io_fileio_w",
+        _appended("    tempfile._io.File" + "IO(path, 'w')\n"),
+        "module attribute outside the allowlist: tempfile._io",
+    ),
+    (
+        "import_tempfile_as_t_shutil",
+        _appended("    im" + "port tempfile as t\n    t._shu" + "til.copy" + "file(other, path)\n"),
+        "module attribute outside the allowlist: tempfile._shu" + "til",
+    ),
+    (
+        "import_pathlib_dotted_io_fileio_w",
+        _appended("    im" + "port pathlib._local\n    pathlib.io.File" + "IO(path, 'w')\n"),
+        "module attribute outside the allowlist: pathlib.io",
+    ),
+    (
+        "tempfile_module_bound_to_a_name",
+        _appended("    m = tempfile\n    m._shu" + "til.copy" + "file(other, path)\n"),
+        "module loaded other than as an attribute's value: tempfile",
+    ),
+    (
+        "from_pathlib_import_io_fileio_w",
+        _appended("    io.File" + "IO(path, 'w')\n") + "\nfrom pathlib im" + "port io\n",
+        "module import outside the allowlist: pathlib.io",
+    ),
+    (
+        "from_tempfile_import_star",
+        _appended("    TemporaryDirectory._rm" + "tree(path)\n")
+        + "\nfrom tempfile im"
+        + "port *\n",
+        "module import outside the allowlist: tempfile.*",
+    ),
+    (
+        "globals_subscript_tempfile",
+        _appended("    globals()['tempfile']._shu" + "til.copy" + "file(other, path)\n"),
+        "module reached by a literal lookup key: 'tempfile'",
+    ),
+    (
+        "namespace_name_subscript_tempfile",
+        _appended("    n = globals()\n    n['tempfile']._io.File" + "IO(path, 'w')\n"),
+        "module reached by a literal lookup key: 'tempfile'",
+    ),
+    (
+        "getattr_key_pathlib",
+        _appended("    getattr(sys.modules[__name__], 'pathlib').io.File" + "IO(path, 'w')\n"),
+        "module reached by a literal lookup key: 'pathlib'",
+    ),
 )
 
 
@@ -1465,6 +1713,58 @@ def test_the_round_five_rules_are_load_bearing(
     monkeypatch.setattr(module, "namespace_binding_problems", without_fall_through)
     assert record_mutation_problems(annotated) == []
     assert twice_expected in record_mutation_problems(twice)
+
+
+_MODULE_ALLOWLIST_LEGS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
+    (
+        "MODULE_ATTRIBUTE_RULE_ARMED",
+        (
+            "tempfile_shutil_copyfile",
+            "tempfile_shutil_move",
+            "tempfile_temporarydirectory_rmtree",
+            "import_pathlib_io_fileio_w",
+            "tempfile_io_fileio_w",
+            "import_tempfile_as_t_shutil",
+            "import_pathlib_dotted_io_fileio_w",
+        ),
+    ),
+    ("MODULE_GETATTR_KEY_RULE_ARMED", ("getattr_tempfile_shutil_copyfile",)),
+    ("MODULE_LOADED_RULE_ARMED", ("tempfile_module_bound_to_a_name",)),
+    (
+        "MODULE_FROM_IMPORT_RULE_ARMED",
+        (
+            "from_tempfile_import_shutil_copy2",
+            "from_pathlib_import_io_fileio_w",
+            "from_tempfile_import_star",
+        ),
+    ),
+    (
+        "MODULE_LOOKUP_KEY_RULE_ARMED",
+        (
+            "globals_subscript_tempfile",
+            "namespace_name_subscript_tempfile",
+            "getattr_key_pathlib",
+        ),
+    ),
+)
+
+
+def test_the_module_allowlist_rules_are_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Re-verification ruling Q1 "Allowlist, test-only" and ruling Q2 rule (f) disarm leg, in
+    memory only, through `monkeypatch`: each flag is cleared in turn, with every other rule
+    armed. Armed, each of its plants reads exactly its expected problem; disarmed, each reads
+    `[]`, so that rule is the only thing that catches it."""
+    module = sys.modules[__name__]
+    for flag, names in _MODULE_ALLOWLIST_LEGS:
+        planted = _write_plants(tmp_path, flag, names)
+        for path, name, expected in planted:
+            assert record_mutation_problems(path) == [expected], (flag, name)
+        monkeypatch.setattr(module, flag, False)
+        for path, name, _expected in planted:
+            assert record_mutation_problems(path) == [], (flag, name)
+        monkeypatch.setattr(module, flag, True)
 
 
 def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:

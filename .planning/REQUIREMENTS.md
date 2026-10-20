@@ -70,14 +70,14 @@ stands in for the other.
 - [x] **LIFE-01**: A run has a declared set of states and legal transitions. An illegal transition is
       refused, and the current state is derived from the run's write-once records, never from a mutable
       status file.
-- [ ] **LIFE-02**: An immutable run manifest is written once when a request is accepted. It binds the
+- [x] **LIFE-02**: An immutable run manifest is written once when a request is accepted. It binds the
       digest of every input the run reads; a second write of the manifest is refused.
-- [ ] **LIFE-03**: Lifecycle events form an append-only, hash-chained log (Q11). A verification function
+- [x] **LIFE-03**: Lifecycle events form an append-only, hash-chained log (Q11). A verification function
       reports a removed, reordered or altered event.
-- [ ] **LIFE-04**: The run store root is an explicit argument. The service refuses a root inside a
+- [x] **LIFE-04**: The run store root is an explicit argument. The service refuses a root inside a
       protected tree, tests use temporary directories only, and a named test proves a test run leaves no
       file in the repository.
-- [ ] **LIFE-05**: A request refused before a run exists is recorded in an append-only rejected-request
+- [x] **LIFE-05**: A request refused before a run exists is recorded in an append-only rejected-request
       journal with its reason code (Q11). A journal entry is never a run and consumes no authorization.
 
 ### Terminal records and accounting — start ruling Q3
@@ -175,10 +175,10 @@ stands in for the other.
 | SVC-04 | Phase 41 | Complete (2026-10-18, by hand: five codes, `tests/test_run_service_authorization.py::test_five_defects_give_five_distinct_codes`, EMS-as-authorization refused, CR41-01 per-scope-member test; 41-VERIFICATION.md SC3) |
 | SVC-05 | Phase 41 | Complete (2026-10-18, by hand: gates for both Phase 41 modules created in their plans; `tests/test_run_service_pins.py` 45 files byte-unchanged at ba327723bc; 41-VERIFICATION.md SC5. Every later `run_service_*` module must keep the rule: `tests/test_run_service_gates.py` sweeps the glob) |
 | LIFE-01 | Phase 41 | Complete (2026-10-18, by hand: nine states, 12 legal pairs, 81-pair totality test, `derive_state` fold, no status field; 41-VERIFICATION.md SC4. The write-once records the fold reads arrive in Phase 42 (LIFE-02..05)) |
-| LIFE-02 | Phase 42 | Pending |
-| LIFE-03 | Phase 42 | Pending |
-| LIFE-04 | Phase 42 | Pending |
-| LIFE-05 | Phase 42 | Pending |
+| LIFE-02 | Phase 42 | Complete (2026-10-19, by hand: `manifest_for` binds every input digest, exclusive `os.link` publish refuses a second write byte-identically; 42-VERIFICATION.md Truth 1; R2-WR42-03 closed by making `_write_manifest` private (da5c1cb18e); full suite 42-FULL-SUITE.md at 6aba3568b4) |
+| LIFE-03 | Phase 42 | Complete (2026-10-19, by hand: `verify_chain` reports removed, reordered and altered events (`test_verify_chain_reports_each_planted_defect_with_its_own_code`); 42-VERIFICATION.md Truth 2; full suite 42-FULL-SUITE.md at 6aba3568b4) |
+| LIFE-04 | Phase 42 | Complete (2026-10-19, by hand: keyword-only `store_root`, protected-tree refusals, temporary-dir tests and the named no-new-file test; 42-VERIFICATION.md Truth 3 clauses (a)-(c); full suite 42-FULL-SUITE.md at 6aba3568b4) |
+| LIFE-05 | Phase 42 | Complete (2026-10-19, by hand: refusal leg writes one `journal/` entry, never a run, consumes no authorization, past entries not rewritable; 42-VERIFICATION.md Truth 4; full suite 42-FULL-SUITE.md at 6aba3568b4) |
 | TERM-01 | Phase 43 | Pending |
 | TERM-02 | Phase 43 | Pending |
 | TERM-03 | Phase 43 | Pending |

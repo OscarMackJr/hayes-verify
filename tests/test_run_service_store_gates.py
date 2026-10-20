@@ -24,6 +24,10 @@
   literal-key `getattr` first argument; attributes named `os`/`_os` are left to rule (b).
   Ruling Q2 adds (f): a literal namespace or `getattr` key `tempfile` or `pathlib` fails.
   Fifteen more planted controls, each red.
+  Round-6 ruling "Close all 3 test-only" adds rule (g): the store imports only at module level,
+  and any import in a class or function body fails, allowlisted names included, checked by its
+  own entry point `module_level_import_problems`. It also adds the exact name `open`, and eight
+  more planted controls, each red.
 * Accepted limit (T-42-52, developer ruling R4 Q1 "Close plain forms, accept the rest"): this
   gate is a static check of plain and plausible-by-accident forms. Deliberate obfuscation inside
   the store (runtime rebinding of dispatch tuples, match-capture or default-parameter shadowing,
@@ -101,6 +105,7 @@ BANNED_CALLS: Final[frozenset[str]] = frozenset(
 )
 _UNLINK: Final[str] = "un" + "link"
 _REMOVE_TEMPORARY: Final[str] = "_remove_" + "temporary"
+_OPEN: Final[str] = "op" + "en"
 # WR42-03: a name looked up by string through a namespace or `getattr` is judged by these parts.
 MUTATING_NAME_PARTS: Final[tuple[str, ...]] = (
     "un" + "link",
@@ -126,7 +131,8 @@ OS_ATTRIBUTE_ALLOWLIST: Final[frozenset[str]] = frozenset(
 OS_ATTRIBUTE_RULE_ARMED = True
 # R3-WR42-02 (ruling Q2, clarified Q4 "Exact names"): a looked-up or dispatched name fails only
 # when it equals one of these exactly.
-EXACT_MUTATING_NAMES: Final[frozenset[str]] = BANNED_CALLS | {_UNLINK, _REMOVE_TEMPORARY}
+# R6-WR42-03 (round-6 ruling): "'open' joins the literal getattr exact-name list".
+EXACT_MUTATING_NAMES: Final[frozenset[str]] = BANNED_CALLS | {_UNLINK, _REMOVE_TEMPORARY, _OPEN}
 _LOOKUP_FUNCTIONS: Final[frozenset[str]] = NAMESPACE_CALLS | {"getattr"}
 # Read by `literal_lookup_problems`; only `test_the_literal_lookup_rule_is_load_bearing` clears it,
 # in memory, through the `monkeypatch` fixture.
@@ -155,6 +161,11 @@ MODULE_GETATTR_KEY_RULE_ARMED = True  # (d2) literal `getattr` key on a bound na
 MODULE_LOADED_RULE_ARMED = True  # (d3) bound name loaded other than as an attribute's value
 MODULE_FROM_IMPORT_RULE_ARMED = True  # (e) `from tempfile/pathlib import` off the list, or `*`
 MODULE_LOOKUP_KEY_RULE_ARMED = True  # (f) literal namespace or `getattr` key tempfile/pathlib
+# Round-6 ruling "Close all 3 test-only, then close (Recommended)", rule (g): the store imports
+# only at module level. Read by `module_level_import_problems`; only
+# `test_the_round_six_rules_are_load_bearing` clears it, in memory, through the `monkeypatch`
+# fixture.
+MODULE_LEVEL_IMPORT_RULE_ARMED = True
 _OS_MODULE_NAMES: Final[frozenset[str]] = frozenset({"os", "_os"})
 _WRITE_MODE_LETTERS: Final[str] = "wa+x"
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
@@ -981,6 +992,38 @@ def environment_reads(path: Path) -> list[str]:
     return hits
 
 
+def module_level_import_problems(path: Path) -> list[str]:
+    """Rule (g), round-6 ruling "Close all 3 test-only, then close (Recommended)": the store may
+    import only at module level, so "any import in a class or function body fails", allowlisted
+    names included. Its own entry point; not part of `record_mutation_problems`."""
+    if not MODULE_LEVEL_IMPORT_RULE_ARMED:
+        return []
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    parents = _parents(tree)
+    scopes = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        scope = parents.get(node)
+        while scope is not None and not isinstance(scope, scopes):
+            scope = parents.get(scope)
+        if isinstance(scope, ast.ClassDef):
+            where = "class"
+        elif isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            where = "function"
+        else:
+            continue
+        for alias in node.names:
+            if isinstance(node, ast.ImportFrom):
+                name = "." * node.level + (node.module or "") + "." + alias.name
+            else:
+                name = alias.name
+            suffix = f" as {alias.asname}" if alias.asname is not None else ""
+            problems.append(f"import in a {where} body: {name}{suffix}")
+    return problems
+
+
 def _store_import_lines() -> str:
     """The store module's own top-level import lines, so a plant differs by one item only."""
     text = STORE_MODULE.read_text(encoding="utf-8")
@@ -1491,6 +1534,62 @@ MUTATION_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
         _appended("    getattr(sys.modules[__name__], 'pathlib').io.File" + "IO(path, 'w')\n"),
         "module reached by a literal lookup key: 'pathlib'",
     ),
+    # Round-6 ruling "Close all 3 test-only, then close (Recommended)", WR-03: 'open' joins the
+    # literal getattr exact-name list.
+    (
+        "getattr_path_open_w",
+        _appended("    getattr(Path(path), '" + _OPEN + "')('w').close()\n"),
+        "exact mutating lookup: '" + _OPEN + "'",
+    ),
+)
+# Round-6 ruling "Close all 3 test-only, then close (Recommended)", rule (g): plants 1-3 are the
+# R6-WR42-01 forms, 4 is R6-WR42-02, and 5-7 cover the function and async-function branches.
+MODULE_LEVEL_IMPORT_PLANTS: Final[tuple[tuple[str, str, str], ...]] = (
+    (
+        "class_body_import_tempfile_shutil_copyfile",
+        _appended("    H.tempfile._shu" + "til.copy" + "file(other, path)\n")
+        + "\n\nclass H:\n    im"
+        + "port tempfile\n",
+        "import in a class body: tempfile",
+    ),
+    (
+        "class_body_import_tempfile_as_t_shutil_move",
+        _appended("    H.t._shu" + "til.mo" + "ve(other, path)\n")
+        + "\n\nclass H:\n    im"
+        + "port tempfile as t\n",
+        "import in a class body: tempfile as t",
+    ),
+    (
+        "class_body_import_pathlib_as_p_fileio_w",
+        _appended("    H().go(path)\n")
+        + "\n\nclass H:\n    im"
+        + "port pathlib as p\n\n    def go(self, q):\n"
+        + "        self.p.io.File"
+        + "IO(q, 'w')\n",
+        "import in a class body: pathlib as p",
+    ),
+    (
+        "class_body_import_os_as_o_system",
+        _appended("    H.o.sys" + "tem('x')\n") + "\n\nclass H:\n    im" + "port os as o\n",
+        "import in a class body: os as o",
+    ),
+    (
+        "function_body_import_os",
+        _appended("    im" + "port os\n    os.close(fd)\n"),
+        "import in a function body: os",
+    ),
+    (
+        "function_body_from_tempfile_import_mkstemp",
+        _appended("    from tempfile im" + "port mkstemp\n    mkstemp()\n"),
+        "import in a function body: tempfile.mkstemp",
+    ),
+    (
+        "async_function_body_import_os",
+        _appended("    return\n")
+        + "\n\nasync def later(fd):\n    im"
+        + "port os\n    os.close(fd)\n",
+        "import in a function body: os",
+    ),
 )
 
 
@@ -1504,6 +1603,16 @@ def test_the_no_delete_gate_passes_a_clean_synthetic_store(tmp_path: Path) -> No
     assert record_mutation_problems(clean) == []
 
 
+def test_the_store_imports_only_at_module_level() -> None:
+    assert module_level_import_problems(STORE_MODULE) == []
+
+
+def test_the_module_level_import_gate_passes_a_clean_synthetic_store(tmp_path: Path) -> None:
+    clean = tmp_path / "clean_store.py"
+    clean.write_bytes(_CLEAN_STORE.encode("utf-8"))
+    assert module_level_import_problems(clean) == []
+
+
 @pytest.mark.parametrize(
     ("name", "text", "expected"), MUTATION_PLANTS, ids=[plant[0] for plant in MUTATION_PLANTS]
 )
@@ -1514,6 +1623,21 @@ def test_the_no_delete_gate_fires_on_planted_modules(
     planted = tmp_path / f"{name}.py"
     planted.write_bytes(text.encode("utf-8"))
     problems = record_mutation_problems(planted)
+    assert expected in problems, (name, problems)
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "expected"),
+    MODULE_LEVEL_IMPORT_PLANTS,
+    ids=[plant[0] for plant in MODULE_LEVEL_IMPORT_PLANTS],
+)
+def test_the_module_level_import_gate_fires_on_planted_modules(
+    tmp_path: Path, name: str, text: str, expected: str
+) -> None:
+    assert text != _CLEAN_STORE, name
+    planted = tmp_path / f"{name}.py"
+    planted.write_bytes(text.encode("utf-8"))
+    problems = module_level_import_problems(planted)
     assert expected in problems, (name, problems)
 
 
@@ -1765,6 +1889,56 @@ def test_the_module_allowlist_rules_are_load_bearing(
         for path, name, _expected in planted:
             assert record_mutation_problems(path) == [], (flag, name)
         monkeypatch.setattr(module, flag, True)
+
+
+def _round_six_reads(path: Path) -> list[str]:
+    return record_mutation_problems(path) + module_level_import_problems(path)
+
+
+def test_the_round_six_rules_are_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Round-6 ruling "Close all 3 test-only, then close (Recommended)" disarm leg, in memory
+    only, through `monkeypatch`. Rule (g): with `MODULE_LEVEL_IMPORT_RULE_ARMED` cleared alone,
+    each of its seven plants reads `[]`; armed, and again after restore, exactly its expected
+    problem. WR-03: with `EXACT_MUTATING_NAMES` set to the set without `open`, the
+    `getattr_path_open_w` plant reads `[]`; armed, and again after restore, exactly its problem."""
+    module = sys.modules[__name__]
+    level_plants = {name: (text, expected) for name, text, expected in MODULE_LEVEL_IMPORT_PLANTS}
+    names = (
+        "class_body_import_tempfile_shutil_copyfile",
+        "class_body_import_tempfile_as_t_shutil_move",
+        "class_body_import_pathlib_as_p_fileio_w",
+        "class_body_import_os_as_o_system",
+        "function_body_import_os",
+        "function_body_from_tempfile_import_mkstemp",
+        "async_function_body_import_os",
+    )
+    planted: list[tuple[Path, str, str]] = []
+    for name in names:
+        text, expected = level_plants[name]
+        path = tmp_path / f"rule_g_{name}.py"
+        path.write_bytes(text.encode("utf-8"))
+        planted.append((path, name, expected))
+    for path, name, expected in planted:
+        assert _round_six_reads(path) == [expected], name
+    monkeypatch.setattr(module, "MODULE_LEVEL_IMPORT_RULE_ARMED", False)
+    for path, name, _expected in planted:
+        assert _round_six_reads(path) == [], name
+    monkeypatch.setattr(module, "MODULE_LEVEL_IMPORT_RULE_ARMED", True)
+    for path, name, expected in planted:
+        assert _round_six_reads(path) == [expected], name
+
+    mutation_plants = {name: (text, expected) for name, text, expected in MUTATION_PLANTS}
+    text, expected = mutation_plants["getattr_path_open_w"]
+    open_plant = tmp_path / "wr_03_getattr_path_open_w.py"
+    open_plant.write_bytes(text.encode("utf-8"))
+    assert _round_six_reads(open_plant) == [expected]
+    original = EXACT_MUTATING_NAMES
+    monkeypatch.setattr(module, "EXACT_MUTATING_NAMES", original - {_OPEN})
+    assert _round_six_reads(open_plant) == []
+    monkeypatch.setattr(module, "EXACT_MUTATING_NAMES", original)
+    assert _round_six_reads(open_plant) == [expected]
 
 
 def test_the_store_module_is_in_the_network_sweep(tmp_path: Path) -> None:

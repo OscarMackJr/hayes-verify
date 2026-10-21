@@ -8,6 +8,8 @@ Layout below the injected store root:
 
 * `<store_root>/runs/<run_id>/manifest.json`
 * `<store_root>/runs/<run_id>/events/NNNN-<STATE>.json`
+* `<store_root>/runs/<run_id>/package.json` (R43-01)
+* `<store_root>/runs/<run_id>/terminal.json` (R43-01)
 * `<store_root>/journal/NNNNNN-<REASON_CODE>.json`
 
 The store root must already exist; it is never created (D42-02). It is refused, before anything is
@@ -63,6 +65,8 @@ RUNS_DIRECTORY_NAME: Final[str] = "runs"
 EVENTS_DIRECTORY_NAME: Final[str] = "events"
 JOURNAL_DIRECTORY_NAME: Final[str] = "journal"
 MANIFEST_FILE_NAME: Final[str] = "manifest.json"
+PACKAGE_FILE_NAME: Final[str] = "package.json"
+TERMINAL_FILE_NAME: Final[str] = "terminal.json"
 
 # Copied from the certified package writer: the Windows mount-point (junction) reparse tag and the
 # two extended-length prefixes that `os.path.realpath` never strips on its own.
@@ -628,6 +632,65 @@ def read_journal(*, store_root: Path, repository_root: Path) -> tuple[tuple[str,
     return _records_in(
         root / JOURNAL_DIRECTORY_NAME, store_root=root, code=STORE_JOURNAL_NOT_INTACT
     )
+
+
+def _publish_run_file(
+    data: bytes, file_name: str, *, run_id: str, store_root: Path, repository_root: Path
+) -> str:
+    """Publish `data` once at `runs/<run_id>/<file_name>` of an opened run (R43-01)."""
+    if type(data) is not bytes:
+        raise TypeError("data must be bytes, not " + type(data).__name__)
+    root = _require_root(store_root, repository_root)
+    run_directory = _run_directory(root, run_id)
+    manifest_path = run_directory / MANIFEST_FILE_NAME
+    record_path = run_directory / file_name
+    _require_link_free(root, manifest_path, record_path)
+    _manifest_bytes(manifest_path, run_id)
+    _publish_exclusive(data, record_path=record_path)
+    return file_name
+
+
+def publish_package(data: bytes, *, run_id: str, store_root: Path, repository_root: Path) -> str:
+    """Publish the run's package once as `package.json`; a second publish is refused (R43-01)."""
+    return _publish_run_file(
+        data,
+        PACKAGE_FILE_NAME,
+        run_id=run_id,
+        store_root=store_root,
+        repository_root=repository_root,
+    )
+
+
+def publish_terminal_record(
+    data: bytes, *, run_id: str, store_root: Path, repository_root: Path
+) -> str:
+    """Publish the run's terminal record once as `terminal.json` (R43-01, TERM-01)."""
+    return _publish_run_file(
+        data,
+        TERMINAL_FILE_NAME,
+        run_id=run_id,
+        store_root=store_root,
+        repository_root=repository_root,
+    )
+
+
+def read_sealed_files(
+    *, run_id: str, store_root: Path, repository_root: Path
+) -> tuple[bytes | None, bytes | None]:
+    """The `(package, terminal)` bytes of an opened run, each None when not yet published."""
+    root = _require_root(store_root, repository_root)
+    run_directory = _run_directory(root, run_id)
+    manifest_path = run_directory / MANIFEST_FILE_NAME
+    package_path = run_directory / PACKAGE_FILE_NAME
+    terminal_path = run_directory / TERMINAL_FILE_NAME
+    _require_link_free(root, manifest_path, package_path, terminal_path)
+    _manifest_bytes(manifest_path, run_id)
+    try:
+        package = package_path.read_bytes() if package_path.is_file() else None
+        terminal = terminal_path.read_bytes() if terminal_path.is_file() else None
+    except OSError as exc:
+        raise _read_failed(STORE_LOG_NOT_INTACT, exc) from exc
+    return package, terminal
 
 
 def submit_request(

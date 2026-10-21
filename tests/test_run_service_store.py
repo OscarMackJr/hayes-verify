@@ -39,6 +39,7 @@ from hayes_verify.demo1a_contracts import CONTROL_OUTCOMES
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HAYES_COMMIT: Final[str] = "0123456789abcdef0123456789abcdef01234567"
+FIXTURE_CORPUS_SHA256: Final[str] = "c" * 64
 
 PROTECTED: Final[str] = "STORE_ROOT_UNDER_PROTECTED_TREE"
 PLANNING: Final[str] = "STORE_ROOT_UNDER_PLANNING"
@@ -319,7 +320,12 @@ def _authorization() -> dict:
 
 
 def _manifest() -> dict:
-    return chain.manifest_for(_request(), _authorization(), hayes_code_commit=HAYES_COMMIT)
+    return chain.manifest_for(
+        _request(),
+        _authorization(),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -820,6 +826,7 @@ def _call_every_public_write_and_read(store_root: Path, repository_root: Path) -
             consumed_ids=frozenset(),
             now=NOW,
             hayes_code_commit=HAYES_COMMIT,
+            fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
             **roots,
         ),
         lambda: store._write_manifest(_manifest(), **roots),
@@ -959,6 +966,7 @@ def test_a_store_test_run_leaves_no_new_file_in_the_repository(tmp_path: Path) -
         consumed_ids=frozenset(),
         now=NOW,
         hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
         **roots,
     )
     assert opened == (store.SUBMISSION_RUN_OPENED, _manifest()["run_id"])
@@ -973,6 +981,7 @@ def test_a_store_test_run_leaves_no_new_file_in_the_repository(tmp_path: Path) -
         consumed_ids=frozenset(),
         now=NOW,
         hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
         **roots,
     )
     assert journaled[0] == store.SUBMISSION_JOURNALED
@@ -1062,7 +1071,12 @@ def _planted_link_store(tmp_path: Path, component: str) -> tuple[Path, Path, str
     source = repository.parent / "source"
     source.mkdir()
     source_roots = {"store_root": source, "repository_root": repository}
-    submitted = {"consumed_ids": frozenset(), "now": NOW, "hayes_code_commit": HAYES_COMMIT}
+    submitted = {
+        "consumed_ids": frozenset(),
+        "now": NOW,
+        "hayes_code_commit": HAYES_COMMIT,
+        "fixture_corpus_sha256": FIXTURE_CORPUS_SHA256,
+    }
     opened = store.submit_request(_request(), _authorization(), **submitted, **source_roots)
     journaled = store.submit_request(42, _authorization(), **submitted, **source_roots)
     assert opened[0] == store.SUBMISSION_RUN_OPENED
@@ -1113,7 +1127,12 @@ def test_a_link_below_the_store_root_is_refused_on_every_path(
 ) -> None:
     store_root, repository, run_id, target = _planted_link_store(tmp_path, component)
     roots = {"store_root": store_root, "repository_root": repository}
-    submitted = {"consumed_ids": frozenset(), "now": NOW, "hayes_code_commit": HAYES_COMMIT}
+    submitted = {
+        "consumed_ids": frozenset(),
+        "now": NOW,
+        "hayes_code_commit": HAYES_COMMIT,
+        "fixture_corpus_sha256": FIXTURE_CORPUS_SHA256,
+    }
     before = _target_snapshot(target)
     assert before != []
     assert store.store_root_refusal(**roots) is None

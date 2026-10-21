@@ -88,6 +88,13 @@
       ],
       "type": "object"
     },
+    "fixture_corpus_sha256": {
+      "description": "sha256 of the canonical fixture corpus manifest, injected at acceptance (D43-02)",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
     "hayes_code_commit": {
       "description": "The injected Hayes code commit, never read (T-1-28).",
       "maxLength": 40,
@@ -140,6 +147,7 @@
     "commit_sha",
     "control_ids",
     "ems_authority_pin",
+    "fixture_corpus_sha256",
     "hayes_code_commit",
     "profile_document_sha256",
     "record_kind",

@@ -51,6 +51,9 @@ EVENT_SCHEMA: Final[dict] = json.loads(
 
 HAYES_COMMIT: Final[str] = hashlib.sha1(b"phase 42 plan 03 stand-in hayes commit").hexdigest()
 OTHER_HAYES_COMMIT: Final[str] = hashlib.sha1(b"phase 42 plan 03 another commit").hexdigest()
+FIXTURE_CORPUS_SHA256: Final[str] = hashlib.sha256(
+    b"phase 43 plan 01 stand-in corpus"
+).hexdigest()
 STAND_IN_TERMINAL: Final[str] = hashlib.sha256(b"stand-in terminal record bytes").hexdigest()
 BLOCKED_REASON: Final[str] = "SVC_AUTHORIZATION_ALREADY_CONSUMED"
 FAILED_REASON: Final[str] = "SVC_STAND_IN_REASON"
@@ -104,7 +107,12 @@ def _authorization() -> dict:
 
 
 def _manifest(hayes_code_commit: str = HAYES_COMMIT) -> dict:
-    return chain.manifest_for(_request(), _authorization(), hayes_code_commit=hayes_code_commit)
+    return chain.manifest_for(
+        _request(),
+        _authorization(),
+        hayes_code_commit=hayes_code_commit,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
 
 
 def _submit(store_root: Path, repository_root: Path, request: object, **overrides) -> tuple:
@@ -112,6 +120,7 @@ def _submit(store_root: Path, repository_root: Path, request: object, **override
         "consumed_ids": frozenset(),
         "now": NOW,
         "hayes_code_commit": HAYES_COMMIT,
+        "fixture_corpus_sha256": FIXTURE_CORPUS_SHA256,
         **_roots(store_root, repository_root),
         **overrides,
     }

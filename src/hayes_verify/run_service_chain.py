@@ -112,6 +112,7 @@ MANIFEST_FIELDS: Final[frozenset[str]] = frozenset(
         "target_repository",
         "commit_sha",
         "hayes_code_commit",
+        "fixture_corpus_sha256",
     }
 )
 JOURNAL_FIELDS: Final[frozenset[str]] = frozenset(
@@ -170,10 +171,17 @@ def journal_entry_name(sequence: int, reason_code: str) -> str:
     return f"{sequence:06d}-{reason_code}.json"
 
 
-def manifest_for(request: object, authorization: object, *, hayes_code_commit: str) -> dict:
+def manifest_for(
+    request: object,
+    authorization: object,
+    *,
+    hayes_code_commit: str,
+    fixture_corpus_sha256: str,
+) -> dict:
     """The run manifest binding every input the run reads (D42-18).
 
-    The Hayes code commit is injected, never read (T-1-28).
+    The Hayes code commit is injected, never read (T-1-28). The fixture corpus digest is
+    injected and bound (D43-02).
     """
     code = request_contract.check_request(request)
     if code is not None:
@@ -185,6 +193,8 @@ def manifest_for(request: object, authorization: object, *, hayes_code_commit: s
         raise ValueError("authorization must be a dict record")
     if not _matches(request_contract.COMMIT_SHA_PATTERN, hayes_code_commit):
         raise ValueError("hayes_code_commit must be a 40-hex lowercase commit")
+    if not _matches(request_contract.DIGEST_PATTERN, fixture_corpus_sha256):
+        raise ValueError("fixture_corpus_sha256 must be 64 lowercase hex")
     identity = request_contract.identity_of(request)
     return {
         "record_kind": MANIFEST_RECORD_KIND,
@@ -198,6 +208,7 @@ def manifest_for(request: object, authorization: object, *, hayes_code_commit: s
         "target_repository": identity["target_repository"],
         "commit_sha": identity["commit_sha"],
         "hayes_code_commit": hayes_code_commit,
+        "fixture_corpus_sha256": fixture_corpus_sha256,
     }
 
 
@@ -353,6 +364,7 @@ def manifest_is_well_formed(document: object) -> bool:
         and _matches(request_contract.TARGET_REPOSITORY_PATTERN, target)
         and _matches(commit, document["commit_sha"])
         and _matches(commit, document["hayes_code_commit"])
+        and _matches(digest, document["fixture_corpus_sha256"])
     )
 
 

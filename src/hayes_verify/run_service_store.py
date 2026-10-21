@@ -35,8 +35,8 @@ only removal in this module is of the temporary name `mkstemp` returned, in `_re
 An accepted request opens a run: its manifest, then RECEIVED, VALIDATED and AUTHORIZED, all at the
 one injected `now` (D42-17). A refused request writes one journal entry and no run directory
 (D42-19); the entry records the request's `run_authorization_id` when well formed (R42-03). An
-invalid `now`, a ledger that is not a `frozenset` and a malformed Hayes commit are caller errors,
-raised before anything is written and never journaled (R42-02).
+invalid `now`, a ledger that is not a `frozenset`, a malformed Hayes commit and a malformed fixture
+corpus digest are caller errors, raised before anything is written and never journaled (R42-02).
 
 A read that fails is a `StoreRefusedError` carrying only the error's type name, never a raw
 `OSError`: `STORE_LOG_NOT_INTACT` under `runs/<run_id>/` and `STORE_JOURNAL_NOT_INTACT` under
@@ -637,6 +637,7 @@ def submit_request(
     consumed_ids: frozenset,
     now: str,
     hayes_code_commit: str,
+    fixture_corpus_sha256: str,
     store_root: Path,
     repository_root: Path,
 ) -> tuple[str, str]:
@@ -658,9 +659,19 @@ def submit_request(
         or re.fullmatch(request_contract.COMMIT_SHA_PATTERN, hayes_code_commit) is None
     ):
         raise ValueError("hayes_code_commit must be a 40-hex lowercase commit")
+    if (
+        type(fixture_corpus_sha256) is not str
+        or re.fullmatch(request_contract.DIGEST_PATTERN, fixture_corpus_sha256) is None
+    ):
+        raise ValueError("fixture_corpus_sha256 must be 64 lowercase hex")
     code = request_contract.evaluate_request(request, authorization, consumed_ids, now)
     if code is None:
-        manifest = chain.manifest_for(request, authorization, hayes_code_commit=hayes_code_commit)
+        manifest = chain.manifest_for(
+            request,
+            authorization,
+            hayes_code_commit=hayes_code_commit,
+            fixture_corpus_sha256=fixture_corpus_sha256,
+        )
         run_id = _write_manifest(manifest, store_root=root, repository_root=repository_root)
         for state in (lifecycle.RECEIVED, lifecycle.VALIDATED, lifecycle.AUTHORIZED):
             append_event(

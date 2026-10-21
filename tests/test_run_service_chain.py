@@ -75,6 +75,7 @@ EVENT_SCHEMA: Final[dict] = SCHEMAS["run_service_event"]
 HAYES_COMMIT: Final[str] = hashlib.sha1(b"stand-in hayes code commit").hexdigest()
 OTHER_HAYES_COMMIT: Final[str] = hashlib.sha1(b"another stand-in hayes code commit").hexdigest()
 TERMINAL_SHA256: Final[str] = hashlib.sha256(b"stand-in terminal record bytes").hexdigest()
+FIXTURE_CORPUS_SHA256: Final[str] = hashlib.sha256(b"stand-in fixture corpus").hexdigest()
 STAND_IN_REASON: Final[str] = "SVC_AUTHORIZATION_ALREADY_CONSUMED"
 CALENDAR_INVALID: Final[str] = "2026-02-30T00:00:00Z"
 MANIFEST_KEYS: Final[frozenset[str]] = frozenset(
@@ -90,6 +91,7 @@ MANIFEST_KEYS: Final[frozenset[str]] = frozenset(
         "target_repository",
         "commit_sha",
         "hayes_code_commit",
+        "fixture_corpus_sha256",
     }
 )
 MANIFEST_DIGEST_KEYS: Final[tuple[str, ...]] = (
@@ -97,6 +99,7 @@ MANIFEST_DIGEST_KEYS: Final[tuple[str, ...]] = (
     "request_record_sha256",
     "authorization_record_sha256",
     "profile_document_sha256",
+    "fixture_corpus_sha256",
 )
 
 R, V, A, C = lifecycle.RECEIVED, lifecycle.VALIDATED, lifecycle.AUTHORIZED, lifecycle.CONSUMED
@@ -111,7 +114,11 @@ def _authorization() -> dict:
 
 
 def _manifest() -> dict:
-    return chain.manifest_for(_request(), _authorization(), hayes_code_commit=HAYES_COMMIT)
+    return chain.manifest_for(
+        _request(), _authorization(),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
 
 
 MANIFEST_BYTES: Final[bytes] = chain.record_bytes(_manifest())
@@ -184,7 +191,11 @@ def test_the_three_schemas_are_closed_and_every_string_is_constrained(stem: str)
 def test_the_manifest_binds_every_ruled_input() -> None:
     request = _request()
     authorization = _authorization()
-    manifest = chain.manifest_for(request, authorization, hayes_code_commit=HAYES_COMMIT)
+    manifest = chain.manifest_for(
+        request, authorization,
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
     assert set(manifest) == MANIFEST_KEYS
     assert manifest["record_kind"] == chain.MANIFEST_RECORD_KIND
     assert manifest["run_id"] == run_id_for(request)
@@ -205,15 +216,24 @@ def test_the_manifest_binds_every_ruled_input() -> None:
     assert manifest["target_repository"] == request["target_repository"]
     assert manifest["commit_sha"] == request["commit_sha"]
     assert manifest["hayes_code_commit"] == HAYES_COMMIT
+    assert manifest["fixture_corpus_sha256"] == FIXTURE_CORPUS_SHA256
 
-    other = chain.manifest_for(_request(), _authorization(), hayes_code_commit=OTHER_HAYES_COMMIT)
+    other = chain.manifest_for(
+        _request(), _authorization(),
+        hayes_code_commit=OTHER_HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
     assert other["hayes_code_commit"] == OTHER_HAYES_COMMIT
     assert HAYES_COMMIT != OTHER_HAYES_COMMIT
     assert chain.sha256_hex(chain.record_bytes(other)) != chain.sha256_hex(MANIFEST_BYTES)
 
     changed_authorization = _authorization()
     changed_authorization["window_end_utc"] = "2026-12-01T00:00:00Z"
-    changed = chain.manifest_for(_request(), changed_authorization, hayes_code_commit=HAYES_COMMIT)
+    changed = chain.manifest_for(
+        _request(), changed_authorization,
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
     differing = {key for key in MANIFEST_KEYS if changed[key] != manifest[key]}
     assert differing == {"authorization_record_sha256"}
 
@@ -226,7 +246,11 @@ def test_the_request_record_digest_is_not_the_identity_digest() -> None:
     shuffled = _request()
     shuffled["control_ids"] = list(reversed(shuffled["control_ids"]))
     assert shuffled["control_ids"] != VALID_REQUEST["control_ids"]
-    manifest = chain.manifest_for(shuffled, _authorization(), hayes_code_commit=HAYES_COMMIT)
+    manifest = chain.manifest_for(
+        shuffled, _authorization(),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+    )
     assert manifest["request_digest"] == sorted_manifest["request_digest"]
     assert manifest["run_id"] == sorted_manifest["run_id"]
     assert manifest["request_record_sha256"] != sorted_manifest["request_record_sha256"]
@@ -241,13 +265,25 @@ def test_the_manifest_builder_refuses_what_it_must_not_bind() -> None:
     request_cases: tuple[object, ...] = (42, missing_commit, wrong_profile)
     for request in request_cases:
         with pytest.raises(ValueError):
-            chain.manifest_for(request, _authorization(), hayes_code_commit=HAYES_COMMIT)
+            chain.manifest_for(
+                request, _authorization(),
+                hayes_code_commit=HAYES_COMMIT,
+                fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+            )
     for authorization in (None, [], "record", 42):
         with pytest.raises(ValueError):
-            chain.manifest_for(_request(), authorization, hayes_code_commit=HAYES_COMMIT)
+            chain.manifest_for(
+                _request(), authorization,
+                hayes_code_commit=HAYES_COMMIT,
+                fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+            )
     for commit in (HAYES_COMMIT[:39], HAYES_COMMIT.upper(), 42, None, HAYES_COMMIT + "\n"):
         with pytest.raises(ValueError):
-            chain.manifest_for(_request(), _authorization(), hayes_code_commit=commit)
+            chain.manifest_for(
+                _request(), _authorization(),
+                hayes_code_commit=commit,
+                fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+            )
 
 
 def test_the_manifest_builder_agrees_with_its_schema() -> None:
@@ -290,7 +326,7 @@ def test_the_manifest_builder_agrees_with_its_schema() -> None:
     mutations.append(("ems_authority_pin:extra", pin))
     accepted = [label for label, mutated in mutations if validator.is_valid(mutated)]
     assert accepted == []
-    assert len(mutations) == 11 + 1 + 8 + 2 + 1 + 1 + 1 + 1
+    assert len(mutations) == 12 + 1 + 10 + 2 + 1 + 1 + 1 + 1
 
 
 UNAPPROVED_CONTROL_IDS: Final[list[str]] = [f"EMS-CTRL-{number}" for number in range(100, 121)]
@@ -320,7 +356,11 @@ def test_the_manifest_schema_pins_the_control_set_and_the_ems_commit() -> None:
             request[key] = value
             naive[key] = value
         try:
-            chain.manifest_for(request, _authorization(), hayes_code_commit=HAYES_COMMIT)
+            chain.manifest_for(
+                request, _authorization(),
+                hayes_code_commit=HAYES_COMMIT,
+                fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+            )
         except ValueError:
             builder = False
         else:
@@ -356,7 +396,11 @@ def test_the_manifest_schema_pins_the_authority_blob() -> None:
             request["ems_authority_pin"]["authority_blob"] = blob
             naive["ems_authority_pin"]["authority_blob"] = blob
         try:
-            chain.manifest_for(request, _authorization(), hayes_code_commit=HAYES_COMMIT)
+            chain.manifest_for(
+                request, _authorization(),
+                hayes_code_commit=HAYES_COMMIT,
+                fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+            )
         except ValueError:
             builder = False
         else:

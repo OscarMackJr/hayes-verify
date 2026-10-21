@@ -8,6 +8,11 @@
       "summary_line": "42 passed in 43.26s"
     },
     {
+      "path": "tests/test_run_service_applicability_pin.py",
+      "seconds": 72.49,
+      "summary_line": "4 passed in 72.49s (0:01:12)"
+    },
+    {
       "path": "tests/test_run_service_authorization.py",
       "seconds": 0.34,
       "summary_line": "31 passed in 0.34s"

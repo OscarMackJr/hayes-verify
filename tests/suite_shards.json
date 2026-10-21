@@ -284,6 +284,7 @@
         "tests/test_portfolio_purity.py",
         "tests/test_release_integrity_family.py",
         "tests/test_repository_filesystem_family.py",
+        "tests/test_run_service_applicability_pin.py",
         "tests/test_run_service_authorization.py",
         "tests/test_run_service_chain.py",
         "tests/test_run_service_chain_gates.py",

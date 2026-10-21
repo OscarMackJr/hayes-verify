@@ -746,7 +746,7 @@ Every `EXIT_*` integer constant in `src/hayes_verify/*.py` is in {0, 2-14, 20-27
 | A3 | `build_document` raises only `FixtureRunRefusedError` on coded paths. Other exception types (KeyError, TypeError) are bugs. | Pitfall 4, OQ-5 | Unsealed runs if they occur. |
 | A4 | The ~62 s resolution time holds on the executor's machine (measured once here). | Pitfall 7 | Shard estimate off. Re-measure. |
 
-## Open Questions for the Developer
+## Open Questions for the Developer (RESOLVED: R43-01..R43-13 in 43-RULINGS-RESEARCH.md)
 
 Each item below is unruled by 43-CONTEXT.md. Agents may recommend; only the developer rules. Where a "recommended" option is listed, it is the researcher's recommendation and nothing more.
 

@@ -1995,7 +1995,7 @@ module names are ruled by the developer in this phase's discussion or at a check
      golden; no terminal record contains a score or compliance field (planted-field control).
   5. The one `-m` command emits JSON, a gate proves its module closure imports no network module and
      reads no environment variable, and `git diff --quiet -- pyproject.toml` exits 0.
-**Plans**: TBD
+**Plans**: 6 plans, waves 1-6 strictly sequential (every plan edits the shard manifest and the estimates file, and one pytest process runs at a time), all autonomous, no checkpoint (R43-14 ruled during planning): 43-01 D43-02 corpus digest in manifest/schema/submit_request and the three R43-01 public store functions; 43-02 pure run_service_terminal module, closed terminal schema, gates, tripwire 56->57; 43-03 pinned applicability records file and drift test; 43-04 run_service_entry run(), exit table, input checks and _seal, entry gates incl. closure env-read walk, SC1 matrix, tripwire 57->58; 43-05 R43-02 missing-source tests through run(), replay() and the terminal golden; 43-06 main() with the R43-14 hand-written parser, zero runtime env reads, phase gate with every DEMO-0 test
 
 ### Phase 44: Idempotency, Single Use, Resume & Crash Matrix
 **Goal**: Repeating, retrying or interrupting a run can never create a second consumption or a run
@@ -2119,7 +2119,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 9/9 | Complete | 2026-10-19 |
-| 43. Terminal Records & the Run Entry | v6.0 | 0/TBD | Not started | - |
+| 43. Terminal Records & the Run Entry | v6.0 | 0/6 | Planned | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |

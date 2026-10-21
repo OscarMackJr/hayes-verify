@@ -1,0 +1,452 @@
+"""D43-15 / SC5: the run-service entry's closure is network-free, process-free and env-free.
+
+What this proves.
+* `import_closure`, `_spec_path` and `_targets` are imported from
+  `tests/test_aa4_launcher_purity.py`, `first_party_imports` from
+  `tests/test_run_service_chain_gates.py`, `service_modules`, `discovery_token_hits`
+  and `outcome_token_hits` from `tests/test_run_service_gates.py`, `network_reach_problems` from
+  `tests/test_demo2_layer_confinement.py`, `clock_reads` from
+  `tests/test_run_service_authorization.py`, and `environment_reads` and `BANNED_CALLS` from
+  `tests/test_run_service_store_gates.py`; none is copied here, and
+  `test_the_helpers_are_imported_not_copied` fails if one ever is.
+* The entry is a member of the `run_service_*` network sweep, its closure reaches no `subprocess`,
+  and its own first-party imports are exactly the six allowed modules; the certified launcher and
+  the applicability resolver are outside its closure.
+* SC5, static half: the entry's first-party closure (the measured 15 modules plus the entry) names
+  no environment-variable reader, and its module-location reads are exactly the two measured
+  `__file__` reads of the certified sink and contracts modules.
+* The entry writes only through the store (D43-01), reads no clock, spells no Phase 15 discovery
+  token and no outcome token, catches `Exception` exactly once and never more broadly, and every
+  stop code it references is in the terminal module's `STATE_OF_CODE` (D43-12).
+* D43-17: the entry's exits 0 and 30-35 are disjoint from every other module's `EXIT_*` values
+  (measured {0, 2-14, 20-27}).
+* Every gate is shown to fire on a planted violation written under `tmp_path`. Planted text is
+  assembled from fragments, so this file is never its own offender.
+
+What this does not prove. The runtime environment check and the argument parser are plan 43-06's.
+Standard-library and third-party internals are not walked: the closure walk follows first-party
+source only, so an environment read inside the standard library is not seen here. The entry's
+behaviour is `tests/test_run_service_entry.py`.
+
+Reproduction (never a bare `python`, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_run_service_entry_gates.py
+"""
+
+from __future__ import annotations
+
+import ast
+from collections.abc import Callable
+from pathlib import Path
+from typing import Final
+
+from test_aa4_launcher_purity import _spec_path, _targets, import_closure
+from test_demo2_layer_confinement import DISCOVERY_TOKENS, network_reach_problems
+from test_run_service_authorization import clock_reads
+from test_run_service_chain_gates import first_party_imports
+from test_run_service_gates import discovery_token_hits, outcome_token_hits, service_modules
+from test_run_service_store_gates import BANNED_CALLS, environment_reads
+
+from hayes_verify import run_service_terminal as terminal
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC = REPO_ROOT / "src" / "hayes_verify"
+ENTRY = SRC / "run_service_entry.py"
+ENTRY_NAME = "hayes_verify.run_service_entry"
+TERMINAL_MODULE = SRC / "run_service_terminal.py"
+FIRST_PARTY = "hayes_verify"
+
+ENTRY_FIRST_PARTY: Final[frozenset[str]] = frozenset(
+    {
+        "hayes_verify.demo3_fixture_run",
+        "hayes_verify.run_service_chain",
+        "hayes_verify.run_service_lifecycle",
+        "hayes_verify.run_service_request",
+        "hayes_verify.run_service_store",
+        "hayes_verify.run_service_terminal",
+    }
+)
+# Measured at planning (43-04 pre-registered ground truth): the entry's first-party closure.
+MEASURED_CLOSURE: Final[frozenset[str]] = frozenset(
+    {
+        "hayes_verify",
+        "hayes_verify.aa4_run_record_sink",
+        "hayes_verify.demo1a_assessment_package_writer",
+        "hayes_verify.demo1a_contracts",
+        "hayes_verify.demo2_evidence_acquisition",
+        "hayes_verify.demo2_supplied_artifact_seam",
+        "hayes_verify.demo3_comparison_kinds",
+        "hayes_verify.demo3_control_collectors",
+        "hayes_verify.demo3_control_evaluators",
+        "hayes_verify.demo3_fixture_run",
+        "hayes_verify.run_service_chain",
+        "hayes_verify.run_service_lifecycle",
+        "hayes_verify.run_service_request",
+        "hayes_verify.run_service_store",
+        "hayes_verify.run_service_terminal",
+    }
+)
+_LOCATION: Final[str] = "__fi" + "le__"
+MEASURED_LOCATION_READS: Final[frozenset[tuple[str, str]]] = frozenset(
+    {
+        ("hayes_verify.aa4_run_record_sink", _LOCATION),
+        ("hayes_verify.demo1a_contracts", _LOCATION),
+    }
+)
+ENVIRONMENT_VARIABLE_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "envi" + "ron",
+        "envi" + "ronb",
+        "get" + "env",
+        "get" + "envb",
+        "put" + "env",
+        "unset" + "env",
+    }
+)
+LOCATION_NAMES: Final[frozenset[str]] = frozenset(
+    {_LOCATION, "get" + "cwd", "cw" + "d", "ho" + "me", "expand" + "user"}
+)
+_WRITE_MODULES: Final[frozenset[str]] = frozenset({"o" + "s", "temp" + "file", "shu" + "til", "io"})
+_WRITE_CALLS: Final[frozenset[str]] = BANNED_CALLS | frozenset(
+    {"op" + "en", "mk" + "dir", "write_" + "bytes", "write_" + "text"}
+)
+MEASURED_OTHER_EXIT_VALUES: Final[frozenset[int]] = frozenset({0, *range(2, 15), *range(20, 28)})
+ENTRY_EXIT_VALUES: Final[tuple[int, ...]] = (0, 30, 31, 32, 33, 34, 35)
+_EXCEPTION: Final[str] = "Exception"
+_BASE_EXCEPTION: Final[str] = "Base" + "Exception"
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------------------------
+
+
+def first_party_closure_paths(
+    source: Path, module_name: str, resolve: Callable[[str], Path | None] = _spec_path
+) -> dict[str, Path]:
+    """Every first-party module reached from `source`, by name, with its source path.
+
+    The loop is `import_closure`'s: `_targets` per import node, followed only into first-party
+    targets that `resolve` finds. `resolve` is `_spec_path` for the real tree, or a planted
+    lookup.
+    """
+    found: dict[str, Path] = {}
+    pending: list[tuple[str, Path]] = [(module_name, source)]
+    while pending:
+        name, path = pending.pop()
+        if name in found:
+            continue
+        found[name] = path
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            for target in _targets(node, name):
+                if target == FIRST_PARTY or target.startswith(FIRST_PARTY + "."):
+                    child = resolve(target)
+                    if child is not None:
+                        pending.append((target, child))
+    return found
+
+
+def _named_reads(paths: dict[str, Path], names: frozenset[str]) -> list[tuple[str, str]]:
+    hits: set[tuple[str, str]] = set()
+    for module_name, path in paths.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in names:
+                hits.add((module_name, node.id))
+            elif isinstance(node, ast.Attribute) and node.attr in names:
+                hits.add((module_name, node.attr))
+    return sorted(hits)
+
+
+def environment_variable_reads(paths: dict[str, Path]) -> list[tuple[str, str]]:
+    """Every `(module, name)` naming an environment-variable reader, by AST."""
+    return _named_reads(paths, ENVIRONMENT_VARIABLE_NAMES)
+
+
+def module_location_reads(paths: dict[str, Path]) -> list[tuple[str, str]]:
+    """Every `(module, name)` reading the module location, the working directory or home."""
+    return _named_reads(paths, LOCATION_NAMES)
+
+
+def _call_name(call: ast.Call) -> str | None:
+    function = call.func
+    if isinstance(function, ast.Name):
+        return function.id
+    if isinstance(function, ast.Attribute):
+        return function.attr
+    return None
+
+
+def write_problems(path: Path) -> list[str]:
+    """Every filesystem-module import and every writing call of `path`, by AST."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            problems.extend(
+                f"{path.name}:{node.lineno}: import {alias.name}"
+                for alias in node.names
+                if alias.name.split(".")[0] in _WRITE_MODULES
+            )
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "").split(".")[0] in _WRITE_MODULES:
+                problems.append(f"{path.name}:{node.lineno}: import {node.module}")
+        elif isinstance(node, ast.Call):
+            name = _call_name(node)
+            if name in _WRITE_CALLS:
+                problems.append(f"{path.name}:{node.lineno}: call {name}")
+    return problems
+
+
+def exit_bindings(path: Path) -> list[tuple[str, int]]:
+    """Each module-level `EXIT_*` name bound to an int literal, in source order."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    bindings: list[tuple[str, int]] = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if not (isinstance(value, ast.Constant) and type(value.value) is int):
+            continue
+        bindings.extend(
+            (target.id, value.value)
+            for target in targets
+            if isinstance(target, ast.Name) and target.id.startswith("EXIT_")
+        )
+    return bindings
+
+
+def exit_collisions(paths: list[Path], values: tuple[int, ...]) -> list[str]:
+    """Every `EXIT_*` binding among `paths` whose value is one of `values`."""
+    return [
+        f"{path.name}: {name} = {value}"
+        for path in paths
+        for name, value in exit_bindings(path)
+        if value in values
+    ]
+
+
+def _caught_names(handler: ast.ExceptHandler) -> list[str]:
+    caught = handler.type
+    nodes = caught.elts if isinstance(caught, ast.Tuple) else [caught]
+    names: list[str] = []
+    for node in nodes:
+        if isinstance(node, ast.Name):
+            names.append(node.id)
+        elif isinstance(node, ast.Attribute):
+            names.append(node.attr)
+    return names
+
+
+def handler_profile(path: Path) -> dict[str, int]:
+    """Counts of handlers catching `Exception`, catching the base class, and bare handlers."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    profile = {"exception": 0, "base": 0, "bare": 0}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ExceptHandler):
+            continue
+        if node.type is None:
+            profile["bare"] += 1
+            continue
+        names = _caught_names(node)
+        profile["exception"] += names.count(_EXCEPTION)
+        profile["base"] += names.count(_BASE_EXCEPTION)
+    return profile
+
+
+def stop_code_references(path: Path) -> set[str]:
+    """Every `terminal.SVC_*` attribute the module references, by AST."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    return {
+        node.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "terminal"
+        and node.attr.startswith("SVC_")
+    }
+
+
+def unmapped_stop_codes(path: Path) -> list[str]:
+    return sorted(stop_code_references(path) - set(terminal.STATE_OF_CODE))
+
+
+def _write(tmp_path: Path, name: str, text: str) -> Path:
+    path = tmp_path / name
+    path.write_bytes(text.encode("utf-8"))
+    return path
+
+
+# ---------------------------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_helpers_are_imported_not_copied() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    def_keyword = "def" + " "
+    for helper_name in (
+        "import_closure",
+        "_spec_path",
+        "_targets",
+        "network_reach_problems",
+        "clock_reads",
+        "discovery_token_hits",
+        "outcome_token_hits",
+        "service_modules",
+        "first_party_imports",
+        "environment_reads",
+    ):
+        assert def_keyword + helper_name not in source, helper_name
+    assert import_closure.__module__ == "test_aa4_launcher_purity"
+    assert _spec_path.__module__ == "test_aa4_launcher_purity"
+    assert _targets.__module__ == "test_aa4_launcher_purity"
+    assert network_reach_problems.__module__ == "test_demo2_layer_confinement"
+    assert clock_reads.__module__ == "test_run_service_authorization"
+    assert discovery_token_hits.__module__ == "test_run_service_gates"
+    assert outcome_token_hits.__module__ == "test_run_service_gates"
+    assert service_modules.__module__ == "test_run_service_gates"
+    assert first_party_imports.__module__ == "test_run_service_chain_gates"
+    assert environment_reads.__module__ == "test_run_service_store_gates"
+
+
+def test_the_entry_closure_reaches_no_process_and_no_network(tmp_path: Path) -> None:
+    assert (ENTRY, ENTRY_NAME) in service_modules()
+    assert network_reach_problems([(ENTRY, ENTRY_NAME)]) == []
+    tops, dynamic = import_closure(ENTRY, ENTRY_NAME)
+    assert "sub" + "process" not in tops, sorted(tops)
+    assert dynamic == [("hayes_verify.aa4_run_record_sink", "op" + "en")], dynamic
+    planted = _write(tmp_path, "adds_process.py", "im" + "port " + "sub" + "process\n")
+    plant_tops, _dynamic = import_closure(planted, "planted.adds_process")
+    assert "sub" + "process" in plant_tops
+    problems = network_reach_problems([(planted, "planted.adds_process")])
+    assert any("sub" + "process" in problem for problem in problems), problems
+
+
+def test_the_entry_first_party_imports_are_exactly_the_allowlist() -> None:
+    assert first_party_imports(ENTRY) == set(ENTRY_FIRST_PARTY)
+    closure = first_party_closure_paths(ENTRY, ENTRY_NAME)
+    assert "hayes_verify.fixture_" + "package_launcher" not in closure
+    assert "hayes_verify.demo1a_" + "applicability_resolution" not in closure
+
+
+def test_the_entry_closure_reads_no_environment_variable() -> None:
+    closure = first_party_closure_paths(ENTRY, ENTRY_NAME)
+    assert set(closure) == MEASURED_CLOSURE | {ENTRY_NAME}, sorted(closure)
+    assert len(closure) == 16
+    assert environment_variable_reads(closure) == []
+    assert set(module_location_reads(closure)) == MEASURED_LOCATION_READS
+    assert len(module_location_reads(closure)) == 2
+
+
+def test_the_env_read_gate_fires_on_planted_modules(tmp_path: Path) -> None:
+    os_import = "im" + "port o" + "s\n"
+    texts = {
+        "plant_direct": os_import + "X = o" + "s.envi" + 'ron["A"]\n',
+        "plant_getenv": os_import + "X = o" + "s.get" + 'env("A")\n',
+        "plant_top": "from hayes_verify im" + "port plant_middle\n",
+        "plant_middle": "from hayes_verify im" + "port plant_reader\n",
+        "plant_reader": os_import + "X = o" + "s.envi" + "ron\n",
+        "plant_location": "X = " + _LOCATION + "\n",
+    }
+    planted = {
+        f"hayes_verify.{name}": _write(tmp_path, f"{name}.py", text) for name, text in texts.items()
+    }
+
+    def closure_of(name: str) -> dict[str, Path]:
+        full = f"hayes_verify.{name}"
+        return first_party_closure_paths(planted[full], full, resolve=planted.get)
+
+    assert environment_variable_reads(closure_of("plant_direct")) == [
+        ("hayes_verify.plant_direct", "envi" + "ron")
+    ]
+    assert environment_variable_reads(closure_of("plant_getenv")) == [
+        ("hayes_verify.plant_getenv", "get" + "env")
+    ]
+    two_hops = closure_of("plant_top")
+    assert sorted(two_hops) == [
+        "hayes_verify.plant_middle",
+        "hayes_verify.plant_reader",
+        "hayes_verify.plant_top",
+    ]
+    assert environment_variable_reads(two_hops) == [("hayes_verify.plant_reader", "envi" + "ron")]
+    location = module_location_reads(closure_of("plant_location"))
+    assert location == [("hayes_verify.plant_location", _LOCATION)]
+    assert set(location) - MEASURED_LOCATION_READS == {("hayes_verify.plant_location", _LOCATION)}
+
+
+def test_the_new_modules_discover_nothing_from_file_cwd_or_environment() -> None:
+    assert environment_reads(ENTRY) == []
+    assert environment_reads(TERMINAL_MODULE) == []
+
+
+def test_the_entry_writes_only_through_the_store(tmp_path: Path) -> None:
+    assert write_problems(ENTRY) == []
+    plants = (
+        ("os_plant.py", "im" + "port o" + "s\n", "os_plant.py:1: import o" + "s"),
+        (
+            "text_plant.py",
+            "from pathlib im" + "port Path\nPath('x').write_" + "text('y')\n",
+            "text_plant.py:2: call write_" + "text",
+        ),
+        (
+            "open_plant.py",
+            "handle = op" + "en('x', 'w')\n",
+            "open_plant.py:1: call op" + "en",
+        ),
+    )
+    for name, text, expected in plants:
+        assert write_problems(_write(tmp_path, name, text)) == [expected], name
+
+
+def test_the_entry_reads_no_clock(tmp_path: Path) -> None:
+    assert clock_reads(ENTRY) == []
+    planted = _write(
+        tmp_path,
+        "clock_plant.py",
+        "from datetime im" + "port datetime\n\nSTAMP = datetime.n" + "ow()\n",
+    )
+    assert clock_reads(planted) == ["clock_plant.py:3: call now"]
+
+
+def test_the_entry_spells_no_discovery_or_outcome_token(tmp_path: Path) -> None:
+    assert discovery_token_hits([ENTRY]) == []
+    assert outcome_token_hits([ENTRY]) == []
+    assert "CONTROL" + "_OUTCOMES" not in ENTRY.read_text(encoding="utf-8")
+    token_plant = _write(tmp_path, "token_plant.py", "# " + DISCOVERY_TOKENS[2] + "\n")
+    assert discovery_token_hits([token_plant]) == [f"token_plant.py: {DISCOVERY_TOKENS[2]}"]
+
+
+def test_the_entry_exit_codes_are_disjoint_from_every_other_module(tmp_path: Path) -> None:
+    others = [path for path in sorted(SRC.glob("*.py")) if path.name != ENTRY.name]
+    values = {value for path in others for _name, value in exit_bindings(path)}
+    assert values == set(MEASURED_OTHER_EXIT_VALUES), sorted(values)
+    assert values.isdisjoint({30, 31, 32, 33, 34, 35})
+    assert exit_collisions(others, ENTRY_EXIT_VALUES[1:]) == []
+    assert tuple(value for _name, value in exit_bindings(ENTRY)) == ENTRY_EXIT_VALUES
+    planted = _write(tmp_path, "exit_plant.py", "EXIT_X = 31\n")
+    assert exit_collisions([planted], ENTRY_EXIT_VALUES[1:]) == ["exit_plant.py: EXIT_X = 31"]
+
+
+def test_the_entry_catches_exception_once_and_never_base_exception(tmp_path: Path) -> None:
+    assert handler_profile(ENTRY) == {"exception": 1, "base": 0, "bare": 0}
+    planted = _write(
+        tmp_path,
+        "handler_plant.py",
+        "try:\n    pass\nexcept " + _BASE_EXCEPTION + ":\n    pass\n"
+        "try:\n    pass\nexc" + "ept:\n    pass\n",
+    )
+    assert handler_profile(planted) == {"exception": 0, "base": 1, "bare": 1}
+
+
+def test_every_stop_code_the_entry_seals_is_in_the_table(tmp_path: Path) -> None:
+    assert stop_code_references(ENTRY) == set(terminal.STATE_OF_CODE)
+    assert unmapped_stop_codes(ENTRY) == []
+    planted = _write(tmp_path, "stop_plant.py", "X = terminal.SVC_UNMAPPED" + "_STOP\n")
+    assert unmapped_stop_codes(planted) == ["SVC_UNMAPPED" + "_STOP"]

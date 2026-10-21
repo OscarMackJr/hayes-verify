@@ -28,6 +28,11 @@
       "summary_line": "7 passed in 0.93s"
     },
     {
+      "path": "tests/test_run_service_entry_gates.py",
+      "seconds": 2.1,
+      "summary_line": "12 passed in 2.10s"
+    },
+    {
       "path": "tests/test_run_service_gates.py",
       "seconds": 1.56,
       "summary_line": "14 passed in 1.56s"

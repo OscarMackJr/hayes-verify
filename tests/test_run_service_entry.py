@@ -1,0 +1,804 @@
+"""Phase 43 plan 04, the run-service entry: SC1 stop paths, the single seal, the input checks.
+
+* TERM-01 / SC1 / R43-11: every stop path of the pre-registered matrix is driven through `run`.
+  Each post-acceptance stop ends in exactly one sealed terminal record that passes the R43-05
+  cross-check `seal_problems`; each pre-run refusal leaves no run directory and either exactly one
+  journal entry (exit 32) or no file at all (exits 33 and 35). A second seal is refused, and a path
+  that exits without sealing is caught by the checker (the planted negative control).
+* TERM-02 / R43-09: a clean run's package equals the committed `docs/demo3/FIXTURE_RUN_PACKAGE.json`
+  byte for byte, and its terminal record has the digest built by hand at planning.
+* TERM-03 / D43-11 / D43-12: BLOCKED stops at AUTHORIZED and FAILED at EVALUATING, derived from
+  the event log; the final event's reason code equals the record's; causes are copied untouched.
+* D43-10 / R43-03 / R43-04: each input check is load-bearing (disarmed in memory through the
+  `monkeypatch` fixture parameter, then restored); an exception before CONSUMED is not caught and
+  spends nothing; an interrupt after CONSUMED is not caught; a store refusal mid-run or while
+  sealing is exit 33 with the run left unsealed (T-43-12, accepted).
+* D43-17: the envelope has exactly eight keys and carries codes only; the exit table is the ruled
+  one.
+
+Every store is a directory under `tmp_path` beside a fake repository of its own holding byte
+copies of the five bound demo3 files, so a broken path can never write into the real tree. The
+fixture corpus is the committed clean corpus, read only, or a planted copy under `tmp_path`.
+Expected codes, file names and digests are spelled out literally.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_run_service_entry.py
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import itertools
+import json
+import shutil
+from pathlib import Path
+from typing import Final
+
+import pytest
+from demo3_applicability_seam import seam_applicability_records
+from demo3_fixture_run_corpus import CLEAN_DIRECTORY, MISMATCH_DIRECTORY
+from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUEST
+from test_run_service_store import leg_problems
+
+import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as entry
+import hayes_verify.run_service_store as store
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_request as request_contract
+from hayes_verify import run_service_terminal as terminal
+from hayes_verify.demo1a_contracts import is_success_shaped
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PINNED_PATH = REPO_ROOT / "docs" / "run_service" / "PINNED_APPLICABILITY_RECORDS.json"
+PACKAGE_GOLDEN_PATH = REPO_ROOT / "docs" / "demo3" / "FIXTURE_RUN_PACKAGE.json"
+PINNED_RECORDS: Final[dict] = json.loads(PINNED_PATH.read_bytes().decode("utf-8"))
+HAYES_COMMIT: Final[str] = hashlib.sha1(b"phase 43 stand-in hayes commit").hexdigest()
+BOUND_FILES: Final[tuple[str, ...]] = (
+    "PER_CONTROL_DESIGN_RECORD.json",
+    "DESIGN_RULING_RECORD.json",
+    "CRITERIA_RULING_RECORD.json",
+    "FIXTURE_RUN_PACKAGE.schema.json",
+    "FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json",
+)
+TERMINAL_SHA256: Final[str] = "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+TERMINAL_LENGTH: Final[int] = 9862
+SEALED_EVENT_NAMES: Final[list[str]] = [
+    "0001-RECEIVED.json",
+    "0002-VALIDATED.json",
+    "0003-AUTHORIZED.json",
+    "0004-CONSUMED.json",
+    "0005-ACQUIRING.json",
+    "0006-EVALUATING.json",
+    "0007-SEALED.json",
+]
+ENVELOPE_KEYS: Final[set[str]] = {
+    "journal_entry",
+    "package_sha256",
+    "reason_code",
+    "record_kind",
+    "run_id",
+    "submission",
+    "terminal_record_sha256",
+    "terminal_state",
+}
+_ABSENT: Final[str] = "-"
+
+# The pre-registered SC1 matrix (43-04-PLAN.md): case, submission, terminal_state, reason_code,
+# cause_code, stopped_at, exit. `-` marks a field that has no record behind it.
+MATRIX: Final[tuple[tuple, ...]] = (
+    ("sealed", "RUN_OPENED", "SEALED", None, None, None, 0),
+    (
+        "blocked_applicability_miscited",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_APPLICABILITY_NOT_BOUND",
+        None,
+        "AUTHORIZED",
+        30,
+    ),
+    (
+        "blocked_applicability_seam_stamped",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_APPLICABILITY_NOT_BOUND",
+        None,
+        "AUTHORIZED",
+        30,
+    ),
+    (
+        "blocked_fixture_unreadable",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_FIXTURE_MANIFEST_UNREADABLE",
+        None,
+        "AUTHORIZED",
+        30,
+    ),
+    (
+        "blocked_corpus_mismatch",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_FIXTURE_CORPUS_MISMATCH",
+        None,
+        "AUTHORIZED",
+        30,
+    ),
+    (
+        "failed_assembly_manifest_unusable",
+        "RUN_OPENED",
+        "FAILED",
+        "SVC_FIXTURE_ASSEMBLY_REFUSED",
+        "FIXTURE_MANIFEST_UNUSABLE",
+        "EVALUATING",
+        31,
+    ),
+    (
+        "failed_assembly_bound_input_unreadable",
+        "RUN_OPENED",
+        "FAILED",
+        "SVC_FIXTURE_ASSEMBLY_REFUSED",
+        "BOUND_INPUT_UNREADABLE",
+        "EVALUATING",
+        31,
+    ),
+    (
+        "failed_package_publish_refused",
+        "RUN_OPENED",
+        "FAILED",
+        "SVC_PACKAGE_PUBLISH_REFUSED",
+        "STORE_RECORD_EXISTS",
+        "EVALUATING",
+        31,
+    ),
+    (
+        "failed_raised_unexpectedly",
+        "RUN_OPENED",
+        "FAILED",
+        "SVC_RUN_RAISED_UNEXPECTEDLY",
+        None,
+        "EVALUATING",
+        31,
+    ),
+    (
+        "journaled_request_refused",
+        "REQUEST_JOURNALED",
+        None,
+        "SVC_REQUEST_NOT_AN_OBJECT",
+        _ABSENT,
+        _ABSENT,
+        32,
+    ),
+    ("store_root_absent", None, None, "STORE_ROOT_ABSENT", _ABSENT, _ABSENT, 33),
+    (
+        "fixture_unreadable_before_run",
+        None,
+        None,
+        "SVC_FIXTURE_MANIFEST_UNREADABLE",
+        _ABSENT,
+        _ABSENT,
+        35,
+    ),
+)
+POST_ACCEPTANCE: Final[tuple[tuple, ...]] = tuple(row for row in MATRIX if row[1] == "RUN_OPENED")
+PRE_RUN: Final[tuple[tuple, ...]] = tuple(row for row in MATRIX if row[1] != "RUN_OPENED")
+STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[2] != "SEALED")
+
+# The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
+assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (12, 9, 3)
+
+_UNIQUE = itertools.count()
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers: a store, a fake repository and one driven run
+# ---------------------------------------------------------------------------------------------
+
+
+def _case(tmp_path: Path) -> tuple[Path, Path]:
+    """A fresh `(store_root, repository_root)`: an empty `.git/`, `docs/`, `evidence/`,
+    `generated/` and `.planning/`, plus byte copies of the five bound demo3 files."""
+    case = tmp_path / f"case{next(_UNIQUE)}"
+    store_root = case / "store"
+    repository_root = case / "repo"
+    store_root.mkdir(parents=True)
+    (repository_root / "docs" / "demo3").mkdir(parents=True)
+    for name in (".git", "evidence", "generated", ".planning"):
+        (repository_root / name).mkdir()
+    for name in BOUND_FILES:
+        shutil.copyfile(
+            REPO_ROOT / "docs" / "demo3" / name, repository_root / "docs" / "demo3" / name
+        )
+    return store_root, repository_root
+
+
+def _records() -> dict:
+    return copy.deepcopy(PINNED_RECORDS)
+
+
+def _run(store_root: Path, repository_root: Path, **overrides) -> dict:
+    arguments = {
+        "request": copy.deepcopy(VALID_REQUEST),
+        "authorization": copy.deepcopy(VALID_AUTHORIZATION),
+        "applicability_records": _records(),
+        "fixture_directory": CLEAN_DIRECTORY,
+        "consumed_ids": frozenset(),
+        "now": NOW,
+        "hayes_code_commit": HAYES_COMMIT,
+        "store_root": store_root,
+        "repository_root": repository_root,
+        **overrides,
+    }
+    request = arguments.pop("request")
+    authorization = arguments.pop("authorization")
+    return entry.run(request, authorization, **arguments)
+
+
+def _only_run_id(store_root: Path) -> str:
+    [run_directory] = sorted((store_root / "runs").iterdir())
+    return run_directory.name
+
+
+def _sealed_state(store_root: Path, repository_root: Path, run_id: str) -> dict:
+    """The manifest, events and both sealed files of a run, through the store's public readers."""
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    manifest_bytes, events = store.read_run(run_id=run_id, **roots)
+    package, terminal_bytes = store.read_sealed_files(run_id=run_id, **roots)
+    return {
+        "manifest_bytes": manifest_bytes,
+        "events": events,
+        "package": package,
+        "terminal": terminal_bytes,
+        "record": None if terminal_bytes is None else json.loads(terminal_bytes),
+        "names": [name for name, _data in events],
+    }
+
+
+def _checker(state: dict) -> tuple[str, ...]:
+    return terminal.seal_problems(
+        manifest_bytes=state["manifest_bytes"],
+        events=state["events"],
+        terminal_bytes=state["terminal"],
+    )
+
+
+def _files_under(root: Path) -> list[Path]:
+    return sorted(path for path in root.rglob("*") if path.is_file())
+
+
+def _listing(root: Path) -> list[tuple[str, int]]:
+    return [(path.relative_to(root).as_posix(), path.stat().st_size) for path in _files_under(root)]
+
+
+def _snapshot(*roots: Path) -> list[tuple[str, int, int]]:
+    """A sorted `(relative path, size, mtime_ns)` listing of every file under `roots`."""
+    rows: list[tuple[str, int, int]] = []
+    for root in roots:
+        for path in _files_under(root):
+            status = path.stat()
+            rows.append(
+                (path.relative_to(REPO_ROOT).as_posix(), status.st_size, status.st_mtime_ns)
+            )
+    return sorted(rows)
+
+
+def _first_call_then(monkeypatch: pytest.MonkeyPatch, later) -> None:
+    """Rebind the entry's fixture read: the clean manifest on its first call, then `later()`."""
+    calls = itertools.count()
+
+    def read(fixture_directory: object) -> dict:
+        if next(calls) == 0:
+            return fixture_run.load_fixture(CLEAN_DIRECTORY)
+        return later()
+
+    monkeypatch.setattr(entry, "_fixture_manifest", read)
+
+
+def _raise_os_error() -> dict:
+    raise OSError("planted unreadable fixture manifest")
+
+
+def _mismatch_manifest() -> dict:
+    return fixture_run.load_fixture(MISMATCH_DIRECTORY)
+
+
+def _planted_unusable_corpus(tmp_path: Path) -> Path:
+    """A copy of the clean corpus with its first `supplied` entry dropped (R43-02 (iii))."""
+    directory = tmp_path / f"unusable{next(_UNIQUE)}"
+    directory.mkdir()
+    manifest = json.loads((CLEAN_DIRECTORY / "manifest.json").read_bytes().decode("utf-8"))
+    manifest["supplied"] = manifest["supplied"][1:]
+    (directory / "manifest.json").write_bytes(chain.record_bytes(manifest))
+    return directory
+
+
+def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Drive one matrix case on a fresh fake repository and store; nothing is undone here."""
+    store_root, repository_root = _case(tmp_path)
+    overrides: dict = {}
+    if case == "blocked_applicability_miscited":
+        records = _records()
+        first = min(records)
+        records[first]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+        overrides["applicability_records"] = records
+    elif case == "blocked_applicability_seam_stamped":
+        overrides["applicability_records"] = seam_applicability_records(sorted(PINNED_RECORDS))
+    elif case == "blocked_fixture_unreadable":
+        _first_call_then(monkeypatch, _raise_os_error)
+    elif case == "blocked_corpus_mismatch":
+        _first_call_then(monkeypatch, _mismatch_manifest)
+    elif case == "failed_assembly_manifest_unusable":
+        overrides["fixture_directory"] = _planted_unusable_corpus(tmp_path)
+    elif case == "failed_assembly_bound_input_unreadable":
+        (repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json").unlink()
+    elif case == "failed_package_publish_refused":
+        original = store.publish_package
+
+        def publish(data: bytes, *, run_id: str, store_root: Path, repository_root: Path) -> str:
+            planted = store_root / "runs" / run_id / "package.json"
+            planted.write_bytes(b"planted package bytes\n")
+            return original(
+                data, run_id=run_id, store_root=store_root, repository_root=repository_root
+            )
+
+        monkeypatch.setattr(store, "publish_package", publish)
+    elif case == "failed_raised_unexpectedly":
+
+        def raising(**_arguments: object) -> dict:
+            raise KeyError("planted uncoded error")
+
+        monkeypatch.setattr(fixture_run, "build_document", raising)
+    elif case == "journaled_request_refused":
+        overrides["request"] = 42
+    elif case == "store_root_absent":
+        store_root = store_root.parent / "absent"
+    elif case == "fixture_unreadable_before_run":
+        empty = tmp_path / f"empty{next(_UNIQUE)}"
+        empty.mkdir()
+        overrides["fixture_directory"] = empty
+    else:
+        assert case == "sealed", case
+    envelope = _run(store_root, repository_root, **overrides)
+    return {"envelope": envelope, "store_root": store_root, "repository_root": repository_root}
+
+
+def _drive_all(rows: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
+    """Each row with its driven result; every rebinding is undone after its own case."""
+    results = []
+    for row in rows:
+        result = _drive(row[0], tmp_path, monkeypatch)
+        monkeypatch.undo()
+        if row[1] == "RUN_OPENED":
+            run_id = result["envelope"]["run_id"]
+            result["state"] = _sealed_state(result["store_root"], result["repository_root"], run_id)
+        results.append((row, result))
+    return results
+
+
+# ---------------------------------------------------------------------------------------------
+# A clean run
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_clean_run_is_sealed_with_21_evaluated_rows(tmp_path: Path) -> None:
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    assert set(envelope) == ENVELOPE_KEYS
+    assert envelope["record_kind"] == "RUN_SERVICE_RESULT_ENVELOPE"
+    assert envelope["terminal_state"] == "SEALED"
+    assert entry.exit_code_of(envelope) == 0
+    run_directory = store_root / "runs" / envelope["run_id"]
+    package = (run_directory / "package.json").read_bytes()
+    terminal_bytes = (run_directory / "terminal.json").read_bytes()
+    assert package == PACKAGE_GOLDEN_PATH.read_bytes()
+    assert hashlib.sha256(terminal_bytes).hexdigest() == TERMINAL_SHA256
+    assert len(terminal_bytes) == TERMINAL_LENGTH
+    assert envelope["package_sha256"] == hashlib.sha256(package).hexdigest()
+    assert envelope["terminal_record_sha256"] == TERMINAL_SHA256
+    state = _sealed_state(store_root, repository_root, envelope["run_id"])
+    assert state["names"] == SEALED_EVENT_NAMES
+    rows = state["record"]["control_accounting"]
+    assert len(rows) == 21
+    assert {
+        (row["accounting_state"], row["outcome"], row["unresolved_condition"]["condition_code"])
+        for row in rows
+    } == {("EVALUATED", "UNSUPPORTED", "EVALUATOR_NOT_INVOKED")}
+    assert _checker(state) == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# SC1: every stop path, the sealing control, the second seal
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("row", MATRIX, ids=[row[0] for row in MATRIX])
+def test_every_stop_path_seals_exactly_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, row: tuple
+) -> None:
+    case, submission, terminal_state, reason_code, cause_code, stopped_at, exit_code = row
+    result = _drive(case, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    envelope = result["envelope"]
+    store_root = result["store_root"]
+    assert set(envelope) == ENVELOPE_KEYS
+    assert envelope["submission"] == submission
+    assert envelope["terminal_state"] == terminal_state
+    assert envelope["reason_code"] == reason_code
+    assert entry.exit_code_of(envelope) == exit_code
+    if submission == "RUN_OPENED":
+        terminals = [path for path in _files_under(store_root) if path.name == "terminal.json"]
+        assert len(terminals) == 1, terminals
+        assert len(list((store_root / "runs").iterdir())) == 1
+        state = _sealed_state(store_root, result["repository_root"], envelope["run_id"])
+        assert _checker(state) == ()
+        record = state["record"]
+        assert record["terminal_state"] == terminal_state
+        assert record["reason_code"] == reason_code
+        assert record["cause_code"] == cause_code
+        assert record["stopped_at"] == stopped_at
+        assert envelope["terminal_record_sha256"] == hashlib.sha256(state["terminal"]).hexdigest()
+        return
+    assert not (store_root / "runs").exists() or not list((store_root / "runs").iterdir())
+    if exit_code == 32:
+        entries = store.read_journal(
+            store_root=store_root, repository_root=result["repository_root"]
+        )
+        assert [name for name, _data in entries] == ["000001-SVC_REQUEST_NOT_AN_OBJECT.json"]
+        assert envelope["journal_entry"] == "000001-SVC_REQUEST_NOT_AN_OBJECT.json"
+        assert _files_under(store_root) == [store_root / "journal" / entries[0][0]]
+    else:
+        assert not store_root.exists() or _files_under(store_root) == []
+
+
+def test_the_sealing_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def no_seal(**arguments: object) -> dict:
+        return {
+            "journal_entry": None,
+            "package_sha256": None,
+            "reason_code": None,
+            "record_kind": "RUN_SERVICE_RESULT_ENVELOPE",
+            "run_id": arguments["run_id"],
+            "submission": "RUN_OPENED",
+            "terminal_record_sha256": None,
+            "terminal_state": "SEALED",
+        }
+
+    monkeypatch.setattr(entry, "_seal", no_seal)
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    assert envelope["terminal_state"] == "SEALED"
+    assert not [path for path in _files_under(store_root) if path.name == "terminal.json"]
+    state = _sealed_state(store_root, repository_root, envelope["run_id"])
+    assert state["names"][-1] == "0006-EVALUATING.json"
+    assert _checker(state) == ("TERMINAL_RUN_UNSEALED",)
+    monkeypatch.undo()
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    state = _sealed_state(store_root, repository_root, envelope["run_id"])
+    assert _checker(state) == ()
+    assert state["names"] == SEALED_EVENT_NAMES
+
+
+def test_a_second_seal_is_refused(tmp_path: Path) -> None:
+    store_root, repository_root = _case(tmp_path)
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    envelope = _run(store_root, repository_root)
+    run_id = envelope["run_id"]
+    state = _sealed_state(store_root, repository_root, run_id)
+    before = _listing(store_root)
+    for data in (state["terminal"], state["terminal"] + b" "):
+        with pytest.raises(store.StoreRefusedError) as refused:
+            store.publish_terminal_record(data, run_id=run_id, **roots)
+        assert refused.value.code == "STORE_RECORD_EXISTS"
+    for entered_state, reason in (("SEALED", None), ("FAILED", "SVC_RUN_RAISED_UNEXPECTEDLY")):
+        with pytest.raises(store.StoreRefusedError) as refused:
+            store.append_event(
+                run_id=run_id,
+                entered_state=entered_state,
+                entered_at_utc=NOW,
+                terminal_record_sha256=TERMINAL_SHA256,
+                reason_code=reason,
+                **roots,
+            )
+        assert refused.value.code == "STORE_TRANSITION_ILLEGAL"
+    with pytest.raises(store.StoreRefusedError) as refused:
+        entry._seal(
+            run_id=run_id,
+            manifest=chain.manifest_document(state["manifest_bytes"]),
+            manifest_bytes=state["manifest_bytes"],
+            terminal_state="SEALED",
+            reason_code=None,
+            cause_code=None,
+            package=json.loads(state["package"]),
+            now=NOW,
+            **roots,
+        )
+    assert refused.value.code == "STORE_RECORD_EXISTS"
+    again = _run(store_root, repository_root)
+    assert again["reason_code"] == "STORE_RECORD_EXISTS"
+    assert entry.exit_code_of(again) == 33
+    assert _listing(store_root) == before
+    assert _sealed_state(store_root, repository_root, run_id)["terminal"] == state["terminal"]
+
+
+def test_stopped_at_is_derived_from_the_event_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for row, result in _drive_all(STOPPED, tmp_path, monkeypatch):
+        state = result["state"]
+        record = state["record"]
+        assert record["stopped_at"] == chain.current_state(state["events"][:-1]), row[0]
+        assert record["stopped_at"] == row[5], row[0]
+        final_event = json.loads(state["events"][-1][1])
+        assert final_event["reason_code"] == record["reason_code"] == row[3], row[0]
+        assert final_event["entered_state"] == row[2], row[0]
+
+
+# ---------------------------------------------------------------------------------------------
+# D43-10: one load-bearing leg per input check
+# ---------------------------------------------------------------------------------------------
+
+
+def _leg_outcome(envelope: dict, store_root: Path) -> tuple:
+    names = sorted(path.name for path in (store_root / "runs").glob("*/events/*.json"))
+    return envelope["reason_code"], "0004-CONSUMED.json" in names
+
+
+def _drive_svc_applicability_not_bound(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple:
+    result = _drive("blocked_applicability_miscited", tmp_path, monkeypatch)
+    return _leg_outcome(result["envelope"], result["store_root"])
+
+
+def _drive_svc_fixture_manifest_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple:
+    result = _drive("blocked_fixture_unreadable", tmp_path, monkeypatch)
+    return _leg_outcome(result["envelope"], result["store_root"])
+
+
+def _drive_svc_fixture_corpus_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple:
+    result = _drive("blocked_corpus_mismatch", tmp_path, monkeypatch)
+    return _leg_outcome(result["envelope"], result["store_root"])
+
+
+INPUT_LEGS: Final[tuple] = (
+    ("SVC_APPLICABILITY_NOT_BOUND", "_applicability_bound", _drive_svc_applicability_not_bound),
+    (
+        "SVC_FIXTURE_MANIFEST_UNREADABLE",
+        "_fixture_readable",
+        _drive_svc_fixture_manifest_unreadable,
+    ),
+    ("SVC_FIXTURE_CORPUS_MISMATCH", "_corpus_matches", _drive_svc_fixture_corpus_mismatch),
+)
+# What follows when each check alone is disarmed: the next check refuses, or the run seals.
+LEG_FOLLOW_ONS: Final[dict[str, tuple]] = {
+    "SVC_APPLICABILITY_NOT_BOUND": (None, True),
+    "SVC_FIXTURE_MANIFEST_UNREADABLE": ("SVC_FIXTURE_CORPUS_MISMATCH", False),
+    "SVC_FIXTURE_CORPUS_MISMATCH": (None, True),
+}
+
+
+def test_every_input_check_has_exactly_one_leg(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    declared = set(entry._INPUT_CHECKS)
+    problems = leg_problems(INPUT_LEGS, declared)
+    assert all(not found for found in problems.values()), problems
+    assert [code for code, _predicate, _driver in INPUT_LEGS] == [
+        code for code, _predicate in entry._INPUT_CHECKS
+    ]
+    for code, predicate_name, driver in INPUT_LEGS:
+        before = driver(tmp_path, monkeypatch)
+        monkeypatch.undo()
+        monkeypatch.setattr(entry, predicate_name, lambda *_arguments: True)
+        follow_on = driver(tmp_path, monkeypatch)
+        monkeypatch.undo()
+        restored = driver(tmp_path, monkeypatch)
+        monkeypatch.undo()
+        assert before == (code, False), (code, before)
+        assert follow_on == LEG_FOLLOW_ONS[code], (code, follow_on)
+        assert follow_on != before, code
+        assert restored == (code, False), (code, restored)
+    duplicated = leg_problems(INPUT_LEGS + (INPUT_LEGS[0],), declared)
+    assert duplicated["duplicated"] == [(INPUT_LEGS[0][0], INPUT_LEGS[0][1])], duplicated
+    missing = leg_problems(INPUT_LEGS[1:], declared)
+    assert missing["unlegged"] == [(INPUT_LEGS[0][0], INPUT_LEGS[0][1])], missing
+
+
+# ---------------------------------------------------------------------------------------------
+# R43-04 and T-43-12: exceptions and store refusals
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_exception_before_consumption_is_not_caught(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def raising(*_arguments: object) -> bool:
+        raise KeyError("planted error before consumption")
+
+    monkeypatch.setattr(entry, "_applicability_bound", raising)
+    store_root, repository_root = _case(tmp_path)
+    with pytest.raises(KeyError):
+        _run(store_root, repository_root)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, _only_run_id(store_root))
+    assert state["names"][-1] == "0003-AUTHORIZED.json"
+    assert "0004-CONSUMED.json" not in state["names"]
+    assert state["terminal"] is None
+    assert state["package"] is None
+
+
+def test_a_base_exception_after_consumption_is_not_caught(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def interrupted(**_arguments: object) -> dict:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(fixture_run, "build_document", interrupted)
+    store_root, repository_root = _case(tmp_path)
+    with pytest.raises(KeyboardInterrupt):
+        _run(store_root, repository_root)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, _only_run_id(store_root))
+    assert state["names"][-1] == "0006-EVALUATING.json"
+    assert _checker(state) == ("TERMINAL_RUN_UNSEALED",)
+
+
+def test_a_store_refusal_mid_run_leaves_the_run_unsealed_with_exit_33(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original = store.append_event
+
+    def append(**arguments: object) -> str:
+        if arguments["entered_state"] == "ACQUIRING":
+            raise store.StoreRefusedError("STORE_WRITE_FAILED")
+        return original(**arguments)
+
+    monkeypatch.setattr(store, "append_event", append)
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    monkeypatch.undo()
+    run_id = _only_run_id(store_root)
+    assert envelope["run_id"] == run_id
+    assert envelope["terminal_state"] is None
+    assert envelope["reason_code"] == "STORE_WRITE_FAILED"
+    assert entry.exit_code_of(envelope) == 33
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"][-1] == "0004-CONSUMED.json"
+    assert _checker(state) == ("TERMINAL_RUN_UNSEALED",)
+
+
+def test_a_store_refusal_while_sealing_reaches_exit_33(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def raising(**_arguments: object) -> dict:
+        raise KeyError("planted uncoded error")
+
+    def refuse_terminal(*_arguments: object, **_keywords: object) -> str:
+        raise store.StoreRefusedError("STORE_WRITE_FAILED")
+
+    legs = (
+        ({}, "0006-EVALUATING.json"),
+        (
+            {"applicability_records": seam_applicability_records(sorted(PINNED_RECORDS))},
+            "0003-AUTHORIZED.json",
+        ),
+    )
+    for overrides, last_event in legs:
+        monkeypatch.setattr(fixture_run, "build_document", raising)
+        monkeypatch.setattr(store, "publish_terminal_record", refuse_terminal)
+        store_root, repository_root = _case(tmp_path)
+        envelope = _run(store_root, repository_root, **overrides)
+        monkeypatch.undo()
+        run_id = _only_run_id(store_root)
+        assert set(envelope) == ENVELOPE_KEYS
+        assert envelope["run_id"] == run_id
+        assert envelope["terminal_state"] is None
+        assert envelope["reason_code"] == "STORE_WRITE_FAILED"
+        assert entry.exit_code_of(envelope) == 33
+        state = _sealed_state(store_root, repository_root, run_id)
+        assert state["names"][-1] == last_event
+        assert _checker(state) == ("TERMINAL_RUN_UNSEALED",)
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    assert envelope["terminal_state"] == "SEALED"
+    assert _checker(_sealed_state(store_root, repository_root, envelope["run_id"])) == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# D43-12 and D43-17: causes, envelope and exits
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_causes_are_copied_untouched(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    allowed = (
+        set(fixture_run.ASSEMBLY_REFUSAL_CODES)
+        | set(store.WRITE_REFUSAL_CODES)
+        | {"STORE_ROOT_IS_A_LINK"}
+    )
+    for row, result in _drive_all(STOPPED, tmp_path, monkeypatch):
+        cause = result["state"]["record"]["cause_code"]
+        assert cause == row[4], row[0]
+        if row[2] == "BLOCKED":
+            assert cause is None, row[0]
+        else:
+            assert cause is None or cause in allowed, row[0]
+
+
+def test_the_envelope_carries_codes_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for row, result in _drive_all(MATRIX, tmp_path, monkeypatch):
+        envelope = result["envelope"]
+        assert set(envelope) == ENVELOPE_KEYS, row[0]
+        assert len(envelope) == 8, row[0]
+        for value in envelope.values():
+            if value is None:
+                continue
+            assert type(value) is str, (row[0], value)
+            assert "/" not in value and "\\" not in value, (row[0], value)
+            assert str(tmp_path) not in value, (row[0], value)
+        assert envelope["submission"] in ("RUN_OPENED", "REQUEST_JOURNALED", None), row[0]
+
+
+def test_the_exit_code_table_is_the_ruled_one() -> None:
+    def synthetic(**fields: object) -> dict:
+        return {key: fields.get(key) for key in sorted(ENVELOPE_KEYS)}
+
+    cases = (
+        (synthetic(terminal_state="SEALED", submission="RUN_OPENED"), 0),
+        (synthetic(terminal_state="BLOCKED", reason_code="SVC_APPLICABILITY_NOT_BOUND"), 30),
+        (synthetic(terminal_state="FAILED", reason_code="SVC_RUN_RAISED_UNEXPECTEDLY"), 31),
+        (synthetic(submission="REQUEST_JOURNALED", reason_code="SVC_REQUEST_NOT_AN_OBJECT"), 32),
+        (synthetic(reason_code="STORE_ROOT_ABSENT"), 33),
+        (synthetic(reason_code="SVC_APPLICABILITY_FILE_NOT_BOUND"), 34),
+        (synthetic(reason_code="SVC_ARGUMENTS_REFUSED"), 35),
+    )
+    assert [entry.exit_code_of(envelope) for envelope, _exit in cases] == [
+        exit_code for _envelope, exit_code in cases
+    ]
+    assert [
+        entry.EXIT_RUN_SEALED,
+        entry.EXIT_RUN_BLOCKED,
+        entry.EXIT_RUN_FAILED,
+        entry.EXIT_REQUEST_JOURNALED,
+        entry.EXIT_STORE_REFUSED,
+        entry.EXIT_APPLICABILITY_FILE_REFUSED,
+        entry.EXIT_ARGUMENTS_REFUSED,
+    ] == [0, 30, 31, 32, 33, 34, 35]
+    with pytest.raises(ValueError):
+        entry.exit_code_of(synthetic(reason_code="SVC_NOT_A_KNOWN_CODE"))
+    entry_codes = {
+        "SVC_APPLICABILITY_FILE_UNREADABLE": entry.SVC_APPLICABILITY_FILE_UNREADABLE,
+        "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH": entry.SVC_APPLICABILITY_FILE_DIGEST_MISMATCH,
+        "SVC_APPLICABILITY_FILE_NOT_BOUND": entry.SVC_APPLICABILITY_FILE_NOT_BOUND,
+        "SVC_ARGUMENTS_REFUSED": entry.SVC_ARGUMENTS_REFUSED,
+    }
+    for name, value in entry_codes.items():
+        assert value == name
+        assert not is_success_shaped(value), value
+    others = (
+        set(terminal.STATE_OF_CODE)
+        | set(request_contract.REFUSAL_CODES)
+        | set(chain.JOURNAL_REASON_CODES)
+    )
+    assert set(entry_codes).isdisjoint(others)
+    assert entry.APPLICABILITY_FILE_CODES == (
+        "SVC_APPLICABILITY_FILE_UNREADABLE",
+        "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH",
+        "SVC_APPLICABILITY_FILE_NOT_BOUND",
+    )
+
+
+def test_the_entry_writes_nothing_into_the_real_tree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    watched = (REPO_ROOT / "docs", REPO_ROOT / "tests" / "demo3_run_fixtures")
+    before = _snapshot(*watched)
+    assert before
+    sealed = _drive("sealed", tmp_path, monkeypatch)
+    failed = _drive("failed_raised_unexpectedly", tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert sealed["envelope"]["terminal_state"] == "SEALED"
+    assert failed["envelope"]["terminal_state"] == "FAILED"
+    assert _snapshot(*watched) == before

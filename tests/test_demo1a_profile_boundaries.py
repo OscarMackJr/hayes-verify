@@ -1107,7 +1107,13 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     (Recommended)'): the pure chain module run_service_chain.py and the impure store module
     run_service_store.py are pre-registered, and each lands in the same commit as its bump. The
     count goes from 54 to 55 with the chain module (plan 42-01) and from 55 to 56 with the store
-    module (plan 42-02); the count outside new_since_phase_23 stays 35."""
+    module (plan 42-02); the count outside new_since_phase_23 stays 35.
+
+    Phase 43 (D43-15, developer selection 2026-10-20, 'terminal (pure) + entry (Recommended)'):
+    the pure terminal module run_service_terminal.py and the impure entry module
+    run_service_entry.py are pre-registered, and each lands in the same commit as its bump. The
+    count goes from 56 to 57 with the terminal module (plan 43-02) and from 57 to 58 with the
+    entry module (plan 43-04); the count outside new_since_phase_23 stays 35."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1134,10 +1140,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_request.py",
             "run_service_chain.py",
             "run_service_store.py",
+            "run_service_terminal.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 56
+    assert len(outside) == 57
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

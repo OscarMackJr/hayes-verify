@@ -1,0 +1,50 @@
+# Phase 43 review rulings (R43-15, R43-16)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-21, after the code review
+`43-REVIEW.md` (committed alone at `d51818aa36`). The questions and selections below are verbatim.
+This record adds nothing beyond what was selected. CR43-05 and CR43-02 were selected for the gap
+plan without a stated method; their method is asked separately and recorded in its own section
+when ruled.
+
+## R43-15, header "CR43-01" (verbatim)
+
+**Question (verbatim):** CR43-01 (Critical, confirmed): the `-m` command accepts relative paths for
+all five path flags. They resolve against the working directory, which D43-16 forbids ("Nothing
+comes from ... the cwd"). The T-43-48 test passes only absolute paths, so it cannot go RED. How
+should the gap plan fix it?
+
+**Selection (verbatim):** "Refuse non-absolute (Recommended)"
+
+**Option description (verbatim):** In `main`, after parsing: any of `--request`,
+`--authorization`, `--fixture-dir`, `--store-root` or `--repository-root` that is not absolute, or
+is empty, is exit 35 with nothing read or written. The parser's token grammar (R43-14) is
+unchanged. Add a relative-path test that can go RED, and add absolute/resolve/realpath/abspath to
+the location gate's names.
+
+## R43-16, header "Warnings" (verbatim, multi-select)
+
+**Question (verbatim):** The review also found 5 Warnings. Two were reproduced as contradicting a
+ruling: CR43-04 (a non-object JSON manifest opens a run then BLOCKs, where R43-03 says exit 35 with
+nothing written) and CR43-05 (a BLOCKED run permanently occupies the run id, so a corrected retry
+gets exit 33, against D43-10's intent). The others are CR43-02 (repository-root files are
+unpinned), CR43-03 (package presence is not bound to terminal_state) and CR43-06 (the
+missing-source test cannot go RED). Which go into the gap plan?
+
+**Selections (verbatim):** "CR43-04 manifest", "CR43-03 + CR43-06", "CR43-05 retry",
+"CR43-02 repo pin"
+
+**Option descriptions (verbatim):**
+- "CR43-04 manifest": Make a JSON manifest that is not an object refuse at exit 35 before any run
+  opens, as an absent manifest already does (R43-03).
+- "CR43-03 + CR43-06": Bind package presence to terminal_state in seal_problems/replay, and make
+  the missing-source test able to go RED. These are test and refusal-path tightening, with no ruled
+  behaviour changed.
+- "CR43-05 retry": A behaviour decision about D43-10/R43-11: whether a BLOCKED run may be
+  superseded. Choosing this adds a follow-up question about how, before anything is planned.
+- "CR43-02 repo pin": Pin the criteria, design records and package schema read from
+  --repository-root. This is larger and touches D43-02.
+
+## Not ruled
+
+- The CR43-05 method and the CR43-02 method (asked next).
+- The Info findings CR43-07..CR43-11 were not asked about and are not ruled.

@@ -80,3 +80,40 @@ schema is unchanged.
 - How R43-17's pre-run refusals map onto the existing exit codes 35/34. The planner proposes the
   mapping, and anything outside 34/35 is a developer stop.
 - The Info findings CR43-07..CR43-11 were not asked about and are not ruled.
+
+## R43-19, header "CR43-05 how" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-22: plan 43-10 Task 1's blocking
+checkpoint, with the question and options exactly as that plan prepared them.
+
+**Question (verbatim):** R43-17 left two things to the planner: which input checks 'need no
+store', and how a pre-run refusal maps onto exits 34/35. The proposal: (1) the applicability-binding
+check runs before submit_request as a copy over the request's own in-memory manifest, and the
+post-open check stays; (2) the fixture-readable and corpus-match checks stay post-open, because
+their pre-run form is already R43-03's acceptance read and what they check is a change after the
+run opens; (3) the bound-file check stays where R43-18 put it; (4) a pre-run refusal is exit 34
+with reason SVC_APPLICABILITY_NOT_BOUND and nothing written, and it runs only for a request the pure
+contract accepts. How should CR43-05 be implemented?
+
+**Selection (verbatim):** "Pre-run copy, exit 34 (Recommended)"
+
+**Option description (verbatim):** all four points as proposed.
+
+## R43-20, header "FAILED pkg" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-22, in the same call as R43-19.
+The question covers the FAILED cases that the reviewer flagged and R43-16's option text did not
+name.
+
+**Question (verbatim):** CR43-03 ("package present iff SEALED"): the reviewer said two FAILED cases
+need a decision, and R43-16's option text did not name them. In a FAILED run whose package publish
+was refused (PUBLISH_REFUSED), or that raised unexpectedly after the package was written
+(RAISED_UNEXPECTEDLY), a package file may exist beside a FAILED record. Plan 43-08 currently treats
+any package beside a non-SEALED record as a presence finding, and edits the
+`failed_package_publish_refused` SC1 matrix row to expect it. Is that right?
+
+**Selection (verbatim):** "Strict iff SEALED (Recommended)"
+
+**Option description (verbatim):** As planned: a package beside any BLOCKED or FAILED record is
+TERMINAL_PACKAGE_PRESENCE_MISMATCH, including the two FAILED cases; the SC1 matrix row edit (43-08
+E4) stands.

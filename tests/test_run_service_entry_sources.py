@@ -6,6 +6,7 @@
   control stops at the applicability gate, so every row is UNSUPPORTED / EVALUATOR_NOT_INVOKED.
   That masking is pinned here on purpose: a later EMS re-pin turns this test red (T-43-13). The
   named EVIDENCE_* conditions are proven on the pure builder by plan 43-02's R43-02 (ii) test.
+  The test now depends on its plant through the package and corpus digests (R43-16, CR43-06).
 * R43-02 (iii): a dropped supplied class is FAILED with the demo3 cause FIXTURE_MANIFEST_UNUSABLE
   and 21 NOT_EVALUATED rows (T-43-39).
 * D43-04 / T-43-07b: the entry's copied citation check agrees with the launcher's original
@@ -24,6 +25,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 from typing import Final
@@ -32,7 +34,14 @@ import pytest
 from demo3_applicability_seam import seam_applicability_records
 from demo3_fixture_run_corpus import CLEAN_DIRECTORY, canonical_bytes
 from test_run_service_authorization import VALID_AUTHORIZATION, VALID_REQUEST
-from test_run_service_entry import HAYES_COMMIT, PINNED_RECORDS, _case, _run, _sealed_state
+from test_run_service_entry import (
+    HAYES_COMMIT,
+    PACKAGE_GOLDEN_PATH,
+    PINNED_RECORDS,
+    _case,
+    _run,
+    _sealed_state,
+)
 
 import hayes_verify.demo3_fixture_run as fixture_run
 import hayes_verify.fixture_package_launcher as launcher
@@ -46,6 +55,30 @@ MISSING_SOURCE_PLANTS: Final[tuple[str, ...]] = (
     "every_minimum_count_99",
 )
 MASKED_ROW: Final[tuple[str, str]] = ("UNSUPPORTED", "EVALUATOR_NOT_INVOKED")
+# R43-16 (CR43-06): each plant's sealed (package_sha256, bindings.fixture_corpus_sha256),
+# pre-registered at planning (43-08-PLAN.md), and the clean run's pair.
+PLANT_DIGESTS: Final[dict[str, tuple[str, str]]] = {
+    "drop_every_repository_record": (
+        "af33f8263b81acc0e0dc729d05d97607b70587062f5012f4fe511b90fee8a2da",
+        "ce099e92f38dce9c11233dd6e8ce39184f09092951768f471161a77f592dcf15",
+    ),
+    "drop_every_platform_record": (
+        "0f2f19f494a2d61aebb13074d598cb5ff5b0e070c4dce5e123d9806af83b0e7e",
+        "13105fed76cbfe944a9a4acdf44058a55ab832f97f0e83096b73e4f656eaff1d",
+    ),
+    "drop_the_first_record": (
+        "95e5a54ee804226bf609deb630fa50596dd3dcfb3414f49fe1aed7552d9ab8fa",
+        "aa1b844eac2562793bd93d62a8da8d6ecd5d0a71350c7530ba31bf73661fc5be",
+    ),
+    "every_minimum_count_99": (
+        "483466ce8e03082f3db4ffde33fa1a6543fdf5bb2c79fa24ef55257e4ad8fe9b",
+        "9821d6b224418802c710fa5631310ec503fdfcdbf9108d4a491403a378e95644",
+    ),
+}
+CLEAN_DIGESTS: Final[tuple[str, str]] = (
+    "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+    "37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31",
+)
 
 # Planted record sets, all stamped with real authority and holding the 21 ids: (entry, launcher).
 AGREEING_SETS: Final[dict[str, tuple[bool, bool]]] = {
@@ -100,6 +133,18 @@ def _missing_source_plant(tmp_path: Path, plant: str) -> Path:
     return _write_plant(tmp_path, plant, manifest)
 
 
+def _plant_effects(package_bytes: bytes) -> tuple[str, ...]:
+    """Which of the sealed package's two digests differ from the clean run's, in that order."""
+    clean_package_sha256, clean_corpus_sha256 = CLEAN_DIGESTS
+    effects: list[str] = []
+    if hashlib.sha256(package_bytes).hexdigest() != clean_package_sha256:
+        effects.append("package_sha256")
+    bindings = json.loads(package_bytes)["bindings"]
+    if bindings["fixture_corpus_sha256"] != clean_corpus_sha256:
+        effects.append("fixture_corpus_sha256")
+    return tuple(effects)
+
+
 def _bound_manifest() -> dict:
     return chain.manifest_for(
         copy.deepcopy(VALID_REQUEST),
@@ -141,7 +186,7 @@ def _record_set(name: str) -> dict:
 
 
 @pytest.mark.parametrize("plant", MISSING_SOURCE_PLANTS)
-def test_a_missing_source_through_the_run_is_a_named_condition_never_pass_or_fail(
+def test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate(
     tmp_path: Path, plant: str
 ) -> None:
     clean = _clean_manifest()
@@ -164,6 +209,14 @@ def test_a_missing_source_through_the_run_is_a_named_condition_never_pass_or_fai
         assert type(condition["condition_code"]) is str and condition["condition_code"], row
         assert row["outcome"] not in ("PASS", "FAIL"), row
         assert (row["outcome"], condition["condition_code"]) == MASKED_ROW, row
+    # R43-16 (CR43-06): the run depends on the plant through both digests; the committed clean
+    # package golden is the negative control.
+    package_bytes = _sealed_state(store_root, repository_root, envelope["run_id"])["package"]
+    corpus_sha256 = json.loads(package_bytes)["bindings"]["fixture_corpus_sha256"]
+    assert (envelope["package_sha256"], corpus_sha256) == PLANT_DIGESTS[plant], plant
+    assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fixture_run.load_fixture(directory))
+    assert _plant_effects(package_bytes) == ("package_sha256", "fixture_corpus_sha256"), plant
+    assert _plant_effects(PACKAGE_GOLDEN_PATH.read_bytes()) == ()
 
 
 def test_a_dropped_supplied_class_fails_with_its_demo3_cause(tmp_path: Path) -> None:

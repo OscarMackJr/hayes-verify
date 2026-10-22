@@ -198,6 +198,12 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
 assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (13, 9, 4)
 
+# R43-16 / R43-20 (CR43-03): the case plants a foreign `package.json` before the real publish, so
+# a package lies beside its FAILED record and the cross-check reports it.
+SEAL_FINDINGS_OF_CASE: Final[dict[str, tuple[str, ...]]] = {
+    "failed_package_publish_refused": ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+}
+
 _UNIQUE = itertools.count()
 
 
@@ -270,6 +276,7 @@ def _checker(state: dict) -> tuple[str, ...]:
         manifest_bytes=state["manifest_bytes"],
         events=state["events"],
         terminal_bytes=state["terminal"],
+        package_bytes=state["package"],
     )
 
 
@@ -446,7 +453,7 @@ def test_every_stop_path_seals_exactly_once(
         assert len(terminals) == 1, terminals
         assert len(list((store_root / "runs").iterdir())) == 1
         state = _sealed_state(store_root, result["repository_root"], envelope["run_id"])
-        assert _checker(state) == ()
+        assert _checker(state) == SEAL_FINDINGS_OF_CASE.get(case, ())
         record = state["record"]
         assert record["terminal_state"] == terminal_state
         assert record["reason_code"] == reason_code
@@ -493,6 +500,43 @@ def test_the_sealing_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_
     state = _sealed_state(store_root, repository_root, envelope["run_id"])
     assert _checker(state) == ()
     assert state["names"] == SEALED_EVENT_NAMES
+
+
+def test_a_sealed_builder_refusal_leaves_no_package_beside_a_failed_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-16 (CR43-03, P6): the SEALED record is built before the package is published."""
+    original = terminal.terminal_record_for
+
+    def refusing(**arguments: object) -> dict:
+        if arguments["terminal_state"] == "SEALED":
+            raise ValueError("planted SEALED builder refusal")
+        return original(**arguments)
+
+    def failed_state() -> dict:
+        store_root, repository_root = _case(tmp_path)
+        envelope = _run(store_root, repository_root)
+        assert envelope["terminal_state"] == "FAILED"
+        assert envelope["reason_code"] == "SVC_RUN_RAISED_UNEXPECTEDLY"
+        assert entry.exit_code_of(envelope) == 31
+        state = _sealed_state(store_root, repository_root, envelope["run_id"])
+        assert state["names"][-1] == "0007-FAILED.json"
+        return state
+
+    monkeypatch.setattr(terminal, "terminal_record_for", refusing)
+    state = failed_state()
+    assert state["package"] is None
+    assert _checker(state) == ()
+    monkeypatch.setattr(entry, "_sealed_record_for", lambda **_arguments: None)
+    state = failed_state()
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+    assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+    monkeypatch.undo()
+    monkeypatch.setattr(terminal, "terminal_record_for", refusing)
+    state = failed_state()
+    assert state["package"] is None
+    assert _checker(state) == ()
+    monkeypatch.undo()
 
 
 def test_a_second_seal_is_refused(tmp_path: Path) -> None:

@@ -27,6 +27,9 @@ last event is the single final event citing its sha256, the reason codes are equ
 events before the final one, and the record is bound to its manifest. The SC1 checker and replay
 share it. The keyless-forger limit T-42-05 still stands: the chain carries no key, so a writer who
 controls the files can recompute every digest.
+The same check binds the run's `package.json` to that final event: a package is present exactly
+when it entered SEALED, else TERMINAL_PACKAGE_PRESENCE_MISMATCH (R43-16, R43-20). Presence only;
+the package's content is replay's REPLAY_PACKAGE_DIFFERS.
 
 Masking (R43-02): under real EMS authority every control stops at the applicability gate, so a
 missing source reaches the record as EVALUATOR_NOT_INVOKED on all 21 rows and is never named
@@ -175,6 +178,7 @@ TERMINAL_REASON_MISMATCH: Final[str] = "TERMINAL_REASON_MISMATCH"
 TERMINAL_INSTANT_MISMATCH: Final[str] = "TERMINAL_INSTANT_MISMATCH"
 TERMINAL_STOPPED_AT_MISMATCH: Final[str] = "TERMINAL_STOPPED_AT_MISMATCH"
 TERMINAL_MANIFEST_MISMATCH: Final[str] = "TERMINAL_MANIFEST_MISMATCH"
+TERMINAL_PACKAGE_PRESENCE_MISMATCH: Final[str] = "TERMINAL_PACKAGE_PRESENCE_MISMATCH"
 SEAL_FINDING_CODES: Final[tuple[str, ...]] = (
     TERMINAL_CHAIN_NOT_INTACT,
     TERMINAL_RUN_UNSEALED,
@@ -188,6 +192,7 @@ SEAL_FINDING_CODES: Final[tuple[str, ...]] = (
     TERMINAL_INSTANT_MISMATCH,
     TERMINAL_STOPPED_AT_MISMATCH,
     TERMINAL_MANIFEST_MISMATCH,
+    TERMINAL_PACKAGE_PRESENCE_MISMATCH,
 )
 
 _NON_FINAL_STATES: Final[tuple[str, ...]] = BLOCKED_STOPPED_AT + FAILED_STOPPED_AT
@@ -531,14 +536,26 @@ def _bound_problems(
     return found
 
 
+def _package_presence_ok(terminal_state: object, package_bytes: object) -> bool:
+    """True when a package is present exactly when the terminal state is SEALED (R43-16, R43-20)."""
+    present = package_bytes is not None
+    if present:
+        return terminal_state == lifecycle.SEALED
+    return terminal_state != lifecycle.SEALED
+
+
 def seal_problems(
-    *, manifest_bytes: object, events: object, terminal_bytes: object
+    *, manifest_bytes: object, events: object, terminal_bytes: object, package_bytes: object
 ) -> tuple[str, ...]:
     """The R43-05 cross-check over a run's manifest, event log and terminal bytes.
 
     Total: findings in `SEAL_FINDING_CODES` order, each at most once, `()` for a sealed run whose
     record and final event agree, and never an exception. `terminal_bytes` is None when the run
     has no terminal record; an element that is not a canonical event counts as no event.
+    `package_bytes` is the run's `package.json` bytes, or None when it has none, and is required:
+    once the single final event is last and its record present, a package must be present exactly
+    when that event entered SEALED, else TERMINAL_PACKAGE_PRESENCE_MISMATCH (R43-16, R43-20). Only
+    presence is judged here, never the package's content, and an unsealed run is not judged on it.
     """
     found: set[str] = set()
     if chain.verify_chain(manifest_bytes, events) != ():
@@ -554,4 +571,7 @@ def seal_problems(
     else:
         final_event = documents[finals[0]]
         found |= _bound_problems(manifest_bytes, events, final_event, terminal_bytes)
+        entered_state = final_event.get("entered_state")
+        if not globals()["_package_presence_ok"](entered_state, package_bytes):
+            found.add(TERMINAL_PACKAGE_PRESENCE_MISMATCH)
     return tuple(code for code in SEAL_FINDING_CODES if code in found)

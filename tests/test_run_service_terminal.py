@@ -445,7 +445,7 @@ def test_the_code_table_is_complete_and_shaped() -> None:
     states = collections.Counter(terminal.STATE_OF_CODE.values())
     assert states == {"BLOCKED": 3, "FAILED": 3}
     codes = terminal.STOP_CODES + terminal.VALIDATOR_FINDING_CODES + terminal.SEAL_FINDING_CODES
-    assert len(codes) == 6 + 6 + 12
+    assert len(codes) == 6 + 6 + 13
     assert len(set(codes)) == len(codes)
     for code in codes:
         assert getattr(terminal, code) == code
@@ -636,9 +636,17 @@ def test_seal_problems_cross_checks_the_record_and_its_final_event() -> None:
     cited = chain.sha256_hex(data)
     events = _blocked_log(cited)
 
-    def problems(manifest_bytes: bytes, log: object, terminal_bytes: bytes | None) -> tuple:
+    def problems(
+        manifest_bytes: bytes,
+        log: object,
+        terminal_bytes: bytes | None,
+        package_bytes: bytes | None = None,
+    ) -> tuple:
         return terminal.seal_problems(
-            manifest_bytes=manifest_bytes, events=log, terminal_bytes=terminal_bytes
+            manifest_bytes=manifest_bytes,
+            events=log,
+            terminal_bytes=terminal_bytes,
+            package_bytes=package_bytes,
         )
 
     assert problems(MANIFEST_BYTES, events, data) == ()
@@ -686,4 +694,61 @@ def test_seal_problems_cross_checks_the_record_and_its_final_event() -> None:
         (lifecycle.EVALUATING, NOW, None, None),
         (lifecycle.SEALED, NOW, chain.sha256_hex(sealed), None),
     )
-    assert problems(MANIFEST_BYTES, _log(MANIFEST_BYTES, sealed_steps), sealed) == ()
+    assert problems(MANIFEST_BYTES, _log(MANIFEST_BYTES, sealed_steps), sealed, PACKAGE_BYTES) == ()
+
+
+def test_seal_problems_binds_package_presence_to_terminal_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R43-16 / R43-20 (CR43-03): a package is present exactly when the final event is SEALED."""
+    planted = b"planted package bytes\n"
+    mismatch = ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+    assert terminal.TERMINAL_PACKAGE_PRESENCE_MISMATCH == "TERMINAL_PACKAGE_PRESENCE_MISMATCH"
+    assert terminal.SEAL_FINDING_CODES[-1] == terminal.TERMINAL_PACKAGE_PRESENCE_MISMATCH
+
+    def problems(log: object, terminal_bytes: bytes | None, package_bytes: bytes | None) -> tuple:
+        return terminal.seal_problems(
+            manifest_bytes=MANIFEST_BYTES,
+            events=log,
+            terminal_bytes=terminal_bytes,
+            package_bytes=package_bytes,
+        )
+
+    blocked = chain.record_bytes(_blocked())
+    blocked_log = _blocked_log(chain.sha256_hex(blocked))
+    assert problems(blocked_log, blocked, None) == ()
+    assert problems(blocked_log, blocked, planted) == mismatch
+    failed = chain.record_bytes(
+        _record(
+            terminal_state=lifecycle.FAILED,
+            stopped_at=lifecycle.EVALUATING,
+            reason_code=terminal.SVC_RUN_RAISED_UNEXPECTEDLY,
+            package=None,
+        )
+    )
+    failed_reason = terminal.SVC_RUN_RAISED_UNEXPECTEDLY
+    failed_steps = (
+        *_BEFORE_BLOCK,
+        (lifecycle.CONSUMED, NOW, None, None),
+        (lifecycle.ACQUIRING, NOW, None, None),
+        (lifecycle.EVALUATING, NOW, None, None),
+        (lifecycle.FAILED, NOW, chain.sha256_hex(failed), failed_reason),
+    )
+    failed_log = _log(MANIFEST_BYTES, failed_steps)
+    assert problems(failed_log, failed, None) == ()
+    assert problems(failed_log, failed, planted) == mismatch
+    sealed = chain.record_bytes(_sealed())
+    sealed_steps = (*failed_steps[:-1], (lifecycle.SEALED, NOW, chain.sha256_hex(sealed), None))
+    sealed_log = _log(MANIFEST_BYTES, sealed_steps)
+    assert problems(sealed_log, sealed, PACKAGE_BYTES) == ()
+    assert problems(sealed_log, sealed, None) == mismatch
+    assert problems(blocked_log[:-1], None, planted) == ("TERMINAL_RUN_UNSEALED",)
+
+    monkeypatch.setattr(terminal, "_package_presence_ok", lambda *_arguments: True)
+    assert problems(blocked_log, blocked, planted) == ()
+    assert problems(failed_log, failed, planted) == ()
+    assert problems(sealed_log, sealed, None) == ()
+    monkeypatch.undo()
+    assert problems(blocked_log, blocked, planted) == mismatch
+    assert problems(failed_log, failed, planted) == mismatch
+    assert problems(sealed_log, sealed, None) == mismatch

@@ -10,6 +10,8 @@ are appended before `build_document`; then the package is published, then the te
 the final event. The terminal record is always published before the final event that cites its
 sha256 (D42-14). So in this phase BLOCKED always stops at AUTHORIZED and FAILED always at
 EVALUATING.
+The SEALED terminal record is built, purely, before the package is published, so a builder refusal
+inside SEALED seals FAILED with no package beside the record (R43-16, CR43-03).
 
 Input checks (D43-10): three checks run as a first-match chain of `(CODE, predicate_name)` pairs,
 looked up by name at call time, after the run is opened and before CONSUMED: the applicability
@@ -361,6 +363,24 @@ def _seal(
     )
 
 
+def _sealed_record_for(*, manifest: dict, manifest_bytes: bytes, package: dict, now: str) -> dict:
+    """The SEALED terminal record `_seal` will build, built before the package is published.
+
+    Pure; it raises what `terminal_record_for` raises, so a builder refusal inside SEALED stops
+    the run before any package is written (R43-16, CR43-03).
+    """
+    return terminal.terminal_record_for(
+        manifest=manifest,
+        manifest_sha256=chain.sha256_hex(manifest_bytes),
+        terminal_state=lifecycle.SEALED,
+        stopped_at=None,
+        reason_code=None,
+        cause_code=None,
+        package=package,
+        sealed_at_utc=now,
+    )
+
+
 # ---------------------------------------------------------------------------------------------
 # The command's inputs (D43-04, R43-07, R43-14)
 # ---------------------------------------------------------------------------------------------
@@ -570,6 +590,9 @@ def run(
                     package=None,
                     **sealing,
                 )
+            globals()["_sealed_record_for"](
+                manifest=manifest, manifest_bytes=manifest_bytes, package=document, now=now
+            )
             try:
                 store.publish_package(chain.record_bytes(document), run_id=run_id, **roots)
             except store.StoreRefusedError as exc:
@@ -642,6 +665,8 @@ def replay(
     SEALED run rebuilds both the package and the terminal record; a BLOCKED or FAILED run
     re-derives its stop from the supplied inputs and rebuilds the terminal record only. Findings
     are returned in `REPLAY_FINDING_CODES` order. Replay writes nothing.
+    The cross-check is given the package bytes (R43-16): a package beside a BLOCKED or FAILED
+    record is REPLAY_SEAL_INCONSISTENT, and a SEALED run without one is REPLAY_PACKAGE_ABSENT.
 
     Total over exactly these classes: a store refusal or ValueError from the readers, a
     TypeError or ValueError from serialising the request or authorization, the demo3 refusal from
@@ -657,12 +682,15 @@ def replay(
     manifest = chain.manifest_document(manifest_bytes)
     if manifest is None:
         return (REPLAY_RECORDS_UNREADABLE,)
-    if (
-        terminal.seal_problems(
-            manifest_bytes=manifest_bytes, events=events, terminal_bytes=terminal_bytes
-        )
-        != ()
-    ):
+    seal_found = terminal.seal_problems(
+        manifest_bytes=manifest_bytes,
+        events=events,
+        terminal_bytes=terminal_bytes,
+        package_bytes=package_bytes,
+    )
+    if seal_found == (terminal.TERMINAL_PACKAGE_PRESENCE_MISMATCH,) and package_bytes is None:
+        return (REPLAY_PACKAGE_ABSENT,)
+    if seal_found != ():
         return (REPLAY_SEAL_INCONSISTENT,)
     found: set[str] = set()
     for supplied, field, code in (
@@ -695,8 +723,6 @@ def replay(
             found.add(REPLAY_APPLICABILITY_NOT_BOUND)
         if found:
             return tuple(code for code in REPLAY_FINDING_CODES if code in found)
-        if package_bytes is None:
-            return (REPLAY_PACKAGE_ABSENT,)
         try:
             package = fixture_run.build_document(**rebuilding)
         except fixture_run.FixtureRunRefusedError:

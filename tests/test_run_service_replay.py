@@ -289,13 +289,17 @@ def test_a_blocked_or_failed_run_replays_its_terminal_record_only(
     assert counting.refusals == ["FIXTURE_MANIFEST_UNUSABLE"]
     monkeypatch.undo()
 
-    # No package is read or compared: a planted package beside the record changes nothing.
+    # A planted package beside a BLOCKED or FAILED record breaks the seal (R43-16, CR43-03).
     for (store_root, repository_root, run_id), overrides in (
         (blocked, {"applicability_records": seam}),
         (failed, {"fixture_directory": unusable}),
     ):
         assert not _run_file(store_root, run_id, "package.json").exists()
         _run_file(store_root, run_id, "package.json").write_bytes(b"planted package bytes\n")
+        assert _replay(store_root, repository_root, run_id, **overrides) == (
+            "REPLAY_SEAL_INCONSISTENT",
+        )
+        _run_file(store_root, run_id, "package.json").unlink()
         assert _replay(store_root, repository_root, run_id, **overrides) == ()
 
     # Planted-mismatch controls: the stop is not reproduced by these inputs.

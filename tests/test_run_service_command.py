@@ -1,0 +1,672 @@
+"""Phase 43 plan 06, the run service's one `-m` command: `run_service_entry.main`.
+
+What this proves.
+* SVC-02 / D43-15: `-m hayes_verify.run_service_entry` resolves to the repository file, which ends
+  with the two-line `__main__` guard, and it is the only `run_service_*` module carrying one.
+* D43-17 / R43-06: every outcome (exits 0, 30, 31, 32, 33, 34 and 35) prints exactly one stdout
+  line holding one JSON object with exactly the eight envelope keys, codes and digests only, and
+  nothing on stderr.
+* R43-07 / R43-14: the closed hand-written parser refuses every argument list other than the
+  seven flags once each; an unreadable or undecodable request or authorization file, a non-Z
+  instant and a short commit are exit 35 with nothing written; a JSON null authorization is
+  journaled SVC_AUTHORIZATION_ABSENT with exit 32.
+* D43-04: the pinned applicability file is checked before submission; each of its three checks
+  has one load-bearing leg (disarmed in memory through the `monkeypatch` fixture parameter, then
+  restored), and the entry's constant is the committed file's digest.
+* SC5, runtime half: with `os.environ` replaced by a recording mapping, the command reads no
+  environment variable on any exit path; a read made inside the window is recorded, so the
+  recorder is load-bearing. The entry's closure holds no argument-parser library.
+* D43-03 / T-43-14: the command passes an empty `frozenset` of consumed ids, and a second
+  request with the same identity is refused by the store.
+* D43-16, working-directory half: changing the working directory changes nothing.
+
+What this does not prove. The recorder sees reads made through the `os` module's `environ`
+attribute (including `os.getenv` and `os.path` helpers that look it up); a binding of the
+mapping taken before the window, or a read through the platform module directly, is not seen. The
+module-location, clock and git halves of D43-16 are `tests/test_run_service_entry_gates.py`.
+`main` is driven in-process with `capsys`; no process is started.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_run_service_command.py
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+from typing import Final
+
+import pytest
+from demo3_fixture_run_corpus import CLEAN_DIRECTORY
+from test_aa4_launcher_purity import import_closure
+from test_run_service_applicability_pin import PINNED_RECORDS_SHA256
+from test_run_service_authorization import (
+    NOW,
+    OTHER_COMMIT,
+    VALID_AUTHORIZATION,
+    VALID_REQUEST,
+)
+from test_run_service_entry import (
+    HAYES_COMMIT,
+    PINNED_PATH,
+    REPO_ROOT,
+    _case,
+    _files_under,
+    _listing,
+    _planted_unusable_corpus,
+)
+from test_run_service_store import leg_problems
+
+import hayes_verify.run_service_entry as entry
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_request as request_contract
+
+SRC = REPO_ROOT / "src" / "hayes_verify"
+ENTRY_PATH = SRC / "run_service_entry.py"
+ENTRY_NAME = "hayes_verify.run_service_entry"
+PINNED_RELATIVE: Final[str] = "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
+GUARD_TAIL: Final[str] = 'if __name__ == "__main__":\n    raise SystemExit(main())'
+# Pre-registered at planning (43-06-PLAN.md): the entry's closure tops after this plan.
+EXPECTED_TOPS: Final[frozenset[str]] = frozenset(
+    {
+        "__future__",
+        "collections",
+        "datetime",
+        "errno",
+        "hashlib",
+        "hayes_verify",
+        "json",
+        "jsonschema",
+        "os",
+        "pathlib",
+        "re",
+        "referencing",
+        "sys",
+        "tempfile",
+        "typing",
+    }
+)
+PARSER_LIBRARIES: Final[frozenset[str]] = frozenset({"argparse", "gettext", "locale"})
+ARGUMENTS_REFUSED: Final[dict] = {
+    "journal_entry": None,
+    "package_sha256": None,
+    "reason_code": "SVC_ARGUMENTS_REFUSED",
+    "record_kind": "RUN_SERVICE_RESULT_ENVELOPE",
+    "run_id": None,
+    "submission": None,
+    "terminal_record_sha256": None,
+    "terminal_state": None,
+}
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers: a fake repository with the pinned file, input files, one driven command
+# ---------------------------------------------------------------------------------------------
+
+
+def _input_bytes(value: object) -> bytes:
+    return value if type(value) is bytes else chain.record_bytes(value)
+
+
+def _command_case(
+    tmp_path: Path, *, request: object = VALID_REQUEST, authorization: object = VALID_AUTHORIZATION
+) -> dict:
+    """A fresh store and fake repository (with a byte copy of the pinned file), and the request
+    and authorization files beside them, never under the store root."""
+    store_root, repository_root = _case(tmp_path)
+    pinned = repository_root / PINNED_RELATIVE
+    pinned.parent.mkdir(parents=True)
+    pinned.write_bytes(PINNED_PATH.read_bytes())
+    inputs = store_root.parent / "inputs"
+    inputs.mkdir()
+    request_file = inputs / "request.json"
+    request_file.write_bytes(_input_bytes(request))
+    authorization_file = inputs / "authorization.json"
+    authorization_file.write_bytes(_input_bytes(authorization))
+    return {
+        "store_root": store_root,
+        "repository_root": repository_root,
+        "pinned": pinned,
+        "request": request_file,
+        "authorization": authorization_file,
+        "fixture_dir": CLEAN_DIRECTORY,
+    }
+
+
+def _argv(case: dict, replaced: dict | None = None, omitted: str | None = None) -> list:
+    values = {
+        "--request": str(case["request"]),
+        "--authorization": str(case["authorization"]),
+        "--fixture-dir": str(case["fixture_dir"]),
+        "--store-root": str(case["store_root"]),
+        "--repository-root": str(case["repository_root"]),
+        "--now": NOW,
+        "--hayes-commit": HAYES_COMMIT,
+        **(replaced or {}),
+    }
+    argv: list = []
+    for flag, value in values.items():
+        if flag != omitted:
+            argv.extend([flag, value])
+    return argv
+
+
+def _main(capsys: pytest.CaptureFixture, argv: list) -> tuple[int, str, str]:
+    capsys.readouterr()
+    status = entry.main(argv)
+    captured = capsys.readouterr()
+    return status, captured.out, captured.err
+
+
+def _envelope_of(out: str) -> dict:
+    lines = out.split("\n")
+    assert len(lines) == 2 and lines[1] == "", out
+    parsed = json.loads(lines[0])
+    assert type(parsed) is dict, out
+    assert tuple(sorted(parsed)) == entry.ENVELOPE_KEYS, sorted(parsed)
+    assert parsed["record_kind"] == "RUN_SERVICE_RESULT_ENVELOPE"
+    return parsed
+
+
+def _changed_blob_bytes() -> bytes:
+    """The pinned file's bytes with one byte of its first citation blob changed."""
+    data = PINNED_PATH.read_bytes()
+    blob = request_contract.CONFIRMED_AUTHORITY_BLOB
+    changed = blob[:-1] + ("0" if blob[-1] != "0" else "1")
+    planted = data.replace(blob.encode("ascii"), changed.encode("ascii"), 1)
+    assert len(planted) == len(data)
+    assert sum(1 for left, right in zip(data, planted, strict=True) if left != right) == 1
+    return planted
+
+
+def _arm_outcome(case_name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one in-memory rebinding an outcome needs: BLOCKED cannot be reached by argv alone,
+    because the pinned file is intact. The caller undoes it."""
+    if case_name == "blocked":
+        monkeypatch.setattr(entry, "_applicability_bound", lambda *_arguments: False)
+
+
+def _prepare_outcome(case_name: str, tmp_path: Path) -> dict:
+    """A prepared case and argv for one command outcome; nothing is rebound here."""
+    case = _command_case(tmp_path, request=b"42\n" if case_name == "journaled" else VALID_REQUEST)
+    argv = _argv(case)
+    if case_name == "failed":
+        case["fixture_dir"] = _planted_unusable_corpus(tmp_path)
+        argv = _argv(case)
+    elif case_name == "absent_root":
+        case["store_root"] = case["store_root"].parent / "absent"
+        argv = _argv(case)
+    elif case_name == "pinned_altered":
+        case["pinned"].write_bytes(_changed_blob_bytes())
+    elif case_name == "help":
+        argv = ["-h"]
+    else:
+        assert case_name in ("sealed", "blocked", "journaled"), case_name
+    return {"case": case, "argv": argv}
+
+
+# The ruled outcomes (D43-17): case, exit, terminal_state, reason_code.
+OUTCOMES: Final[tuple[tuple, ...]] = (
+    ("sealed", 0, "SEALED", None),
+    ("blocked", 30, "BLOCKED", "SVC_APPLICABILITY_NOT_BOUND"),
+    ("failed", 31, "FAILED", "SVC_FIXTURE_ASSEMBLY_REFUSED"),
+    ("journaled", 32, None, "SVC_REQUEST_NOT_AN_OBJECT"),
+    ("absent_root", 33, None, "STORE_ROOT_ABSENT"),
+    ("pinned_altered", 34, None, "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH"),
+    ("help", 35, None, "SVC_ARGUMENTS_REFUSED"),
+)
+
+
+def _main_guard_count(path: Path) -> int:
+    """The number of top-level `if __name__ == "__main__":` blocks, by AST."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    count = 0
+    for node in tree.body:
+        test = node.test if isinstance(node, ast.If) else None
+        if (
+            isinstance(test, ast.Compare)
+            and isinstance(test.left, ast.Name)
+            and test.left.id == "__name__"
+            and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.Eq)
+            and len(test.comparators) == 1
+            and isinstance(test.comparators[0], ast.Constant)
+            and test.comparators[0].value == "__main__"
+        ):
+            count += 1
+    return count
+
+
+def _parser_library_imports(path: Path) -> list[str]:
+    """Every import of an argument-parser library (or the locale modules it reads), by AST."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+            found.extend(name for name in names if name.split(".")[0] in PARSER_LIBRARIES)
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and (node.module or "").split(".")[0] in PARSER_LIBRARIES
+        ):
+            found.append(node.module or "")
+    return found
+
+
+class _RecordingEnviron(dict):
+    """A copy of the environment that records every read made through it."""
+
+    def __init__(self, base: dict, reads: list) -> None:
+        super().__init__(base)
+        self.reads = reads
+
+    def get(self, key: object, default: object = None) -> object:
+        self.reads.append(("get", key))
+        return super().get(key, default)
+
+    def __getitem__(self, key: object) -> object:
+        self.reads.append(("__getitem__", key))
+        return super().__getitem__(key)
+
+    def __contains__(self, key: object) -> bool:
+        self.reads.append(("__contains__", key))
+        return super().__contains__(key)
+
+    def __iter__(self):
+        self.reads.append(("__iter__", None))
+        return super().__iter__()
+
+    def keys(self):
+        self.reads.append(("keys", None))
+        return super().keys()
+
+    def items(self):
+        self.reads.append(("items", None))
+        return super().items()
+
+    def copy(self) -> dict:
+        self.reads.append(("copy", None))
+        return dict(super().items())
+
+
+# ---------------------------------------------------------------------------------------------
+# SVC-02: the one `-m` command
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_command_is_the_one_m_command_of_the_service(tmp_path: Path) -> None:
+    spec = importlib.util.find_spec(ENTRY_NAME)
+    assert spec is not None and spec.origin is not None
+    assert Path(spec.origin).resolve() == ENTRY_PATH.resolve()
+    assert (REPO_ROOT / "src") in Path(spec.origin).resolve().parents
+    text = ENTRY_PATH.read_text(encoding="utf-8")
+    assert text.rstrip("\n").endswith(GUARD_TAIL)
+    guarded = [
+        path.name for path in sorted(SRC.glob("run_service_*.py")) if _main_guard_count(path)
+    ]
+    assert guarded == ["run_service_entry.py"], guarded
+    assert _main_guard_count(ENTRY_PATH) == 1
+    planted = tmp_path / "run_service_planted.py"
+    planted.write_bytes(("def main():\n    return 0\n\n\n" + GUARD_TAIL + "\n").encode("utf-8"))
+    assert _main_guard_count(planted) == 1
+
+
+def test_every_command_outcome_prints_one_json_envelope(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for case_name, exit_code, terminal_state, reason_code in OUTCOMES:
+        driven = _prepare_outcome(case_name, tmp_path)
+        _arm_outcome(case_name, monkeypatch)
+        status, out, err = _main(capsys, driven["argv"])
+        monkeypatch.undo()
+        envelope = _envelope_of(out)
+        assert err == "", (case_name, err)
+        assert status == exit_code, (case_name, status, envelope)
+        assert envelope["terminal_state"] == terminal_state, (case_name, envelope)
+        assert envelope["reason_code"] == reason_code, (case_name, envelope)
+        assert entry.exit_code_of(envelope) == exit_code, case_name
+        for value in envelope.values():
+            if value is not None:
+                assert "/" not in value and "\\" not in value, (case_name, value)
+                assert str(tmp_path) not in value, (case_name, value)
+        if case_name == "sealed":
+            assert envelope["terminal_record_sha256"] == (
+                "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+            )
+            assert envelope["package_sha256"] == (
+                "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+            )
+        if case_name == "journaled":
+            assert envelope["journal_entry"] == "000001-SVC_REQUEST_NOT_AN_OBJECT.json"
+
+
+# ---------------------------------------------------------------------------------------------
+# R43-07 / R43-14: argument and input-file refusals
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_command_refuses_bad_arguments_with_exit_35_and_writes_nothing(
+    capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    case = _command_case(tmp_path)
+    inputs = case["request"].parent
+    unreadable = inputs / "undecodable.json"
+    unreadable.write_bytes(b"\xff")
+    truncated = inputs / "truncated.json"
+    truncated.write_bytes(b"{")
+    full = _argv(case)
+    without_commit = full[:-2]
+    lists: dict[str, list] = {
+        "no_arguments": [],
+        "short_help": ["-h"],
+        "long_help": ["--help"],
+        "now_twice_in_place": [*without_commit, "--now", NOW],
+        "now_twice_added": [*full, "--now", NOW],
+        "unknown_flag_in_place": [*without_commit, "--target", HAYES_COMMIT],
+        "unknown_flag_added": [*full, "--target", "x"],
+        "abbreviation": ["--req", *full[1:]],
+        "offset_instant": _argv(case, {"--now": "2026-10-17T12:00:00+00:00"}),
+        "short_commit": _argv(case, {"--hayes-commit": HAYES_COMMIT[:39]}),
+        "absent_request": _argv(case, {"--request": str(inputs / "absent.json")}),
+        "undecodable_request": _argv(case, {"--request": str(unreadable)}),
+        "truncated_authorization": _argv(case, {"--authorization": str(truncated)}),
+        "flag_equals_value": ["--request=" + str(case["request"]), *full[2:]],
+        "odd_token_count": [*full, "--now"],
+        "value_starting_with_dashes": _argv(case, {"--request": "--authorization"}),
+        "non_string_token": _argv(case, {"--request": case["request"]}),
+    }
+    for flag in full[0::2]:
+        lists["omitted" + flag.replace("-", "_")] = _argv(case, omitted=flag)
+    assert len(lists) == 24
+    assert sum(1 for name in lists if name.startswith("omitted")) == 7
+    for name, argv in lists.items():
+        status, out, err = _main(capsys, argv)
+        assert (status, err) == (35, ""), (name, status, err)
+        assert _envelope_of(out) == ARGUMENTS_REFUSED, (name, out)
+        assert _files_under(case["store_root"]) == [], name
+    status, out, _err = _main(capsys, full)
+    assert (status, _envelope_of(out)["terminal_state"]) == (0, "SEALED")
+
+
+def test_a_null_authorization_is_journaled_with_exit_32(
+    capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    case = _command_case(tmp_path, authorization=b"null\n")
+    status, out, err = _main(capsys, _argv(case))
+    envelope = _envelope_of(out)
+    assert (status, err) == (32, "")
+    assert envelope["submission"] == "REQUEST_JOURNALED"
+    assert envelope["reason_code"] == "SVC_AUTHORIZATION_ABSENT"
+    assert envelope["journal_entry"] == "000001-SVC_AUTHORIZATION_ABSENT.json"
+    names = [path.name for path in _files_under(case["store_root"])]
+    assert "000001-SVC_AUTHORIZATION_ABSENT.json" in names, names
+    runs = case["store_root"] / "runs"
+    assert not runs.exists() or list(runs.iterdir()) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# D43-04: the pinned applicability file
+# ---------------------------------------------------------------------------------------------
+
+
+def _pinned_outcome(case: dict, capsys: pytest.CaptureFixture) -> tuple:
+    status, out, err = _main(capsys, _argv(case))
+    assert err == ""
+    return _envelope_of(out)["reason_code"], status
+
+
+def _drive_svc_applicability_file_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> tuple:
+    case = _command_case(tmp_path)
+    case["pinned"].unlink()
+    return _pinned_outcome(case, capsys)
+
+
+def _drive_svc_applicability_file_digest_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> tuple:
+    case = _command_case(tmp_path)
+    case["pinned"].write_bytes(_changed_blob_bytes())
+    return _pinned_outcome(case, capsys)
+
+
+def _drive_svc_applicability_file_not_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> tuple:
+    case = _command_case(tmp_path)
+    planted = _changed_blob_bytes()
+    case["pinned"].write_bytes(planted)
+    monkeypatch.setattr(entry, "PINNED_APPLICABILITY_SHA256", hashlib.sha256(planted).hexdigest())
+    return _pinned_outcome(case, capsys)
+
+
+PINNED_LEGS: Final[tuple] = (
+    (
+        "SVC_APPLICABILITY_FILE_UNREADABLE",
+        "_pinned_file_readable",
+        _drive_svc_applicability_file_unreadable,
+    ),
+    (
+        "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH",
+        "_pinned_file_digest_matches",
+        _drive_svc_applicability_file_digest_mismatch,
+    ),
+    (
+        "SVC_APPLICABILITY_FILE_NOT_BOUND",
+        "_pinned_records_bound",
+        _drive_svc_applicability_file_not_bound,
+    ),
+)
+# What follows when each check alone is disarmed: the next check refuses, or the run's own input
+# check blocks the planted records.
+PINNED_FOLLOW_ONS: Final[dict[str, tuple]] = {
+    "SVC_APPLICABILITY_FILE_UNREADABLE": ("SVC_APPLICABILITY_FILE_DIGEST_MISMATCH", 34),
+    "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH": ("SVC_APPLICABILITY_FILE_NOT_BOUND", 34),
+    "SVC_APPLICABILITY_FILE_NOT_BOUND": ("SVC_APPLICABILITY_NOT_BOUND", 30),
+}
+
+
+def test_the_pinned_applicability_file_is_checked_before_submission(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    absent = _command_case(tmp_path)
+    absent["pinned"].unlink()
+    undecodable = _command_case(tmp_path)
+    undecodable["pinned"].write_bytes(b"\xff")
+    one_byte = _command_case(tmp_path)
+    one_byte["pinned"].write_bytes(_changed_blob_bytes())
+    not_bound = _command_case(tmp_path)
+    planted = _changed_blob_bytes()
+    not_bound["pinned"].write_bytes(planted)
+    cases = (
+        (absent, "SVC_APPLICABILITY_FILE_UNREADABLE", None),
+        (undecodable, "SVC_APPLICABILITY_FILE_UNREADABLE", None),
+        (one_byte, "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH", None),
+        (not_bound, "SVC_APPLICABILITY_FILE_NOT_BOUND", hashlib.sha256(planted).hexdigest()),
+    )
+    for case, code, rebound_digest in cases:
+        if rebound_digest is not None:
+            monkeypatch.setattr(entry, "PINNED_APPLICABILITY_SHA256", rebound_digest)
+        outcome = _pinned_outcome(case, capsys)
+        monkeypatch.undo()
+        assert outcome == (code, 34), (code, outcome)
+        assert _files_under(case["store_root"]) == [], code
+    assert entry.PINNED_APPLICABILITY_SHA256 == PINNED_RECORDS_SHA256
+
+
+def test_every_pinned_file_check_has_exactly_one_leg(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    declared = set(entry._PINNED_CHECKS)
+    problems = leg_problems(PINNED_LEGS, declared)
+    assert all(not found for found in problems.values()), problems
+    assert [code for code, _predicate, _driver in PINNED_LEGS] == [
+        code for code, _predicate in entry._PINNED_CHECKS
+    ]
+    for code, predicate_name, driver in PINNED_LEGS:
+        before = driver(tmp_path, monkeypatch, capsys)
+        monkeypatch.undo()
+        monkeypatch.setattr(entry, predicate_name, lambda *_arguments: True)
+        follow_on = driver(tmp_path, monkeypatch, capsys)
+        monkeypatch.undo()
+        restored = driver(tmp_path, monkeypatch, capsys)
+        monkeypatch.undo()
+        assert before == (code, 34), (code, before)
+        assert follow_on == PINNED_FOLLOW_ONS[code], (code, follow_on)
+        assert follow_on != before, code
+        assert restored == (code, 34), (code, restored)
+    duplicated = leg_problems(PINNED_LEGS + (PINNED_LEGS[0],), declared)
+    assert duplicated["duplicated"] == [(PINNED_LEGS[0][0], PINNED_LEGS[0][1])], duplicated
+    missing = leg_problems(PINNED_LEGS[1:], declared)
+    assert missing["unlegged"] == [(PINNED_LEGS[0][0], PINNED_LEGS[0][1])], missing
+
+
+def test_the_entry_constant_is_the_pinned_file_digest() -> None:
+    committed = hashlib.sha256(PINNED_PATH.read_bytes()).hexdigest()
+    assert entry.PINNED_APPLICABILITY_SHA256 == PINNED_RECORDS_SHA256 == committed
+    assert entry.PINNED_APPLICABILITY_RELATIVE_PATH == (
+        "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
+    )
+    assert (REPO_ROOT / entry.PINNED_APPLICABILITY_RELATIVE_PATH) == PINNED_PATH
+
+
+# ---------------------------------------------------------------------------------------------
+# SC5, runtime: no environment variable is read on any exit path (R43-14)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_command_reads_no_environment_variable_at_run_time(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # BLOCKED is driven last: its rebinding stays armed until the one `undo` below.
+    ordered = [row for row in OUTCOMES if row[0] != "blocked"]
+    ordered += [row for row in OUTCOMES if row[0] == "blocked"]
+    prepared = [
+        (case_name, exit_code, _prepare_outcome(case_name, tmp_path))
+        for case_name, exit_code, _state, _reason in ordered
+    ]
+    reads: list = []
+    monkeypatch.setattr(os, "environ", _RecordingEnviron(dict(os.environ), reads))
+    observed = []
+    for case_name, exit_code, driven in prepared:
+        _arm_outcome(case_name, monkeypatch)
+        start = len(reads)
+        status, out, err = _main(capsys, driven["argv"])
+        observed.append((case_name, exit_code, status, list(reads[start:]), out, err))
+    monkeypatch.undo()
+    assert not isinstance(os.environ, _RecordingEnviron)
+    assert sorted(row[0] for row in observed) == sorted(row[0] for row in OUTCOMES)
+    for case_name, exit_code, status, path_reads, out, err in observed:
+        assert path_reads == [], (case_name, path_reads)
+        assert (status, err) == (exit_code, ""), (case_name, status, err)
+        _envelope_of(out)
+    assert reads == []
+    load_bearing: list = []
+    monkeypatch.setattr(os, "environ", _RecordingEnviron(dict(os.environ), load_bearing))
+    os.environ.get("LANG")
+    monkeypatch.undo()
+    assert load_bearing == [("get", "LANG")]
+
+
+# ---------------------------------------------------------------------------------------------
+# D43-03: an empty consumed set, and what stops a second run without a ledger
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_command_passes_an_empty_consumed_set(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list = []
+
+    def recording_run(request: object, authorization: object, **arguments: object) -> dict:
+        calls.append(arguments)
+        return entry._envelope(
+            submission="RUN_OPENED",
+            run_id="SVC-" + "0" * 64,
+            terminal_state="SEALED",
+            terminal_record_sha256="0" * 64,
+            package_sha256="0" * 64,
+        )
+
+    recorded_case = _command_case(tmp_path)
+    monkeypatch.setattr(entry, "run", recording_run)
+    status, _out, _err = _main(capsys, _argv(recorded_case))
+    monkeypatch.undo()
+    assert status == 0
+    [arguments] = calls
+    assert type(arguments["consumed_ids"]) is frozenset
+    assert arguments["consumed_ids"] == frozenset()
+
+    case = _command_case(tmp_path)
+    status, out, _err = _main(capsys, _argv(case))
+    first = _envelope_of(out)
+    assert (status, first["terminal_state"]) == (0, "SEALED")
+    before = _listing(case["store_root"])
+    reversed_request = dict(VALID_REQUEST, control_ids=list(reversed(VALID_REQUEST["control_ids"])))
+    assert chain.record_bytes(reversed_request) != chain.record_bytes(VALID_REQUEST)
+    second = case["request"].parent / "second_request.json"
+    second.write_bytes(chain.record_bytes(reversed_request))
+    status, out, _err = _main(capsys, _argv(case, {"--request": str(second)}))
+    again = _envelope_of(out)
+    assert (status, again["reason_code"]) == (33, "STORE_RECORD_EXISTS"), again
+    assert _listing(case["store_root"]) == before
+
+    other = case["request"].parent / "other_commit_request.json"
+    other.write_bytes(chain.record_bytes(dict(VALID_REQUEST, commit_sha=OTHER_COMMIT)))
+    assert "commit_sha" in request_contract.SCOPE_FIELDS
+    status, out, _err = _main(capsys, _argv(case, {"--request": str(other)}))
+    scoped = _envelope_of(out)
+    assert status == 32, scoped
+    assert scoped["submission"] == "REQUEST_JOURNALED"
+    assert scoped["reason_code"] == "SVC_AUTHORIZATION_OUT_OF_SCOPE"
+
+
+# ---------------------------------------------------------------------------------------------
+# R43-14: no argument-parser library; D43-16: nothing from the working directory
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_entry_closure_holds_no_argument_parser_library(tmp_path: Path) -> None:
+    assert _parser_library_imports(ENTRY_PATH) == []
+    tops, _dynamic = import_closure(ENTRY_PATH, ENTRY_NAME)
+    assert tops == set(EXPECTED_TOPS), sorted(tops)
+    assert tops.isdisjoint(PARSER_LIBRARIES)
+    import_lines = [
+        line
+        for line in ENTRY_PATH.read_text(encoding="utf-8").splitlines()
+        if line.startswith(("import ", "from "))
+    ]
+    assert "import json" in import_lines and "import sys" in import_lines
+    planted = tmp_path / "planted_entry.py"
+    planted.write_bytes(("\n".join([*import_lines, "import argparse"]) + "\n").encode("utf-8"))
+    assert _parser_library_imports(planted) == ["argparse"]
+    plant_tops, _plant_dynamic = import_closure(planted, "hayes_verify.planted_entry")
+    assert plant_tops & PARSER_LIBRARIES == {"argparse"}
+
+
+def test_the_command_reads_nothing_from_the_working_directory(
+    capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    here = _command_case(tmp_path)
+    status, out, _err = _main(capsys, _argv(here))
+    elsewhere = _command_case(tmp_path)
+    empty = tmp_path / "empty_working_directory"
+    empty.mkdir()
+    with pytest.MonkeyPatch.context() as working_directory:
+        working_directory.chdir(empty)
+        moved_status, moved_out, _moved_err = _main(capsys, _argv(elsewhere))
+    assert (status, moved_status) == (0, 0)
+    first, moved = _envelope_of(out), _envelope_of(moved_out)
+    assert first == moved
+    assert first["terminal_state"] == "SEALED"
+    run_id = first["run_id"]
+    terminal_here = (here["store_root"] / "runs" / run_id / "terminal.json").read_bytes()
+    terminal_there = (elsewhere["store_root"] / "runs" / run_id / "terminal.json").read_bytes()
+    assert terminal_here == terminal_there
+    assert list(empty.iterdir()) == []

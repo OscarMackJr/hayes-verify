@@ -46,10 +46,27 @@ only, never a path or a detail (D43-17); `exit_code_of` maps it to the ruled exi
 
 Every root, instant and the Hayes code commit are arguments. This module reads no environment, no
 clock, no module location, no working directory and no git (D43-16, SC5).
+
+The command (SVC-02, D43-15..17). `main` is the service's one `-m` command, started as
+
+    ./.venv/Scripts/python.exe -m hayes_verify.run_service_entry --request <file>
+        --authorization <file> --fixture-dir <dir> --store-root <dir> --repository-root <dir>
+        --now <Z instant> --hayes-commit <40 hex>
+
+It reads its arguments with a closed hand-written parser of the seven flags (R43-14): each flag
+exactly once as `--flag value`, in any order, and nothing else. Any other argument list, an
+unreadable or undecodable request or authorization file, an instant that is not a Z instant or a
+commit that is not 40 lowercase hex is exit 35 SVC_ARGUMENTS_REFUSED with nothing written
+(R43-07). Before submission it reads only the pinned applicability file under the repository root
+and checks it readable, its sha256 equal to `PINNED_APPLICABILITY_SHA256` and its records bound to
+the confirmed EMS triple (D43-04); a refusal is exit 34 with nothing written. It then calls `run`
+with an empty consumed set (D43-03) and writes one JSON envelope line to stdout for every outcome.
 """
 
 from __future__ import annotations
 
+import json
+import sys
 from pathlib import Path
 from typing import Final
 
@@ -88,6 +105,18 @@ APPLICABILITY_FILE_CODES: Final[tuple[str, ...]] = (
     SVC_APPLICABILITY_FILE_UNREADABLE,
     SVC_APPLICABILITY_FILE_DIGEST_MISMATCH,
     SVC_APPLICABILITY_FILE_NOT_BOUND,
+)
+
+PINNED_APPLICABILITY_RELATIVE_PATH: Final[str] = (
+    "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
+)
+PINNED_APPLICABILITY_SHA256: Final[str] = (
+    "149c4187faf3df6f8d30adefb2ebc1adfb686e0461eb5cc21845727ef53ed61d"
+)
+_PINNED_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (SVC_APPLICABILITY_FILE_UNREADABLE, "_pinned_file_readable"),
+    (SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, "_pinned_file_digest_matches"),
+    (SVC_APPLICABILITY_FILE_NOT_BOUND, "_pinned_records_bound"),
 )
 
 REPLAY_RECORDS_UNREADABLE: Final[str] = "REPLAY_RECORDS_UNREADABLE"
@@ -310,6 +339,98 @@ def _seal(
         package_sha256=record["package_sha256"],
         reason_code=reason_code,
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The command's inputs (D43-04, R43-07, R43-14)
+# ---------------------------------------------------------------------------------------------
+
+
+def _read_pinned_bytes(repository_root: object) -> bytes | None:
+    """The pinned applicability file's bytes under the repository root, or None when unreadable."""
+    try:
+        return (Path(repository_root) / PINNED_APPLICABILITY_RELATIVE_PATH).read_bytes()
+    except (OSError, TypeError, ValueError):
+        return None
+
+
+def _pinned_file_readable(data: object) -> bool:
+    """True when the bytes decode as UTF-8 JSON to an object. Never raises."""
+    if type(data) is not bytes:
+        return False
+    try:
+        return type(json.loads(data.decode("utf-8"))) is dict
+    except (ValueError, RecursionError):
+        return False
+
+
+def _pinned_file_digest_matches(data: object) -> bool:
+    """True when the bytes' sha256 is the pinned constant, read at call time. Never raises."""
+    return type(data) is bytes and chain.sha256_hex(data) == PINNED_APPLICABILITY_SHA256
+
+
+def _pinned_records_bound(data: object) -> bool:
+    """True when the records name exactly the approved controls, are of the package kind, and
+    every record's one citation is the confirmed EMS triple (D43-04). Never raises."""
+    if type(data) is not bytes:
+        return False
+    try:
+        records = json.loads(data.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return False
+    if type(records) is not dict:
+        return False
+    if sorted(records) != sorted(request_contract.APPROVED_CONTROL_IDS):
+        return False
+    wanted = [
+        {
+            "ems_commit": request_contract.CONFIRMED_EMS_COMMIT,
+            "path": request_contract.AUTHORITY_PATH,
+            "blob": request_contract.CONFIRMED_AUTHORITY_BLOB,
+        }
+    ]
+    for record in records.values():
+        if type(record) is not dict or record.get("applicability_rule_citations") != wanted:
+            return False
+    return fixture_run.document_kind_of(records) == fixture_run.PACKAGE_KIND
+
+
+def _read_json_file(path: object) -> tuple[bool, object]:
+    """`(True, value)` when the file reads, decodes as UTF-8 and parses as JSON (a JSON null is
+    `(True, None)`); `(False, None)` otherwise (R43-07)."""
+    try:
+        return True, json.loads(Path(path).read_bytes().decode("utf-8"))
+    except (OSError, TypeError, ValueError, RecursionError):
+        return False, None
+
+
+def _parse_arguments(arguments: object) -> dict | None:
+    """The closed hand-written parser of the seven flags (R43-14).
+
+    Exactly fourteen string tokens, `--flag value` for each flag once, in any order. Anything else
+    is None: a help flag, an unknown or abbreviated flag, `--flag=value`, a missing or repeated
+    flag, an odd token count, a non-string token, or a value starting with `--`.
+    """
+    flags = {
+        "--request": "request",
+        "--authorization": "authorization",
+        "--fixture-dir": "fixture_dir",
+        "--store-root": "store_root",
+        "--repository-root": "repository_root",
+        "--now": "now",
+        "--hayes-commit": "hayes_commit",
+    }
+    if type(arguments) is not list or len(arguments) != 2 * len(flags):
+        return None
+    if any(type(token) is not str for token in arguments):
+        return None
+    parsed: dict[str, str] = {}
+    for flag, value in zip(arguments[0::2], arguments[1::2], strict=True):
+        key = flags.get(flag)
+        if key is None or key in parsed or value.startswith("--"):
+            return None
+        parsed[key] = value
+    return parsed
 
 
 # ---------------------------------------------------------------------------------------------
@@ -595,3 +716,48 @@ def replay(
         if chain.record_bytes(record) != terminal_bytes:
             found.add(REPLAY_TERMINAL_DIFFERS)
     return tuple(code for code in REPLAY_FINDING_CODES if code in found)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The one `-m` command: one JSON envelope line on stdout and the ruled exit (D43-17).
+
+    Order: the arguments, the request and authorization files, the instant and the commit (each
+    exit 35), the pinned applicability file (exit 34), then `run` (0, 30-33, or 35 for a fixture
+    unreadable before a run, R43-03). Every root is a `Path` of the given string, never resolved.
+    """
+    arguments = sys.argv[1:] if argv is None else argv
+    envelope = _envelope(reason_code=SVC_ARGUMENTS_REFUSED)
+    parsed = globals()["_parse_arguments"](arguments)
+    if parsed is not None:
+        request_read, request = _read_json_file(parsed["request"])
+        authorization_read, authorization = _read_json_file(parsed["authorization"])
+        if (
+            request_read
+            and authorization_read
+            and request_contract.is_utc_instant(parsed["now"])
+            and request_contract._matches(
+                request_contract.COMMIT_SHA_PATTERN, parsed["hayes_commit"]
+            )
+        ):
+            data = _read_pinned_bytes(parsed["repository_root"])
+            code = _first_refusal(_PINNED_CHECKS, data)
+            if code is not None:
+                envelope = _envelope(reason_code=code)
+            else:
+                envelope = run(
+                    request,
+                    authorization,
+                    applicability_records=json.loads(data.decode("utf-8")),
+                    fixture_directory=Path(parsed["fixture_dir"]),
+                    consumed_ids=frozenset(),
+                    now=parsed["now"],
+                    hayes_code_commit=parsed["hayes_commit"],
+                    store_root=Path(parsed["store_root"]),
+                    repository_root=Path(parsed["repository_root"]),
+                )
+    sys.stdout.write(json.dumps(envelope, sort_keys=True) + "\n")
+    return exit_code_of(envelope)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

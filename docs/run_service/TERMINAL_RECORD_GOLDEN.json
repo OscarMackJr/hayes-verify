@@ -1,0 +1,250 @@
+{
+  "cause_code": null,
+  "control_accounting": [
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-009",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-009",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-009, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-010",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-010",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-010, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-011",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-011",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-011, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-012",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-012",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-012, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-013",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-013",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-013, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-014",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-014",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-014, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-015",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-015",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-015, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-017",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-017",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-017, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-018",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-018",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-018, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-019",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-019",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-019, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-020",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-020",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-020, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-021",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-021",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-021, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-022",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-022",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-022, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-030",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-030",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-030, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-033",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-033",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-033, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-039",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-039",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-039, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-042",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-042",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-042, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-052",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-052",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-052, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-062",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-062",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-062, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-075",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-075",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-075, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    },
+    {
+      "accounting_state": "EVALUATED",
+      "control_id": "EMS-CTRL-079",
+      "outcome": "UNSUPPORTED",
+      "reason_code": null,
+      "unresolved_condition": {
+        "condition_code": "EVALUATOR_NOT_INVOKED",
+        "control_id": "EMS-CTRL-079",
+        "detail": "EVALUATOR_NOT_INVOKED: UNSUPPORTED for EMS-CTRL-079, condition codes [EVALUATOR_NOT_INVOKED, EMS_NOT_APPLICABLE_RULE_ABSENT]"
+      }
+    }
+  ],
+  "known_limitations": [
+    "This document was produced by a fixture run over committed fixtures. It is not a live assessment. It carries no aggregate score and no compliance claim.",
+    "This run's authorization is recorded as consumed only by this run's CONSUMED event; no consumed-authorization ledger exists before Phase 44, so a different request naming the same authorization is not refused as already consumed."
+  ],
+  "manifest_sha256": "570ccc194a2e90bba4ada184c51f9f6a09a1c7dca26a3da25d5cea8a104e0687",
+  "package_sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+  "reason_code": null,
+  "record_kind": "RUN_SERVICE_TERMINAL_RECORD",
+  "request_digest": "fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09",
+  "run_id": "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09",
+  "schema_version": "1",
+  "sealed_at_utc": "2026-10-17T12:00:00Z",
+  "stopped_at": null,
+  "terminal_state": "SEALED"
+}

@@ -90,6 +90,33 @@ APPLICABILITY_FILE_CODES: Final[tuple[str, ...]] = (
     SVC_APPLICABILITY_FILE_NOT_BOUND,
 )
 
+REPLAY_RECORDS_UNREADABLE: Final[str] = "REPLAY_RECORDS_UNREADABLE"
+REPLAY_SEAL_INCONSISTENT: Final[str] = "REPLAY_SEAL_INCONSISTENT"
+REPLAY_REQUEST_MISMATCH: Final[str] = "REPLAY_REQUEST_MISMATCH"
+REPLAY_AUTHORIZATION_MISMATCH: Final[str] = "REPLAY_AUTHORIZATION_MISMATCH"
+REPLAY_CORPUS_MISMATCH: Final[str] = "REPLAY_CORPUS_MISMATCH"
+REPLAY_APPLICABILITY_NOT_BOUND: Final[str] = "REPLAY_APPLICABILITY_NOT_BOUND"
+REPLAY_STOP_DIFFERS: Final[str] = "REPLAY_STOP_DIFFERS"
+REPLAY_PACKAGE_ABSENT: Final[str] = "REPLAY_PACKAGE_ABSENT"
+REPLAY_PACKAGE_UNREBUILDABLE: Final[str] = "REPLAY_PACKAGE_UNREBUILDABLE"
+REPLAY_PACKAGE_DIFFERS: Final[str] = "REPLAY_PACKAGE_DIFFERS"
+REPLAY_TERMINAL_UNREBUILDABLE: Final[str] = "REPLAY_TERMINAL_UNREBUILDABLE"
+REPLAY_TERMINAL_DIFFERS: Final[str] = "REPLAY_TERMINAL_DIFFERS"
+REPLAY_FINDING_CODES: Final[tuple[str, ...]] = (
+    REPLAY_RECORDS_UNREADABLE,
+    REPLAY_SEAL_INCONSISTENT,
+    REPLAY_REQUEST_MISMATCH,
+    REPLAY_AUTHORIZATION_MISMATCH,
+    REPLAY_CORPUS_MISMATCH,
+    REPLAY_APPLICABILITY_NOT_BOUND,
+    REPLAY_STOP_DIFFERS,
+    REPLAY_PACKAGE_ABSENT,
+    REPLAY_PACKAGE_UNREBUILDABLE,
+    REPLAY_PACKAGE_DIFFERS,
+    REPLAY_TERMINAL_UNREBUILDABLE,
+    REPLAY_TERMINAL_DIFFERS,
+)
+
 _INPUT_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (terminal.SVC_APPLICABILITY_NOT_BOUND, "_applicability_bound"),
     (terminal.SVC_FIXTURE_MANIFEST_UNREADABLE, "_fixture_readable"),
@@ -439,3 +466,132 @@ def exit_code_of(envelope: dict) -> int:
     if reason in (SVC_ARGUMENTS_REFUSED, terminal.SVC_FIXTURE_MANIFEST_UNREADABLE):
         return EXIT_ARGUMENTS_REFUSED
     raise ValueError(f"no exit for reason code {reason!r}")
+
+
+def replay(
+    run_id: object,
+    *,
+    request: object,
+    authorization: object,
+    applicability_records: object,
+    fixture_directory: object,
+    store_root: Path,
+    repository_root: Path,
+) -> tuple[str, ...]:
+    """Replay one sealed run from the inputs its manifest binds; `()` when everything matches.
+
+    D43-05, R43-09, R43-12. Replay reads the manifest, the events and the sealed files through the
+    store's readers, checks the R43-05 cross-check `seal_problems`, checks the supplied request
+    and authorization against the manifest's digests, and rebuilds and compares byte for byte. A
+    SEALED run rebuilds both the package and the terminal record; a BLOCKED or FAILED run
+    re-derives its stop from the supplied inputs and rebuilds the terminal record only. Findings
+    are returned in `REPLAY_FINDING_CODES` order. Replay writes nothing.
+
+    Total over exactly these classes: a store refusal or ValueError from the readers, a
+    TypeError or ValueError from serialising the request or authorization, the demo3 refusal from
+    `build_document`, and a ValueError from `terminal_record_for`. Any other exception raised
+    inside `build_document` propagates (T-43-54).
+    """
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    try:
+        manifest_bytes, events = store.read_run(run_id=run_id, **roots)
+        package_bytes, terminal_bytes = store.read_sealed_files(run_id=run_id, **roots)
+    except (store.StoreRefusedError, ValueError):
+        return (REPLAY_RECORDS_UNREADABLE,)
+    manifest = chain.manifest_document(manifest_bytes)
+    if manifest is None:
+        return (REPLAY_RECORDS_UNREADABLE,)
+    if (
+        terminal.seal_problems(
+            manifest_bytes=manifest_bytes, events=events, terminal_bytes=terminal_bytes
+        )
+        != ()
+    ):
+        return (REPLAY_SEAL_INCONSISTENT,)
+    found: set[str] = set()
+    for supplied, field, code in (
+        (request, "request_record_sha256", REPLAY_REQUEST_MISMATCH),
+        (authorization, "authorization_record_sha256", REPLAY_AUTHORIZATION_MISMATCH),
+    ):
+        try:
+            if chain.sha256_hex(chain.record_bytes(supplied)) != manifest[field]:
+                found.add(code)
+        except (TypeError, ValueError):
+            found.add(code)
+    if found:
+        return tuple(code for code in REPLAY_FINDING_CODES if code in found)
+    # The cross-check passed, so the last event is the single final event and both it and the
+    # terminal record are canonical documents.
+    final_event = chain._canonical_document(events[-1][1])
+    stored_record = chain._canonical_document(terminal_bytes)
+    terminal_state = final_event["entered_state"]
+    reason_code = final_event.get("reason_code")
+    sealed_at_utc = final_event["entered_at_utc"]
+    rebuilding = {
+        "fixture_directory": fixture_directory,
+        "applicability_records": applicability_records,
+        "repository_root": repository_root,
+    }
+    if terminal_state == lifecycle.SEALED:
+        if _acceptance_digest(fixture_directory) != manifest["fixture_corpus_sha256"]:
+            found.add(REPLAY_CORPUS_MISMATCH)
+        if not _applicability_bound(applicability_records, manifest, fixture_directory):
+            found.add(REPLAY_APPLICABILITY_NOT_BOUND)
+        if found:
+            return tuple(code for code in REPLAY_FINDING_CODES if code in found)
+        if package_bytes is None:
+            return (REPLAY_PACKAGE_ABSENT,)
+        try:
+            package = fixture_run.build_document(**rebuilding)
+        except fixture_run.FixtureRunRefusedError:
+            return (REPLAY_PACKAGE_UNREBUILDABLE,)
+        bindings = package.get("bindings") if isinstance(package, dict) else None
+        bound_corpus = bindings.get("fixture_corpus_sha256") if isinstance(bindings, dict) else None
+        if (
+            chain.record_bytes(package) != package_bytes
+            or bound_corpus != manifest["fixture_corpus_sha256"]
+        ):
+            found.add(REPLAY_PACKAGE_DIFFERS)
+        stop = {"stopped_at": None, "reason_code": None, "cause_code": None}
+    else:
+        package = None
+        derived = _first_refusal(_INPUT_CHECKS, applicability_records, manifest, fixture_directory)
+        if terminal_state == lifecycle.BLOCKED:
+            if derived is None or derived != reason_code:
+                return (REPLAY_STOP_DIFFERS,)
+            cause_code = None
+        elif derived is not None:
+            return (REPLAY_STOP_DIFFERS,)
+        elif reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED:
+            try:
+                fixture_run.build_document(**rebuilding)
+            except fixture_run.FixtureRunRefusedError as exc:
+                if exc.code != stored_record["cause_code"]:
+                    return (REPLAY_STOP_DIFFERS,)
+                cause_code = exc.code
+            else:
+                return (REPLAY_STOP_DIFFERS,)
+        else:
+            # SVC_PACKAGE_PUBLISH_REFUSED and SVC_RUN_RAISED_UNEXPECTEDLY depend on store or
+            # exception state no input reproduces; the cross-check binds them (T-43-50).
+            cause_code = stored_record["cause_code"]
+        stop = {
+            "stopped_at": chain.current_state(events[:-1]),
+            "reason_code": reason_code,
+            "cause_code": cause_code,
+        }
+    try:
+        record = terminal.terminal_record_for(
+            manifest=manifest,
+            manifest_sha256=chain.sha256_hex(manifest_bytes),
+            terminal_state=terminal_state,
+            package=package,
+            sealed_at_utc=sealed_at_utc,
+            **stop,
+        )
+    except ValueError:
+        found.add(REPLAY_TERMINAL_UNREBUILDABLE)
+    else:
+        if chain.record_bytes(record) != terminal_bytes:
+            found.add(REPLAY_TERMINAL_DIFFERS)
+    return tuple(code for code in REPLAY_FINDING_CODES if code in found)

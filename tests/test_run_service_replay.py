@@ -1,0 +1,374 @@
+"""Phase 43 plan 05, replay: a completed run's package and terminal record rebuild byte for byte.
+
+* TERM-04 / SC4 / D43-05 / R43-09: a clean run replays to `()`, its package equals the committed
+  `docs/demo3/FIXTURE_RUN_PACKAGE.json` and its terminal record equals the new terminal golden
+  `docs/run_service/TERMINAL_RECORD_GOLDEN.json`, both byte for byte; replay writes nothing.
+* T-43-41: the terminal golden is checked independently of the code that produced it, against the
+  demo3 golden, the hand-computed manifest digest and the digest pre-registered at planning.
+* Each planted difference is reported with its own `REPLAY_*` code (exact tuples). The compound
+  tuples are derived from the replay contract, not measured.
+* R43-12: a BLOCKED or FAILED run rebuilds and compares only its terminal record; its stop is
+  re-derived from the supplied inputs, and a non-reproduced stop is REPLAY_STOP_DIFFERS.
+* R43-05: replay reads the named cross-check `seal_problems`.
+
+Every store is a fresh fake repository under `tmp_path` (`_case`); every test-side file change
+happens under `tmp_path`. Rebindings go through the `monkeypatch` fixture parameter and are undone
+with `monkeypatch.undo()`.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_run_service_replay.py
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+from typing import Final
+
+import pytest
+from demo3_applicability_seam import seam_applicability_records
+from demo3_fixture_run_corpus import CLEAN_DIRECTORY, MISMATCH_DIRECTORY
+from jsonschema import Draft202012Validator
+from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUEST
+from test_run_service_entry import (
+    HAYES_COMMIT,
+    PACKAGE_GOLDEN_PATH,
+    PINNED_RECORDS,
+    REPO_ROOT,
+    _case,
+    _checker,
+    _planted_unusable_corpus,
+    _run,
+    _sealed_state,
+    _snapshot,
+)
+
+import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as entry
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_request as request_contract
+from hayes_verify import run_service_terminal as terminal
+from hayes_verify.demo1a_contracts import CONTROL_OUTCOMES, is_success_shaped
+
+TERMINAL_GOLDEN_PATH: Final[Path] = (
+    REPO_ROOT / "docs" / "run_service" / "TERMINAL_RECORD_GOLDEN.json"
+)
+SCHEMA_PATH: Final[Path] = REPO_ROOT / "schemas" / "run_service_terminal_record.schema.json"
+TERMINAL_LENGTH: Final[int] = 9862
+TERMINAL_SHA256: Final[str] = "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+MANIFEST_SHA256: Final[str] = "570ccc194a2e90bba4ada184c51f9f6a09a1c7dca26a3da25d5cea8a104e0687"
+PACKAGE_SHA256: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+CODE_NAMES: Final[tuple[str, ...]] = (
+    "REPLAY_RECORDS_UNREADABLE",
+    "REPLAY_SEAL_INCONSISTENT",
+    "REPLAY_REQUEST_MISMATCH",
+    "REPLAY_AUTHORIZATION_MISMATCH",
+    "REPLAY_CORPUS_MISMATCH",
+    "REPLAY_APPLICABILITY_NOT_BOUND",
+    "REPLAY_STOP_DIFFERS",
+    "REPLAY_PACKAGE_ABSENT",
+    "REPLAY_PACKAGE_UNREBUILDABLE",
+    "REPLAY_PACKAGE_DIFFERS",
+    "REPLAY_TERMINAL_UNREBUILDABLE",
+    "REPLAY_TERMINAL_DIFFERS",
+)
+
+
+def _replay(store_root: Path, repository_root: Path, run_id: str, **overrides) -> tuple:
+    arguments = {
+        "request": copy.deepcopy(VALID_REQUEST),
+        "authorization": copy.deepcopy(VALID_AUTHORIZATION),
+        "applicability_records": copy.deepcopy(PINNED_RECORDS),
+        "fixture_directory": CLEAN_DIRECTORY,
+        "store_root": store_root,
+        "repository_root": repository_root,
+        **overrides,
+    }
+    return entry.replay(run_id, **arguments)
+
+
+def _sealed_run(tmp_path: Path, **overrides) -> tuple[Path, Path, str]:
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root, **overrides)
+    return store_root, repository_root, envelope["run_id"]
+
+
+def _run_file(store_root: Path, run_id: str, *parts: str) -> Path:
+    return store_root.joinpath("runs", run_id, *parts)
+
+
+def _stored_package(store_root: Path, run_id: str) -> dict:
+    return json.loads(_run_file(store_root, run_id, "package.json").read_bytes())
+
+
+class _Counting:
+    """A wrapper around the real `build_document` that records each call's demo3 refusal."""
+
+    def __init__(self) -> None:
+        self.original = fixture_run.build_document
+        self.refusals: list[str | None] = []
+
+    def __call__(self, **arguments: object) -> dict:
+        try:
+            document = self.original(**arguments)
+        except fixture_run.FixtureRunRefusedError as exc:
+            self.refusals.append(exc.code)
+            raise
+        self.refusals.append(None)
+        return document
+
+
+# ---------------------------------------------------------------------------------------------
+# SC4: byte-for-byte replay and the independent golden
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_sealed_run_replays_byte_for_byte(tmp_path: Path) -> None:
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    assert run_id == RUN_ID
+    package = _run_file(store_root, run_id, "package.json").read_bytes()
+    terminal_bytes = _run_file(store_root, run_id, "terminal.json").read_bytes()
+    assert package == PACKAGE_GOLDEN_PATH.read_bytes()
+    assert terminal_bytes == TERMINAL_GOLDEN_PATH.read_bytes()
+    before = _snapshot(store_root, repository_root)
+    assert before
+    assert _replay(store_root, repository_root, run_id) == ()
+    assert _snapshot(store_root, repository_root) == before
+
+
+def test_the_terminal_golden_is_independently_consistent() -> None:
+    data = TERMINAL_GOLDEN_PATH.read_bytes()
+    assert len(data) == TERMINAL_LENGTH
+    assert hashlib.sha256(data).hexdigest() == TERMINAL_SHA256
+    record = json.loads(data)
+    assert chain.record_bytes(record) == data
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    Draft202012Validator(schema).validate(record)
+    clean_digest = fixture_run.fixture_corpus_sha256(fixture_run.load_fixture(CLEAN_DIRECTORY))
+    manifest = chain.manifest_for(
+        copy.deepcopy(VALID_REQUEST),
+        copy.deepcopy(VALID_AUTHORIZATION),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=clean_digest,
+    )
+    assert terminal.terminal_record_problems(record, manifest) == ()
+    assert record["record_kind"] == "RUN_SERVICE_TERMINAL_RECORD"
+    assert record["terminal_state"] == "SEALED"
+    manifest_sha256 = hashlib.sha256(chain.record_bytes(manifest)).hexdigest()
+    assert record["manifest_sha256"] == manifest_sha256 == MANIFEST_SHA256
+    package_bytes = PACKAGE_GOLDEN_PATH.read_bytes()
+    assert record["package_sha256"] == hashlib.sha256(package_bytes).hexdigest() == PACKAGE_SHA256
+    package = json.loads(package_bytes)
+    expected = []
+    for control in package["controls"]:
+        output = control["evaluator_output"]
+        result = output["control_result"]
+        outcome = None if result is None else result["outcome"]
+        expected.append((control["control_id"], outcome, output["unresolved_condition"]))
+    rows = record["control_accounting"]
+    assert len(rows) == 21
+    assert [
+        (row["control_id"], row["outcome"], row["unresolved_condition"]) for row in rows
+    ] == expected
+    assert [row["control_id"] for row in rows] == manifest["control_ids"]
+    assert record["sealed_at_utc"] == NOW == "2026-10-17T12:00:00Z"
+    assert record["run_id"] == request_contract.run_id_for(VALID_REQUEST) == RUN_ID
+
+
+# ---------------------------------------------------------------------------------------------
+# Planted differences, each with its own code
+# ---------------------------------------------------------------------------------------------
+
+
+def test_replay_reports_each_planted_difference(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    shuffled = copy.deepcopy(VALID_REQUEST)
+    shuffled["control_ids"] = list(reversed(shuffled["control_ids"]))
+    assert shuffled["control_ids"] != VALID_REQUEST["control_ids"]
+    other_window = copy.deepcopy(VALID_AUTHORIZATION)
+    other_window["window_end_utc"] = "2026-10-31T00:00:00Z"
+    assert other_window["window_end_utc"] != VALID_AUTHORIZATION["window_end_utc"]
+    seam = seam_applicability_records(sorted(PINNED_RECORDS))
+    input_cases = (
+        ({"request": shuffled}, ("REPLAY_REQUEST_MISMATCH",)),
+        ({"authorization": other_window}, ("REPLAY_AUTHORIZATION_MISMATCH",)),
+        ({"fixture_directory": MISMATCH_DIRECTORY}, ("REPLAY_CORPUS_MISMATCH",)),
+        ({"applicability_records": seam}, ("REPLAY_APPLICABILITY_NOT_BOUND",)),
+    )
+    for overrides, expected in input_cases:
+        assert _replay(store_root, repository_root, run_id, **overrides) == expected, overrides
+    assert _replay(store_root, repository_root, run_id) == ()
+
+    # The stored package bytes overwritten with a planted, re-canonicalised copy.
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    planted = _stored_package(store_root, run_id)
+    planted["controls"][0]["cited_records"].append("EV-9999")
+    _run_file(store_root, run_id, "package.json").write_bytes(chain.record_bytes(planted))
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_PACKAGE_DIFFERS",)
+
+    # The stored package removed.
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    _run_file(store_root, run_id, "package.json").unlink()
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_PACKAGE_ABSENT",)
+
+    # `build_document` rebound during replay only.
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    real = _stored_package(store_root, run_id)
+
+    def refusing(**_arguments: object) -> dict:
+        raise fixture_run.FixtureRunRefusedError("FIXTURE_MANIFEST_UNUSABLE", "planted refusal")
+
+    def detail_changed(**_arguments: object) -> dict:
+        document = copy.deepcopy(real)
+        document["controls"][0]["evaluator_output"]["unresolved_condition"]["detail"] = (
+            "planted detail"
+        )
+        return document
+
+    def test_only_kind(**_arguments: object) -> dict:
+        document = copy.deepcopy(real)
+        document["record_kind"] = "DEMO3_FIXTURE_RUN_TEST_ONLY_ARTIFACT"
+        return document
+
+    rebound_cases = (
+        (refusing, ("REPLAY_PACKAGE_UNREBUILDABLE",)),
+        (detail_changed, ("REPLAY_PACKAGE_DIFFERS", "REPLAY_TERMINAL_DIFFERS")),
+        (test_only_kind, ("REPLAY_PACKAGE_DIFFERS", "REPLAY_TERMINAL_UNREBUILDABLE")),
+    )
+    for rebound, expected in rebound_cases:
+        monkeypatch.setattr(fixture_run, "build_document", rebound)
+        found = _replay(store_root, repository_root, run_id)
+        monkeypatch.undo()
+        assert found == expected, rebound.__name__
+    assert _replay(store_root, repository_root, run_id) == ()
+
+    # An uncoded exception inside `build_document` propagates and leaves the store unchanged.
+    def raising(**_arguments: object) -> dict:
+        raise KeyError("planted uncoded error")
+
+    before = _snapshot(store_root, repository_root)
+    monkeypatch.setattr(fixture_run, "build_document", raising)
+    with pytest.raises(KeyError):
+        _replay(store_root, repository_root, run_id)
+    monkeypatch.undo()
+    assert _snapshot(store_root, repository_root) == before
+
+
+# ---------------------------------------------------------------------------------------------
+# R43-12: BLOCKED and FAILED runs replay their terminal record only
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_blocked_or_failed_run_replays_its_terminal_record_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seam = seam_applicability_records(sorted(PINNED_RECORDS))
+    blocked = _sealed_run(tmp_path, applicability_records=seam)
+    unusable = _planted_unusable_corpus(tmp_path)
+    failed = _sealed_run(tmp_path, fixture_directory=unusable)
+    for (store_root, repository_root, run_id), state, reason in (
+        (blocked, "BLOCKED", "SVC_APPLICABILITY_NOT_BOUND"),
+        (failed, "FAILED", "SVC_FIXTURE_ASSEMBLY_REFUSED"),
+    ):
+        record = _sealed_state(store_root, repository_root, run_id)["record"]
+        assert (record["terminal_state"], record["reason_code"]) == (state, reason)
+
+    counting = _Counting()
+    monkeypatch.setattr(fixture_run, "build_document", counting)
+    store_root, repository_root, run_id = blocked
+    assert _replay(store_root, repository_root, run_id, applicability_records=seam) == ()
+    assert counting.refusals == []
+    store_root, repository_root, run_id = failed
+    assert _replay(store_root, repository_root, run_id, fixture_directory=unusable) == ()
+    assert counting.refusals == ["FIXTURE_MANIFEST_UNUSABLE"]
+    monkeypatch.undo()
+
+    # No package is read or compared: a planted package beside the record changes nothing.
+    for (store_root, repository_root, run_id), overrides in (
+        (blocked, {"applicability_records": seam}),
+        (failed, {"fixture_directory": unusable}),
+    ):
+        assert not _run_file(store_root, run_id, "package.json").exists()
+        _run_file(store_root, run_id, "package.json").write_bytes(b"planted package bytes\n")
+        assert _replay(store_root, repository_root, run_id, **overrides) == ()
+
+    # Planted-mismatch controls: the stop is not reproduced by these inputs.
+    store_root, repository_root, run_id = blocked
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+    store_root, repository_root, run_id = failed
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+
+    # The BLOCKED record rewritten with another stopped_at and its final event re-cited.
+    store_root, repository_root, run_id = blocked
+    rewritten = _sealed_state(store_root, repository_root, run_id)["record"]
+    rewritten["stopped_at"] = "VALIDATED"
+    data = chain.record_bytes(rewritten)
+    _run_file(store_root, run_id, "terminal.json").write_bytes(data)
+    event_path = _run_file(store_root, run_id, "events", "0004-BLOCKED.json")
+    event = json.loads(event_path.read_bytes())
+    event["terminal_record_sha256"] = hashlib.sha256(data).hexdigest()
+    event_path.write_bytes(chain.record_bytes(event))
+    assert _checker(_sealed_state(store_root, repository_root, run_id)) == (
+        "TERMINAL_STOPPED_AT_MISMATCH",
+    )
+    found = _replay(store_root, repository_root, run_id, applicability_records=seam)
+    assert found == ("REPLAY_SEAL_INCONSISTENT",)
+
+    # A raised-unexpectedly FAILED run replays from the stored record (T-43-50).
+    def raising(**_arguments: object) -> dict:
+        raise KeyError("planted uncoded error")
+
+    monkeypatch.setattr(fixture_run, "build_document", raising)
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    monkeypatch.undo()
+    record = _sealed_state(store_root, repository_root, run_id)["record"]
+    assert (record["reason_code"], record["cause_code"]) == ("SVC_RUN_RAISED_UNEXPECTEDLY", None)
+    counting = _Counting()
+    monkeypatch.setattr(fixture_run, "build_document", counting)
+    assert _replay(store_root, repository_root, run_id) == ()
+    assert counting.refusals == []
+    monkeypatch.undo()
+
+
+# ---------------------------------------------------------------------------------------------
+# R43-05: the cross-check, and the codes themselves
+# ---------------------------------------------------------------------------------------------
+
+
+def test_replay_reads_the_cross_check(tmp_path: Path) -> None:
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    _run_file(store_root, run_id, "events", "0007-SEALED.json").unlink()
+    assert _checker(_sealed_state(store_root, repository_root, run_id)) == (
+        "TERMINAL_RECORD_ORPHANED",
+    )
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_SEAL_INCONSISTENT",)
+
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    altered = _sealed_state(store_root, repository_root, run_id)["record"]
+    altered["sealed_at_utc"] = "2026-10-18T12:00:00Z"
+    _run_file(store_root, run_id, "terminal.json").write_bytes(chain.record_bytes(altered))
+    assert _checker(_sealed_state(store_root, repository_root, run_id)) == (
+        "TERMINAL_CITATION_MISMATCH",
+        "TERMINAL_INSTANT_MISMATCH",
+    )
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_SEAL_INCONSISTENT",)
+
+    unknown = "SVC-" + "0" * 64
+    assert _replay(store_root, repository_root, unknown) == ("REPLAY_RECORDS_UNREADABLE",)
+    assert _replay(store_root, repository_root, "not a run id") == ("REPLAY_RECORDS_UNREADABLE",)
+
+
+def test_the_replay_codes_equal_their_names() -> None:
+    values = [getattr(entry, name) for name in CODE_NAMES]
+    assert values == list(CODE_NAMES)
+    assert len(set(values)) == 12
+    for value in values:
+        assert not is_success_shaped(value), value
+        assert value not in CONTROL_OUTCOMES, value
+    assert entry.REPLAY_FINDING_CODES == CODE_NAMES

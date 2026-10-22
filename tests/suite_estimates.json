@@ -39,8 +39,8 @@
     },
     {
       "path": "tests/test_run_service_entry_gates.py",
-      "seconds": 1.96,
-      "summary_line": "13 passed in 1.96s"
+      "seconds": 13.19,
+      "summary_line": "14 passed in 13.19s"
     },
     {
       "path": "tests/test_run_service_entry_sources.py",

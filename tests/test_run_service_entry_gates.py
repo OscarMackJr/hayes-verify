@@ -14,7 +14,8 @@ What this proves.
   the applicability resolver are outside its closure.
 * SC5, static half: the entry's first-party closure (the measured 15 modules plus the entry) names
   no environment-variable reader, and its module-location reads, including the path-resolving
-  calls (R43-15), are exactly the eight measured sites.
+  calls (R43-15), are exactly the fifteen measured `(module, name, line)` sites under eight
+  `(module, name)` pairs (GC43-WR-02).
 * The entry writes only through the store (D43-01), reads no clock, spells no Phase 15 discovery
   token and no outcome token, catches `Exception` exactly once and never more broadly, and every
   stop code it references is in the terminal module's `STATE_OF_CODE` (D43-12).
@@ -98,6 +99,23 @@ MEASURED_LOCATION_READS: Final[frozenset[tuple[str, str]]] = frozenset(
         ("hayes_verify.run_service_store", "abso" + "lute"),
         ("hayes_verify.run_service_store", "real" + "path"),
     }
+)
+MEASURED_LOCATION_SITES: Final[tuple[tuple[str, str, int], ...]] = (
+    ("hayes_verify.aa4_run_record_sink", _LOCATION, 43),
+    ("hayes_verify.aa4_run_record_sink", "res" + "olve", 43),
+    ("hayes_verify.aa4_run_record_sink", "res" + "olve", 91),
+    ("hayes_verify.aa4_run_record_sink", "res" + "olve", 92),
+    ("hayes_verify.aa4_run_record_sink", "res" + "olve", 150),
+    ("hayes_verify.demo1a_assessment_package_writer", "real" + "path", 146),
+    ("hayes_verify.demo1a_contracts", _LOCATION, 42),
+    ("hayes_verify.demo1a_contracts", "res" + "olve", 42),
+    ("hayes_verify.demo1a_contracts", "res" + "olve", 78),
+    ("hayes_verify.demo1a_contracts", "res" + "olve", 79),
+    ("hayes_verify.demo3_fixture_run", "abso" + "lute", 590),
+    ("hayes_verify.demo3_fixture_run", "abso" + "lute", 673),
+    ("hayes_verify.run_service_store", "abso" + "lute", 200),
+    ("hayes_verify.run_service_store", "abso" + "lute", 317),
+    ("hayes_verify.run_service_store", "real" + "path", 167),
 )
 ENVIRONMENT_VARIABLE_NAMES: Final[frozenset[str]] = frozenset(
     {
@@ -185,6 +203,19 @@ def environment_variable_reads(paths: dict[str, Path]) -> list[tuple[str, str]]:
 def module_location_reads(paths: dict[str, Path]) -> list[tuple[str, str]]:
     """Every `(module, name)` reading the module location, the working directory or home."""
     return _named_reads(paths, LOCATION_NAMES)
+
+
+def module_location_sites(paths: dict[str, Path]) -> list[tuple[str, str, int]]:
+    """Every `(module, name, line)` site reading a location, one per node, never deduplicated."""
+    sites: list[tuple[str, str, int]] = []
+    for module_name, path in paths.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in LOCATION_NAMES:
+                sites.append((module_name, node.id, node.lineno))
+            elif isinstance(node, ast.Attribute) and node.attr in LOCATION_NAMES:
+                sites.append((module_name, node.attr, node.lineno))
+    return sorted(sites)
 
 
 def _call_name(call: ast.Call) -> str | None:
@@ -358,7 +389,12 @@ def test_the_entry_closure_reads_no_environment_variable() -> None:
     assert len(closure) == 16
     assert environment_variable_reads(closure) == []
     assert set(module_location_reads(closure)) == MEASURED_LOCATION_READS
-    assert len(module_location_reads(closure)) == 8
+    sites = module_location_sites(closure)
+    assert sites == list(MEASURED_LOCATION_SITES), sites
+    assert len(sites) == 15
+    assert {
+        (module, name) for module, name, _line in MEASURED_LOCATION_SITES
+    } == MEASURED_LOCATION_READS
 
 
 def test_the_env_read_gate_fires_on_planted_modules(tmp_path: Path) -> None:
@@ -421,6 +457,32 @@ def test_the_location_gate_reports_each_path_resolving_call(tmp_path: Path) -> N
             continue
         assert reads == [(full, expected)], (name, reads)
         assert (full, expected) not in MEASURED_LOCATION_READS, name
+
+
+def test_the_location_site_gate_is_load_bearing(monkeypatch, tmp_path: Path) -> None:
+    name = "hayes_verify.run_service_store"
+    text = (SRC / "run_service_store.py").read_text(encoding="utf-8")
+    clean = {name: _write(tmp_path, "store_copy.py", text)}
+    planted = {
+        name: _write(tmp_path, "store_plant.py", text + '_PLANT = Path("b").abso' + "lute()\n")
+    }
+    planted_line = len(text.splitlines()) + 1
+    measured = [site for site in MEASURED_LOCATION_SITES if site[0] == name]
+    assert len(measured) == 3
+    assert module_location_sites(clean) == measured
+    assert module_location_sites(planted) == sorted(
+        measured + [(name, "abso" + "lute", planted_line)]
+    )
+    assert module_location_reads(planted) == module_location_reads(clean)
+
+    def collapsed(paths: dict[str, Path]) -> list[tuple[str, str, int]]:
+        return sorted({(module, found, 0) for module, found in module_location_reads(paths)})
+
+    monkeypatch.setitem(globals(), "module_location_sites", collapsed)
+    assert module_location_sites(planted) == module_location_sites(clean)
+    monkeypatch.undo()
+    assert module_location_sites(planted) != module_location_sites(clean)
+    assert module_location_sites(clean) == measured
 
 
 def test_the_new_modules_discover_nothing_from_file_cwd_or_environment() -> None:

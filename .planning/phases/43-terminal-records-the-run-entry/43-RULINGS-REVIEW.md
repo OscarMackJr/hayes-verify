@@ -44,7 +44,39 @@ missing-source test cannot go RED). Which go into the gap plan?
 - "CR43-02 repo pin": Pin the criteria, design records and package schema read from
   --repository-root. This is larger and touches D43-02.
 
+## R43-17, header "CR43-05" (verbatim)
+
+**Question (verbatim):** CR43-05: a run that BLOCKs on an input check (e.g.
+SVC_APPLICABILITY_NOT_BOUND, exit 30) has already written its manifest under the request's run id,
+so a corrected retry with the same authorization gets STORE_RECORD_EXISTS (exit 33) forever in that
+store. How should Phase 43 handle it?
+
+**Selection (verbatim):** "Pre-run checks (Recommended)"
+
+**Option description (verbatim):** Move the input checks that need no store (applicability binding
+against the request's own pin, and the like) before submit_request, so they refuse at exit 35/34
+with nothing written and the authorization stays usable. Store-dependent checks still BLOCK after
+opening. This changes D43-10/R43-11's ordering for those checks.
+
+## R43-18, header "CR43-02" (verbatim)
+
+**Question (verbatim):** CR43-02: the criteria ruling, the design record, the design ruling and
+both package schemas are read from `--repository-root` with no pin, so a substituted tree seals
+SEALED with exit 0. How should they be pinned?
+
+**Selection (verbatim):** "Entry pin table (Recommended)"
+
+**Option description (verbatim):** A closed `PINNED_BOUND_FILE_SHA256S` table in run_service_entry
+(five digests measured from the tree at HEAD). `main` checks it before submission (exit 34, nothing
+written), as for the applicability file. `run` checks it before CONSUMED (BLOCKED). The manifest
+schema is unchanged.
+
 ## Not ruled
 
-- The CR43-05 method and the CR43-02 method (asked next).
+- Which input checks count as "need no store" under R43-17. The option says "applicability binding
+  against the request's own pin, and the like". The gap planner must list each check it moves,
+  with the reason it needs no store. Any check whose classification is not plain is a developer
+  stop, not a planner choice.
+- How R43-17's pre-run refusals map onto the existing exit codes 35/34. The planner proposes the
+  mapping, and anything outside 34/35 is a developer stop.
 - The Info findings CR43-07..CR43-11 were not asked about and are not ruled.

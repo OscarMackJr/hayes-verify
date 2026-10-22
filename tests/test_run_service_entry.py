@@ -198,6 +198,24 @@ MATRIX: Final[tuple[tuple, ...]] = (
         _ABSENT,
         35,
     ),
+    (
+        "applicability_miscited_before_run",
+        None,
+        None,
+        "SVC_APPLICABILITY_NOT_BOUND",
+        _ABSENT,
+        _ABSENT,
+        34,
+    ),
+    (
+        "applicability_seam_stamped_before_run",
+        None,
+        None,
+        "SVC_APPLICABILITY_NOT_BOUND",
+        _ABSENT,
+        _ABSENT,
+        34,
+    ),
 )
 POST_ACCEPTANCE: Final[tuple[tuple, ...]] = tuple(row for row in MATRIX if row[1] == "RUN_OPENED")
 PRE_RUN: Final[tuple[tuple, ...]] = tuple(row for row in MATRIX if row[1] != "RUN_OPENED")
@@ -205,7 +223,7 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 
 # The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
-assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (14, 10, 4)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (16, 10, 6)
 
 # R43-16 / R43-20 (CR43-03): the case plants a foreign `package.json` before the real publish, so
 # a package lies beside its FAILED record and the cross-check reports it.
@@ -339,16 +357,33 @@ def _planted_unusable_corpus(tmp_path: Path) -> Path:
     return directory
 
 
+def _skip_the_pre_run_applicability_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bypass the pre-run applicability copy in memory, so the post-open check is reached
+    (R43-17, R43-19). The caller undoes it."""
+    monkeypatch.setattr(
+        entry, "_pre_run_applicability_refusal", lambda *_arguments, **_keywords: None
+    )
+
+
 def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     """Drive one matrix case on a fresh fake repository and store; nothing is undone here."""
     store_root, repository_root = _case(tmp_path)
     overrides: dict = {}
     if case == "blocked_applicability_miscited":
+        _skip_the_pre_run_applicability_check(monkeypatch)
         records = _records()
         first = min(records)
         records[first]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
         overrides["applicability_records"] = records
     elif case == "blocked_applicability_seam_stamped":
+        _skip_the_pre_run_applicability_check(monkeypatch)
+        overrides["applicability_records"] = seam_applicability_records(sorted(PINNED_RECORDS))
+    elif case == "applicability_miscited_before_run":
+        records = _records()
+        first = min(records)
+        records[first]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+        overrides["applicability_records"] = records
+    elif case == "applicability_seam_stamped_before_run":
         overrides["applicability_records"] = seam_applicability_records(sorted(PINNED_RECORDS))
     elif case == "blocked_fixture_unreadable":
         _first_call_then(monkeypatch, _raise_os_error)
@@ -796,6 +831,63 @@ def test_a_fixture_manifest_that_is_not_an_object_is_refused_before_a_run(
     assert _files_under(store_root) == []
 
 
+def test_the_pre_run_applicability_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-17 and R43-19 (CR43-05): unbound records are refused before a run, exit 34, nothing
+    written, so a corrected retry with the same authorization seals in the same store. With the
+    pre-run copy disarmed in memory, the review's P7 reappears: BLOCKED 30, then exit 33."""
+
+    def miscited() -> dict:
+        records = _records()
+        records[min(records)]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+        return records
+
+    # Leg 1: refused before a run, nothing written.
+    store_root, repository_root = _case(tmp_path)
+    refused = _run(store_root, repository_root, applicability_records=miscited())
+    assert refused["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", refused
+    assert entry.exit_code_of(refused) == 34, refused
+    assert (refused["submission"], refused["run_id"], refused["terminal_state"]) == (
+        None,
+        None,
+        None,
+    ), refused
+    assert _files_under(store_root) == []
+    # Leg 2: the corrected retry in the same store seals; the authorization is still usable.
+    retried = _run(store_root, repository_root)
+    assert retried["terminal_state"] == "SEALED", retried
+    assert entry.exit_code_of(retried) == 0
+    assert retried["terminal_record_sha256"] == TERMINAL_SHA256
+    # Leg 3: disarmed in memory, the mis-cited run opens and BLOCKs, and the retry is refused (P7).
+    monkeypatch.setattr(
+        entry, "_pre_run_applicability_refusal", lambda *_arguments, **_keywords: None
+    )
+    store_root, repository_root = _case(tmp_path)
+    blocked = _run(store_root, repository_root, applicability_records=miscited())
+    assert blocked["terminal_state"] == "BLOCKED", blocked
+    assert blocked["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", blocked
+    assert entry.exit_code_of(blocked) == 30
+    assert len(list((store_root / "runs").iterdir())) == 1
+    occupied = _run(store_root, repository_root)
+    assert occupied["reason_code"] == "STORE_RECORD_EXISTS", occupied
+    assert entry.exit_code_of(occupied) == 33
+    # Leg 4: restored, the mis-cited run is refused before a run again.
+    monkeypatch.undo()
+    store_root, repository_root = _case(tmp_path)
+    restored = _run(store_root, repository_root, applicability_records=miscited())
+    assert restored["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", restored
+    assert restored["run_id"] is None and restored["terminal_state"] is None, restored
+    assert entry.exit_code_of(restored) == 34
+    assert _files_under(store_root) == []
+    # Leg 5: a request the contract refuses is still journaled; the check runs only when accepted.
+    store_root, repository_root = _case(tmp_path)
+    journaled = _run(store_root, repository_root, request=42, applicability_records=miscited())
+    assert journaled["submission"] == "REQUEST_JOURNALED", journaled
+    assert journaled["reason_code"] == "SVC_REQUEST_NOT_AN_OBJECT", journaled
+    assert entry.exit_code_of(journaled) == 32
+
+
 # ---------------------------------------------------------------------------------------------
 # R43-04 and T-43-12: exceptions and store refusals
 # ---------------------------------------------------------------------------------------------
@@ -808,6 +900,7 @@ def test_an_exception_before_consumption_is_not_caught(
         raise KeyError("planted error before consumption")
 
     monkeypatch.setattr(entry, "_applicability_bound", raising)
+    _skip_the_pre_run_applicability_check(monkeypatch)
     store_root, repository_root = _case(tmp_path)
     with pytest.raises(KeyError):
         _run(store_root, repository_root)
@@ -878,6 +971,7 @@ def test_a_store_refusal_while_sealing_reaches_exit_33(
     for overrides, last_event in legs:
         monkeypatch.setattr(fixture_run, "build_document", raising)
         monkeypatch.setattr(store, "publish_terminal_record", refuse_terminal)
+        _skip_the_pre_run_applicability_check(monkeypatch)
         store_root, repository_root = _case(tmp_path)
         envelope = _run(store_root, repository_root, **overrides)
         monkeypatch.undo()
@@ -942,6 +1036,7 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         (synthetic(reason_code="STORE_ROOT_ABSENT"), 33),
         (synthetic(reason_code="SVC_APPLICABILITY_FILE_NOT_BOUND"), 34),
         (synthetic(reason_code="SVC_BOUND_FILE_DIGEST_MISMATCH"), 34),
+        (synthetic(reason_code="SVC_APPLICABILITY_NOT_BOUND"), 34),
         (synthetic(reason_code="SVC_ARGUMENTS_REFUSED"), 35),
     )
     assert [entry.exit_code_of(envelope) for envelope, _exit in cases] == [

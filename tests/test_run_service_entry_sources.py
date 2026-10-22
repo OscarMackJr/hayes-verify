@@ -11,7 +11,8 @@
   and 21 NOT_EVALUATED rows (T-43-39).
 * D43-04 / T-43-07b: the entry's copied citation check agrees with the launcher's original
   `_citations_bound` on planted record sets, and its two extra conditions (the manifest's control
-  set and the package kind) are declared and asserted. Unbound records BLOCK before consumption.
+  set and the package kind) are declared and asserted. Unbound records are refused before a run,
+  exit 34, nothing written (R43-17, R43-19).
 
 Every plant is a copy of the committed clean corpus, changed in memory and written under
 `tmp_path`; every store is a fresh fake repository under `tmp_path` (`_case`). Expected codes are
@@ -39,6 +40,7 @@ from test_run_service_entry import (
     PACKAGE_GOLDEN_PATH,
     PINNED_RECORDS,
     _case,
+    _files_under,
     _run,
     _sealed_state,
 )
@@ -271,16 +273,17 @@ def test_the_applicability_check_agrees_with_the_launcher_original() -> None:
 
 
 @pytest.mark.parametrize("name", UNBOUND_SETS)
-def test_unbound_applicability_is_blocked_before_consumption(tmp_path: Path, name: str) -> None:
+def test_unbound_applicability_is_refused_before_a_run_at_exit_34_writing_nothing(
+    tmp_path: Path, name: str
+) -> None:
     store_root, repository_root = _case(tmp_path)
     envelope = _run(store_root, repository_root, applicability_records=_record_set(name))
-    assert envelope["terminal_state"] == "BLOCKED", envelope
-    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND"
-    assert entry.exit_code_of(envelope) == 30
-    state = _sealed_state(store_root, repository_root, envelope["run_id"])
-    assert state["record"]["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND"
-    assert state["record"]["stopped_at"] == "AUTHORIZED"
-    assert state["names"][-1] == "0004-BLOCKED.json"
-    entered = [json.loads(data)["entered_state"] for _name, data in state["events"]]
-    assert "CONSUMED" not in entered
-    assert not any("CONSUMED" in event_name for event_name in state["names"])
+    assert (envelope["submission"], envelope["run_id"], envelope["terminal_state"]) == (
+        None,
+        None,
+        None,
+    ), envelope
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+    assert entry.exit_code_of(envelope) == 34
+    assert not (store_root / "runs").exists()
+    assert _files_under(store_root) == []

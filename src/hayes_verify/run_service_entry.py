@@ -19,7 +19,9 @@ records are bound to the request's EMS triple and are of the package kind (D43-0
 manifest is readable, and its corpus digest equals the one the manifest bound at acceptance. A
 refusal seals BLOCKED at AUTHORIZED, so a refused input never spends the authorization. Once
 consumed, everything from `build_document` on FAILS. No request-target versus fixture-target check
-is made; the input-check list is closed at three (R43-10).
+is made; the input-check list is closed at three (R43-10). The applicability check also runs as a
+pre-run copy before `submit_request`, so unbound records are refused at exit 34 with nothing
+written (R43-17, R43-19).
 
 Consumption (D43-03): consumption is the CONSUMED event only. `consumed_ids` is an argument, and no
 consumed-authorization ledger exists before Phase 44. An identical request is refused by the
@@ -40,6 +42,10 @@ Rulings applied:
   checks it after the run opens and before the input checks and CONSUMED, sealing BLOCKED
   SVC_BOUND_FILES_NOT_PINNED at AUTHORIZED; replay re-derives that stop. An absent or
   unreadable file is the same refusal as a changed one.
+* R43-17 and R43-19 (CR43-05): for a request the pure contract accepts, `run` checks the
+  applicability binding over the request's own in-memory manifest before `submit_request`; a
+  refusal is exit 34 SVC_APPLICABILITY_NOT_BOUND with nothing written, so the authorization stays
+  usable. The post-open copy, the fixture checks and the bound-file check stay after the run opens.
 * R43-04: only after CONSUMED, an uncoded `Exception` seals FAILED with SVC_RUN_RAISED_UNEXPECTEDLY
   and a null cause. An interrupt outside `Exception` is never caught, and before CONSUMED nothing
   is caught.
@@ -335,6 +341,41 @@ def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> s
     return None
 
 
+def _pre_run_applicability_refusal(
+    request: object,
+    authorization: object,
+    applicability_records: object,
+    fixture_directory: object,
+    *,
+    consumed_ids: frozenset,
+    now: str,
+    hayes_code_commit: str,
+    fixture_corpus_sha256: str,
+) -> str | None:
+    """SVC_APPLICABILITY_NOT_BOUND when the records do not bind the request's own in-memory
+    manifest, else None (R43-17, R43-19).
+
+    A pre-run copy of `_applicability_bound`, looked up by name at call time, run before
+    `submit_request` and only for a request the pure contract accepts; any other request, or a
+    manifest that does not build, is None, and `submit_request` answers it as before.
+    """
+    try:
+        if request_contract.evaluate_request(request, authorization, consumed_ids, now) is not None:
+            return None
+        manifest = chain.manifest_for(
+            request,
+            authorization,
+            hayes_code_commit=hayes_code_commit,
+            fixture_corpus_sha256=fixture_corpus_sha256,
+        )
+    except (TypeError, ValueError):
+        return None
+    bound = globals()["_applicability_bound"](applicability_records, manifest, fixture_directory)
+    if bound is True:
+        return None
+    return terminal.SVC_APPLICABILITY_NOT_BOUND
+
+
 # ---------------------------------------------------------------------------------------------
 # Envelope and seal
 # ---------------------------------------------------------------------------------------------
@@ -567,6 +608,18 @@ def run(
     digest = globals()["_acceptance_digest"](fixture_directory)
     if digest is None:
         return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
+    code = globals()["_pre_run_applicability_refusal"](
+        request,
+        authorization,
+        applicability_records,
+        fixture_directory,
+        consumed_ids=consumed_ids,
+        now=now,
+        hayes_code_commit=hayes_code_commit,
+        fixture_corpus_sha256=digest,
+    )
+    if code is not None:
+        return _envelope(reason_code=code)
     try:
         submission, name = store.submit_request(
             request,
@@ -694,7 +747,11 @@ def exit_code_of(envelope: dict) -> int:
     reason = envelope.get("reason_code")
     if reason in _STORE_CODES:
         return EXIT_STORE_REFUSED
-    if reason in APPLICABILITY_FILE_CODES or reason in BOUND_FILE_CODES:
+    if (
+        reason in APPLICABILITY_FILE_CODES
+        or reason in BOUND_FILE_CODES
+        or reason == terminal.SVC_APPLICABILITY_NOT_BOUND
+    ):
         return EXIT_APPLICABILITY_FILE_REFUSED
     if reason in (SVC_ARGUMENTS_REFUSED, terminal.SVC_FIXTURE_MANIFEST_UNREADABLE):
         return EXIT_ARGUMENTS_REFUSED

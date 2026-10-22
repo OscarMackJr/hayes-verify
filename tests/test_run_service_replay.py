@@ -269,7 +269,11 @@ def test_a_blocked_or_failed_run_replays_its_terminal_record_only(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     seam = seam_applicability_records(sorted(PINNED_RECORDS))
+    monkeypatch.setattr(
+        entry, "_pre_run_applicability_refusal", lambda *_arguments, **_keywords: None
+    )
     blocked = _sealed_run(tmp_path, applicability_records=seam)
+    monkeypatch.undo()
     unusable = _planted_unusable_corpus(tmp_path)
     failed = _sealed_run(tmp_path, fixture_directory=unusable)
     for (store_root, repository_root, run_id), state, reason in (

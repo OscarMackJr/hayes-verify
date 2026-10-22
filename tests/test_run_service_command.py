@@ -188,9 +188,13 @@ def _changed_blob_bytes() -> bytes:
 
 def _arm_outcome(case_name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The one in-memory rebinding an outcome needs: BLOCKED cannot be reached by argv alone,
-    because the pinned file is intact. The caller undoes it."""
+    because the pinned file is intact; the pre-run applicability copy is bypassed so the post-open
+    check blocks (R43-17). The caller undoes it."""
     if case_name == "blocked":
         monkeypatch.setattr(entry, "_applicability_bound", lambda *_arguments: False)
+        monkeypatch.setattr(
+            entry, "_pre_run_applicability_refusal", lambda *_arguments, **_keywords: None
+        )
 
 
 def _prepare_outcome(case_name: str, tmp_path: Path) -> dict:
@@ -465,12 +469,12 @@ PINNED_LEGS: Final[tuple] = (
         _drive_svc_applicability_file_not_bound,
     ),
 )
-# What follows when each check alone is disarmed: the next check refuses, or the run's own input
-# check blocks the planted records.
+# What follows when each check alone is disarmed: the next check refuses, or the run's pre-run
+# applicability check refuses the planted records (R43-17).
 PINNED_FOLLOW_ONS: Final[dict[str, tuple]] = {
     "SVC_APPLICABILITY_FILE_UNREADABLE": ("SVC_APPLICABILITY_FILE_DIGEST_MISMATCH", 34),
     "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH": ("SVC_APPLICABILITY_FILE_NOT_BOUND", 34),
-    "SVC_APPLICABILITY_FILE_NOT_BOUND": ("SVC_APPLICABILITY_NOT_BOUND", 30),
+    "SVC_APPLICABILITY_FILE_NOT_BOUND": ("SVC_APPLICABILITY_NOT_BOUND", 34),
 }
 
 

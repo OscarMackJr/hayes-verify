@@ -2,8 +2,10 @@
 
 D43-01 and D43-15. `run(...)` drives the run store and the certified demo3 `build_document`, and it
 publishes the package, the terminal record and the final event. Every write goes through the store
-(D43-01); this module opens no file, creates no directory and imports no filesystem module of its
-own.
+(D43-01); this module creates no directory and imports no `os`, `io`, `shutil` or `tempfile`
+module. The only files it reads itself are the command's request and authorization files, the
+pinned applicability file and the five bound files of `PINNED_BOUND_FILE_SHA256S`; the fixture is
+read through demo3.
 
 Write order (43-RESEARCH.md Pattern 2, "intent before action"): CONSUMED, ACQUIRING and EVALUATING
 are appended before `build_document`; then the package is published, then the terminal record, then
@@ -14,14 +16,14 @@ The SEALED terminal record is built, purely, before the package is published, so
 inside SEALED seals FAILED with no package beside the record (R43-16, CR43-03).
 
 Input checks (D43-10): three checks run as a first-match chain of `(CODE, predicate_name)` pairs,
-looked up by name at call time, after the run is opened and before CONSUMED: the applicability
-records are bound to the request's EMS triple and are of the package kind (D43-04), the fixture
-manifest is readable, and its corpus digest equals the one the manifest bound at acceptance. A
-refusal seals BLOCKED at AUTHORIZED, so a refused input never spends the authorization. Once
-consumed, everything from `build_document` on FAILS. No request-target versus fixture-target check
-is made; the input-check list is closed at three (R43-10). The applicability check also runs as a
-pre-run copy before `submit_request`, so unbound records are refused at exit 34 with nothing
-written (R43-17, R43-19).
+looked up by name at call time, after the run is opened and before CONSUMED. The R43-18 bound-file
+chain `_RUN_BOUND_FILE_CHECKS` runs first, then the three: the applicability records are bound to
+the request's EMS triple and are of the package kind (D43-04), the fixture manifest is readable,
+and its corpus digest equals the one the manifest bound at acceptance. A refusal seals BLOCKED at
+AUTHORIZED, so a refused input never spends the authorization. Once consumed, everything from
+`build_document` on FAILS. No request-target versus fixture-target check is made; the input-check
+list is closed at three (R43-10). The applicability check also runs as a pre-run copy before
+`submit_request`, so unbound records are refused at exit 34 with nothing written (R43-17, R43-19).
 
 Consumption (D43-03): consumption is the CONSUMED event only. `consumed_ids` is an argument, and no
 consumed-authorization ledger exists before Phase 44. An identical request is refused by the
@@ -53,7 +55,7 @@ Rulings applied:
   FAILED with SVC_FIXTURE_ASSEMBLY_REFUSED and the demo3 code as `cause_code`.
 * R43-11: SC1 is read in two classes. An accepted run ends in exactly one sealed terminal record.
   A request refused before a run leaves no run directory: one journal entry (exit 32), or no file
-  at all (exits 33 and 35).
+  at all (exits 33, 34 and 35).
 
 A store refusal mid-run (an append, the terminal publish or the final event) leaves the run
 unsealed: no seal is possible when the store refuses its own write. It is returned with its STORE
@@ -63,7 +65,9 @@ code (exit 33) and the run id, and left to Phase 44's crash matrix.
 only, never a path or a detail (D43-17); `exit_code_of` maps it to the ruled exit.
 
 Every root, instant and the Hayes code commit are arguments. This module reads no environment, no
-clock, no module location, no working directory and no git (D43-16, SC5).
+clock, no module location and no git (D43-16, SC5). `run` takes its root arguments as given, so a
+relative root reaches the store and is made absolute against the caller's working directory; only
+`main` refuses a relative or empty path flag (R43-15).
 
 The command (SVC-02, D43-15..17). `main` is the service's one `-m` command, started as
 
@@ -75,12 +79,15 @@ It reads its arguments with a closed hand-written parser of the seven flags (R43
 exactly once as `--flag value`, in any order, and nothing else. Any other argument list, an
 unreadable or undecodable request or authorization file, an instant that is not a Z instant or a
 commit that is not 40 lowercase hex is exit 35 SVC_ARGUMENTS_REFUSED with nothing written
-(R43-07). Before submission it reads only the pinned applicability file under the repository root
-and checks it readable, its sha256 equal to `PINNED_APPLICABILITY_SHA256` and its records bound to
-the confirmed EMS triple (D43-04); a refusal is exit 34 with nothing written. It then calls `run`
-with an empty consumed set (D43-03) and writes one JSON envelope line to stdout for every outcome.
-Each of the five path flags must be absolute and non-empty, else exit 35 with nothing read or
-written (R43-15).
+(R43-07). Before submission the checks run in this order, each refusal writing nothing: each of
+the five path flags absolute and non-empty, else exit 35 with nothing read (R43-15); the request
+and authorization files read and decoded, the instant and the commit (exit 35); the pinned
+applicability file under the repository root readable, its sha256 equal to
+`PINNED_APPLICABILITY_SHA256` and its records bound to the confirmed EMS triple (D43-04, exit 34);
+and the five bound files equal to `PINNED_BOUND_FILE_SHA256S` (R43-18, exit 34). It then calls
+`run` with an empty consumed set (D43-03), which may itself refuse before a run (a fixture
+unreadable at acceptance, exit 35, R43-03; unbound applicability records, exit 34, R43-17 and
+R43-19), and writes one JSON envelope line to stdout for every outcome.
 """
 
 from __future__ import annotations
@@ -897,10 +904,12 @@ def replay(
 def main(argv: list[str] | None = None) -> int:
     """The one `-m` command: one JSON envelope line on stdout and the ruled exit (D43-17).
 
-    Order: the arguments, the request and authorization files, the instant and the commit (each
-    exit 35), the pinned applicability file (exit 34), then `run` (0, 30-33, or 35 for a fixture
-    unreadable before a run, R43-03). Every root is a `Path` of the given string, never resolved.
-    The arguments are refused (exit 35) when a path flag is empty or not absolute (R43-15).
+    Order: the arguments, then each path flag absolute and non-empty (exit 35, R43-15), the
+    request and authorization files, the instant and the commit (each exit 35), the pinned
+    applicability file (exit 34), the five bound files (exit 34, R43-18), then `run` (0, 30-34,
+    or 35: 34 for applicability records refused before a run, R43-17 and R43-19, and 35 for a
+    fixture unreadable before a run, R43-03). Every root is a `Path` of the given string, never
+    resolved.
     """
     arguments = sys.argv[1:] if argv is None else argv
     envelope = _envelope(reason_code=SVC_ARGUMENTS_REFUSED)

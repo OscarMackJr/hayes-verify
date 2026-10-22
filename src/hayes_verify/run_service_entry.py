@@ -33,6 +33,13 @@ Rulings applied:
 * R43-15 and R43-16 (CR43-04): a path flag of the command that is empty or not absolute is exit
   35 with nothing read or written, and a fixture manifest that parses but is not a JSON object is
   refused before a run exactly as an unreadable one (exit 35, nothing written).
+* R43-18 (CR43-02): the five files `build_document` reads from the repository root (the design
+  record, the design ruling, the criteria ruling and both package schemas) are pinned in the
+  closed table `PINNED_BOUND_FILE_SHA256S`. `main` checks it after the pinned applicability
+  file and before submission (exit 34 SVC_BOUND_FILE_DIGEST_MISMATCH, nothing written); `run`
+  checks it after the run opens and before the input checks and CONSUMED, sealing BLOCKED
+  SVC_BOUND_FILES_NOT_PINNED at AUTHORIZED; replay re-derives that stop. An absent or
+  unreadable file is the same refusal as a changed one.
 * R43-04: only after CONSUMED, an uncoded `Exception` seals FAILED with SVC_RUN_RAISED_UNEXPECTEDLY
   and a null cause. An interrupt outside `Exception` is never caught, and before CONSUMED nothing
   is caught.
@@ -108,11 +115,13 @@ SVC_APPLICABILITY_FILE_UNREADABLE: Final[str] = "SVC_APPLICABILITY_FILE_UNREADAB
 SVC_APPLICABILITY_FILE_DIGEST_MISMATCH: Final[str] = "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH"
 SVC_APPLICABILITY_FILE_NOT_BOUND: Final[str] = "SVC_APPLICABILITY_FILE_NOT_BOUND"
 SVC_ARGUMENTS_REFUSED: Final[str] = "SVC_ARGUMENTS_REFUSED"
+SVC_BOUND_FILE_DIGEST_MISMATCH: Final[str] = "SVC_BOUND_FILE_DIGEST_MISMATCH"
 APPLICABILITY_FILE_CODES: Final[tuple[str, ...]] = (
     SVC_APPLICABILITY_FILE_UNREADABLE,
     SVC_APPLICABILITY_FILE_DIGEST_MISMATCH,
     SVC_APPLICABILITY_FILE_NOT_BOUND,
 )
+BOUND_FILE_CODES: Final[tuple[str, ...]] = (SVC_BOUND_FILE_DIGEST_MISMATCH,)
 
 PINNED_APPLICABILITY_RELATIVE_PATH: Final[str] = (
     "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
@@ -124,6 +133,28 @@ _PINNED_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (SVC_APPLICABILITY_FILE_UNREADABLE, "_pinned_file_readable"),
     (SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, "_pinned_file_digest_matches"),
     (SVC_APPLICABILITY_FILE_NOT_BOUND, "_pinned_records_bound"),
+)
+# R43-18 (CR43-02): the five files `build_document` reads from the repository root, each with
+# its sha256 measured from the tree at HEAD bee5c8b098. Closed and written out by hand.
+PINNED_BOUND_FILE_SHA256S: Final[dict[str, str]] = {
+    "docs/demo3/PER_CONTROL_DESIGN_RECORD.json": (
+        "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+    ),
+    "docs/demo3/DESIGN_RULING_RECORD.json": (
+        "b18c3250c5ed63e061e198d4914c62478d94b2f667302e2227e99bf5f1ca54e9"
+    ),
+    "docs/demo3/CRITERIA_RULING_RECORD.json": (
+        "91659faecbc2c177258b270265cc82ec19e8d63014606ed81b1a3408852822b6"
+    ),
+    "docs/demo3/FIXTURE_RUN_PACKAGE.schema.json": (
+        "6e3d57ce7f6ccaacfcf50bd423f7fa29d881a94baa903043c15590ad2ec0ab00"
+    ),
+    "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json": (
+        "fcb175a1c9e87907a49c97724a352f006f5e59ef447807f6ada08ccd6dd56fa3"
+    ),
+}
+_BOUND_FILE_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (SVC_BOUND_FILE_DIGEST_MISMATCH, "_bound_files_pinned"),
 )
 # The command's five path flags, as parsed keys; each must be absolute and non-empty (R43-15).
 _PATH_FLAGS: Final[tuple[str, ...]] = (
@@ -165,6 +196,10 @@ _INPUT_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (terminal.SVC_APPLICABILITY_NOT_BOUND, "_applicability_bound"),
     (terminal.SVC_FIXTURE_MANIFEST_UNREADABLE, "_fixture_readable"),
     (terminal.SVC_FIXTURE_CORPUS_MISMATCH, "_corpus_matches"),
+)
+# R43-18: the run's own bound-file chain, consulted before `_INPUT_CHECKS`, which stays at three.
+_RUN_BOUND_FILE_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (terminal.SVC_BOUND_FILES_NOT_PINNED, "_bound_files_pinned"),
 )
 
 _STORE_CODES: Final[frozenset[str]] = frozenset(
@@ -273,6 +308,23 @@ def _corpus_matches(
     except _READ_ERRORS:
         return False
     return digest == manifest.get("fixture_corpus_sha256")
+
+
+def _bound_files_pinned(repository_root: object) -> bool:
+    """True only when each file of `PINNED_BOUND_FILE_SHA256S`, read at call time, reads under the
+    repository root with its pinned sha256 (R43-18). An empty table, an unreadable file or another
+    digest is False. Never raises."""
+    table = globals()["PINNED_BOUND_FILE_SHA256S"]
+    if type(table) is not dict or not table:
+        return False
+    for relative, pinned in table.items():
+        try:
+            data = (Path(repository_root) / relative).read_bytes()
+        except (OSError, TypeError, ValueError):
+            return False
+        if chain.sha256_hex(data) != pinned:
+            return False
+    return True
 
 
 def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> str | None:
@@ -545,7 +597,9 @@ def run(
                 run_id=run_id,
                 reason_code=store.STORE_LOG_NOT_INTACT,
             )
-        code = _first_refusal(_INPUT_CHECKS, applicability_records, manifest, fixture_directory)
+        code = _first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root)
+        if code is None:
+            code = _first_refusal(_INPUT_CHECKS, applicability_records, manifest, fixture_directory)
         if code is not None:
             return globals()["_seal"](
                 run_id=run_id,
@@ -640,7 +694,7 @@ def exit_code_of(envelope: dict) -> int:
     reason = envelope.get("reason_code")
     if reason in _STORE_CODES:
         return EXIT_STORE_REFUSED
-    if reason in APPLICABILITY_FILE_CODES:
+    if reason in APPLICABILITY_FILE_CODES or reason in BOUND_FILE_CODES:
         return EXIT_APPLICABILITY_FILE_REFUSED
     if reason in (SVC_ARGUMENTS_REFUSED, terminal.SVC_FIXTURE_MANIFEST_UNREADABLE):
         return EXIT_ARGUMENTS_REFUSED
@@ -737,7 +791,11 @@ def replay(
         stop = {"stopped_at": None, "reason_code": None, "cause_code": None}
     else:
         package = None
-        derived = _first_refusal(_INPUT_CHECKS, applicability_records, manifest, fixture_directory)
+        derived = _first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root)
+        if derived is None:
+            derived = _first_refusal(
+                _INPUT_CHECKS, applicability_records, manifest, fixture_directory
+            )
         if terminal_state == lifecycle.BLOCKED:
             if derived is None or derived != reason_code:
                 return (REPLAY_STOP_DIFFERS,)
@@ -805,6 +863,8 @@ def main(argv: list[str] | None = None) -> int:
         ):
             data = _read_pinned_bytes(parsed["repository_root"])
             code = _first_refusal(_PINNED_CHECKS, data)
+            if code is None:
+                code = _first_refusal(_BOUND_FILE_CHECKS, parsed["repository_root"])
             if code is not None:
                 envelope = _envelope(reason_code=code)
             else:

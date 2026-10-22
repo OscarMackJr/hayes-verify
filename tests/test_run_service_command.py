@@ -53,6 +53,7 @@ from test_run_service_authorization import (
     VALID_REQUEST,
 )
 from test_run_service_entry import (
+    BOUND_FILES,
     HAYES_COMMIT,
     PINNED_PATH,
     REPO_ROOT,
@@ -535,6 +536,134 @@ def test_the_entry_constant_is_the_pinned_file_digest() -> None:
         "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
     )
     assert (REPO_ROOT / entry.PINNED_APPLICABILITY_RELATIVE_PATH) == PINNED_PATH
+
+
+# ---------------------------------------------------------------------------------------------
+# R43-18 (CR43-02): the five bound files are checked before submission
+# ---------------------------------------------------------------------------------------------
+
+# Pre-registered at planning (43-09-PLAN.md), measured at HEAD bee5c8b098: path, size, sha256.
+MEASURED_BOUND_FILES: Final[tuple[tuple[str, int, str], ...]] = (
+    (
+        "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+        38881,
+        "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60",
+    ),
+    (
+        "docs/demo3/DESIGN_RULING_RECORD.json",
+        7879,
+        "b18c3250c5ed63e061e198d4914c62478d94b2f667302e2227e99bf5f1ca54e9",
+    ),
+    (
+        "docs/demo3/CRITERIA_RULING_RECORD.json",
+        26495,
+        "91659faecbc2c177258b270265cc82ec19e8d63014606ed81b1a3408852822b6",
+    ),
+    (
+        "docs/demo3/FIXTURE_RUN_PACKAGE.schema.json",
+        22769,
+        "6e3d57ce7f6ccaacfcf50bd423f7fa29d881a94baa903043c15590ad2ec0ab00",
+    ),
+    (
+        "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json",
+        22913,
+        "fcb175a1c9e87907a49c97724a352f006f5e59ef447807f6ada08ccd6dd56fa3",
+    ),
+)
+# The package a criteria ruling with one appended newline seals when the check is disarmed.
+DISARMED_PACKAGE_SHA256: Final[str] = (
+    "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+)
+
+
+def test_the_bound_files_are_checked_before_submission(
+    capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    plants = [(name, "appended") for name in BOUND_FILES]
+    plants.append(("CRITERIA_RULING_RECORD.json", "deleted"))
+    assert len(plants) == 6
+    for name, plant in plants:
+        case = _command_case(tmp_path)
+        copied = case["repository_root"] / "docs" / "demo3" / name
+        if plant == "appended":
+            copied.write_bytes(copied.read_bytes() + b"\n")
+        else:
+            copied.unlink()
+        outcome = _pinned_outcome(case, capsys)
+        assert outcome == ("SVC_BOUND_FILE_DIGEST_MISMATCH", 34), (name, plant, outcome)
+        assert _files_under(case["store_root"]) == [], (name, plant)
+
+
+def _drive_svc_bound_file_digest_mismatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    seen: list | None = None,
+) -> tuple:
+    case = _command_case(tmp_path)
+    criteria = case["repository_root"] / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+    criteria.write_bytes(criteria.read_bytes() + b"\n")
+    status, out, err = _main(capsys, _argv(case))
+    assert err == ""
+    envelope = _envelope_of(out)
+    if seen is not None:
+        seen.append(envelope)
+    return envelope["reason_code"], status
+
+
+BOUND_FILE_LEGS: Final[tuple] = (
+    (
+        "SVC_BOUND_FILE_DIGEST_MISMATCH",
+        "_bound_files_pinned",
+        _drive_svc_bound_file_digest_mismatch,
+    ),
+)
+
+
+def test_every_bound_file_check_has_exactly_one_leg(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    declared = set(entry._BOUND_FILE_CHECKS)
+    problems = leg_problems(BOUND_FILE_LEGS, declared)
+    assert all(not found for found in problems.values()), problems
+    assert [code for code, _predicate, _driver in BOUND_FILE_LEGS] == [
+        code for code, _predicate in entry._BOUND_FILE_CHECKS
+    ]
+    [(code, predicate_name, driver)] = BOUND_FILE_LEGS
+    before = driver(tmp_path, monkeypatch, capsys)
+    monkeypatch.undo()
+    disarmed: list = []
+    monkeypatch.setattr(entry, predicate_name, lambda *_arguments: True)
+    follow_on = driver(tmp_path, monkeypatch, capsys, disarmed)
+    monkeypatch.undo()
+    restored = driver(tmp_path, monkeypatch, capsys)
+    monkeypatch.undo()
+    assert before == ("SVC_BOUND_FILE_DIGEST_MISMATCH", 34), before
+    assert follow_on == (None, 0), follow_on
+    assert disarmed[0]["terminal_state"] == "SEALED", disarmed
+    assert disarmed[0]["package_sha256"] == DISARMED_PACKAGE_SHA256, disarmed
+    assert restored == before, restored
+    duplicated = leg_problems(BOUND_FILE_LEGS + BOUND_FILE_LEGS, declared)
+    assert duplicated["duplicated"] == [(code, predicate_name)], duplicated
+    missing = leg_problems((), declared)
+    assert missing["unlegged"] == [(code, predicate_name)], missing
+
+
+def test_the_entry_table_is_the_measured_bound_file_digests() -> None:
+    table = entry.PINNED_BOUND_FILE_SHA256S
+    assert type(table) is dict
+    assert table == {
+        "docs/demo3/PER_CONTROL_DESIGN_RECORD.json": MEASURED_BOUND_FILES[0][2],
+        "docs/demo3/DESIGN_RULING_RECORD.json": MEASURED_BOUND_FILES[1][2],
+        "docs/demo3/CRITERIA_RULING_RECORD.json": MEASURED_BOUND_FILES[2][2],
+        "docs/demo3/FIXTURE_RUN_PACKAGE.schema.json": MEASURED_BOUND_FILES[3][2],
+        "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json": MEASURED_BOUND_FILES[4][2],
+    }
+    assert list(table) == ["docs/demo3/" + name for name in BOUND_FILES]
+    assert [path for path, _size, _digest in MEASURED_BOUND_FILES] == list(table)
+    for path, size, digest in MEASURED_BOUND_FILES:
+        data = (REPO_ROOT / path).read_bytes()
+        assert (len(data), hashlib.sha256(data).hexdigest()) == (size, digest), path
 
 
 # ---------------------------------------------------------------------------------------------

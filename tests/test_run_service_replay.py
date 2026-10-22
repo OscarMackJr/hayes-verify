@@ -340,6 +340,31 @@ def test_a_blocked_or_failed_run_replays_its_terminal_record_only(
     monkeypatch.undo()
 
 
+def test_a_bound_file_blocked_run_replays_its_terminal_record_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-18 (CR43-02): replay re-derives the bound-file stop from the supplied tree."""
+    store_root, repository_root = _case(tmp_path)
+    criteria = repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+    original = criteria.read_bytes()
+    criteria.write_bytes(original + b"\n")
+    run_id = _run(store_root, repository_root)["run_id"]
+    record = _sealed_state(store_root, repository_root, run_id)["record"]
+    assert (record["terminal_state"], record["reason_code"]) == (
+        "BLOCKED",
+        "SVC_BOUND_FILES_NOT_PINNED",
+    )
+    assert _replay(store_root, repository_root, run_id) == ()
+    criteria.write_bytes(original)
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+    criteria.write_bytes(original + b"\n")
+    assert _replay(store_root, repository_root, run_id) == ()
+    monkeypatch.setattr(entry, "_bound_files_pinned", lambda *_arguments: True)
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+    monkeypatch.undo()
+    assert _replay(store_root, repository_root, run_id) == ()
+
+
 # ---------------------------------------------------------------------------------------------
 # R43-05: the cross-check, and the codes themselves
 # ---------------------------------------------------------------------------------------------

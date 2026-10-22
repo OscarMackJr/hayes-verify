@@ -126,6 +126,15 @@ MATRIX: Final[tuple[tuple, ...]] = (
         30,
     ),
     (
+        "blocked_bound_file_not_pinned",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_BOUND_FILES_NOT_PINNED",
+        None,
+        "AUTHORIZED",
+        30,
+    ),
+    (
         "failed_assembly_manifest_unusable",
         "RUN_OPENED",
         "FAILED",
@@ -196,7 +205,7 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 
 # The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
-assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (13, 9, 4)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (14, 10, 4)
 
 # R43-16 / R43-20 (CR43-03): the case plants a foreign `package.json` before the real publish, so
 # a package lies beside its FAILED record and the cross-check reports it.
@@ -345,9 +354,13 @@ def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
         _first_call_then(monkeypatch, _raise_os_error)
     elif case == "blocked_corpus_mismatch":
         _first_call_then(monkeypatch, _mismatch_manifest)
+    elif case == "blocked_bound_file_not_pinned":
+        criteria = repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+        criteria.write_bytes(criteria.read_bytes() + b"\n")
     elif case == "failed_assembly_manifest_unusable":
         overrides["fixture_directory"] = _planted_unusable_corpus(tmp_path)
     elif case == "failed_assembly_bound_input_unreadable":
+        monkeypatch.setattr(entry, "_bound_files_pinned", lambda *_arguments: True)
         (repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json").unlink()
     elif case == "failed_package_publish_refused":
         original = store.publish_package
@@ -665,6 +678,82 @@ def test_every_input_check_has_exactly_one_leg(
     assert missing["unlegged"] == [(INPUT_LEGS[0][0], INPUT_LEGS[0][1])], missing
 
 
+# ---------------------------------------------------------------------------------------------
+# R43-18 (CR43-02): the five bound files read from the repository root are pinned
+# ---------------------------------------------------------------------------------------------
+
+# Pre-registered at planning (43-09-PLAN.md): the package a criteria ruling with one appended
+# newline seals when the pin check is disarmed (the CR43-02 defect).
+DISARMED_PACKAGE_SHA256: Final[str] = (
+    "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+)
+
+
+def test_a_substituted_bound_file_blocks_the_run_before_consumption(tmp_path: Path) -> None:
+    plants = [(name, "appended") for name in BOUND_FILES]
+    plants.append(("CRITERIA_RULING_RECORD.json", "deleted"))
+    assert len(plants) == 6
+    for name, plant in plants:
+        store_root, repository_root = _case(tmp_path)
+        copied = repository_root / "docs" / "demo3" / name
+        if plant == "appended":
+            copied.write_bytes(copied.read_bytes() + b"\n")
+        else:
+            copied.unlink()
+        envelope = _run(store_root, repository_root)
+        assert envelope["terminal_state"] == "BLOCKED", (name, plant, envelope)
+        assert envelope["reason_code"] == "SVC_BOUND_FILES_NOT_PINNED", (name, plant, envelope)
+        assert entry.exit_code_of(envelope) == 30, (name, plant)
+        state = _sealed_state(store_root, repository_root, envelope["run_id"])
+        assert state["record"]["stopped_at"] == "AUTHORIZED", (name, plant)
+        assert state["record"]["cause_code"] is None, (name, plant)
+        assert state["names"][-1] == "0004-BLOCKED.json", (name, plant, state["names"])
+        assert "0004-CONSUMED.json" not in state["names"], (name, plant)
+        assert state["package"] is None, (name, plant)
+        assert _checker(state) == (), (name, plant)
+
+
+def _drive_svc_bound_files_not_pinned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seen: list | None = None
+) -> tuple:
+    result = _drive("blocked_bound_file_not_pinned", tmp_path, monkeypatch)
+    if seen is not None:
+        seen.append(result["envelope"])
+    return _leg_outcome(result["envelope"], result["store_root"])
+
+
+RUN_BOUND_FILE_LEGS: Final[tuple] = (
+    ("SVC_BOUND_FILES_NOT_PINNED", "_bound_files_pinned", _drive_svc_bound_files_not_pinned),
+)
+
+
+def test_the_run_bound_file_check_has_one_load_bearing_leg(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    declared = set(entry._RUN_BOUND_FILE_CHECKS)
+    problems = leg_problems(RUN_BOUND_FILE_LEGS, declared)
+    assert all(not found for found in problems.values()), problems
+    assert [code for code, _predicate, _driver in RUN_BOUND_FILE_LEGS] == [
+        code for code, _predicate in entry._RUN_BOUND_FILE_CHECKS
+    ]
+    [(code, predicate_name, driver)] = RUN_BOUND_FILE_LEGS
+    before = driver(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    disarmed: list = []
+    monkeypatch.setattr(entry, predicate_name, lambda *_arguments: True)
+    follow_on = driver(tmp_path, monkeypatch, disarmed)
+    monkeypatch.undo()
+    restored = driver(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert before == ("SVC_BOUND_FILES_NOT_PINNED", False), before
+    assert follow_on == (None, True), follow_on
+    assert disarmed[0]["terminal_state"] == "SEALED", disarmed
+    assert disarmed[0]["package_sha256"] == DISARMED_PACKAGE_SHA256, disarmed
+    assert restored == before, restored
+    missing = leg_problems((), declared)
+    assert missing["unlegged"] == [(code, predicate_name)], missing
+
+
 def test_a_fixture_manifest_that_is_not_an_object_is_refused_before_a_run(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -852,6 +941,7 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         (synthetic(submission="REQUEST_JOURNALED", reason_code="SVC_REQUEST_NOT_AN_OBJECT"), 32),
         (synthetic(reason_code="STORE_ROOT_ABSENT"), 33),
         (synthetic(reason_code="SVC_APPLICABILITY_FILE_NOT_BOUND"), 34),
+        (synthetic(reason_code="SVC_BOUND_FILE_DIGEST_MISMATCH"), 34),
         (synthetic(reason_code="SVC_ARGUMENTS_REFUSED"), 35),
     )
     assert [entry.exit_code_of(envelope) for envelope, _exit in cases] == [
@@ -873,6 +963,7 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH": entry.SVC_APPLICABILITY_FILE_DIGEST_MISMATCH,
         "SVC_APPLICABILITY_FILE_NOT_BOUND": entry.SVC_APPLICABILITY_FILE_NOT_BOUND,
         "SVC_ARGUMENTS_REFUSED": entry.SVC_ARGUMENTS_REFUSED,
+        "SVC_BOUND_FILE_DIGEST_MISMATCH": entry.SVC_BOUND_FILE_DIGEST_MISMATCH,
     }
     for name, value in entry_codes.items():
         assert value == name
@@ -888,6 +979,7 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH",
         "SVC_APPLICABILITY_FILE_NOT_BOUND",
     )
+    assert entry.BOUND_FILE_CODES == ("SVC_BOUND_FILE_DIGEST_MISMATCH",)
 
 
 def test_the_entry_writes_nothing_into_the_real_tree(

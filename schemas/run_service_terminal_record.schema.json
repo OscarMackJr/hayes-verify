@@ -1072,7 +1072,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1107,7 +1108,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1142,7 +1144,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1177,7 +1180,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1212,7 +1216,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1247,7 +1252,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1282,7 +1288,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1317,7 +1324,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1352,7 +1360,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1387,7 +1396,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1422,7 +1432,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1457,7 +1468,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1492,7 +1504,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1527,7 +1540,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1562,7 +1576,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1597,7 +1612,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1632,7 +1648,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1667,7 +1684,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1702,7 +1720,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1737,7 +1756,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1772,7 +1792,8 @@
                   "enum": [
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
-                    "SVC_FIXTURE_CORPUS_MISMATCH"
+                    "SVC_FIXTURE_CORPUS_MISMATCH",
+                    "SVC_BOUND_FILES_NOT_PINNED"
                   ],
                   "type": "string"
                 },
@@ -1822,7 +1843,8 @@
           "enum": [
             "SVC_APPLICABILITY_NOT_BOUND",
             "SVC_FIXTURE_MANIFEST_UNREADABLE",
-            "SVC_FIXTURE_CORPUS_MISMATCH"
+            "SVC_FIXTURE_CORPUS_MISMATCH",
+            "SVC_BOUND_FILES_NOT_PINNED"
           ],
           "type": "string"
         },

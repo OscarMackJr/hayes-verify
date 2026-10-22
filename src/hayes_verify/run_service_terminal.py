@@ -19,6 +19,8 @@ written before the final event that cites its sha256 (D42-14).
   or null for the service's own checks; there is no separate evaluator code, so demo3's
   post-evaluation refusals arrive as the cause under SVC_FIXTURE_ASSEMBLY_REFUSED (R43-08), and
   SVC_RUN_RAISED_UNEXPECTEDLY always carries a null cause (R43-04).
+  SVC_BOUND_FILES_NOT_PINNED is the BLOCKED stop of a repository tree whose five bound files
+  differ from the entry's pinned digests (R43-18).
 
 Head anchor (R43-05, closing R42-04's "anchor in 43"): no field anchors the head of the event log.
 The anchor is the named cross-check `seal_problems`: a terminal record is present exactly when the
@@ -68,6 +70,7 @@ ACCOUNTING_STATES: Final[tuple[str, ...]] = (EVALUATED, NOT_EVALUATED)
 SVC_APPLICABILITY_NOT_BOUND: Final[str] = "SVC_APPLICABILITY_NOT_BOUND"
 SVC_FIXTURE_MANIFEST_UNREADABLE: Final[str] = "SVC_FIXTURE_MANIFEST_UNREADABLE"
 SVC_FIXTURE_CORPUS_MISMATCH: Final[str] = "SVC_FIXTURE_CORPUS_MISMATCH"
+SVC_BOUND_FILES_NOT_PINNED: Final[str] = "SVC_BOUND_FILES_NOT_PINNED"
 SVC_FIXTURE_ASSEMBLY_REFUSED: Final[str] = "SVC_FIXTURE_ASSEMBLY_REFUSED"
 SVC_PACKAGE_PUBLISH_REFUSED: Final[str] = "SVC_PACKAGE_PUBLISH_REFUSED"
 SVC_RUN_RAISED_UNEXPECTEDLY: Final[str] = "SVC_RUN_RAISED_UNEXPECTEDLY"
@@ -75,6 +78,7 @@ BLOCKED_CODES: Final[tuple[str, ...]] = (
     SVC_APPLICABILITY_NOT_BOUND,
     SVC_FIXTURE_MANIFEST_UNREADABLE,
     SVC_FIXTURE_CORPUS_MISMATCH,
+    SVC_BOUND_FILES_NOT_PINNED,
 )
 FAILED_CODES: Final[tuple[str, ...]] = (
     SVC_FIXTURE_ASSEMBLY_REFUSED,
@@ -86,12 +90,13 @@ CAUSED_CODES: Final[frozenset[str]] = frozenset(
     {SVC_FIXTURE_ASSEMBLY_REFUSED, SVC_PACKAGE_PUBLISH_REFUSED}
 )
 
-# Written out by hand, six entries, no loop or comprehension (the LEGAL_TRANSITIONS pattern): a
+# Written out by hand, seven entries, no loop or comprehension (the LEGAL_TRANSITIONS pattern): a
 # generated table would let the completeness test pass against its own generator.
 STATE_OF_CODE: Final[dict[str, str]] = {
     SVC_APPLICABILITY_NOT_BOUND: lifecycle.BLOCKED,
     SVC_FIXTURE_MANIFEST_UNREADABLE: lifecycle.BLOCKED,
     SVC_FIXTURE_CORPUS_MISMATCH: lifecycle.BLOCKED,
+    SVC_BOUND_FILES_NOT_PINNED: lifecycle.BLOCKED,
     SVC_FIXTURE_ASSEMBLY_REFUSED: lifecycle.FAILED,
     SVC_PACKAGE_PUBLISH_REFUSED: lifecycle.FAILED,
     SVC_RUN_RAISED_UNEXPECTEDLY: lifecycle.FAILED,

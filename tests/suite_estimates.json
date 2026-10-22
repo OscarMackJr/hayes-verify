@@ -29,13 +29,13 @@
     },
     {
       "path": "tests/test_run_service_command.py",
-      "seconds": 5.36,
-      "summary_line": "12 passed in 5.36s"
+      "seconds": 11.24,
+      "summary_line": "15 passed in 11.24s"
     },
     {
       "path": "tests/test_run_service_entry.py",
-      "seconds": 11.21,
-      "summary_line": "28 passed in 11.21s"
+      "seconds": 22.0,
+      "summary_line": "31 passed in 22.00s"
     },
     {
       "path": "tests/test_run_service_entry_gates.py",
@@ -64,8 +64,8 @@
     },
     {
       "path": "tests/test_run_service_replay.py",
-      "seconds": 4.22,
-      "summary_line": "6 passed in 4.22s"
+      "seconds": 5.93,
+      "summary_line": "7 passed in 5.93s"
     },
     {
       "path": "tests/test_run_service_request.py",
@@ -104,8 +104,8 @@
     },
     {
       "path": "tests/test_run_service_terminal.py",
-      "seconds": 0.85,
-      "summary_line": "14 passed in 0.85s"
+      "seconds": 1.59,
+      "summary_line": "14 passed in 1.59s"
     },
     {
       "path": "tests/test_run_service_terminal_gates.py",

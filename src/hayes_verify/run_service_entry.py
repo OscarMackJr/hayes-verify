@@ -28,6 +28,9 @@ Rulings applied:
 * R43-03: a fixture manifest unreadable before a run writes nothing and returns
   SVC_FIXTURE_MANIFEST_UNREADABLE (exit 35). The fixture is read through the one module function
   `_fixture_manifest`, looked up by name at call time.
+* R43-15 and R43-16 (CR43-04): a path flag of the command that is empty or not absolute is exit
+  35 with nothing read or written, and a fixture manifest that parses but is not a JSON object is
+  refused before a run exactly as an unreadable one (exit 35, nothing written).
 * R43-04: only after CONSUMED, an uncoded `Exception` seals FAILED with SVC_RUN_RAISED_UNEXPECTEDLY
   and a null cause. An interrupt outside `Exception` is never caught, and before CONSUMED nothing
   is caught.
@@ -61,6 +64,8 @@ commit that is not 40 lowercase hex is exit 35 SVC_ARGUMENTS_REFUSED with nothin
 and checks it readable, its sha256 equal to `PINNED_APPLICABILITY_SHA256` and its records bound to
 the confirmed EMS triple (D43-04); a refusal is exit 34 with nothing written. It then calls `run`
 with an empty consumed set (D43-03) and writes one JSON envelope line to stdout for every outcome.
+Each of the five path flags must be absolute and non-empty, else exit 35 with nothing read or
+written (R43-15).
 """
 
 from __future__ import annotations
@@ -117,6 +122,14 @@ _PINNED_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (SVC_APPLICABILITY_FILE_UNREADABLE, "_pinned_file_readable"),
     (SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, "_pinned_file_digest_matches"),
     (SVC_APPLICABILITY_FILE_NOT_BOUND, "_pinned_records_bound"),
+)
+# The command's five path flags, as parsed keys; each must be absolute and non-empty (R43-15).
+_PATH_FLAGS: Final[tuple[str, ...]] = (
+    "request",
+    "authorization",
+    "fixture_dir",
+    "store_root",
+    "repository_root",
 )
 
 REPLAY_RECORDS_UNREADABLE: Final[str] = "REPLAY_RECORDS_UNREADABLE"
@@ -190,9 +203,16 @@ def _acceptance_digest(fixture_directory: object) -> str | None:
     """The fixture corpus digest bound at acceptance, or None when the manifest is unreadable."""
     try:
         manifest = globals()["_fixture_manifest"](fixture_directory)
+        if not globals()["_manifest_is_object"](manifest):
+            return None
         return fixture_run.fixture_corpus_sha256(manifest)
     except _READ_ERRORS:
         return None
+
+
+def _manifest_is_object(manifest: object) -> bool:
+    """True when the parsed fixture manifest is a JSON object (R43-16 "CR43-04", R43-03)."""
+    return type(manifest) is dict
 
 
 def _applicability_bound(
@@ -431,6 +451,21 @@ def _parse_arguments(arguments: object) -> dict | None:
             return None
         parsed[key] = value
     return parsed
+
+
+def _paths_absolute(parsed: object) -> bool:
+    """True only when each of the five path flags holds a non-empty absolute path (R43-15).
+
+    `Path.is_absolute` is pure and reads no working directory; on Windows it is False for a
+    drive-relative `C:x` and a root-relative `\\x`. Never raises.
+    """
+    if type(parsed) is not dict:
+        return False
+    for key in _PATH_FLAGS:
+        value = parsed.get(key)
+        if type(value) is not str or value == "" or not Path(value).is_absolute():
+            return False
+    return True
 
 
 # ---------------------------------------------------------------------------------------------
@@ -724,10 +759,13 @@ def main(argv: list[str] | None = None) -> int:
     Order: the arguments, the request and authorization files, the instant and the commit (each
     exit 35), the pinned applicability file (exit 34), then `run` (0, 30-33, or 35 for a fixture
     unreadable before a run, R43-03). Every root is a `Path` of the given string, never resolved.
+    The arguments are refused (exit 35) when a path flag is empty or not absolute (R43-15).
     """
     arguments = sys.argv[1:] if argv is None else argv
     envelope = _envelope(reason_code=SVC_ARGUMENTS_REFUSED)
     parsed = globals()["_parse_arguments"](arguments)
+    if parsed is not None and not globals()["_paths_absolute"](parsed):
+        parsed = None
     if parsed is not None:
         request_read, request = _read_json_file(parsed["request"])
         authorization_read, authorization = _read_json_file(parsed["authorization"])

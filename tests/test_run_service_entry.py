@@ -180,6 +180,15 @@ MATRIX: Final[tuple[tuple, ...]] = (
         _ABSENT,
         35,
     ),
+    (
+        "fixture_manifest_null_before_run",
+        None,
+        None,
+        "SVC_FIXTURE_MANIFEST_UNREADABLE",
+        _ABSENT,
+        _ABSENT,
+        35,
+    ),
 )
 POST_ACCEPTANCE: Final[tuple[tuple, ...]] = tuple(row for row in MATRIX if row[1] == "RUN_OPENED")
 PRE_RUN: Final[tuple[tuple, ...]] = tuple(row for row in MATRIX if row[1] != "RUN_OPENED")
@@ -187,7 +196,7 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 
 # The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
-assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (12, 9, 3)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (13, 9, 4)
 
 _UNIQUE = itertools.count()
 
@@ -358,6 +367,11 @@ def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
         empty = tmp_path / f"empty{next(_UNIQUE)}"
         empty.mkdir()
         overrides["fixture_directory"] = empty
+    elif case == "fixture_manifest_null_before_run":
+        null_manifest = tmp_path / f"null_manifest{next(_UNIQUE)}"
+        null_manifest.mkdir()
+        (null_manifest / "manifest.json").write_bytes(b"null\n")
+        overrides["fixture_directory"] = null_manifest
     else:
         assert case == "sealed", case
     envelope = _run(store_root, repository_root, **overrides)
@@ -605,6 +619,48 @@ def test_every_input_check_has_exactly_one_leg(
     assert duplicated["duplicated"] == [(INPUT_LEGS[0][0], INPUT_LEGS[0][1])], duplicated
     missing = leg_problems(INPUT_LEGS[1:], declared)
     assert missing["unlegged"] == [(INPUT_LEGS[0][0], INPUT_LEGS[0][1])], missing
+
+
+def test_a_fixture_manifest_that_is_not_an_object_is_refused_before_a_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def _manifest_directory(tmp_path: Path, data: bytes) -> Path:
+        directory = tmp_path / f"manifest{next(_UNIQUE)}"
+        directory.mkdir()
+        (directory / "manifest.json").write_bytes(data)
+        return directory
+
+    for data in (b"null\n", b"[]\n", b"42\n"):
+        directory = _manifest_directory(tmp_path, data)
+        store_root, repository_root = _case(tmp_path)
+        assert entry._acceptance_digest(directory) is None, data
+        envelope = _run(store_root, repository_root, fixture_directory=directory)
+        assert (envelope["submission"], envelope["run_id"], envelope["terminal_state"]) == (
+            None,
+            None,
+            None,
+        ), (data, envelope)
+        assert envelope["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", (data, envelope)
+        assert entry.exit_code_of(envelope) == 35, data
+        assert _files_under(store_root) == [], data
+    monkeypatch.setattr(entry, "_manifest_is_object", lambda manifest: True)
+    directory = _manifest_directory(tmp_path, b"null\n")
+    store_root, repository_root = _case(tmp_path)
+    disarmed = _run(store_root, repository_root, fixture_directory=directory)
+    assert disarmed["terminal_state"] == "BLOCKED", disarmed
+    assert disarmed["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", disarmed
+    assert entry.exit_code_of(disarmed) == 30
+    assert len(list((store_root / "runs").iterdir())) == 1
+    names = sorted(path.name for path in (store_root / "runs").glob("*/events/*.json"))
+    assert names[-1] == "0004-BLOCKED.json", names
+    monkeypatch.undo()
+    directory = _manifest_directory(tmp_path, b"null\n")
+    store_root, repository_root = _case(tmp_path)
+    restored = _run(store_root, repository_root, fixture_directory=directory)
+    assert restored["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", restored
+    assert restored["submission"] is None and restored["run_id"] is None, restored
+    assert entry.exit_code_of(restored) == 35
+    assert _files_under(store_root) == []
 
 
 # ---------------------------------------------------------------------------------------------

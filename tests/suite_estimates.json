@@ -29,18 +29,18 @@
     },
     {
       "path": "tests/test_run_service_command.py",
-      "seconds": 7.76,
-      "summary_line": "11 passed in 7.76s"
+      "seconds": 5.36,
+      "summary_line": "12 passed in 5.36s"
     },
     {
       "path": "tests/test_run_service_entry.py",
-      "seconds": 16.67,
-      "summary_line": "25 passed in 16.67s"
+      "seconds": 10.75,
+      "summary_line": "27 passed in 10.75s"
     },
     {
       "path": "tests/test_run_service_entry_gates.py",
-      "seconds": 2.1,
-      "summary_line": "12 passed in 2.10s"
+      "seconds": 1.96,
+      "summary_line": "13 passed in 1.96s"
     },
     {
       "path": "tests/test_run_service_entry_sources.py",

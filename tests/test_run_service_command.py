@@ -38,6 +38,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Final
 
@@ -670,3 +671,69 @@ def test_the_command_reads_nothing_from_the_working_directory(
     terminal_there = (elsewhere["store_root"] / "runs" / run_id / "terminal.json").read_bytes()
     assert terminal_here == terminal_there
     assert list(empty.iterdir()) == []
+
+
+def test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    relative = {
+        "--request": "inputs/request.json",
+        "--authorization": "inputs/authorization.json",
+        "--fixture-dir": "fixture",
+        "--store-root": "store",
+        "--repository-root": "repo",
+    }
+    case = _command_case(tmp_path)
+    root = case["store_root"].parent
+    shutil.copytree(CLEAN_DIRECTORY, root / "fixture")
+    monkeypatch.chdir(root)
+    lists: dict[str, list] = {}
+    for flag, value in relative.items():
+        lists["relative" + flag] = _argv(case, {flag: value})
+        lists["empty" + flag] = _argv(case, {flag: ""})
+    drive = root.drive
+    assert drive != "", root
+    rooted = str(root)[len(drive) :]
+    assert rooted.startswith("\\"), rooted
+    for flag, name in (("--store-root", "store"), ("--repository-root", "repo")):
+        # Both forms name the real directories under this working directory.
+        assert os.path.isdir(drive + name) and os.path.isdir(rooted + "\\" + name), name
+        lists["drive_relative" + flag] = _argv(case, {flag: drive + name})
+        lists["root_relative" + flag] = _argv(case, {flag: rooted + "\\" + name})
+    lists["all_relative"] = _argv(case, relative)
+    assert len(lists) == 15
+    for name, argv in lists.items():
+        status, out, err = _main(capsys, argv)
+        assert (status, err) == (35, ""), (name, status, err)
+        assert _envelope_of(out) == ARGUMENTS_REFUSED, (name, out)
+        assert _files_under(case["store_root"]) == [], name
+    monkeypatch.setattr(entry, "_paths_absolute", lambda parsed: True)
+    status, out, err = _main(capsys, lists["all_relative"])
+    disarmed = _envelope_of(out)
+    assert (status, err, disarmed["terminal_state"]) == (0, "", "SEALED"), disarmed
+    assert disarmed["terminal_record_sha256"] == (
+        "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+    )
+    assert disarmed["package_sha256"] == (
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+    )
+    assert (root / "store" / "runs" / disarmed["run_id"] / "terminal.json").is_file()
+    monkeypatch.undo()
+    second = _command_case(tmp_path)
+    second_root = second["store_root"].parent
+    shutil.copytree(CLEAN_DIRECTORY, second_root / "fixture")
+    monkeypatch.chdir(second_root)
+    status, out, err = _main(capsys, _argv(second, relative))
+    assert (status, err) == (35, ""), (status, err)
+    assert _envelope_of(out) == ARGUMENTS_REFUSED, out
+    assert _files_under(second["store_root"]) == []
+    monkeypatch.undo()
+    status, out, _err = _main(capsys, _argv(second))
+    assert (status, _envelope_of(out)["terminal_state"]) == (0, "SEALED")
+    assert entry._PATH_FLAGS == (
+        "request",
+        "authorization",
+        "fixture_dir",
+        "store_root",
+        "repository_root",
+    )

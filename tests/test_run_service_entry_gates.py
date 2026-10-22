@@ -13,8 +13,8 @@ What this proves.
   and its own first-party imports are exactly the six allowed modules; the certified launcher and
   the applicability resolver are outside its closure.
 * SC5, static half: the entry's first-party closure (the measured 15 modules plus the entry) names
-  no environment-variable reader, and its module-location reads are exactly the two measured
-  `__file__` reads of the certified sink and contracts modules.
+  no environment-variable reader, and its module-location reads, including the path-resolving
+  calls (R43-15), are exactly the eight measured sites.
 * The entry writes only through the store (D43-01), reads no clock, spells no Phase 15 discovery
   token and no outcome token, catches `Exception` exactly once and never more broadly, and every
   stop code it references is in the terminal module's `STATE_OF_CODE` (D43-12).
@@ -90,7 +90,13 @@ _LOCATION: Final[str] = "__fi" + "le__"
 MEASURED_LOCATION_READS: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("hayes_verify.aa4_run_record_sink", _LOCATION),
+        ("hayes_verify.aa4_run_record_sink", "res" + "olve"),
+        ("hayes_verify.demo1a_assessment_package_writer", "real" + "path"),
         ("hayes_verify.demo1a_contracts", _LOCATION),
+        ("hayes_verify.demo1a_contracts", "res" + "olve"),
+        ("hayes_verify.demo3_fixture_run", "abso" + "lute"),
+        ("hayes_verify.run_service_store", "abso" + "lute"),
+        ("hayes_verify.run_service_store", "real" + "path"),
     }
 )
 ENVIRONMENT_VARIABLE_NAMES: Final[frozenset[str]] = frozenset(
@@ -104,7 +110,17 @@ ENVIRONMENT_VARIABLE_NAMES: Final[frozenset[str]] = frozenset(
     }
 )
 LOCATION_NAMES: Final[frozenset[str]] = frozenset(
-    {_LOCATION, "get" + "cwd", "cw" + "d", "ho" + "me", "expand" + "user"}
+    {
+        _LOCATION,
+        "get" + "cwd",
+        "cw" + "d",
+        "ho" + "me",
+        "expand" + "user",
+        "abso" + "lute",
+        "res" + "olve",
+        "real" + "path",
+        "abs" + "path",
+    }
 )
 _WRITE_MODULES: Final[frozenset[str]] = frozenset({"o" + "s", "temp" + "file", "shu" + "til", "io"})
 _WRITE_CALLS: Final[frozenset[str]] = BANNED_CALLS | frozenset(
@@ -342,7 +358,7 @@ def test_the_entry_closure_reads_no_environment_variable() -> None:
     assert len(closure) == 16
     assert environment_variable_reads(closure) == []
     assert set(module_location_reads(closure)) == MEASURED_LOCATION_READS
-    assert len(module_location_reads(closure)) == 2
+    assert len(module_location_reads(closure)) == 8
 
 
 def test_the_env_read_gate_fires_on_planted_modules(tmp_path: Path) -> None:
@@ -379,6 +395,32 @@ def test_the_env_read_gate_fires_on_planted_modules(tmp_path: Path) -> None:
     location = module_location_reads(closure_of("plant_location"))
     assert location == [("hayes_verify.plant_location", _LOCATION)]
     assert set(location) - MEASURED_LOCATION_READS == {("hayes_verify.plant_location", _LOCATION)}
+
+
+def test_the_location_gate_reports_each_path_resolving_call(tmp_path: Path) -> None:
+    path_import = "from pathlib im" + "port Path\n"
+    os_import = "im" + "port o" + "s\n"
+    texts = {
+        "plant_absolute": (path_import + 'X = Path("a").abso' + "lute()\n", "abso" + "lute"),
+        "plant_resolve": (path_import + 'X = Path("a").res' + "olve()\n", "res" + "olve"),
+        "plant_realpath": (os_import + "X = o" + "s.path.real" + 'path("a")\n', "real" + "path"),
+        "plant_abspath": (os_import + "X = o" + "s.path.abs" + 'path("a")\n', "abs" + "path"),
+        "plant_is_absolute": (path_import + 'X = Path("a").is_abso' + "lute()\n", None),
+    }
+    planted = {
+        f"hayes_verify.{name}": _write(tmp_path, f"{name}.py", text)
+        for name, (text, _expected) in texts.items()
+    }
+    for name, (_text, expected) in texts.items():
+        full = f"hayes_verify.{name}"
+        closure = first_party_closure_paths(planted[full], full, resolve=planted.get)
+        assert sorted(closure) == [full], sorted(closure)
+        reads = module_location_reads(closure)
+        if expected is None:
+            assert reads == [], (name, reads)
+            continue
+        assert reads == [(full, expected)], (name, reads)
+        assert (full, expected) not in MEASURED_LOCATION_READS, name
 
 
 def test_the_new_modules_discover_nothing_from_file_cwd_or_environment() -> None:

@@ -117,3 +117,67 @@ any package beside a non-SEALED record as a presence finding, and edits the
 **Option description (verbatim):** As planned: a package beside any BLOCKED or FAILED record is
 TERMINAL_PACKAGE_PRESENCE_MISMATCH, including the two FAILED cases; the SC1 matrix row edit (43-08
 E4) stands.
+
+## R43-21, header "GC43 gaps" (verbatim, multi-select; superseded in part by R43-23)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-22, after the gap-closure re-review
+`43-REVIEW-GAPCLOSURE.md` (committed alone at `3eea015cf9`).
+
+**Question (verbatim):** The gap-closure re-review (43-REVIEW-GAPCLOSURE.md, 3eea015cf9) closed
+CR43-01..06 as ruled, with 0 Critical. It raised 2 new Warnings and 8 Info items. GC43-WR-01: run()
+checks the bound-file pin once, before build_document re-reads the files, and replay of a SEALED
+run never re-checks the pin. A file changed after the check (reproduced) seals SEALED, exit 0, and
+replays clean over the same tree. GC43-WR-02: the location gate counts (module, name) pairs, not
+sites. It says 8, but there are 15 sites, so a new .absolute() in the store passes unseen. Which go
+into another gap plan before verification?
+
+**Selections (verbatim):** "GC43-WR-01 window", "GC43-WR-02 sites", "Docstrings IN-01..04",
+"None: accept, verify"
+
+**Option descriptions (verbatim):**
+- "GC43-WR-01 window": Close the check-then-use window and the SEALED-replay gap. Needs a new FAILED
+  stop code or replay code (a D43-12 table change); the method is the next question.
+- "GC43-WR-02 sites": Make the location gate count (module, name, line) sites, pin the 15 measured
+  sites, add a planted second .absolute() so it can go RED, and fix the docstring. Test-only.
+- "Docstrings IN-01..04": Correct the stale run_service_entry.py docstrings (module paragraph,
+  main's Order:, SC1 classes, the 'opens no file' claim). Comments only, no behaviour change.
+- "None: accept, verify": Plan nothing more. Record WR-01 and WR-02 as accepted with an accept
+  threat row each, and go straight to gsd-verifier.
+
+The selections contradict each other (the last excludes the first three). The orchestrator did not
+infer which was meant and asked again (R43-23).
+
+## R43-22, header "WR-01 how" (verbatim)
+
+Asked in the same call as R43-21.
+
+**Question (verbatim):** If GC43-WR-01 goes into the gap plan: how should the bound-file window be
+closed?
+
+**Selection (verbatim):** "Recheck + replay code (Recommended)"
+
+**Option description (verbatim):** run() re-runs the bound-file chain after build_document and
+before sealing; a mismatch seals FAILED with a new stop code. Replay's SEALED branch adds new
+finding REPLAY_BOUND_FILES_NOT_PINNED. Both are D43-12 table additions, ruled by this choice.
+
+## R43-23, header "GC43 gaps" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-22, to resolve R43-21.
+
+**Question (verbatim):** Your selection for the GC43 gap plan included the three fixes (WR-01
+window, WR-02 sites, docstrings IN-01..04) and also "None: accept, verify", which excludes them.
+Which did you mean?
+
+**Selection (verbatim):** "Plan all three fixes (Recommended)"
+
+**Option description (verbatim):** One more gap round: WR-01 by recheck + replay code (as you just
+ruled), WR-02 site-counting gate, and the docstring corrections. Then re-review and verify.
+
+R43-21's "None: accept, verify" is therefore not in force. R43-22 is in force.
+
+## Not ruled (R43-21..R43-23)
+
+- The name of R43-22's new FAILED stop code. The option says "a new stop code" and names only the
+  replay finding `REPLAY_BOUND_FILES_NOT_PINNED`. The planner proposes the name; it is not ruled
+  until the developer sees it.
+- GC43-IN-05..IN-08 were not offered and are not ruled. CR43-07..CR43-11 remain unruled.

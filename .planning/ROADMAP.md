@@ -2119,7 +2119,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 40. Six-Shard Governed Suite | v6.0 | 9/9 | Complete | 2026-10-17 |
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 9/9 | Complete | 2026-10-19 |
-| 43. Terminal Records & the Run Entry | v6.0 | 10/10 | In Progress | - |
+| 43. Terminal Records & the Run Entry | v6.0 | 12/12 | In Progress | - |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |

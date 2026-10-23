@@ -443,9 +443,9 @@ def test_a_planted_score_field_is_rejected() -> None:
 def test_the_code_table_is_complete_and_shaped() -> None:
     assert set(terminal.STATE_OF_CODE) == set(terminal.STOP_CODES)
     states = collections.Counter(terminal.STATE_OF_CODE.values())
-    assert states == {"BLOCKED": 4, "FAILED": 3}
+    assert states == {"BLOCKED": 4, "FAILED": 4}
     codes = terminal.STOP_CODES + terminal.VALIDATOR_FINDING_CODES + terminal.SEAL_FINDING_CODES
-    assert len(codes) == 7 + 6 + 13
+    assert len(codes) == 8 + 6 + 13
     assert len(set(codes)) == len(codes)
     for code in codes:
         assert getattr(terminal, code) == code
@@ -462,7 +462,7 @@ def test_the_code_table_is_complete_and_shaped() -> None:
         assert re.fullmatch(chain.REASON_CODE_PATTERN, code) is not None, code
         assert code not in taken
     assert [terminal.STATE_OF_CODE[c] for c in terminal.BLOCKED_CODES] == ["BLOCKED"] * 4
-    assert [terminal.STATE_OF_CODE[c] for c in terminal.FAILED_CODES] == ["FAILED"] * 3
+    assert [terminal.STATE_OF_CODE[c] for c in terminal.FAILED_CODES] == ["FAILED"] * 4
     blocked_branch, failed_branch = SCHEMA["oneOf"][1], SCHEMA["oneOf"][2]
     assert blocked_branch["properties"]["reason_code"]["enum"] == list(terminal.BLOCKED_CODES)
     assert failed_branch["properties"]["reason_code"]["enum"] == list(terminal.FAILED_CODES)

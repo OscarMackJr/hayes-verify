@@ -69,6 +69,7 @@ CODE_NAMES: Final[tuple[str, ...]] = (
     "REPLAY_AUTHORIZATION_MISMATCH",
     "REPLAY_CORPUS_MISMATCH",
     "REPLAY_APPLICABILITY_NOT_BOUND",
+    "REPLAY_BOUND_FILES_NOT_PINNED",
     "REPLAY_STOP_DIFFERS",
     "REPLAY_PACKAGE_ABSENT",
     "REPLAY_PACKAGE_UNREBUILDABLE",
@@ -369,6 +370,116 @@ def test_a_bound_file_blocked_run_replays_its_terminal_record_only(
     assert _replay(store_root, repository_root, run_id) == ()
 
 
+def test_the_sealed_replay_bound_file_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-22 (GC43-WR-01): a SEALED run replayed over a supplied root whose bound files fail the
+    bound-file chain is REPLAY_BOUND_FILES_NOT_PINNED, before any rebuild. With the check disarmed
+    in memory, the review's probe PA reappears: a package schema of `{}` replays `()`."""
+    # The five bound files in `test_run_service_entry.BOUND_FILES` order, spelled out.
+    bound_files = (
+        "PER_CONTROL_DESIGN_RECORD.json",
+        "DESIGN_RULING_RECORD.json",
+        "CRITERIA_RULING_RECORD.json",
+        "FIXTURE_RUN_PACKAGE.schema.json",
+        "FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json",
+    )
+    store_root, repository_root, run_id = _sealed_run(tmp_path)
+    demo3 = repository_root / "docs" / "demo3"
+
+    def appended(data: bytes) -> bytes:
+        return data + b"\n"
+
+    def emptied(_data: bytes) -> bytes:
+        return b"{}"
+
+    variants = [(name, appended) for name in bound_files]
+    variants.append(("FIXTURE_RUN_PACKAGE.schema.json", emptied))
+    variants.append(("FIXTURE_RUN_PACKAGE.schema.json", lambda _data: b"{}\n"))
+    assert len(variants) == 7
+
+    def replayed_with(name: str, data_of) -> tuple:
+        path = demo3 / name
+        original = path.read_bytes()
+        path.write_bytes(data_of(original))
+        found = _replay(store_root, repository_root, run_id)
+        path.write_bytes(original)
+        return found
+
+    # Leg 1: each changed tree is REPLAY_BOUND_FILES_NOT_PINNED; each restored tree replays `()`.
+    for name, data_of in variants:
+        assert replayed_with(name, data_of) == ("REPLAY_BOUND_FILES_NOT_PINNED",), name
+        assert _replay(store_root, repository_root, run_id) == (), name
+    # Leg 2: disarmed in memory, `{}` replays `()` (PA) and the criteria change is a rebuild diff.
+    monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
+    schema_emptied = replayed_with("FIXTURE_RUN_PACKAGE.schema.json", emptied)
+    criteria_appended = replayed_with("CRITERIA_RULING_RECORD.json", appended)
+    monkeypatch.undo()
+    assert schema_emptied == ()
+    assert criteria_appended == ("REPLAY_PACKAGE_DIFFERS", "REPLAY_TERMINAL_DIFFERS")
+    # Leg 3: restored, `{}` is REPLAY_BOUND_FILES_NOT_PINNED again.
+    assert replayed_with("FIXTURE_RUN_PACKAGE.schema.json", emptied) == (
+        "REPLAY_BOUND_FILES_NOT_PINNED",
+    )
+    # Leg 4: the PF run, sealed with the run's recheck disarmed, then replayed armed.
+    store_root, repository_root = _case(tmp_path)
+    criteria = repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+    pinned = criteria.read_bytes()
+    original_build = fixture_run.build_document
+
+    def changing(**arguments: object) -> dict:
+        criteria.write_bytes(criteria.read_bytes() + b"\n")
+        return original_build(**arguments)
+
+    monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
+    monkeypatch.setattr(fixture_run, "build_document", changing)
+    envelope = _run(store_root, repository_root)
+    monkeypatch.undo()
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert envelope["package_sha256"] == (
+        "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+    )
+    changed_tree = _replay(store_root, repository_root, envelope["run_id"])
+    criteria.write_bytes(pinned)
+    pinned_tree = _replay(store_root, repository_root, envelope["run_id"])
+    assert changed_tree == ("REPLAY_BOUND_FILES_NOT_PINNED",)
+    assert pinned_tree == ("REPLAY_PACKAGE_DIFFERS", "REPLAY_TERMINAL_DIFFERS")
+
+
+def test_a_bound_file_changed_failed_run_replays_its_terminal_record_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-22 and R43-24: a FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN run depends on a mid-run
+    change no supplied input reproduces. Over the pinned tree its terminal record is rebuilt from
+    the stored cause and `build_document` is not called; over the changed tree the stop differs."""
+    store_root, repository_root = _case(tmp_path)
+    criteria = repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+    pinned = criteria.read_bytes()
+    original_build = fixture_run.build_document
+
+    def changing(**arguments: object) -> dict:
+        criteria.write_bytes(criteria.read_bytes() + b"\n")
+        return original_build(**arguments)
+
+    monkeypatch.setattr(fixture_run, "build_document", changing)
+    run_id = _run(store_root, repository_root)["run_id"]
+    monkeypatch.undo()
+    record = _sealed_state(store_root, repository_root, run_id)["record"]
+    assert (record["terminal_state"], record["reason_code"], record["cause_code"]) == (
+        "FAILED",
+        "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        None,
+    )
+    criteria.write_bytes(pinned)
+    counting = _Counting()
+    monkeypatch.setattr(fixture_run, "build_document", counting)
+    assert _replay(store_root, repository_root, run_id) == ()
+    assert counting.refusals == []
+    monkeypatch.undo()
+    criteria.write_bytes(pinned + b"\n")
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+
+
 # ---------------------------------------------------------------------------------------------
 # R43-05: the cross-check, and the codes themselves
 # ---------------------------------------------------------------------------------------------
@@ -400,7 +511,7 @@ def test_replay_reads_the_cross_check(tmp_path: Path) -> None:
 def test_the_replay_codes_equal_their_names() -> None:
     values = [getattr(entry, name) for name in CODE_NAMES]
     assert values == list(CODE_NAMES)
-    assert len(set(values)) == 12
+    assert len(set(values)) == 13
     for value in values:
         assert not is_success_shaped(value), value
         assert value not in CONTROL_OUTCOMES, value

@@ -171,6 +171,15 @@ MATRIX: Final[tuple[tuple, ...]] = (
         31,
     ),
     (
+        "failed_bound_files_changed",
+        "RUN_OPENED",
+        "FAILED",
+        "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        None,
+        "EVALUATING",
+        31,
+    ),
+    (
         "journaled_request_refused",
         "REQUEST_JOURNALED",
         None,
@@ -223,7 +232,7 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 
 # The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
-assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (16, 10, 6)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (17, 11, 6)
 
 # R43-16 / R43-20 (CR43-03): the case plants a foreign `package.json` before the real publish, so
 # a package lies beside its FAILED record and the cross-check reports it.
@@ -414,6 +423,16 @@ def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
             raise KeyError("planted uncoded error")
 
         monkeypatch.setattr(fixture_run, "build_document", raising)
+    elif case == "failed_bound_files_changed":
+        original_build = fixture_run.build_document
+
+        def changing(**arguments: object) -> dict:
+            demo3 = Path(arguments["repository_root"]) / "docs" / "demo3"
+            criteria = demo3 / "CRITERIA_RULING_RECORD.json"
+            criteria.write_bytes(criteria.read_bytes() + b"\n")
+            return original_build(**arguments)
+
+        monkeypatch.setattr(fixture_run, "build_document", changing)
     elif case == "journaled_request_refused":
         overrides["request"] = 42
     elif case == "store_root_absent":
@@ -787,6 +806,73 @@ def test_the_run_bound_file_check_has_one_load_bearing_leg(
     assert restored == before, restored
     missing = leg_problems((), declared)
     assert missing["unlegged"] == [(code, predicate_name)], missing
+
+
+def test_the_bound_file_recheck_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-22 and R43-24 (GC43-WR-01): a bound file changed inside `build_document` seals FAILED
+    SVC_BOUND_FILES_CHANGED_DURING_RUN at EVALUATING, with a null cause and no package. With the
+    recheck disarmed in memory, the review's probe PF reappears: SEALED with the CR43-02 package."""
+    original = fixture_run.build_document
+
+    def changing(name: str, data_of):
+        def build(**arguments: object) -> dict:
+            path = Path(arguments["repository_root"]) / "docs" / "demo3" / name
+            path.write_bytes(data_of(path.read_bytes()))
+            return original(**arguments)
+
+        return build
+
+    def appended(data: bytes) -> bytes:
+        return data + b"\n"
+
+    variants = [(name, appended) for name in BOUND_FILES]
+    variants.append(("FIXTURE_RUN_PACKAGE.schema.json", lambda _data: b"{}"))
+    variants.append(("FIXTURE_RUN_PACKAGE.schema.json", lambda _data: b"{}\n"))
+    assert len(variants) == 7
+
+    def changed_run(name: str, data_of) -> tuple[dict, dict]:
+        store_root, repository_root = _case(tmp_path)
+        monkeypatch.setattr(fixture_run, "build_document", changing(name, data_of))
+        envelope = _run(store_root, repository_root)
+        monkeypatch.undo()
+        return envelope, _sealed_state(store_root, repository_root, envelope["run_id"])
+
+    def assert_failed(envelope: dict, state: dict, name: str) -> None:
+        assert envelope["terminal_state"] == "FAILED", (name, envelope)
+        assert envelope["reason_code"] == "SVC_BOUND_FILES_CHANGED_DURING_RUN", (name, envelope)
+        assert entry.exit_code_of(envelope) == 31, name
+        assert state["record"]["cause_code"] is None, name
+        assert state["record"]["stopped_at"] == "EVALUATING", name
+        assert state["names"][-1] == "0007-FAILED.json", (name, state["names"])
+        assert "0004-CONSUMED.json" in state["names"], (name, state["names"])
+        assert state["package"] is None, name
+        assert _checker(state) == (), name
+
+    # Leg 1: each of the seven changes made inside the build is FAILED, with no package.
+    for name, data_of in variants:
+        envelope, state = changed_run(name, data_of)
+        assert_failed(envelope, state, name)
+    # Leg 2: disarmed in memory, the criteria change seals SEALED with the defect package (PF).
+    store_root, repository_root = _case(tmp_path)
+    monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
+    monkeypatch.setattr(
+        fixture_run, "build_document", changing("CRITERIA_RULING_RECORD.json", appended)
+    )
+    disarmed = _run(store_root, repository_root)
+    monkeypatch.undo()
+    assert disarmed["terminal_state"] == "SEALED", disarmed
+    assert entry.exit_code_of(disarmed) == 0
+    assert disarmed["package_sha256"] == DISARMED_PACKAGE_SHA256, disarmed
+    # Leg 3: restored, the criteria change is FAILED again.
+    envelope, state = changed_run("CRITERIA_RULING_RECORD.json", appended)
+    assert_failed(envelope, state, "CRITERIA_RULING_RECORD.json")
+    # Leg 4: a pinned tree does not fire the recheck; the clean run is the terminal golden.
+    store_root, repository_root = _case(tmp_path)
+    clean = _run(store_root, repository_root)
+    assert clean["terminal_state"] == "SEALED", clean
+    assert clean["terminal_record_sha256"] == TERMINAL_SHA256
 
 
 def test_a_fixture_manifest_that_is_not_an_object_is_refused_before_a_run(

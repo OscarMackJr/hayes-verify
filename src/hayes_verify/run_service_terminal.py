@@ -21,6 +21,8 @@ written before the final event that cites its sha256 (D42-14).
   SVC_RUN_RAISED_UNEXPECTEDLY always carries a null cause (R43-04).
   SVC_BOUND_FILES_NOT_PINNED is the BLOCKED stop of a repository tree whose five bound files
   differ from the entry's pinned digests (R43-18).
+  SVC_BOUND_FILES_CHANGED_DURING_RUN is the FAILED stop of a bound file that no longer matches its
+  pinned digest when `build_document` returns (R43-22).
 
 Head anchor (R43-05, closing R42-04's "anchor in 43"): no field anchors the head of the event log.
 The anchor is the named cross-check `seal_problems`: a terminal record is present exactly when the
@@ -74,6 +76,7 @@ SVC_BOUND_FILES_NOT_PINNED: Final[str] = "SVC_BOUND_FILES_NOT_PINNED"
 SVC_FIXTURE_ASSEMBLY_REFUSED: Final[str] = "SVC_FIXTURE_ASSEMBLY_REFUSED"
 SVC_PACKAGE_PUBLISH_REFUSED: Final[str] = "SVC_PACKAGE_PUBLISH_REFUSED"
 SVC_RUN_RAISED_UNEXPECTEDLY: Final[str] = "SVC_RUN_RAISED_UNEXPECTEDLY"
+SVC_BOUND_FILES_CHANGED_DURING_RUN: Final[str] = "SVC_BOUND_FILES_CHANGED_DURING_RUN"
 BLOCKED_CODES: Final[tuple[str, ...]] = (
     SVC_APPLICABILITY_NOT_BOUND,
     SVC_FIXTURE_MANIFEST_UNREADABLE,
@@ -84,13 +87,14 @@ FAILED_CODES: Final[tuple[str, ...]] = (
     SVC_FIXTURE_ASSEMBLY_REFUSED,
     SVC_PACKAGE_PUBLISH_REFUSED,
     SVC_RUN_RAISED_UNEXPECTEDLY,
+    SVC_BOUND_FILES_CHANGED_DURING_RUN,
 )
 STOP_CODES: Final[tuple[str, ...]] = BLOCKED_CODES + FAILED_CODES
 CAUSED_CODES: Final[frozenset[str]] = frozenset(
     {SVC_FIXTURE_ASSEMBLY_REFUSED, SVC_PACKAGE_PUBLISH_REFUSED}
 )
 
-# Written out by hand, seven entries, no loop or comprehension (the LEGAL_TRANSITIONS pattern): a
+# Written out by hand, eight entries, no loop or comprehension (the LEGAL_TRANSITIONS pattern): a
 # generated table would let the completeness test pass against its own generator.
 STATE_OF_CODE: Final[dict[str, str]] = {
     SVC_APPLICABILITY_NOT_BOUND: lifecycle.BLOCKED,
@@ -100,6 +104,7 @@ STATE_OF_CODE: Final[dict[str, str]] = {
     SVC_FIXTURE_ASSEMBLY_REFUSED: lifecycle.FAILED,
     SVC_PACKAGE_PUBLISH_REFUSED: lifecycle.FAILED,
     SVC_RUN_RAISED_UNEXPECTEDLY: lifecycle.FAILED,
+    SVC_BOUND_FILES_CHANGED_DURING_RUN: lifecycle.FAILED,
 }
 
 BLOCKED_STOPPED_AT: Final[tuple[str, ...]] = (

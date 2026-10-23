@@ -48,6 +48,9 @@ Rulings applied:
   applicability binding over the request's own in-memory manifest before `submit_request`; a
   refusal is exit 34 SVC_APPLICABILITY_NOT_BOUND with nothing written, so the authorization stays
   usable. The post-open copy, the fixture checks and the bound-file check stay after the run opens.
+* R43-22 and R43-24 (GC43-WR-01): after `build_document` returns, `run` re-runs the bound-file
+  chain; a mismatch seals FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN with no package. Replay of a
+  SEALED run re-runs it over the supplied root and reports REPLAY_BOUND_FILES_NOT_PINNED.
 * R43-04: only after CONSUMED, an uncoded `Exception` seals FAILED with SVC_RUN_RAISED_UNEXPECTEDLY
   and a null cause. An interrupt outside `Exception` is never caught, and before CONSUMED nothing
   is caught.
@@ -184,6 +187,7 @@ REPLAY_REQUEST_MISMATCH: Final[str] = "REPLAY_REQUEST_MISMATCH"
 REPLAY_AUTHORIZATION_MISMATCH: Final[str] = "REPLAY_AUTHORIZATION_MISMATCH"
 REPLAY_CORPUS_MISMATCH: Final[str] = "REPLAY_CORPUS_MISMATCH"
 REPLAY_APPLICABILITY_NOT_BOUND: Final[str] = "REPLAY_APPLICABILITY_NOT_BOUND"
+REPLAY_BOUND_FILES_NOT_PINNED: Final[str] = "REPLAY_BOUND_FILES_NOT_PINNED"
 REPLAY_STOP_DIFFERS: Final[str] = "REPLAY_STOP_DIFFERS"
 REPLAY_PACKAGE_ABSENT: Final[str] = "REPLAY_PACKAGE_ABSENT"
 REPLAY_PACKAGE_UNREBUILDABLE: Final[str] = "REPLAY_PACKAGE_UNREBUILDABLE"
@@ -197,6 +201,7 @@ REPLAY_FINDING_CODES: Final[tuple[str, ...]] = (
     REPLAY_AUTHORIZATION_MISMATCH,
     REPLAY_CORPUS_MISMATCH,
     REPLAY_APPLICABILITY_NOT_BOUND,
+    REPLAY_BOUND_FILES_NOT_PINNED,
     REPLAY_STOP_DIFFERS,
     REPLAY_PACKAGE_ABSENT,
     REPLAY_PACKAGE_UNREBUILDABLE,
@@ -338,6 +343,12 @@ def _bound_files_pinned(repository_root: object) -> bool:
         if chain.sha256_hex(data) != pinned:
             return False
     return True
+
+
+def _bound_files_unchanged(repository_root: object) -> bool:
+    """True when the bound-file chain `_RUN_BOUND_FILE_CHECKS` refuses nothing for the repository
+    root (R43-22). Total: the chain's predicates never raise."""
+    return _first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root) is None
 
 
 def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> str | None:
@@ -704,6 +715,14 @@ def run(
                     package=None,
                     **sealing,
                 )
+            if not globals()["_bound_files_unchanged"](repository_root):
+                return globals()["_seal"](
+                    terminal_state=lifecycle.FAILED,
+                    reason_code=terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN,
+                    cause_code=None,
+                    package=None,
+                    **sealing,
+                )
             globals()["_sealed_record_for"](
                 manifest=manifest, manifest_bytes=manifest_bytes, package=document, now=now
             )
@@ -785,6 +804,8 @@ def replay(
     are returned in `REPLAY_FINDING_CODES` order. Replay writes nothing.
     The cross-check is given the package bytes (R43-16): a package beside a BLOCKED or FAILED
     record is REPLAY_SEAL_INCONSISTENT, and a SEALED run without one is REPLAY_PACKAGE_ABSENT.
+    A SEALED run whose supplied repository root fails the bound-file chain is
+    REPLAY_BOUND_FILES_NOT_PINNED, reported before any rebuild (R43-22).
 
     Total over exactly these classes: a store refusal or ValueError from the readers, a
     TypeError or ValueError from serialising the request or authorization, the demo3 refusal from
@@ -839,6 +860,8 @@ def replay(
             found.add(REPLAY_CORPUS_MISMATCH)
         if not _applicability_bound(applicability_records, manifest, fixture_directory):
             found.add(REPLAY_APPLICABILITY_NOT_BOUND)
+        if not globals()["_bound_files_unchanged"](repository_root):
+            found.add(REPLAY_BOUND_FILES_NOT_PINNED)
         if found:
             return tuple(code for code in REPLAY_FINDING_CODES if code in found)
         try:
@@ -876,8 +899,9 @@ def replay(
             else:
                 return (REPLAY_STOP_DIFFERS,)
         else:
-            # SVC_PACKAGE_PUBLISH_REFUSED and SVC_RUN_RAISED_UNEXPECTEDLY depend on store or
-            # exception state no input reproduces; the cross-check binds them (T-43-50).
+            # SVC_PACKAGE_PUBLISH_REFUSED, SVC_RUN_RAISED_UNEXPECTEDLY and
+            # SVC_BOUND_FILES_CHANGED_DURING_RUN depend on store, exception or mid-run state no
+            # input reproduces; the cross-check binds them (T-43-50).
             cause_code = stored_record["cause_code"]
         stop = {
             "stopped_at": chain.current_state(events[:-1]),

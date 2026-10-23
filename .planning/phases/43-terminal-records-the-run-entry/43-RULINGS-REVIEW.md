@@ -337,3 +337,38 @@ the others.
 
 - GC43C-IN-01..IN-03 are deferred and unruled, as are GC43B-IN-01/02, CR43-07..CR43-11 and
   GC43-IN-05..IN-08.
+
+## R43-32, header "Full suite" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-23, after the round-5 confirmation
+review `43-REVIEW-GAPCLOSURE-4.md` (`81b58ef031`) and the verification `43-VERIFICATION.md`
+(`d6c04735ce`).
+
+**Question (verbatim):** Phase 43 verified passed 5/5 (43-VERIFICATION.md, d6c04735ce); review
+rounds ended at 0 Critical / 0 Warning. 43-VALIDATION.md:27 makes the governed six-shard full suite
+'a separate developer decision' (~5.5 h, background). Phase 42 ran it before closing. How should
+Phase 43 close?
+
+**Selection (verbatim):** "Run full suite first (Recommended)"
+
+**Option description (verbatim):** Run the governed six-shard suite at HEAD (~5.5 h, background,
+one shard at a time), check the failures against EXPECTED_FAILED_IDS, record 43-FULL-SUITE.md, then
+tick SVC-02/TERM-01..04 by hand and mark Phase 43 Complete.
+
+## R43-33, header "GC43D Info" (verbatim)
+
+Asked in the same call as R43-32.
+
+**Question (verbatim):** The four GC43D Info items from the round-5 review (leg 6 contrast passes
+even without demo3 refusing; leg 6 lacks a schema-variant contrast; leg 5 asserts
+_bound_files_pinned not _bound_files_unchanged; stale test docstring). Include any in a gap plan
+before closing?
+
+**Selection (verbatim):** "Defer all, unruled (Recommended)"
+
+**Option description (verbatim):** Leave GC43D-IN-01..04 deferred and unruled, as with the earlier
+Info items; they are disclosed in 43-VERIFICATION.md.
+
+## Not ruled (R43-32..R43-33)
+
+- GC43D-IN-01..IN-04 are deferred and unruled, with every earlier deferred Info and CR43-07..CR43-11.

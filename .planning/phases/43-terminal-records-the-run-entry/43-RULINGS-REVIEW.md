@@ -300,3 +300,40 @@ test_the_bound_file_recheck_is_load_bearing (leg 2), test_the_sealed_replay_boun
 disarm: monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True). No
 assertion or expected value changes; the legs keep proving the old check is load-bearing in
 isolation. The plan records the four failures first; any other failure text is a stop.
+
+## R43-30, header "GC43C-WR-01" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-23, after the round-4 confirmation
+review `43-REVIEW-GAPCLOSURE-3.md` (committed alone at `6292b6405c`).
+
+**Question (verbatim):** Round-4 review (43-REVIEW-GAPCLOSURE-3.md, 6292b6405c): 0 Critical;
+GC43B-WR-01/02 and IN-03/04 closed, R43-29 followed exactly. New GC43C-WR-01: a bound file changed
+and RESTORED inside the build, where the change makes demo3 refuse, seals
+SVC_FIXTURE_ASSEMBLY_REFUSED (the recheck sees a pinned tree), and replay gives REPLAY_STOP_DIFFERS
+on every tree (reproduced 4/4; a transient Windows read failure takes the same path). No test or
+accept row covers it. How should it be handled?
+
+**Selection (verbatim):** "Accept + pin test (Recommended)"
+
+**Option description (verbatim):** Gap plan 43-14: add a T-43 accept row with rationale (a
+transient or restored change leaves no trace any check can see; the record is honest about demo3's
+refusal) plus a test leg pinning the measured outcome (ASSEMBLY_REFUSED, replay STOP_DIFFERS). Test
+and record only; no src change.
+
+## R43-31, header "GC43C Info" (verbatim, multi-select)
+
+Asked in the same call as R43-30.
+
+**Question (verbatim):** The three Info items (GC43C-IN-01: leg 5 doesn't plant four guard shapes
+of the bindings predicate; IN-02: T-43-88 cites the wrong SC1 row as evidence; IN-03: R43-29 leg 2
+now proves the pair, not the recheck alone — wording only). Include any in a gap plan?
+
+**Selections (verbatim):** "Defer all Info"
+
+**Option description (verbatim):** Leave GC43C-IN-01..03 deferred, unruled. Do not combine with
+the others.
+
+## Not ruled (R43-30..R43-31)
+
+- GC43C-IN-01..IN-03 are deferred and unruled, as are GC43B-IN-01/02, CR43-07..CR43-11 and
+  GC43-IN-05..IN-08.

@@ -604,6 +604,83 @@ def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
     )
     found = _replay(store_root, repository_root, envelope["run_id"], fixture_directory=unusable)
     assert found == ()
+    # Leg 5 (R43-30; T-43-95 accepts it, GC43C-WR-01): a change made inside demo3's own read and
+    # restored before the handler's recheck, or a transient read failure, leaves the tree pinned,
+    # so the run seals demo3's assembly refusal, and that record replays REPLAY_STOP_DIFFERS over
+    # the pinned tree and over the changed tree. Pinned so that any change of behaviour is seen.
+    original_read = fixture_run._read_bound_inputs
+    original_valid = fixture_run._document_valid
+
+    def restoring(path: Path, payload: bytes, original):
+        def call(*arguments: object):
+            pinned = path.read_bytes()
+            path.write_bytes(payload)
+            try:
+                return original(*arguments)
+            finally:
+                path.write_bytes(pinned)
+
+        return call
+
+    def transient(*_arguments: object) -> dict:
+        raise PermissionError("a transient sharing violation")
+
+    def residual_run(name, payload, seam: str, **disarm) -> tuple:
+        store_root, repository_root = _case(tmp_path)
+        path = None if name is None else repository_root / "docs" / "demo3" / name
+        if path is None:
+            wrapper = transient
+        else:
+            original = original_read if seam == "_read_bound_inputs" else original_valid
+            wrapper = restoring(path, payload, original)
+        monkeypatch.setattr(fixture_run, seam, wrapper)
+        for predicate_name, stand_in in disarm.items():
+            monkeypatch.setattr(entry, predicate_name, stand_in)
+        envelope = _run(store_root, repository_root)
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, envelope["run_id"])
+        return envelope, state, store_root, repository_root, path
+
+    # (file or None for the transient failure, bytes read in its place, demo3 seam, the cause)
+    criteria, schema = "CRITERIA_RULING_RECORD.json", "FIXTURE_RUN_PACKAGE.schema.json"
+    residuals = (
+        (criteria, b"{}", "_read_bound_inputs", "BOUND_INPUT_UNREADABLE"),
+        (criteria, b"not json", "_read_bound_inputs", "BOUND_INPUT_UNREADABLE"),
+        ("PER_CONTROL_DESIGN_RECORD.json", b"{}", "_read_bound_inputs", "BOUND_INPUT_UNREADABLE"),
+        (None, None, "_read_bound_inputs", "BOUND_INPUT_UNREADABLE"),
+        (schema, b'{"type": "array"}', "_document_valid", "DOCUMENT_SCHEMA_INVALID"),
+    )
+    for name, payload, seam, cause in residuals:
+        envelope, state, store_root, repository_root, path = residual_run(name, payload, seam)
+        assert envelope["terminal_state"] == "FAILED", (name, payload, envelope)
+        assert envelope["reason_code"] == "SVC_FIXTURE_ASSEMBLY_REFUSED", (name, payload)
+        assert entry.exit_code_of(envelope) == 31, (name, payload)
+        assert state["record"]["cause_code"] == cause, (name, payload)
+        assert state["record"]["stopped_at"] == "EVALUATING", (name, payload)
+        assert state["names"][-1] == "0007-FAILED.json", (name, payload, state["names"])
+        assert state["package"] is None, (name, payload)
+        assert _checker(state) == (), (name, payload)
+        # The tree reads pinned after the run, so the handler's recheck saw no change.
+        assert entry._bound_files_pinned(repository_root), (name, payload)
+        run_id = envelope["run_id"]
+        assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",), name
+        if path is not None:
+            pinned = path.read_bytes()
+            path.write_bytes(payload)
+            assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",), name
+            path.write_bytes(pinned)
+    # Leg 6: leg 5 tells the residual apart. With the handler made to see a change in memory
+    # (`_bound_files_unchanged` rebound to False), the same runs seal the bound-file stop with a
+    # null cause and replay `()` over the pinned tree, so leg 5 would go red on that behaviour.
+    for name, payload, seam, _cause in (residuals[0], residuals[3]):
+        envelope, state, store_root, repository_root, _path = residual_run(
+            name, payload, seam, _bound_files_unchanged=lambda *_arguments: False
+        )
+        assert (envelope["reason_code"], state["record"]["cause_code"]) == (
+            "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+            None,
+        ), (name, payload)
+        assert _replay(store_root, repository_root, envelope["run_id"]) == (), (name, payload)
 
 
 # ---------------------------------------------------------------------------------------------

@@ -638,6 +638,7 @@ def test_every_bound_file_check_has_exactly_one_leg(
     monkeypatch.undo()
     disarmed: list = []
     monkeypatch.setattr(entry, predicate_name, lambda *_arguments: True)
+    monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True)
     follow_on = driver(tmp_path, monkeypatch, capsys, disarmed)
     monkeypatch.undo()
     restored = driver(tmp_path, monkeypatch, capsys)

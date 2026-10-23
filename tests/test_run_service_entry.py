@@ -736,6 +736,11 @@ def test_every_input_check_has_exactly_one_leg(
 # R43-18 (CR43-02): the five bound files read from the repository root are pinned
 # ---------------------------------------------------------------------------------------------
 
+# Pre-registered at planning (43-13-PLAN.md): the package the review's probe A2 (one
+# criterion removed before demo3 reads the criteria ruling, restored after) seals when the
+# R43-25 bindings check is disarmed.
+A2_PACKAGE_SHA256: Final[str] = "17f6aa3bfce6bc6dd5fb420acb3af33d8c27a3ebe37fad6436058372394b2829"
+
 # Pre-registered at planning (43-09-PLAN.md): the package a criteria ruling with one appended
 # newline seals when the pin check is disarmed (the CR43-02 defect).
 DISARMED_PACKAGE_SHA256: Final[str] = (
@@ -795,6 +800,7 @@ def test_the_run_bound_file_check_has_one_load_bearing_leg(
     monkeypatch.undo()
     disarmed: list = []
     monkeypatch.setattr(entry, predicate_name, lambda *_arguments: True)
+    monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True)
     follow_on = driver(tmp_path, monkeypatch, disarmed)
     monkeypatch.undo()
     restored = driver(tmp_path, monkeypatch)
@@ -830,7 +836,8 @@ def test_the_bound_file_recheck_is_load_bearing(
     variants = [(name, appended) for name in BOUND_FILES]
     variants.append(("FIXTURE_RUN_PACKAGE.schema.json", lambda _data: b"{}"))
     variants.append(("FIXTURE_RUN_PACKAGE.schema.json", lambda _data: b"{}\n"))
-    assert len(variants) == 7
+    variants.append(("FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json", lambda _data: b"{}"))
+    assert len(variants) == 8
 
     def changed_run(name: str, data_of) -> tuple[dict, dict]:
         store_root, repository_root = _case(tmp_path)
@@ -850,13 +857,14 @@ def test_the_bound_file_recheck_is_load_bearing(
         assert state["package"] is None, name
         assert _checker(state) == (), name
 
-    # Leg 1: each of the seven changes made inside the build is FAILED, with no package.
+    # Leg 1: each of the eight changes made inside the build is FAILED, with no package.
     for name, data_of in variants:
         envelope, state = changed_run(name, data_of)
         assert_failed(envelope, state, name)
     # Leg 2: disarmed in memory, the criteria change seals SEALED with the defect package (PF).
     store_root, repository_root = _case(tmp_path)
     monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
+    monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True)
     monkeypatch.setattr(
         fixture_run, "build_document", changing("CRITERIA_RULING_RECORD.json", appended)
     )
@@ -873,6 +881,112 @@ def test_the_bound_file_recheck_is_load_bearing(
     clean = _run(store_root, repository_root)
     assert clean["terminal_state"] == "SEALED", clean
     assert clean["terminal_record_sha256"] == TERMINAL_SHA256
+
+
+def test_the_document_bindings_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-25 (GC43B-WR-01): a bound record changed before demo3 reads it and restored before the
+    post-build recheck seals FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN, because the document's own
+    bindings carry the digest of the bytes demo3 read. With the bindings check disarmed in memory,
+    the review's probes A and A2 reappear (SEALED, exit 0). A schema swapped and restored the same
+    way is not in the bindings and seals the clean package (ruled residual, R43-25)."""
+    original = fixture_run._read_bound_inputs
+
+    def restoring(name: str, data_of):
+        def read(repository_root: object) -> dict:
+            path = Path(repository_root) / "docs" / "demo3" / name
+            pinned = path.read_bytes()
+            path.write_bytes(data_of(pinned))
+            try:
+                return original(repository_root)
+            finally:
+                path.write_bytes(pinned)
+
+        return read
+
+    def appended(data: bytes) -> bytes:
+        return data + b"\n"
+
+    def one_criterion_removed(data: bytes) -> bytes:
+        record = json.loads(data)
+        record["criteria"].pop(min(record["criteria"]))
+        return json.dumps(record, indent=2).encode("utf-8")
+
+    variants = [(name, appended) for name in BOUND_FILES[:3]]
+    variants.append(("CRITERIA_RULING_RECORD.json", one_criterion_removed))
+    assert len(variants) == 4
+
+    def restored_run(name: str, data_of, *, disarmed: bool) -> tuple[dict, dict, Path]:
+        store_root, repository_root = _case(tmp_path)
+        if disarmed:
+            monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True)
+        monkeypatch.setattr(fixture_run, "_read_bound_inputs", restoring(name, data_of))
+        envelope = _run(store_root, repository_root)
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, envelope["run_id"])
+        return envelope, state, repository_root
+
+    def assert_failed(envelope: dict, state: dict, repository_root: Path, name: str) -> None:
+        assert envelope["terminal_state"] == "FAILED", (name, envelope)
+        assert envelope["reason_code"] == "SVC_BOUND_FILES_CHANGED_DURING_RUN", (name, envelope)
+        assert entry.exit_code_of(envelope) == 31, name
+        assert state["record"]["cause_code"] is None, name
+        assert state["record"]["stopped_at"] == "EVALUATING", name
+        assert state["names"][-1] == "0007-FAILED.json", (name, state["names"])
+        assert state["package"] is None, name
+        assert _checker(state) == (), name
+        # The tree is pinned again, so the recheck alone passes: the bindings check fired.
+        assert entry._bound_files_pinned(repository_root), name
+
+    # Leg 1: each restored change is FAILED with no package.
+    for name, data_of in variants:
+        envelope, state, repository_root = restored_run(name, data_of, disarmed=False)
+        assert_failed(envelope, state, repository_root, name)
+    # Leg 2: disarmed in memory, probes A and A2 seal SEALED, exit 0.
+    sealed = []
+    for name, data_of in variants[2:]:
+        envelope, state, _repository_root = restored_run(name, data_of, disarmed=True)
+        assert envelope["terminal_state"] == "SEALED", (name, envelope)
+        assert entry.exit_code_of(envelope) == 0, name
+        sealed.append(envelope["package_sha256"])
+    assert sealed == [DISARMED_PACKAGE_SHA256, A2_PACKAGE_SHA256], sealed
+    # Leg 3: restored, probe A is FAILED again.
+    envelope, state, repository_root = restored_run(
+        "CRITERIA_RULING_RECORD.json", appended, disarmed=False
+    )
+    assert_failed(envelope, state, repository_root, "CRITERIA_RULING_RECORD.json")
+    # Leg 4: the package schema as `{}` only while demo3 validates the document (probe B) is not
+    # in the bindings; the run seals the clean package (the residual R43-25 leaves to replay).
+    store_root, repository_root = _case(tmp_path)
+    schema = repository_root / "docs" / "demo3" / "FIXTURE_RUN_PACKAGE.schema.json"
+    schema_bytes = schema.read_bytes()
+    original_valid = fixture_run._document_valid
+
+    def valid_while_emptied(document: dict, root: Path) -> bool:
+        schema.write_bytes(b"{}")
+        try:
+            return original_valid(document, root)
+        finally:
+            schema.write_bytes(schema_bytes)
+
+    monkeypatch.setattr(fixture_run, "_document_valid", valid_while_emptied)
+    envelope = _run(store_root, repository_root)
+    monkeypatch.undo()
+    assert envelope["terminal_state"] == "SEALED", envelope
+    golden = hashlib.sha256(PACKAGE_GOLDEN_PATH.read_bytes()).hexdigest()
+    assert envelope["package_sha256"] == golden
+    # Leg 5: the predicate over the committed package golden and planted shapes.
+    package = json.loads(PACKAGE_GOLDEN_PATH.read_bytes())
+    assert entry._document_bindings_pinned(package) is True
+    for key in ("design_record", "design_ruling_record", "criteria_record"):
+        planted = copy.deepcopy(package)
+        planted["bindings"][key]["sha256"] = "0" * 64
+        assert entry._document_bindings_pinned(planted) is False, key
+        planted["bindings"].pop(key)
+        assert entry._document_bindings_pinned(planted) is False, key
+    for shape in (None, [], {}, {"bindings": None}, {"bindings": []}):
+        assert entry._document_bindings_pinned(shape) is False, shape
 
 
 def test_a_fixture_manifest_that_is_not_an_object_is_refused_before_a_run(

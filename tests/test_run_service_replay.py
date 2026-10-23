@@ -396,7 +396,8 @@ def test_the_sealed_replay_bound_file_check_is_load_bearing(
     variants = [(name, appended) for name in bound_files]
     variants.append(("FIXTURE_RUN_PACKAGE.schema.json", emptied))
     variants.append(("FIXTURE_RUN_PACKAGE.schema.json", lambda _data: b"{}\n"))
-    assert len(variants) == 7
+    variants.append(("FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json", emptied))
+    assert len(variants) == 8
 
     def replayed_with(name: str, data_of) -> tuple:
         path = demo3 / name
@@ -432,6 +433,7 @@ def test_the_sealed_replay_bound_file_check_is_load_bearing(
         return original_build(**arguments)
 
     monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
+    monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True)
     monkeypatch.setattr(fixture_run, "build_document", changing)
     envelope = _run(store_root, repository_root)
     monkeypatch.undo()
@@ -478,6 +480,130 @@ def test_a_bound_file_changed_failed_run_replays_its_terminal_record_only(
     monkeypatch.undo()
     criteria.write_bytes(pinned + b"\n")
     assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+
+
+def test_a_restored_bound_record_failed_run_replays_its_terminal_record_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-25 (GC43B-WR-01): the run sealed FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN by the
+    bindings check (criteria changed before demo3 reads it, restored before the recheck) replays
+    `()` over the pinned tree without calling `build_document`, and REPLAY_STOP_DIFFERS over the
+    changed tree."""
+    store_root, repository_root = _case(tmp_path)
+    criteria = repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+    pinned = criteria.read_bytes()
+    original_read = fixture_run._read_bound_inputs
+
+    def restoring(root: object) -> dict:
+        criteria.write_bytes(pinned + b"\n")
+        try:
+            return original_read(root)
+        finally:
+            criteria.write_bytes(pinned)
+
+    monkeypatch.setattr(fixture_run, "_read_bound_inputs", restoring)
+    run_id = _run(store_root, repository_root)["run_id"]
+    monkeypatch.undo()
+    record = _sealed_state(store_root, repository_root, run_id)["record"]
+    assert (record["terminal_state"], record["reason_code"], record["cause_code"]) == (
+        "FAILED",
+        "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        None,
+    )
+    assert criteria.read_bytes() == pinned
+    counting = _Counting()
+    monkeypatch.setattr(fixture_run, "build_document", counting)
+    assert _replay(store_root, repository_root, run_id) == ()
+    assert counting.refusals == []
+    monkeypatch.undo()
+    criteria.write_bytes(pinned + b"\n")
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",)
+
+
+def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R43-26 (GC43B-WR-02): a bound file changed inside `build_document` so that demo3 itself
+    refuses seals FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN with a null cause, not the assembly
+    refusal; it replays `()` over the pinned tree and REPLAY_STOP_DIFFERS over the changed tree.
+    With the handler's recheck disarmed in memory, the review's table reappears: FAILED
+    SVC_FIXTURE_ASSEMBLY_REFUSED with demo3's cause, REPLAY_STOP_DIFFERS over the pinned tree. A
+    demo3 refusal over unchanged files is still the assembly refusal."""
+    original_build = fixture_run.build_document
+    # (file, the bytes written inside the build or None to delete it, demo3's cause today)
+    variants = (
+        ("CRITERIA_RULING_RECORD.json", b"{}", "BOUND_INPUT_UNREADABLE"),
+        ("CRITERIA_RULING_RECORD.json", b"not json", "BOUND_INPUT_UNREADABLE"),
+        ("CRITERIA_RULING_RECORD.json", None, "BOUND_INPUT_UNREADABLE"),
+        ("FIXTURE_RUN_PACKAGE.schema.json", b'{"type": "array"}', "DOCUMENT_SCHEMA_INVALID"),
+    )
+
+    def refused_run(name: str, payload, *, disarmed: bool) -> tuple:
+        store_root, repository_root = _case(tmp_path)
+        path = repository_root / "docs" / "demo3" / name
+        pinned = path.read_bytes()
+
+        def changing(**arguments: object) -> dict:
+            if payload is None:
+                path.unlink()
+            else:
+                path.write_bytes(payload)
+            return original_build(**arguments)
+
+        if disarmed:
+            monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
+        monkeypatch.setattr(fixture_run, "build_document", changing)
+        envelope = _run(store_root, repository_root)
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, envelope["run_id"])
+        return envelope, state, store_root, repository_root, path, pinned
+
+    # Leg 1: each refusal over a changed tree is the bound-file stop, and replays as R43-24 says.
+    for name, payload, _cause in variants:
+        envelope, state, store_root, repository_root, path, pinned = refused_run(
+            name, payload, disarmed=False
+        )
+        assert envelope["terminal_state"] == "FAILED", (name, payload, envelope)
+        assert envelope["reason_code"] == "SVC_BOUND_FILES_CHANGED_DURING_RUN", (name, payload)
+        assert entry.exit_code_of(envelope) == 31, (name, payload)
+        assert state["record"]["cause_code"] is None, (name, payload)
+        assert state["record"]["stopped_at"] == "EVALUATING", (name, payload)
+        assert state["names"][-1] == "0007-FAILED.json", (name, payload, state["names"])
+        assert state["package"] is None, (name, payload)
+        assert _checker(state) == (), (name, payload)
+        run_id = envelope["run_id"]
+        assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",), name
+        path.write_bytes(pinned)
+        counting = _Counting()
+        monkeypatch.setattr(fixture_run, "build_document", counting)
+        assert _replay(store_root, repository_root, run_id) == (), (name, payload)
+        assert counting.refusals == [], (name, payload)
+        monkeypatch.undo()
+    # Leg 2: the handler's recheck disarmed in memory: the review's GC43B-WR-02 table.
+    for name, payload, cause in variants:
+        envelope, state, store_root, repository_root, path, pinned = refused_run(
+            name, payload, disarmed=True
+        )
+        assert envelope["reason_code"] == "SVC_FIXTURE_ASSEMBLY_REFUSED", (name, payload)
+        assert state["record"]["cause_code"] == cause, (name, payload)
+        path.write_bytes(pinned)
+        run_id = envelope["run_id"]
+        assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",), name
+    # Leg 3: restored, the first variant is the bound-file stop again.
+    envelope, state, *_rest = refused_run("CRITERIA_RULING_RECORD.json", b"{}", disarmed=False)
+    assert envelope["reason_code"] == "SVC_BOUND_FILES_CHANGED_DURING_RUN", envelope
+    # Leg 4: a demo3 refusal over unchanged bound files is still the assembly refusal.
+    unusable = _planted_unusable_corpus(tmp_path)
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root, fixture_directory=unusable)
+    record = _sealed_state(store_root, repository_root, envelope["run_id"])["record"]
+    assert (envelope["terminal_state"], envelope["reason_code"], record["cause_code"]) == (
+        "FAILED",
+        "SVC_FIXTURE_ASSEMBLY_REFUSED",
+        "FIXTURE_MANIFEST_UNUSABLE",
+    )
+    found = _replay(store_root, repository_root, envelope["run_id"], fixture_directory=unusable)
+    assert found == ()
 
 
 # ---------------------------------------------------------------------------------------------

@@ -51,6 +51,11 @@ Rulings applied:
 * R43-22 and R43-24 (GC43-WR-01): after `build_document` returns, `run` re-runs the bound-file
   chain; a mismatch seals FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN with no package. Replay of a
   SEALED run re-runs it over the supplied root and reports REPLAY_BOUND_FILES_NOT_PINNED.
+* R43-25 and R43-26 (GC43B-WR-01, GC43B-WR-02): after `build_document` returns, the
+  document's own bindings must also carry the pinned sha256 of the three bound records; and
+  a demo3 refusal first re-runs the bound-file chain, so over a changed tree it is not the
+  R43-08 assembly refusal. Either mismatch seals FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN
+  with a null cause and no package.
 * R43-04: only after CONSUMED, an uncoded `Exception` seals FAILED with SVC_RUN_RAISED_UNEXPECTEDLY
   and a null cause. An interrupt outside `Exception` is never caught, and before CONSUMED nothing
   is caught.
@@ -69,8 +74,8 @@ only, never a path or a detail (D43-17); `exit_code_of` maps it to the ruled exi
 
 Every root, instant and the Hayes code commit are arguments. This module reads no environment, no
 clock, no module location and no git (D43-16, SC5). `run` takes its root arguments as given, so a
-relative root reaches the store and is made absolute against the caller's working directory; only
-`main` refuses a relative or empty path flag (R43-15).
+relative root is opened against the caller's working directory by this module's own reads, by
+demo3 and by the store; only `main` refuses a relative or empty path flag (R43-15).
 
 The command (SVC-02, D43-15..17). `main` is the service's one `-m` command, started as
 
@@ -172,6 +177,13 @@ PINNED_BOUND_FILE_SHA256S: Final[dict[str, str]] = {
 _BOUND_FILE_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (SVC_BOUND_FILE_DIGEST_MISMATCH, "_bound_files_pinned"),
 )
+# R43-25 (GC43B-WR-01): the document binding of each bound record, with its pinned path. The
+# two schemas have no binding in the document; the recheck and replay cover them.
+_BINDING_OF_BOUND_FILE: Final[tuple[tuple[str, str], ...]] = (
+    ("design_record", "docs/demo3/PER_CONTROL_DESIGN_RECORD.json"),
+    ("design_ruling_record", "docs/demo3/DESIGN_RULING_RECORD.json"),
+    ("criteria_record", "docs/demo3/CRITERIA_RULING_RECORD.json"),
+)
 # The command's five path flags, as parsed keys; each must be absolute and non-empty (R43-15).
 _PATH_FLAGS: Final[tuple[str, ...]] = (
     "request",
@@ -250,7 +262,7 @@ _JOURNAL_SUFFIX: Final[str] = ".json"
 
 
 def _fixture_manifest(fixture_directory: object) -> dict:
-    """The parsed fixture manifest; the one read seam of this module (R43-03)."""
+    """The parsed fixture manifest; the one fixture read seam of this module (R43-03)."""
     return fixture_run.load_fixture(Path(fixture_directory))
 
 
@@ -349,6 +361,23 @@ def _bound_files_unchanged(repository_root: object) -> bool:
     """True when the bound-file chain `_RUN_BOUND_FILE_CHECKS` refuses nothing for the repository
     root (R43-22). Total: the chain's predicates never raise."""
     return _first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root) is None
+
+
+def _document_bindings_pinned(document: object) -> bool:
+    """True only when the document's own bindings carry, for each bound record of
+    `_BINDING_OF_BOUND_FILE`, the sha256 that `PINNED_BOUND_FILE_SHA256S` (read at call time)
+    pins: the digests of the bytes `build_document` itself read (R43-25). Never raises."""
+    table = globals()["PINNED_BOUND_FILE_SHA256S"]
+    bindings = document.get("bindings") if isinstance(document, dict) else None
+    if type(table) is not dict or not isinstance(bindings, dict):
+        return False
+    for key, relative in _BINDING_OF_BOUND_FILE:
+        held = bindings.get(key)
+        if not isinstance(held, dict) or relative not in table:
+            return False
+        if held.get("sha256") != table[relative]:
+            return False
+    return True
 
 
 def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> str | None:
@@ -708,6 +737,15 @@ def run(
                     repository_root=repository_root,
                 )
             except fixture_run.FixtureRunRefusedError as exc:
+                # R43-26: a refusal over a changed tree is the bound-file stop, not demo3's.
+                if not globals()["_bound_files_unchanged"](repository_root):
+                    return globals()["_seal"](
+                        terminal_state=lifecycle.FAILED,
+                        reason_code=terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN,
+                        cause_code=None,
+                        package=None,
+                        **sealing,
+                    )
                 return globals()["_seal"](
                     terminal_state=lifecycle.FAILED,
                     reason_code=terminal.SVC_FIXTURE_ASSEMBLY_REFUSED,
@@ -715,7 +753,10 @@ def run(
                     package=None,
                     **sealing,
                 )
-            if not globals()["_bound_files_unchanged"](repository_root):
+            if not (
+                globals()["_bound_files_unchanged"](repository_root)
+                and globals()["_document_bindings_pinned"](document)
+            ):
                 return globals()["_seal"](
                     terminal_state=lifecycle.FAILED,
                     reason_code=terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN,

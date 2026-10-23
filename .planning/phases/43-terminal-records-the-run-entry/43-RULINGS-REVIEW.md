@@ -209,3 +209,74 @@ Recording note: the first commit of this section (`e920c8680c`) committed this f
 orchestrator's append script opened the file for writing before encoding failed on a non-ASCII
 character. The following commit restores the file byte-for-byte from `13012a4f10` and appends this
 section. Nothing above this section differs from `13012a4f10`.
+
+## R43-25, header "GC43B-WR-01" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-23, after the round-3 confirmation
+review `43-REVIEW-GAPCLOSURE-2.md` (committed alone at `129a52b458`).
+
+**Question (verbatim):** Round-3 review (43-REVIEW-GAPCLOSURE-2.md, 129a52b458): 0 Critical;
+GC43-WR-01/02 closed. New GC43B-WR-01: a record changed inside the build and RESTORED before the
+post-build recheck still seals SEALED, exit 0 (reproduced: package 09f45171..., the
+disarmed-recheck package). T-43-84 accepted this on the rationale that demo3 does not expose the
+digests it read. That rationale is false: the document's bindings carry sha256 for the three
+records. How should it be handled?
+
+**Selection (verbatim):** "Check bindings (Recommended)"
+
+**Option description (verbatim):** Gap plan: after build_document, compare document['bindings']
+sha256 for the three records against PINNED_BOUND_FILE_SHA256S; mismatch seals FAILED with the
+already-ruled SVC_BOUND_FILES_CHANGED_DURING_RUN. No new code. The two schemas stay covered only by
+the recheck and replay.
+
+## R43-26, header "GC43B-WR-02" (verbatim)
+
+Asked in the same call as R43-25.
+
+**Question (verbatim):** GC43B-WR-02: if a bound-file change makes demo3 itself refuse (unreadable
+file, invalid document), the run seals FAILED SVC_FIXTURE_ASSEMBLY_REFUSED, not the new code, and
+replay gives REPLAY_STOP_DIFFERS over both the changed and the pinned tree, so no tree confirms that
+honest record. How should it be handled?
+
+**Selection (verbatim):** "Recheck first (Recommended)"
+
+**Option description (verbatim):** Gap plan: in the demo3-refusal handler (run_service_entry.py:710),
+consult _bound_files_unchanged first; if the files changed, seal FAILED
+SVC_BOUND_FILES_CHANGED_DURING_RUN instead. Widens which runs get the ruled code; no new code.
+
+## R43-27, header "GC43B Info" (verbatim, multi-select; superseded by R43-28)
+
+Asked in the same call as R43-25.
+
+**Question (verbatim):** The four Info items (GC43B-IN-01..04: location gate blind to aliased
+imports/getattr; a disarm leg that cannot fail; remaining IN-04 docstring errors at :70-73 and
+:253; the test-only schema's {} case untested). Include any in the gap plan?
+
+**Selections (verbatim):** "IN-03 docstrings", "IN-04 test-only {}", "None of the Info"
+
+**Option descriptions (verbatim):**
+- "IN-03 docstrings": Correct run_service_entry.py :70-73 (bound-file pin also cwd-dependent for a
+  relative root) and :253 ('the one read seam'). Comments only.
+- "IN-04 test-only {}": Add the test-only schema {} variant to both new tests. Test-only.
+- "None of the Info": Defer all four Info items, unruled, as with CR43-07..11.
+
+The selections contradict each other. The orchestrator did not infer which was meant and asked
+again (R43-28).
+
+## R43-28, header "GC43B Info" (verbatim)
+
+**Question (verbatim):** Your Info selection included IN-03 docstrings and IN-04 test-only {}, and
+also "None of the Info", which excludes them. Which did you mean?
+
+**Selection (verbatim):** "Include IN-03 and IN-04 (Recommended)"
+
+**Option description (verbatim):** Add both to the gap plan with the two Warning fixes: the
+:70-73/:253 docstring corrections and the test-only schema {} variant. IN-01 and IN-02 deferred,
+unruled.
+
+R43-27's "None of the Info" is therefore not in force.
+
+## Not ruled (R43-25..R43-28)
+
+- GC43B-IN-01 and GC43B-IN-02 are deferred and unruled. CR43-07..CR43-11 and GC43-IN-05..IN-08
+  remain unruled.

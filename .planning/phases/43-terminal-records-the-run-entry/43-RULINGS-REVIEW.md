@@ -280,3 +280,23 @@ R43-27's "None of the Info" is therefore not in force.
 
 - GC43B-IN-01 and GC43B-IN-02 are deferred and unruled. CR43-07..CR43-11 and GC43-IN-05..IN-08
   remain unruled.
+
+## R43-29, header "43-13 legs" (verbatim)
+
+Asked by the orchestrator at its own AskUserQuestion on 2026-10-23, before plan 43-13 was committed
+or dispatched: the planner reported that R43-25's bindings check forces a change to four existing
+tests (a developer stop under rule 14 if met during execution).
+
+**Question (verbatim):** Plan 43-13 (R43-25 bindings check) breaks four EXISTING disarm legs,
+measured with the fix simulated: they switch off a bound-file check while the changed criteria
+file stays on disk, expecting SEALED package 09f45171...; with the new bindings check they seal
+FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN. The four: test_the_run_bound_file_check_has_one_load_bearing_leg,
+test_the_bound_file_recheck_is_load_bearing (leg 2), test_the_sealed_replay_bound_file_check_is_load_bearing
+(leg 4), test_every_bound_file_check_has_exactly_one_leg. How should they be repaired?
+
+**Selection (verbatim):** "Insert one disarm line (Recommended)"
+
+**Option description (verbatim):** In each of the four legs, add one line after its existing
+disarm: monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True). No
+assertion or expected value changes; the legs keep proving the old check is load-bearing in
+isolation. The plan records the four failures first; any other failure text is a stop.

@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v6.0
 milestone_name: DEMO-4 — Generalized Assessment Run Service
 status: executing
-stopped_at: PHASE 43 EXECUTED 2026-10-23 (13 of 13 plans: 43-01..43-06, round-1 gap plans 43-07..43-10 under R43-15..R43-20, round-2 gap plans 43-11..43-12 under R43-21..R43-24, round-3 gap plan 43-13 under R43-25..R43-29; SUMMARYs committed alone; ROADMAP 13/13 In Progress, not Complete until verified). Round-3 review 43-REVIEW-GAPCLOSURE-2.md (129a52b458): 0 critical; GC43B-WR-01 (bindings check after build_document, R43-25) and GC43B-WR-02 (recheck before the demo3-refusal code, R43-26) and IN-03/IN-04 (R43-28) fixed in 88c06a90b6; R43-29 added one disarm line to four existing legs. 43-13 gate (a) 526 passed; gate (b) 4 failed (the expected four), 1115 passed, UNEXPECTED []. Next - round-4 confirmation review of 43-13, then gsd-verifier for Phase 43. Still pending and not Phase 43's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
+stopped_at: PHASE 43 EXECUTED 2026-10-23 (14 of 14 plans: 43-01..43-06, round-1 gap plans 43-07..43-10 under R43-15..R43-20, round-2 gap plans 43-11..43-12 under R43-21..R43-24, round-3 gap plan 43-13 under R43-25..R43-29, round-4 gap plan 43-14 under R43-30; SUMMARYs committed alone; ROADMAP 14/14 In Progress, not Complete until verified). Round-4 review 43-REVIEW-GAPCLOSURE-3.md (6292b6405c): 0 critical; GC43C-WR-01 accepted with a pin test (R43-30, T-43-95, 008b105102); GC43C-IN-01..03 deferred unruled (R43-31). 43-14 gate (a) 526 passed; gate (b) 4 failed (the expected four), 1115 passed, UNEXPECTED []. Next - confirmation review of 43-14, then gsd-verifier for Phase 43. Still pending and not Phase 43's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-10-23
-last_activity_desc: Phase 43 executed (13 of 13 plans incl. 7 gap plans); confirmation review and verification next.
+last_activity_desc: Phase 43 executed (14 of 14 plans incl. 8 gap plans); confirmation review and verification next.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 7
   completed_phases: 3
-  total_plans: 35
-  completed_plans: 35
+  total_plans: 36
+  completed_plans: 36
   percent: 43
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -35,6 +35,7 @@ progress:
 # 2026-10-22: gap plans 43-07..43-10 added and executed (R43-15..R43-20; SUMMARYs committed; ROADMAP 10/10 In Progress; not Complete until verified) -> plans 32/32; percent unchanged (phases).
 # 2026-10-23: gap plans 43-11..43-12 added and executed (R43-21..R43-24; SUMMARYs committed; ROADMAP 12/12 In Progress; not Complete until verified) -> plans 34/34; percent unchanged (phases).
 # 2026-10-23: gap plan 43-13 added and executed (R43-25..R43-29; SUMMARY committed; ROADMAP 13/13 In Progress; not Complete until verified) -> plans 35/35; percent unchanged (phases).
+# 2026-10-23: gap plan 43-14 added and executed (R43-30..R43-31; SUMMARY committed; ROADMAP 14/14 In Progress; not Complete until verified) -> plans 36/36; percent unchanged (phases).
 # The v5.0 derivation below is history (shipped 7/7, 75/75).
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.

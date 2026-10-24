@@ -12,6 +12,10 @@ What this file proves:
 * D44-03: `read_consumed_ids` builds the consumed set from the ledger's file names, creates
   nothing when the ledger is absent, and refuses a malformed, mismatched or unreadable record
   with `STORE_LEDGER_NOT_INTACT`, never skipping it.
+* D44-02: in a run the ledger record is published after the input checks and immediately before
+  CONSUMED, so a run stopped before consumption writes none; acquisition goes through the one
+  counted seam `_acquire_document` (R44-05, D44-16); the shared tail `_run_opened` holds the
+  entry's one `except Exception` handler.
 
 What it does not prove: the command's read of the ledger, the duplicate-request path and resume
 are later plans of Phase 44.
@@ -33,6 +37,14 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from test_run_service_entry import (
+    _case,
+    _files_under,
+    _first_call_then,
+    _mismatch_manifest,
+    _records,
+    _run,
+)
 from test_run_service_store import (
     _fake_repository,
     _make_junction,
@@ -41,6 +53,8 @@ from test_run_service_store import (
     public_names_reaching,
 )
 
+import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_store as store
 from hayes_verify import run_service_chain as chain
 from hayes_verify.demo1a_contracts import CONTROL_OUTCOMES, is_success_shaped
@@ -424,3 +438,196 @@ def test_no_ledger_function_reaches_the_manifest_writer() -> None:
             }
             assert "_write_manifest" not in named, node.name
     assert seen == wanted
+
+
+# ---------------------------------------------------------------------------------------------
+# The consumption boundary in a run (D44-02)
+# ---------------------------------------------------------------------------------------------
+
+CLEAN_RUN_PUBLISHES: Final[list[str]] = [
+    "manifest.json",
+    "0001-RECEIVED.json",
+    "0002-VALIDATED.json",
+    "0003-AUTHORIZED.json",
+    "RSA-PHASE41-TEST-01.json",
+    "0004-CONSUMED.json",
+    "0005-ACQUIRING.json",
+    "0006-EVALUATING.json",
+    "package.json",
+    "terminal.json",
+    "0007-SEALED.json",
+]
+
+
+def _record_publishes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Wrap the store's one exclusive publish with a recorder of each published file name."""
+    names: list[str] = []
+    original = store._publish_exclusive
+
+    def recording(data: bytes, *, record_path: Path) -> None:
+        names.append(record_path.name)
+        original(data, record_path=record_path)
+
+    monkeypatch.setattr(store, "_publish_exclusive", recording)
+    return names
+
+
+def _sha256(data: bytes) -> str:
+    return chain.sha256_hex(data)
+
+
+def test_a_run_publishes_its_ledger_record_before_consumed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    names = _record_publishes(monkeypatch)
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert names == CLEAN_RUN_PUBLISHES, names
+    data = (store_root / "consumed" / "RSA-PHASE41-TEST-01.json").read_bytes()
+    assert len(data) == 342
+    assert _sha256(data) == "beb795d130af5b62ae9914ef2c07acfb03afa7eacce7426f5c8078dcdb2fa9d6"
+    document = json.loads(data.decode("utf-8"))
+    run_id = envelope["run_id"]
+    assert document["run_id"] == run_id
+    manifest = (store_root / "runs" / run_id / "manifest.json").read_bytes()
+    assert document["manifest_sha256"] == _sha256(manifest)
+    assert envelope["terminal_record_sha256"] == (
+        "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+    )
+
+
+def _miscited_records() -> dict:
+    records = _records()
+    records[min(records)]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+    return records
+
+
+def test_a_run_stopped_before_consumption_writes_no_ledger_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The BLOCKED corpus mismatch: the run opens, its input checks refuse, nothing is consumed.
+    store_root, repository_root = _case(tmp_path)
+    _first_call_then(monkeypatch, _mismatch_manifest)
+    blocked = _run(store_root, repository_root)
+    monkeypatch.undo()
+    assert blocked["terminal_state"] == "BLOCKED", blocked
+    assert entry.exit_code_of(blocked) == 30
+    stops = [(blocked, store_root, repository_root)]
+    # A pre-run applicability refusal (exit 34), a journaled request (exit 32) and an absent
+    # fixture before a run (exit 35).
+    for overrides, exit_code in (
+        ({"applicability_records": _miscited_records()}, 34),
+        ({"request": 42}, 32),
+        ({"fixture_directory": tmp_path / "absent-fixture"}, 35),
+    ):
+        store_root, repository_root = _case(tmp_path)
+        envelope = _run(store_root, repository_root, **overrides)
+        assert entry.exit_code_of(envelope) == exit_code, (exit_code, envelope)
+        stops.append((envelope, store_root, repository_root))
+    assert _files_under(stops[3][1]) == []
+    for envelope, store_root, repository_root in stops:
+        assert not (store_root / "consumed").exists(), envelope
+        roots = _roots(store_root, repository_root)
+        assert store.read_consumed_ids(**roots) == frozenset(), envelope
+
+
+def _entry_functions_calling_build_document() -> set[str]:
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    callers: set[str] = set()
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for inner in ast.walk(node):
+            if (
+                isinstance(inner, ast.Call)
+                and isinstance(inner.func, ast.Attribute)
+                and inner.func.attr == "build_document"
+                and isinstance(inner.func.value, ast.Name)
+                and inner.func.value.id == "fixture_run"
+            ):
+                callers.add(node.name)
+    return callers
+
+
+def _count_acquisitions(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Wrap the acquisition seam with a counter that delegates to the original."""
+    counted = [0]
+    original = entry._acquire_document
+
+    def counting(**arguments: object) -> object:
+        counted[0] += 1
+        return original(**arguments)
+
+    monkeypatch.setattr(entry, "_acquire_document", counting)
+    return counted
+
+
+def test_the_acquisition_seam_is_the_one_counted_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    counted = _count_acquisitions(monkeypatch)
+    store_root, repository_root = _case(tmp_path)
+    sealed = _run(store_root, repository_root)
+    assert sealed["terminal_state"] == "SEALED", sealed
+    assert counted == [1]
+    monkeypatch.undo()
+    counted = _count_acquisitions(monkeypatch)
+    _first_call_then(monkeypatch, _mismatch_manifest)
+    store_root, repository_root = _case(tmp_path)
+    blocked = _run(store_root, repository_root)
+    assert blocked["terminal_state"] == "BLOCKED", blocked
+    assert counted == [0]
+    monkeypatch.undo()
+    counted = _count_acquisitions(monkeypatch)
+
+    def raising(**_arguments: object) -> object:
+        raise KeyError("planted")
+
+    monkeypatch.setattr(fixture_run, "build_document", raising)
+    store_root, repository_root = _case(tmp_path)
+    failed = _run(store_root, repository_root)
+    assert failed["terminal_state"] == "FAILED", failed
+    assert failed["reason_code"] == "SVC_RUN_RAISED_UNEXPECTEDLY", failed
+    assert counted == [1]
+    monkeypatch.undo()
+    assert _entry_functions_calling_build_document() == {"_acquire_document", "replay"}
+
+
+def test_the_ledger_write_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    names = _record_publishes(monkeypatch)
+    store_root, repository_root = _case(tmp_path)
+    _run(store_root, repository_root)
+    present = "RSA-PHASE41-TEST-01.json" in names
+    names.clear()
+    monkeypatch.setattr(
+        store, "publish_consumption", lambda data, **_keywords: "RSA-PHASE41-TEST-01.json"
+    )
+    store_root, repository_root = _case(tmp_path)
+    _run(store_root, repository_root)
+    disarmed = "RSA-PHASE41-TEST-01.json" in names
+    monkeypatch.undo()
+    names = _record_publishes(monkeypatch)
+    store_root, repository_root = _case(tmp_path)
+    _run(store_root, repository_root)
+    restored = "RSA-PHASE41-TEST-01.json" in names
+    assert (present, disarmed, restored) == (True, False, True)
+
+
+def _exception_handlers(node: ast.AST) -> list[ast.ExceptHandler]:
+    return [
+        inner
+        for inner in ast.walk(node)
+        if isinstance(inner, ast.ExceptHandler)
+        and isinstance(inner.type, ast.Name)
+        and inner.type.id == "Exception"
+    ]
+
+
+def test_the_shared_tail_keeps_one_exception_handler() -> None:
+    assert callable(entry._run_opened)
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    assert len(_exception_handlers(tree)) == 1
+    assert len(_exception_handlers(functions["_run_opened"])) == 1
+    assert _exception_handlers(functions["run"]) == []

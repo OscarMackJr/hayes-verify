@@ -64,8 +64,8 @@
     },
     {
       "path": "tests/test_run_service_ledger.py",
-      "seconds": 5.11,
-      "summary_line": "16 passed in 5.11s"
+      "seconds": 20.76,
+      "summary_line": "21 passed in 20.76s"
     },
     {
       "path": "tests/test_run_service_lifecycle.py",

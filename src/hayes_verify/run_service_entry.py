@@ -7,8 +7,9 @@ module. The only files it reads itself are the command's request and authorizati
 pinned applicability file and the five bound files of `PINNED_BOUND_FILE_SHA256S`; the fixture is
 read through demo3.
 
-Write order (43-RESEARCH.md Pattern 2, "intent before action"): CONSUMED, ACQUIRING and EVALUATING
-are appended before `build_document`; then the package is published, then the terminal record, then
+Write order (43-RESEARCH.md Pattern 2, "intent before action"): the ledger record is published
+immediately before CONSUMED (D44-02); CONSUMED, ACQUIRING and EVALUATING are appended before
+`build_document`; then the package is published, then the terminal record, then
 the final event. The terminal record is always published before the final event that cites its
 sha256 (D42-14). So in this phase BLOCKED always stops at AUTHORIZED and FAILED always at
 EVALUATING.
@@ -25,9 +26,14 @@ AUTHORIZED, so a refused input never spends the authorization. Once consumed, ev
 list is closed at three (R43-10). The applicability check also runs as a pre-run copy before
 `submit_request`, so unbound records are refused at exit 34 with nothing written (R43-17, R43-19).
 
-Consumption (D43-03): consumption is the CONSUMED event only. `consumed_ids` is an argument, and no
-consumed-authorization ledger exists before Phase 44. An identical request is refused by the
-store's STORE_RECORD_EXISTS on its manifest.
+Consumption (D44-01, superseding D43-03's "CONSUMED event only"): consumption is the write-once
+ledger record `consumed/<authorization_id>.json` of the store. It is published first, after the
+input checks, and so it is the consumption boundary (D44-02); the CONSUMED event is kept as the
+lifecycle step that follows it. `consumed_ids` stays an argument (D44-03). `LEDGER_LIMITATION` in
+`run_service_terminal` is kept byte-unchanged by ruling R44-02: its words "before Phase 44" stay
+literally true, and a run from Phase 44 on is also recorded in the ledger. An identical request is
+refused by the store's STORE_RECORD_EXISTS on its manifest. Acquisition goes through the one
+counted seam `_acquire_document`, looked up by name at call time (D44-16, R44-05).
 
 Rulings applied:
 
@@ -264,6 +270,11 @@ _JOURNAL_SUFFIX: Final[str] = ".json"
 def _fixture_manifest(fixture_directory: object) -> dict:
     """The parsed fixture manifest; the one fixture read seam of this module (R43-03)."""
     return fixture_run.load_fixture(Path(fixture_directory))
+
+
+def _acquire_document(**arguments: object) -> object:
+    """The counted acquisition seam (D44-16, R44-05); Phase 45 puts the real fetch here."""
+    return fixture_run.build_document(**arguments)
 
 
 def _acceptance_digest(fixture_directory: object) -> str | None:
@@ -633,60 +644,19 @@ def _paths_absolute(parsed: object) -> bool:
 # ---------------------------------------------------------------------------------------------
 
 
-def run(
-    request: object,
-    authorization: object,
+def _run_opened(
     *,
+    run_id: str,
+    request: object,
     applicability_records: object,
     fixture_directory: object,
-    consumed_ids: frozenset,
     now: str,
-    hayes_code_commit: str,
     store_root: Path,
     repository_root: Path,
 ) -> dict:
-    """Run one request to its envelope; an accepted run ends in exactly one terminal record.
-
-    An instant that is not a calendar-valid Z instant is a caller error, raised before anything is
-    read or written; ValueError and TypeError from the store's caller checks propagate (R42-02).
-    """
-    if not request_contract.is_utc_instant(now):
-        raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
-    digest = globals()["_acceptance_digest"](fixture_directory)
-    if digest is None:
-        return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
-    code = globals()["_pre_run_applicability_refusal"](
-        request,
-        authorization,
-        applicability_records,
-        fixture_directory,
-        consumed_ids=consumed_ids,
-        now=now,
-        hayes_code_commit=hayes_code_commit,
-        fixture_corpus_sha256=digest,
-    )
-    if code is not None:
-        return _envelope(reason_code=code)
-    try:
-        submission, name = store.submit_request(
-            request,
-            authorization,
-            consumed_ids=consumed_ids,
-            now=now,
-            hayes_code_commit=hayes_code_commit,
-            fixture_corpus_sha256=digest,
-            store_root=store_root,
-            repository_root=repository_root,
-        )
-    except store.StoreRefusedError as exc:
-        return _envelope(reason_code=exc.code)
-    if submission == store.SUBMISSION_JOURNALED:
-        return _envelope(
-            submission=store.SUBMISSION_JOURNALED,
-            reason_code=name[_JOURNAL_PREFIX_LENGTH : -len(_JOURNAL_SUFFIX)],
-            journal_entry=name,
-        )
-    run_id = name
+    """The shared tail of an opened run: input checks, the ledger record, CONSUMED, then
+    acquisition, evaluation and the seal (D44-02). Moved verbatim from `run`; plan 44-07's
+    resume calls the same tail, so the module keeps its one handler of uncoded errors."""
     roots = {"store_root": store_root, "repository_root": repository_root}
     try:
         manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
@@ -712,6 +682,18 @@ def run(
                 now=now,
                 **roots,
             )
+        store.publish_consumption(
+            chain.record_bytes(
+                chain.consumption_record_for(
+                    authorization_id=request["run_authorization_id"],
+                    run_id=run_id,
+                    manifest_sha256=chain.sha256_hex(manifest_bytes),
+                    consumed_at_utc=now,
+                )
+            ),
+            authorization_id=request["run_authorization_id"],
+            **roots,
+        )
         store.append_event(
             run_id=run_id, entered_state=lifecycle.CONSUMED, entered_at_utc=now, **roots
         )
@@ -731,7 +713,7 @@ def run(
             for state in (lifecycle.ACQUIRING, lifecycle.EVALUATING):
                 store.append_event(run_id=run_id, entered_state=state, entered_at_utc=now, **roots)
             try:
-                document = fixture_run.build_document(
+                document = globals()["_acquire_document"](
                     fixture_directory=fixture_directory,
                     applicability_records=applicability_records,
                     repository_root=repository_root,
@@ -798,6 +780,70 @@ def run(
         return _envelope(
             submission=store.SUBMISSION_RUN_OPENED, run_id=run_id, reason_code=exc.code
         )
+
+
+def run(
+    request: object,
+    authorization: object,
+    *,
+    applicability_records: object,
+    fixture_directory: object,
+    consumed_ids: frozenset,
+    now: str,
+    hayes_code_commit: str,
+    store_root: Path,
+    repository_root: Path,
+) -> dict:
+    """Run one request to its envelope; an accepted run ends in exactly one terminal record.
+
+    An instant that is not a calendar-valid Z instant is a caller error, raised before anything is
+    read or written; ValueError and TypeError from the store's caller checks propagate (R42-02).
+    """
+    if not request_contract.is_utc_instant(now):
+        raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
+    digest = globals()["_acceptance_digest"](fixture_directory)
+    if digest is None:
+        return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
+    code = globals()["_pre_run_applicability_refusal"](
+        request,
+        authorization,
+        applicability_records,
+        fixture_directory,
+        consumed_ids=consumed_ids,
+        now=now,
+        hayes_code_commit=hayes_code_commit,
+        fixture_corpus_sha256=digest,
+    )
+    if code is not None:
+        return _envelope(reason_code=code)
+    try:
+        submission, name = store.submit_request(
+            request,
+            authorization,
+            consumed_ids=consumed_ids,
+            now=now,
+            hayes_code_commit=hayes_code_commit,
+            fixture_corpus_sha256=digest,
+            store_root=store_root,
+            repository_root=repository_root,
+        )
+    except store.StoreRefusedError as exc:
+        return _envelope(reason_code=exc.code)
+    if submission == store.SUBMISSION_JOURNALED:
+        return _envelope(
+            submission=store.SUBMISSION_JOURNALED,
+            reason_code=name[_JOURNAL_PREFIX_LENGTH : -len(_JOURNAL_SUFFIX)],
+            journal_entry=name,
+        )
+    return globals()["_run_opened"](
+        run_id=name,
+        request=request,
+        applicability_records=applicability_records,
+        fixture_directory=fixture_directory,
+        now=now,
+        store_root=store_root,
+        repository_root=repository_root,
+    )
 
 
 def exit_code_of(envelope: dict) -> int:

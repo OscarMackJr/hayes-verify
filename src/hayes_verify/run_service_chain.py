@@ -15,6 +15,8 @@ which are `run_service_request.canonical_text` encoded as UTF-8, and the sha256 
   0001, whose state must be RECEIVED (IN41-04). There is no status field or status file (D41-11).
 * This module reads no file and no clock, and it reaches no network and no process. Every instant
   and the Hayes code commit are arguments (D42-13, T-1-28).
+* The consumption ledger record of D44-04 is built and checked here; it carries no
+  authorization body and cites no other record (D44-04, "Records are not chained").
 
 Builders validate every input and raise ValueError on a caller error; they never return a partial
 record. Verifiers are total: they return a tuple of `(code, seq)` findings for any input, `()` for
@@ -570,3 +572,97 @@ def current_state(events: tuple[tuple[str, bytes], ...]) -> str | None:
     if tuple(entered[:1]) != (lifecycle.RECEIVED,):
         return None
     return lifecycle.derive_state(tuple(entered[1:]))
+
+
+# Consumption ledger record (D44-04)
+
+CONSUMPTION_RECORD_KIND: Final[str] = "RUN_SERVICE_CONSUMPTION_RECORD"
+CONSUMPTION_SCHEMA_VERSION: Final[str] = "1"
+CONSUMPTION_FIELDS: Final[frozenset[str]] = frozenset(
+    {
+        "record_kind",
+        "schema_version",
+        "authorization_id",
+        "run_id",
+        "manifest_sha256",
+        "consumed_at_utc",
+    }
+)
+
+CONSUMPTION_FIELDS_MISMATCH: Final[str] = "CONSUMPTION_FIELDS_MISMATCH"
+CONSUMPTION_VALUE_MALFORMED: Final[str] = "CONSUMPTION_VALUE_MALFORMED"
+CONSUMPTION_FINDING_CODES: Final[tuple[str, ...]] = (
+    CONSUMPTION_FIELDS_MISMATCH,
+    CONSUMPTION_VALUE_MALFORMED,
+)
+
+
+def consumption_record_for(
+    *,
+    authorization_id: str,
+    run_id: str,
+    manifest_sha256: str,
+    consumed_at_utc: str,
+) -> dict:
+    """The six-member consumption ledger record of one authorization id (D44-04).
+
+    Every value is injected and validated before anything is built; the instant is an argument,
+    never a clock read. The record carries no authorization body and cites no other record.
+    """
+    if not _matches(request_contract.AUTHORIZATION_ID_PATTERN, authorization_id):
+        raise ValueError(f"not an authorization id: {authorization_id!r}")
+    if not _matches(RUN_ID_PATTERN, run_id):
+        raise ValueError(f"not a run id: {run_id!r}")
+    if not _matches(request_contract.DIGEST_PATTERN, manifest_sha256):
+        raise ValueError("manifest_sha256 must be 64 lowercase hex")
+    if not request_contract.is_utc_instant(consumed_at_utc):
+        raise ValueError(f"not a Z-form UTC instant: {consumed_at_utc!r}")
+    return {
+        "record_kind": CONSUMPTION_RECORD_KIND,
+        "schema_version": CONSUMPTION_SCHEMA_VERSION,
+        "authorization_id": authorization_id,
+        "run_id": run_id,
+        "manifest_sha256": manifest_sha256,
+        "consumed_at_utc": consumed_at_utc,
+    }
+
+
+def consumption_record_problems(record: object) -> tuple[str, ...]:
+    """The finding of a consumption record: `()` when it is well formed (total, never raises).
+
+    A non-dict or a wrong key set is `CONSUMPTION_FIELDS_MISMATCH` alone; otherwise any malformed
+    value is `CONSUMPTION_VALUE_MALFORMED`.
+    """
+    if type(record) is not dict or set(record) != CONSUMPTION_FIELDS:
+        return (CONSUMPTION_FIELDS_MISMATCH,)
+    kind = record["record_kind"]
+    version = record["schema_version"]
+    well_formed = (
+        type(kind) is str
+        and kind == CONSUMPTION_RECORD_KIND
+        and type(version) is str
+        and version == CONSUMPTION_SCHEMA_VERSION
+        and _matches(request_contract.AUTHORIZATION_ID_PATTERN, record["authorization_id"])
+        and _matches(RUN_ID_PATTERN, record["run_id"])
+        and _matches(request_contract.DIGEST_PATTERN, record["manifest_sha256"])
+        and request_contract.is_utc_instant(record["consumed_at_utc"])
+    )
+    if not well_formed:
+        return (CONSUMPTION_VALUE_MALFORMED,)
+    return ()
+
+
+def consumption_document(data: object) -> dict | None:
+    """The consumption record whose canonical bytes are exactly `data` and which has no
+    problem, else None."""
+    document = _canonical_document(data)
+    if document is None or consumption_record_problems(document) != ():
+        return None
+    return document
+
+
+def consumption_name(authorization_id: str) -> str:
+    """The ledger file name of an authorization id: `<authorization_id>.json` (D44-04)."""
+    if not _matches(request_contract.AUTHORIZATION_ID_PATTERN, authorization_id):
+        raise ValueError(f"not an authorization id: {authorization_id!r}")
+    return f"{authorization_id}.json"

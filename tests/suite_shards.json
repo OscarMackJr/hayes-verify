@@ -289,6 +289,7 @@
         "tests/test_run_service_chain.py",
         "tests/test_run_service_chain_gates.py",
         "tests/test_run_service_command.py",
+        "tests/test_run_service_consumption.py",
         "tests/test_run_service_entry.py",
         "tests/test_run_service_entry_gates.py",
         "tests/test_run_service_entry_sources.py",

@@ -726,7 +726,7 @@ Names are recommendations unless marked existing; every file marked "new" is cre
 | T-44-20 Wrong-worktree interpreter (T-1-28) | Spoofing | mitigate | every verify command uses `./.venv/Scripts/python.exe`; guard hook denies bare `python` |
 | T-44-21 Protected worktree damaged by an executor (T-1-11) | Tampering | mitigate | `git status --porcelain` count compared before/after each executor; dispatch prompts name the hand-revert path |
 
-## Open Questions and Developer Stops
+## Open Questions and Developer Stops (RESOLVED: see 44-RULINGS-RESEARCH.md R44-01..10 and 44-RULINGS-PLAN.md R44-11..14; OQ-2 is plan discretion, RUN_OPENED; OQ-5 is R44-01 (d))
 
 **Developer stops (D44-17 rule: a pinned assertion outside the three sites, or a ruled wording that cannot hold literally). Recommend one batched AskUserQuestion before the terminal-code plan is dispatched.**
 

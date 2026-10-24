@@ -54,7 +54,7 @@ stands in for the other.
 - [x] **SVC-01**: A run request has one closed schema. It binds the target repository, an exact 40-hex
       commit SHA, the profile digest, the EMS authority pin and the run authorization id. A request with
       any of these missing or empty is refused with that field's own reason code.
-- [ ] **SVC-02**: The service is a Python library with exactly one `-m` command and JSON output. It opens
+- [x] **SVC-02**: The service is a Python library with exactly one `-m` command and JSON output. It opens
       no network listener and adds no dependency (`pyproject.toml` byte-unchanged).
 - [x] **SVC-03**: The requested profile and control set are validated against the approved 21-control
       profile before any side effect. A mismatch is refused with its own reason code.
@@ -82,15 +82,15 @@ stands in for the other.
 
 ### Terminal records and accounting — start ruling Q3
 
-- [ ] **TERM-01**: Every accepted run ends in exactly one terminal record — completed, blocked or failed —
+- [x] **TERM-01**: Every accepted run ends in exactly one terminal record — completed, blocked or failed —
       sealed once. A second seal is refused.
-- [ ] **TERM-02**: Every terminal record accounts for each of the 21 profile controls exactly once, built
+- [x] **TERM-02**: Every terminal record accounts for each of the 21 profile controls exactly once, built
       from the profile and not from whatever results exist. A control that was not evaluated carries a
       state distinct from every evaluator outcome.
-- [ ] **TERM-03**: A blocked record and a failed record are distinguishable by a field, and each carries
+- [x] **TERM-03**: A blocked record and a failed record are distinguishable by a field, and each carries
       its reason code and the stage it stopped at. A missing source appears as a named condition; it is
       never absent from the record and never PASS or FAIL.
-- [ ] **TERM-04**: A completed run's sealed package replays byte for byte from its manifest. No terminal
+- [x] **TERM-04**: A completed run's sealed package replays byte for byte from its manifest. No terminal
       record carries an aggregate score or a compliance claim.
 
 ### Idempotency, single use, retry and resume — start rulings Q3, Q10, Q11
@@ -170,7 +170,7 @@ stands in for the other.
 | SHARD-04 | Phase 40 | Complete (2026-10-17, by hand: signed list R40 c9efeddc27; `tests/test_suite_shard_completeness_bound.py` at BOUND e052f4612d; `40-SHARD-SUPERSESSION.md` under G5; 39-DISPOSITION and GATE-02 unchanged) |
 | SHARD-05 | Phase 45 | Pending |
 | SVC-01 | Phase 41 | Complete (2026-10-18, by hand: closed `schemas/run_service_request.schema.json`; `tests/test_run_service_request.py::test_each_field_degenerate_value_is_refused_with_its_own_code`; 41-VERIFICATION.md SC1) |
-| SVC-02 | Phase 43 | Pending |
+| SVC-02 | Phase 43 | Complete (2026-10-24, by hand: one `-m` command (`run_service_entry.py` the only `__main__` guard), one JSON envelope per outcome, closure gates for no network/process and no environment read, plus the run-time zero-`os.environ` test; `git diff --quiet -- pyproject.toml` exit 0; 43-VERIFICATION.md SC5; full suite 43-FULL-SUITE.md (f61267fc27)) |
 | SVC-03 | Phase 41 | Complete (2026-10-18, by hand: stage 2 `SVC_PROFILE_DIGEST_MISMATCH` / `SVC_CONTROL_SET_MISMATCH`; `::test_no_refusal_path_creates_a_file`; 41-VERIFICATION.md SC2) |
 | SVC-04 | Phase 41 | Complete (2026-10-18, by hand: five codes, `tests/test_run_service_authorization.py::test_five_defects_give_five_distinct_codes`, EMS-as-authorization refused, CR41-01 per-scope-member test; 41-VERIFICATION.md SC3) |
 | SVC-05 | Phase 41 | Complete (2026-10-18, by hand: gates for both Phase 41 modules created in their plans; `tests/test_run_service_pins.py` 45 files byte-unchanged at ba327723bc; 41-VERIFICATION.md SC5. Every later `run_service_*` module must keep the rule: `tests/test_run_service_gates.py` sweeps the glob) |
@@ -179,10 +179,10 @@ stands in for the other.
 | LIFE-03 | Phase 42 | Complete (2026-10-19, by hand: `verify_chain` reports removed, reordered and altered events (`test_verify_chain_reports_each_planted_defect_with_its_own_code`); 42-VERIFICATION.md Truth 2; full suite 42-FULL-SUITE.md at 6aba3568b4) |
 | LIFE-04 | Phase 42 | Complete (2026-10-19, by hand: keyword-only `store_root`, protected-tree refusals, temporary-dir tests and the named no-new-file test; 42-VERIFICATION.md Truth 3 clauses (a)-(c); full suite 42-FULL-SUITE.md at 6aba3568b4) |
 | LIFE-05 | Phase 42 | Complete (2026-10-19, by hand: refusal leg writes one `journal/` entry, never a run, consumes no authorization, past entries not rewritable; 42-VERIFICATION.md Truth 4; full suite 42-FULL-SUITE.md at 6aba3568b4) |
-| TERM-01 | Phase 43 | Pending |
-| TERM-02 | Phase 43 | Pending |
-| TERM-03 | Phase 43 | Pending |
-| TERM-04 | Phase 43 | Pending |
+| TERM-01 | Phase 43 | Complete (2026-10-24, by hand: `test_every_stop_path_seals_exactly_once` over the 17-row MATRIX, second seal refused, no-op `_seal` plant gives `TERMINAL_RUN_UNSEALED`; 43-VERIFICATION.md SC1; T-43-12 and T-43-52 accepted and deferred to Phase 44; full suite 43-FULL-SUITE.md (f61267fc27)) |
+| TERM-02 | Phase 43 | Complete (2026-10-24, by hand: schema `control_accounting` minItems/maxItems 21 with profile-ordered `prefixItems`, 20-/22-row and swapped plants rejected, EVALUATED/NOT_EVALUATED outside `CONTROL_OUTCOMES`; 43-VERIFICATION.md SC2; full suite 43-FULL-SUITE.md (f61267fc27)) |
+| TERM-03 | Phase 43 | Complete (2026-10-24, by hand: `terminal_state` BLOCKED/FAILED, each with `reason_code` and an event-log-derived `stopped_at`; missing-source clause met under R43-02 (three tests, masking accepted as T-43-13); 43-VERIFICATION.md SC3; full suite 43-FULL-SUITE.md (f61267fc27)) |
+| TERM-04 | Phase 43 | Complete (2026-10-24, by hand: `test_a_sealed_run_replays_byte_for_byte` against the package and terminal goldens (unchanged), planted `score`/`compliance_percent` rejected; 43-VERIFICATION.md SC4; full suite 43-FULL-SUITE.md (f61267fc27)) |
 | IDEM-01 | Phase 44 | Pending |
 | IDEM-02 | Phase 44 | Pending |
 | IDEM-03 | Phase 44 | Pending |

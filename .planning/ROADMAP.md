@@ -2021,7 +2021,7 @@ by the developer in this phase's discussion or at a checkpoint.
      asserts for each the on-disk residue and the next invocation's action; no row yields a second
      consumption or an accepted run without a terminal outcome, and removing one boundary from the
      matrix makes a completeness test fail.
-**Plans**: TBD
+**Plans**: 9 plans, waves 1-9 strictly sequential (every plan edits the shard manifest and the estimates file, and one pytest process runs at a time); 44-06 is a blocking checkpoint:decision (DS-4), already ruled during planning as R44-11, so its Task 2 is satisfied by that record: 44-01 SC1 identity tests and the D44-04 consumption record + closed schema; 44-02 store ledger, consumption boundary and counted _acquire_document seam (R44-05); 44-03 pure run_service_recovery decision table, closure gates, tripwire 58->59, targeted DEMO-0 check; 44-04 duplicate path before evaluation, command reads the ledger (D44-17 sites, R44-01 b, R44-10, R44-14); 44-05 post-consumption recovery, interrupted FAILED code, verify-by-rebuild (R44-12, R44-13); 44-06 DS-4 re-verification (R44-11); 44-07 resume before consumption, two BLOCKED resume codes, ledger-race loser (R44-04, R44-06, R44-09); 44-08 SC3 single-use tests (R44-03), 24-row crash table and completeness (R44-07); 44-09 crash rows driven to the next invocation, T-43-12/52 closed, phase gate with every DEMO-0 test
 
 ### Phase 45: Live Entry on Recorded Responses & Closing Re-measurement
 **Goal**: The 21-control demo3 layer is reachable from the existing transport's fetch seam by retain-then-
@@ -2120,7 +2120,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 9/9 | Complete | 2026-10-19 |
 | 43. Terminal Records & the Run Entry | v6.0 | 14/14 | Complete | 2026-10-24 |
-| 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/TBD | Not started | - |
+| 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/9 | Planned | - |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |
 

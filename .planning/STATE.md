@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v6.0
 milestone_name: DEMO-4 — Generalized Assessment Run Service
 status: executing
-stopped_at: PHASE 44 CONTEXT GATHERED 2026-10-24 (44-CONTEXT.md, 2e34a7fa6d; D44-01..D44-19 ruled at the orchestrator's own AskUserQuestion, all recommended); next /gsd-plan-phase 44. Prior: PHASE 43 COMPLETE 2026-10-24 (14/14 plans incl. 8 gap plans 43-07..43-14; verification passed 5/5, d6c04735ce). Rulings at the orchestrator's own AskUserQuestion, recorded verbatim: R43-01..R43-33 (43-RULINGS-RESEARCH.md, 43-RULINGS-COMMAND.md, 43-RULINGS-REVIEW.md). Governed six-shard full suite at f61267fc27 (43-FULL-SUITE.md, f2128534b0): 7657 passed, 13 failed (the thirteen EXPECTED_FAILED_IDS), 1 skipped, union-check PROBLEMS 0; cut off by a low-memory stop in shard 2 and resumed from shard 2 by ruling. SVC-02, TERM-01..04 ticked by hand. T-43-12/T-43-52 deferred to Phase 44; 18 review findings unruled. Next - Phase 44 (Idempotency, Single Use, Resume & Crash Matrix), not started. Still pending and not Phase 43's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
+stopped_at: PHASE 44 PLANNED 2026-10-24 (/gsd-plan-phase 44, UI gate skipped as the known false positive; 9 plans 44-01..44-09, waves 1-9 strictly serial; 44-06 is a blocking DS-4 checkpoint already ruled as R44-11; research rulings R44-01..10 committed alone at c6a748ba95, planning rulings R44-11 at b79f7459a9 and R44-12..14 (plan-checker stops DS-5..7) at 5d13e9bc3e, each selected by the developer at the orchestrator's own AskUserQuestion; research 065f9e156d, validation 369154ae51, patterns 724e1b3043; plan-checker iteration 1 found 2 blockers + 5 warnings, iteration 2 passed with 0 blockers + 0 warnings; orchestrator and checker audits 90 threat rows, every mitigate row names its check). Next - /gsd-execute-phase 44. Prior: PHASE 43 COMPLETE 2026-10-24 (14/14 plans incl. 8 gap plans 43-07..43-14; verification passed 5/5, d6c04735ce). Rulings at the orchestrator's own AskUserQuestion, recorded verbatim: R43-01..R43-33 (43-RULINGS-RESEARCH.md, 43-RULINGS-COMMAND.md, 43-RULINGS-REVIEW.md). Governed six-shard full suite at f61267fc27 (43-FULL-SUITE.md, f2128534b0): 7657 passed, 13 failed (the thirteen EXPECTED_FAILED_IDS), 1 skipped, union-check PROBLEMS 0; cut off by a low-memory stop in shard 2 and resumed from shard 2 by ruling. SVC-02, TERM-01..04 ticked by hand. T-43-12/T-43-52 deferred to Phase 44; 18 review findings unruled. Next - Phase 44 (Idempotency, Single Use, Resume & Crash Matrix), not started. Still pending and not Phase 43's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-10-24
-last_activity_desc: Phase 44 context gathered (D44-01..D44-19); Phase 43 complete (14/14, verified passed 5/5; full suite 7657/13/1 PROBLEMS 0).
+last_activity_desc: Phase 44 planned (9 plans, 44-01..44-09), ready to execute.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 7
   completed_phases: 4
-  total_plans: 36
+  total_plans: 45
   completed_plans: 36
   percent: 57
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
@@ -37,6 +37,7 @@ progress:
 # 2026-10-23: gap plan 43-13 added and executed (R43-25..R43-29; SUMMARY committed; ROADMAP 13/13 In Progress; not Complete until verified) -> plans 35/35; percent unchanged (phases).
 # 2026-10-23: gap plan 43-14 added and executed (R43-30..R43-31; SUMMARY committed; ROADMAP 14/14 In Progress; not Complete until verified) -> plans 36/36; percent unchanged (phases).
 # 2026-10-24: Phase 43 Complete (14/14, ROADMAP Progress row; 43-VERIFICATION.md passed 5/5; 43-FULL-SUITE.md PROBLEMS 0) -> completed_phases 4 of 7, plans 36/36, percent 4/7 = 57.1 -> 57.
+# 2026-10-24: Phase 44 planned, 9 plans (44-01..09) -> plans 36/45; percent unchanged (phases).
 # The v5.0 derivation below is history (shipped 7/7, 75/75).
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.

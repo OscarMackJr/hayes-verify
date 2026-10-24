@@ -212,3 +212,24 @@ Porcelain: 268 before verification. After this file it is 269 (268 plus this one
 
 _Verified: 2026-10-23T18:22:47Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Addendum 2026-10-24: governed full suite (orchestrator, appended; the report above is unchanged)
+
+Under the developer's ruling R43-32 "Run full suite first (Recommended)" (`43-RULINGS-REVIEW.md`,
+f61267fc27), the orchestrator ran the governed six-shard suite at the frozen commit `f61267fc27`.
+`git diff --name-only 81b58ef031 f61267fc27` (this report's HEAD to the frozen commit) names only
+this report and `43-RULINGS-REVIEW.md`, so no source or test file changed between them. The result is recorded in `43-FULL-SUITE.md` (f2128534b0):
+
+- `collect-check`: `whole 7671 shards [46, 1493, 1151, 1497, 1305, 2179]`, `PROBLEMS 0`.
+- 7657 passed, 13 failed, 1 skipped.
+- `union-check`: `PROBLEMS 0`, exit 0. The failed set equals the thirteen `EXPECTED_FAILED_IDS`,
+  and the one skip is the known Phase 39 id.
+
+The first launch was cut off during shard 2 by a low-memory stop. That partial output had no
+summary line and was not counted. Shards 2-6 were relaunched under the developer's ruling "Resume
+from shard 2 (Recommended)", after every precondition was re-checked. `measure-record` was not run.
+
+SVC-02 and TERM-01..04 were ticked by hand in `REQUIREMENTS.md` (f2128534b0). The ticks cite this
+report's SC rows and the full suite. Status stays passed, 5/5. The two accepted residuals
+(T-43-12, T-43-52) are still deferred to Phase 44. The 18 review findings disclosed above are still
+unruled.

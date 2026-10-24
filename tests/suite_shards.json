@@ -293,6 +293,7 @@
         "tests/test_run_service_entry_gates.py",
         "tests/test_run_service_entry_sources.py",
         "tests/test_run_service_gates.py",
+        "tests/test_run_service_identity.py",
         "tests/test_run_service_lifecycle.py",
         "tests/test_run_service_pins.py",
         "tests/test_run_service_replay.py",

@@ -53,3 +53,31 @@ the over-long id from 44-02's refused list. 44-01's committed test stays as it i
 "Stop and re-discuss" — The authorization id length bound is reopened. 44-02 waits.
 
 **Selection (verbatim):** "64 refused, 63 accepted (Recommended)"
+
+# Ruling on the 44-03 executor's S15 stop
+
+Source: the orchestrator's own AskUserQuestion, one call of one question, after the 44-03 executor's
+S15 stop (0 of 2 tasks, nothing created, HEAD `e5624086d7`, porcelain 268) and before 44-03 resumed.
+Covers R44-17 (DS-10) and nothing else. The selection was the first option, marked "(Recommended)" by
+the orchestrator; selecting it is the developer's ruling. No free-text note was given. It also answers
+item 1 of the 44-01 executor's report, which re-ran the identical command without a ruling.
+
+## R44-17, header "DS-10 guard" (verbatim)
+
+**Question:** DS-10 (44-03 executor S15 stop, and 44-01's unruled item 1): the guard's one-pytest check
+denied a test launch with "a pytest is already running (or the process query timed out). One pytest at
+a time. Wait ten seconds, then retry." Right afterwards `ps -W | grep -i venv | grep -ic "pytho[n]"`
+printed 0, twice, so the guard's 8s process query most likely timed out (it fails closed). S15 /
+template rule 13 make every runtime denial a developer stop. 44-01's executor re-ran the identical
+command after the same denial. How should Phase 44 executors treat this specific denial?
+
+**Options offered:** "Standing: wait, re-check, retry identical (Recommended)" — For the rest of Phase
+44, only for this exact guard message: wait at least ten seconds; confirm the venv python count prints
+0; re-run the byte-identical command, at most twice; disclose every occurrence in SUMMARY.md. A third
+denial, or a nonzero count, stays an S15 stop. Every other denial stays an S15 stop. This also ratifies
+44-01's single identical re-run. 44-03 resumes from Task 1. / "This once only" — 44-03 may re-run its
+denied command once. Any later occurrence in any plan is a new S15 stop. 44-01's re-run is ratified as
+done. / "Stop and investigate the guard" — Execution pauses while the guard's process-query timeout is
+examined. No plan resumes until then.
+
+**Selection (verbatim):** "Standing: wait, re-check, retry identical (Recommended)"

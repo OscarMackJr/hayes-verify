@@ -8,9 +8,9 @@ Layout below the injected store root:
 
 * `<store_root>/runs/<run_id>/manifest.json`
 * `<store_root>/runs/<run_id>/events/NNNN-<STATE>.json`
-* `<store_root>/runs/<run_id>/package.json` (R43-01)
-* `<store_root>/runs/<run_id>/terminal.json` (R43-01)
+* `<store_root>/runs/<run_id>/package.json` and `terminal.json` (R43-01)
 * `<store_root>/journal/NNNNNN-<REASON_CODE>.json`
+* `<store_root>/consumed/<authorization_id>.json` (D44-01)
 
 The store root must already exist; it is never created (D42-02). It is refused, before anything is
 created, when it is at or under `evidence/` or `generated/` of the repository root, at or under
@@ -21,8 +21,8 @@ check runs as a first-match chain of `(CODE, predicate_name)` pairs whose predic
 by name at call time, and the protected-tree identity walk is copied from the demo3 fixture entry
 and the certified package writer, never imported (D42-03). Below the root, every write and read
 refuses with the same `STORE_ROOT_IS_A_LINK` when any existing component from the root down to the
-record (`runs`, `runs/<run_id>`, `events`, `journal`, the record itself) is a link or junction
-(review ruling CR42-01, "Reuse STORE_ROOT_IS_A_LINK").
+record (`runs`, `runs/<run_id>`, `events`, `journal`, `consumed`, the record itself) is a link or
+junction (review ruling CR42-01, "Reuse STORE_ROOT_IS_A_LINK").
 
 `store_root` and `repository_root` are required keyword-only arguments of every public function.
 Nothing is discovered from the environment, the module location or the working directory (D42-04,
@@ -768,3 +768,106 @@ def submit_request(
     _require_link_free(root, journal_directory)
     _publish_exclusive(data, record_path=journal_directory / name)
     return (SUBMISSION_JOURNALED, name)
+
+
+# ---------------------------------------------------------------------------------------------
+# Consumption ledger (D44-01..D44-03)
+# ---------------------------------------------------------------------------------------------
+
+CONSUMED_DIRECTORY_NAME: Final[str] = "consumed"
+STORE_LEDGER_NOT_INTACT: Final[str] = "STORE_LEDGER_NOT_INTACT"
+LEDGER_REFUSAL_CODES: Final[tuple[str, ...]] = (STORE_LEDGER_NOT_INTACT,)
+
+
+def _require_authorization_id(authorization_id: object) -> str:
+    """The id itself; ValueError unless it is a well-formed authorization id (before any path)."""
+    if (
+        type(authorization_id) is not str
+        or re.fullmatch(request_contract.AUTHORIZATION_ID_PATTERN, authorization_id) is None
+    ):
+        raise ValueError("authorization_id is not a well-formed authorization id")
+    return authorization_id
+
+
+def _consumption_path(root: Path, authorization_id: object) -> Path:
+    """`<root>/consumed/<authorization_id>.json`; a malformed id is refused before any path."""
+    checked = _require_authorization_id(authorization_id)
+    return Path(root) / CONSUMED_DIRECTORY_NAME / chain.consumption_name(checked)
+
+
+def publish_consumption(
+    data: bytes, *, authorization_id: str, store_root: Path, repository_root: Path
+) -> str:
+    """Publish the ledger record of `authorization_id` once; returns its file name (D44-01).
+
+    The bytes must be the canonical consumption record naming that id. A second publish for the
+    same id, whichever run attempts it, is `STORE_RECORD_EXISTS` from the exclusive link: there
+    is no existence pre-check, because the link is the enforcement (R42-01).
+    """
+    if type(data) is not bytes:
+        raise TypeError("data must be bytes, not " + type(data).__name__)
+    _require_authorization_id(authorization_id)
+    document = chain.consumption_document(data)
+    if document is None or document["authorization_id"] != authorization_id:
+        raise ValueError("data is not the consumption record of authorization_id")
+    root = _require_root(store_root, repository_root)
+    consumed_directory = root / CONSUMED_DIRECTORY_NAME
+    record_path = _consumption_path(root, authorization_id)
+    _require_link_free(root, consumed_directory, record_path)
+    try:
+        consumed_directory.mkdir(exist_ok=True)
+    except OSError as exc:
+        raise _write_failed("create the ledger directory", exc) from exc
+    _require_link_free(root, consumed_directory, record_path)
+    _publish_exclusive(data, record_path=record_path)
+    return record_path.name
+
+
+def read_consumption(
+    *, authorization_id: str, store_root: Path, repository_root: Path
+) -> bytes | None:
+    """The ledger record of one authorization id, or None when it was never consumed (D44-03).
+
+    A record that is not the canonical consumption record of that id, or a read that fails, is
+    `STORE_LEDGER_NOT_INTACT`.
+    """
+    _require_authorization_id(authorization_id)
+    root = _require_root(store_root, repository_root)
+    consumed_directory = root / CONSUMED_DIRECTORY_NAME
+    record_path = _consumption_path(root, authorization_id)
+    _require_link_free(root, consumed_directory, record_path)
+    try:
+        if not record_path.is_file():
+            return None
+        data = record_path.read_bytes()
+    except OSError as exc:
+        raise _read_failed(STORE_LEDGER_NOT_INTACT, exc) from exc
+    document = chain.consumption_document(data)
+    if document is None or document["authorization_id"] != authorization_id:
+        raise StoreRefusedError(STORE_LEDGER_NOT_INTACT, detail=authorization_id)
+    return data
+
+
+def read_consumed_ids(*, store_root: Path, repository_root: Path) -> frozenset[str]:
+    """Every consumed authorization id, from the ledger's file names (D44-03).
+
+    Each record must be the canonical consumption record naming its own file; any other record
+    file refuses the whole read with `STORE_LEDGER_NOT_INTACT` and is never skipped. An absent
+    ledger is the empty set, and nothing is created.
+    """
+    root = _require_root(store_root, repository_root)
+    records = _records_in(
+        root / CONSUMED_DIRECTORY_NAME, store_root=root, code=STORE_LEDGER_NOT_INTACT
+    )
+    consumed: list[str] = []
+    for name, data in records:
+        stem = name[: -len(_RECORD_SUFFIX)]
+        document = chain.consumption_document(data)
+        if (
+            re.fullmatch(request_contract.AUTHORIZATION_ID_PATTERN, stem) is None
+            or document is None
+            or document["authorization_id"] != stem
+        ):
+            raise StoreRefusedError(STORE_LEDGER_NOT_INTACT, detail=name)
+        consumed.append(stem)
+    return frozenset(consumed)

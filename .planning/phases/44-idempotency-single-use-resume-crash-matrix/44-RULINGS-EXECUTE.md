@@ -81,3 +81,36 @@ done. / "Stop and investigate the guard" — Execution pauses while the guard's 
 examined. No plan resumes until then.
 
 **Selection (verbatim):** "Standing: wait, re-check, retry identical (Recommended)"
+
+# Ruling on the 44-03 executor's second S15 stop
+
+Source: the orchestrator's own AskUserQuestion, one call of one question, after the 44-03 executor's
+second S15 stop (Task 1 verify `1 failed, 15 passed`; nothing committed; two untracked files,
+`src/hayes_verify/run_service_recovery.py` sha256 `e05af260...4f85` and
+`tests/test_run_service_recovery.py` sha256 `da32172f...1b4d`; HEAD `54dcf3f6a9`) and before 44-03
+resumed. Before asking, the orchestrator re-derived the claim from the RULES literal in the
+work-in-progress module: R2, R4 and R7 return `REFUSE_NOT_INTACT`, the fallback action, and every
+later row requires a cell value their inputs lack. Covers R44-18 (DS-11) and nothing else. The
+selection was the first option, marked "(Recommended)" by the orchestrator; selecting it is the
+developer's ruling. No free-text note was given.
+
+## R44-18, header "DS-11 rules" (verbatim)
+
+**Question:** DS-11 (44-03 executor S15 stop): 44-03's `test_dropping_a_rule_changes_a_hand_written_row`
+requires that dropping ANY of the 11 RULES rows changes some hand-written pair. That is impossible for
+R2 (store not intact), R4 (final state, not a clean duplicate) and R7 (package present out of place).
+All three return REFUSE_NOT_INTACT, which is also the fallback action, and no later row matches their
+inputs. Dropping each changes 0 of the 960 inputs (the executor measured this; the orchestrator
+re-derived it from the table). The table is the plan's exactly as written (D44-18). What should the
+load-bearing test assert?
+
+**Options offered:** "8 load-bearing + pin the 3 (Recommended)" — The drop test runs for the 8 rows
+whose action differs from the fallback. A second named test, `test_the_fallback_equivalent_rows_are_pinned`,
+asserts len(RULES) == 11 and that R2, R4 and R7 equal their literal tuples, so dropping or editing one is
+still caught (T-44-12c stays mitigated by named tests). The table is unchanged. Recorded as a plan-text
+deviation. / "Assert the deciding row" — For R2, R4 and R7, the drop test asserts that the
+first-matching row index changes for some hand-written input, computed in the test, instead of the
+action. The table is unchanged. / "Change the table" — Remove R2, R4 and R7, or change the fallback.
+This reopens the ruled D44-18 design; 44-03 waits for a re-plan.
+
+**Selection (verbatim):** "8 load-bearing + pin the 3 (Recommended)"

@@ -20,8 +20,16 @@ What this proves.
 * A store refusal during recovery is exit 33 with the run id, and the run is left for the next
   invocation, which seals it.
 
-What this does not prove. Pre-consumption resume is plan 44-07. Real crash residues, produced by
-interrupting a run rather than built from the store's own functions, are plans 44-08 and 44-09.
+* Before consumption (D44-09..D44-12, R44-04, R44-06, R44-09, plan 44-07): an unconsumed, unsealed
+  run with no ledger record is resumed by the same command: the missing accept events are
+  appended, every manifest binding is compared, then the authorization is re-checked at the
+  resume instant. Each of the ten changed bindings seals BLOCKED `SVC_RESUME_INPUT_CHANGED` with
+  its name upper-cased as the cause (SC4); a refused authorization, another run's ledger record,
+  or a lost ledger race seals BLOCKED `SVC_RESUME_AUTHORIZATION_REFUSED` with the stage-3 code; none
+  consumes, and each check is load-bearing.
+
+What this does not prove. Real crash residues, produced by interrupting a run rather than built
+from the store's own functions, are plans 44-08 and 44-09.
 
 Every residue is built under `tmp_path` with the store's own functions only (`_residue`). Expected
 codes, file names and digests are spelled out literally.
@@ -40,7 +48,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from demo3_fixture_run_corpus import CLEAN_DIRECTORY
+from demo3_fixture_run_corpus import CLEAN_DIRECTORY, MISMATCH_DIRECTORY
 from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUEST
 from test_run_service_entry import (
     HAYES_COMMIT,
@@ -597,3 +605,347 @@ def test_no_recovery_path_writes_a_second_package_or_rewrites_a_record(
         assert names, terminal_state
         assert "0007-SEALED.json" in names
         assert set(names).isdisjoint(on_disk), (names, sorted(on_disk))
+
+
+# ---------------------------------------------------------------------------------------------
+# Before consumption (D44-09..D44-12, R44-04, R44-06, R44-09)
+# ---------------------------------------------------------------------------------------------
+
+OTHER_HAYES_COMMIT: Final[str] = hashlib.sha1(b"phase 44 other hayes commit").hexdigest()
+EXPIRED: Final[str] = "2026-11-02T00:00:00Z"
+ACCEPT_NAMES: Final[list[str]] = [
+    "0001-RECEIVED.json",
+    "0002-VALIDATED.json",
+    "0003-AUTHORIZED.json",
+]
+SEALED_NAMES: Final[list[str]] = [
+    *ACCEPT_NAMES,
+    "0004-CONSUMED.json",
+    "0005-ACQUIRING.json",
+    "0006-EVALUATING.json",
+    "0007-SEALED.json",
+]
+REAL_DRIFTS: Final[tuple[str, ...]] = (
+    "request_record_sha256",
+    "authorization_record_sha256",
+    "hayes_code_commit",
+    "fixture_corpus_sha256",
+)
+PLANTED_DRIFTS: Final[dict[str, object]] = {
+    "request_digest": "1" * 64,
+    "profile_document_sha256": "2" * 64,
+    "ems_authority_pin": {
+        "authority_blob": "3" * 40,
+        "authority_path": "planted/authority.json",
+        "ems_commit": "4" * 40,
+    },
+    "control_ids": ["EMS-CTRL-999"],
+    "target_repository": "planted/elsewhere",
+    "commit_sha": "5" * 40,
+}
+
+
+def _unconsumed(tmp_path: Path, events: tuple[str, ...], ledger: str | None = None) -> tuple:
+    """A fresh `(store_root, repository_root, run_id)` holding an unconsumed, unsealed run."""
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=events,
+        ledger=ledger,
+        package=False,
+        terminal_state=None,
+    )
+    assert run_id == RUN_ID
+    return store_root, repository_root, run_id
+
+
+def _consumed_ids(store_root: Path, repository_root: Path) -> frozenset:
+    return store.read_consumed_ids(store_root=store_root, repository_root=repository_root)
+
+
+def _assert_resume_blocked(envelope: dict, state: dict, reason_code: str, cause_code: str) -> None:
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["run_id"] == RUN_ID, envelope
+    assert envelope["terminal_state"] == "BLOCKED", envelope
+    assert envelope["reason_code"] == reason_code, envelope
+    assert envelope["package_sha256"] is None, envelope
+    assert entry.exit_code_of(envelope) == 30
+    record = state["record"]
+    assert record["terminal_state"] == "BLOCKED"
+    assert record["reason_code"] == reason_code
+    assert record["cause_code"] == cause_code
+    assert record["stopped_at"] == "AUTHORIZED"
+    assert state["names"] == [*ACCEPT_NAMES, "0004-BLOCKED.json"]
+    assert state["package"] is None
+    assert _checker(state) == ()
+    assert envelope["terminal_record_sha256"] == hashlib.sha256(state["terminal"]).hexdigest()
+
+
+def _changed_authorization() -> dict:
+    authorization = copy.deepcopy(VALID_AUTHORIZATION)
+    authorization["window_end_utc"] = "2026-11-01T00:00:01Z"
+    return authorization
+
+
+def _reversed_request() -> dict:
+    request = copy.deepcopy(VALID_REQUEST)
+    request["control_ids"] = list(reversed(request["control_ids"]))
+    return request
+
+
+def test_resume_continues_an_unconsumed_run_to_its_seal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for events in (
+        (),
+        ("RECEIVED",),
+        ("RECEIVED", "VALIDATED"),
+        ("RECEIVED", "VALIDATED", "AUTHORIZED"),
+    ):
+        store_root, repository_root, run_id = _unconsumed(tmp_path, events)
+        assert not (store_root / "consumed").exists()
+        acquired = _count(monkeypatch, "_acquire_document")
+        envelope = _next(store_root, repository_root)
+        monkeypatch.undo()
+        assert envelope["submission"] == "RUN_OPENED", envelope
+        assert envelope["run_id"] == RUN_ID, envelope
+        assert envelope["terminal_state"] == "SEALED", envelope
+        assert envelope["reason_code"] is None, envelope
+        assert entry.exit_code_of(envelope) == 0
+        state = _sealed_state(store_root, repository_root, run_id)
+        assert state["names"] == SEALED_NAMES, events
+        assert _checker(state) == ()
+        assert acquired == [1], events
+        assert [name for name, _data in _ledger(store_root)] == ["RSA-PHASE41-TEST-01.json"]
+        ledger_document = json.loads(_ledger(store_root)[0][1])
+        assert ledger_document["run_id"] == RUN_ID
+
+
+def test_resume_appends_then_compares_then_rechecks_the_authorization(tmp_path: Path) -> None:
+    for overrides, cause in (
+        ({"hayes_code_commit": OTHER_HAYES_COMMIT}, "HAYES_CODE_COMMIT"),
+        ({"now": EXPIRED}, "SVC_AUTHORIZATION_EXPIRED"),
+        ({"hayes_code_commit": OTHER_HAYES_COMMIT, "now": EXPIRED}, "HAYES_CODE_COMMIT"),
+    ):
+        store_root, repository_root, run_id = _unconsumed(tmp_path, ("RECEIVED",))
+        envelope = _next(store_root, repository_root, **overrides)
+        state = _sealed_state(store_root, repository_root, run_id)
+        reason = (
+            "SVC_RESUME_INPUT_CHANGED"
+            if cause == "HAYES_CODE_COMMIT"
+            else "SVC_RESUME_AUTHORIZATION_REFUSED"
+        )
+        _assert_resume_blocked(envelope, state, reason, cause)
+        assert not (store_root / "consumed").exists()
+
+
+@pytest.mark.parametrize("binding", REAL_DRIFTS + tuple(PLANTED_DRIFTS))
+def test_resume_refuses_a_changed_binding(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, binding: str
+) -> None:
+    store_root, repository_root, run_id = _unconsumed(
+        tmp_path, ("RECEIVED", "VALIDATED", "AUTHORIZED")
+    )
+    overrides: dict = {}
+    if binding == "request_record_sha256":
+        overrides["request"] = _reversed_request()
+    elif binding == "authorization_record_sha256":
+        overrides["authorization"] = _changed_authorization()
+    elif binding == "hayes_code_commit":
+        overrides["hayes_code_commit"] = OTHER_HAYES_COMMIT
+    elif binding == "fixture_corpus_sha256":
+        overrides["fixture_directory"] = MISMATCH_DIRECTORY
+    else:
+        original = chain.manifest_for
+
+        def drifted(*arguments: object, **keywords: object) -> dict:
+            manifest = original(*arguments, **keywords)
+            manifest[binding] = copy.deepcopy(PLANTED_DRIFTS[binding])
+            return manifest
+
+        monkeypatch.setattr(chain, "manifest_for", drifted)
+    acquired = _count(monkeypatch, "_acquire_document")
+    envelope = _next(store_root, repository_root, **overrides)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_resume_blocked(envelope, state, "SVC_RESUME_INPUT_CHANGED", binding.upper())
+    assert _consumed_ids(store_root, repository_root) == frozenset()
+    assert acquired == [0]
+
+
+def test_the_drift_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Refused.
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    refused = _next(store_root, repository_root, hayes_code_commit=OTHER_HAYES_COMMIT)
+    assert refused["terminal_state"] == "BLOCKED", refused
+    assert refused["reason_code"] == "SVC_RESUME_INPUT_CHANGED", refused
+    # Disarmed: the changed commit is no longer seen and the run continues to its seal.
+    monkeypatch.setattr(entry, "_resume_drift", lambda *_arguments, **_keywords: None)
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    disarmed = _next(store_root, repository_root, hayes_code_commit=OTHER_HAYES_COMMIT)
+    assert disarmed["terminal_state"] == "SEALED", disarmed
+    assert entry.exit_code_of(disarmed) == 0
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    restored = _next(store_root, repository_root, hayes_code_commit=OTHER_HAYES_COMMIT)
+    assert restored["terminal_state"] == "BLOCKED", restored
+    assert restored["reason_code"] == "SVC_RESUME_INPUT_CHANGED", restored
+    assert entry.exit_code_of(restored) == 30
+
+
+def test_resume_rechecks_the_authorization_at_the_resume_instant(tmp_path: Path) -> None:
+    for overrides, cause in (
+        ({"now": EXPIRED}, "SVC_AUTHORIZATION_EXPIRED"),
+        (
+            {"consumed_ids": frozenset({"RSA-PHASE41-TEST-01"})},
+            "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+        ),
+    ):
+        store_root, repository_root, run_id = _unconsumed(
+            tmp_path, ("RECEIVED", "VALIDATED", "AUTHORIZED")
+        )
+        envelope = _next(store_root, repository_root, **overrides)
+        state = _sealed_state(store_root, repository_root, run_id)
+        _assert_resume_blocked(envelope, state, "SVC_RESUME_AUTHORIZATION_REFUSED", cause)
+        assert not (store_root / "consumed").exists()
+
+
+def test_the_resume_authorization_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Refused.
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    refused = _next(store_root, repository_root, now=EXPIRED)
+    assert refused["terminal_state"] == "BLOCKED", refused
+    assert refused["reason_code"] == "SVC_RESUME_AUTHORIZATION_REFUSED", refused
+    # Disarmed: the expired window is no longer seen and the run continues to its seal.
+    monkeypatch.setattr(entry, "_resume_authorization_refusal", lambda *_arguments: None)
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    disarmed = _next(store_root, repository_root, now=EXPIRED)
+    assert disarmed["terminal_state"] == "SEALED", disarmed
+    assert entry.exit_code_of(disarmed) == 0
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    restored = _next(store_root, repository_root, now=EXPIRED)
+    assert restored["terminal_state"] == "BLOCKED", restored
+    assert restored["reason_code"] == "SVC_RESUME_AUTHORIZATION_REFUSED", restored
+    assert entry.exit_code_of(restored) == 30
+
+
+def test_a_run_whose_authorization_another_run_spent_seals_blocked_at_resume(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for events in (("RECEIVED", "VALIDATED", "AUTHORIZED"), ("RECEIVED",)):
+        store_root, repository_root, run_id = _unconsumed(tmp_path, events, ledger="other")
+        ledger_before = _ledger(store_root)
+        assert json.loads(ledger_before[0][1])["run_id"] == OTHER_RUN_ID
+        acquired = _count(monkeypatch, "_acquire_document")
+        envelope = _next(store_root, repository_root)
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, run_id)
+        _assert_resume_blocked(
+            envelope,
+            state,
+            "SVC_RESUME_AUTHORIZATION_REFUSED",
+            "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+        )
+        assert acquired == [0], events
+        assert _ledger(store_root) == ledger_before
+
+
+def _store_spent_by_another_run(tmp_path: Path) -> tuple[Path, Path, list]:
+    """A fresh store holding only another run's ledger record for the valid authorization."""
+    store_root, repository_root = _case(tmp_path)
+    record = chain.consumption_record_for(
+        authorization_id="RSA-PHASE41-TEST-01",
+        run_id=OTHER_RUN_ID,
+        manifest_sha256="6" * 64,
+        consumed_at_utc=NOW,
+    )
+    store.publish_consumption(
+        chain.record_bytes(record),
+        authorization_id="RSA-PHASE41-TEST-01",
+        store_root=store_root,
+        repository_root=repository_root,
+    )
+    assert not (store_root / "runs").exists()
+    return store_root, repository_root, _ledger(store_root)
+
+
+def test_the_ledger_race_loser_seals_blocked_at_once_and_consumes_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
+    acquired = _count(monkeypatch, "_acquire_document")
+    envelope = _run(store_root, repository_root, consumed_ids=frozenset())
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, RUN_ID)
+    _assert_resume_blocked(
+        envelope, state, "SVC_RESUME_AUTHORIZATION_REFUSED", "SVC_AUTHORIZATION_ALREADY_CONSUMED"
+    )
+    assert "0004-CONSUMED.json" not in state["names"]
+    assert acquired == [0]
+    assert _ledger(store_root) == ledger_before
+
+
+def test_the_race_loser_seal_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Refused (sealed BLOCKED at once).
+    store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
+    refused = _run(store_root, repository_root, consumed_ids=frozenset())
+    assert refused["terminal_state"] == "BLOCKED", refused
+    assert entry.exit_code_of(refused) == 30
+    # Disarmed: the lost publish is answered as the tail's store refusal and the run stays open.
+    monkeypatch.setattr(entry, "_spent_by_another_run", lambda **_keywords: False)
+    store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
+    disarmed = _run(store_root, repository_root, consumed_ids=frozenset())
+    assert disarmed["terminal_state"] is None, disarmed
+    assert disarmed["reason_code"] == "STORE_RECORD_EXISTS", disarmed
+    assert entry.exit_code_of(disarmed) == 33
+    state = _sealed_state(store_root, repository_root, RUN_ID)
+    assert state["names"] == ACCEPT_NAMES
+    assert state["terminal"] is None
+    assert _ledger(store_root) == ledger_before
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
+    restored = _run(store_root, repository_root, consumed_ids=frozenset())
+    assert restored["terminal_state"] == "BLOCKED", restored
+    assert restored["reason_code"] == "SVC_RESUME_AUTHORIZATION_REFUSED", restored
+    assert entry.exit_code_of(restored) == 30
+    assert _ledger(store_root) == ledger_before
+
+
+def test_resume_raises_the_same_caller_errors_before_writing(tmp_path: Path) -> None:
+    store_root, repository_root, run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    before = _target_snapshot(store_root)
+    before_mtimes = _mtimes(store_root)
+    with pytest.raises(TypeError):
+        _next(store_root, repository_root, consumed_ids=set())
+    assert _target_snapshot(store_root) == before
+    with pytest.raises(ValueError):
+        _next(store_root, repository_root, hayes_code_commit="x")
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes
+    assert _sealed_state(store_root, repository_root, run_id)["names"] == ["0001-RECEIVED.json"]
+
+
+def test_a_blocked_resume_is_final_and_its_duplicate_returns_30(tmp_path: Path) -> None:
+    store_root, repository_root, _run_id = _unconsumed(tmp_path, ("RECEIVED",))
+    sealed = _next(store_root, repository_root, hayes_code_commit=OTHER_HAYES_COMMIT)
+    assert sealed["reason_code"] == "SVC_RESUME_INPUT_CHANGED", sealed
+    before = _target_snapshot(store_root)
+    before_mtimes = _mtimes(store_root)
+    again = _next(store_root, repository_root, now=LATER_STILL)
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["run_id"] == RUN_ID, again
+    assert again["terminal_state"] == "BLOCKED", again
+    assert again["reason_code"] == "SVC_RESUME_INPUT_CHANGED", again
+    assert again["terminal_record_sha256"] == sealed["terminal_record_sha256"], again
+    assert entry.exit_code_of(again) == 30
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes

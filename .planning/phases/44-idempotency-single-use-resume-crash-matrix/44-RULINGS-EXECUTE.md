@@ -158,3 +158,31 @@ measured, sorted by path), following the precedent. Shard-6 collected/seconds st
 two new recovery test files' entries.
 
 **Selection (verbatim):** "Add a new entry (Recommended)"
+
+# Ruling on the 44-07 executor's S15 stop
+
+Source: the orchestrator's own AskUserQuestion, one call of one question, after the 44-07 executor's
+S15 stop at the end of Task 1 (nothing committed; three uncommitted files, among them
+`tests/test_run_service_terminal.py` sha256 `96fadab9...44f4`; HEAD `86d95b6696`; porcelain 271) and
+before 44-07 resumed. Before asking, the orchestrator measured `git show HEAD:tests/test_run_service_terminal.py
+| grep -n '"cause_code:set",'` = `374` (the `_blocked_mutations` label) and the same grep on the
+work-in-progress = `376` (that label) and `408` (the new HAND_STRICTER member). Covers R44-21 (DS-14)
+and nothing else. The selection was the first option, marked "(Recommended)" by the orchestrator;
+selecting it is the developer's ruling. No free-text note was given.
+
+## R44-21, header "DS-14 grep" (verbatim)
+
+**Question:** DS-14 (44-07 Task 1 S15 stop): acceptance says `grep -c '"cause_code:set",'
+tests/test_run_service_terminal.py` prints `1` "inside HAND_STRICTER". After the R44-11 site-3 edit it
+prints `2`. Line 376 is the pre-existing mutation label `("cause_code:set", _set(...))` in
+`_blocked_mutations` (line 374 at HEAD; the grep printed 1 at HEAD because of that label alone). Line
+408 is the new HAND_STRICTER member, which holds "cause_code:set" exactly once. 44-06's own text says the
+label occurs once in the file before the edit, so any implementation of the ruled edit gives 2. Accept?
+
+**Options offered:** "Accept 2: label + member (Recommended)" — The acceptance reads: the grep prints 2,
+namely the unchanged `_blocked_mutations` label and exactly one HAND_STRICTER member. The executor
+quotes the set in SUMMARY.md and records a plan-text deviation citing this ruling. 44-07 resumes at Task
+2 from its uncommitted Task 1 work. / "Stop and re-plan" — 44-07's acceptance text is corrected by
+re-planning first. The Task 1 work stays uncommitted until then.
+
+**Selection (verbatim):** "Accept 2: label + member (Recommended)"

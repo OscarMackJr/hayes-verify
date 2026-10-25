@@ -1,0 +1,599 @@
+"""Phase 44 plan 05, resume after consumption: a consumed run is never resumed, and every durable
+residue gets its terminal outcome on the next invocation of the same request.
+
+What this proves.
+* IDEM-05 / D44-13: a run with its own ledger record and no terminal record, stopped at CONSUMED,
+  ACQUIRING or EVALUATING, is sealed FAILED `SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION` (exit 31,
+  null cause, `stopped_at` the last entered state) by the next invocation, which neither acquires
+  nor rebuilds and leaves the one ledger record byte-identical. A crash between the ledger record
+  and CONSUMED gets CONSUMED appended first.
+* R44-08: a legacy run at CONSUMED with no ledger record is sealed the same way, and no ledger
+  record is ever written for it.
+* D44-14 / R44-05 / R44-12: a durable package beside no terminal record is re-verified by one
+  uncounted rebuild (`_rebuild_document`) and sealed SEALED when the bytes and the run's post-build
+  checks match, with or without a ledger record; otherwise FAILED interrupted, and no second
+  package is ever written. A durable terminal record without its final event is finished by the
+  final event citing it, at the record's own `sealed_at_utc`, never re-sealed; an inconsistent one
+  is `STORE_LOG_NOT_INTACT`, exit 33, writing nothing, and that check is load-bearing.
+* R44-13: a duplicate of a run sealed FAILED interrupted beside an unmatched package reads not
+  intact: `RUN_EXISTS`, `STORE_LOG_NOT_INTACT`, exit 33, with the store byte-identical.
+* A store refusal during recovery is exit 33 with the run id, and the run is left for the next
+  invocation, which seals it.
+
+What this does not prove. Pre-consumption resume is plan 44-07. Real crash residues, produced by
+interrupting a run rather than built from the store's own functions, are plans 44-08 and 44-09.
+
+Every residue is built under `tmp_path` with the store's own functions only (`_residue`). Expected
+codes, file names and digests are spelled out literally.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_run_service_resume.py
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+from typing import Final
+
+import pytest
+from demo3_fixture_run_corpus import CLEAN_DIRECTORY
+from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUEST
+from test_run_service_entry import (
+    HAYES_COMMIT,
+    PACKAGE_GOLDEN_PATH,
+    _case,
+    _checker,
+    _files_under,
+    _planted_unusable_corpus,
+    _run,
+    _sealed_state,
+)
+from test_run_service_store import _target_snapshot
+
+import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as entry
+import hayes_verify.run_service_store as store
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_terminal as terminal
+
+LATER: Final[str] = "2026-10-17T12:00:07Z"
+LATER_STILL: Final[str] = "2026-10-17T12:00:09Z"
+RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+OTHER_RUN_ID: Final[str] = "SVC-" + "0" * 64
+AUTHORIZATION_ID: Final[str] = VALID_REQUEST["run_authorization_id"]
+TERMINAL_SHA256: Final[str] = "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+PACKAGE_SHA256: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+OTHER_PACKAGE_BYTES: Final[bytes] = chain.record_bytes({"planted": "other canonical bytes"})
+THROUGH: Final[dict[str, tuple[str, ...]]] = {
+    "AUTHORIZED": ("RECEIVED", "VALIDATED", "AUTHORIZED"),
+    "CONSUMED": ("RECEIVED", "VALIDATED", "AUTHORIZED", "CONSUMED"),
+    "ACQUIRING": ("RECEIVED", "VALIDATED", "AUTHORIZED", "CONSUMED", "ACQUIRING"),
+    "EVALUATING": (
+        "RECEIVED",
+        "VALIDATED",
+        "AUTHORIZED",
+        "CONSUMED",
+        "ACQUIRING",
+        "EVALUATING",
+    ),
+}
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers: a residue built with the store's own functions, and the next invocation
+# ---------------------------------------------------------------------------------------------
+
+
+def _residue(
+    store_root: Path,
+    repository_root: Path,
+    *,
+    events: tuple[str, ...],
+    ledger: str | None,
+    package: bool,
+    terminal_state: str | None,
+    reason_code: str | None = None,
+    stopped_at: str | None = None,
+) -> str:
+    """An on-disk run residue; returns its run id.
+
+    The manifest of the valid request over the clean corpus, one event per state of `events` at
+    `NOW`, this run's (`"this"`) or another run's (`"other"`) ledger record or none (None), the
+    golden package bytes (True) or none, and a terminal record for `terminal_state` built at `NOW`
+    (None for none). A BLOCKED or FAILED record takes `reason_code`, and `stopped_at` defaults to
+    the last state of `events`.
+    """
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    clean_digest = fixture_run.fixture_corpus_sha256(fixture_run.load_fixture(CLEAN_DIRECTORY))
+    manifest = chain.manifest_for(
+        copy.deepcopy(VALID_REQUEST),
+        copy.deepcopy(VALID_AUTHORIZATION),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=clean_digest,
+    )
+    run_id = store._write_manifest(manifest, **roots)
+    for state in events:
+        store.append_event(run_id=run_id, entered_state=state, entered_at_utc=NOW, **roots)
+    manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
+    manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+    if ledger is not None:
+        record = chain.consumption_record_for(
+            authorization_id=AUTHORIZATION_ID,
+            run_id=run_id if ledger == "this" else OTHER_RUN_ID,
+            manifest_sha256=manifest_sha256,
+            consumed_at_utc=NOW,
+        )
+        store.publish_consumption(
+            chain.record_bytes(record), authorization_id=AUTHORIZATION_ID, **roots
+        )
+    golden = PACKAGE_GOLDEN_PATH.read_bytes()
+    if package:
+        store.publish_package(golden, run_id=run_id, **roots)
+    if terminal_state is not None:
+        sealed = terminal_state == "SEALED"
+        record = terminal.terminal_record_for(
+            manifest=manifest,
+            manifest_sha256=manifest_sha256,
+            terminal_state=terminal_state,
+            stopped_at=None if sealed else (stopped_at or events[-1]),
+            reason_code=reason_code,
+            cause_code=None,
+            package=json.loads(golden) if sealed else None,
+            sealed_at_utc=NOW,
+        )
+        store.publish_terminal_record(chain.record_bytes(record), run_id=run_id, **roots)
+    return run_id
+
+
+def _next(store_root: Path, repository_root: Path, **overrides) -> dict:
+    """The next invocation of the same request, at a later instant."""
+    return _run(store_root, repository_root, **{"now": LATER, **overrides})
+
+
+def _count(monkeypatch: pytest.MonkeyPatch, name: str) -> list[int]:
+    """Rebind one entry seam to a counter that delegates to the original."""
+    counted = [0]
+    original = getattr(entry, name)
+
+    def counting(**arguments: object) -> object:
+        counted[0] += 1
+        return original(**arguments)
+
+    monkeypatch.setattr(entry, name, counting)
+    return counted
+
+
+def _record_publishes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Rebind the store's one exclusive-publish primitive to a recorder that delegates."""
+    names: list[str] = []
+    original = store._publish_exclusive
+
+    def recording(data: bytes, *, record_path: Path) -> None:
+        names.append(record_path.name)
+        original(data, record_path=record_path)
+
+    monkeypatch.setattr(store, "_publish_exclusive", recording)
+    return names
+
+
+def _ledger(store_root: Path) -> list[tuple[str, bytes]]:
+    directory = store_root / "consumed"
+    return [(path.name, path.read_bytes()) for path in sorted(directory.iterdir())]
+
+
+def _mtimes(root: Path) -> list[tuple[str, int]]:
+    return [
+        (path.relative_to(root).as_posix(), path.stat().st_mtime_ns) for path in _files_under(root)
+    ]
+
+
+def _inconsistent(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A FAILED record whose `stopped_at` is EVALUATING beside a log at CONSUMED."""
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["CONSUMED"],
+        ledger="this",
+        package=False,
+        terminal_state="FAILED",
+        reason_code="SVC_RUN_RAISED_UNEXPECTEDLY",
+        stopped_at="EVALUATING",
+    )
+    return store_root, repository_root, run_id
+
+
+def _assert_interrupted(envelope: dict, state: dict, stopped_at: str) -> None:
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["run_id"] == RUN_ID, envelope
+    assert envelope["terminal_state"] == "FAILED", envelope
+    assert envelope["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", envelope
+    assert envelope["package_sha256"] is None, envelope
+    assert entry.exit_code_of(envelope) == 31
+    record = state["record"]
+    assert record["terminal_state"] == "FAILED"
+    assert record["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
+    assert record["cause_code"] is None
+    assert record["stopped_at"] == stopped_at
+    assert record["sealed_at_utc"] == "2026-10-17T12:00:07Z"
+    assert envelope["terminal_record_sha256"] == hashlib.sha256(state["terminal"]).hexdigest()
+
+
+# ---------------------------------------------------------------------------------------------
+# After consumption (D44-13, D44-14, R44-08)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_resume_after_consumption_seals_failed_interrupted_without_acquiring(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for last, final_name in (
+        ("CONSUMED", "0005-FAILED.json"),
+        ("ACQUIRING", "0006-FAILED.json"),
+        ("EVALUATING", "0007-FAILED.json"),
+    ):
+        store_root, repository_root = _case(tmp_path)
+        run_id = _residue(
+            store_root,
+            repository_root,
+            events=THROUGH[last],
+            ledger="this",
+            package=False,
+            terminal_state=None,
+        )
+        assert run_id == RUN_ID
+        ledger_before = _ledger(store_root)
+        assert len(ledger_before) == 1
+        acquired = _count(monkeypatch, "_acquire_document")
+        rebuilt = _count(monkeypatch, "_rebuild_document")
+        envelope = _next(store_root, repository_root)
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, run_id)
+        _assert_interrupted(envelope, state, last)
+        assert state["names"][-1] == final_name, last
+        assert state["package"] is None
+        assert _checker(state) == ()
+        assert acquired == [0], last
+        assert rebuilt == [0], last
+        assert _ledger(store_root) == ledger_before
+
+
+def test_a_crash_between_the_ledger_record_and_consumed_appends_consumed_first(
+    tmp_path: Path,
+) -> None:
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["AUTHORIZED"],
+        ledger="this",
+        package=False,
+        terminal_state=None,
+    )
+    envelope = _next(store_root, repository_root)
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"] == [
+        "0001-RECEIVED.json",
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "0004-CONSUMED.json",
+        "0005-FAILED.json",
+    ]
+    _assert_interrupted(envelope, state, "CONSUMED")
+    assert json.loads(state["events"][3][1])["entered_at_utc"] == "2026-10-17T12:00:07Z"
+    assert _checker(state) == ()
+
+
+def test_a_legacy_consumed_run_without_a_ledger_record_seals_failed_and_writes_no_ledger_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["CONSUMED"],
+        ledger=None,
+        package=False,
+        terminal_state=None,
+    )
+    assert not (store_root / "consumed").exists()
+    acquired = _count(monkeypatch, "_acquire_document")
+    envelope = _next(store_root, repository_root)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_interrupted(envelope, state, "CONSUMED")
+    assert state["names"][-1] == "0005-FAILED.json"
+    assert _checker(state) == ()
+    assert acquired == [0]
+    assert not (store_root / "consumed").exists()
+
+
+def test_a_durable_package_is_verified_by_rebuilding_and_sealed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    golden = PACKAGE_GOLDEN_PATH.read_bytes()
+    for ledger in ("this", None):
+        store_root, repository_root = _case(tmp_path)
+        run_id = _residue(
+            store_root,
+            repository_root,
+            events=THROUGH["EVALUATING"],
+            ledger=ledger,
+            package=True,
+            terminal_state=None,
+        )
+        ledger_before = _ledger(store_root) if ledger else None
+        acquired = _count(monkeypatch, "_acquire_document")
+        rebuilt = _count(monkeypatch, "_rebuild_document")
+        envelope = _next(store_root, repository_root)
+        monkeypatch.undo()
+        assert envelope["submission"] == "RUN_OPENED", envelope
+        assert envelope["run_id"] == RUN_ID, envelope
+        assert envelope["terminal_state"] == "SEALED", envelope
+        assert envelope["reason_code"] is None, envelope
+        assert entry.exit_code_of(envelope) == 0
+        state = _sealed_state(store_root, repository_root, run_id)
+        assert state["package"] == golden
+        assert envelope["package_sha256"] == PACKAGE_SHA256, envelope
+        assert state["names"][-1] == "0007-SEALED.json"
+        assert state["record"]["sealed_at_utc"] == "2026-10-17T12:00:07Z"
+        assert _checker(state) == ()
+        assert rebuilt == [1], ledger
+        assert acquired == [0], ledger
+        if ledger is None:
+            assert not (store_root / "consumed").exists()
+        else:
+            assert _ledger(store_root) == ledger_before
+
+
+def test_a_durable_package_that_does_not_rebuild_seals_failed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    golden = PACKAGE_GOLDEN_PATH.read_bytes()
+    unusable = _planted_unusable_corpus(tmp_path)
+    for package_bytes, overrides in (
+        (OTHER_PACKAGE_BYTES, {}),
+        (golden, {"fixture_directory": unusable}),
+    ):
+        store_root, repository_root = _case(tmp_path)
+        run_id = _residue(
+            store_root,
+            repository_root,
+            events=THROUGH["EVALUATING"],
+            ledger="this",
+            package=False,
+            terminal_state=None,
+        )
+        store.publish_package(
+            package_bytes, run_id=run_id, store_root=store_root, repository_root=repository_root
+        )
+        rebuilt = _count(monkeypatch, "_rebuild_document")
+        envelope = _next(store_root, repository_root, **overrides)
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, run_id)
+        _assert_interrupted(envelope, state, "EVALUATING")
+        assert rebuilt == [1]
+        assert state["package"] == package_bytes
+        packages = [path for path in _files_under(store_root) if path.name == "package.json"]
+        assert len(packages) == 1, packages
+        assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+
+
+def test_a_duplicate_of_a_failed_interrupted_run_beside_an_unmatched_package_is_not_intact(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=False,
+        terminal_state=None,
+    )
+    store.publish_package(
+        OTHER_PACKAGE_BYTES, run_id=run_id, store_root=store_root, repository_root=repository_root
+    )
+    sealed = _next(store_root, repository_root)
+    assert sealed["terminal_state"] == "FAILED", sealed
+    assert sealed["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", sealed
+    before = _target_snapshot(store_root)
+    before_mtimes = _mtimes(store_root)
+    names = _record_publishes(monkeypatch)
+    again = _next(store_root, repository_root, now=LATER_STILL)
+    monkeypatch.undo()
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["run_id"] == RUN_ID, again
+    assert again["reason_code"] == "STORE_LOG_NOT_INTACT", again
+    assert again["terminal_state"] is None, again
+    assert entry.exit_code_of(again) == 33
+    assert names == []
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes
+
+
+def test_a_terminal_record_without_its_final_event_is_finished(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=True,
+        terminal_state="SEALED",
+    )
+    terminal_before = _sealed_state(store_root, repository_root, run_id)["terminal"]
+    assert hashlib.sha256(terminal_before).hexdigest() == TERMINAL_SHA256
+    rebuilt = _count(monkeypatch, "_rebuild_document")
+    acquired = _count(monkeypatch, "_acquire_document")
+    envelope = _next(store_root, repository_root)
+    monkeypatch.undo()
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert envelope["terminal_record_sha256"] == TERMINAL_SHA256, envelope
+    assert envelope["package_sha256"] == PACKAGE_SHA256, envelope
+    assert entry.exit_code_of(envelope) == 0
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["terminal"] == terminal_before
+    assert state["names"][-1] == "0007-SEALED.json"
+    final_event = json.loads(state["events"][-1][1])
+    assert final_event["entered_at_utc"] == "2026-10-17T12:00:00Z"
+    assert final_event["terminal_record_sha256"] == TERMINAL_SHA256
+    assert _checker(state) == ()
+    assert (rebuilt, acquired) == ([0], [0])
+
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["CONSUMED"],
+        ledger="this",
+        package=False,
+        terminal_state="FAILED",
+        reason_code="SVC_RUN_RAISED_UNEXPECTEDLY",
+    )
+    terminal_before = _sealed_state(store_root, repository_root, run_id)["terminal"]
+    envelope = _next(store_root, repository_root)
+    assert envelope["terminal_state"] == "FAILED", envelope
+    assert envelope["reason_code"] == "SVC_RUN_RAISED_UNEXPECTEDLY", envelope
+    assert envelope["package_sha256"] is None, envelope
+    assert entry.exit_code_of(envelope) == 31
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["terminal"] == terminal_before
+    assert envelope["terminal_record_sha256"] == hashlib.sha256(terminal_before).hexdigest()
+    assert state["names"][-1] == "0005-FAILED.json"
+    assert json.loads(state["events"][-1][1])["entered_at_utc"] == "2026-10-17T12:00:00Z"
+    assert state["record"]["stopped_at"] == "CONSUMED"
+    assert _checker(state) == ()
+
+
+def test_an_inconsistent_terminal_record_is_refused_not_finished(tmp_path: Path) -> None:
+    store_root, repository_root, run_id = _inconsistent(tmp_path)
+    before = _target_snapshot(store_root)
+    before_mtimes = _mtimes(store_root)
+    envelope = _next(store_root, repository_root)
+    assert envelope["run_id"] == RUN_ID, envelope
+    assert envelope["reason_code"] == "STORE_LOG_NOT_INTACT", envelope
+    assert envelope["terminal_state"] is None, envelope
+    assert entry.exit_code_of(envelope) == 33
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"][-1] == "0004-CONSUMED.json"
+
+
+def test_the_finish_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Refused.
+    store_root, repository_root, run_id = _inconsistent(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert entry.exit_code_of(refused) == 33
+    # Disarmed: the final event is appended and the run reads sealed-looking but inconsistent.
+    monkeypatch.setattr(entry, "_finishable", lambda *_arguments: True)
+    store_root, repository_root, run_id = _inconsistent(tmp_path)
+    disarmed = _next(store_root, repository_root)
+    assert disarmed["terminal_state"] == "FAILED", disarmed
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"][-1] == "0005-FAILED.json"
+    assert _checker(state) != ()
+    assert _checker(state) == ("TERMINAL_STOPPED_AT_MISMATCH",)
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, run_id = _inconsistent(tmp_path)
+    before = _target_snapshot(store_root)
+    restored = _next(store_root, repository_root)
+    assert restored["reason_code"] == "STORE_LOG_NOT_INTACT", restored
+    assert entry.exit_code_of(restored) == 33
+    assert _target_snapshot(store_root) == before
+
+
+def test_a_recovery_store_refusal_is_exit_33_and_left_for_the_next_invocation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refusing(**_keywords: object) -> str:
+        raise store.StoreRefusedError("STORE_WRITE_FAILED", detail="planted")
+
+    # A residue at AUTHORIZED: the CONSUMED append is refused and nothing is written.
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["AUTHORIZED"],
+        ledger="this",
+        package=False,
+        terminal_state=None,
+    )
+    before = _target_snapshot(store_root)
+    monkeypatch.setattr(store, "append_event", refusing)
+    envelope = _next(store_root, repository_root)
+    monkeypatch.undo()
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["run_id"] == RUN_ID, envelope
+    assert envelope["reason_code"] == "STORE_WRITE_FAILED", envelope
+    assert envelope["terminal_state"] is None, envelope
+    assert entry.exit_code_of(envelope) == 33
+    assert _target_snapshot(store_root) == before
+    sealed = _next(store_root, repository_root, now=LATER_STILL)
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert sealed["terminal_state"] == "FAILED", sealed
+    assert sealed["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", sealed
+    assert entry.exit_code_of(sealed) == 31
+    assert state["names"][-2:] == ["0004-CONSUMED.json", "0005-FAILED.json"]
+    assert _checker(state) == ()
+
+    # A residue at CONSUMED: the terminal record is published, its final event refused; the
+    # run stays unsealed and the next invocation finishes it from that record.
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["CONSUMED"],
+        ledger="this",
+        package=False,
+        terminal_state=None,
+    )
+    monkeypatch.setattr(store, "append_event", refusing)
+    envelope = _next(store_root, repository_root)
+    monkeypatch.undo()
+    assert envelope["reason_code"] == "STORE_WRITE_FAILED", envelope
+    assert entry.exit_code_of(envelope) == 33
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"][-1] == "0004-CONSUMED.json"
+    assert _checker(state) == ("TERMINAL_RECORD_ORPHANED",)
+    sealed = _next(store_root, repository_root, now=LATER_STILL)
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert sealed["terminal_state"] == "FAILED", sealed
+    assert sealed["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", sealed
+    assert entry.exit_code_of(sealed) == 31
+    assert state["names"][-1] == "0005-FAILED.json"
+    assert _checker(state) == ()
+
+
+def test_no_recovery_path_writes_a_second_package_or_rewrites_a_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for terminal_state in (None, "SEALED"):
+        store_root, repository_root = _case(tmp_path)
+        _residue(
+            store_root,
+            repository_root,
+            events=THROUGH["EVALUATING"],
+            ledger="this",
+            package=True,
+            terminal_state=terminal_state,
+        )
+        on_disk = {path.name for path in _files_under(store_root)}
+        assert "package.json" in on_disk
+        names = _record_publishes(monkeypatch)
+        envelope = _next(store_root, repository_root)
+        monkeypatch.undo()
+        assert envelope["terminal_state"] == "SEALED", envelope
+        assert names, terminal_state
+        assert "0007-SEALED.json" in names
+        assert set(names).isdisjoint(on_disk), (names, sorted(on_disk))

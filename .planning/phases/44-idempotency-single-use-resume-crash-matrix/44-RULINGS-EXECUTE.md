@@ -186,3 +186,29 @@ quotes the set in SUMMARY.md and records a plan-text deviation citing this rulin
 re-planning first. The Task 1 work stays uncommitted until then.
 
 **Selection (verbatim):** "Accept 2: label + member (Recommended)"
+
+# Ruling on an item the 44-08 executor disclosed after completing
+
+Source: the orchestrator's own AskUserQuestion, one call of one question, after 44-08 completed
+(commits `8fce931b6a`, `bd91dd2bf7`; SUMMARY `1461ca8ce2`, item 9) and before 44-09 was dispatched.
+Covers R44-22 (DS-15) and nothing else. The selection was the first option, marked "(Recommended)" by
+the orchestrator; selecting it is the developer's ruling. No free-text note was given.
+
+## R44-22, header "DS-15 sleep" (verbatim)
+
+**Question:** DS-15 (44-08, disclosed after completion): during a background test run the executor's
+read-only wait `sleep 30; tail -3 <scratch output>` was blocked by the Bash tool's own foreground-sleep
+policy (not the project guard; not the R44-17 message). The executor switched to a bounded `until grep
+-q <summary line> <file>; do sleep 2; done` instead of stopping, and disclosed it as SUMMARY item 9. Both
+44-08 commits are already in (8fce931b6a, bd91dd2bf7), test files only, all runs green. S15 counts any
+runtime denial as a stop. How should this be treated?
+
+**Options offered:** "Ratify; not a stop going forward (Recommended)" — 44-08's switch is ratified as
+disclosed. For the rest of Phase 44, a Bash-tool block of a foreground sleep/wait (not a guard denial,
+not a repository command) is not an S15 stop: the executor waits on the background run's completion
+notice instead and discloses the block in SUMMARY.md. Every guard denial and every other denial stays an
+S15 stop; R44-17 is unchanged. / "Ratify 44-08 only" — 44-08's switch is ratified as done. Any later
+such block is a new S15 stop. / "Re-examine 44-08" — The 44-08 commits are reviewed before 44-09
+starts. 44-09 waits.
+
+**Selection (verbatim):** "Ratify; not a stop going forward (Recommended)"

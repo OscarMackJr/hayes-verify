@@ -591,7 +591,11 @@ def test_the_acquisition_seam_is_the_one_counted_build(
     assert failed["reason_code"] == "SVC_RUN_RAISED_UNEXPECTEDLY", failed
     assert counted == [1]
     monkeypatch.undo()
-    assert _entry_functions_calling_build_document() == {"_acquire_document", "replay"}
+    assert _entry_functions_calling_build_document() == {
+        "_acquire_document",
+        "_rebuild_document",
+        "replay",
+    }
 
 
 def test_the_ledger_write_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

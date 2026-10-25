@@ -180,6 +180,15 @@ MATRIX: Final[tuple[tuple, ...]] = (
         31,
     ),
     (
+        "failed_run_interrupted",
+        "RUN_OPENED",
+        "FAILED",
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+        None,
+        "CONSUMED",
+        31,
+    ),
+    (
         "journaled_request_refused",
         "REQUEST_JOURNALED",
         None,
@@ -232,7 +241,7 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 
 # The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
-assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (17, 11, 6)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (18, 12, 6)
 
 # R43-16 / R43-20 (CR43-03): the case plants a foreign `package.json` before the real publish, so
 # a package lies beside its FAILED record and the cross-check reports it.
@@ -446,6 +455,32 @@ def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
         null_manifest.mkdir()
         (null_manifest / "manifest.json").write_bytes(b"null\n")
         overrides["fixture_directory"] = null_manifest
+    elif case == "failed_run_interrupted":
+        # D44-13: a run opened and given its own ledger record, then never sealed; the driven
+        # call is the next invocation of the same request.
+        roots = {"store_root": store_root, "repository_root": repository_root}
+        _submission, run_id = store.submit_request(
+            copy.deepcopy(VALID_REQUEST),
+            copy.deepcopy(VALID_AUTHORIZATION),
+            consumed_ids=frozenset(),
+            now=NOW,
+            hayes_code_commit=HAYES_COMMIT,
+            fixture_corpus_sha256=fixture_run.fixture_corpus_sha256(
+                fixture_run.load_fixture(CLEAN_DIRECTORY)
+            ),
+            **roots,
+        )
+        manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
+        authorization_id = VALID_REQUEST["run_authorization_id"]
+        ledger_record = chain.consumption_record_for(
+            authorization_id=authorization_id,
+            run_id=run_id,
+            manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
+            consumed_at_utc=NOW,
+        )
+        store.publish_consumption(
+            chain.record_bytes(ledger_record), authorization_id=authorization_id, **roots
+        )
     else:
         assert case == "sealed", case
     envelope = _run(store_root, repository_root, **overrides)

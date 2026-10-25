@@ -47,9 +47,10 @@ supplied authorization (D44-06). The stored run is verified read-only (`verify_c
 of `run_service_recovery.decide`. A sealed, intact run is a duplicate: its stored `run_id`,
 `terminal_state`, `terminal_record_sha256` and `package_sha256` under the submission token
 `RUN_EXISTS`, with the original outcome's exit 0, 30 or 31 (D44-07). A run that is not intact is
-`STORE_LOG_NOT_INTACT`, exit 33, and nothing is written (D44-08). Every other action is handed to
-the fresh path, whose manifest publish refuses `STORE_RECORD_EXISTS` (exit 33) until plans 44-05
-and 44-07 take it over. A store refusal raised by the probe is exit 33. Because the probe reads the
+`STORE_LOG_NOT_INTACT`, exit 33, and nothing is written (D44-08). A consumed, unsealed run is
+sealed or finished there (D44-13, D44-14; see below). Every other action is handed to the fresh
+path, whose manifest publish refuses `STORE_RECORD_EXISTS` (exit 33) until plan 44-07 takes it
+over. A store refusal raised by the probe is exit 33. Because the probe reads the
 store root first, a refused store root answers 33 before an applicability (34) or fixture (35)
 refusal of the same call (R44-14, change 1).
 
@@ -89,9 +90,12 @@ Rulings applied:
   A request refused before a run leaves no run directory: one journal entry (exit 32), or no file
   at all (exits 33, 34 and 35).
 
-A store refusal mid-run (an append, the terminal publish or the final event) leaves the run
-unsealed: no seal is possible when the store refuses its own write. It is returned with its STORE
-code (exit 33) and the run id, and left to Phase 44's crash matrix.
+A store refusal or an interrupt mid-run (an append, the terminal publish or the final event) still
+answers exit 33 with its STORE code and the run id, or propagates, within that invocation: no seal
+is possible when the store refuses its own write (the T-43-12/52 tests are unchanged). The next
+invocation of the same request seals it -- FAILED SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION once
+consumed (D44-13, R44-08), or finished from a durable terminal record or package (D44-14,
+R44-05) -- and never acquires again.
 
 `run` returns an envelope of exactly the eight keys of `ENVELOPE_KEYS`, carrying codes and digests
 only, never a path or a detail (D43-17); `exit_code_of` maps it to the ruled exit.
@@ -296,6 +300,12 @@ def _fixture_manifest(fixture_directory: object) -> dict:
 
 def _acquire_document(**arguments: object) -> object:
     """The counted acquisition seam (D44-16, R44-05); Phase 45 puts the real fetch here."""
+    return fixture_run.build_document(**arguments)
+
+
+def _rebuild_document(**arguments: object) -> object:
+    """The uncounted rebuild seam (D44-14, R44-05); Phase 45 puts the retained-response replay
+    here."""
     return fixture_run.build_document(**arguments)
 
 
@@ -725,6 +735,21 @@ def _on_disk_state(
     }
 
 
+def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
+    """True exactly when the R43-05 cross-check `seal_problems` finds nothing over the stored
+    manifest, the stored events plus the would-be final event, the stored terminal bytes and the
+    stored package bytes (D44-14). Never raises."""
+    return (
+        terminal.seal_problems(
+            manifest_bytes=state["manifest_bytes"],
+            events=(*state["events"], (event_name, event_bytes)),
+            terminal_bytes=state["terminal"],
+            package_bytes=state["package"],
+        )
+        == ()
+    )
+
+
 def _existing_run(
     request: object,
     authorization: object,
@@ -745,8 +770,17 @@ def _existing_run(
     files alone. D44-07: an intact sealed run is a duplicate under `RUN_EXISTS`, carrying its
     stored state, reason, package digest and the sha256 of its terminal bytes. D44-08: a run that
     is not intact is `STORE_LOG_NOT_INTACT`, exit 33. A store refusal is exit 33: a refused root
-    without a run id, any other with it. This function calls no store writer, no fixture read and
-    no acquisition.
+    without a run id, any other with it. Up to here this function calls no store writer, no
+    fixture read and no acquisition.
+
+    Post-consumption recovery (D44-13, D44-14, R44-05, R44-08, R44-12), under `RUN_OPENED`:
+    SEAL_FAILED_INTERRUPTED appends CONSUMED when the run stopped at AUTHORIZED, then seals FAILED
+    SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION with a null cause; VERIFY_PACKAGE_THEN_SEAL rebuilds
+    through the uncounted seam `_rebuild_document` and seals SEALED when the bytes and the run's
+    post-build checks match, else FAILED interrupted, never publishing a package; FINISH_SEAL
+    appends the final event citing the stored terminal record when `_finishable`, else
+    `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
+    during recovery is exit 33 with the run id, and the run is left for the next invocation.
     """
     if request_contract.check_request(request) is not None:
         return None
@@ -775,14 +809,111 @@ def _existing_run(
             package_sha256=record["package_sha256"],
             reason_code=record["reason_code"],
         )
+    not_intact = _envelope(
+        submission=SUBMISSION_RUN_EXISTS, run_id=run_id, reason_code=store.STORE_LOG_NOT_INTACT
+    )
     if action == recovery.REFUSE_NOT_INTACT:
+        return not_intact
+    if action not in (
+        recovery.SEAL_FAILED_INTERRUPTED,
+        recovery.VERIFY_PACKAGE_THEN_SEAL,
+        recovery.FINISH_SEAL,
+    ):
+        # START_FRESH, RESUME and SEAL_BLOCKED_SPENT are handed to the Phase 43 fresh path for
+        # now, whose manifest publish refuses STORE_RECORD_EXISTS (exit 33) exactly as before;
+        # plan 44-07 replaces this hand-over.
+        return None
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    manifest_bytes = found["manifest_bytes"]
+    manifest = chain.manifest_document(manifest_bytes)
+    if manifest is None:
+        return not_intact
+    sealing = {
+        "run_id": run_id,
+        "manifest": manifest,
+        "manifest_bytes": manifest_bytes,
+        "now": now,
+        **roots,
+    }
+    interrupted = {
+        "terminal_state": lifecycle.FAILED,
+        "reason_code": terminal.SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION,
+        "cause_code": None,
+        "package": None,
+    }
+    try:
+        if action == recovery.FINISH_SEAL:
+            # D44-14: a durable terminal record is finished by the final event citing it, at
+            # its own `sealed_at_utc`; it is never re-sealed.
+            terminal_bytes = found["terminal"]
+            record = chain._canonical_document(terminal_bytes)
+            events = found["events"]
+            terminal_sha256 = chain.sha256_hex(terminal_bytes)
+            try:
+                final = {
+                    "entered_state": record["terminal_state"],
+                    "entered_at_utc": record["sealed_at_utc"],
+                    "terminal_record_sha256": terminal_sha256,
+                    "reason_code": record["reason_code"],
+                }
+                event = chain.event_for(
+                    run_id=run_id,
+                    sequence=len(events) + 1,
+                    previous_sha256=chain.sha256_hex(events[-1][1] if events else manifest_bytes),
+                    **final,
+                )
+                name = chain.event_name(len(events) + 1, final["entered_state"])
+            except (TypeError, KeyError, ValueError):
+                return not_intact
+            if not globals()["_finishable"](found, chain.record_bytes(event), name):
+                return not_intact
+            store.append_event(run_id=run_id, **final, **roots)
+            return _envelope(
+                submission=store.SUBMISSION_RUN_OPENED,
+                run_id=run_id,
+                terminal_state=final["entered_state"],
+                terminal_record_sha256=terminal_sha256,
+                package_sha256=record["package_sha256"],
+                reason_code=final["reason_code"],
+            )
+        if action == recovery.VERIFY_PACKAGE_THEN_SEAL:
+            # D44-14, R44-05, R44-12: a durable package is re-verified by an uncounted rebuild
+            # and the run's own post-build checks; no package and no ledger record is written.
+            try:
+                rebuilt = globals()["_rebuild_document"](
+                    fixture_directory=fixture_directory,
+                    applicability_records=applicability_records,
+                    repository_root=repository_root,
+                )
+            except fixture_run.FixtureRunRefusedError:
+                rebuilt = None
+            bindings = rebuilt.get("bindings") if isinstance(rebuilt, dict) else None
+            if (
+                isinstance(bindings, dict)
+                and chain.record_bytes(rebuilt) == found["package"]
+                and bindings.get("fixture_corpus_sha256") == manifest["fixture_corpus_sha256"]
+                and globals()["_bound_files_unchanged"](repository_root)
+                and globals()["_document_bindings_pinned"](rebuilt)
+            ):
+                return globals()["_seal"](
+                    terminal_state=lifecycle.SEALED,
+                    reason_code=None,
+                    cause_code=None,
+                    package=rebuilt,
+                    **sealing,
+                )
+            return globals()["_seal"](**interrupted, **sealing)
+        # D44-13, R44-08: a consumed run is never resumed. A crash between the ledger record and
+        # CONSUMED gets CONSUMED first; nothing is acquired, rebuilt or written to the ledger.
+        if found["decision"]["last_state"] == lifecycle.AUTHORIZED:
+            store.append_event(
+                run_id=run_id, entered_state=lifecycle.CONSUMED, entered_at_utc=now, **roots
+            )
+        return globals()["_seal"](**interrupted, **sealing)
+    except store.StoreRefusedError as exc:
         return _envelope(
-            submission=SUBMISSION_RUN_EXISTS, run_id=run_id, reason_code=store.STORE_LOG_NOT_INTACT
+            submission=store.SUBMISSION_RUN_OPENED, run_id=run_id, reason_code=exc.code
         )
-    # Every other action is handed to the Phase 43 fresh path for now, whose manifest publish
-    # refuses STORE_RECORD_EXISTS (exit 33) exactly as before; plans 44-05 and 44-07 replace
-    # this hand-over action by action.
-    return None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1149,9 +1280,10 @@ def replay(
             else:
                 return (REPLAY_STOP_DIFFERS,)
         else:
-            # SVC_PACKAGE_PUBLISH_REFUSED, SVC_RUN_RAISED_UNEXPECTEDLY and
-            # SVC_BOUND_FILES_CHANGED_DURING_RUN depend on store, exception or mid-run state no
-            # input reproduces; the cross-check binds them (T-43-50).
+            # SVC_PACKAGE_PUBLISH_REFUSED, SVC_RUN_RAISED_UNEXPECTEDLY,
+            # SVC_BOUND_FILES_CHANGED_DURING_RUN and SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION depend
+            # on store, exception, interrupt or mid-run state no input reproduces; the
+            # cross-check binds them (T-43-50).
             cause_code = stored_record["cause_code"]
         stop = {
             "stopped_at": chain.current_state(events[:-1]),

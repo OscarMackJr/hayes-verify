@@ -1942,7 +1942,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -1978,7 +1979,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2014,7 +2016,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2050,7 +2053,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2086,7 +2090,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2122,7 +2127,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2158,7 +2164,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2194,7 +2201,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2230,7 +2238,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2266,7 +2275,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2302,7 +2312,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2338,7 +2349,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2374,7 +2386,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2410,7 +2423,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2446,7 +2460,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2482,7 +2497,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2518,7 +2534,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2554,7 +2571,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2590,7 +2608,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2626,7 +2645,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2662,7 +2682,8 @@
                     "SVC_FIXTURE_ASSEMBLY_REFUSED",
                     "SVC_PACKAGE_PUBLISH_REFUSED",
                     "SVC_RUN_RAISED_UNEXPECTEDLY",
-                    "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+                    "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+                    "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
                   ],
                   "type": "string"
                 },
@@ -2713,7 +2734,8 @@
             "SVC_FIXTURE_ASSEMBLY_REFUSED",
             "SVC_PACKAGE_PUBLISH_REFUSED",
             "SVC_RUN_RAISED_UNEXPECTEDLY",
-            "SVC_BOUND_FILES_CHANGED_DURING_RUN"
+            "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+            "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
           ],
           "type": "string"
         },

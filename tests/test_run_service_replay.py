@@ -40,6 +40,7 @@ from test_run_service_entry import (
     REPO_ROOT,
     _case,
     _checker,
+    _drive,
     _planted_unusable_corpus,
     _run,
     _sealed_state,
@@ -341,6 +342,35 @@ def test_a_blocked_or_failed_run_replays_its_terminal_record_only(
     counting = _Counting()
     monkeypatch.setattr(fixture_run, "build_document", counting)
     assert _replay(store_root, repository_root, run_id) == ()
+    assert counting.refusals == []
+    monkeypatch.undo()
+
+
+def test_an_interrupted_failed_run_replays_from_its_stored_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-01 (d): SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION is in the non-reproducible FAILED class;
+    replay re-derives no stop for it and calls `build_document` 0 times."""
+    result = _drive("failed_run_interrupted", tmp_path, monkeypatch)
+    monkeypatch.undo()
+    store_root = result["store_root"]
+    repository_root = result["repository_root"]
+    run_id = result["envelope"]["run_id"]
+    assert run_id == RUN_ID
+    record = _sealed_state(store_root, repository_root, run_id)["record"]
+    assert (record["terminal_state"], record["reason_code"], record["cause_code"]) == (
+        "FAILED",
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+        None,
+    )
+    assert record["stopped_at"] == "CONSUMED"
+    counting = _Counting()
+    monkeypatch.setattr(fixture_run, "build_document", counting)
+    assert _replay(store_root, repository_root, run_id) == ()
+    assert counting.refusals == []
+    # A planted package beside the FAILED record breaks the seal (R43-16).
+    _run_file(store_root, run_id, "package.json").write_bytes(b"planted package bytes\n")
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_SEAL_INCONSISTENT",)
     assert counting.refusals == []
     monkeypatch.undo()
 

@@ -114,3 +114,47 @@ action. The table is unchanged. / "Change the table" — Remove R2, R4 and R7, o
 This reopens the ruled D44-18 design; 44-03 waits for a re-plan.
 
 **Selection (verbatim):** "8 load-bearing + pin the 3 (Recommended)"
+
+# Rulings on the 44-03 executor's third S15 stop
+
+Source: the orchestrator's own AskUserQuestion, one call of two questions, after the 44-03 executor's
+third S15 stop (Task 2, before its commit; HEAD `c1919e4302`; porcelain 272) and before 44-03
+resumed. Before asking, the orchestrator measured `git diff --numstat -- tests/test_demo1a_profile_boundaries.py`
+= `8 2` (removed: the Phase 43 docstring closing line and `assert len(outside) == 58`),
+`git show 7a3958dd57 --numstat` on the same file = `9 2`, and
+`grep -c test_demo1a_profile_boundaries tests/suite_estimates.json` = 0. Covers R44-19 (DS-12) and
+R44-20 (DS-13) and nothing else. Each selection was the first option, marked "(Recommended)" by the
+orchestrator; selecting it is the developer's ruling. No free-text notes were given.
+
+## R44-19, header "DS-12 diff" (verbatim)
+
+**Question:** DS-12 (44-03 Task 2 S15 stop): acceptance requires `git diff HEAD~1 HEAD --numstat --
+tests/test_demo1a_profile_boundaries.py` to show exactly 1 removed line (the 58 assert). The same task
+requires a Phase 44 docstring paragraph after the Phase 43 paragraph. The closing `"""` sits on that
+paragraph's last line, so the line is rewritten. The working-tree diff is `8  2`: the removed lines are
+that closing line and `assert len(outside) == 58`; nothing else changed. 43-02, 42-01 and 41-02 made the
+same kind of edit (`9  2`; 43-02's plan pre-registered it). Accept 2 removed lines?
+
+**Options offered:** "Accept 8/2 as measured (Recommended)" — Exactly two removed lines: the Phase 43
+docstring closing line (re-added without its closing quotes) and the 58 assert. Any other removed line
+is still a stop. Recorded as a plan-text deviation. The 43-02/42-01/41-02 shape. / "Drop the paragraph"
+— No docstring paragraph; the diff is `2  1` (bump only), as 43-04/42-02/41-03 did. The D44-18 citation
+then lives only in the commit message.
+
+**Selection (verbatim):** "Accept 8/2 as measured (Recommended)"
+
+## R44-20, header "DS-13 est" (verbatim)
+
+**Question:** DS-13 (44-03 Task 2, same stop): the plan says to "refresh" the estimate for
+tests/test_demo1a_profile_boundaries.py, but tests/suite_estimates.json has no entry for that file (it is
+in shard 5). Earlier phases added out-of-shard-6 entries for files they edited
+(test_demo3_debt_suite_measurement.py, test_suite_shard_completeness.py, test_suite_shard_signed_list.py,
+test_suite_shard_six_tools.py). What should 44-03 do?
+
+**Options offered:** "Add a new entry (Recommended)" — Add an entry for
+tests/test_demo1a_profile_boundaries.py from its own single-file run (seconds and summary_line exactly as
+measured, sorted by path), following the precedent. Shard-6 collected/seconds stay unchanged (S14). /
+"Add none" — Read "refresh" literally: there is nothing to refresh, so suite_estimates.json gets only the
+two new recovery test files' entries.
+
+**Selection (verbatim):** "Add a new entry (Recommended)"

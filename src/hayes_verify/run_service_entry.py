@@ -32,8 +32,26 @@ input checks, and so it is the consumption boundary (D44-02); the CONSUMED event
 lifecycle step that follows it. `consumed_ids` stays an argument (D44-03). `LEDGER_LIMITATION` in
 `run_service_terminal` is kept byte-unchanged by ruling R44-02: its words "before Phase 44" stay
 literally true, and a run from Phase 44 on is also recorded in the ledger. An identical request is
-refused by the store's STORE_RECORD_EXISTS on its manifest. Acquisition goes through the one
+answered by the existing-run path below, or else refused by the store's STORE_RECORD_EXISTS on its
+manifest. Acquisition goes through the one
 counted seam `_acquire_document`, looked up by name at call time (D44-16, R44-05).
+
+Existing runs (D44-05..D44-08). In `run`, directly after the instant check and before the fixture
+is read, the existing-run probe `_existing_run` (looked up by name at call time) takes every
+request that passes stage 1 (`check_request`); a request refused at stage 1 has no identity and is
+journaled as before, with no probe. The probe computes the run id and, when `runs/<run_id>/`
+holds a manifest, answers from the stored files alone: no journal entry, no evaluation and no
+write, even when the authorization has since expired or is in the ledger. It never reads the
+supplied authorization (D44-06). The stored run is verified read-only (`verify_chain`,
+`seal_problems` and the package digest the terminal record cites) and reduced to the seven keys
+of `run_service_recovery.decide`. A sealed, intact run is a duplicate: its stored `run_id`,
+`terminal_state`, `terminal_record_sha256` and `package_sha256` under the submission token
+`RUN_EXISTS`, with the original outcome's exit 0, 30 or 31 (D44-07). A run that is not intact is
+`STORE_LOG_NOT_INTACT`, exit 33, and nothing is written (D44-08). Every other action is handed to
+the fresh path, whose manifest publish refuses `STORE_RECORD_EXISTS` (exit 33) until plans 44-05
+and 44-07 take it over. A store refusal raised by the probe is exit 33. Because the probe reads the
+store root first, a refused store root answers 33 before an applicability (34) or fixture (35)
+refusal of the same call (R44-14, change 1).
 
 Rulings applied:
 
@@ -99,7 +117,7 @@ and authorization files read and decoded, the instant and the commit (exit 35); 
 applicability file under the repository root readable, its sha256 equal to
 `PINNED_APPLICABILITY_SHA256` and its records bound to the confirmed EMS triple (D43-04, exit 34);
 and the five bound files equal to `PINNED_BOUND_FILE_SHA256S` (R43-18, exit 34). It then calls
-`run` with an empty consumed set (D43-03), which may itself refuse before a run (a fixture
+`run` with the ledger's consumed set (D44-03), which may itself refuse before a run (a fixture
 unreadable at acceptance, exit 35, R43-03; unbound applicability records, exit 34, R43-17 and
 R43-19), and writes one JSON envelope line to stdout for every outcome.
 """
@@ -114,11 +132,14 @@ from typing import Final
 import hayes_verify.demo3_fixture_run as fixture_run
 from hayes_verify import run_service_chain as chain
 from hayes_verify import run_service_lifecycle as lifecycle
+from hayes_verify import run_service_recovery as recovery
 from hayes_verify import run_service_request as request_contract
 from hayes_verify import run_service_store as store
 from hayes_verify import run_service_terminal as terminal
 
 ENVELOPE_RECORD_KIND: Final[str] = "RUN_SERVICE_RESULT_ENVELOPE"
+# D44-07: the submission token of a duplicate answered from an existing run's stored files.
+SUBMISSION_RUN_EXISTS: Final[str] = "RUN_EXISTS"
 ENVELOPE_KEYS: Final[tuple[str, ...]] = (
     "journal_entry",
     "package_sha256",
@@ -242,6 +263,7 @@ _STORE_CODES: Final[frozenset[str]] = frozenset(
     {
         *store.ROOT_REFUSAL_CODES,
         *store.WRITE_REFUSAL_CODES,
+        *store.LEDGER_REFUSAL_CODES,
         store.STORE_LOG_NOT_INTACT,
         store.STORE_JOURNAL_NOT_INTACT,
     }
@@ -640,6 +662,130 @@ def _paths_absolute(parsed: object) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------
+# Existing runs (D44-05..D44-08)
+# ---------------------------------------------------------------------------------------------
+
+
+def _on_disk_state(
+    *, run_id: str, authorization_id: str, store_root: Path, repository_root: Path
+) -> dict | None:
+    """What is on disk for `run_id`, read only; None exactly when it has no manifest.
+
+    Returns `{"decision", "manifest_bytes", "events", "package", "terminal", "ledger_bytes"}`,
+    where `decision` holds the seven keys of `recovery.decide`. The ledger is classified from the
+    record of `authorization_id` alone (never from a consumed-id set): absent, naming this run, or
+    naming another. `seal_intact` is True only for a final last state whose cross-check
+    `seal_problems` is `()` and, when a package is present, whose terminal record cites the
+    package's sha256 (D44-08). `STORE_RUN_ABSENT` is None; any other store refusal propagates.
+    """
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    try:
+        manifest_bytes, events = store.read_run(run_id=run_id, **roots)
+    except store.StoreRefusedError as exc:
+        if exc.code == store.STORE_RUN_ABSENT:
+            return None
+        raise
+    package, terminal_bytes = store.read_sealed_files(run_id=run_id, **roots)
+    ledger_bytes = store.read_consumption(authorization_id=authorization_id, **roots)
+    if ledger_bytes is None:
+        ledger = recovery.LEDGER_ABSENT
+    elif chain.consumption_document(ledger_bytes)["run_id"] == run_id:
+        ledger = recovery.LEDGER_THIS_RUN
+    else:
+        ledger = recovery.LEDGER_OTHER_RUN
+    chain_intact = chain.verify_chain(manifest_bytes, events) == ()
+    last_state = chain.current_state(events) if chain_intact else None
+    seal_intact = False
+    if last_state in lifecycle.FINAL_STATES:
+        problems = terminal.seal_problems(
+            manifest_bytes=manifest_bytes,
+            events=events,
+            terminal_bytes=terminal_bytes,
+            package_bytes=package,
+        )
+        record = chain._canonical_document(terminal_bytes) if problems == () else None
+        seal_intact = record is not None and (
+            package is None or record.get("package_sha256") == chain.sha256_hex(package)
+        )
+    return {
+        "decision": {
+            "manifest_present": True,
+            "chain_intact": chain_intact,
+            "last_state": last_state,
+            "ledger": ledger,
+            "package_present": package is not None,
+            "terminal_present": terminal_bytes is not None,
+            "seal_intact": seal_intact,
+        },
+        "manifest_bytes": manifest_bytes,
+        "events": events,
+        "package": package,
+        "terminal": terminal_bytes,
+        "ledger_bytes": ledger_bytes,
+    }
+
+
+def _existing_run(
+    request: object,
+    authorization: object,
+    *,
+    applicability_records: object,
+    fixture_directory: object,
+    consumed_ids: frozenset,
+    now: str,
+    hayes_code_commit: str,
+    store_root: Path,
+    repository_root: Path,
+) -> dict | None:
+    """The envelope of a request whose run is already on disk, or None for the fresh path.
+
+    D44-05: a request refused at stage 1 has no identity and is None before anything is read.
+    Otherwise the run id is computed and `_on_disk_state` (looked up by name at call time) reads
+    the run directory. D44-06: `authorization` is never read; the answer comes from the stored
+    files alone. D44-07: an intact sealed run is a duplicate under `RUN_EXISTS`, carrying its
+    stored state, reason, package digest and the sha256 of its terminal bytes. D44-08: a run that
+    is not intact is `STORE_LOG_NOT_INTACT`, exit 33. A store refusal is exit 33: a refused root
+    without a run id, any other with it. This function calls no store writer, no fixture read and
+    no acquisition.
+    """
+    if request_contract.check_request(request) is not None:
+        return None
+    run_id = request_contract.run_id_for(request)
+    try:
+        found = globals()["_on_disk_state"](
+            run_id=run_id,
+            authorization_id=request["run_authorization_id"],
+            store_root=store_root,
+            repository_root=repository_root,
+        )
+    except store.StoreRefusedError as exc:
+        if exc.code in store.ROOT_REFUSAL_CODES:
+            return _envelope(reason_code=exc.code)
+        return _envelope(submission=SUBMISSION_RUN_EXISTS, run_id=run_id, reason_code=exc.code)
+    if found is None:
+        return None
+    action = recovery.decide(found["decision"])
+    if action == recovery.RETURN_DUPLICATE:
+        record = chain._canonical_document(found["terminal"])
+        return _envelope(
+            submission=SUBMISSION_RUN_EXISTS,
+            run_id=run_id,
+            terminal_state=record["terminal_state"],
+            terminal_record_sha256=chain.sha256_hex(found["terminal"]),
+            package_sha256=record["package_sha256"],
+            reason_code=record["reason_code"],
+        )
+    if action == recovery.REFUSE_NOT_INTACT:
+        return _envelope(
+            submission=SUBMISSION_RUN_EXISTS, run_id=run_id, reason_code=store.STORE_LOG_NOT_INTACT
+        )
+    # Every other action is handed to the Phase 43 fresh path for now, whose manifest publish
+    # refuses STORE_RECORD_EXISTS (exit 33) exactly as before; plans 44-05 and 44-07 replace
+    # this hand-over action by action.
+    return None
+
+
+# ---------------------------------------------------------------------------------------------
 # Public functions
 # ---------------------------------------------------------------------------------------------
 
@@ -798,9 +944,26 @@ def run(
 
     An instant that is not a calendar-valid Z instant is a caller error, raised before anything is
     read or written; ValueError and TypeError from the store's caller checks propagate (R42-02).
+    The existing-run probe `_existing_run` runs next, before the fixture is read (D44-05); a run
+    already on disk is answered from its stored files. The probe reads the store root first, so a
+    refused store root answers 33 before an applicability (34) or fixture (35) refusal of the same
+    call (R44-14, change 1).
     """
     if not request_contract.is_utc_instant(now):
         raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
+    found = globals()["_existing_run"](
+        request,
+        authorization,
+        applicability_records=applicability_records,
+        fixture_directory=fixture_directory,
+        consumed_ids=consumed_ids,
+        now=now,
+        hayes_code_commit=hayes_code_commit,
+        store_root=store_root,
+        repository_root=repository_root,
+    )
+    if found is not None:
+        return found
     digest = globals()["_acceptance_digest"](fixture_directory)
     if digest is None:
         return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
@@ -1021,6 +1184,13 @@ def main(argv: list[str] | None = None) -> int:
     or 35: 34 for applicability records refused before a run, R43-17 and R43-19, and 35 for a
     fixture unreadable before a run, R43-03). Every root is a `Path` of the given string, never
     resolved.
+
+    The ledger is read with `store.read_consumed_ids` after the exit-34 checks and before `run`,
+    and its set is passed as `consumed_ids` (D44-03). A duplicate whose pinned or bound files have
+    changed therefore exits 34 before the duplicate path, writing nothing (R44-10). A ledger or
+    store-root refusal is exit 33 and `run` is not called; because the read precedes `run`, a bad
+    store root or a malformed ledger answers 33 before `run()`'s 35 for an unreadable fixture
+    manifest (R44-14, change 2).
     """
     arguments = sys.argv[1:] if argv is None else argv
     envelope = _envelope(reason_code=SVC_ARGUMENTS_REFUSED)
@@ -1045,17 +1215,25 @@ def main(argv: list[str] | None = None) -> int:
             if code is not None:
                 envelope = _envelope(reason_code=code)
             else:
-                envelope = run(
-                    request,
-                    authorization,
-                    applicability_records=json.loads(data.decode("utf-8")),
-                    fixture_directory=Path(parsed["fixture_dir"]),
-                    consumed_ids=frozenset(),
-                    now=parsed["now"],
-                    hayes_code_commit=parsed["hayes_commit"],
-                    store_root=Path(parsed["store_root"]),
-                    repository_root=Path(parsed["repository_root"]),
-                )
+                try:
+                    consumed = store.read_consumed_ids(
+                        store_root=Path(parsed["store_root"]),
+                        repository_root=Path(parsed["repository_root"]),
+                    )
+                except store.StoreRefusedError as exc:
+                    envelope = _envelope(reason_code=exc.code)
+                else:
+                    envelope = run(
+                        request,
+                        authorization,
+                        applicability_records=json.loads(data.decode("utf-8")),
+                        fixture_directory=Path(parsed["fixture_dir"]),
+                        consumed_ids=consumed,
+                        now=parsed["now"],
+                        hayes_code_commit=parsed["hayes_commit"],
+                        store_root=Path(parsed["store_root"]),
+                        repository_root=Path(parsed["repository_root"]),
+                    )
     sys.stdout.write(json.dumps(envelope, sort_keys=True) + "\n")
     return exit_code_of(envelope)
 

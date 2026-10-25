@@ -34,8 +34,8 @@
     },
     {
       "path": "tests/test_run_service_command.py",
-      "seconds": 9.0,
-      "summary_line": "15 passed in 9.00s"
+      "seconds": 17.2,
+      "summary_line": "17 passed in 17.20s"
     },
     {
       "path": "tests/test_run_service_consumption.py",
@@ -44,13 +44,13 @@
     },
     {
       "path": "tests/test_run_service_entry.py",
-      "seconds": 30.98,
-      "summary_line": "37 passed in 30.98s"
+      "seconds": 56.89,
+      "summary_line": "37 passed in 56.89s"
     },
     {
       "path": "tests/test_run_service_entry_gates.py",
-      "seconds": 13.19,
-      "summary_line": "14 passed in 13.19s"
+      "seconds": 5.69,
+      "summary_line": "14 passed in 5.69s"
     },
     {
       "path": "tests/test_run_service_entry_sources.py",

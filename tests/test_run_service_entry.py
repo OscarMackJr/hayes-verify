@@ -642,8 +642,11 @@ def test_a_second_seal_is_refused(tmp_path: Path) -> None:
         )
     assert refused.value.code == "STORE_RECORD_EXISTS"
     again = _run(store_root, repository_root)
-    assert again["reason_code"] == "STORE_RECORD_EXISTS"
-    assert entry.exit_code_of(again) == 33
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["terminal_state"] == "SEALED", again
+    assert again["run_id"] == run_id, again
+    assert again["terminal_record_sha256"] == TERMINAL_SHA256, again
+    assert entry.exit_code_of(again) == 0
     assert _listing(store_root) == before
     assert _sealed_state(store_root, repository_root, run_id)["terminal"] == state["terminal"]
 
@@ -1036,7 +1039,8 @@ def test_the_pre_run_applicability_check_is_load_bearing(
 ) -> None:
     """R43-17 and R43-19 (CR43-05): unbound records are refused before a run, exit 34, nothing
     written, so a corrected retry with the same authorization seals in the same store. With the
-    pre-run copy disarmed in memory, the review's P7 reappears: BLOCKED 30, then exit 33."""
+    pre-run copy disarmed in memory, the review's P7 reappears: BLOCKED 30, then the retry is the
+    duplicate of the BLOCKED run, exit 30 (D44-17)."""
 
     def miscited() -> dict:
         records = _records()
@@ -1059,7 +1063,8 @@ def test_the_pre_run_applicability_check_is_load_bearing(
     assert retried["terminal_state"] == "SEALED", retried
     assert entry.exit_code_of(retried) == 0
     assert retried["terminal_record_sha256"] == TERMINAL_SHA256
-    # Leg 3: disarmed in memory, the mis-cited run opens and BLOCKs, and the retry is refused (P7).
+    # Leg 3: disarmed in memory, the mis-cited run opens and BLOCKs, and the retry is now the
+    # duplicate of the BLOCKED run, exit 30, writing nothing (P7, D44-17).
     monkeypatch.setattr(
         entry, "_pre_run_applicability_refusal", lambda *_arguments, **_keywords: None
     )
@@ -1069,9 +1074,13 @@ def test_the_pre_run_applicability_check_is_load_bearing(
     assert blocked["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", blocked
     assert entry.exit_code_of(blocked) == 30
     assert len(list((store_root / "runs").iterdir())) == 1
+    before_occupied = _listing(store_root)
     occupied = _run(store_root, repository_root)
-    assert occupied["reason_code"] == "STORE_RECORD_EXISTS", occupied
-    assert entry.exit_code_of(occupied) == 33
+    assert occupied["submission"] == "RUN_EXISTS", occupied
+    assert occupied["terminal_state"] == "BLOCKED", occupied
+    assert occupied["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", occupied
+    assert entry.exit_code_of(occupied) == 30
+    assert _listing(store_root) == before_occupied
     # Leg 4: restored, the mis-cited run is refused before a run again.
     monkeypatch.undo()
     store_root, repository_root = _case(tmp_path)

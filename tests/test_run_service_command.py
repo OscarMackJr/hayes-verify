@@ -62,9 +62,10 @@ from test_run_service_entry import (
     _listing,
     _planted_unusable_corpus,
 )
-from test_run_service_store import leg_problems
+from test_run_service_store import _target_snapshot, leg_problems
 
 import hayes_verify.run_service_entry as entry
+import hayes_verify.run_service_store as store
 from hayes_verify import run_service_chain as chain
 from hayes_verify import run_service_request as request_contract
 
@@ -710,11 +711,31 @@ def test_the_command_reads_no_environment_variable_at_run_time(
 
 
 # ---------------------------------------------------------------------------------------------
-# D43-03: an empty consumed set, and what stops a second run without a ledger
+# D44-03: the command reads the ledger; R44-10: exit 34 precedes the duplicate path; R44-14: the
+# ledger read answers 33 before run()'s 35
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_command_passes_an_empty_consumed_set(
+def _ledger_record_bytes() -> bytes:
+    """A canonical ledger record for `RSA-PHASE41-TEST-01`, naming a stand-in run."""
+    return chain.record_bytes(
+        chain.consumption_record_for(
+            authorization_id="RSA-PHASE41-TEST-01",
+            run_id="SVC-" + "0" * 64,
+            manifest_sha256="0" * 64,
+            consumed_at_utc=NOW,
+        )
+    )
+
+
+def _plant_malformed_ledger(store_root: Path) -> None:
+    """A ledger file for `RSA-PHASE41-TEST-01` that is not a consumption record."""
+    consumed = store_root / "consumed"
+    consumed.mkdir()
+    (consumed / "RSA-PHASE41-TEST-01.json").write_bytes(b"{}\n")
+
+
+def test_the_command_reads_the_consumption_ledger(
     capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     calls: list = []
@@ -729,15 +750,48 @@ def test_the_command_passes_an_empty_consumed_set(
             package_sha256="0" * 64,
         )
 
+    # (1) A fresh store passes the empty set; a published ledger record is passed after it.
     recorded_case = _command_case(tmp_path)
     monkeypatch.setattr(entry, "run", recording_run)
     status, _out, _err = _main(capsys, _argv(recorded_case))
-    monkeypatch.undo()
     assert status == 0
     [arguments] = calls
     assert type(arguments["consumed_ids"]) is frozenset
     assert arguments["consumed_ids"] == frozenset()
+    store.publish_consumption(
+        _ledger_record_bytes(),
+        authorization_id="RSA-PHASE41-TEST-01",
+        store_root=recorded_case["store_root"],
+        repository_root=recorded_case["repository_root"],
+    )
+    status, _out, _err = _main(capsys, _argv(recorded_case))
+    assert status == 0
+    assert len(calls) == 2
+    assert type(calls[1]["consumed_ids"]) is frozenset
+    assert calls[1]["consumed_ids"] == frozenset({"RSA-PHASE41-TEST-01"})
+    # (2) The read is what supplies the set: rebound, the recorder sees the empty set again.
+    monkeypatch.setattr(store, "read_consumed_ids", lambda **_keywords: frozenset())
+    status, _out, _err = _main(capsys, _argv(recorded_case))
+    monkeypatch.undo()
+    assert status == 0
+    assert len(calls) == 3
+    assert calls[2]["consumed_ids"] == frozenset()
 
+    # (3) A malformed ledger file refuses the whole read: exit 33, run never called.
+    planted_case = _command_case(tmp_path)
+    _plant_malformed_ledger(planted_case["store_root"])
+    planted_before = _listing(planted_case["store_root"])
+    monkeypatch.setattr(entry, "run", recording_run)
+    status, out, err = _main(capsys, _argv(planted_case))
+    monkeypatch.undo()
+    refused = _envelope_of(out)
+    assert (status, err) == (33, ""), refused
+    assert refused["reason_code"] == "STORE_LEDGER_NOT_INTACT", refused
+    assert refused["run_id"] is None and refused["submission"] is None, refused
+    assert len(calls) == 3
+    assert _listing(planted_case["store_root"]) == planted_before
+
+    # (4) Unrebound: after a SEALED run, the reordered request is a duplicate of it.
     case = _command_case(tmp_path)
     status, out, _err = _main(capsys, _argv(case))
     first = _envelope_of(out)
@@ -749,7 +803,10 @@ def test_the_command_passes_an_empty_consumed_set(
     second.write_bytes(chain.record_bytes(reversed_request))
     status, out, _err = _main(capsys, _argv(case, {"--request": str(second)}))
     again = _envelope_of(out)
-    assert (status, again["reason_code"]) == (33, "STORE_RECORD_EXISTS"), again
+    assert status == 0, again
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["run_id"] == first["run_id"], again
+    assert again["terminal_state"] == "SEALED", again
     assert _listing(case["store_root"]) == before
 
     other = case["request"].parent / "other_commit_request.json"
@@ -760,6 +817,100 @@ def test_the_command_passes_an_empty_consumed_set(
     assert status == 32, scoped
     assert scoped["submission"] == "REQUEST_JOURNALED"
     assert scoped["reason_code"] == "SVC_AUTHORIZATION_OUT_OF_SCOPE"
+
+
+def test_a_duplicate_whose_pinned_files_changed_exits_34_and_writes_nothing(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-10: `main`'s order is unchanged, so the exit-34 checks precede the duplicate path."""
+    case = _command_case(tmp_path)
+    status, out, _err = _main(capsys, _argv(case))
+    sealed = _envelope_of(out)
+    assert (status, sealed["terminal_state"]) == (0, "SEALED"), sealed
+    probes: list = []
+    original_probe = entry._existing_run
+
+    def recording_probe(*arguments: object, **keywords: object) -> dict | None:
+        probes.append(keywords["store_root"])
+        return original_probe(*arguments, **keywords)
+
+    monkeypatch.setattr(entry, "_existing_run", recording_probe)
+    pinned_bytes = case["pinned"].read_bytes()
+    criteria = case["repository_root"] / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+    criteria_bytes = criteria.read_bytes()
+    legs = (
+        (case["pinned"], _changed_blob_bytes(), "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH"),
+        (criteria, criteria_bytes + b"\n", "SVC_BOUND_FILE_DIGEST_MISMATCH"),
+    )
+    for path, changed, code in legs:
+        snapshot = _target_snapshot(case["store_root"])
+        original_bytes = path.read_bytes()
+        path.write_bytes(changed)
+        status, out, err = _main(capsys, _argv(case))
+        path.write_bytes(original_bytes)
+        refused = _envelope_of(out)
+        assert (status, err, refused["reason_code"]) == (34, "", code), refused
+        assert refused["submission"] is None and refused["run_id"] is None, refused
+        assert _target_snapshot(case["store_root"]) == snapshot, code
+        assert probes == [], code
+    assert case["pinned"].read_bytes() == pinned_bytes
+    assert criteria.read_bytes() == criteria_bytes
+    # Control: with both files restored the same command reaches the probe and is a duplicate.
+    snapshot = _target_snapshot(case["store_root"])
+    status, out, _err = _main(capsys, _argv(case))
+    monkeypatch.undo()
+    duplicate = _envelope_of(out)
+    assert (status, duplicate["submission"]) == (0, "RUN_EXISTS"), duplicate
+    assert len(probes) == 1
+    assert _target_snapshot(case["store_root"]) == snapshot
+
+
+def test_a_bad_ledger_answers_33_before_an_unreadable_fixture_manifest(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-14, change 2: the ledger read precedes `run`, so a bad store root or a malformed ledger
+    answers 33 before `run()`'s 35 for an unreadable fixture manifest."""
+    calls: list = []
+    original_run = entry.run
+
+    def recording_run(request: object, authorization: object, **arguments: object) -> dict:
+        calls.append(arguments)
+        return original_run(request, authorization, **arguments)
+
+    empty_fixture = tmp_path / "empty_fixture"
+    empty_fixture.mkdir()
+    monkeypatch.setattr(entry, "run", recording_run)
+    # (1) A malformed ledger: 33 STORE_LEDGER_NOT_INTACT, run never called, nothing written.
+    planted = _command_case(tmp_path)
+    planted["fixture_dir"] = empty_fixture
+    _plant_malformed_ledger(planted["store_root"])
+    before = _listing(planted["store_root"])
+    status, out, err = _main(capsys, _argv(planted))
+    ledger_refused = _envelope_of(out)
+    assert (status, err) == (33, ""), ledger_refused
+    assert ledger_refused["reason_code"] == "STORE_LEDGER_NOT_INTACT", ledger_refused
+    assert calls == []
+    assert _listing(planted["store_root"]) == before
+    # (2) An absent store root: 33 STORE_ROOT_ABSENT, run never called, the root not created.
+    absent = _command_case(tmp_path)
+    absent["fixture_dir"] = empty_fixture
+    absent["store_root"] = absent["store_root"].parent / "absent"
+    status, out, err = _main(capsys, _argv(absent))
+    root_refused = _envelope_of(out)
+    assert (status, err) == (33, ""), root_refused
+    assert root_refused["reason_code"] == "STORE_ROOT_ABSENT", root_refused
+    assert calls == []
+    assert not absent["store_root"].exists()
+    # (3) Control: no plant, the same empty fixture directory: `run` answers 35.
+    control = _command_case(tmp_path)
+    control["fixture_dir"] = empty_fixture
+    status, out, err = _main(capsys, _argv(control))
+    monkeypatch.undo()
+    unreadable = _envelope_of(out)
+    assert (status, err) == (35, ""), unreadable
+    assert unreadable["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", unreadable
+    assert len(calls) == 1
+    assert _files_under(control["store_root"]) == []
 
 
 # ---------------------------------------------------------------------------------------------

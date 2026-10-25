@@ -48,11 +48,24 @@ of `run_service_recovery.decide`. A sealed, intact run is a duplicate: its store
 `terminal_state`, `terminal_record_sha256` and `package_sha256` under the submission token
 `RUN_EXISTS`, with the original outcome's exit 0, 30 or 31 (D44-07). A run that is not intact is
 `STORE_LOG_NOT_INTACT`, exit 33, and nothing is written (D44-08). A consumed, unsealed run is
-sealed or finished there (D44-13, D44-14; see below). Every other action is handed to the fresh
-path, whose manifest publish refuses `STORE_RECORD_EXISTS` (exit 33) until plan 44-07 takes it
-over. A store refusal raised by the probe is exit 33. Because the probe reads the
+sealed or finished there (D44-13, D44-14; see below), and an unconsumed, unsealed run is resumed
+there (see Resume). A store refusal raised by the probe is exit 33. Because the probe reads the
 store root first, a refused store root answers 33 before an applicability (34) or fixture (35)
 refusal of the same call (R44-14, change 1).
+
+Resume (D44-09..D44-12, R44-04, R44-06, R44-09). Resume is implicit: the same command with the
+same request continues an unsealed run that has no ledger record; there is no flag and no second
+entry point. In R44-09's order it raises the caller errors `submit_request` raises, appends
+whichever of RECEIVED, VALIDATED and AUTHORIZED are missing, compares every binding of the stored
+manifest with one recomputed from the supplied inputs (`_resume_drift`), then re-checks the
+authorization at the resume `now` (`_resume_authorization_refusal`), and only then continues
+through the shared tail `_run_opened`. The first differing binding seals BLOCKED
+SVC_RESUME_INPUT_CHANGED with that binding upper-cased as its cause (D44-10); a refused
+authorization seals BLOCKED SVC_RESUME_AUTHORIZATION_REFUSED with the stage-3 code as its cause
+(D44-11, R44-04). An unconsumed run whose authorization another run's ledger record holds seals
+the same way, cause SVC_AUTHORIZATION_ALREADY_CONSUMED, without a drift compare; and a run whose
+own ledger publish loses to another run's record seals so at once, with nothing consumed
+(R44-06). Every resume seal stops at AUTHORIZED. Resume never re-runs a consumed run (D44-13).
 
 Rulings applied:
 
@@ -750,6 +763,57 @@ def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
     )
 
 
+def _resume_drift(
+    stored_manifest: object,
+    request: object,
+    authorization: object,
+    *,
+    fixture_directory: object,
+    hayes_code_commit: str,
+) -> str | None:
+    """The cause of the first D44-10 binding that differs between the stored manifest and one
+    recomputed from the supplied inputs, or None when all ten are equal (D44-10, R44-09).
+
+    The fresh manifest binds the authorization when it is a dict (else `{}`, so the
+    authorization binding names the difference) and the corpus digest a fresh read gives (else
+    64 zeros, so the corpus binding names it). A request `manifest_for` refuses compares as no
+    manifest, which `recovery.manifest_drift` names by its first binding. Never raises.
+    """
+    digest = globals()["_acceptance_digest"](fixture_directory)
+    try:
+        fresh = chain.manifest_for(
+            request,
+            authorization if type(authorization) is dict else {},
+            hayes_code_commit=hayes_code_commit,
+            fixture_corpus_sha256=digest if digest is not None else "0" * 64,
+        )
+    except (TypeError, ValueError):
+        fresh = None
+    return recovery.manifest_drift(stored_manifest, fresh)
+
+
+def _resume_authorization_refusal(
+    request: object, authorization: object, consumed_ids: frozenset, now: str
+) -> str | None:
+    """The stage-1..3 refusal of the request and its authorization at the resume instant `now`,
+    or None (D44-11, R44-04): a closed window or an id in `consumed_ids` refuses."""
+    return request_contract.evaluate_request(request, authorization, consumed_ids, now)
+
+
+def _spent_by_another_run(
+    *, run_id: str, authorization_id: str, store_root: Path, repository_root: Path
+) -> bool:
+    """True when the ledger record of `authorization_id` names a run other than `run_id`
+    (R44-06). A store refusal propagates."""
+    data = store.read_consumption(
+        authorization_id=authorization_id, store_root=store_root, repository_root=repository_root
+    )
+    if data is None:
+        return False
+    document = chain.consumption_document(data)
+    return document is not None and document["run_id"] != run_id
+
+
 def _existing_run(
     request: object,
     authorization: object,
@@ -781,6 +845,14 @@ def _existing_run(
     appends the final event citing the stored terminal record when `_finishable`, else
     `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
     during recovery is exit 33 with the run id, and the run is left for the next invocation.
+
+    Pre-consumption recovery (D44-09..D44-12, R44-04, R44-06, R44-09), under `RUN_OPENED`: RESUME
+    and SEAL_BLOCKED_SPENT raise TypeError for a `consumed_ids` that is not a frozenset and
+    ValueError for a Hayes commit that is not 40 lowercase hex before any write, then append the
+    missing accept events. SEAL_BLOCKED_SPENT seals BLOCKED SVC_RESUME_AUTHORIZATION_REFUSED,
+    cause SVC_AUTHORIZATION_ALREADY_CONSUMED. RESUME seals BLOCKED SVC_RESUME_INPUT_CHANGED on
+    the first changed binding, else BLOCKED SVC_RESUME_AUTHORIZATION_REFUSED on a stage-3
+    refusal at `now`, else continues through `_run_opened`. Every seal uses the stored manifest.
     """
     if request_contract.check_request(request) is not None:
         return None
@@ -815,13 +887,14 @@ def _existing_run(
     if action == recovery.REFUSE_NOT_INTACT:
         return not_intact
     if action not in (
+        recovery.RESUME,
+        recovery.SEAL_BLOCKED_SPENT,
         recovery.SEAL_FAILED_INTERRUPTED,
         recovery.VERIFY_PACKAGE_THEN_SEAL,
         recovery.FINISH_SEAL,
     ):
-        # START_FRESH, RESUME and SEAL_BLOCKED_SPENT are handed to the Phase 43 fresh path for
-        # now, whose manifest publish refuses STORE_RECORD_EXISTS (exit 33) exactly as before;
-        # plan 44-07 replaces this hand-over.
+        # START_FRESH needs no manifest, so `_on_disk_state` already answered None for it; any
+        # other action is the fresh path's, whose manifest publish refuses STORE_RECORD_EXISTS.
         return None
     roots = {"store_root": store_root, "repository_root": repository_root}
     manifest_bytes = found["manifest_bytes"]
@@ -842,6 +915,64 @@ def _existing_run(
         "package": None,
     }
     try:
+        if action in (recovery.RESUME, recovery.SEAL_BLOCKED_SPENT):
+            # The caller errors `submit_request` raises, before anything is written (R42-02).
+            if type(consumed_ids) is not frozenset:
+                raise TypeError(
+                    "consumed_ids must be a frozenset of consumed authorization ids, not "
+                    + type(consumed_ids).__name__
+                )
+            if type(hayes_code_commit) is not str or not request_contract._matches(
+                request_contract.COMMIT_SHA_PATTERN, hayes_code_commit
+            ):
+                raise ValueError("hayes_code_commit must be a 40-hex lowercase commit")
+            # D44-12, R44-09: the missing accept events first, a bare manifest included.
+            for state in recovery.missing_accept_states(found["decision"]["last_state"]):
+                store.append_event(run_id=run_id, entered_state=state, entered_at_utc=now, **roots)
+            blocked = {"terminal_state": lifecycle.BLOCKED, "package": None}
+            if action == recovery.SEAL_BLOCKED_SPENT:
+                # D44-11, R44-06: another run's ledger record spent the authorization.
+                return globals()["_seal"](
+                    reason_code=terminal.SVC_RESUME_AUTHORIZATION_REFUSED,
+                    cause_code=request_contract.SVC_AUTHORIZATION_ALREADY_CONSUMED,
+                    **blocked,
+                    **sealing,
+                )
+            # R44-09: every binding is compared before the authorization is re-checked.
+            cause = globals()["_resume_drift"](
+                manifest,
+                request,
+                authorization,
+                fixture_directory=fixture_directory,
+                hayes_code_commit=hayes_code_commit,
+            )
+            if cause is not None:
+                return globals()["_seal"](
+                    reason_code=terminal.SVC_RESUME_INPUT_CHANGED,
+                    cause_code=cause,
+                    **blocked,
+                    **sealing,
+                )
+            cause = globals()["_resume_authorization_refusal"](
+                request, authorization, consumed_ids, now
+            )
+            if cause is not None:
+                return globals()["_seal"](
+                    reason_code=terminal.SVC_RESUME_AUTHORIZATION_REFUSED,
+                    cause_code=cause,
+                    **blocked,
+                    **sealing,
+                )
+            # D44-09: the unconsumed run continues through the shared tail of plan 44-02.
+            return globals()["_run_opened"](
+                run_id=run_id,
+                request=request,
+                applicability_records=applicability_records,
+                fixture_directory=fixture_directory,
+                now=now,
+                store_root=store_root,
+                repository_root=repository_root,
+            )
         if action == recovery.FINISH_SEAL:
             # D44-14: a durable terminal record is finished by the final event citing it, at
             # its own `sealed_at_utc`; it is never re-sealed.
@@ -959,18 +1090,37 @@ def _run_opened(
                 now=now,
                 **roots,
             )
-        store.publish_consumption(
-            chain.record_bytes(
-                chain.consumption_record_for(
-                    authorization_id=request["run_authorization_id"],
-                    run_id=run_id,
-                    manifest_sha256=chain.sha256_hex(manifest_bytes),
-                    consumed_at_utc=now,
-                )
-            ),
-            authorization_id=request["run_authorization_id"],
-            **roots,
-        )
+        try:
+            store.publish_consumption(
+                chain.record_bytes(
+                    chain.consumption_record_for(
+                        authorization_id=request["run_authorization_id"],
+                        run_id=run_id,
+                        manifest_sha256=chain.sha256_hex(manifest_bytes),
+                        consumed_at_utc=now,
+                    )
+                ),
+                authorization_id=request["run_authorization_id"],
+                **roots,
+            )
+        except store.StoreRefusedError as exc:
+            # R44-06: the loser of a ledger race seals BLOCKED at once and consumes nothing.
+            # Any other refusal, or a record naming this run, is the tail's exit 33.
+            if exc.code != store.STORE_RECORD_EXISTS or not globals()["_spent_by_another_run"](
+                run_id=run_id, authorization_id=request["run_authorization_id"], **roots
+            ):
+                raise
+            return globals()["_seal"](
+                run_id=run_id,
+                manifest=manifest,
+                manifest_bytes=manifest_bytes,
+                terminal_state=lifecycle.BLOCKED,
+                reason_code=terminal.SVC_RESUME_AUTHORIZATION_REFUSED,
+                cause_code=request_contract.SVC_AUTHORIZATION_ALREADY_CONSUMED,
+                package=None,
+                now=now,
+                **roots,
+            )
         store.append_event(
             run_id=run_id, entered_state=lifecycle.CONSUMED, entered_at_utc=now, **roots
         )
@@ -1264,7 +1414,15 @@ def replay(
             derived = _first_refusal(
                 _INPUT_CHECKS, applicability_records, manifest, fixture_directory
             )
-        if terminal_state == lifecycle.BLOCKED:
+        if terminal_state == lifecycle.BLOCKED and reason_code in (
+            terminal.SVC_RESUME_INPUT_CHANGED,
+            terminal.SVC_RESUME_AUTHORIZATION_REFUSED,
+        ):
+            # R44-01 (d): the resume stops depend on the inputs or the instant of a resume, or
+            # on a ledger race, which no supplied input reproduces; no stop is derived and the
+            # cross-check binds them, as T-43-50 does for the FAILED class.
+            cause_code = stored_record["cause_code"]
+        elif terminal_state == lifecycle.BLOCKED:
             if derived is None or derived != reason_code:
                 return (REPLAY_STOP_DIFFERS,)
             cause_code = None

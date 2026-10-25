@@ -1046,7 +1046,12 @@
       "description": "BLOCKED: stopped before consumption; 21 NOT_EVALUATED rows.",
       "properties": {
         "cause_code": {
-          "type": "null"
+          "maxLength": 64,
+          "pattern": "^(?!.*\\n)[A-Z][A-Z0-9_]{2,63}$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "control_accounting": {
           "description": "Exactly 21 rows in profile order (D43-07, D43-08).",
@@ -1073,7 +1078,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1109,7 +1116,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1145,7 +1154,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1181,7 +1192,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1217,7 +1230,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1253,7 +1268,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1289,7 +1306,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1325,7 +1344,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1361,7 +1382,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1397,7 +1420,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1433,7 +1458,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1469,7 +1496,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1505,7 +1534,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1541,7 +1572,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1577,7 +1610,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1613,7 +1648,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1649,7 +1686,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1685,7 +1724,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1721,7 +1762,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1757,7 +1800,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1793,7 +1838,9 @@
                     "SVC_APPLICABILITY_NOT_BOUND",
                     "SVC_FIXTURE_MANIFEST_UNREADABLE",
                     "SVC_FIXTURE_CORPUS_MISMATCH",
-                    "SVC_BOUND_FILES_NOT_PINNED"
+                    "SVC_BOUND_FILES_NOT_PINNED",
+                    "SVC_RESUME_INPUT_CHANGED",
+                    "SVC_RESUME_AUTHORIZATION_REFUSED"
                   ],
                   "type": "string"
                 },
@@ -1844,7 +1891,9 @@
             "SVC_APPLICABILITY_NOT_BOUND",
             "SVC_FIXTURE_MANIFEST_UNREADABLE",
             "SVC_FIXTURE_CORPUS_MISMATCH",
-            "SVC_BOUND_FILES_NOT_PINNED"
+            "SVC_BOUND_FILES_NOT_PINNED",
+            "SVC_RESUME_INPUT_CHANGED",
+            "SVC_RESUME_AUTHORIZATION_REFUSED"
           ],
           "type": "string"
         },

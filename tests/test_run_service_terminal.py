@@ -262,6 +262,8 @@ def test_blocked_and_failed_differ_by_a_field_and_carry_reason_and_stopped_at() 
     causes = {
         terminal.SVC_FIXTURE_ASSEMBLY_REFUSED: ASSEMBLY_CAUSE,
         terminal.SVC_PACKAGE_PUBLISH_REFUSED: PUBLISH_CAUSE,
+        terminal.SVC_RESUME_INPUT_CHANGED: "HAYES_CODE_COMMIT",
+        terminal.SVC_RESUME_AUTHORIZATION_REFUSED: "SVC_AUTHORIZATION_EXPIRED",
     }
     built: dict[str, dict] = {}
     for code in terminal.STOP_CODES:
@@ -403,6 +405,7 @@ HAND_STRICTER: Final[frozenset[str]] = frozenset(
         "row_reason_code:differs",
         "cause_code:assembly_without_cause",
         "cause_code:raised_with_cause",
+        "cause_code:set",
     }
 )
 
@@ -443,9 +446,9 @@ def test_a_planted_score_field_is_rejected() -> None:
 def test_the_code_table_is_complete_and_shaped() -> None:
     assert set(terminal.STATE_OF_CODE) == set(terminal.STOP_CODES)
     states = collections.Counter(terminal.STATE_OF_CODE.values())
-    assert states == {"BLOCKED": 4, "FAILED": 5}
+    assert states == {"BLOCKED": 6, "FAILED": 5}
     codes = terminal.STOP_CODES + terminal.VALIDATOR_FINDING_CODES + terminal.SEAL_FINDING_CODES
-    assert len(codes) == 9 + 6 + 13
+    assert len(codes) == 11 + 6 + 13
     assert len(set(codes)) == len(codes)
     for code in codes:
         assert getattr(terminal, code) == code
@@ -461,13 +464,18 @@ def test_the_code_table_is_complete_and_shaped() -> None:
         assert terminal.STATE_OF_CODE[code] in ("BLOCKED", "FAILED")
         assert re.fullmatch(chain.REASON_CODE_PATTERN, code) is not None, code
         assert code not in taken
-    assert [terminal.STATE_OF_CODE[c] for c in terminal.BLOCKED_CODES] == ["BLOCKED"] * 4
+    assert [terminal.STATE_OF_CODE[c] for c in terminal.BLOCKED_CODES] == ["BLOCKED"] * 6
     assert [terminal.STATE_OF_CODE[c] for c in terminal.FAILED_CODES] == ["FAILED"] * 5
     blocked_branch, failed_branch = SCHEMA["oneOf"][1], SCHEMA["oneOf"][2]
     assert blocked_branch["properties"]["reason_code"]["enum"] == list(terminal.BLOCKED_CODES)
     assert failed_branch["properties"]["reason_code"]["enum"] == list(terminal.FAILED_CODES)
     assert terminal.CAUSED_CODES == frozenset(
-        {"SVC_FIXTURE_ASSEMBLY_REFUSED", "SVC_PACKAGE_PUBLISH_REFUSED"}
+        {
+            "SVC_FIXTURE_ASSEMBLY_REFUSED",
+            "SVC_PACKAGE_PUBLISH_REFUSED",
+            "SVC_RESUME_INPUT_CHANGED",
+            "SVC_RESUME_AUTHORIZATION_REFUSED",
+        }
     )
 
 

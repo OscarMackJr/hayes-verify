@@ -375,6 +375,56 @@ def test_an_interrupted_failed_run_replays_from_its_stored_record(
     monkeypatch.undo()
 
 
+def _replays_from_its_stored_record(
+    case: str, expected: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Drive `case` as its MATRIX driver does; replay binds the stored stop and its cause, calls
+    `build_document` 0 times, and a planted package beside the record breaks the seal."""
+    result = _drive(case, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    store_root = result["store_root"]
+    repository_root = result["repository_root"]
+    run_id = result["envelope"]["run_id"]
+    assert run_id == RUN_ID
+    record = _sealed_state(store_root, repository_root, run_id)["record"]
+    assert (record["terminal_state"], record["reason_code"], record["cause_code"]) == expected
+    assert record["stopped_at"] == "AUTHORIZED"
+    counting = _Counting()
+    monkeypatch.setattr(fixture_run, "build_document", counting)
+    assert _replay(store_root, repository_root, run_id) == ()
+    assert counting.refusals == []
+    _run_file(store_root, run_id, "package.json").write_bytes(b"planted package bytes\n")
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_SEAL_INCONSISTENT",)
+    assert counting.refusals == []
+    monkeypatch.undo()
+
+
+def test_a_drift_blocked_run_replays_from_its_stored_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-01 (d): no supplied input reproduces a resume-time drift; replay re-derives no stop
+    for SVC_RESUME_INPUT_CHANGED and binds the stored cause."""
+    _replays_from_its_stored_record(
+        "blocked_resume_input_changed",
+        ("BLOCKED", "SVC_RESUME_INPUT_CHANGED", "HAYES_CODE_COMMIT"),
+        monkeypatch,
+        tmp_path,
+    )
+
+
+def test_a_resume_authorization_blocked_run_replays_from_its_stored_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-01 (d): no supplied input reproduces a resume-time authorization refusal; replay
+    re-derives no stop for SVC_RESUME_AUTHORIZATION_REFUSED and binds the stored cause."""
+    _replays_from_its_stored_record(
+        "blocked_resume_authorization_refused",
+        ("BLOCKED", "SVC_RESUME_AUTHORIZATION_REFUSED", "SVC_AUTHORIZATION_EXPIRED"),
+        monkeypatch,
+        tmp_path,
+    )
+
+
 def test_a_bound_file_blocked_run_replays_its_terminal_record_only(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

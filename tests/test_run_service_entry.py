@@ -32,6 +32,7 @@ import copy
 import hashlib
 import itertools
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Final
@@ -131,6 +132,24 @@ MATRIX: Final[tuple[tuple, ...]] = (
         "BLOCKED",
         "SVC_BOUND_FILES_NOT_PINNED",
         None,
+        "AUTHORIZED",
+        30,
+    ),
+    (
+        "blocked_resume_input_changed",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_RESUME_INPUT_CHANGED",
+        "HAYES_CODE_COMMIT",
+        "AUTHORIZED",
+        30,
+    ),
+    (
+        "blocked_resume_authorization_refused",
+        "RUN_OPENED",
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        "SVC_AUTHORIZATION_EXPIRED",
         "AUTHORIZED",
         30,
     ),
@@ -241,7 +260,7 @@ STOPPED: Final[tuple[tuple, ...]] = tuple(row for row in POST_ACCEPTANCE if row[
 
 # The table's post-acceptance stop codes are exactly the terminal module's stop table (D43-12).
 assert {row[3] for row in STOPPED} == set(terminal.STATE_OF_CODE)
-assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (18, 12, 6)
+assert (len(MATRIX), len(POST_ACCEPTANCE), len(PRE_RUN)) == (20, 14, 6)
 
 # R43-16 / R43-20 (CR43-03): the case plants a foreign `package.json` before the real publish, so
 # a package lies beside its FAILED record and the cross-check reports it.
@@ -481,6 +500,37 @@ def _drive(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
         store.publish_consumption(
             chain.record_bytes(ledger_record), authorization_id=authorization_id, **roots
         )
+    elif case == "blocked_resume_input_changed":
+        # D44-09, D44-10: a run opened and never consumed; the driven call is its resume with
+        # another Hayes commit, which is no identity member, so the probe finds the run.
+        store.submit_request(
+            copy.deepcopy(VALID_REQUEST),
+            copy.deepcopy(VALID_AUTHORIZATION),
+            consumed_ids=frozenset(),
+            now=NOW,
+            hayes_code_commit=HAYES_COMMIT,
+            fixture_corpus_sha256=fixture_run.fixture_corpus_sha256(
+                fixture_run.load_fixture(CLEAN_DIRECTORY)
+            ),
+            store_root=store_root,
+            repository_root=repository_root,
+        )
+        overrides["hayes_code_commit"] = hashlib.sha1(b"phase 44 other hayes commit").hexdigest()
+    elif case == "blocked_resume_authorization_refused":
+        # D44-11, R44-04: the same unconsumed run, resumed after its authorization window.
+        store.submit_request(
+            copy.deepcopy(VALID_REQUEST),
+            copy.deepcopy(VALID_AUTHORIZATION),
+            consumed_ids=frozenset(),
+            now=NOW,
+            hayes_code_commit=HAYES_COMMIT,
+            fixture_corpus_sha256=fixture_run.fixture_corpus_sha256(
+                fixture_run.load_fixture(CLEAN_DIRECTORY)
+            ),
+            store_root=store_root,
+            repository_root=repository_root,
+        )
+        overrides["now"] = "2026-11-02T00:00:00Z"
     else:
         assert case == "sealed", case
     envelope = _run(store_root, repository_root, **overrides)
@@ -1248,8 +1298,14 @@ def test_the_causes_are_copied_untouched(monkeypatch: pytest.MonkeyPatch, tmp_pa
     for row, result in _drive_all(STOPPED, tmp_path, monkeypatch):
         cause = result["state"]["record"]["cause_code"]
         assert cause == row[4], row[0]
-        if row[2] == "BLOCKED":
+        if row[2] == "BLOCKED" and row[3] not in (
+            "SVC_RESUME_INPUT_CHANGED",
+            "SVC_RESUME_AUTHORIZATION_REFUSED",
+        ):
             assert cause is None, row[0]
+        elif row[2] == "BLOCKED":
+            assert cause is not None, row[0]
+            assert re.fullmatch("[A-Z][A-Z0-9_]{2,63}", cause) is not None, row[0]
         else:
             assert cause is None or cause in allowed, row[0]
 

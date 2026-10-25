@@ -16,7 +16,8 @@ written before the final event that cites its sha256 (D42-14).
   BLOCKED pairs with RECEIVED, VALIDATED or AUTHORIZED and FAILED with CONSUMED, ACQUIRING or
   EVALUATING (D43-11, D41-10). Each stop code maps to its state through the hand-written table
   `STATE_OF_CODE` (D43-12). `cause_code` is the underlying demo3 or store code, copied untouched,
-  or null for the service's own checks; there is no separate evaluator code, so demo3's
+  or the resume cause below, else null for the service's own checks; there is no separate
+  evaluator code, so demo3's
   post-evaluation refusals arrive as the cause under SVC_FIXTURE_ASSEMBLY_REFUSED (R43-08), and
   SVC_RUN_RAISED_UNEXPECTEDLY always carries a null cause (R43-04).
   SVC_BOUND_FILES_NOT_PINNED is the BLOCKED stop of a repository tree whose five bound files
@@ -25,6 +26,9 @@ written before the final event that cites its sha256 (D42-14).
   pinned digest when `build_document` returns (R43-22).
   SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION is the FAILED stop the next invocation seals for a run
   consumed and never sealed, with a null cause (D44-13, D44-14, R44-08).
+  SVC_RESUME_INPUT_CHANGED and SVC_RESUME_AUTHORIZATION_REFUSED are the BLOCKED stops of a resume
+  (D44-10, D44-11, R44-04): their cause is the first changed manifest binding, upper-cased, or the
+  stage-3 refusal code.
 
 Head anchor (R43-05, closing R42-04's "anchor in 43"): no field anchors the head of the event log.
 The anchor is the named cross-check `seal_problems`: a terminal record is present exactly when the
@@ -75,6 +79,8 @@ SVC_APPLICABILITY_NOT_BOUND: Final[str] = "SVC_APPLICABILITY_NOT_BOUND"
 SVC_FIXTURE_MANIFEST_UNREADABLE: Final[str] = "SVC_FIXTURE_MANIFEST_UNREADABLE"
 SVC_FIXTURE_CORPUS_MISMATCH: Final[str] = "SVC_FIXTURE_CORPUS_MISMATCH"
 SVC_BOUND_FILES_NOT_PINNED: Final[str] = "SVC_BOUND_FILES_NOT_PINNED"
+SVC_RESUME_INPUT_CHANGED: Final[str] = "SVC_RESUME_INPUT_CHANGED"
+SVC_RESUME_AUTHORIZATION_REFUSED: Final[str] = "SVC_RESUME_AUTHORIZATION_REFUSED"
 SVC_FIXTURE_ASSEMBLY_REFUSED: Final[str] = "SVC_FIXTURE_ASSEMBLY_REFUSED"
 SVC_PACKAGE_PUBLISH_REFUSED: Final[str] = "SVC_PACKAGE_PUBLISH_REFUSED"
 SVC_RUN_RAISED_UNEXPECTEDLY: Final[str] = "SVC_RUN_RAISED_UNEXPECTEDLY"
@@ -85,6 +91,8 @@ BLOCKED_CODES: Final[tuple[str, ...]] = (
     SVC_FIXTURE_MANIFEST_UNREADABLE,
     SVC_FIXTURE_CORPUS_MISMATCH,
     SVC_BOUND_FILES_NOT_PINNED,
+    SVC_RESUME_INPUT_CHANGED,
+    SVC_RESUME_AUTHORIZATION_REFUSED,
 )
 FAILED_CODES: Final[tuple[str, ...]] = (
     SVC_FIXTURE_ASSEMBLY_REFUSED,
@@ -95,16 +103,23 @@ FAILED_CODES: Final[tuple[str, ...]] = (
 )
 STOP_CODES: Final[tuple[str, ...]] = BLOCKED_CODES + FAILED_CODES
 CAUSED_CODES: Final[frozenset[str]] = frozenset(
-    {SVC_FIXTURE_ASSEMBLY_REFUSED, SVC_PACKAGE_PUBLISH_REFUSED}
+    {
+        SVC_FIXTURE_ASSEMBLY_REFUSED,
+        SVC_PACKAGE_PUBLISH_REFUSED,
+        SVC_RESUME_INPUT_CHANGED,
+        SVC_RESUME_AUTHORIZATION_REFUSED,
+    }
 )
 
-# Written out by hand, nine entries, no loop or comprehension (the LEGAL_TRANSITIONS pattern): a
+# Written out by hand, eleven entries, no loop or comprehension (the LEGAL_TRANSITIONS pattern): a
 # generated table would let the completeness test pass against its own generator.
 STATE_OF_CODE: Final[dict[str, str]] = {
     SVC_APPLICABILITY_NOT_BOUND: lifecycle.BLOCKED,
     SVC_FIXTURE_MANIFEST_UNREADABLE: lifecycle.BLOCKED,
     SVC_FIXTURE_CORPUS_MISMATCH: lifecycle.BLOCKED,
     SVC_BOUND_FILES_NOT_PINNED: lifecycle.BLOCKED,
+    SVC_RESUME_INPUT_CHANGED: lifecycle.BLOCKED,
+    SVC_RESUME_AUTHORIZATION_REFUSED: lifecycle.BLOCKED,
     SVC_FIXTURE_ASSEMBLY_REFUSED: lifecycle.FAILED,
     SVC_PACKAGE_PUBLISH_REFUSED: lifecycle.FAILED,
     SVC_RUN_RAISED_UNEXPECTEDLY: lifecycle.FAILED,

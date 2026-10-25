@@ -34,9 +34,16 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import test_run_service_entry as entry_tests
+from demo3_applicability_seam import seam_applicability_records
 from test_run_service_entry import _case, _run
+from test_run_service_store import _target_snapshot
 
+import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_store as store
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_lifecycle as lifecycle
 from hayes_verify import run_service_recovery as recovery
 
 BASELINE_RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
@@ -425,3 +432,392 @@ def test_the_rows_are_spelled_by_hand() -> None:
     assert all(isinstance(element, ast.Tuple) for element in value.elts)
     kinds = {type(node) for node in ast.walk(value)}
     assert kinds <= {ast.Tuple, ast.Constant, ast.Load}, kinds
+
+
+# ---------------------------------------------------------------------------------------------
+# Each row to its next invocation (IDEM-06, SC5)
+# ---------------------------------------------------------------------------------------------
+#
+# Plan 44-09. Each row of `ROWS` is crashed at its write boundary by `crashing_seam` (D44-16), the
+# publish seam is put back, and the ordinary command runs once more (D44-09) under
+# `recording_seam`. Acquisitions and rebuilds are counted at the entry's own seams
+# `_acquire_document` and `_rebuild_document` (R44-05), by stand-ins that delegate to the
+# originals. `row_problems` compares what was observed with the row and with SC5's invariants.
+# The T-43-12 and T-43-52 closures run the Phase 43 single-invocation set-ups, then the next
+# invocation with the seams put back (D44-17: the Phase 43 tests themselves are not touched).
+
+NEXT_NOW: Final[str] = "2026-10-17T12:00:07Z"
+AUTHORIZATION_ID: Final[str] = "RSA-PHASE41-TEST-01"
+TERMINAL_SHA256: Final[str] = "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+REFUSED_REQUEST: Final[int] = 42
+# Row 10 is the first crash after the ledger record is durable (the after side of publish 5,
+# `RSA-PHASE41-TEST-01.json`); rows 10-22 must not acquire in the next invocation.
+FIRST_ROW_AFTER_LEDGER: Final[int] = 10
+# Rows 1-22 open a run; rows 23-24 are the refused request's journal publish (R44-07).
+LAST_RUN_ROW: Final[int] = 22
+# The originals of the two counted seams, taken before any test rebinds them.
+REAL_ACQUIRE: Final[Callable[..., object]] = entry._acquire_document
+REAL_REBUILD: Final[Callable[..., object]] = entry._rebuild_document
+# Phase 43 helpers, read only (imported through the module, so the import block above only grows).
+_checker = entry_tests._checker
+_sealed_state = entry_tests._sealed_state
+_skip_the_pre_run_applicability_check = entry_tests._skip_the_pre_run_applicability_check
+PINNED_RECORDS: Final[dict] = entry_tests.PINNED_RECORDS
+
+
+def _crash_index(row: tuple) -> int:
+    """The publish `crashing_seam` counts to: the row's publish index for rows 1-22, and 1 for
+    the journal rows, whose refused request publishes once into a fresh store."""
+    return 1 if row[0] > LAST_RUN_ROW else (row[0] + 1) // 2
+
+
+def _expected(row: tuple) -> dict:
+    """The row's columns under the names of an observed dict."""
+    _number, _name, _side, action, end_state, exit_code, stopped_at = row[:7]
+    (acq_next, acq_total), rebuilds, ledger, journal = row[7:]
+    return {
+        "action": action,
+        "terminal_state": end_state,
+        "exit": exit_code,
+        "stopped_at": stopped_at,
+        "acq_next": acq_next,
+        "acq_total": acq_total,
+        "reb_next": rebuilds,
+        "ledger": ledger,
+        "journal": journal,
+    }
+
+
+def row_problems(row: tuple, observed: dict) -> list[str]:
+    """Every column of `row` the observation differs on, then every SC5 invariant it breaks:
+    at most one ledger record, at most one acquisition over both invocations, none in the next
+    invocation once the ledger record was durable (rows 10-22), and for rows 1-22 a run ending
+    with its final event and `seal_problems == ()`. Pure; `[]` means the row holds."""
+    problems = [
+        f"{key}: expected {value!r}, observed {observed.get(key)!r}"
+        for key, value in _expected(row).items()
+        if observed.get(key) != value
+    ]
+    ledger = observed.get("ledger")
+    if type(ledger) is not int or ledger > 1:
+        problems.append(f"SC5 ledger: a second consumption, {ledger!r} ledger records")
+    acq_total = observed.get("acq_total")
+    if type(acq_total) is not int or acq_total > 1:
+        problems.append(f"SC5 acq_total: {acq_total!r} acquisitions over both invocations")
+    if FIRST_ROW_AFTER_LEDGER <= row[0] <= LAST_RUN_ROW and observed.get("acq_next") != 0:
+        problems.append(
+            f"SC5 acq_next: {observed.get('acq_next')!r} acquisitions after the ledger record"
+        )
+    if row[0] <= LAST_RUN_ROW:
+        if observed.get("final_event_last") is not True:
+            problems.append("SC5 final_event_last: the run does not end with its final event")
+        if observed.get("seal_problems") != ():
+            problems.append(f"SC5 seal_problems: {observed.get('seal_problems')!r}")
+    return problems
+
+
+def _counting_seams(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    """Rebind the acquisition and rebuild seams to stand-ins that count, then delegate."""
+    counts = {"acquire": 0, "rebuild": 0}
+
+    def acquiring(**arguments: object) -> object:
+        counts["acquire"] += 1
+        return REAL_ACQUIRE(**arguments)
+
+    def rebuilding(**arguments: object) -> object:
+        counts["rebuild"] += 1
+        return REAL_REBUILD(**arguments)
+
+    monkeypatch.setattr(entry, "_acquire_document", acquiring)
+    monkeypatch.setattr(entry, "_rebuild_document", rebuilding)
+    return counts
+
+
+def drive_row(row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Crash `row` at its boundary in a fresh case, then run the ordinary command once more.
+
+    Returns `observed` (what `row_problems` reads), the residue snapshot taken between the two
+    invocations, the next invocation's publish log and envelope, and the roots. The rebindings
+    are left for the caller's `monkeypatch.undo()` at the test's end.
+    """
+    number, _name, side = row[:3]
+    journal_row = number > LAST_RUN_ROW
+    request = {"request": REFUSED_REQUEST} if journal_row else {}
+    counts = _counting_seams(monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(_crash_index(row), side, []))
+    store_root, repository_root = _case(tmp_path)
+    with pytest.raises(SimulatedCrash):
+        _run(store_root, repository_root, **request)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    if journal_row:
+        action = "JOURNAL_REFUSAL"
+    else:
+        found = entry._on_disk_state(
+            run_id=BASELINE_RUN_ID, authorization_id=AUTHORIZATION_ID, **roots
+        )
+        action = recovery.START_FRESH if found is None else recovery.decide(found["decision"])
+
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=NEXT_NOW,
+        **request,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+
+    manifest = (store_root / "runs" / BASELINE_RUN_ID / "manifest.json").is_file()
+    seal: tuple[str, ...] | None = None
+    final_event_last: bool | None = None
+    stopped_at = "-"
+    if manifest:
+        state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+        seal = _checker(state)
+        final_event_last = chain.current_state(state["events"]) in lifecycle.FINAL_STATES
+        if state["record"] is not None and state["record"]["stopped_at"] is not None:
+            stopped_at = state["record"]["stopped_at"]
+    observed = {
+        "action": action,
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": seal,
+        "final_event_last": final_event_last,
+    }
+    return {
+        "observed": observed,
+        "manifest": manifest,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "store_root": store_root,
+        "repository_root": repository_root,
+    }
+
+
+def _row_id(row: tuple) -> str:
+    return f"{row[0]:02d}-{row[1]}-{row[2]}"
+
+
+@pytest.mark.parametrize("row", ROWS, ids=[_row_id(row) for row in ROWS])
+def test_crash_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    driven = drive_row(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert row_problems(row, driven["observed"]) == [], driven["observed"]
+    temporaries = [path for path, _data in driven["residue"] if "/.record-" in f"/{path}"]
+    if row[2] == "before":
+        assert [path.rsplit("/", 1)[-1] for path in temporaries] == [
+            f".record-crash{_crash_index(row)}.tmp"
+        ]
+    else:
+        assert temporaries == []
+    if 20 <= row[0] <= 22:
+        assert driven["envelope"]["terminal_record_sha256"] == TERMINAL_SHA256
+    if row[0] == 22:
+        assert driven["published"] == []
+
+
+def test_the_row_check_fires_on_a_planted_divergence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    [row] = [row for row in ROWS if row[0] == 12]
+    true = drive_row(row, tmp_path, monkeypatch)["observed"]
+    monkeypatch.undo()
+    assert row_problems(row, true) == []
+    planted = (
+        ("acq_next", 1),
+        ("ledger", 2),
+        ("final_event_last", False),
+        ("action", "RESUME"),
+    )
+    for column, value in planted:
+        problems = row_problems(row, {**true, column: value})
+        assert problems != [], column
+        assert all(column in problem for problem in problems), (column, problems)
+
+
+def test_no_row_yields_a_second_consumption_or_an_accepted_run_without_an_outcome(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    driven = {row[0]: drive_row(row, tmp_path, monkeypatch) for row in ROWS}
+    monkeypatch.undo()
+    observed = {number: item["observed"] for number, item in driven.items()}
+    assert sorted(observed) == list(range(1, 25))
+    assert max(item["ledger"] for item in observed.values()) == 1
+    assert max(item["acq_total"] for item in observed.values()) == 1
+    assert [
+        number
+        for number, item in observed.items()
+        if number >= FIRST_ROW_AFTER_LEDGER and item["acq_next"] != 0
+    ] == []
+    with_manifest = [number for number, item in driven.items() if item["manifest"]]
+    assert with_manifest == list(range(1, LAST_RUN_ROW + 1))
+    assert [
+        number
+        for number in with_manifest
+        if observed[number]["final_event_last"] is not True
+        or observed[number]["seal_problems"] != ()
+    ] == []
+
+
+def test_a_stray_temp_is_ignored_and_never_deleted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    before_rows = [row for row in ROWS if row[2] == "before"]
+    assert len(before_rows) == 12
+    for row in before_rows:
+        driven = drive_row(row, tmp_path, monkeypatch)
+        name = f".record-crash{_crash_index(row)}.tmp"
+        [(relative, data)] = [
+            (path, data) for path, data in driven["residue"] if path.rsplit("/", 1)[-1] == name
+        ]
+        assert data is not None and data != b"", row[0]
+        assert (driven["store_root"] / relative).read_bytes() == data, row[0]
+        roots = {"store_root": driven["store_root"], "repository_root": driven["repository_root"]}
+        listed = [entry_name for entry_name, _data in store.read_journal(**roots)]
+        listed += sorted(store.read_consumed_ids(**roots))
+        if row[0] <= LAST_RUN_ROW:
+            _manifest_bytes, events = store.read_run(run_id=BASELINE_RUN_ID, **roots)
+            listed += [event_name for event_name, _data in events]
+        assert listed != [], row[0]
+        assert [item for item in listed if ".record-" in item or name in item] == [], row[0]
+    monkeypatch.undo()
+
+
+def test_finish_and_verify_paths_publish_only_missing_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    package_path = f"runs/{BASELINE_RUN_ID}/package.json"
+    for row in [row for row in ROWS if 18 <= row[0] <= 21]:
+        driven = drive_row(row, tmp_path, monkeypatch)
+        residue = dict(driven["residue"])
+        on_disk = {path.rsplit("/", 1)[-1] for path, data in residue.items() if data is not None}
+        assert driven["published"] != [], row[0]
+        assert "package.json" not in driven["published"], row[0]
+        assert set(driven["published"]).isdisjoint(on_disk), (row[0], driven["published"])
+        assert residue[package_path] is not None
+        assert (driven["store_root"] / package_path).read_bytes() == residue[package_path]
+    monkeypatch.undo()
+
+
+def test_t_43_12_a_store_refusal_mid_run_or_while_sealing_is_sealed_by_the_next_invocation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    real_append = store.append_event
+    real_build = fixture_run.build_document
+    real_publish_terminal = store.publish_terminal_record
+    real_pre_run = entry._pre_run_applicability_refusal
+
+    def refuse_acquiring(**arguments: object) -> str:
+        if arguments["entered_state"] == "ACQUIRING":
+            raise store.StoreRefusedError("STORE_WRITE_FAILED")
+        return real_append(**arguments)
+
+    def raising(**_arguments: object) -> dict:
+        raise KeyError("planted uncoded error")
+
+    def refuse_terminal(*_arguments: object, **_keywords: object) -> str:
+        raise store.StoreRefusedError("STORE_WRITE_FAILED")
+
+    def mid_run() -> None:
+        monkeypatch.setattr(store, "append_event", refuse_acquiring)
+
+    def while_sealing() -> None:
+        monkeypatch.setattr(fixture_run, "build_document", raising)
+        monkeypatch.setattr(store, "publish_terminal_record", refuse_terminal)
+        _skip_the_pre_run_applicability_check(monkeypatch)
+
+    def put_back() -> None:
+        monkeypatch.setattr(store, "append_event", real_append)
+        monkeypatch.setattr(fixture_run, "build_document", real_build)
+        monkeypatch.setattr(store, "publish_terminal_record", real_publish_terminal)
+        monkeypatch.setattr(entry, "_pre_run_applicability_refusal", real_pre_run)
+
+    seam_records = {"applicability_records": seam_applicability_records(sorted(PINNED_RECORDS))}
+    # set-up, overrides, last event of the unsealed run, then the next invocation's state,
+    # reason, stopped_at, exit and ledger count.
+    legs = (
+        (mid_run, {}, "0004-CONSUMED.json", "FAILED", "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+         "CONSUMED", 31, 1),
+        (while_sealing, {}, "0006-EVALUATING.json", "FAILED",
+         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", "EVALUATING", 31, 1),
+        (while_sealing, seam_records, "0003-AUTHORIZED.json", "BLOCKED",
+         "SVC_APPLICABILITY_NOT_BOUND", "AUTHORIZED", 30, 0),
+    )  # fmt: skip
+    for set_up, overrides, last_event, state, reason, stopped_at, exit_code, ledger in legs:
+        set_up()
+        store_root, repository_root = _case(tmp_path)
+        roots = {"store_root": store_root, "repository_root": repository_root}
+        first = _run(store_root, repository_root, **overrides)
+        put_back()
+        assert first["run_id"] == BASELINE_RUN_ID, last_event
+        assert first["terminal_state"] is None and first["reason_code"] == "STORE_WRITE_FAILED"
+        assert entry.exit_code_of(first) == 33
+        unsealed = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+        assert unsealed["names"][-1] == last_event
+        assert _checker(unsealed) == ("TERMINAL_RUN_UNSEALED",)
+
+        if overrides:
+            # The pre-run check is skipped again for this call only (it is never reached: the
+            # existing-run probe answers first).
+            _skip_the_pre_run_applicability_check(monkeypatch)
+        envelope = _run(
+            store_root,
+            repository_root,
+            consumed_ids=store.read_consumed_ids(**roots),
+            **overrides,
+        )
+        put_back()
+        assert envelope["run_id"] == BASELINE_RUN_ID, last_event
+        assert envelope["terminal_state"] == state, envelope
+        assert envelope["reason_code"] == reason, envelope
+        assert entry.exit_code_of(envelope) == exit_code
+        sealed = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+        assert _checker(sealed) == ()
+        assert sealed["record"]["stopped_at"] == stopped_at
+        assert len(store.read_consumed_ids(**roots)) == ledger <= 1
+    monkeypatch.undo()
+
+
+def test_t_43_52_an_exception_before_consumption_is_resumed_by_the_next_invocation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    real_bound = entry._applicability_bound
+    real_pre_run = entry._pre_run_applicability_refusal
+
+    def raising(*_arguments: object) -> bool:
+        raise KeyError("planted error before consumption")
+
+    counts = _counting_seams(monkeypatch)
+    monkeypatch.setattr(entry, "_applicability_bound", raising)
+    _skip_the_pre_run_applicability_check(monkeypatch)
+    store_root, repository_root = _case(tmp_path)
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    with pytest.raises(KeyError):
+        _run(store_root, repository_root)
+    monkeypatch.setattr(entry, "_applicability_bound", real_bound)
+    monkeypatch.setattr(entry, "_pre_run_applicability_refusal", real_pre_run)
+    stopped = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    assert stopped["names"][-1] == "0003-AUTHORIZED.json"
+    assert stopped["terminal"] is None and stopped["package"] is None
+    assert store.read_consumed_ids(**roots) == frozenset()
+    assert counts["acquire"] == 0
+
+    envelope = _run(store_root, repository_root, consumed_ids=store.read_consumed_ids(**roots))
+    assert envelope["run_id"] == BASELINE_RUN_ID
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert entry.exit_code_of(envelope) == 0
+    assert store.read_consumed_ids(**roots) == frozenset({"RSA-PHASE41-TEST-01"})
+    assert counts == {"acquire": 1, "rebuild": 0}
+    assert _checker(_sealed_state(store_root, repository_root, BASELINE_RUN_ID)) == ()
+    monkeypatch.undo()

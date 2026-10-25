@@ -1113,7 +1113,12 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     the pure terminal module run_service_terminal.py and the impure entry module
     run_service_entry.py are pre-registered, and each lands in the same commit as its bump. The
     count goes from 56 to 57 with the terminal module (plan 43-02) and from 57 to 58 with the
-    entry module (plan 43-04); the count outside new_since_phase_23 stays 35."""
+    entry module (plan 43-04); the count outside new_since_phase_23 stays 35.
+
+    Phase 44 (D44-18, developer selection 2026-10-24, 'One new pure module,
+    run_service_recovery.py'): the pure recovery module run_service_recovery.py lands in the same
+    commit as its bump. The count goes from 58 to 59 (plan 44-03); the count outside
+    new_since_phase_23 stays 35."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
     outside = set(_outside_glob_module_names())
@@ -1142,10 +1147,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_store.py",
             "run_service_terminal.py",
             "run_service_entry.py",
+            "run_service_recovery.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 58
+    assert len(outside) == 59
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

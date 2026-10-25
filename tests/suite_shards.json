@@ -298,6 +298,8 @@
         "tests/test_run_service_ledger.py",
         "tests/test_run_service_lifecycle.py",
         "tests/test_run_service_pins.py",
+        "tests/test_run_service_recovery.py",
+        "tests/test_run_service_recovery_gates.py",
         "tests/test_run_service_replay.py",
         "tests/test_run_service_request.py",
         "tests/test_run_service_request_gates.py",

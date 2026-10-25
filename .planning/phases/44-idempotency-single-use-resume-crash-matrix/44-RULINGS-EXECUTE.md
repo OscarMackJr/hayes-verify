@@ -212,3 +212,30 @@ such block is a new S15 stop. / "Re-examine 44-08" — The 44-08 commits are rev
 starts. 44-09 waits.
 
 **Selection (verbatim):** "Ratify; not a stop going forward (Recommended)"
+
+## R44-23, header "DS-16 gate b" (verbatim)
+
+**Context.** Plan 44-09 Task 2 gate (b), the DEMO-0 sweep (2026-10-25T12:49:00Z to 14:44:40Z), printed
+`5 failed, 1150 passed in 6929.72s (1:55:29)`. Four of the failures are in EXPECTED_FAILED_IDS. The fifth,
+`tests/test_demo0_summary.py::test_divergence_is_flagged_and_never_refused`, is outside that list. It
+raised `subprocess.TimeoutExpired` when `git merge-base --is-ancestor 642820d67d... 85ddb92825...` (run via
+`stream_git_object_provider._run_git`) timed out after 30 seconds. The orchestrator reproduced this from
+`44-09-gate-b.txt` at HEAD `b44ba38f01`. The same node read PASSED in both 44-03 DEMO-0 runs. 44-09 commit
+A changed only `tests/suite_estimates.json` and `tests/test_run_service_crash_matrix.py`.
+
+**Question:** Plan 44-09's DEMO-0 gate (b) finished with 5 failed and 1150 passed. Four of the failures
+are expected. The fifth, test_demo0_summary.py::test_divergence_is_flagged_and_never_refused, is not on
+the expected list. I reproduced the result: the test failed because `git merge-base --is-ancestor`, which
+demo0_summary runs through stream_git_object_provider._run_git, hit its 30-second timeout during the 1h55m
+run. The same test passed in both of 44-03's DEMO-0 runs. Phase 44 did not touch demo0_summary.py or its
+test file, and 44-09 changed only test_run_service_crash_matrix.py and suite_estimates.json. How should
+this be handled?
+
+**Options offered:** "Re-run the node alone (Recommended)" / "Accept as disclosed, no re-run" /
+"Re-run all of gate (b)" / "Treat as a regression"
+
+**Selection (verbatim):** "Save state.  we are going to pause work and then re-run node alone when we retunr"
+
+**Scope.** The developer chose free text, not an offered option. It rules two things: work pauses now,
+and on resumption the single node is re-run alone. It does not rule how a PASS or a FAIL of that re-run
+is disposed of, or whether gate (b) is then met. Those questions stay open for the resumption.

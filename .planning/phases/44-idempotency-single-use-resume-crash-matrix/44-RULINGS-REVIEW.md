@@ -1,4 +1,4 @@
-# Phase 44 review rulings (R44-25..R44-46)
+# Phase 44 review rulings (R44-25..R44-50)
 
 Asked by the orchestrator at its own AskUserQuestion on 2026-10-28, after the code review
 `44-REVIEW.md` was committed alone at `ba3a60db2f`. The question and selection below are verbatim.
@@ -447,3 +447,96 @@ next. What should happen to them?
 **Scope.** This authorizes 44-12's executor to reword the two docstrings at
 `tests/test_run_service_crash_matrix.py:10` and `:229`, line-neutrally and docstring-only, and nothing
 else.
+
+
+# Gap-closure re-review rulings (R44-47..R44-50)
+
+Source: the orchestrator's own AskUserQuestion, one call of four questions, on 2026-10-28. It was
+asked after the deep re-review of gap plans 44-11..44-13 was committed alone at `c0c9b5d398`
+(`44-REVIEW-GAPCLOSURE-2.md`, GR44-01..06: 0 Critical, 2 Warning, 4 Info). HEAD was `c0c9b5d398` and
+porcelain 268. No option was marked "(Recommended)". No free-text note was given. Each ruling answers
+only its own question.
+
+## R44-47, header "GR44-01" (verbatim)
+
+**Question:** GR44-01 (Warning): 44-12's new recovery-row table covers only two recovery paths
+(resume-drift BLOCKED and SEAL_FAILED_INTERRUPTED). The reviewer made the VERIFY_PACKAGE_THEN_SEAL
+seal (the only recovery path that writes SEALED) publish an extra phantom.json in memory, and every
+completeness test stayed green. The planner had set the other paths aside in threat row T-44-53c as
+'accept', which you never ruled. What should happen?
+
+**Options offered:**
+- "Gap plan: add VERIFY seal rows": Another test-only gap plan (44-14) adds rows and completeness for
+  the VERIFY_PACKAGE_THEN_SEAL seal path, with a phantom-publish control. Additive; about 1-2 h with
+  gates.
+- "Gap plan: all uncovered paths": 44-14 covers VERIFY_PACKAGE_THEN_SEAL plus the other T-44-53c paths
+  (input-check / resume-auth / ledger-race BLOCKED seals, SEAL_BLOCKED_SPENT). Larger plan.
+- "Accept T-44-53c, defer": Rule T-44-53c's accept as yours, record WR44-05 as partly closed, and
+  carry the uncovered paths as tech debt. 44-12-SUMMARY's 'closed' gets a disclosure.
+
+**Selection (verbatim):** "Gap plan: add VERIFY seal rows"
+
+**Scope.** This authorizes a test-only gap plan 44-14 that adds rows and completeness for the
+VERIFY_PACKAGE_THEN_SEAL seal path, with a phantom-publish control, additively. It does not rule on
+the other paths T-44-53c names (input-check, resume-authorization and ledger-race BLOCKED seals,
+SEAL_BLOCKED_SPENT). Those remain covered only by the planner's unruled accept row; they have not
+been ruled.
+
+## R44-48, header "GR44-02" (verbatim)
+
+**Question:** GR44-02 (Warning): after the R44-45 re-pin, the handler-count gates say there are 2
+`except Exception` handlers but not where the second one is. Moving it to wrap all of
+`_existing_run`'s recovery (scratch copy) kept both gates green. Fixing it means adding one assertion
+(e.g. `_verified_rebuild` has exactly 1 handler), which R44-45 did not authorize. What should happen?
+
+**Options offered:**
+- "Add the location assertion": Authorize one added assertion in tests/test_run_service_ledger.py
+  pinning `_verified_rebuild` to exactly 1 handler (no existing line changes), done in the same gap
+  plan as GR44-01, or alone if there is none.
+- "Accept as known": Record it; the module-wide count of 2 plus `_run_opened`==1 and `run`==0 stay as
+  the only pins.
+- "Defer to tech debt": Carry it as an open item.
+
+**Selection (verbatim):** "Add the location assertion"
+
+**Scope.** This authorizes one added assertion in `tests/test_run_service_ledger.py` pinning
+`_verified_rebuild` to exactly 1 `except Exception` handler, in gap plan 44-14. No existing line
+changes.
+
+## R44-49, header "GR44 Info" (verbatim)
+
+**Question:** Four Info findings remain: GR44-03 (RESUME reads the fixture digest twice; a read that
+fails the second time permanently seals BLOCKED with the cause FIXTURE_CORPUS_SHA256 instead of
+UNREADABLE; not a fail-open), GR44-04 (the old vacuous ledger checks still make their claims), GR44-05
+(the old wrapper-disarm identity test and its 'load-bearing' bullet remain), and GR44-06 (the
+crash-matrix header doesn't describe the 44-12 additions and says 44-09 is future work). How should
+they be handled?
+
+**Options offered:**
+- "Accept all four as known": Record each in the rulings and the verification report; no code change.
+- "Defer all four to tech debt": Carry them as open items for a later phase.
+- "Fix GR44-06 docs only, accept rest": A line-neutral header docstring fix in the gap plan (if any),
+  and the other three accepted as known.
+
+**Selection (verbatim):** "Accept all four as known"
+
+**Scope.** GR44-03, GR44-04, GR44-05 and GR44-06 are accepted as known, with no code change. They are
+to be recorded in the verification report.
+
+## R44-50, header "Full suite" (verbatim)
+
+**Question:** Should the full regression suite (6 serial shards, about 5.5 h, in the background) run
+before Phase 44 is verified and closed? Phase-subset gates so far: 727 passed; DEMO-0 sweep: only
+expected failures.
+
+**Options offered:**
+- "Run it after any gap plan": Run the full suite once all of Phase 44's code is final, then run the
+  verifier. Adds about 5.5 h.
+- "Skip; close on subset gates": Close on gate (a) and the DEMO-0 sweep, and record that the full suite
+  was not run for Phase 44.
+- "Defer to milestone close": Run it once at the v6.0 milestone audit instead.
+
+**Selection (verbatim):** "Run it after any gap plan"
+
+**Scope.** The full suite runs once, after gap plan 44-14 is committed, and before gsd-verifier runs
+for Phase 44.

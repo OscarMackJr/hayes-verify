@@ -1,4 +1,4 @@
-# Phase 44 review rulings (R44-25, R44-26)
+# Phase 44 review rulings (R44-25..R44-42)
 
 Asked by the orchestrator at its own AskUserQuestion on 2026-10-28, after the code review
 `44-REVIEW.md` was committed alone at `ba3a60db2f`. The question and selection below are verbatim.
@@ -83,3 +83,252 @@ backups in the scratchpad. How should it proceed?
   4.
 - Does not rule: the wording of the test banner or test docstrings. The token check covers only
   `run_service_entry.py`.
+
+# Dispositions of the Warning and Info findings (R44-27..R44-42)
+
+Source: the orchestrator's own AskUserQuestion, four calls of four questions each, asked on
+2026-10-27/28 after the gap-closure re-review `44-REVIEW-GAPCLOSURE.md` was committed alone at
+`5c8ddbf283`. R44-25 required these to be asked separately. Each question had its own options, and
+the option the orchestrator marked "(Recommended)" was listed first; every selection below was that
+first option. No free-text note was given. The question texts below are verbatim. Each option's
+description is shortened to its label except where it carries the substance of the ruling.
+
+Common option descriptions:
+- "Fix in gap plan": include the item in a Phase 44 gap plan.
+- "Accept with rationale": no change; recorded as accepted.
+- "Defer to tech debt": no change in Phase 44; carried as an open item.
+
+## R44-27, header "WR44-01" (verbatim)
+
+**Question:** WR44-01 (Phase 44 review, Warning): an uncoded exception on a recovery path (a demo3
+KeyError or OSError, or a ValueError from terminal_record_for) escapes run(). The command prints no
+envelope, exits outside the exit-code table, and the consumed run stays unsealed on every later call.
+The suggested fix: on VERIFY_PACKAGE_THEN_SEAL, treat any uncoded rebuild exception as FAILED
+interrupted. What should happen to WR44-01?
+
+**Options:** "Fix in gap plan (Recommended)" (include it in a Phase 44 gap plan, with a test that
+plants the exception and has an in-memory disarm leg) / "Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-28, header "WR44-02" (verbatim)
+
+**Question:** WR44-02 (Phase 44 review, Warning): on RESUME, an unreadable or wrong --fixture-dir makes
+`_acceptance_digest` return None. That is replaced by 64 zeros and read as a changed corpus binding,
+so the run is sealed BLOCKED for good. A fresh run with the same mistake exits 35 and writes nothing.
+The suggested fix: when the digest is None on RESUME, return the exit-35 refusal with nothing written.
+What should happen to WR44-02?
+
+**Options:** "Fix in gap plan (Recommended)" (with a test of the unreadable fixture-dir on resume) /
+"Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-29, header "WR44-03" (verbatim)
+
+**Question:** WR44-03 (Phase 44 review, Warning): when VERIFY_PACKAGE_THEN_SEAL cannot reproduce the
+stored package from today's inputs, it seals FAILED beside a package that may be valid. The reviewer
+says this contradicts the literal text of D44-14, and per R44-13 every later duplicate then exits 33.
+The suggested fix: tell 'inputs don't bind to the manifest' apart from 'bytes differ'. This touches a
+ruled decision (D44-14/R44-13), so a fix may need its own design ruling. What should happen to
+WR44-03?
+
+**Options:** "Defer to tech debt (Recommended)" (no change in Phase 44; carried as an open item,
+because the fix needs a design ruling on D44-14/R44-13 first) / "Fix in gap plan" / "Accept with
+rationale"
+
+**Selection (verbatim):** "Defer to tech debt (Recommended)"
+
+## R44-30, header "WR44-04" (verbatim)
+
+**Question:** WR44-04 (Phase 44 review, Warning): the crash matrix's 'no second consumption' invariant
+cannot fail. Ledger files are keyed by authorization id and every row uses one id, so the ledger
+count is at most 1 by construction, and the planted value ledger=2 is one the real system cannot
+produce. The suggested fix (test only): count `*-CONSUMED.json` events in the run log instead. What
+should happen to WR44-04?
+
+**Options:** "Fix in gap plan (Recommended)" (test-only: measure consumption from the run log, with a
+planted control that the real system can produce) / "Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-31, header "WR44-05" (verbatim)
+
+**Question:** WR44-05 (Phase 44 review, Warning): the crash-matrix completeness test derives its
+required write boundaries from one clean SEALED run plus one refused request. The publishes made by
+BLOCKED seals, FAILED seals and the recovery seals have no rows, so a new write on those paths would
+go unnoticed. The suggested fix (test only): extend the observed set with at least one BLOCKED-seal
+run and one recovery seal. What should happen to WR44-05?
+
+**Options:** "Fix in gap plan (Recommended)" (test-only: add the BLOCKED and recovery-seal publish
+paths to the completeness check, with the new rows written by hand) / "Accept with rationale" /
+"Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-32, header "WR44-06" (verbatim)
+
+**Question:** WR44-06 (Phase 44 review, Warning): this follows from R44-08. An authorization consumed
+before Phase 44 never enters the ledger, so a different request can consume it again. The only threat
+row the reviewer found, T-44-19, covers resuming the legacy run, not reuse by another request. The
+reviewer advises against changing code against R44-08 and suggests an `accept` threat row naming this
+residual risk. What should happen to WR44-06?
+
+**Options:** "Accept with rationale (Recommended)" (no code change; a threat row with disposition
+accept, naming legacy-consumed reuse by a different request, is added to the Phase 44 verification
+and security record, with R44-08 as the rationale) / "Fix in gap plan" / "Defer to tech debt"
+
+**Selection (verbatim):** "Accept with rationale (Recommended)"
+
+## R44-33, header "WR44-07" (verbatim)
+
+**Question:** WR44-07 (Phase 44 review, Warning): the ledger record's `manifest_sha256` is written but
+never checked on read. Whether a record is 'this run's record' is decided from `run_id` alone, so a
+record with the right run_id and a wrong manifest digest is trusted. The suggested fix: in
+`_on_disk_state`, classify such a record as not intact. What should happen to WR44-07?
+
+**Options:** "Fix in gap plan (Recommended)" (with a test that plants a mismatched manifest_sha256 and
+has an in-memory disarm leg) / "Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-34, header "WR44-08" (verbatim)
+
+**Question:** WR44-08 (Phase 44 review, Warning, also flagged at 44-09): two 'What this proves' test
+docstrings now state false claims. tests/test_run_service_command.py:19-20 says it 'passes an empty
+frozenset', and tests/test_run_service_duplicate.py:22-23 says the duplicate is 'still handed to the
+Phase 43 fresh path'. The suggested fix: rewrite both bullets to cite D44-03/D44-05/D44-17 and
+D44-09..14. Docstring-only. What should happen to WR44-08?
+
+**Options:** "Fix in gap plan (Recommended)" (docstring-only edit to the two test files; no assertion
+changes) / "Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-35, header "WR44-09" (verbatim)
+
+**Question:** WR44-09 (Phase 44 review, Warning): the identity test's 'load-bearing' control (44-01)
+disarms a helper defined in the test file and checks a wrapper that nothing else uses, so it cannot
+catch a regression in production identity code. The suggested fix (test only): point the stability
+claim at the end-to-end leg, and either drop the wrapper-disarm test or make it disarm the production
+function. What should happen to WR44-09?
+
+**Options:** "Fix in gap plan (Recommended)" (test-only: the disarm targets the production identity
+function, additively; any change to an existing assertion comes back to the developer first) /
+"Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-36, header "GC44-01" (verbatim)
+
+**Question:** GC44-01 (gap-closure re-review of the CR44-01 fix, Warning): the package-digest condition
+now exists as two pasted copies, in `_on_disk_state` (:729-732) and `_finishable` (:766-770). No test
+asserts they agree, and CR44-01 was exactly this kind of drift between the two. The suggested fix: one
+shared helper both call, or an equivalence test across the FINISH_SEAL fixtures. What should happen to
+GC44-01?
+
+**Options:** "Fix in gap plan (Recommended)" (the planner picks the shared helper or the equivalence
+test, either one with a test that fails if the copies diverge) / "Accept with rationale" / "Defer to
+tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-37, header "IN44-01" (verbatim)
+
+**Question:** IN44-01 (Phase 44 review, Info): the crash matrix's `action` column is predicted from the
+residue, not observed from what the entry actually dispatched, so a mis-routed action that happens to
+produce the same outcome would pass. The suggested fix (test only): record the dispatched action
+through a counting wrapper over `recovery.decide`. What should happen to IN44-01?
+
+**Options:** "Fix in gap plan (Recommended)" (test-only, in the same gap plan as WR44-04/05, which
+already touches the crash matrix) / "Accept with rationale" / "Defer to tech debt"
+
+**Selection (verbatim):** "Fix in gap plan (Recommended)"
+
+## R44-38, header "IN44-02" (verbatim)
+
+**Question:** IN44-02 (Phase 44 review, Info): `read_consumption` and `read_consumed_ids` disagree about
+a non-regular entry, such as a directory, at the ledger path. Either way the outcome is still a
+refusal. The suggested fix: refuse with STORE_LEDGER_NOT_INTACT when the path exists but is not a file.
+What should happen to IN44-02?
+
+**Options:** "Accept with rationale (Recommended)" (no change; both readers already refuse, so nothing
+fails open, and that is recorded) / "Fix in gap plan" / "Defer to tech debt"
+
+**Selection (verbatim):** "Accept with rationale (Recommended)"
+
+## R44-39, header "IN44-03" (verbatim)
+
+**Question:** IN44-03 (Phase 44 review, Info): run_service_entry calls private (underscore) helpers of
+other modules, such as chain._canonical_document and store._publish_exclusive. This is a style and
+coupling issue with no behavior defect, and tests also rebind some of them by name. What should happen
+to IN44-03?
+
+**Options:** "Accept with rationale (Recommended)" (no change; renaming would churn names that tests and
+gates pin by identity; recorded as known) / "Defer to tech debt" / "Fix in gap plan"
+
+**Selection (verbatim):** "Accept with rationale (Recommended)"
+
+## R44-40, header "IN44-04..06" (verbatim)
+
+**Question:** IN44-04, IN44-05 and IN44-06 (Phase 44 review, Info) are, per the reviewer, already
+covered by existing rulings: resume writes VALIDATED/AUTHORIZED at the resume instant before
+re-checking the authorization (R44-09); the first clause of LEDGER_LIMITATION is false for ledgered
+runs (R44-02); the schema accepts a cause on a non-caused BLOCKED code (R44-11). What should happen to
+these three?
+
+**Options:** "Record as ruled (Recommended)" (no change; each is recorded in the disposition table as
+covered by its cited ruling: R44-09, R44-02, R44-11) / "Defer to tech debt" / "Ask me about each"
+
+**Selection (verbatim):** "Record as ruled (Recommended)"
+
+## R44-41, header "GC44-02" (verbatim)
+
+**Question:** GC44-02 (re-review, Info): in the fixed `_finishable`, the `record is not None` check is
+unreachable as a refusal once `seal_problems == ()`. It is harmless defense-in-depth, but no test can
+make it load-bearing. What should happen to GC44-02?
+
+**Options:** "Accept with rationale (Recommended)" (no change; kept as defense-in-depth and recorded;
+if GC44-01 is fixed with a shared helper, this falls away with it) / "Fold into GC44-01 fix" / "Defer
+to tech debt"
+
+**Selection (verbatim):** "Accept with rationale (Recommended)"
+
+## R44-42, header "GC44-03" (verbatim)
+
+**Question:** GC44-03 (re-review, Info): the 44-10 commit dropped the resume-test estimate in
+tests/suite_estimates.json from 17.76 s to 8.23 s while the test count rose from 31 to 33. That is a
+measurement under one set of machine conditions, and shards run close to their 3600 s bound. What
+should happen to GC44-03?
+
+**Options:** "Accept with rationale (Recommended)" (no change; the estimate came from a fresh
+single-file measurement per the plan, it is small next to the shard margin, and that is recorded) /
+"Fix in gap plan" / "Defer to tech debt"
+
+**Selection (verbatim):** "Accept with rationale (Recommended)"
+
+## Disposition table (derived from the selections above; adds nothing)
+
+| Finding | Ruling | Disposition |
+|---|---|---|
+| CR44-01 | R44-25 | Fixed: 44-10, `024fe80430`; re-review `5c8ddbf283` |
+| WR44-01 | R44-27 | Fix in gap plan |
+| WR44-02 | R44-28 | Fix in gap plan |
+| WR44-03 | R44-29 | Deferred to tech debt (needs a design ruling on D44-14/R44-13) |
+| WR44-04 | R44-30 | Fix in gap plan (test only) |
+| WR44-05 | R44-31 | Fix in gap plan (test only) |
+| WR44-06 | R44-32 | Accepted; threat row with disposition accept, R44-08 rationale |
+| WR44-07 | R44-33 | Fix in gap plan |
+| WR44-08 | R44-34 | Fix in gap plan (docstrings only) |
+| WR44-09 | R44-35 | Fix in gap plan (test only; additive) |
+| GC44-01 | R44-36 | Fix in gap plan |
+| IN44-01 | R44-37 | Fix in gap plan (test only) |
+| IN44-02 | R44-38 | Accepted |
+| IN44-03 | R44-39 | Accepted |
+| IN44-04..06 | R44-40 | Covered by R44-09, R44-02, R44-11 |
+| GC44-02 | R44-41 | Accepted |
+| GC44-03 | R44-42 | Accepted |
+
+**Scope.** These rulings choose dispositions only. They do not rule how the fix items are split
+across gap plans, the method of any fix beyond what an option description states, or the regression
+gate.

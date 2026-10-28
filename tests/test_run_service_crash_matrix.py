@@ -1539,3 +1539,327 @@ def test_recovery_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_p
         ]
     else:
         assert temporaries == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-14: the VERIFY_PACKAGE_THEN_SEAL recovery seal's publishes (R44-47)
+# ---------------------------------------------------------------------------------------------
+#
+# GR44-01 / R44-47: VERIFY_PACKAGE_THEN_SEAL is the one recovery path that writes SEALED (rule
+# R6), and no row covered its publishes. It starts from row 18's residue: the clean run crashed
+# after publish 9 (`package.json`), so one recovery invocation at `NEXT_NOW` re-verifies the
+# durable package and seals. `VERIFY_ROWS` crashes that invocation at each side of each of its
+# publishes and runs a third invocation at `THIRD_NOW`. The required set is derived from the
+# seal's observed publishes, never from the table. R44-47 does not rule on the other T-44-53c
+# paths (the input-check, resume-authorization and ledger-race BLOCKED seals and
+# SEAL_BLOCKED_SPENT); they have not been ruled and are not covered here.
+
+# The clean-run publish index and side the VERIFY path starts from (row 18's residue).
+VERIFY_START: Final[tuple[int, str]] = (9, "after")
+FIRST_VERIFY_ROW: Final[int] = 41
+# Pre-registered at planning (44-14-PLAN.md): the VERIFY seal's publishes, in order.
+EXPECTED_VERIFY_BOUNDARIES: Final[list[str]] = ["terminal.json", "0007-SEALED.json"]
+VERIFY_TERMINAL_SHA256: Final[str] = (
+    "b9acca0f650a588165ae8aa450d4ce19e3fdc891ca9b7f3a369f0120b5d493cc"
+)
+# Row 41's third invocation seals afresh at `THIRD_NOW`.
+VERIFY_RESEALED_SHA256: Final[str] = (
+    "b7be6df0d8f4c5ab5d6294babd4d31e4fdc5d9ab83bfabcb1339ab042b0b3d21"
+)
+VERIFY_PACKAGE_SHA256: Final[str] = (
+    "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+)
+# Row: the third invocation's publishes, in order.
+VERIFY_THIRD_PUBLISHES: Final[dict[int, list[str]]] = {
+    41: ["terminal.json", "0007-SEALED.json"],
+    42: ["0007-SEALED.json"],
+    43: ["0007-SEALED.json"],
+    44: [],
+}
+
+# By hand, never generated, in `RECOVERY_ROWS`'s columns: row, path, publish name, side,
+# third-invocation action, end state, exit, stopped_at, acquisitions (third invocation, all
+# invocations), rebuilds (third invocation), ledger records, journal entries.
+VERIFY_ROWS: Final[tuple[tuple, ...]] = (
+    (
+        41,
+        "verify",
+        "terminal.json",
+        "before",
+        "VERIFY_PACKAGE_THEN_SEAL",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        1,
+        1,
+        0,
+    ),
+    (
+        42,
+        "verify",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        43,
+        "verify",
+        "0007-SEALED.json",
+        "before",
+        "FINISH_SEAL",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        44,
+        "verify",
+        "0007-SEALED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+)
+
+
+def observed_verify_boundaries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The VERIFY seal's publish names under `recording_seam`, from a fresh start at row 18's
+    residue; the invocation's envelope, digests and terminal-record cause are asserted. The
+    rebindings are left for the caller's `monkeypatch.undo()`."""
+    roots = _crashed_case(*VERIFY_START, tmp_path, monkeypatch)
+    log: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(log))
+    envelope = _run(
+        roots["store_root"],
+        roots["repository_root"],
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=NEXT_NOW,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert envelope["reason_code"] is None, envelope
+    assert entry.exit_code_of(envelope) == 0, envelope
+    assert envelope["terminal_record_sha256"] == VERIFY_TERMINAL_SHA256, envelope
+    assert envelope["package_sha256"] == VERIFY_PACKAGE_SHA256, envelope
+    sealed = _sealed_state(roots["store_root"], roots["repository_root"], BASELINE_RUN_ID)
+    assert sealed["record"]["cause_code"] is None, sealed["record"]
+    return log
+
+
+def _verify_key(row: tuple) -> tuple[int, str, str]:
+    """`(publish index, name, side)`: the two sides of the VERIFY seal's publish i are rows
+    `FIRST_VERIFY_ROW + 2(i - 1)` and the one after."""
+    return ((row[0] - FIRST_VERIFY_ROW) // 2 + 1, row[2], row[3])
+
+
+def verify_matrix_problems(rows: tuple, observed: list[str]) -> list[str]:
+    """Every required `(index, name, side)` the rows lack, then every row key not required."""
+    required = {(i, name, side) for i, name in enumerate(observed, 1) for side in SIDES}
+    keys = [_verify_key(row) for row in rows]
+    problems = [f"missing row {i} {name} {side}" for i, name, side in sorted(required - set(keys))]
+    problems += [
+        f"unexpected row {i} {name} {side}"
+        for i, name, side in keys
+        if (i, name, side) not in required
+    ]
+    return problems
+
+
+def drive_verify_row(row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Start at row 18's residue, crash the VERIFY seal's recovery invocation at the row's
+    boundary, then run the ordinary command a third time at `THIRD_NOW`. The rebindings are left
+    for the caller's `monkeypatch.undo()`."""
+    side = row[3]
+    index = _verify_key(row)[0]
+    counts = _counting_seams(monkeypatch)
+    roots = _crashed_case(*VERIFY_START, tmp_path, monkeypatch)
+    store_root, repository_root = roots["store_root"], roots["repository_root"]
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, []))
+    with pytest.raises(SimulatedCrash):
+        _run(
+            store_root,
+            repository_root,
+            consumed_ids=store.read_consumed_ids(**roots),
+            now=NEXT_NOW,
+        )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+
+    recorded = dispatch_recorder(monkeypatch)
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=THIRD_NOW,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    record = state["record"]
+    stopped_at = "-" if record is None or record["stopped_at"] is None else record["stopped_at"]
+    observed = {
+        "action": dispatched_action(row, recorded),
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": _checker(state),
+        "final_event_last": chain.current_state(state["events"]) in lifecycle.FINAL_STATES,
+        "consumption_problems": consumption_problems(store_root),
+        "consumed_events": consumed_event_names(store_root),
+    }
+    return {
+        "observed": observed,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "index": index,
+    }
+
+
+def test_every_verify_seal_write_boundary_has_two_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_verify_boundaries(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_VERIFY_BOUNDARIES
+    assert len(VERIFY_ROWS) == 4
+    assert verify_matrix_problems(VERIFY_ROWS, observed) == []
+
+
+def test_the_verify_completeness_check_fires_when_a_row_is_dropped() -> None:
+    assert verify_matrix_problems(VERIFY_ROWS, EXPECTED_VERIFY_BOUNDARIES) == []
+    for position, row in enumerate(VERIFY_ROWS):
+        dropped = VERIFY_ROWS[:position] + VERIFY_ROWS[position + 1 :]
+        index, name, side = _verify_key(row)
+        assert verify_matrix_problems(dropped, EXPECTED_VERIFY_BOUNDARIES) == [
+            f"missing row {index} {name} {side}"
+        ], row
+
+
+def test_the_verify_completeness_check_fires_when_the_seal_gains_a_publish(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """GR44-01, probe P1, R44-47: `_verified_rebuild` is rebound in memory to delegate, then
+    publish `phantom.json` into the run directory through the real publish seam. The VERIFY check
+    reports both sides of it; the clean-run and recovery checks, in the same leg, do not."""
+    original = entry._verified_rebuild
+
+    def verified_publishing(**keywords: object) -> object:
+        rebuilt = original(**keywords)
+        caller = sys._getframe(1).f_locals
+        phantom = Path(caller["store_root"]) / "runs" / caller["run_id"] / "phantom.json"
+        store._publish_exclusive(b"{}\n", record_path=phantom)
+        return rebuilt
+
+    monkeypatch.setattr(entry, "_verified_rebuild", verified_publishing)
+    observed = observed_verify_boundaries(tmp_path, monkeypatch)
+    assert observed == ["phantom.json", "terminal.json", "0007-SEALED.json"]
+    problems = verify_matrix_problems(VERIFY_ROWS, observed)
+    assert "missing row 1 phantom.json before" in problems, problems
+    assert "missing row 1 phantom.json after" in problems, problems
+    # With the plant still installed, the clean-run and recovery checks are blind to it.
+    clean = observed_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert clean == EXPECTED_BOUNDARIES
+    assert matrix_problems(ROWS, clean) == []
+    recovered = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert recovered == EXPECTED_RECOVERY_BOUNDARIES
+    assert recovery_matrix_problems(RECOVERY_ROWS, recovered) == []
+    monkeypatch.undo()
+
+    restored = observed_verify_boundaries(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert restored == EXPECTED_VERIFY_BOUNDARIES
+    assert verify_matrix_problems(VERIFY_ROWS, restored) == []
+
+
+def test_the_verify_rows_are_spelled_by_hand() -> None:
+    assert [row[0] for row in VERIFY_ROWS] == [41, 42, 43, 44]
+    for row in VERIFY_ROWS:
+        assert len(row) == 12, row
+        number, path, name, side, action, end_state, exit_code, stopped_at = row[:8]
+        acquisitions, rebuilds, ledger, journal = row[8:]
+        assert type(number) is int and type(name) is str, row
+        assert side == ("before" if number % 2 else "after"), row
+        assert path == "verify", row
+        assert action in recovery.ACTIONS, row
+        assert end_state == "SEALED", row
+        assert exit_code == 0, row
+        assert stopped_at == "-", row
+        assert type(acquisitions) is tuple and len(acquisitions) == 2, row
+        assert all(type(count) is int for count in acquisitions), row
+        assert all(type(count) is int for count in (rebuilds, ledger, journal)), row
+
+    # By AST: the value bound to VERIFY_ROWS holds only tuples and constants -- no call,
+    # comprehension, loop, name or operator.
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    values = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "VERIFY_ROWS"
+    ]
+    assigned = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "VERIFY_ROWS" for target in node.targets
+        )
+    ]
+    assert len(values) == 1 and assigned == []
+    [value] = values
+    assert isinstance(value, ast.Tuple) and len(value.elts) == 4
+    assert all(isinstance(element, ast.Tuple) for element in value.elts)
+    kinds = {type(node) for node in ast.walk(value)}
+    assert kinds <= {ast.Tuple, ast.Constant, ast.Load}, kinds
+
+
+@pytest.mark.parametrize("row", VERIFY_ROWS, ids=[_recovery_row_id(row) for row in VERIFY_ROWS])
+def test_verify_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    driven = drive_verify_row(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    assert recovery_row_problems(row, observed) == [], observed
+    assert observed["consumed_events"] == ["0004-CONSUMED.json"], observed
+    assert driven["published"] == VERIFY_THIRD_PUBLISHES[row[0]], driven["published"]
+    envelope = driven["envelope"]
+    expected_sha256 = VERIFY_RESEALED_SHA256 if row[0] == 41 else VERIFY_TERMINAL_SHA256
+    assert envelope["terminal_record_sha256"] == expected_sha256, envelope
+    assert envelope["package_sha256"] == VERIFY_PACKAGE_SHA256, envelope
+    temporaries = [path for path, _data in driven["residue"] if "/.record-" in f"/{path}"]
+    if row[3] == "before":
+        assert [path.rsplit("/", 1)[-1] for path in temporaries] == [
+            f".record-crash{driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []

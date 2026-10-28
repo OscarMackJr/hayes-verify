@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import ast
 import itertools
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
@@ -821,3 +822,171 @@ def test_t_43_52_an_exception_before_consumption_is_resumed_by_the_next_invocati
     assert counts == {"acquire": 1, "rebuild": 0}
     assert _checker(_sealed_state(store_root, repository_root, BASELINE_RUN_ID)) == ()
     monkeypatch.undo()
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-12: consumption from the run log and the dispatched action (R44-30, R44-37)
+# ---------------------------------------------------------------------------------------------
+#
+# WR44-04 / R44-30: ledger files are keyed by authorization id, so a ledger count can never
+# exceed 1 and cannot show a second consumption. The CONSUMED events in the run log can, so each
+# row is also checked from the log, against a second CONSUMED event the real store writes once
+# its transition guard is disarmed in memory. IN44-01 / R44-37: the `action` column is predicted
+# by `drive_row` from the residue; the entry's own call to `recovery.decide` is now recorded too.
+
+ENTRY_MODULE: Final[str] = "hayes_verify.run_service_entry"
+# Rows whose next invocation never reaches `recovery.decide`: START_FRESH (row 1, where
+# `_on_disk_state` answers None) and JOURNAL_REFUSAL (rows 23-24, refused at stage 1).
+NO_DISPATCH_ROWS: Final[tuple[int, ...]] = (1, 23, 24)
+
+
+def consumed_event_names(store_root: Path) -> list[str]:
+    """The sorted names of every `runs/*/events/*-CONSUMED.json`, from the directory listing.
+
+    It does not go through `store.read_run`, so a log the store would refuse is still counted.
+    """
+    return sorted(path.name for path in Path(store_root).glob("runs/*/events/*-CONSUMED.json"))
+
+
+def consumption_problems(store_root: Path) -> list[str]:
+    """A second CONSUMED event in the run log, a second run directory, and any ledger record
+    whose parsed `run_id` is not `BASELINE_RUN_ID`. `[]` means one consumption at most."""
+    problems: list[str] = []
+    events = consumed_event_names(store_root)
+    if len(events) > 1:
+        problems.append(f"second consumption: {len(events)} CONSUMED events")
+    runs = Path(store_root) / "runs"
+    directories = [path for path in runs.iterdir() if path.is_dir()] if runs.is_dir() else []
+    if len(directories) > 1:
+        problems.append(f"second run: {len(directories)} run directories")
+    for path in sorted((Path(store_root) / "consumed").glob("*.json")):
+        document = chain._canonical_document(path.read_bytes())
+        run_id = None if document is None else document.get("run_id")
+        if run_id != BASELINE_RUN_ID:
+            problems.append(f"ledger names another run: {run_id}")
+    return problems
+
+
+def dispatch_recorder(
+    monkeypatch: pytest.MonkeyPatch, *, misroute: tuple[str, str] | None = None
+) -> list[str]:
+    """Rebind `recovery.decide` to a wrapper over the original; returns the record it fills.
+
+    Only a call made from `ENTRY_MODULE` (the entry's `_existing_run`) is recorded. With
+    `misroute=(real, planted)`, such a call that returns `real` returns and records `planted`.
+    A call from this test module, such as `drive_row`'s prediction, is neither recorded nor
+    mis-routed. The rebinding is left for the caller's `monkeypatch.undo()`.
+    """
+    recorded: list[str] = []
+    original = recovery.decide
+
+    def recording(*arguments: object, **keywords: object) -> str:
+        action = original(*arguments, **keywords)
+        if sys._getframe(1).f_globals.get("__name__") != ENTRY_MODULE:
+            return action
+        if misroute is not None and action == misroute[0]:
+            action = misroute[1]
+        recorded.append(action)
+        return action
+
+    monkeypatch.setattr(recovery, "decide", recording)
+    return recorded
+
+
+def dispatched_action(row: tuple, recorded: list[str]) -> str:
+    """The action the entry dispatched for `row`: none for rows 1 and 23-24, whose column is
+    returned as is, and exactly one recorded call for every other row."""
+    if row[0] in NO_DISPATCH_ROWS:
+        assert recorded == [], (row[0], recorded)
+        return row[3]
+    assert len(recorded) == 1, (row[0], recorded)
+    return recorded[0]
+
+
+def _crashed_case(
+    index: int, side: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Path]:
+    """A fresh case whose clean run is crashed at publish `index` on `side`, with the real
+    publish put back; returns the roots."""
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, []))
+    store_root, repository_root = _case(tmp_path)
+    with pytest.raises(SimulatedCrash):
+        _run(store_root, repository_root)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    return {"store_root": store_root, "repository_root": repository_root}
+
+
+@pytest.mark.parametrize("row", ROWS, ids=[_row_id(row) for row in ROWS])
+def test_each_row_dispatches_its_action_and_consumes_at_most_once(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """IN44-01: the `action` column is predicted by `drive_row` from the residue, so a mis-routed
+    dispatch with the same outcome would pass it. Here the action is the one the entry itself
+    dispatched. WR44-04: consumption is read from the run log's CONSUMED events, which (unlike
+    the ledger, keyed by authorization id) can show a second consumption."""
+    recorded = dispatch_recorder(monkeypatch)
+    driven = drive_row(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    store_root = driven["store_root"]
+    assert dispatched_action(row, recorded) == row[3], recorded
+    assert consumption_problems(store_root) == []
+    assert len(consumed_event_names(store_root)) == (1 if row[0] <= LAST_RUN_ROW else 0)
+    ledger = sorted(path.name for path in (store_root / "consumed").glob("*.json"))
+    if row[0] <= LAST_RUN_ROW:
+        assert [path.name for path in (store_root / "runs").iterdir()] == [BASELINE_RUN_ID]
+        assert ledger == ["RSA-PHASE41-TEST-01.json"]
+    else:
+        assert not (store_root / "runs").exists()
+        assert ledger == []
+
+
+def test_the_dispatch_record_fires_on_a_misrouted_action(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    [row] = [row for row in ROWS if row[0] == 12]
+    misroute = ("SEAL_FAILED_INTERRUPTED", "VERIFY_PACKAGE_THEN_SEAL")
+    recorded = dispatch_recorder(monkeypatch, misroute=misroute)
+    driven = drive_row(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    expected = _expected(row)
+    for key in ("terminal_state", "exit", "stopped_at", "action"):
+        assert observed[key] == expected[key], (key, observed)
+    assert driven["envelope"]["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
+    assert dispatched_action(row, recorded) == "VERIFY_PACKAGE_THEN_SEAL"
+    assert dispatched_action(row, recorded) != row[3]
+
+    restored = dispatch_recorder(monkeypatch)
+    driven = drive_row(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert dispatched_action(row, restored) == "SEAL_FAILED_INTERRUPTED" == row[3]
+    assert row_problems(row, driven["observed"]) == []
+
+
+def test_the_consumption_check_fires_on_a_real_second_consumed_event(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Row 12's residue: the clean run crashed after publish 6 (`0004-CONSUMED.json`).
+    roots = _crashed_case(6, "after", tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_step_legal", lambda *_arguments: True)
+    name = store.append_event(
+        run_id=BASELINE_RUN_ID, entered_state="CONSUMED", entered_at_utc=NEXT_NOW, **roots
+    )
+    assert name == "0005-CONSUMED.json"
+    names = consumed_event_names(roots["store_root"])
+    assert names == ["0004-CONSUMED.json", "0005-CONSUMED.json"]
+    problems = consumption_problems(roots["store_root"])
+    assert "second consumption: 2 CONSUMED events" in problems, problems
+    # The old measure misses it: the ledger is keyed by authorization id.
+    assert len(store.read_consumed_ids(**roots)) == 1
+    monkeypatch.undo()
+
+    roots = _crashed_case(6, "after", tmp_path, monkeypatch)
+    with pytest.raises(store.StoreRefusedError) as refused:
+        store.append_event(
+            run_id=BASELINE_RUN_ID, entered_state="CONSUMED", entered_at_utc=NEXT_NOW, **roots
+        )
+    monkeypatch.undo()
+    assert refused.value.code == "STORE_TRANSITION_ILLEGAL"
+    assert consumed_event_names(roots["store_root"]) == ["0004-CONSUMED.json"]
+    assert consumption_problems(roots["store_root"]) == []

@@ -843,6 +843,52 @@ def _spent_by_another_run(
     return document is not None and document["run_id"] != run_id
 
 
+def _verified_rebuild(
+    *,
+    found: dict,
+    manifest: dict,
+    manifest_bytes: bytes,
+    now: str,
+    fixture_directory: object,
+    applicability_records: object,
+    repository_root: Path,
+) -> object:
+    """The rebuilt package when VERIFY_PACKAGE_THEN_SEAL may seal SEALED, else None (D44-14).
+
+    The uncounted rebuild through `_rebuild_document`, the byte, corpus, bound-file and
+    pinned-binding checks, then the SEALED record `_sealed_record_for` returns, as `_run_opened`
+    does before it publishes. A demo3 refusal, a difference, or any uncoded error here is None,
+    so the run seals FAILED interrupted (R44-27, R44-43). A store refusal propagates, and only an
+    `Exception` is caught (R43-04, D44-16).
+    """
+    try:
+        try:
+            rebuilt = globals()["_rebuild_document"](
+                fixture_directory=fixture_directory,
+                applicability_records=applicability_records,
+                repository_root=repository_root,
+            )
+        except fixture_run.FixtureRunRefusedError:
+            return None
+        bindings = rebuilt.get("bindings") if isinstance(rebuilt, dict) else None
+        if not (
+            isinstance(bindings, dict)
+            and chain.record_bytes(rebuilt) == found["package"]
+            and bindings.get("fixture_corpus_sha256") == manifest["fixture_corpus_sha256"]
+            and globals()["_bound_files_unchanged"](repository_root)
+            and globals()["_document_bindings_pinned"](rebuilt)
+        ):
+            return None
+        globals()["_sealed_record_for"](
+            manifest=manifest, manifest_bytes=manifest_bytes, package=rebuilt, now=now
+        )
+    except store.StoreRefusedError:
+        raise
+    except Exception:  # noqa: BLE001 -- R44-27, D44-14: an uncoded error seals FAILED interrupted
+        return None
+    return rebuilt
+
+
 def _existing_run(
     request: object,
     authorization: object,
@@ -870,7 +916,8 @@ def _existing_run(
     SEAL_FAILED_INTERRUPTED appends CONSUMED when the run stopped at AUTHORIZED, then seals FAILED
     SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION with a null cause; VERIFY_PACKAGE_THEN_SEAL rebuilds
     through the uncounted seam `_rebuild_document` and seals SEALED when the bytes and the run's
-    post-build checks match, else FAILED interrupted, never publishing a package; FINISH_SEAL
+    post-build checks match, else FAILED interrupted, never publishing a package, as is an
+    uncoded error in `_verified_rebuild` (R44-27); FINISH_SEAL
     appends the final event citing the stored terminal record when `_finishable`, else
     `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
     during recovery is exit 33 with the run id, and the run is left for the next invocation.
@@ -1047,22 +1094,17 @@ def _existing_run(
         if action == recovery.VERIFY_PACKAGE_THEN_SEAL:
             # D44-14, R44-05, R44-12: a durable package is re-verified by an uncounted rebuild
             # and the run's own post-build checks; no package and no ledger record is written.
-            try:
-                rebuilt = globals()["_rebuild_document"](
-                    fixture_directory=fixture_directory,
-                    applicability_records=applicability_records,
-                    repository_root=repository_root,
-                )
-            except fixture_run.FixtureRunRefusedError:
-                rebuilt = None
-            bindings = rebuilt.get("bindings") if isinstance(rebuilt, dict) else None
-            if (
-                isinstance(bindings, dict)
-                and chain.record_bytes(rebuilt) == found["package"]
-                and bindings.get("fixture_corpus_sha256") == manifest["fixture_corpus_sha256"]
-                and globals()["_bound_files_unchanged"](repository_root)
-                and globals()["_document_bindings_pinned"](rebuilt)
-            ):
+            # R44-27: an uncoded error there seals FAILED interrupted.
+            rebuilt = globals()["_verified_rebuild"](
+                found=found,
+                manifest=manifest,
+                manifest_bytes=manifest_bytes,
+                now=now,
+                fixture_directory=fixture_directory,
+                applicability_records=applicability_records,
+                repository_root=repository_root,
+            )
+            if rebuilt is not None:
                 return globals()["_seal"](
                     terminal_state=lifecycle.SEALED,
                     reason_code=None,
@@ -1101,7 +1143,8 @@ def _run_opened(
 ) -> dict:
     """The shared tail of an opened run: input checks, the ledger record, CONSUMED, then
     acquisition, evaluation and the seal (D44-02). Moved verbatim from `run`; plan 44-07's
-    resume calls the same tail, so the module keeps its one handler of uncoded errors."""
+    resume calls the same tail. An uncoded error is caught in two functions only: this tail
+    (R43-04) and `_verified_rebuild` (R44-27, R44-43)."""
     roots = {"store_root": store_root, "repository_root": repository_root}
     try:
         manifest_bytes, _events = store.read_run(run_id=run_id, **roots)

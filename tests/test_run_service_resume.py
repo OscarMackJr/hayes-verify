@@ -1279,3 +1279,178 @@ def test_resume_with_an_unreadable_fixture_directory_is_refused_35_writing_nothi
         assert resumed["run_id"] == RUN_ID, (leg, resumed)
         assert resumed["terminal_state"] == "SEALED", (leg, resumed)
         assert entry.exit_code_of(resumed) == 0, leg
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-11: no uncoded escape from the rebuild path (R44-27)
+# ---------------------------------------------------------------------------------------------
+
+
+class _PlantedHalt(BaseException):
+    """A test-only hard stop: not an `Exception`, so no handler of uncoded errors catches it."""
+
+
+def _durable_package(tmp_path: Path) -> tuple[Path, Path, str]:
+    """The golden package beside no terminal record, at EVALUATING with this run's ledger."""
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=True,
+        terminal_state=None,
+    )
+    assert run_id == RUN_ID
+    return store_root, repository_root, run_id
+
+
+def _outcome(callable_: object, *arguments: object, **keywords: object) -> tuple:
+    """`("raised", repr(exc))` for any `Exception` the call raises, else `("envelope", ...)`."""
+    try:
+        return ("envelope", callable_(*arguments, **keywords))
+    except Exception as exc:  # noqa: BLE001 -- the escape is the observed outcome
+        return ("raised", repr(exc))
+
+
+def _raising(error: BaseException) -> object:
+    def planted(**_arguments: object) -> object:
+        raise error
+
+    return planted
+
+
+def _sealed_record_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rebind the terminal record builder to raise ValueError for SEALED and delegate else."""
+    original = terminal.terminal_record_for
+
+    def refusing(**arguments: object) -> dict:
+        if arguments["terminal_state"] == "SEALED":
+            raise ValueError("planted SEALED record refusal")
+        return original(**arguments)
+
+    monkeypatch.setattr(terminal, "terminal_record_for", refusing)
+
+
+def _assert_rebuild_error_sealed(
+    monkeypatch: pytest.MonkeyPatch, outcome: tuple, store_root: Path, repository_root: Path
+) -> None:
+    assert outcome[0] == "envelope", outcome
+    envelope = outcome[1]
+    state = _sealed_state(store_root, repository_root, RUN_ID)
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json"
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+    assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+    before = _target_snapshot(store_root)
+    before_mtimes = _mtimes(store_root)
+    names = _record_publishes(monkeypatch)
+    later = _next(store_root, repository_root, now=LATER_STILL)
+    monkeypatch.undo()
+    assert later["submission"] == "RUN_EXISTS", later
+    assert later["run_id"] == RUN_ID, later
+    assert later["reason_code"] == "STORE_LOG_NOT_INTACT", later
+    assert later["terminal_state"] is None, later
+    assert entry.exit_code_of(later) == 33
+    assert names == []
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes
+
+
+def test_an_uncoded_rebuild_error_is_sealed_not_raised(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for error in (
+        KeyError("planted rebuild KeyError"),
+        OSError("planted rebuild OSError"),
+        TypeError("planted rebuild TypeError"),
+        AttributeError("planted rebuild AttributeError"),
+    ):
+        store_root, repository_root, _run_id = _durable_package(tmp_path)
+        monkeypatch.setattr(entry, "_rebuild_document", _raising(error))
+        outcome = _outcome(_next, store_root, repository_root)
+        monkeypatch.undo()
+        _assert_rebuild_error_sealed(monkeypatch, outcome, store_root, repository_root)
+
+    # The SEALED record build refuses: the pre-check catches it before any seal.
+    store_root, repository_root, _run_id = _durable_package(tmp_path)
+    _sealed_record_refused(monkeypatch)
+    outcome = _outcome(_next, store_root, repository_root)
+    monkeypatch.undo()
+    _assert_rebuild_error_sealed(monkeypatch, outcome, store_root, repository_root)
+
+    # A BaseException is never caught (R43-04, D44-16): it propagates and nothing is sealed.
+    store_root, repository_root, run_id = _durable_package(tmp_path)
+    monkeypatch.setattr(entry, "_rebuild_document", _raising(_PlantedHalt("planted halt")))
+    with pytest.raises(_PlantedHalt):
+        _next(store_root, repository_root)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["terminal"] is None
+    assert state["names"][-1] == "0006-EVALUATING.json"
+
+
+def test_the_rebuild_error_guard_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def pre_fix(
+        *,
+        found: dict,
+        manifest: dict,
+        manifest_bytes: bytes,
+        now: str,
+        fixture_directory: object,
+        applicability_records: object,
+        repository_root: Path,
+    ) -> object:
+        try:
+            rebuilt = entry._rebuild_document(
+                fixture_directory=fixture_directory,
+                applicability_records=applicability_records,
+                repository_root=repository_root,
+            )
+        except fixture_run.FixtureRunRefusedError:
+            return None
+        bindings = rebuilt.get("bindings") if isinstance(rebuilt, dict) else None
+        if (
+            isinstance(bindings, dict)
+            and chain.record_bytes(rebuilt) == found["package"]
+            and bindings.get("fixture_corpus_sha256") == manifest["fixture_corpus_sha256"]
+            and entry._bound_files_unchanged(repository_root)
+            and entry._document_bindings_pinned(rebuilt)
+        ):
+            return rebuilt
+        return None
+
+    planted = _raising(KeyError("planted rebuild KeyError"))
+    # Refused: the uncoded error seals FAILED interrupted.
+    store_root, repository_root, _run_id = _durable_package(tmp_path)
+    monkeypatch.setattr(entry, "_rebuild_document", planted)
+    refused = _outcome(_next, store_root, repository_root)
+    monkeypatch.undo()
+    assert refused[0] == "envelope", refused
+    assert refused[1]["terminal_state"] == "FAILED", refused
+    assert refused[1]["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", refused
+    assert entry.exit_code_of(refused[1]) == 31
+    # Disarmed: the KeyError escapes run(), and the consumed run stays unsealed at every call.
+    store_root, repository_root, run_id = _durable_package(tmp_path)
+    monkeypatch.setattr(entry, "_rebuild_document", planted)
+    monkeypatch.setattr(entry, "_verified_rebuild", pre_fix, raising=False)
+    disarmed = _outcome(_next, store_root, repository_root)
+    assert disarmed[0] == "raised", disarmed
+    assert disarmed[1].startswith("KeyError("), disarmed
+    assert _sealed_state(store_root, repository_root, run_id)["terminal"] is None
+    again = _outcome(_next, store_root, repository_root, now=LATER_STILL)
+    assert again[0] == "raised", again
+    assert again[1].startswith("KeyError("), again
+    assert _sealed_state(store_root, repository_root, run_id)["terminal"] is None
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, _run_id = _durable_package(tmp_path)
+    monkeypatch.setattr(entry, "_rebuild_document", planted)
+    restored = _outcome(_next, store_root, repository_root)
+    monkeypatch.undo()
+    assert restored[0] == "envelope", restored
+    assert restored[1]["terminal_state"] == "FAILED", restored
+    assert restored[1]["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", restored
+    assert entry.exit_code_of(restored[1]) == 31

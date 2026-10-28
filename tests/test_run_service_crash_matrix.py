@@ -7,7 +7,7 @@ What this proves.
   seam over `store._publish_exclusive`, never from the table, so dropping a row, or adding a
   publish without a row, fails `test_every_write_boundary_has_two_rows`; both controls are shown.
 * D44-16: the crash is `SimulatedCrash`, a test-only `BaseException` subclass that neither the
-  entry's single `except Exception` nor any store handler catches. It is raised from a wrapper
+  entry's `except Exception` handlers nor any store handler catches. It is raised from a wrapper
   rebound over `store._publish_exclusive` through the `monkeypatch` fixture. The before side
   fabricates only a `.record-crash<N>.tmp` residue beside the record and never calls the real
   publish, whose own `finally` would remove its temporary; the after side publishes, then raises.
@@ -227,7 +227,7 @@ ROWS: Final[tuple[tuple, ...]] = (
 
 class SimulatedCrash(BaseException):
     """A test-only hard stop at a write boundary (D44-16). Not an `Exception`, so neither the
-    entry's single `except Exception` nor any store handler catches it."""
+    entry's `except Exception` handlers nor any store handler catches it."""
 
 
 def recording_seam(log: list[str]) -> Callable[..., None]:

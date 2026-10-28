@@ -635,3 +635,4 @@ def test_the_shared_tail_keeps_one_exception_handler() -> None:
     assert len(_exception_handlers(tree)) == 2
     assert len(_exception_handlers(functions["_run_opened"])) == 1
     assert _exception_handlers(functions["run"]) == []
+    assert len(_exception_handlers(functions["_verified_rebuild"])) == 1

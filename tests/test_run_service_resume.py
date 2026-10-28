@@ -949,3 +949,98 @@ def test_a_blocked_resume_is_final_and_its_duplicate_returns_30(tmp_path: Path) 
     assert entry.exit_code_of(again) == 30
     assert _target_snapshot(store_root) == before
     assert _mtimes(store_root) == before_mtimes
+
+
+# ---------------------------------------------------------------------------------------------
+# CR44-01: no finish over an unmatched package (R44-25)
+# ---------------------------------------------------------------------------------------------
+
+
+def _unmatched(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A SEALED record citing the golden package's digest, a log at EVALUATING without its final
+    event, and a `package.json` holding other bytes."""
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=False,
+        terminal_state="SEALED",
+    )
+    store.publish_package(
+        OTHER_PACKAGE_BYTES, run_id=run_id, store_root=store_root, repository_root=repository_root
+    )
+    return store_root, repository_root, run_id
+
+
+def test_a_terminal_record_beside_an_unmatched_package_is_refused_not_finished(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    before = _target_snapshot(store_root)
+    before_mtimes = _mtimes(store_root)
+    names = _record_publishes(monkeypatch)
+    refused = _next(store_root, repository_root)
+    monkeypatch.undo()
+    assert refused["submission"] == "RUN_EXISTS", refused
+    assert refused["run_id"] == RUN_ID, refused
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert refused["package_sha256"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert names == []
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"][-1] == "0006-EVALUATING.json"
+    assert state["package"] == OTHER_PACKAGE_BYTES
+    # A later call gives the same answer, and still writes nothing (D44-08).
+    again = _next(store_root, repository_root, now=LATER_STILL)
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["run_id"] == RUN_ID, again
+    assert again["reason_code"] == "STORE_LOG_NOT_INTACT", again
+    assert again["terminal_state"] is None, again
+    assert again["package_sha256"] is None, again
+    assert entry.exit_code_of(again) == 33
+    assert _target_snapshot(store_root) == before
+    assert _mtimes(store_root) == before_mtimes
+
+
+def test_the_finish_digest_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def pre_fix(state: dict, event_bytes: bytes, event_name: str) -> bool:
+        return (
+            terminal.seal_problems(
+                manifest_bytes=state["manifest_bytes"],
+                events=(*state["events"], (event_name, event_bytes)),
+                terminal_bytes=state["terminal"],
+                package_bytes=state["package"],
+            )
+            == ()
+        )
+
+    # Refused.
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert entry.exit_code_of(refused) == 33
+    # Disarmed: the pre-fix body finishes over the unmatched package, then reads not intact.
+    monkeypatch.setattr(entry, "_finishable", pre_fix)
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    disarmed = _next(store_root, repository_root)
+    assert disarmed["terminal_state"] == "SEALED", disarmed
+    assert entry.exit_code_of(disarmed) == 0
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == "0007-SEALED.json"
+    later = _next(store_root, repository_root, now=LATER_STILL)
+    assert later["reason_code"] == "STORE_LOG_NOT_INTACT", later
+    assert entry.exit_code_of(later) == 33
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    before = _target_snapshot(store_root)
+    restored = _next(store_root, repository_root)
+    assert restored["reason_code"] == "STORE_LOG_NOT_INTACT", restored
+    assert entry.exit_code_of(restored) == 33
+    assert _target_snapshot(store_root) == before

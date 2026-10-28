@@ -751,15 +751,22 @@ def _on_disk_state(
 def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
     """True exactly when the R43-05 cross-check `seal_problems` finds nothing over the stored
     manifest, the stored events plus the would-be final event, the stored terminal bytes and the
-    stored package bytes (D44-14). Never raises."""
-    return (
+    stored package bytes (D44-14) and, when a package is present, the terminal record cites the
+    package's sha256 (D44-08). Never raises."""
+    if (
         terminal.seal_problems(
             manifest_bytes=state["manifest_bytes"],
             events=(*state["events"], (event_name, event_bytes)),
             terminal_bytes=state["terminal"],
             package_bytes=state["package"],
         )
-        == ()
+        != ()
+    ):
+        return False
+    record = chain._canonical_document(state["terminal"])
+    package = state["package"]
+    return record is not None and (
+        package is None or record.get("package_sha256") == chain.sha256_hex(package)
     )
 
 

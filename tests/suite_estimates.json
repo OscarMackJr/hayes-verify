@@ -119,8 +119,8 @@
     },
     {
       "path": "tests/test_run_service_resume.py",
-      "seconds": 8.23,
-      "summary_line": "33 passed in 8.23s"
+      "seconds": 11.87,
+      "summary_line": "38 passed in 11.87s"
     },
     {
       "path": "tests/test_run_service_single_use.py",

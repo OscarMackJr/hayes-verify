@@ -695,11 +695,13 @@ def _on_disk_state(
     """What is on disk for `run_id`, read only; None exactly when it has no manifest.
 
     Returns `{"decision", "manifest_bytes", "events", "package", "terminal", "ledger_bytes"}`,
-    where `decision` holds the seven keys of `recovery.decide`. The ledger is classified from the
-    record of `authorization_id` alone (never from a consumed-id set): absent, naming this run, or
-    naming another. `seal_intact` is True only for a final last state whose cross-check
-    `seal_problems` is `()` and, when a package is present, whose terminal record cites the
-    package's sha256 (D44-08). `STORE_RUN_ABSENT` is None; any other store refusal propagates.
+    where `decision` holds the seven keys of `recovery.decide`. The ledger is classified by
+    `_ledger_class` from the record of `authorization_id` alone (never from a consumed-id set):
+    absent, naming this run, or naming another. A record naming this run must also bind this
+    manifest's sha256, else the read refuses `STORE_LEDGER_NOT_INTACT` (D44-04, R44-33).
+    `seal_intact` is True only for a final last state that `_sealed_consistent` holds over the
+    stored files (D44-08, R44-36); each is looked up by name at call time.
+    `STORE_RUN_ABSENT` is None; any other store refusal propagates.
     """
     roots = {"store_root": store_root, "repository_root": repository_root}
     try:
@@ -710,25 +712,16 @@ def _on_disk_state(
         raise
     package, terminal_bytes = store.read_sealed_files(run_id=run_id, **roots)
     ledger_bytes = store.read_consumption(authorization_id=authorization_id, **roots)
-    if ledger_bytes is None:
-        ledger = recovery.LEDGER_ABSENT
-    elif chain.consumption_document(ledger_bytes)["run_id"] == run_id:
-        ledger = recovery.LEDGER_THIS_RUN
-    else:
-        ledger = recovery.LEDGER_OTHER_RUN
+    ledger = globals()["_ledger_class"](ledger_bytes, run_id=run_id, manifest_bytes=manifest_bytes)
     chain_intact = chain.verify_chain(manifest_bytes, events) == ()
     last_state = chain.current_state(events) if chain_intact else None
     seal_intact = False
     if last_state in lifecycle.FINAL_STATES:
-        problems = terminal.seal_problems(
+        seal_intact = globals()["_sealed_consistent"](
             manifest_bytes=manifest_bytes,
             events=events,
             terminal_bytes=terminal_bytes,
-            package_bytes=package,
-        )
-        record = chain._canonical_document(terminal_bytes) if problems == () else None
-        seal_intact = record is not None and (
-            package is None or record.get("package_sha256") == chain.sha256_hex(package)
+            package=package,
         )
     return {
         "decision": {
@@ -748,25 +741,54 @@ def _on_disk_state(
     }
 
 
-def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
-    """True exactly when the R43-05 cross-check `seal_problems` finds nothing over the stored
-    manifest, the stored events plus the would-be final event, the stored terminal bytes and the
-    stored package bytes (D44-14) and, when a package is present, the terminal record cites the
-    package's sha256 (D44-08). Never raises."""
+def _ledger_class(ledger_bytes: bytes | None, *, run_id: str, manifest_bytes: bytes) -> str:
+    """The ledger class of the record of a run's authorization id (D44-03, D44-04): absent,
+    naming another run, or naming this run and binding this manifest's sha256. A record naming
+    this run that binds another manifest's sha256 is not intact: `STORE_LEDGER_NOT_INTACT`
+    with the run id, exit 33, nothing written (R44-33, R44-44)."""
+    if ledger_bytes is None:
+        return recovery.LEDGER_ABSENT
+    document = chain.consumption_document(ledger_bytes)
+    if document["run_id"] != run_id:
+        return recovery.LEDGER_OTHER_RUN
+    if document["manifest_sha256"] != chain.sha256_hex(manifest_bytes):
+        raise store.StoreRefusedError(store.STORE_LEDGER_NOT_INTACT, detail=run_id)
+    return recovery.LEDGER_THIS_RUN
+
+
+def _sealed_consistent(
+    *, manifest_bytes: bytes, events: tuple, terminal_bytes: bytes | None, package: bytes | None
+) -> bool:
+    """True exactly when the R43-05 cross-check `seal_problems` finds nothing over the given
+    manifest, events, terminal bytes and package bytes and, when a package is present, the
+    terminal record cites the package's sha256 (D44-08). The one seal check of this module:
+    `_on_disk_state` and `_finishable` each call it, looked up by name at call time (R44-36).
+    Never raises."""
     if (
         terminal.seal_problems(
-            manifest_bytes=state["manifest_bytes"],
-            events=(*state["events"], (event_name, event_bytes)),
-            terminal_bytes=state["terminal"],
-            package_bytes=state["package"],
+            manifest_bytes=manifest_bytes,
+            events=events,
+            terminal_bytes=terminal_bytes,
+            package_bytes=package,
         )
         != ()
     ):
         return False
-    record = chain._canonical_document(state["terminal"])
-    package = state["package"]
+    record = chain._canonical_document(terminal_bytes)
     return record is not None and (
         package is None or record.get("package_sha256") == chain.sha256_hex(package)
+    )
+
+
+def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
+    """True exactly when `_sealed_consistent` holds over the stored manifest, the stored events
+    plus the would-be final event, the stored terminal bytes and the stored package bytes
+    (D44-14, D44-08, R44-36). Never raises."""
+    return globals()["_sealed_consistent"](
+        manifest_bytes=state["manifest_bytes"],
+        events=(*state["events"], (event_name, event_bytes)),
+        terminal_bytes=state["terminal"],
+        package=state["package"],
     )
 
 
@@ -853,7 +875,8 @@ def _existing_run(
     `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
     during recovery is exit 33 with the run id, and the run is left for the next invocation.
 
-    Pre-consumption recovery (D44-09..D44-12, R44-04, R44-06, R44-09), under `RUN_OPENED`: RESUME
+    Pre-consumption recovery (D44-09..D44-12, R44-04, R44-06, R44-09), under `RUN_OPENED`: an
+    unreadable fixture on RESUME is the fresh path's exit 35 with nothing written (R44-28). RESUME
     and SEAL_BLOCKED_SPENT raise TypeError for a `consumed_ids` that is not a frozenset and
     ValueError for a Hayes commit that is not 40 lowercase hex before any write, then append the
     missing accept events. SEAL_BLOCKED_SPENT seals BLOCKED SVC_RESUME_AUTHORIZATION_REFUSED,
@@ -923,6 +946,13 @@ def _existing_run(
     }
     try:
         if action in (recovery.RESUME, recovery.SEAL_BLOCKED_SPENT):
+            # R44-28: an unreadable fixture on RESUME is the fresh path's exit 35, before the
+            # caller errors, as in `run`; nothing is written.
+            if (
+                action == recovery.RESUME
+                and globals()["_acceptance_digest"](fixture_directory) is None
+            ):
+                return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
             # The caller errors `submit_request` raises, before anything is written (R42-02).
             if type(consumed_ids) is not frozenset:
                 raise TypeError(

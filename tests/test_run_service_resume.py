@@ -1044,3 +1044,238 @@ def test_the_finish_digest_check_is_load_bearing(
     assert restored["reason_code"] == "STORE_LOG_NOT_INTACT", restored
     assert entry.exit_code_of(restored) == 33
     assert _target_snapshot(store_root) == before
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-11: one seal predicate, ledger manifest binding, resume fixture refusal
+# (R44-36, R44-33, R44-28)
+# ---------------------------------------------------------------------------------------------
+
+
+def _finishable_residue(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A golden SEALED record and package beside a log at EVALUATING without its final event."""
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=True,
+        terminal_state="SEALED",
+    )
+    return store_root, repository_root, run_id
+
+
+def _misbound(
+    tmp_path: Path, events: tuple[str, ...], *, terminal_state: str | None = None
+) -> tuple[Path, Path, str]:
+    """A run whose ledger record names it but binds another manifest's sha256 ("7" * 64).
+
+    A SEALED residue also gets its final event citing the terminal record, at `NOW`, so it is a
+    complete sealed run.
+    """
+    store_root, repository_root = _case(tmp_path)
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=events,
+        ledger=None,
+        package=terminal_state == "SEALED",
+        terminal_state=terminal_state,
+    )
+    record = chain.consumption_record_for(
+        authorization_id=AUTHORIZATION_ID,
+        run_id=run_id,
+        manifest_sha256="7" * 64,
+        consumed_at_utc=NOW,
+    )
+    store.publish_consumption(
+        chain.record_bytes(record), authorization_id=AUTHORIZATION_ID, **roots
+    )
+    if terminal_state == "SEALED":
+        _package, terminal_bytes = store.read_sealed_files(run_id=run_id, **roots)
+        store.append_event(
+            run_id=run_id,
+            entered_state="SEALED",
+            entered_at_utc=NOW,
+            terminal_record_sha256=hashlib.sha256(terminal_bytes).hexdigest(),
+            **roots,
+        )
+    return store_root, repository_root, run_id
+
+
+def test_finish_and_duplicate_share_one_seal_predicate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Armed: the residue is finished, and its duplicate is answered from the stored files.
+    store_root, repository_root, run_id = _finishable_residue(tmp_path)
+    finished = _next(store_root, repository_root)
+    assert finished["submission"] == "RUN_OPENED", finished
+    assert finished["terminal_state"] == "SEALED", finished
+    assert entry.exit_code_of(finished) == 0
+    duplicate = _next(store_root, repository_root, now=LATER_STILL)
+    assert duplicate["submission"] == "RUN_EXISTS", duplicate
+    assert duplicate["terminal_state"] == "SEALED", duplicate
+    assert entry.exit_code_of(duplicate) == 0
+    # Disarmed: one rebinding of the shared predicate reaches the finish and the duplicate.
+    monkeypatch.setattr(entry, "_sealed_consistent", lambda **_keywords: False, raising=False)
+    fresh_store, fresh_repository, fresh_id = _finishable_residue(tmp_path)
+    refused = _next(fresh_store, fresh_repository)
+    assert refused["submission"] == "RUN_EXISTS", refused
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    names = _sealed_state(fresh_store, fresh_repository, fresh_id)["names"]
+    assert "0007-SEALED.json" not in names
+    again = _next(store_root, repository_root, now=LATER_STILL)
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["reason_code"] == "STORE_LOG_NOT_INTACT", again
+    assert again["terminal_state"] is None, again
+    assert entry.exit_code_of(again) == 33
+    # Restored.
+    monkeypatch.undo()
+    fresh_store, fresh_repository, fresh_id = _finishable_residue(tmp_path)
+    restored = _next(fresh_store, fresh_repository)
+    assert restored["terminal_state"] == "SEALED", restored
+    assert entry.exit_code_of(restored) == 0
+    names = _sealed_state(fresh_store, fresh_repository, fresh_id)["names"]
+    assert names[-1] == "0007-SEALED.json"
+    again = _next(store_root, repository_root, now=LATER_STILL)
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["terminal_state"] == "SEALED", again
+    assert entry.exit_code_of(again) == 0
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == "0007-SEALED.json"
+
+
+def test_finishable_equals_the_post_append_seal_intact(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    verdicts: list[bool] = []
+    intact: list[bool] = []
+    for build in (_finishable_residue, _unmatched, _inconsistent):
+        store_root, repository_root, run_id = build(tmp_path)
+        assert run_id == RUN_ID
+        original = entry._finishable
+
+        def recording(
+            state: dict, event_bytes: bytes, event_name: str, original: object = original
+        ) -> bool:
+            verdicts.append(original(state, event_bytes, event_name))
+            return True
+
+        monkeypatch.setattr(entry, "_finishable", recording)
+        _next(store_root, repository_root)
+        monkeypatch.undo()
+        found = entry._on_disk_state(
+            run_id=RUN_ID,
+            authorization_id=AUTHORIZATION_ID,
+            store_root=store_root,
+            repository_root=repository_root,
+        )
+        intact.append(found["decision"]["seal_intact"])
+        assert len(verdicts) == len(intact), build.__name__
+        assert verdicts[-1] == intact[-1], build.__name__
+    assert verdicts == [True, False, False]
+    assert intact == [True, False, False]
+
+
+def test_a_ledger_record_with_another_manifest_digest_is_not_intact(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for events, terminal_state in (
+        (THROUGH["EVALUATING"], None),
+        (THROUGH["AUTHORIZED"], None),
+        (THROUGH["EVALUATING"], "SEALED"),
+    ):
+        leg = (events[-1], terminal_state)
+        store_root, repository_root, run_id = _misbound(
+            tmp_path, events, terminal_state=terminal_state
+        )
+        assert run_id == RUN_ID
+        before = _target_snapshot(store_root)
+        before_mtimes = _mtimes(store_root)
+        ledger_before = _ledger(store_root)
+        names = _record_publishes(monkeypatch)
+        envelope = _next(store_root, repository_root)
+        monkeypatch.undo()
+        assert envelope["submission"] == "RUN_EXISTS", (leg, envelope)
+        assert envelope["run_id"] == RUN_ID, (leg, envelope)
+        assert envelope["reason_code"] == "STORE_LEDGER_NOT_INTACT", (leg, envelope)
+        assert envelope["terminal_state"] is None, (leg, envelope)
+        assert entry.exit_code_of(envelope) == 33, leg
+        assert names == [], leg
+        assert _target_snapshot(store_root) == before, leg
+        assert _mtimes(store_root) == before_mtimes, leg
+        assert _ledger(store_root) == ledger_before, leg
+
+
+def test_the_ledger_manifest_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def pre_fix(ledger_bytes: bytes | None, *, run_id: str, manifest_bytes: bytes) -> str:
+        if ledger_bytes is None:
+            return "LEDGER_ABSENT"
+        if chain.consumption_document(ledger_bytes)["run_id"] == run_id:
+            return "LEDGER_THIS_RUN"
+        return "LEDGER_OTHER_RUN"
+
+    # Refused.
+    store_root, repository_root, _run_id = _misbound(tmp_path, THROUGH["EVALUATING"])
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LEDGER_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    # Disarmed: the record is trusted as this run's own, and the run seals FAILED interrupted.
+    monkeypatch.setattr(entry, "_ledger_class", pre_fix, raising=False)
+    store_root, repository_root, run_id = _misbound(tmp_path, THROUGH["EVALUATING"])
+    disarmed = _next(store_root, repository_root)
+    assert disarmed["submission"] == "RUN_OPENED", disarmed
+    assert disarmed["terminal_state"] == "FAILED", disarmed
+    assert disarmed["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", disarmed
+    assert entry.exit_code_of(disarmed) == 31
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == "0007-FAILED.json"
+    # Restored.
+    monkeypatch.undo()
+    store_root, repository_root, _run_id = _misbound(tmp_path, THROUGH["EVALUATING"])
+    before = _target_snapshot(store_root)
+    restored = _next(store_root, repository_root)
+    assert restored["reason_code"] == "STORE_LEDGER_NOT_INTACT", restored
+    assert restored["terminal_state"] is None, restored
+    assert entry.exit_code_of(restored) == 33
+    assert _target_snapshot(store_root) == before
+
+
+def test_resume_with_an_unreadable_fixture_directory_is_refused_35_writing_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    empty = tmp_path / "fixture-empty"
+    empty.mkdir()
+    absent = tmp_path / "fixture-absent"
+    not_an_object = tmp_path / "fixture-list"
+    not_an_object.mkdir()
+    (not_an_object / "manifest.json").write_bytes(b"[]\n")
+    for fixture_directory in (empty, absent, not_an_object):
+        leg = fixture_directory.name
+        store_root, repository_root, run_id = _unconsumed(tmp_path, ("RECEIVED",))
+        before = _target_snapshot(store_root)
+        before_mtimes = _mtimes(store_root)
+        names = _record_publishes(monkeypatch)
+        envelope = _next(store_root, repository_root, fixture_directory=fixture_directory)
+        monkeypatch.undo()
+        assert envelope["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", (leg, envelope)
+        assert envelope["submission"] is None, (leg, envelope)
+        assert envelope["run_id"] is None, (leg, envelope)
+        assert envelope["terminal_state"] is None, (leg, envelope)
+        assert entry.exit_code_of(envelope) == 35, leg
+        assert names == [], leg
+        assert _target_snapshot(store_root) == before, leg
+        assert _mtimes(store_root) == before_mtimes, leg
+        state = _sealed_state(store_root, repository_root, run_id)
+        assert state["names"] == ["0001-RECEIVED.json"], leg
+        # The run was not burned: the clean fixture resumes it to its seal.
+        resumed = _next(store_root, repository_root)
+        assert resumed["submission"] == "RUN_OPENED", (leg, resumed)
+        assert resumed["run_id"] == RUN_ID, (leg, resumed)
+        assert resumed["terminal_state"] == "SEALED", (leg, resumed)
+        assert entry.exit_code_of(resumed) == 0, leg

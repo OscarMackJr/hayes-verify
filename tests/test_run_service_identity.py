@@ -10,6 +10,10 @@ What this file proves:
 * a planted volatile member (an instant-carrying key returned by a rebound `identity_of`) makes
   the stability check fail, and the volatile-member detector is load-bearing: disarmed in memory
   through the `monkeypatch` fixture parameter, it misses the plant, and restored, it reports it.
+* the production identity function (`request_contract.identity_of`), disarmed in memory with a
+  volatile member through the `monkeypatch` fixture parameter, splits the run id and the
+  manifest of two end-to-end submissions while the guard over its output reports the plant;
+  restored, the baseline returns. The end-to-end leg is the stability evidence (R44-35).
 
 What it does not prove: it does not change the identity model (D41-01 is carried forward, tested
 not changed), and the per-member digest test stays in `tests/test_run_service_request.py`.
@@ -162,3 +166,39 @@ def test_the_volatile_member_detector_is_load_bearing(monkeypatch: pytest.Monkey
     monkeypatch.undo()
     assert identity_is_free_of_volatile_members(identity) is False
     assert volatile_members(identity) == {"submitted_at_utc"}
+
+
+def test_the_production_identity_is_load_bearing_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def submit(instant: str) -> tuple[str, bytes]:
+        SUBMISSION_INSTANTS.append(instant)
+        store_root, repository_root = _case(tmp_path)
+        envelope = _run(store_root, repository_root, now=instant)
+        assert envelope["terminal_state"] == "SEALED", envelope
+        run_id = envelope["run_id"]
+        return run_id, (store_root / "runs" / run_id / "manifest.json").read_bytes()
+
+    instants = ("2026-10-17T12:00:00Z", SECOND_INSTANT)
+    assert volatile_members(request_contract.identity_of(copy.deepcopy(VALID_REQUEST))) == set()
+    armed = [submit(instant) for instant in instants]
+    assert [run_id for run_id, _ in armed] == [BASELINE_RUN_ID, BASELINE_RUN_ID]
+    assert armed[0][1] == armed[1][1]
+    assert hashlib.sha256(armed[0][1]).hexdigest() == MANIFEST_SHA256
+
+    _plant_volatile_identity(monkeypatch)
+    planted = request_contract.identity_of(copy.deepcopy(VALID_REQUEST))
+    assert volatile_members(planted) == {"submitted_at_utc"}
+    disarmed = [submit(instant) for instant in instants]
+    disarmed_ids = [run_id for run_id, _ in disarmed]
+    assert all(run_id.startswith("SVC-") for run_id in disarmed_ids), disarmed_ids
+    assert disarmed_ids[0] != disarmed_ids[1]
+    assert BASELINE_RUN_ID not in disarmed_ids
+    assert disarmed[0][1] != disarmed[1][1]
+
+    monkeypatch.undo()
+    restored_identity = request_contract.identity_of(copy.deepcopy(VALID_REQUEST))
+    assert volatile_members(restored_identity) == set()
+    restored_id, restored_manifest = submit(SECOND_INSTANT)
+    assert restored_id == BASELINE_RUN_ID
+    assert hashlib.sha256(restored_manifest).hexdigest() == MANIFEST_SHA256

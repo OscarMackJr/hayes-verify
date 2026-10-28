@@ -19,8 +19,8 @@ What this proves.
   parameter, then restored), and R44-14 change 1 holds: in the library `run`, a refused store root
   answers 33 before a 34 or 35 refusal of the same call.
 
-What this does not prove. Resume and recovery of runs that are not sealed are plans 44-05 and
-44-07; here every such run is still handed to the Phase 43 fresh path.
+What this does not prove. Resume and recovery of runs that are not sealed (D44-09..D44-14) are
+proved in `tests/test_run_service_resume.py`; every existing run driven here is sealed.
 
 Every store is a directory under `tmp_path`; tamper plants write only into that store. Expected
 codes, tokens and digests are spelled out literally.

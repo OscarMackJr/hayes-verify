@@ -16,8 +16,8 @@ What this proves.
 * SC5, runtime half: with `os.environ` replaced by a recording mapping, the command reads no
   environment variable on any exit path; a read made inside the window is recorded, so the
   recorder is load-bearing. The entry's closure holds no argument-parser library.
-* D43-03 / T-43-14: the command passes an empty `frozenset` of consumed ids, and a second
-  request with the same identity is refused by the store.
+* D44-03 / D44-05 / D44-17 (superseding D43-03 / T-43-14): the command reads the store's ledger
+  as its consumed ids, and a second request with the same identity is answered as a duplicate.
 * D43-16, working-directory half: changing the working directory changes nothing.
 
 What this does not prove. The recorder sees reads made through the `os` module's `environ`

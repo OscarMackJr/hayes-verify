@@ -1,4 +1,4 @@
-# Phase 44 review rulings (R44-25..R44-42)
+# Phase 44 review rulings (R44-25..R44-44)
 
 Asked by the orchestrator at its own AskUserQuestion on 2026-10-28, after the code review
 `44-REVIEW.md` was committed alone at `ba3a60db2f`. The question and selection below are verbatim.
@@ -332,3 +332,64 @@ single-file measurement per the plan, it is small next to the shard margin, and 
 **Scope.** These rulings choose dispositions only. They do not rule how the fix items are split
 across gap plans, the method of any fix beyond what an option description states, or the regression
 gate.
+
+# 44-11 Task 1 checkpoint rulings (R44-43, R44-44)
+
+Source: the orchestrator's own AskUserQuestion, one call of two questions, asked after the gap plans
+44-11..44-13 were committed at `c1a0911f5d` and before any 44-11 executor was dispatched. This
+performs 44-11 Task 1 (`checkpoint:decision`, `gate="blocking"`). The planner's option ids and the
+substance of its option text were carried into the labels and descriptions. In both questions the
+selection was the first option, which the orchestrator described as the planner's recommendation;
+selecting it is the developer's ruling. No free-text note was given. Each ruling answers only its own
+question.
+
+## R44-43, header "44-11 Q1" (verbatim)
+
+**Question:** 44-11 checkpoint Q1 (WR44-01, R44-27): on VERIFY_PACKAGE_THEN_SEAL, an uncoded error can
+escape run() and leave the consumed run unsealed on every later call. The sources are the rebuild (a
+demo3 KeyError, OSError or TypeError), the byte comparison (a TypeError from record_bytes) and the
+SEALED record build (a ValueError from terminal_record_for). The decisions conflict: D44-14 seals a
+byte mismatch FAILED 'interrupted', and R43-04 seals any uncoded error after CONSUMED as
+SVC_RUN_RAISED_UNEXPECTEDLY. A second `except Exception` would break the pinned
+`handler_profile(ENTRY) == {"exception": 1, ...}` at tests/test_run_service_entry_gates.py:544. Every
+FAILED option also widens the deferred WR44-03 surface (FAILED beside a package that may be valid).
+What should the guarded step do?
+
+**Options offered:**
+- "q1-a: FAILED interrupted, 2nd handler": Planner's recommendation. Matches D44-14's literal outcome
+  and the R44-27 question text, with one reason code on the path, the same as a demo3 refusal. Re-pins
+  the gate's "exception": 1 to 2 and rewords _run_opened's 'one handler' docstring.
+- "q1-b: FAILED RAISED_UNEXPECTEDLY": Matches R43-04's code for any uncoded error after CONSUMED, so a
+  raise is told apart from a mismatch. The same gate re-pin (1 to 2) and docstring change; a second
+  FAILED reason on this path.
+- "q1-c: interrupted, named classes": Catch only (KeyError, OSError, TypeError, ValueError) as FAILED
+  interrupted. No new Exception handler, so the gate assertion and the docstring stay. Other classes,
+  such as AttributeError or RecursionError, still escape, as an accepted residual pinned by a test leg.
+- "q1-d: stop, re-discuss w/ WR44-03": Keeps the deferred D44-14/R44-13 design question whole. WR44-01
+  stays open, 44-11 Task 3 is skipped, and gate (a) pre-registers 678.
+
+**Selection (verbatim):** "q1-a: FAILED interrupted, 2nd handler"
+
+**Scope.** This ruling selects option q1-a of 44-11 Task 1 Q1, including the change of the single
+literal `"exception": 1` to `2` in `tests/test_run_service_entry_gates.py` and the rewording of the
+`_run_opened` docstring that the option names. It does not authorize any other change to an existing
+assertion.
+
+## R44-44, header "44-11 Q2" (verbatim)
+
+**Question:** 44-11 checkpoint Q2 (WR44-07, R44-33): a ledger record names this run, but its
+manifest_sha256 differs from the stored manifest's sha256. The plan classifies it as not intact, exits
+33 and writes nothing. The check runs in _on_disk_state, so it applies to every action, including an
+intact sealed duplicate, which would then answer 33. Which reason code does it carry?
+
+**Options offered:**
+- "q2-a: STORE_LEDGER_NOT_INTACT": Planner's recommendation. The ledger's own store code (D44-03,
+  D44-19, read_consumption). Raised as a store refusal, which _existing_run already answers as
+  RUN_EXISTS with the run id, exit 33. Cost: a second store code for 'this run is not intact'.
+- "q2-b: STORE_LOG_NOT_INTACT": D44-08's envelope, as the review worded it, reached through
+  recovery.decide's domain check (REFUSE_NOT_INTACT). Cost: the reason no longer says which file is
+  wrong, and it relies on the domain check rather than a row.
+
+**Selection (verbatim):** "q2-a: STORE_LEDGER_NOT_INTACT"
+
+**Scope.** This ruling selects option q2-a of 44-11 Task 1 Q2 and nothing else.

@@ -239,3 +239,42 @@ this be handled?
 **Scope.** The developer chose free text, not an offered option. It rules two things: work pauses now,
 and on resumption the single node is re-run alone. It does not rule how a PASS or a FAIL of that re-run
 is disposed of, or whether gate (b) is then met. Those questions stay open for the resumption.
+
+# Ruling on the R44-23 re-run, at resumption
+
+Source: the orchestrator's own AskUserQuestion, one call of one question, on resumption
+(`/gsd-resume-work`, HEAD `82840ade56`) after the re-run R44-23 ruled. Covers R44-24 (DS-16 disposal)
+and nothing else. The selection was the first option, marked "(Recommended)" by the orchestrator;
+selecting it is the developer's ruling. No free-text note was given.
+
+## R44-24, header "DS-16 rerun" (verbatim)
+
+**Context.** Pre-checks at resumption: HEAD `82840ade56`, porcelain 268, `git diff --quiet -- pyproject.toml
+src schemas contracts .gitignore` EXIT=0, venv python process count 0. The node was re-run alone in the
+background (2026-10-28T01:21:39Z to about 01:24:21Z) with `./.venv/Scripts/python.exe -m pytest -p
+tests.aa4_suite_netblock -rA tests/test_demo0_summary.py::test_divergence_is_flagged_and_never_refused`.
+It printed `PASSED tests/test_demo0_summary.py::test_divergence_is_flagged_and_never_refused` and
+`1 passed in 156.31s (0:02:36)`, exit 0. No file changed between `b44ba38f01` and the re-run except
+the R44-23 record, STATE.md and the resume note.
+
+**Question:** Plan 44-09 gate (b), the DEMO-0 sweep, ended with 5 failed and 1150 passed. Four failures
+are on the expected list; the fifth, tests/test_demo0_summary.py::test_divergence_is_flagged_and_never_refused,
+is not, and it failed on a 30 s `git merge-base --is-ancestor` timeout. Following R44-23, I re-ran that
+node alone just now (2026-10-28T01:21Z, `-p tests.aa4_suite_netblock -rA`): `1 passed in 156.31s`, exit
+0. The test itself took 2.5 minutes, so git is slow here even when nothing else is running. How should
+this PASS be disposed of?
+
+**Options offered:** "Gate (b) met, disclosed (Recommended)" — Gate (b) counts as met, read as UNEXPECTED
+[] once the transient timeout is set aside. The 44-09 SUMMARY records the 5-failed sweep, the timeout id,
+this solo PASS, and the deviation from the plan's literal acceptance text, citing R44-24. Phase-close
+steps follow. / "Met, plus open timeout flag" — As above, and the 30 s _run_git timeout's susceptibility
+to load is also carried as an open item to surface at phase close. No code change is made in Phase 44. /
+"Re-run all of gate (b)" — The solo PASS is not enough. The whole DEMO-0 sweep (about 2 h) is re-run in
+the background, and gate (b) is judged on that result. / "Not met; stop" — Gate (b) is not met. 44-09
+stays open pending a further ruling or a gap plan.
+
+**Selection (verbatim):** "Gate (b) met, disclosed (Recommended)"
+
+**Scope.** Rules that 44-09 Task 2 gate (b) is met, disclosed as a deviation from the plan's literal
+`UNEXPECTED []` acceptance text. It does not rule carrying the `_run_git` timeout as an open phase-close
+item (that was the second option, not selected), nor anything about the phase-close steps themselves.

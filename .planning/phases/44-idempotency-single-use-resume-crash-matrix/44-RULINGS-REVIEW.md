@@ -1,4 +1,4 @@
-# Phase 44 review rulings (R44-25)
+# Phase 44 review rulings (R44-25, R44-26)
 
 Asked by the orchestrator at its own AskUserQuestion on 2026-10-28, after the code review
 `44-REVIEW.md` was committed alone at `ba3a60db2f`. The question and selection below are verbatim.
@@ -44,3 +44,42 @@ authorization id; WR44-08, the two stale docstrings, confirmed. How should Phase
   into the Phase 44 verification.
 - Does not rule: the disposition of any individual Warning or Info finding. Each is to be asked
   separately.
+
+## R44-26, header "DS-17 token" (verbatim)
+
+Source: the orchestrator's own AskUserQuestion, one call of one question, after the 44-10 executor
+stopped at S15 in Task 1 step 4 with HEAD `b609f8a694` and nothing committed. The selection was the
+first option, marked "(Recommended)" by the orchestrator; selecting it is the developer's ruling. No
+free-text note was given.
+
+**Context.** `$SP/44-10-tokens.txt` printed `ADDED_LINES 10` and `NEW_TOKENS ['CR44']`. The token
+comes from the docstring wording that 44-10 step 3 asks for ("(D44-08, CR44-01)"). RED evidence is in
+`$SP/44-10-red.txt` (`2 failed in 0.84s`). The GREEN edit and the appended tests were uncommitted at
+the time of asking (porcelain 270). `$SP` =
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/8ecafd3a-2725-4cf0-9f58-ed8b72df3aae/scratchpad`.
+
+**Question (verbatim):** The 44-10 executor stopped at an S15 stop, which is correct: the plan
+contradicts itself. Step 3 tells it to cite '(D44-08, CR44-01)' in `_finishable`'s docstring, but step
+4's token check must print NEW_TOKENS [], and 'CR44' appears nowhere in run_service_entry.py at HEAD.
+The check prints NEW_TOKENS ['CR44']. That check exists because a new spec-like token in src can
+reclassify a DEMO-0 component. Everything else matched the plan: both new tests failed RED on real
+assertions (2 failed: the run sealed RUN_OPENED with exit 0, then the next call gave exit 33), the
+GREEN edit is in, and ruff is clean. Nothing is committed, and the two edits are uncommitted with
+backups in the scratchpad. How should it proceed?
+
+**Options offered:**
+- "Drop CR44-01 from docstring (Recommended)": The docstring cites (D44-08) only. The executor resumes
+  at step 4, which should then print NEW_TOKENS [], and finishes the plan unchanged otherwise. The
+  deviation from step 3's wording is disclosed in the SUMMARY, citing this ruling. No DEMO-0 sweep.
+- "Keep CR44, run DEMO-0 sweep": The docstring keeps (D44-08, CR44-01). The DEMO-0 sweep (about 2 h,
+  background) runs and must show only the expected ids before 44-10 is closed.
+- "Keep CR44, rule harmless": The docstring keeps CR44-01, the token is accepted as docstring-only with
+  no sweep, and this is disclosed.
+
+**Selection (verbatim):** "Drop CR44-01 from docstring (Recommended)"
+
+**Scope.**
+- Rules: the src docstring cites `(D44-08)` only, and the plan otherwise proceeds unchanged from step
+  4.
+- Does not rule: the wording of the test banner or test docstrings. The token check covers only
+  `run_service_entry.py`.

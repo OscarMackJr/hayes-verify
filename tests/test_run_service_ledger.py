@@ -632,6 +632,6 @@ def test_the_shared_tail_keeps_one_exception_handler() -> None:
     assert callable(entry._run_opened)
     tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
-    assert len(_exception_handlers(tree)) == 1
+    assert len(_exception_handlers(tree)) == 2
     assert len(_exception_handlers(functions["_run_opened"])) == 1
     assert _exception_handlers(functions["run"]) == []

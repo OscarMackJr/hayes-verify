@@ -1,4 +1,4 @@
-# Phase 44 review rulings (R44-25..R44-44)
+# Phase 44 review rulings (R44-25..R44-46)
 
 Asked by the orchestrator at its own AskUserQuestion on 2026-10-28, after the code review
 `44-REVIEW.md` was committed alone at `ba3a60db2f`. The question and selection below are verbatim.
@@ -393,3 +393,57 @@ intact sealed duplicate, which would then answer 33. Which reason code does it c
 **Selection (verbatim):** "q2-a: STORE_LEDGER_NOT_INTACT"
 
 **Scope.** This ruling selects option q2-a of 44-11 Task 1 Q2 and nothing else.
+
+# 44-11 gate (a) stop rulings (R44-45, R44-46)
+
+Source: the orchestrator's own AskUserQuestion, one call of two questions, after the 44-11 executor
+stopped at Task 4 gate (a) with HEAD `f2dab219dd` (fix commits `14316ecdf2`, `f2dab219dd`) and
+porcelain 268. Gate (a) read `1 failed, 679 passed in 316.66s (0:05:16)`
+(`$SP/44-11-gate-a.txt`); the failure is
+`tests/test_run_service_ledger.py::test_the_shared_tail_keeps_one_exception_handler`. In both
+questions the selection was the first option, marked "(Recommended)" by the orchestrator; selecting
+it is the developer's ruling. No free-text note was given. Each ruling answers only its own question.
+
+## R44-45, header "DS-18 pin" (verbatim)
+
+**Question:** 44-11 stopped at gate (a): `1 failed, 679 passed` against the pre-registered 680. Your
+q1-a ruling (R44-43) added the second `except Exception` handler (`_verified_rebuild`), as authorized.
+But a second pinned assertion counts handlers across the whole module:
+tests/test_run_service_ledger.py:635 `assert len(_exception_handlers(tree)) == 1` (44-05, 30299caff8),
+which now reads 2. R44-43 named only the entry_gates.py:544 pin. The test's other two assertions still
+hold: `_run_opened` has exactly 1 handler and `run` has none. Both fix commits (14316ecdf2, f2dab219dd)
+are in; nothing else ran yet. How should it proceed?
+
+**Options offered:**
+- "Re-pin :635 from 1 to 2 (Recommended)": Authorize changing that single literal 1 to 2, the same
+  re-pin q1-a already made at entry_gates.py:544. Lines 636-637 are unchanged. The executor resumes:
+  re-runs gate (a) (expects 680), then the DEMO-0 sweep, the purity node and the SUMMARY.
+- "Re-rule Q1 as q1-c": Switch to catching only named classes with no second handler: f2dab219dd's
+  handler and its entry-gate re-pin are reverted by hand and Task 3 is re-done. Other exception classes
+  still escape, as an accepted residual.
+- "Stop and re-plan 44-11": Pause 44-11 with both commits in place, and have the plan corrected first
+  (including a full search for every pin the change touches).
+
+**Selection (verbatim):** "Re-pin :635 from 1 to 2 (Recommended)"
+
+**Scope.** This authorizes only the change of the single literal `1` to `2` in
+`tests/test_run_service_ledger.py:635`. No other existing assertion may change.
+
+## R44-46, header "Stale :10" (verbatim)
+
+**Question:** The 44-11 executor also disclosed two now-stale docstrings in
+tests/test_run_service_crash_matrix.py (:10 and :229), which still say 'the entry's single `except
+Exception`'. Neither 44-11 nor any ruling authorizes editing them. Plan 44-12 edits that same file
+next. What should happen to them?
+
+**Options offered:**
+- "Fold into 44-12 (Recommended)": 44-12's executor rewords both docstrings line-neutrally, docstring
+  only, with no assertion change, and discloses it citing this ruling.
+- "Defer to tech debt": Leave them; carry as an open item.
+- "Accept as known": Leave them; record as known, no follow-up.
+
+**Selection (verbatim):** "Fold into 44-12 (Recommended)"
+
+**Scope.** This authorizes 44-12's executor to reword the two docstrings at
+`tests/test_run_service_crash_matrix.py:10` and `:229`, line-neutrally and docstring-only, and nothing
+else.

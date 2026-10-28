@@ -990,3 +990,552 @@ def test_the_consumption_check_fires_on_a_real_second_consumed_event(
     assert refused.value.code == "STORE_TRANSITION_ILLEGAL"
     assert consumed_event_names(roots["store_root"]) == ["0004-CONSUMED.json"]
     assert consumption_problems(roots["store_root"]) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-12: BLOCKED-seal and recovery-seal publishes (R44-31)
+# ---------------------------------------------------------------------------------------------
+#
+# WR44-05 / R44-31: `ROWS` is derived from a clean SEALED run and a refused request, so the
+# publishes of a BLOCKED seal and of a recovery seal had no rows. Two recovery paths each start
+# from a real crash of the clean run, then run one recovery invocation at `NEXT_NOW`: `drift`
+# (row 2's residue, a changed Hayes commit: RESUME appends the accept events, then seals BLOCKED)
+# and `interrupted` (row 10's residue: SEAL_FAILED_INTERRUPTED appends CONSUMED, then seals
+# FAILED). `RECOVERY_ROWS` crashes that recovery invocation at each side of each of its publishes
+# and runs a third invocation at `THIRD_NOW`. The required set is derived from the two paths'
+# observed publishes, never from the table.
+
+OTHER_HAYES_COMMIT: Final[str] = "0123456789abcdef0123456789abcdef01234567"
+THIRD_NOW: Final[str] = "2026-10-17T12:00:09Z"
+# path: (clean-run publish index, side, overrides of every later invocation).
+RECOVERY_PATHS: Final[dict[str, tuple[int, str, dict[str, str]]]] = {
+    "drift": (1, "after", {"hayes_code_commit": OTHER_HAYES_COMMIT}),
+    "interrupted": (5, "after", {}),
+}
+FIRST_RECOVERY_ROW: Final[dict[str, int]] = {"drift": 25, "interrupted": 35}
+# Pre-registered at planning (44-12-PLAN.md): each path's recovery-invocation publishes in order.
+EXPECTED_RECOVERY_BOUNDARIES: Final[dict[str, list[str]]] = {
+    "drift": [
+        "0001-RECEIVED.json",
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "terminal.json",
+        "0004-BLOCKED.json",
+    ],
+    "interrupted": ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
+}
+# path: the recovery invocation's terminal state, reason, exit and the terminal record's cause.
+RECOVERY_ENVELOPES: Final[dict[str, tuple[str, str, int, str | None]]] = {
+    "drift": ("BLOCKED", "SVC_RESUME_INPUT_CHANGED", 30, "HAYES_CODE_COMMIT"),
+    "interrupted": ("FAILED", "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", 31, None),
+}
+
+# By hand, never generated: row, path, publish name, side, third-invocation action, end state,
+# exit, stopped_at, acquisitions (third invocation, all invocations), rebuilds, ledger records,
+# journal entries.
+RECOVERY_ROWS: Final[tuple[tuple, ...]] = (
+    (
+        25,
+        "drift",
+        "0001-RECEIVED.json",
+        "before",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        26,
+        "drift",
+        "0001-RECEIVED.json",
+        "after",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        27,
+        "drift",
+        "0002-VALIDATED.json",
+        "before",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        28,
+        "drift",
+        "0002-VALIDATED.json",
+        "after",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        29,
+        "drift",
+        "0003-AUTHORIZED.json",
+        "before",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        30,
+        "drift",
+        "0003-AUTHORIZED.json",
+        "after",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        31,
+        "drift",
+        "terminal.json",
+        "before",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        32,
+        "drift",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        33,
+        "drift",
+        "0004-BLOCKED.json",
+        "before",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        34,
+        "drift",
+        "0004-BLOCKED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        35,
+        "interrupted",
+        "0004-CONSUMED.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        36,
+        "interrupted",
+        "0004-CONSUMED.json",
+        "after",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        37,
+        "interrupted",
+        "terminal.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        38,
+        "interrupted",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        39,
+        "interrupted",
+        "0005-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        40,
+        "interrupted",
+        "0005-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+)
+
+
+def _start(path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    """A fresh case crashed at the recovery path's clean-run boundary, the real publish put back."""
+    index, side, _overrides = RECOVERY_PATHS[path]
+    return _crashed_case(index, side, tmp_path, monkeypatch)
+
+
+def observed_recovery_boundaries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, list[str]]:
+    """Each path's recovery-invocation publish names under `recording_seam`, each from a fresh
+    start; the invocation's envelope and cause are asserted. The rebindings are left for the
+    caller's `monkeypatch.undo()`."""
+    observed: dict[str, list[str]] = {}
+    for path, (_index, _side, overrides) in RECOVERY_PATHS.items():
+        roots = _start(path, tmp_path, monkeypatch)
+        log: list[str] = []
+        monkeypatch.setattr(store, "_publish_exclusive", recording_seam(log))
+        envelope = _run(
+            roots["store_root"],
+            roots["repository_root"],
+            consumed_ids=store.read_consumed_ids(**roots),
+            now=NEXT_NOW,
+            **overrides,
+        )
+        monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+        state, reason, exit_code, cause = RECOVERY_ENVELOPES[path]
+        assert envelope["terminal_state"] == state, envelope
+        assert envelope["reason_code"] == reason, envelope
+        assert entry.exit_code_of(envelope) == exit_code, envelope
+        sealed = _sealed_state(roots["store_root"], roots["repository_root"], BASELINE_RUN_ID)
+        assert sealed["record"]["cause_code"] == cause, sealed["record"]
+        observed[path] = log
+    return observed
+
+
+def _recovery_key(row: tuple) -> tuple[str, int, str, str]:
+    """`(path, publish index, name, side)`: the two sides of a path's publish i are its rows
+    `FIRST_RECOVERY_ROW[path] + 2(i - 1)` and the one after."""
+    path = row[1]
+    return (path, (row[0] - FIRST_RECOVERY_ROW[path]) // 2 + 1, row[2], row[3])
+
+
+def recovery_matrix_problems(rows: tuple, observed: dict[str, list[str]]) -> list[str]:
+    """Every required `(path, index, name, side)` the rows lack, then every row key not required."""
+    required = {
+        (path, i, name, side)
+        for path, names in observed.items()
+        for i, name in enumerate(names, 1)
+        for side in SIDES
+    }
+    keys = [_recovery_key(row) for row in rows]
+    problems = [
+        f"missing row {path} {i} {name} {side}"
+        for path, i, name, side in sorted(required - set(keys))
+    ]
+    problems += [
+        f"unexpected row {path} {i} {name} {side}"
+        for path, i, name, side in keys
+        if (path, i, name, side) not in required
+    ]
+    return problems
+
+
+def drive_recovery_row(row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Start the row's path, crash its recovery invocation at the row's boundary, then run the
+    ordinary command a third time at `THIRD_NOW`. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    number, path, _name, side = row[:4]
+    index = (number - FIRST_RECOVERY_ROW[path]) // 2 + 1
+    overrides = RECOVERY_PATHS[path][2]
+    counts = _counting_seams(monkeypatch)
+    roots = _start(path, tmp_path, monkeypatch)
+    store_root, repository_root = roots["store_root"], roots["repository_root"]
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, []))
+    with pytest.raises(SimulatedCrash):
+        _run(
+            store_root,
+            repository_root,
+            consumed_ids=store.read_consumed_ids(**roots),
+            now=NEXT_NOW,
+            **overrides,
+        )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+
+    recorded = dispatch_recorder(monkeypatch)
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=THIRD_NOW,
+        **overrides,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    record = state["record"]
+    stopped_at = "-" if record is None or record["stopped_at"] is None else record["stopped_at"]
+    observed = {
+        "action": dispatched_action(row, recorded),
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": _checker(state),
+        "final_event_last": chain.current_state(state["events"]) in lifecycle.FINAL_STATES,
+        "consumption_problems": consumption_problems(store_root),
+        "consumed_events": consumed_event_names(store_root),
+    }
+    return {
+        "observed": observed,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "index": index,
+    }
+
+
+def recovery_row_problems(row: tuple, observed: dict) -> list[str]:
+    """Every column of `row` the observation differs on, then every SC5 invariant it breaks: at
+    most one ledger record, at most one acquisition over all invocations, none in the third, a
+    run ending with its final event, `seal_problems == ()` and no consumption problem."""
+    _number, _path, _name, _side, action, end_state, exit_code, stopped_at = row[:8]
+    (acq_next, acq_total), rebuilds, ledger, journal = row[8:]
+    expected = {
+        "action": action,
+        "terminal_state": end_state,
+        "exit": exit_code,
+        "stopped_at": stopped_at,
+        "acq_next": acq_next,
+        "acq_total": acq_total,
+        "reb_next": rebuilds,
+        "ledger": ledger,
+        "journal": journal,
+    }
+    problems = [
+        f"{key}: expected {value!r}, observed {observed.get(key)!r}"
+        for key, value in expected.items()
+        if observed.get(key) != value
+    ]
+    if type(observed.get("ledger")) is not int or observed["ledger"] > 1:
+        problems.append(f"SC5 ledger: {observed.get('ledger')!r} ledger records")
+    if type(observed.get("acq_total")) is not int or observed["acq_total"] > 1:
+        problems.append(f"SC5 acq_total: {observed.get('acq_total')!r} acquisitions")
+    if observed.get("acq_next") != 0:
+        problems.append(f"SC5 acq_next: {observed.get('acq_next')!r} acquisitions in recovery")
+    if observed.get("final_event_last") is not True:
+        problems.append("SC5 final_event_last: the run does not end with its final event")
+    if observed.get("seal_problems") != ():
+        problems.append(f"SC5 seal_problems: {observed.get('seal_problems')!r}")
+    if observed.get("consumption_problems") != []:
+        problems.append(f"SC5 consumption: {observed.get('consumption_problems')!r}")
+    return problems
+
+
+def test_every_recovery_write_boundary_has_two_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_RECOVERY_BOUNDARIES
+    assert len(RECOVERY_ROWS) == 16
+    assert recovery_matrix_problems(RECOVERY_ROWS, observed) == []
+
+
+def test_the_recovery_completeness_check_fires_when_a_row_is_dropped() -> None:
+    assert recovery_matrix_problems(RECOVERY_ROWS, EXPECTED_RECOVERY_BOUNDARIES) == []
+    for position, row in enumerate(RECOVERY_ROWS):
+        dropped = RECOVERY_ROWS[:position] + RECOVERY_ROWS[position + 1 :]
+        path, index, name, side = _recovery_key(row)
+        assert recovery_matrix_problems(dropped, EXPECTED_RECOVERY_BOUNDARIES) == [
+            f"missing row {path} {index} {name} {side}"
+        ], row
+
+
+def test_the_recovery_completeness_check_fires_when_a_publish_is_added(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original = store.publish_terminal_record
+
+    def publish_with_phantom(
+        data: bytes, *, run_id: str, store_root: Path, repository_root: Path
+    ) -> str:
+        name = original(data, run_id=run_id, store_root=store_root, repository_root=repository_root)
+        phantom = Path(store_root) / "runs" / run_id / "phantom.json"
+        store._publish_exclusive(b"{}\n", record_path=phantom)
+        return name
+
+    monkeypatch.setattr(store, "publish_terminal_record", publish_with_phantom)
+    observed = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed["drift"][4] == "phantom.json"
+    assert observed["interrupted"][2] == "phantom.json"
+    problems = recovery_matrix_problems(RECOVERY_ROWS, observed)
+    for missing in (
+        "missing row drift 5 phantom.json before",
+        "missing row drift 5 phantom.json after",
+        "missing row interrupted 3 phantom.json before",
+        "missing row interrupted 3 phantom.json after",
+    ):
+        assert missing in problems, problems
+
+    restored = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert restored == EXPECTED_RECOVERY_BOUNDARIES
+    assert recovery_matrix_problems(RECOVERY_ROWS, restored) == []
+
+
+def test_the_recovery_rows_are_spelled_by_hand() -> None:
+    assert [row[0] for row in RECOVERY_ROWS] == list(range(25, 41))
+    for row in RECOVERY_ROWS:
+        assert len(row) == 12, row
+        number, path, name, side, action, end_state, exit_code, stopped_at = row[:8]
+        acquisitions, rebuilds, ledger, journal = row[8:]
+        assert type(number) is int and type(name) is str, row
+        assert side == ("before" if number % 2 else "after"), row
+        assert path in RECOVERY_PATHS, row
+        assert action in recovery.ACTIONS, row
+        assert end_state in ("BLOCKED", "FAILED"), row
+        assert exit_code in (30, 31), row
+        assert stopped_at in ("AUTHORIZED", "CONSUMED"), row
+        assert type(acquisitions) is tuple and len(acquisitions) == 2, row
+        assert all(type(count) is int for count in acquisitions), row
+        assert all(type(count) is int for count in (rebuilds, ledger, journal)), row
+
+    # By AST: the value bound to RECOVERY_ROWS holds only tuples and constants -- no call,
+    # comprehension, loop, name or operator.
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    values = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "RECOVERY_ROWS"
+    ]
+    assigned = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "RECOVERY_ROWS" for target in node.targets
+        )
+    ]
+    assert len(values) == 1 and assigned == []
+    [value] = values
+    assert isinstance(value, ast.Tuple) and len(value.elts) == 16
+    assert all(isinstance(element, ast.Tuple) for element in value.elts)
+    kinds = {type(node) for node in ast.walk(value)}
+    assert kinds <= {ast.Tuple, ast.Constant, ast.Load}, kinds
+
+
+def _recovery_row_id(row: tuple) -> str:
+    return f"{row[0]:02d}-{row[1]}-{row[2]}-{row[3]}"
+
+
+@pytest.mark.parametrize("row", RECOVERY_ROWS, ids=[_recovery_row_id(row) for row in RECOVERY_ROWS])
+def test_recovery_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    driven = drive_recovery_row(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    assert recovery_row_problems(row, observed) == [], observed
+    assert len(observed["consumed_events"]) == (0 if row[1] == "drift" else 1), observed
+    if row[0] in (34, 40):
+        assert driven["published"] == []
+    temporaries = [path for path, _data in driven["residue"] if "/.record-" in f"/{path}"]
+    if row[3] == "before":
+        assert [path.rsplit("/", 1)[-1] for path in temporaries] == [
+            f".record-crash{driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []

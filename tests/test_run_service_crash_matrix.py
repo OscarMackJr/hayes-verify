@@ -4788,3 +4788,310 @@ def test_sc5_is_not_met_for_rows_84_and_85_under_r44_56(
             rows[number], {**driven["observed"], "consumption_problems": []}
         )
         assert raw == expected, (number, raw)
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-17: the case tree checked before the restore, and a wide module snapshot
+# (R44-57, R44-59)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-57 ruled "Fix in gap plan 44-17" (JR44-01) and R44-59 "Fix all three in 44-17" (JR44-04
+# here). 44-16's `_unfault_restore_and_check` restores the case tree and then compares it with
+# the snapshot, so its tree assertion cannot fail, and on `EXTRA_SEAL_TABLE` it erases any
+# sealing-time write before anything sees it. It is not edited. The hook below measures the tree
+# first, against what the fault is entitled to write, and only then calls it. 44-16's
+# three-module snapshot is not edited either; the wide snapshot below sits beside it.
+# Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66. SC5 is still not met for rows
+# 84-85 (R44-56).
+
+# The entry module and the seven `hayes_verify` modules it binds.
+RUN_SERVICE_MODULES: Final[tuple] = (
+    entry,
+    fixture_run,
+    chain,
+    lifecycle,
+    recovery,
+    entry.request_contract,
+    store,
+    entry.terminal,
+)
+RUN_SERVICE_MODULE_NAMES: Final[tuple[str, ...]] = (
+    "hayes_verify.run_service_entry",
+    "hayes_verify.demo3_fixture_run",
+    "hayes_verify.run_service_chain",
+    "hayes_verify.run_service_lifecycle",
+    "hayes_verify.run_service_recovery",
+    "hayes_verify.run_service_request",
+    "hayes_verify.run_service_store",
+    "hayes_verify.run_service_terminal",
+)
+# Captured at import (JR44-04), never from the live binding: a stand-in leaked before the fault
+# would otherwise make the bound-file check vacuous.
+REAL_BOUND_FILES_UNCHANGED: Final[Callable[..., bool]] = entry._bound_files_unchanged
+# path: the case repository files the path's fault itself writes. `_install_fresh_failed_fault`'s
+# two build-document wrappers are the only faults that write the case tree. The order is the
+# 44-15 FAILED order, then `EXTRA_SEAL_STARTS`' order.
+FAULT_TREE_ENTITLEMENT: Final[dict[str, list[str]]] = {
+    "assembly_changed": ["docs/demo3/CRITERIA_RULING_RECORD.json"],
+    "assembly_refused": [],
+    "bound_changed": ["docs/demo3/CRITERIA_RULING_RECORD.json"],
+    "package_refused": [],
+    "raised": [],
+    "verify_failed": [],
+    "resume": [],
+    "finish_blocked": [],
+    "finish_failed": [],
+}
+
+
+def _fault_written_bytes(path: str, before: bytes | None) -> bytes | None:
+    """The bytes the path's fault leaves in an entitled file whose bytes were `before`. It mirrors
+    `_install_fresh_failed_fault`'s two writes: `assembly_changed` writes `b"{}"`, and
+    `bound_changed` appends `b"\\n"`."""
+    if path == "assembly_changed":
+        return b"{}"
+    if path == "bound_changed" and before is not None:
+        return before + b"\n"
+    return None
+
+
+def _tree_change_problems(path: str, before: dict[str, bytes], now: dict[str, bytes]) -> list[str]:
+    """Every way the case tree's change from `before` to `now` differs from exactly what the
+    path's fault is entitled to write: a changed file it is not entitled to, an entitled file
+    holding other bytes than the fault's own, and an entitled change not made."""
+    entitled = FAULT_TREE_ENTITLEMENT[path]
+    problems: list[str] = []
+    for relative in sorted(set(before) | set(now)):
+        if before.get(relative) == now.get(relative):
+            continue
+        if relative not in entitled:
+            problems.append(f"unentitled change: {relative}")
+        elif now.get(relative) != _fault_written_bytes(path, before.get(relative)):
+            problems.append(f"entitled file holds other bytes: {relative}")
+    for relative in entitled:
+        if before.get(relative) == now.get(relative):
+            problems.append(f"entitled change not made: {relative}")
+    return problems
+
+
+def _rebindings_across(modules: tuple[dict, ...]) -> list[str]:
+    """Every name added, removed or bound to another object in `RUN_SERVICE_MODULES` relative to
+    `modules`, as `module.name`, sorted per module."""
+    rebound: list[str] = []
+    for module, before in zip(RUN_SERVICE_MODULES, modules, strict=True):
+        after = vars(module)
+        for name in sorted(set(before) | set(after)):
+            if name not in before or name not in after or before[name] is not after[name]:
+                rebound.append(f"{module.__name__}.{name}")
+    return rebound
+
+
+def _run_service_rebindings() -> list[str]:
+    return _rebindings_across(FAULT_SNAPSHOT["run_service_modules"])
+
+
+def _snapshot_wide_then(
+    install: Callable[[str, dict[str, Path], pytest.MonkeyPatch], None],
+) -> Callable[[str, dict[str, Path], pytest.MonkeyPatch], None]:
+    """A fault hook: snapshot every run-service module's bindings before anything is installed,
+    then run 44-16's `_snapshot_then` hook (which clears `FAULT_SNAPSHOT`, snapshots its three
+    modules and the case tree, and installs the fault), then record the path and the wide
+    snapshot."""
+
+    def fault(path: str, roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+        wide = tuple(dict(vars(module)) for module in RUN_SERVICE_MODULES)
+        _snapshot_then(install)(path, roots, monkeypatch)
+        FAULT_SNAPSHOT["path"] = path
+        FAULT_SNAPSHOT["run_service_modules"] = wide
+
+    return fault
+
+
+def _wide_checked_set_up(
+    set_up: Callable[[str, dict[str, Path], Path], dict],
+) -> Callable[[str, dict[str, Path], Path], dict]:
+    """A set-up that checks no binding of any run-service module differs after `set_up` runs
+    (JR44-04): 44-16's `_extra_seal_set_up` checks only three modules."""
+
+    def checked_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dict:
+        before = tuple(dict(vars(module)) for module in RUN_SERVICE_MODULES)
+        overrides = set_up(path, roots, tmp_path)
+        assert _rebindings_across(before) == []
+        return overrides
+
+    return checked_set_up
+
+
+def _unfault_check_then_restore(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The checked `unfault` hook (JR44-01, R44-57). In this order: measure the case tree, record
+    what changed in `FAULT_SNAPSHOT["changed"]`, and check the change is exactly the fault's
+    entitlement, all before anything restores the tree; then run 44-16's restoring hook; then
+    check no run-service module's binding differs from the wide pre-fault snapshot, and that the
+    bound-file check captured at import holds over the restored tree."""
+    root = Path(FAULT_SNAPSHOT["repository_root"])
+    before = FAULT_SNAPSHOT["tree"]
+    now = _case_tree_bytes(root)
+    FAULT_SNAPSHOT["changed"] = sorted(
+        relative for relative in set(before) | set(now) if before.get(relative) != now.get(relative)
+    )
+    assert _tree_change_problems(FAULT_SNAPSHOT["path"], before, now) == []
+    _unfault_restore_and_check(monkeypatch)
+    assert _run_service_rebindings() == []
+    assert REAL_BOUND_FILES_UNCHANGED(root) is True
+
+
+# 44-15's FAILED table and 44-16's extra table with the checked hooks. Neither table is mutated.
+FRESH_FAILED_CHECKED_TABLE: Final[dict] = {
+    **FRESH_FAILED_TABLE,
+    "set_up": _wide_checked_set_up(_fresh_failed_set_up),
+    "fault": _snapshot_wide_then(_install_fresh_failed_fault),
+    "unfault": _unfault_check_then_restore,
+}
+EXTRA_SEAL_CHECKED_TABLE: Final[dict] = {
+    **EXTRA_SEAL_TABLE,
+    "set_up": _wide_checked_set_up(_extra_seal_set_up),
+    "fault": _snapshot_wide_then(_install_extra_seal_fault),
+    "unfault": _unfault_check_then_restore,
+}
+
+
+def _checked_table(path: str) -> dict:
+    """The checked table a faulted source belongs to."""
+    if path in FRESH_FAILED_STARTS:
+        return FRESH_FAILED_CHECKED_TABLE
+    if path in EXTRA_SEAL_STARTS:
+        return EXTRA_SEAL_CHECKED_TABLE
+    raise KeyError(path)
+
+
+def test_the_wide_fault_snapshot_covers_every_run_service_module() -> None:
+    """JR44-04, R44-59: the wide snapshot covers the entry module and every `hayes_verify` module
+    it binds, which are also every `run_service_*.py` module; the bound-file check is the entry
+    module's own function, captured at import."""
+    names = tuple(module.__name__ for module in RUN_SERVICE_MODULES)
+    assert names == RUN_SERVICE_MODULE_NAMES
+    bound = {
+        value.__name__
+        for value in vars(entry).values()
+        if isinstance(value, type(entry)) and value.__name__.startswith("hayes_verify.")
+    }
+    files = {
+        f"hayes_verify.{module_path.stem}"
+        for module_path in Path(entry.__file__).parent.glob("run_service_*.py")
+    }
+    assert set(RUN_SERVICE_MODULE_NAMES) == {entry.__name__} | bound | files
+    assert set(SNAPSHOT_MODULES) <= set(RUN_SERVICE_MODULES)
+    assert REAL_BOUND_FILES_UNCHANGED is vars(entry)["_bound_files_unchanged"]
+    assert REAL_BOUND_FILES_UNCHANGED.__module__ == entry.__name__
+    assert REAL_BOUND_FILES_UNCHANGED.__qualname__ == "_bound_files_unchanged"
+
+
+@pytest.mark.parametrize("path", list(FAULT_TREE_ENTITLEMENT), ids=list(FAULT_TREE_ENTITLEMENT))
+def test_each_fault_changes_only_its_entitled_case_files(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """JR44-01, R44-57: over a full sealing invocation through the checked hook, each faulted
+    source changes exactly the case files it is entitled to. The recorded change is taken before
+    the restore, so this replaces 44-16's tree comparison, which runs after it. After the restore
+    the tree is its start bytes and the bound-file check captured at import holds."""
+    table = _checked_table(path)
+    roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+    repository = roots["repository_root"]
+    before = _case_tree_bytes(repository)
+    for relative, data in before.items():
+        assert data == (entry_tests.REPO_ROOT / relative).read_bytes(), relative
+    _run_sealing(table, path, roots, overrides, REAL_PUBLISH, monkeypatch)
+    monkeypatch.undo()
+    assert FAULT_SNAPSHOT["path"] == path
+    assert FAULT_SNAPSHOT["tree"] == before
+    assert FAULT_SNAPSHOT["changed"] == FAULT_TREE_ENTITLEMENT[path]
+    assert _case_tree_bytes(repository) == before
+    assert REAL_BOUND_FILES_UNCHANGED(repository) is True
+
+
+def test_every_fresh_failed_seal_write_boundary_has_two_rows_with_the_tree_checked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_seal_boundaries(FRESH_FAILED_CHECKED_TABLE, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_FRESH_FAILED_BOUNDARIES
+    assert seal_matrix_problems(FRESH_FAILED_CHECKED_TABLE, FRESH_FAILED_ROWS, observed) == []
+
+
+@pytest.mark.parametrize(
+    "row", FRESH_FAILED_ROWS, ids=[_recovery_row_id(row) for row in FRESH_FAILED_ROWS]
+)
+def test_fresh_failed_rows_hold_with_the_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """JR44-01 and JR44-04, R44-57 and R44-59: rows 63-82 driven through the checked hooks hold
+    every value `test_fresh_failed_rows_hold_over_a_restored_case_tree` pins."""
+    driven = drive_seal_row(FRESH_FAILED_CHECKED_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    path = row[1]
+    assert seal_row_problems(row, observed, []) == [], observed
+    assert observed["consumed_events"] == ["0004-CONSUMED.json"], observed
+    assert driven["published"] == FRESH_FAILED_NEXT_PUBLISHES[row[0]], driven["published"]
+    envelope = driven["envelope"]
+    _state, reason, _exit, _cause, terminal_sha256, _package = FRESH_FAILED_ENVELOPES[path]
+    if (row[2], row[3]) == ("terminal.json", "before"):
+        assert envelope["terminal_record_sha256"] == FRESH_FAILED_RESEALED_SHA256[path], envelope
+        assert envelope["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", envelope
+    else:
+        assert envelope["terminal_record_sha256"] == terminal_sha256, envelope
+        assert envelope["reason_code"] == reason, envelope
+    assert envelope["package_sha256"] is None, envelope
+    temporaries = [
+        entry_path for entry_path, _data in driven["residue"] if "/.record-" in f"/{entry_path}"
+    ]
+    if row[3] == "before":
+        assert [entry_path.rsplit("/", 1)[-1] for entry_path in temporaries] == [
+            f".record-crash{driven['prefix'] + driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []
+
+
+def test_every_extra_seal_write_boundary_has_two_rows_with_the_tree_checked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_seal_boundaries(EXTRA_SEAL_CHECKED_TABLE, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_EXTRA_SEAL_BOUNDARIES
+    assert len(EXTRA_SEAL_ROWS) == 22
+    assert seal_matrix_problems(EXTRA_SEAL_CHECKED_TABLE, EXTRA_SEAL_ROWS, observed) == []
+
+
+@pytest.mark.parametrize(
+    "row", EXTRA_SEAL_ROWS, ids=[_recovery_row_id(row) for row in EXTRA_SEAL_ROWS]
+)
+def test_extra_seal_matrix_rows_with_the_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """JR44-01 and JR44-04, R44-57 and R44-59: rows 83-104 driven through the checked hooks hold
+    every value `test_extra_seal_matrix_rows` pins, with the same exemptions through the same
+    named constants. SC5 is not met for rows 84-85 under R44-56; row 86 stays under R44-13."""
+    driven = drive_seal_row(EXTRA_SEAL_CHECKED_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    assert extra_seal_row_problems(row, observed) == [], (
+        extra_seal_row_problems(row, observed),
+        observed,
+    )
+    assert observed["consumed_events"] == EXTRA_SEAL_CONSUMED_EVENTS[row[1]], observed
+    published, terminal_sha256, package_sha256, reason = EXTRA_SEAL_NEXT[row[0]]
+    assert driven["published"] == published, driven["published"]
+    envelope = driven["envelope"]
+    assert envelope["terminal_record_sha256"] == terminal_sha256, envelope
+    assert envelope["package_sha256"] == package_sha256, envelope
+    assert envelope["reason_code"] == reason, envelope
+    temporaries = [
+        entry_path for entry_path, _data in driven["residue"] if "/.record-" in f"/{entry_path}"
+    ]
+    if row[3] == "before":
+        assert [entry_path.rsplit("/", 1)[-1] for entry_path in temporaries] == [
+            f".record-crash{driven['prefix'] + driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []

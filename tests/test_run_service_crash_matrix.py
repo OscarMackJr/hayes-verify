@@ -6064,3 +6064,261 @@ def test_no_other_src_module_has_unlisted_dynamic_name_access() -> None:
         "update SRC_DYNAMIC_NAME_ACCESS deliberately",
         found,
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-18: the next invocation's case tree for rows 1-44 (R44-66)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-66 ruled "Yes, in 44-18". The three drivers below are checked copies; `drive_row`,
+# `drive_recovery_row` and `drive_verify_row` are not edited. The check is the empty-entitlement
+# next-tree check above, with R44-67's pristine line. Nothing here rules on T-44-53c, T-44-55c,
+# T-44-59c or T-44-66.
+
+
+def drive_row_with_the_next_tree_checked(
+    row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict:
+    """A checked copy of `drive_row` (R44-66), which is not edited: the same body, with the case
+    tree checked pristine before the next invocation (R44-67) and measured around it against the
+    empty `NEXT_INVOCATION_ENTITLEMENT`. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    number, _name, side = row[:3]
+    journal_row = number > LAST_RUN_ROW
+    request = {"request": REFUSED_REQUEST} if journal_row else {}
+    counts = _counting_seams(monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(_crash_index(row), side, []))
+    store_root, repository_root = _case(tmp_path)
+    with pytest.raises(SimulatedCrash):
+        _run(store_root, repository_root, **request)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    if journal_row:
+        action = "JOURNAL_REFUSAL"
+    else:
+        found = entry._on_disk_state(
+            run_id=BASELINE_RUN_ID, authorization_id=AUTHORIZATION_ID, **roots
+        )
+        action = recovery.START_FRESH if found is None else recovery.decide(found["decision"])
+
+    before_next = _case_tree_entries(repository_root)
+    assert before_next == PRISTINE_CASE_TREE
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=NEXT_NOW,
+        **request,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    after_next = _case_tree_entries(repository_root)
+    assert _next_tree_changes(before_next, after_next) == []
+
+    manifest = (store_root / "runs" / BASELINE_RUN_ID / "manifest.json").is_file()
+    seal: tuple[str, ...] | None = None
+    final_event_last: bool | None = None
+    stopped_at = "-"
+    if manifest:
+        state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+        seal = _checker(state)
+        final_event_last = chain.current_state(state["events"]) in lifecycle.FINAL_STATES
+        if state["record"] is not None and state["record"]["stopped_at"] is not None:
+            stopped_at = state["record"]["stopped_at"]
+    observed = {
+        "action": action,
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": seal,
+        "final_event_last": final_event_last,
+    }
+    return {
+        "observed": observed,
+        "manifest": manifest,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "store_root": store_root,
+        "repository_root": repository_root,
+    }
+
+
+def drive_recovery_row_with_the_next_tree_checked(
+    row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict:
+    """A checked copy of `drive_recovery_row` (R44-66), which is not edited: the same body, with
+    the case tree checked pristine before the third invocation (R44-67) and measured around it
+    against the empty `NEXT_INVOCATION_ENTITLEMENT`. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    number, path, _name, side = row[:4]
+    index = (number - FIRST_RECOVERY_ROW[path]) // 2 + 1
+    overrides = RECOVERY_PATHS[path][2]
+    counts = _counting_seams(monkeypatch)
+    roots = _start(path, tmp_path, monkeypatch)
+    store_root, repository_root = roots["store_root"], roots["repository_root"]
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, []))
+    with pytest.raises(SimulatedCrash):
+        _run(
+            store_root,
+            repository_root,
+            consumed_ids=store.read_consumed_ids(**roots),
+            now=NEXT_NOW,
+            **overrides,
+        )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+    before_next = _case_tree_entries(repository_root)
+    assert before_next == PRISTINE_CASE_TREE
+
+    recorded = dispatch_recorder(monkeypatch)
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=THIRD_NOW,
+        **overrides,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    after_next = _case_tree_entries(repository_root)
+    assert _next_tree_changes(before_next, after_next) == []
+
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    record = state["record"]
+    stopped_at = "-" if record is None or record["stopped_at"] is None else record["stopped_at"]
+    observed = {
+        "action": dispatched_action(row, recorded),
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": _checker(state),
+        "final_event_last": chain.current_state(state["events"]) in lifecycle.FINAL_STATES,
+        "consumption_problems": consumption_problems(store_root),
+        "consumed_events": consumed_event_names(store_root),
+    }
+    return {
+        "observed": observed,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "index": index,
+    }
+
+
+def drive_verify_row_with_the_next_tree_checked(
+    row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict:
+    """A checked copy of `drive_verify_row` (R44-66), which is not edited: the same body, with
+    the case tree checked pristine before the third invocation (R44-67) and measured around it
+    against the empty `NEXT_INVOCATION_ENTITLEMENT`. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    side = row[3]
+    index = _verify_key(row)[0]
+    counts = _counting_seams(monkeypatch)
+    roots = _crashed_case(*VERIFY_START, tmp_path, monkeypatch)
+    store_root, repository_root = roots["store_root"], roots["repository_root"]
+    monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, []))
+    with pytest.raises(SimulatedCrash):
+        _run(
+            store_root,
+            repository_root,
+            consumed_ids=store.read_consumed_ids(**roots),
+            now=NEXT_NOW,
+        )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+    before_next = _case_tree_entries(repository_root)
+    assert before_next == PRISTINE_CASE_TREE
+
+    recorded = dispatch_recorder(monkeypatch)
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=THIRD_NOW,
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    after_next = _case_tree_entries(repository_root)
+    assert _next_tree_changes(before_next, after_next) == []
+
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    record = state["record"]
+    stopped_at = "-" if record is None or record["stopped_at"] is None else record["stopped_at"]
+    observed = {
+        "action": dispatched_action(row, recorded),
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": _checker(state),
+        "final_event_last": chain.current_state(state["events"]) in lifecycle.FINAL_STATES,
+        "consumption_problems": consumption_problems(store_root),
+        "consumed_events": consumed_event_names(store_root),
+    }
+    return {
+        "observed": observed,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "index": index,
+    }
+
+
+@pytest.mark.parametrize("row", ROWS, ids=[_row_id(row) for row in ROWS])
+def test_crash_matrix_rows_with_the_next_invocation_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-66: rows 1-24 driven through the checked copy of `drive_row`."""
+    before = _module_state()
+    driven = drive_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert _module_state_changes(before) == []
+
+
+@pytest.mark.parametrize("row", RECOVERY_ROWS, ids=[_recovery_row_id(row) for row in RECOVERY_ROWS])
+def test_recovery_matrix_rows_with_the_next_invocation_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-66: rows 25-40 driven through the checked copy of `drive_recovery_row`."""
+    before = _module_state()
+    driven = drive_recovery_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert _module_state_changes(before) == []
+
+
+@pytest.mark.parametrize("row", VERIFY_ROWS, ids=[_recovery_row_id(row) for row in VERIFY_ROWS])
+def test_verify_matrix_rows_with_the_next_invocation_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-66: rows 41-44 driven through the checked copy of `drive_verify_row`."""
+    before = _module_state()
+    driven = drive_verify_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert driven["published"] == VERIFY_THIRD_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []

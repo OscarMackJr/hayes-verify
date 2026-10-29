@@ -581,3 +581,92 @@ checks, each with a phantom-publish control, additively, for the six seal paths 
 It is followed by a review round and a re-verification. It does not rule on whether the full suite is
 run again after 44-15; that is to be asked separately. It accepts nothing: T-44-53c and T-44-55c stay
 unruled planner rows.
+
+# Review round 3 rulings (R44-52..R44-55)
+
+Source: the orchestrator's own AskUserQuestion, four questions in one call, on 2026-10-29. It was asked
+after `44-REVIEW-GAPCLOSURE-3.md` (HR44-01..04: 0 Critical, 2 Warning, 2 Info) was committed alone at
+`fb27abb5b3`. HEAD was `fb27abb5b3` and porcelain 268. No option was marked "(Recommended)". No
+free-text note was given.
+
+## R44-52, header "HR44 review" (verbatim)
+
+**Question:** The deep review of gap plan 44-15 (44-REVIEW-GAPCLOSURE-3.md, fb27abb5b3) found 0
+Critical, 2 Warning, 2 Info. The Warnings: HR44-01, the `spent` plant can't tell SEAL_BLOCKED_SPENT
+from the resume-authorization seal, so threat row T-44-60's "that source only" claim has no test
+behind it. HR44-02, `_unfault_and_check` checks only what its own remover reset, and the
+assembly_changed and bound_changed faults leave the criteria file changed, so rows 63-66 and 71-74
+run their next invocation over a changed tree. The Infos: HR44-03, FINISH_SEAL's completeness check
+covers only its SEALED arm. HR44-04, no control shows a plant leaves sibling sources alone. How
+should HR44-01..04 be disposed?
+
+**Options offered:**
+- "Fix all four (gap plan 44-16)": A test-only, additive gap plan 44-16 fixes HR44-01..04, followed by
+  another review round. No src change.
+- "Fix Warnings; accept Infos": 44-16 fixes HR44-01 and HR44-02 only. HR44-03 and HR44-04 are recorded
+  as accepted known risk, citing this ruling.
+- "Accept all four": No code change. All four are recorded as accepted known risk, citing this
+  ruling, and re-verification can proceed.
+- "Defer all four": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all four (gap plan 44-16)"
+
+## R44-53, header "Extra paths" (verbatim)
+
+**Question:** While planning 44-15, the planner found two more seal paths that have no crash-matrix
+rows. Both sit only under its accept row T-44-66, which you have never ruled on: (a) the
+FAILED-interrupted arm of VERIFY_PACKAGE_THEN_SEAL; (b) a resumed run (RESUME) continuing through
+`_run_opened` to its seal. R44-51 named six paths and neither of these. How should these two paths
+be handled?
+
+**Options offered:**
+- "Cover both in the next gap plan": Rows, completeness checks and phantom-publish controls for (a)
+  and (b), additively, in the same test-only gap plan as any HR44 fixes (or a plan of their own if no
+  HR44 fix is ruled).
+- "Accept as known risk": T-44-66 stands as your accepted risk, citing this ruling. No code change.
+- "Defer to tech debt": Recorded as an open item beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Cover both in the next gap plan"
+
+## R44-54, header "Full suite" (verbatim)
+
+**Question:** The governed six-shard full suite ran at 424281070e, before gap plan 44-15. Since then
+44-15 has added test code only (tests/test_run_service_crash_matrix.py and its suite_estimates
+entry). Gate (a) reads 789 passed and the crash matrix 143 passed. R44-51 left the rerun question
+open. Should the governed full suite (about 3 h) run again before Phase 44 is re-verified?
+
+**Options offered:**
+- "Rerun after the last gap plan": Run it once, after any further gap plan (44-16) is committed and
+  reviewed, and before re-verification. If no further gap plan is ruled, run it now.
+- "Rerun now": Run it now on HEAD, and again after any further gap plan.
+- "No rerun": Rely on gate (a) and the crash-matrix runs. The verification report records that the
+  full suite predates 44-15, citing this ruling.
+
+**Selection (verbatim):** "Rerun after the last gap plan"
+
+## R44-55, header "Security rec" (verbatim)
+
+**Question:** Ruling R44-32 accepted WR44-06 and names Phase 44's security record, but
+44-SECURITY.md does not exist yet. 44-VERIFICATION.md points at it. What should happen with
+44-SECURITY.md?
+
+**Options offered:**
+- "Create it before re-verify": Run gsd-secure-phase for Phase 44 (writes 44-SECURITY.md, recording
+  the WR44-06 accept under R44-32) before the re-verification.
+- "Create it after re-verify": Re-verify first, then run gsd-secure-phase before Phase 44 closes.
+- "Record in verification only": No 44-SECURITY.md. The WR44-06 accept stays recorded in
+  44-RULINGS-REVIEW.md and 44-VERIFICATION.md only.
+
+**Selection (verbatim):** "Create it before re-verify"
+
+**Scope.**
+- R44-52 authorizes a test-only, additive gap plan 44-16 that fixes HR44-01..04, followed by a review
+  round. It authorizes no src change. It accepts nothing.
+- R44-53 adds to that same plan rows, completeness checks and phantom-publish controls for the two
+  T-44-66 paths: (a) the FAILED-interrupted arm of VERIFY_PACKAGE_THEN_SEAL and (b) RESUME continuing
+  through `_run_opened` to its seal. T-44-66 is not accepted by this ruling.
+- R44-54 orders one governed full-suite run after 44-16 is committed and reviewed, before
+  re-verification. If that review round leads to a further gap plan, this ruling does not say which
+  plan is "the last"; that is to be asked if it arises.
+- R44-55 orders gsd-secure-phase for Phase 44 to write 44-SECURITY.md before re-verification.
+- None of these rules on T-44-53c, T-44-55c or T-44-59c, or on any finding a later review raises.

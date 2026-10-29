@@ -3801,3 +3801,990 @@ def test_only_the_criteria_writing_faults_leave_the_case_tree_changed(
     assert _case_tree_bytes(repository) == before
     assert entry._bound_files_unchanged(repository) is True
     monkeypatch.undo()
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-16: the VERIFY FAILED arm, RESUME to its seal, and FINISH_SEAL over BLOCKED and
+# FAILED (R44-53, HR44-03)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-53 named the two T-44-66 paths: (a) the FAILED-interrupted arm of VERIFY_PACKAGE_THEN_SEAL
+# (`verify_failed`) and (b) RESUME continuing through `_run_opened` to its seal (`resume`).
+# HR44-03 asked for FINISH_SEAL's BLOCKED and FAILED arms (`finish_blocked`, `finish_failed`).
+# Planner's reading 5, not a ruling: (b) is the run resumed from row 8's residue through
+# `_existing_run`'s RESUME branch into `_run_opened`, to its SEALED seal; the completeness test
+# observes every publish of that invocation (prefix 0), so a publish added in the RESUME branch
+# body is caught too.
+#
+# SC5 is NOT met for rows 84-85 under R44-56: a crash inside the VERIFY FAILED-interrupted seal
+# leaves a consumed run without an outcome. Open until the developer rules again before
+# re-verification. Rows 84-85 are pinned as unchanged src behaves today and exempted from exactly
+# two SC5 checks only through `SC5_UNRULED_EXCEPTION_ROWS`. Row 86 stays under R44-13 through
+# `R44_13_RULED_ROWS`. T-44-66 is not accepted by this.
+
+# path: the clean-run publish index and side the sealing invocation starts from, or None for a
+# fresh case. The key order is the table's path order.
+EXTRA_SEAL_STARTS: Final[dict[str, tuple[int, str] | None]] = {
+    "verify_failed": (9, "after"),
+    "resume": (4, "after"),
+    "finish_blocked": (4, "after"),
+    "finish_failed": None,
+}
+EXTRA_SEAL_PREFIX: Final[dict[str, int]] = {
+    "verify_failed": 0,
+    "resume": 0,
+    "finish_blocked": 0,
+    "finish_failed": 0,
+}
+# path: (the sealing invocation's `now`, the next invocation's `now`).
+EXTRA_SEAL_INSTANTS: Final[dict[str, tuple[str, str]]] = {
+    "verify_failed": ("2026-10-17T12:00:07Z", "2026-10-17T12:00:09Z"),
+    "resume": ("2026-10-17T12:00:07Z", "2026-10-17T12:00:09Z"),
+    "finish_blocked": ("2026-10-17T12:00:09Z", "2026-10-17T12:00:11Z"),
+    "finish_failed": ("2026-10-17T12:00:07Z", "2026-10-17T12:00:09Z"),
+}
+FIRST_EXTRA_SEAL_ROW: Final[dict[str, int]] = {
+    "verify_failed": 83,
+    "resume": 87,
+    "finish_blocked": 101,
+    "finish_failed": 103,
+}
+# Pre-registered at planning (44-16-PLAN.md): each sealing invocation's publishes, in order.
+EXPECTED_EXTRA_SEAL_BOUNDARIES: Final[dict[str, list[str]]] = {
+    "verify_failed": ["terminal.json", "0007-FAILED.json"],
+    "resume": [
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    "finish_blocked": ["0004-BLOCKED.json"],
+    "finish_failed": ["0007-FAILED.json"],
+}
+# path: the sealing invocation's terminal state, reason, exit, terminal-record cause, terminal
+# record sha256 and package sha256.
+EXTRA_SEAL_ENVELOPES: Final[dict[str, tuple]] = {
+    "verify_failed": (
+        "FAILED",
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+        31,
+        None,
+        "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+        None,
+    ),
+    "resume": (
+        "SEALED",
+        None,
+        0,
+        None,
+        "b9acca0f650a588165ae8aa450d4ce19e3fdc891ca9b7f3a369f0120b5d493cc",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+    ),
+    "finish_blocked": (
+        "BLOCKED",
+        "SVC_APPLICABILITY_NOT_BOUND",
+        30,
+        None,
+        "49b53e16f1aedc035657a9f6966222df000da95718665b3014db84f669e5625f",
+        None,
+    ),
+    "finish_failed": (
+        "FAILED",
+        "SVC_RUN_RAISED_UNEXPECTEDLY",
+        31,
+        None,
+        "33af3c5b13d39fd770f91ed3eeed4f2ff595115c0e7063839f36eca027e9f370",
+        None,
+    ),
+}
+# path: 44-15's plant key. The 5-tuples alone would also match another call site (the
+# SEAL_FAILED_INTERRUPTED tail for `verify_failed`, the clean run's SEALED seal for `resume`);
+# the sited plants below tell them apart.
+EXTRA_SEAL_PLANTS: Final[dict[str, tuple | str]] = {
+    "verify_failed": (
+        "_existing_run",
+        "FAILED",
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+        None,
+        None,
+    ),
+    "resume": ("_run_opened", "SEALED", None, None, None),
+    "finish_blocked": "_finishable",
+    "finish_failed": "_finishable",
+}
+EXTRA_SEAL_PLANT_SITES: Final[dict[str, tuple[str, int, str | None] | str]] = {
+    "verify_failed": ("_existing_run", 4, None),
+    "resume": ("_run_opened", 6, "_existing_run"),
+    "finish_blocked": "BLOCKED",
+    "finish_failed": "FAILED",
+}
+# path: the sealing invocation's publishes under its sited plant, installed before the start.
+EXTRA_SEAL_PHANTOM_OBSERVED: Final[dict[str, list[str]]] = {
+    "verify_failed": ["phantom.json", "terminal.json", "0007-FAILED.json"],
+    "resume": [
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "phantom.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    "finish_blocked": ["phantom.json", "0004-BLOCKED.json"],
+    "finish_failed": ["phantom.json", "0007-FAILED.json"],
+}
+EXTRA_SEAL_PHANTOM_INDEX: Final[dict[str, int]] = {
+    "verify_failed": 1,
+    "resume": 6,
+    "finish_blocked": 1,
+    "finish_failed": 1,
+}
+# Row: the next invocation's publishes, then its envelope's terminal record sha256, package
+# sha256 and reason code.
+EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
+    83: (
+        ["terminal.json", "0007-SEALED.json"],
+        "b7be6df0d8f4c5ab5d6294babd4d31e4fdc5d9ab83bfabcb1339ab042b0b3d21",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    84: ([], None, None, "STORE_LOG_NOT_INTACT"),
+    85: ([], None, None, "STORE_LOG_NOT_INTACT"),
+    86: ([], None, None, "STORE_LOG_NOT_INTACT"),
+    87: (
+        [
+            "RSA-PHASE41-TEST-01.json",
+            "0004-CONSUMED.json",
+            "0005-ACQUIRING.json",
+            "0006-EVALUATING.json",
+            "package.json",
+            "terminal.json",
+            "0007-SEALED.json",
+        ],
+        "b7be6df0d8f4c5ab5d6294babd4d31e4fdc5d9ab83bfabcb1339ab042b0b3d21",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    88: (
+        ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
+        "62fcc174a543715ef773f57909e8d1e7790c4a1a5f1cd13c847f7cc12f678195",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    89: (
+        ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
+        "62fcc174a543715ef773f57909e8d1e7790c4a1a5f1cd13c847f7cc12f678195",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    90: (
+        ["terminal.json", "0005-FAILED.json"],
+        "62fcc174a543715ef773f57909e8d1e7790c4a1a5f1cd13c847f7cc12f678195",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    91: (
+        ["terminal.json", "0005-FAILED.json"],
+        "62fcc174a543715ef773f57909e8d1e7790c4a1a5f1cd13c847f7cc12f678195",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    92: (
+        ["terminal.json", "0006-FAILED.json"],
+        "4bb62ed1d22a75add2132debfda75612207468f57e72be38071ba8e53e7bc0cf",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    93: (
+        ["terminal.json", "0006-FAILED.json"],
+        "4bb62ed1d22a75add2132debfda75612207468f57e72be38071ba8e53e7bc0cf",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    94: (
+        ["terminal.json", "0007-FAILED.json"],
+        "bde85b1d6e4b2025f29cccd680074c6789367cdeb15fa0204aa2fd7aea82f4b9",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    95: (
+        ["terminal.json", "0007-FAILED.json"],
+        "bde85b1d6e4b2025f29cccd680074c6789367cdeb15fa0204aa2fd7aea82f4b9",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    96: (
+        ["terminal.json", "0007-SEALED.json"],
+        "b7be6df0d8f4c5ab5d6294babd4d31e4fdc5d9ab83bfabcb1339ab042b0b3d21",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    97: (
+        ["terminal.json", "0007-SEALED.json"],
+        "b7be6df0d8f4c5ab5d6294babd4d31e4fdc5d9ab83bfabcb1339ab042b0b3d21",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    98: (
+        ["0007-SEALED.json"],
+        "b9acca0f650a588165ae8aa450d4ce19e3fdc891ca9b7f3a369f0120b5d493cc",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    99: (
+        ["0007-SEALED.json"],
+        "b9acca0f650a588165ae8aa450d4ce19e3fdc891ca9b7f3a369f0120b5d493cc",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    100: (
+        [],
+        "b9acca0f650a588165ae8aa450d4ce19e3fdc891ca9b7f3a369f0120b5d493cc",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        None,
+    ),
+    101: (
+        ["0004-BLOCKED.json"],
+        "49b53e16f1aedc035657a9f6966222df000da95718665b3014db84f669e5625f",
+        None,
+        "SVC_APPLICABILITY_NOT_BOUND",
+    ),
+    102: (
+        [],
+        "49b53e16f1aedc035657a9f6966222df000da95718665b3014db84f669e5625f",
+        None,
+        "SVC_APPLICABILITY_NOT_BOUND",
+    ),
+    103: (
+        ["0007-FAILED.json"],
+        "33af3c5b13d39fd770f91ed3eeed4f2ff595115c0e7063839f36eca027e9f370",
+        None,
+        "SVC_RUN_RAISED_UNEXPECTEDLY",
+    ),
+    104: (
+        [],
+        "33af3c5b13d39fd770f91ed3eeed4f2ff595115c0e7063839f36eca027e9f370",
+        None,
+        "SVC_RUN_RAISED_UNEXPECTEDLY",
+    ),
+}
+# path: the CONSUMED event names after the next invocation.
+EXTRA_SEAL_CONSUMED_EVENTS: Final[dict[str, list[str]]] = {
+    "verify_failed": ["0004-CONSUMED.json"],
+    "resume": ["0004-CONSUMED.json"],
+    "finish_blocked": [],
+    "finish_failed": ["0004-CONSUMED.json"],
+}
+# The one row whose next invocation acquires: the crash came before the ledger record, so RESUME
+# runs again and acquires once. Its acquisitions over all invocations are still 1.
+EXTRA_ACQUIRING_ROWS: Final[tuple[int, ...]] = (87,)
+
+# R44-56, "Pin as a named SC5 exception": SC5 is NOT met for these rows (a consumed run without an
+# outcome). Open until the developer rules again before re-verification. This accepts nothing and
+# authorizes no src change; the rows are pinned as unchanged src behaves today, and exempted from
+# exactly these two SC5 checks only through this constant.
+SC5_UNRULED_EXCEPTION_ROWS: Final[tuple[int, ...]] = (84, 85)
+SC5_UNRULED_EXCEPTION_PROBLEMS: Final[tuple[str, ...]] = (
+    "SC5 final_event_last: the run does not end with its final event",
+    "SC5 seal_problems: ('TERMINAL_RECORD_ORPHANED',)",
+)
+# R44-13 ("DS-6 stray"): "Exit 33, accepted and tested". Row 86 stays under that ruling.
+R44_13_RULED_ROWS: Final[tuple[int, ...]] = (86,)
+R44_13_RULED_PROBLEMS: Final[tuple[str, ...]] = (
+    "SC5 seal_problems: ('TERMINAL_PACKAGE_PRESENCE_MISMATCH',)",
+)
+
+# By hand, never generated, in `RECOVERY_ROWS`'s columns: row, path, publish name, side,
+# next-invocation action, end state, exit, stopped_at, acquisitions (next invocation, all
+# invocations), rebuilds (next invocation), ledger records, journal entries.
+EXTRA_SEAL_ROWS: Final[tuple[tuple, ...]] = (
+    (
+        83,
+        "verify_failed",
+        "terminal.json",
+        "before",
+        "VERIFY_PACKAGE_THEN_SEAL",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        1,
+        1,
+        0,
+    ),
+    (
+        84,
+        "verify_failed",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "-",
+        33,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        85,
+        "verify_failed",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "-",
+        33,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        86,
+        "verify_failed",
+        "0007-FAILED.json",
+        "after",
+        "REFUSE_NOT_INTACT",
+        "-",
+        33,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        87,
+        "resume",
+        "RSA-PHASE41-TEST-01.json",
+        "before",
+        "RESUME",
+        "SEALED",
+        0,
+        "-",
+        (1, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        88,
+        "resume",
+        "RSA-PHASE41-TEST-01.json",
+        "after",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        89,
+        "resume",
+        "0004-CONSUMED.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        90,
+        "resume",
+        "0004-CONSUMED.json",
+        "after",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        91,
+        "resume",
+        "0005-ACQUIRING.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "CONSUMED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        92,
+        "resume",
+        "0005-ACQUIRING.json",
+        "after",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "ACQUIRING",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        93,
+        "resume",
+        "0006-EVALUATING.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "ACQUIRING",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        94,
+        "resume",
+        "0006-EVALUATING.json",
+        "after",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        95,
+        "resume",
+        "package.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        96,
+        "resume",
+        "package.json",
+        "after",
+        "VERIFY_PACKAGE_THEN_SEAL",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        1,
+        1,
+        0,
+    ),
+    (
+        97,
+        "resume",
+        "terminal.json",
+        "before",
+        "VERIFY_PACKAGE_THEN_SEAL",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        1,
+        1,
+        0,
+    ),
+    (98, "resume", "terminal.json", "after", "FINISH_SEAL", "SEALED", 0, "-", (0, 1), 0, 1, 0),
+    (99, "resume", "0007-SEALED.json", "before", "FINISH_SEAL", "SEALED", 0, "-", (0, 1), 0, 1, 0),
+    (
+        100,
+        "resume",
+        "0007-SEALED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        101,
+        "finish_blocked",
+        "0004-BLOCKED.json",
+        "before",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        102,
+        "finish_blocked",
+        "0004-BLOCKED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        103,
+        "finish_failed",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        104,
+        "finish_failed",
+        "0007-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+)
+
+# Every `globals()["_seal"](...)` call site of the entry module, per function in source order:
+# the unparsed `reason_code` keyword. The string "None" is an explicit `reason_code=None`; the
+# Python value None is a call with no `reason_code` keyword (it passes `**interrupted`).
+EXPECTED_SEAL_CALL_SITES: Final[dict[str, list[str | None]]] = {
+    "_existing_run": [
+        "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
+        "terminal.SVC_RESUME_INPUT_CHANGED",
+        "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
+        "None",
+        None,
+        None,
+    ],
+    "_run_opened": [
+        "code",
+        "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
+        "terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        "terminal.SVC_FIXTURE_ASSEMBLY_REFUSED",
+        "terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        "terminal.SVC_PACKAGE_PUBLISH_REFUSED",
+        "None",
+        "terminal.SVC_RUN_RAISED_UNEXPECTEDLY",
+    ],
+}
+# `(function, ordinal)`: the sources that cover that call site.
+SEAL_CALL_SITE_SOURCES: Final[dict[tuple[str, int], tuple[str, ...]]] = {
+    ("_existing_run", 0): ("spent",),
+    ("_existing_run", 1): ("drift",),
+    ("_existing_run", 2): ("resume_auth",),
+    ("_existing_run", 3): ("verify",),
+    ("_existing_run", 4): ("verify_failed",),
+    ("_existing_run", 5): ("interrupted",),
+    ("_run_opened", 0): ("input",),
+    ("_run_opened", 1): ("race",),
+    ("_run_opened", 2): ("assembly_changed",),
+    ("_run_opened", 3): ("assembly_refused",),
+    ("_run_opened", 4): ("bound_changed",),
+    ("_run_opened", 5): ("package_refused",),
+    ("_run_opened", 6): ("clean", "resume"),
+    ("_run_opened", 7): ("raised",),
+}
+
+
+def _raise_planted_uncoded_error(**_arguments: object) -> object:
+    raise KeyError("planted uncoded error")
+
+
+def _extra_seal_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dict:
+    """The residue the start leaves for `finish_blocked` (the `input` sealing invocation crashed
+    after `terminal.json`) and `finish_failed` (a fresh run sealed FAILED by the R43-04 handler,
+    crashed after `terminal.json`); returns the overrides of every later invocation.
+
+    The rebindings go through a local MonkeyPatch, undone in `finally`. Then no binding of
+    `entry`, `store` or `fixture_run` may differ from the set-up's entry (T-44-75)."""
+    before = tuple(dict(vars(module)) for module in SNAPSHOT_MODULES)
+    overrides: dict = {}
+    patch = pytest.MonkeyPatch()
+    try:
+        if path == "finish_blocked":
+            overrides = {
+                "applicability_records": seam_applicability_records(sorted(PINNED_RECORDS))
+            }
+            patch.setattr(store, "_publish_exclusive", crashing_seam(1, "after", []))
+            with pytest.raises(SimulatedCrash):
+                _run(
+                    roots["store_root"],
+                    roots["repository_root"],
+                    now="2026-10-17T12:00:07Z",
+                    consumed_ids=store.read_consumed_ids(**roots),
+                    **overrides,
+                )
+        elif path == "finish_failed":
+            patch.setattr(fixture_run, "build_document", _raise_planted_uncoded_error)
+            patch.setattr(store, "_publish_exclusive", crashing_seam(9, "after", []))
+            with pytest.raises(SimulatedCrash):
+                _run(roots["store_root"], roots["repository_root"], now="2026-10-17T12:00:00Z")
+    finally:
+        patch.undo()
+    assert _rebindings_since(before) == []
+    return overrides
+
+
+def _install_extra_seal_fault(
+    path: str, roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`verify_failed`'s fault, for the sealing invocation only: the rebuild raises an uncoded
+    error, so `_verified_rebuild` returns None (R44-27) and the run seals FAILED interrupted."""
+    if path == "verify_failed":
+        monkeypatch.setattr(fixture_run, "build_document", _raise_planted_uncoded_error)
+
+
+# The per-table values the generic seal helpers read (the same keys as `SEAL_TABLE`).
+EXTRA_SEAL_TABLE: Final[dict] = {
+    "starts": EXTRA_SEAL_STARTS,
+    "prefix": EXTRA_SEAL_PREFIX,
+    "instants": EXTRA_SEAL_INSTANTS,
+    "first": FIRST_EXTRA_SEAL_ROW,
+    "boundaries": EXPECTED_EXTRA_SEAL_BOUNDARIES,
+    "envelopes": EXTRA_SEAL_ENVELOPES,
+    "plants": EXTRA_SEAL_PLANTS,
+    "set_up": _extra_seal_set_up,
+    "fault": _snapshot_then(_install_extra_seal_fault),
+    "unfault": _unfault_restore_and_check,
+    "empty_consumed": (),
+}
+
+
+def extra_seal_row_problems(row: tuple, observed: dict) -> list[str]:
+    """`recovery_row_problems` with every SC5 check run on every row, then: for a row in
+    `EXTRA_ACQUIRING_ROWS`, only the "SC5 acq_next" problem dropped (the column is still compared
+    exactly); for a row in `SC5_UNRULED_EXCEPTION_ROWS` (R44-56) or `R44_13_RULED_ROWS` (R44-13),
+    each named exempted string removed exactly once, and one that is not observed reported; and
+    any consumption problem reported."""
+    problems = recovery_row_problems(row, {**observed, "consumption_problems": []})
+    if row[0] in EXTRA_ACQUIRING_ROWS:
+        problems = [problem for problem in problems if not problem.startswith("SC5 acq_next")]
+    if row[0] in SC5_UNRULED_EXCEPTION_ROWS:
+        exempted: tuple[str, ...] = SC5_UNRULED_EXCEPTION_PROBLEMS
+    elif row[0] in R44_13_RULED_ROWS:
+        exempted = R44_13_RULED_PROBLEMS
+    else:
+        exempted = ()
+    for text in exempted:
+        if text in problems:
+            problems.remove(text)
+        else:
+            problems.append(f"exempted problem not observed: {text}")
+    if observed.get("consumption_problems") != []:
+        problems.append(f"SC5 consumption: {observed.get('consumption_problems')!r}")
+    return problems
+
+
+def test_every_extra_seal_write_boundary_has_two_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_seal_boundaries(EXTRA_SEAL_TABLE, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_EXTRA_SEAL_BOUNDARIES
+    assert len(EXTRA_SEAL_ROWS) == 22
+    assert seal_matrix_problems(EXTRA_SEAL_TABLE, EXTRA_SEAL_ROWS, observed) == []
+
+
+def test_the_extra_seal_completeness_check_fires_when_a_row_is_dropped() -> None:
+    expected = EXPECTED_EXTRA_SEAL_BOUNDARIES
+    assert seal_matrix_problems(EXTRA_SEAL_TABLE, EXTRA_SEAL_ROWS, expected) == []
+    for position, row in enumerate(EXTRA_SEAL_ROWS):
+        dropped = EXTRA_SEAL_ROWS[:position] + EXTRA_SEAL_ROWS[position + 1 :]
+        path, index, name, side = _seal_key(EXTRA_SEAL_TABLE, row)
+        assert seal_matrix_problems(EXTRA_SEAL_TABLE, dropped, expected) == [
+            f"missing row {path} {index} {name} {side}"
+        ], row
+
+
+@pytest.mark.parametrize("path", list(EXTRA_SEAL_STARTS), ids=list(EXTRA_SEAL_STARTS))
+def test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-53, HR44-03: a publish is planted in memory into this source's call site only,
+    through the real publish seam. The new check reports both sides of it; the clean-run,
+    recovery and VERIFY checks, in the same leg, do not; across all fourteen sources and the
+    resume-authorization input only this source shows it."""
+    plant = EXTRA_SEAL_PLANTS[path]
+    site = EXTRA_SEAL_PLANT_SITES[path]
+    install_sited_seal_phantom(plant, site, monkeypatch)
+    observed = observed_seal_boundaries(EXTRA_SEAL_TABLE, tmp_path, monkeypatch, paths=[path])
+    assert observed[path] == EXTRA_SEAL_PHANTOM_OBSERVED[path], observed
+    rows = _rows_of(EXTRA_SEAL_ROWS, (path,))
+    problems = seal_matrix_problems(EXTRA_SEAL_TABLE, rows, observed)
+    index = EXTRA_SEAL_PHANTOM_INDEX[path]
+    assert f"missing row {path} {index} phantom.json before" in problems, problems
+    assert f"missing row {path} {index} phantom.json after" in problems, problems
+    # With the plant still installed, the clean-run, recovery and VERIFY checks are blind to it.
+    clean = observed_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert clean == EXPECTED_BOUNDARIES
+    assert matrix_problems(ROWS, clean) == []
+    recovered = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert recovered == EXPECTED_RECOVERY_BOUNDARIES
+    assert recovery_matrix_problems(RECOVERY_ROWS, recovered) == []
+    verified = observed_verify_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert verified == EXPECTED_VERIFY_BOUNDARIES
+    assert verify_matrix_problems(VERIFY_ROWS, verified) == []
+    monkeypatch.undo()
+
+    everything = observed_every_seal_source(
+        (SEAL_TABLE, FRESH_FAILED_TABLE, EXTRA_SEAL_TABLE),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_sited_seal_phantom(plant, site, patch),
+        include_crosstalk=True,
+    )
+    monkeypatch.undo()
+    assert [name for name, names in everything.items() if "phantom.json" in names] == [path]
+    expected_all = {
+        **EXPECTED_SEAL_BOUNDARIES,
+        **EXPECTED_FRESH_FAILED_BOUNDARIES,
+        **EXPECTED_EXTRA_SEAL_BOUNDARIES,
+    }
+    for name, names in everything.items():
+        if name not in (path, CROSSTALK_PATH):
+            assert names == expected_all[name], (name, everything)
+    assert everything[CROSSTALK_PATH] == EXPECTED_CROSSTALK_BOUNDARIES, everything
+
+    restored = observed_seal_boundaries(EXTRA_SEAL_TABLE, tmp_path, monkeypatch, paths=[path])
+    monkeypatch.undo()
+    assert restored[path] == EXPECTED_EXTRA_SEAL_BOUNDARIES[path]
+    assert seal_matrix_problems(EXTRA_SEAL_TABLE, rows, restored) == []
+
+
+def test_the_extra_seal_rows_are_spelled_by_hand() -> None:
+    assert [row[0] for row in EXTRA_SEAL_ROWS] == list(range(83, 105))
+    for row in EXTRA_SEAL_ROWS:
+        assert len(row) == 12, row
+        number, path, name, side, action, end_state, exit_code, stopped_at = row[:8]
+        acquisitions, rebuilds, ledger, journal = row[8:]
+        assert type(number) is int and type(name) is str, row
+        assert side == ("before" if number % 2 else "after"), row
+        assert path in EXTRA_SEAL_STARTS, row
+        assert action in recovery.ACTIONS, row
+        assert end_state in ("SEALED", "BLOCKED", "FAILED", "-"), row
+        assert exit_code in (0, 30, 31, 33), row
+        assert stopped_at in ("-", "AUTHORIZED", "CONSUMED", "ACQUIRING", "EVALUATING"), row
+        assert type(acquisitions) is tuple and len(acquisitions) == 2, row
+        assert all(type(count) is int for count in acquisitions), row
+        assert all(type(count) is int for count in (rebuilds, ledger, journal)), row
+
+    # By AST: the value bound to EXTRA_SEAL_ROWS holds only tuples and constants -- no call,
+    # comprehension, loop, name or operator.
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    values = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "EXTRA_SEAL_ROWS"
+    ]
+    assigned = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "EXTRA_SEAL_ROWS"
+            for target in node.targets
+        )
+    ]
+    assert len(values) == 1 and assigned == []
+    [value] = values
+    assert isinstance(value, ast.Tuple) and len(value.elts) == 22
+    assert all(isinstance(element, ast.Tuple) for element in value.elts)
+    kinds = {type(node) for node in ast.walk(value)}
+    assert kinds <= {ast.Tuple, ast.Constant, ast.Load}, kinds
+
+
+@pytest.mark.parametrize(
+    "row", EXTRA_SEAL_ROWS, ids=[_recovery_row_id(row) for row in EXTRA_SEAL_ROWS]
+)
+def test_extra_seal_matrix_rows(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    driven = drive_seal_row(EXTRA_SEAL_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    assert extra_seal_row_problems(row, observed) == [], (
+        extra_seal_row_problems(row, observed),
+        observed,
+    )
+    assert observed["consumed_events"] == EXTRA_SEAL_CONSUMED_EVENTS[row[1]], observed
+    published, terminal_sha256, package_sha256, reason = EXTRA_SEAL_NEXT[row[0]]
+    assert driven["published"] == published, driven["published"]
+    envelope = driven["envelope"]
+    assert envelope["terminal_record_sha256"] == terminal_sha256, envelope
+    assert envelope["package_sha256"] == package_sha256, envelope
+    assert envelope["reason_code"] == reason, envelope
+    temporaries = [
+        entry_path for entry_path, _data in driven["residue"] if "/.record-" in f"/{entry_path}"
+    ]
+    if row[3] == "before":
+        assert [entry_path.rsplit("/", 1)[-1] for entry_path in temporaries] == [
+            f".record-crash{driven['prefix'] + driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []
+
+
+def test_every_seal_call_site_is_pinned_and_named() -> None:
+    """Every `_seal` call site of the entry module, found by AST, is pinned and has a named
+    source; every sited plant names a site its own path covers."""
+    sites = _seal_call_sites()
+    assert set(SEAL_CALL_SITE_SOURCES) == {
+        (function, ordinal) for function, found in sites.items() for ordinal in range(len(found))
+    }
+    assert {
+        function: [reason for _first, _last, reason in found] for function, found in sites.items()
+    } == EXPECTED_SEAL_CALL_SITES
+    assert tuple(sites) == SEAL_CALL_SITE_FUNCTIONS
+    named = {
+        *SEAL_STARTS,
+        *FRESH_FAILED_STARTS,
+        *EXTRA_SEAL_STARTS,
+        *RECOVERY_PATHS,
+        "verify",
+        "clean",
+    }
+    for site, sources in SEAL_CALL_SITE_SOURCES.items():
+        assert sources != () and all(source in named for source in sources), (site, sources)
+    for path, site in {**SEAL_PLANT_SITES, **EXTRA_SEAL_PLANT_SITES}.items():
+        if isinstance(site, tuple):
+            assert path in SEAL_CALL_SITE_SOURCES[(site[0], site[1])], (path, site)
+
+
+@pytest.mark.parametrize("path", EARLIER_SEAL_SOURCES, ids=list(EARLIER_SEAL_SOURCES))
+def test_each_earlier_sited_plant_leaves_the_extra_sources_unchanged(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The sited exclusivity matrix, completed: Task 1 shows the 10 earlier sources by the 10
+    earlier sources, the extra completeness controls the 4 extra sources by all 14, and this the
+    10 earlier sources by the 4 extra."""
+    table = _seal_source_table(path)
+    observed = observed_every_seal_source(
+        (EXTRA_SEAL_TABLE,),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_sited_seal_phantom(
+            table["plants"][path], SEAL_PLANT_SITES[path], patch
+        ),
+        include_crosstalk=False,
+    )
+    monkeypatch.undo()
+    assert observed == EXPECTED_EXTRA_SEAL_BOUNDARIES
+
+
+def test_the_finish_plant_fires_on_every_finish_seal_state_and_the_sited_ones_do_not(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HR44-04's finding for 44-15's `finish` plant, which is state-agnostic at one call site:
+    it fires at `finish`, `finish_blocked` and `finish_failed`. Each sited finish plant fires at
+    its own source only."""
+    observed = observed_every_seal_source(
+        (SEAL_TABLE, EXTRA_SEAL_TABLE),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_seal_phantom(SEAL_TABLE, "finish", patch),
+        include_crosstalk=False,
+    )
+    monkeypatch.undo()
+    assert [name for name, names in observed.items() if "phantom.json" in names] == [
+        "finish",
+        "finish_blocked",
+        "finish_failed",
+    ]
+    states = {
+        "finish": SEAL_PLANT_SITES["finish"],
+        "finish_blocked": EXTRA_SEAL_PLANT_SITES["finish_blocked"],
+        "finish_failed": EXTRA_SEAL_PLANT_SITES["finish_failed"],
+    }
+    for path, state in states.items():
+        sited = observed_every_seal_source(
+            (SEAL_TABLE, EXTRA_SEAL_TABLE),
+            tmp_path,
+            monkeypatch,
+            lambda patch, state=state: install_sited_seal_phantom("_finishable", state, patch),
+            include_crosstalk=False,
+        )
+        monkeypatch.undo()
+        assert [name for name, names in sited.items() if "phantom.json" in names] == [path], sited
+
+
+def test_sc5_is_not_met_for_rows_84_and_85_under_r44_56(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-56, Scope: "44-16 pins rows 84-85 as unchanged src behaves today, in a separately
+    named exception constant with its own test, and the plan and its SUMMARY state that SC5 is
+    not met for these two rows. It accepts nothing and authorizes no src change. SC5 stays open
+    for rows 84-85 until the developer rules again, which must happen before Phase 44 is
+    re-verified. Row 86 remains under R44-13."
+
+    SC5 is not met for rows 84-85, open until ruled again before re-verification. This pins the
+    exemption so it cannot quietly grow: without the constant, rows 84 and 85 report exactly
+    these two SC5 problems, and row 86 exactly its one."""
+    assert SC5_UNRULED_EXCEPTION_ROWS == (84, 85)
+    assert SC5_UNRULED_EXCEPTION_PROBLEMS == (
+        "SC5 final_event_last: the run does not end with its final event",
+        "SC5 seal_problems: ('TERMINAL_RECORD_ORPHANED',)",
+    )
+    assert R44_13_RULED_ROWS == (86,)
+    assert R44_13_RULED_PROBLEMS == ("SC5 seal_problems: ('TERMINAL_PACKAGE_PRESENCE_MISMATCH',)",)
+    assert set(SC5_UNRULED_EXCEPTION_ROWS).isdisjoint(R44_13_RULED_ROWS)
+    exempted = {*SC5_UNRULED_EXCEPTION_ROWS, *R44_13_RULED_ROWS}
+    assert [row[0] for row in EXTRA_SEAL_ROWS if row[0] in exempted] == [84, 85, 86]
+    rows = {row[0]: row for row in EXTRA_SEAL_ROWS}
+    for number, expected in (
+        (84, list(SC5_UNRULED_EXCEPTION_PROBLEMS)),
+        (85, list(SC5_UNRULED_EXCEPTION_PROBLEMS)),
+        (86, list(R44_13_RULED_PROBLEMS)),
+    ):
+        driven = drive_seal_row(EXTRA_SEAL_TABLE, rows[number], tmp_path, monkeypatch)
+        monkeypatch.undo()
+        raw = recovery_row_problems(
+            rows[number], {**driven["observed"], "consumption_problems": []}
+        )
+        assert raw == expected, (number, raw)

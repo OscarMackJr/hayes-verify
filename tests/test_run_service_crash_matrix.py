@@ -3325,3 +3325,479 @@ def test_fresh_failed_matrix_rows(
         ]
     else:
         assert temporaries == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-16: HR44-01..04, plant exclusivity and fault restoration (R44-52)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-52 ruled "Fix all four" (HR44-01..04, 44-REVIEW-GAPCLOSURE-3.md). 44-15's plants and
+# controls are not edited: `install_seal_phantom`, `_unfault_and_check`, `FRESH_FAILED_TABLE` and
+# every 44-15 test keep their own bytes. The sited plants below are new and sit beside them. A
+# sited plant matches 44-15's 5-tuple key and, in addition, the seal's caller line against the
+# AST span of one `globals()["_seal"](...)` call site; a call site is found by AST, never by a
+# pinned line number. The restoring fault hook snapshots the `entry`, `store` and `fixture_run`
+# module dicts and the case repository tree before the fault, and checks both are back before
+# any next invocation runs. Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
+
+SEAL_CALL_SITE_FUNCTIONS: Final[tuple[str, str]] = ("_existing_run", "_run_opened")
+
+
+def _seal_call_sites() -> dict[str, list[tuple[int, int, str | None]]]:
+    """Every `globals()["_seal"](...)` call in each top-level function of the entry module, by
+    AST, in source order: `(first line, last line, reason)`, where reason is `ast.unparse` of the
+    `reason_code` keyword's value, or None when the call has no such keyword. Only functions
+    with at least one such call appear."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    sites: dict[str, list[tuple[int, int, str | None]]] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        calls = [
+            call
+            for call in ast.walk(node)
+            if isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Subscript)
+            and isinstance(call.func.value, ast.Call)
+            and isinstance(call.func.value.func, ast.Name)
+            and call.func.value.func.id == "globals"
+            and isinstance(call.func.slice, ast.Constant)
+            and call.func.slice.value == "_seal"
+        ]
+        if not calls:
+            continue
+        calls.sort(key=lambda call: (call.lineno, call.col_offset))
+        found: list[tuple[int, int, str | None]] = []
+        for call in calls:
+            reason = None
+            for keyword in call.keywords:
+                if keyword.arg == "reason_code":
+                    reason = ast.unparse(keyword.value)
+            found.append((call.lineno, call.end_lineno, reason))
+        sites[node.name] = found
+    return sites
+
+
+# path: the call site a sited plant fires at, `(function, ordinal of its `_seal` call site,
+# the function that must call that function or None)`, or, for FINISH_SEAL, the terminal state
+# whose final event the plant fires on.
+SEAL_PLANT_SITES: Final[dict[str, tuple[str, int, str | None] | str]] = {
+    "input": ("_run_opened", 0, None),
+    "resume_auth": ("_existing_run", 2, None),
+    "spent": ("_existing_run", 0, None),
+    "race": ("_run_opened", 1, None),
+    "finish": "SEALED",
+    "assembly_changed": ("_run_opened", 2, None),
+    "assembly_refused": ("_run_opened", 3, None),
+    "bound_changed": ("_run_opened", 4, None),
+    "package_refused": ("_run_opened", 5, None),
+    "raised": ("_run_opened", 7, None),
+}
+# The ten 44-15 sources: `SEAL_STARTS`' keys, then `FRESH_FAILED_STARTS`' keys, in table order.
+EARLIER_SEAL_SOURCES: Final[tuple[str, ...]] = (
+    "input",
+    "resume_auth",
+    "spent",
+    "race",
+    "finish",
+    "assembly_changed",
+    "assembly_refused",
+    "bound_changed",
+    "package_refused",
+    "raised",
+)
+# HR44-01's reachable input: the resume-authorization seal (`_existing_run`'s third `_seal`
+# call site, `resume_auth`'s) reached with cause SVC_AUTHORIZATION_ALREADY_CONSUMED, which is
+# `spent`'s 5-tuple key. An exclusivity probe, not a source.
+CROSSTALK_PATH: Final[str] = "resume_auth_consumed"
+CROSSTALK_NOW: Final[str] = "2026-10-17T12:00:07Z"
+EXPECTED_CROSSTALK_BOUNDARIES: Final[list[str]] = ["terminal.json", "0004-BLOCKED.json"]
+CROSSTALK_TERMINAL_SHA256: Final[str] = (
+    "6b2d7c49c223f55aab7c0a690367903f0ad2fcd86d6f66f1ac0bf1710563e6ff"
+)
+
+
+def install_sited_seal_phantom(
+    plant: tuple | str,
+    site: tuple[str, int, str | None] | str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Plant a publish into one call site only, in memory: `phantom.json` in the run directory,
+    through the real publish seam resolved at call time.
+
+    "_finishable" with a terminal state rebinds `entry._finishable` to publish when the
+    FINISH_SEAL check answers True and the would-be final event is `-<state>.json`. A 5-tuple
+    with `(function, ordinal, outer)` rebinds `entry._seal` to publish when 44-15's key equals
+    the plant, the caller is `function`, the caller's line lies inside the AST span of that
+    function's `ordinal`-th `_seal` call, and, when `outer` is given, the caller's caller is
+    `outer`. The rebinding is left for the caller's `monkeypatch.undo()`."""
+    if plant == "_finishable":
+        assert site in ("SEALED", "BLOCKED", "FAILED"), site
+        original_finishable = entry._finishable
+
+        def finishable_publishing(state: dict, event_bytes: bytes, event_name: str) -> bool:
+            finishable = original_finishable(state, event_bytes, event_name)
+            if finishable is True and event_name.endswith(f"-{site}.json"):
+                caller = sys._getframe(1).f_locals
+                phantom = Path(caller["store_root"]) / "runs" / caller["run_id"] / "phantom.json"
+                store._publish_exclusive(b"{}\n", record_path=phantom)
+            return finishable
+
+        monkeypatch.setattr(entry, "_finishable", finishable_publishing)
+        return
+    function, ordinal, outer = site
+    first, last, _reason = _seal_call_sites()[function][ordinal]
+    original_seal = entry._seal
+
+    def sealing_publishing(**keywords: object) -> dict:
+        handled = sys.exc_info()[1]
+        caller = sys._getframe(1)
+        key = (
+            caller.f_code.co_name,
+            keywords["terminal_state"],
+            keywords["reason_code"],
+            keywords["cause_code"],
+            None if handled is None else type(handled).__name__,
+        )
+        if (
+            key == plant
+            and caller.f_code.co_name == function
+            and first <= caller.f_lineno <= last
+            and (outer is None or sys._getframe(2).f_code.co_name == outer)
+        ):
+            phantom = Path(keywords["store_root"]) / "runs" / keywords["run_id"] / "phantom.json"
+            store._publish_exclusive(b"{}\n", record_path=phantom)
+        return original_seal(**keywords)
+
+    monkeypatch.setattr(entry, "_seal", sealing_publishing)
+
+
+def _seal_source_table(path: str) -> dict:
+    """The 44-15 table a source belongs to."""
+    if path in SEAL_STARTS:
+        return SEAL_TABLE
+    if path in FRESH_FAILED_STARTS:
+        return FRESH_FAILED_TABLE
+    raise KeyError(path)
+
+
+def observed_every_seal_source(
+    tables: tuple[dict, ...],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    plant: Callable[[pytest.MonkeyPatch], None],
+    *,
+    include_crosstalk: bool,
+) -> dict[str, list[str]]:
+    """Every source's sealing-invocation publishes after its prefix, under one plant.
+
+    Every start is built first and the plant installed only then: `finish_blocked`'s set-up runs
+    the `input` sealing invocation, and a plant installed first would change that start, not
+    fire in it. With `include_crosstalk`, HR44-01's resume-authorization input is observed too,
+    under `CROSSTALK_PATH`, and its envelope and cause are asserted, so the input demonstrably
+    reaches the resume-authorization seal with `spent`'s key. The rebindings are left for the
+    caller's `monkeypatch.undo()`."""
+    built: list[tuple[dict, str, dict[str, Path], dict]] = []
+    for table in tables:
+        for path in table["starts"]:
+            roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+            built.append((table, path, roots, overrides))
+    crosstalk = _crashed_case(4, "after", tmp_path, monkeypatch) if include_crosstalk else None
+    plant(monkeypatch)
+    observed: dict[str, list[str]] = {}
+    for table, path, roots, overrides in built:
+        log: list[str] = []
+        _run_sealing(table, path, roots, overrides, recording_seam(log), monkeypatch)
+        observed[path] = log[table["prefix"][path] :]
+    if crosstalk is not None:
+        log = []
+        monkeypatch.setattr(store, "_publish_exclusive", recording_seam(log))
+        envelope = _run(
+            crosstalk["store_root"],
+            crosstalk["repository_root"],
+            consumed_ids=frozenset({AUTHORIZATION_ID}),
+            now=CROSSTALK_NOW,
+        )
+        monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+        assert envelope["reason_code"] == "SVC_RESUME_AUTHORIZATION_REFUSED", envelope
+        assert envelope["terminal_record_sha256"] == CROSSTALK_TERMINAL_SHA256, envelope
+        sealed = _sealed_state(
+            crosstalk["store_root"], crosstalk["repository_root"], BASELINE_RUN_ID
+        )
+        assert sealed["record"]["cause_code"] == "SVC_AUTHORIZATION_ALREADY_CONSUMED", sealed
+        observed[CROSSTALK_PATH] = log
+    return observed
+
+
+def _rows_of(rows: tuple, paths: object) -> tuple:
+    """The rows whose path is in `paths`."""
+    return tuple(row for row in rows if row[1] in paths)
+
+
+# HR44-02: the restoring fault hook. `FAULT_SNAPSHOT` holds what the hook saw before the fault.
+FAULT_SNAPSHOT: dict[str, object] = {}
+SNAPSHOT_MODULES: Final[tuple] = (entry, store, fixture_run)
+
+
+def _case_tree_bytes(root: Path) -> dict[str, bytes]:
+    """Every file under `root`, keyed by its POSIX path relative to `root`, sorted."""
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(Path(root).rglob("*"))
+        if path.is_file()
+    }
+
+
+def _snapshot_then(
+    install: Callable[[str, dict[str, Path], pytest.MonkeyPatch], None],
+) -> Callable[[str, dict[str, Path], pytest.MonkeyPatch], None]:
+    """A fault hook: snapshot the three modules' bindings, the case repository tree and the
+    bound-file check, then install the fault."""
+
+    def fault(path: str, roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+        FAULT_SNAPSHOT.clear()
+        FAULT_SNAPSHOT["modules"] = tuple(dict(vars(module)) for module in SNAPSHOT_MODULES)
+        FAULT_SNAPSHOT["repository_root"] = roots["repository_root"]
+        FAULT_SNAPSHOT["tree"] = _case_tree_bytes(roots["repository_root"])
+        FAULT_SNAPSHOT["bound_files_unchanged"] = vars(entry)["_bound_files_unchanged"]
+        install(path, roots, monkeypatch)
+
+    return fault
+
+
+def _restore_case_tree() -> None:
+    """Put the case repository tree back to the snapshot: delete every file the snapshot lacks,
+    write back every snapshot file that is missing or differs."""
+    root = Path(FAULT_SNAPSHOT["repository_root"])
+    snapshot = FAULT_SNAPSHOT["tree"]
+    current = _case_tree_bytes(root)
+    for relative in current:
+        if relative not in snapshot:
+            (root / relative).unlink()
+    for relative, data in snapshot.items():
+        if current.get(relative) != data:
+            (root / relative).write_bytes(data)
+
+
+def _rebindings_since(modules: tuple[dict, ...]) -> list[str]:
+    """Every name added, removed or bound to another object in `SNAPSHOT_MODULES` relative to
+    `modules`, as `module.name`, sorted per module."""
+    rebound: list[str] = []
+    for module, before in zip(SNAPSHOT_MODULES, modules, strict=True):
+        after = vars(module)
+        for name in sorted(set(before) | set(after)):
+            if name not in before or name not in after or before[name] is not after[name]:
+                rebound.append(f"{module.__name__}.{name}")
+    return rebound
+
+
+def _module_rebindings() -> list[str]:
+    return _rebindings_since(FAULT_SNAPSHOT["modules"])
+
+
+def _unfault_restore_and_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The restoring `unfault` hook (HR44-02): remove the fault and restore the case tree, then
+    check that no binding of the three modules differs from the pre-fault snapshot, the tree is
+    its pre-fault bytes, and the bound-file check holds over it, before any next invocation."""
+    _remove_fresh_failed_fault(monkeypatch)
+    _restore_case_tree()
+    root = FAULT_SNAPSHOT["repository_root"]
+    assert _module_rebindings() == []
+    assert _case_tree_bytes(root) == FAULT_SNAPSHOT["tree"]
+    assert FAULT_SNAPSHOT["bound_files_unchanged"](root) is True
+
+
+# 44-15's FAILED table with the restoring hooks. `FRESH_FAILED_TABLE` itself is not mutated.
+FRESH_FAILED_RESTORED_TABLE: Final[dict] = {
+    **FRESH_FAILED_TABLE,
+    "fault": _snapshot_then(_install_fresh_failed_fault),
+    "unfault": _unfault_restore_and_check,
+}
+# path: the case repository files a real FAILED seal of that kind leaves changed under 44-15's
+# `FRESH_FAILED_TABLE`.
+FRESH_FAILED_TREE_CHANGES: Final[dict[str, list[str]]] = {
+    "assembly_changed": ["docs/demo3/CRITERIA_RULING_RECORD.json"],
+    "assembly_refused": [],
+    "bound_changed": ["docs/demo3/CRITERIA_RULING_RECORD.json"],
+    "package_refused": [],
+    "raised": [],
+}
+
+
+@pytest.mark.parametrize("path", EARLIER_SEAL_SOURCES, ids=list(EARLIER_SEAL_SOURCES))
+def test_each_seal_plant_leaves_every_sibling_source_unchanged(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HR44-04, R44-52: under each 44-15 plant, with every start built first, only its own
+    source among the ten 44-15 sources shows the phantom; every sibling of both 44-15 tables
+    reads its expected publishes and its rows' problems read `[]`."""
+    table = _seal_source_table(path)
+    observed = observed_every_seal_source(
+        (SEAL_TABLE, FRESH_FAILED_TABLE),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_seal_phantom(table, path, patch),
+        include_crosstalk=False,
+    )
+    monkeypatch.undo()
+    assert [name for name, names in observed.items() if "phantom.json" in names] == [path]
+    assert observed[path] == ["phantom.json", *table["boundaries"][path]], observed
+    for sibling_table, sibling_rows in (
+        (SEAL_TABLE, SEAL_ROWS),
+        (FRESH_FAILED_TABLE, FRESH_FAILED_ROWS),
+    ):
+        siblings = [name for name in sibling_table["starts"] if name != path]
+        for sibling in siblings:
+            assert observed[sibling] == sibling_table["boundaries"][sibling], (sibling, observed)
+        sibling_observed = {sibling: observed[sibling] for sibling in siblings}
+        rows = _rows_of(sibling_rows, siblings)
+        assert seal_matrix_problems(sibling_table, rows, sibling_observed) == []
+    own_rows = _rows_of(SEAL_ROWS + FRESH_FAILED_ROWS, (path,))
+    problems = seal_matrix_problems(table, own_rows, {path: observed[path]})
+    assert f"missing row {path} 1 phantom.json before" in problems, problems
+    assert f"missing row {path} 1 phantom.json after" in problems, problems
+
+
+@pytest.mark.parametrize("path", EARLIER_SEAL_SOURCES, ids=list(EARLIER_SEAL_SOURCES))
+def test_each_sited_seal_plant_fires_at_its_own_call_site_only(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HR44-01, R44-52: under each sited plant, only its own source shows the phantom, among the
+    ten 44-15 sources and the resume-authorization input with `spent`'s key; every sibling reads
+    its expected publishes and its rows' problems read `[]`."""
+    table = _seal_source_table(path)
+    observed = observed_every_seal_source(
+        (SEAL_TABLE, FRESH_FAILED_TABLE),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_sited_seal_phantom(
+            table["plants"][path], SEAL_PLANT_SITES[path], patch
+        ),
+        include_crosstalk=True,
+    )
+    monkeypatch.undo()
+    assert [name for name, names in observed.items() if "phantom.json" in names] == [path]
+    assert observed[path] == ["phantom.json", *table["boundaries"][path]], observed
+    assert observed[CROSSTALK_PATH] == EXPECTED_CROSSTALK_BOUNDARIES, observed
+    for sibling_table, sibling_rows in (
+        (SEAL_TABLE, SEAL_ROWS),
+        (FRESH_FAILED_TABLE, FRESH_FAILED_ROWS),
+    ):
+        siblings = [name for name in sibling_table["starts"] if name != path]
+        for sibling in siblings:
+            assert observed[sibling] == sibling_table["boundaries"][sibling], (sibling, observed)
+        sibling_observed = {sibling: observed[sibling] for sibling in siblings}
+        rows = _rows_of(sibling_rows, siblings)
+        assert seal_matrix_problems(sibling_table, rows, sibling_observed) == []
+    own_rows = _rows_of(SEAL_ROWS + FRESH_FAILED_ROWS, (path,))
+    problems = seal_matrix_problems(table, own_rows, {path: observed[path]})
+    assert f"missing row {path} 1 phantom.json before" in problems, problems
+    assert f"missing row {path} 1 phantom.json after" in problems, problems
+
+
+def test_the_spent_plant_key_matches_the_resume_authorization_site_and_the_sited_plant_does_not(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HR44-01: "the `spent` plant's 5-tuple key also matches the resume-authorization seal
+    reached with cause SVC_AUTHORIZATION_ALREADY_CONSUMED, so T-44-60's 'plants into that source
+    only' has no test behind it." Pinned here: 44-15's `spent` plant fires at that input; the
+    sited `spent` plant does not, and still fires at `spent`."""
+    planted = ["phantom.json", "terminal.json", "0004-BLOCKED.json"]
+    observed = observed_every_seal_source(
+        (SEAL_TABLE,),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_seal_phantom(SEAL_TABLE, "spent", patch),
+        include_crosstalk=True,
+    )
+    monkeypatch.undo()
+    assert observed["spent"] == planted, observed
+    assert observed[CROSSTALK_PATH] == planted, observed
+    sited = observed_every_seal_source(
+        (SEAL_TABLE,),
+        tmp_path,
+        monkeypatch,
+        lambda patch: install_sited_seal_phantom(
+            SEAL_PLANTS["spent"], SEAL_PLANT_SITES["spent"], patch
+        ),
+        include_crosstalk=True,
+    )
+    monkeypatch.undo()
+    assert sited["spent"] == planted, sited
+    assert sited[CROSSTALK_PATH] == EXPECTED_CROSSTALK_BOUNDARIES, sited
+
+
+def test_every_fresh_failed_seal_write_boundary_has_two_rows_over_a_restored_case_tree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_seal_boundaries(FRESH_FAILED_RESTORED_TABLE, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_FRESH_FAILED_BOUNDARIES
+    assert seal_matrix_problems(FRESH_FAILED_RESTORED_TABLE, FRESH_FAILED_ROWS, observed) == []
+
+
+@pytest.mark.parametrize(
+    "row", FRESH_FAILED_ROWS, ids=[_recovery_row_id(row) for row in FRESH_FAILED_ROWS]
+)
+def test_fresh_failed_rows_hold_over_a_restored_case_tree(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HR44-02, R44-52: rows 63-82 driven with the restoring fault hook, so the next invocation
+    runs over the pre-fault case tree with no leaked binding, hold every value
+    `test_fresh_failed_matrix_rows` pins."""
+    driven = drive_seal_row(FRESH_FAILED_RESTORED_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    path = row[1]
+    assert seal_row_problems(row, observed, []) == [], observed
+    assert observed["consumed_events"] == ["0004-CONSUMED.json"], observed
+    assert driven["published"] == FRESH_FAILED_NEXT_PUBLISHES[row[0]], driven["published"]
+    envelope = driven["envelope"]
+    _state, reason, _exit, _cause, terminal_sha256, _package = FRESH_FAILED_ENVELOPES[path]
+    if (row[2], row[3]) == ("terminal.json", "before"):
+        assert envelope["terminal_record_sha256"] == FRESH_FAILED_RESEALED_SHA256[path], envelope
+        assert envelope["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", envelope
+    else:
+        assert envelope["terminal_record_sha256"] == terminal_sha256, envelope
+        assert envelope["reason_code"] == reason, envelope
+    assert envelope["package_sha256"] is None, envelope
+    temporaries = [
+        entry_path for entry_path, _data in driven["residue"] if "/.record-" in f"/{entry_path}"
+    ]
+    if row[3] == "before":
+        assert [entry_path.rsplit("/", 1)[-1] for entry_path in temporaries] == [
+            f".record-crash{driven['prefix'] + driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []
+
+
+@pytest.mark.parametrize("path", list(FRESH_FAILED_STARTS), ids=list(FRESH_FAILED_STARTS))
+def test_only_the_criteria_writing_faults_leave_the_case_tree_changed(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HR44-02, the disclosure, pinned: under 44-15's `FRESH_FAILED_TABLE`, the next invocation
+    of rows 63-66 and 71-74 runs over a changed `CRITERIA_RULING_RECORD.json`, because a real
+    FAILED seal of either kind (`assembly_changed`, `bound_changed`) leaves the case tree
+    changed. `test_fresh_failed_rows_hold_over_a_restored_case_tree` shows those rows hold over
+    a restored tree as well. Under `FRESH_FAILED_RESTORED_TABLE` no path leaves it changed."""
+    roots, overrides = _seal_case(FRESH_FAILED_TABLE, path, tmp_path, monkeypatch)
+    repository = roots["repository_root"]
+    before = _case_tree_bytes(repository)
+    for relative, data in before.items():
+        assert data == (entry_tests.REPO_ROOT / relative).read_bytes(), relative
+    _run_sealing(FRESH_FAILED_TABLE, path, roots, overrides, REAL_PUBLISH, monkeypatch)
+    after = _case_tree_bytes(repository)
+    changed = sorted(name for name in before if before[name] != after.get(name))
+    assert changed == FRESH_FAILED_TREE_CHANGES[path], changed
+    assert sorted(after) == sorted(before), sorted(after)
+    expected_unchanged = FRESH_FAILED_TREE_CHANGES[path] == []
+    assert entry._bound_files_unchanged(repository) is expected_unchanged
+
+    roots, overrides = _seal_case(FRESH_FAILED_RESTORED_TABLE, path, tmp_path, monkeypatch)
+    repository = roots["repository_root"]
+    before = _case_tree_bytes(repository)
+    _run_sealing(FRESH_FAILED_RESTORED_TABLE, path, roots, overrides, REAL_PUBLISH, monkeypatch)
+    assert _case_tree_bytes(repository) == before
+    assert entry._bound_files_unchanged(repository) is True
+    monkeypatch.undo()

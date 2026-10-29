@@ -1011,3 +1011,106 @@ handled?
 all four checked drivers, that the case tree equals the pristine tree (the five tracked case files at
 their tracked bytes plus the six directories), with one in-memory RED leg per driver. No src change.
 Nothing is accepted. R44-64 and R44-56 are unchanged.
+
+# Review round 6 rulings (R44-68..R44-71)
+
+Source: the orchestrator's own AskUserQuestion, four questions in one call, on 2026-10-29. It was asked
+after `44-REVIEW-GAPCLOSURE-6.md` (LR44-01..07: 0 Critical, 3 Warning, 4 Info) was committed alone at
+`25177648b0`. HEAD was `25177648b0` and porcelain 268. Before asking, the orchestrator confirmed that
+`src/hayes_verify/evaluator_registry.py` is untracked and is pinned at crash matrix :5951, and that
+`git ls-files src` lists 82 .py files against 93 on disk. No option was marked "(Recommended)". No
+free-text note was given.
+
+## R44-68, header "LR44 Warn" (verbatim)
+
+**Question:** The deep review of gap plan 44-18 (44-REVIEW-GAPCLOSURE-6.md, 25177648b0) found 0
+Critical, 3 Warning, 4 Info; the next-invocation and pristine tree checks hold for all 104 rows (270
+planted writes all caught). The Warnings: LR44-01, the src allowlist SRC_DYNAMIC_NAME_ACCESS (crash
+matrix :5950-5955) pins a site in the UNTRACKED Wave 2D file src/hayes_verify/evaluator_registry.py,
+because the sweep reads all 93 .py files on disk while git tracks 82; on a clean checkout of HEAD it
+finds 27 sites against 28 pinned and fails (I confirmed the file is untracked and pinned at :5951).
+LR44-02, six spellings reaching the builtins through sys.modules["builtins"] or
+globals()["__builtins__"] resolve to entry._seal and pass both allowlist tests, while T-44-88 claims
+builtins.* is covered. LR44-03, the one allowlisted site, _first_refusal (run_service_entry.py:439-444),
+calls whatever global name it is passed, so a new call like _first_refusal((("X", "_SEAL".lower()),),
+...) reaches _seal and passes every static test. How should LR44-01, -02 and -03 be disposed?
+
+**Options offered:**
+- "Fix all three in 44-19": A test-only, additive gap plan 44-19: a new sweep test over tracked src
+  only (git ls-files) with its own tracked-only allowlist; flag builtins-module and __builtins__
+  access; pin the exact call sites and literal arguments of _first_refusal. Then plan-checker,
+  execution and another review round. No src change.
+- "Fix LR44-01 only": 44-19 adds only the tracked-files sweep so a clean checkout passes; LR44-02 and
+  -03 are recorded as accepted known risk, citing this ruling.
+- "Accept all three": No code change. All three recorded as accepted known risk, citing this ruling;
+  the clean-checkout failure is disclosed.
+- "Defer all three": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all three in 44-19"
+
+## R44-69, header "LR44 Info" (verbatim)
+
+**Question:** Four Infos from the same review (44-REVIEW-GAPCLOSURE-6.md). LR44-04: three in-memory
+leaks pass every check (an in-place `_bound_files_pinned.__code__` swap, a leaked `Path.open` stand-in,
+a class-attribute change); the Path.open class is already disclosed in T-44-84. LR44-05 (part 1): the
+44-18 checked copies for rows 22, 34 and 40 drop the originals' `published == []` line (the original row
+tests still catch it, so nothing is missed today). LR44-06: the copy check (scratch script
+44-18-copy-check.py) still passes if drive_row's copy opens its window after the next invocation, and
+the invariant lives only in a scratch script, not a committed test. LR44-07: the WindowsPath pin and
+flavour line are Windows-only while CI runs on ubuntu (no push is authorized this milestone). How should
+LR44-04, LR44-05 part 1, LR44-06 and LR44-07 be disposed?
+
+**Options offered:**
+- "Fix all four in 44-19": Additive: code-object and class-attribute snapshot coverage and a Path.open
+  pin; restore the published == [] check in new copies for rows 22/34/40; a committed test that asserts
+  each inserted statement's position in every checked driver; make the flavour pin platform-aware.
+- "Fix -05 and -06; accept -04, -07": 44-19 restores the published check and commits a positional copy
+  test; LR44-04 and LR44-07 are recorded as accepted, citing this ruling.
+- "Accept all four": No code change. All four recorded as accepted, citing this ruling.
+- "Defer all four": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all four in 44-19"
+
+## R44-70, header "Rows 1-40" (verbatim)
+
+**Question:** LR44-05 (part 2) is new scope, older than 44-18: crash-matrix rows 1-40 (ROWS and
+RECOVERY_ROWS) pin no next-invocation publishes anywhere. The reviewer showed a phantom publish keyed on
+the crash residue (rather than on the recovery action) survives both the original and the new row tests
+on rows 1, 2, 10, 21, 25, 26, 35 and 36; phantoms keyed on the other four recovery actions are caught by
+completeness tests. This is GR44-01's class, which R44-47 closed for the VERIFY rows only. How should it
+be handled?
+
+**Options offered:**
+- "Fix in 44-19": Test-only, additive: pin each row's exact next-invocation publishes for rows 1-40
+  (hand-written, derived from observation, with a residue-keyed phantom control that now fails), as
+  R44-47 did for VERIFY.
+- "Accept as known risk": No code change. Recorded as your accepted residual, citing this ruling.
+- "Carry as open item": Recorded as an open item beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix in 44-19"
+
+## R44-71, header "Full suite" (verbatim)
+
+**Question:** R44-64 ordered the governed full suite (about 3 h) once after 44-18 and its review, and
+said that if that review led to a further plan, which plan counts as last would be asked again. If you
+rule any fix above, a gap plan 44-19 follows. When should the full suite run?
+
+**Options offered:**
+- "After 44-19 and its review": Run it once after 44-19 is executed and reviewed (asked again if that
+  review leads to yet another plan), before gsd-secure-phase and re-verification. If no 44-19 is ruled,
+  run it now on HEAD.
+- "Now, and again after 44-19": Run it now on HEAD 25177648b0, then again after 44-19 and its review.
+- "Now only": Run it now on HEAD; any 44-19 is covered by gate (a) and crash-matrix runs, and the
+  verification report records that the full suite predates 44-19, citing this ruling.
+
+**Selection (verbatim):** "After 44-19 and its review"
+
+**Scope.**
+- R44-68, R44-69 and R44-70 authorize one test-only, additive gap plan 44-19 that fixes LR44-01 through
+  LR44-07 and pins rows 1-40's next-invocation publishes, as the selected options describe, followed by
+  plan-checker, execution and a review round. No src change. Nothing is accepted.
+- R44-71: the governed full suite runs once after 44-19 and its review round, before gsd-secure-phase
+  (R44-55) and re-verification. If that review leads to a further plan, which plan is last is to be
+  asked again.
+- Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
+  T-44-55c, T-44-59c and T-44-66 stay unruled.

@@ -670,3 +670,42 @@ open. Should the governed full suite (about 3 h) run again before Phase 44 is re
   plan is "the last"; that is to be asked if it arises.
 - R44-55 orders gsd-secure-phase for Phase 44 to write 44-SECURITY.md before re-verification.
 - None of these rules on T-44-53c, T-44-55c or T-44-59c, or on any finding a later review raises.
+
+# Gap plan 44-16 checker ruling (R44-56)
+
+Source: the orchestrator's own AskUserQuestion, one question, on 2026-10-29. It was asked after
+gsd-plan-checker returned ISSUES FOUND (blocker B1) on the draft `44-16-PLAN.md`, which was then
+uncommitted. HEAD was `9153751501`. The orchestrator first confirmed in
+`tests/test_run_service_crash_matrix.py` (`recovery_row_problems`, :1389-1423) that "the run ends with
+its final event" and `seal_problems == ()` are SC5 checks. No option was marked "(Recommended)". No
+free-text note was given.
+
+## R44-56, header "Rows 84-85" (verbatim)
+
+**Question:** Gap plan 44-16 (draft, uncommitted) found a real SC5 counterexample in unchanged src. A
+crash inside the FAILED-interrupted seal of VERIFY_PACKAGE_THEN_SEAL (rows 84-85: crash after
+terminal.json, or before the final event) leaves a consumed run (ledger 1) that FINISH_SEAL refuses
+on every later invocation: exit 33, STORE_LOG_NOT_INTACT, finding TERMINAL_RECORD_ORPHANED, and no
+final event ever. That is "an accepted run without an outcome", which the crash matrix's own SC5
+checks forbid. R44-13 (exit 33 accepted) named only a duplicate of a completed seal (row 86), so
+nothing covers rows 84-85. The draft pins them by exempting them from the two SC5 checks; the
+plan-checker blocked that framing. How should rows 84-85 be handled?
+
+**Options offered:**
+- "Pin as a named SC5 exception": 44-16 pins rows 84-85 as they behave today, in a separately named
+  exception constant with its own test, and the plan and SUMMARY state SC5 is NOT met for them. SC5
+  stays open for these two rows until you rule again before re-verification. No src change now.
+- "Fix src in a further gap plan": A new src gap plan (44-17) makes recovery finish these runs with a
+  final event. 44-16 leaves rows 84-85 out, or pins them as expected-to-change; 44-17 adds them as
+  normal SC5 rows. R44-52 authorised test-only work, so this ruling authorises the src change. Adds a
+  plan, a review round, and moves the full suite after 44-17.
+- "Accept as known risk": Rows 84-85 are pinned and recorded as your accepted residual, citing this
+  ruling. SC5 is marked passed with an override for these two rows.
+- "Stop; decide later": Leave 44-16 uncommitted and unexecuted. Nothing else changes.
+
+**Selection (verbatim):** "Pin as a named SC5 exception"
+
+**Scope.** 44-16 pins rows 84-85 as unchanged src behaves today, in a separately named exception
+constant with its own test, and the plan and its SUMMARY state that SC5 is not met for these two
+rows. It accepts nothing and authorizes no src change. SC5 stays open for rows 84-85 until the
+developer rules again, which must happen before Phase 44 is re-verified. Row 86 remains under R44-13.

@@ -5095,3 +5095,130 @@ def test_extra_seal_matrix_rows_with_the_tree_checked(
         ]
     else:
         assert temporaries == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-17: every `_seal` reference, the pre-ledger acquisition exemption, and the
+# earlier sited plants against the clean, recovery and VERIFY sources (R44-58, R44-59)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-58 ruled "Fix both in 44-17" (JR44-02, JR44-03), and R44-59 "Fix all three in 44-17"
+# (JR44-05 here). 44-16's call-site pin counts only `globals()["_seal"](...)` calls inside
+# top-level functions, and is not edited; the reference test below counts every `_seal`
+# reference a parser can see. A `_seal` name computed at run time is beyond any static check.
+# `EXTRA_ACQUIRING_ROWS` is the pre-ledger case (precedent `FIRST_ROW_AFTER_LEDGER`), not an
+# exemption under R44-56 or R44-13. Nothing here rules on T-44-53c, T-44-55c, T-44-59c or
+# T-44-66. SC5 is still not met for rows 84-85 (R44-56).
+
+
+def _seal_references(tree: ast.AST) -> dict[str, list[int]]:
+    """Every `_seal` reference in `tree`, by kind, as sorted line numbers: a bare name, an
+    attribute, an import alias (name or asname), a global or nonlocal declaration, a function or
+    class definition, and the string constant `"_seal"`."""
+    found: dict[str, list[int]] = {
+        "names": [],
+        "attributes": [],
+        "aliases": [],
+        "declarations": [],
+        "definitions": [],
+        "strings": [],
+    }
+    definition_types = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "_seal":
+            found["names"].append(node.lineno)
+        elif isinstance(node, ast.Attribute) and node.attr == "_seal":
+            found["attributes"].append(node.lineno)
+        elif isinstance(node, ast.alias) and "_seal" in (node.name, node.asname):
+            found["aliases"].append(node.lineno)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)) and "_seal" in node.names:
+            found["declarations"].append(node.lineno)
+        elif isinstance(node, definition_types) and node.name == "_seal":
+            found["definitions"].append(node.lineno)
+        elif isinstance(node, ast.Constant) and node.value == "_seal":
+            found["strings"].append(node.lineno)
+    return {kind: sorted(lines) for kind, lines in found.items()}
+
+
+def test_the_seal_is_referenced_only_at_its_definition_and_the_pinned_call_sites() -> None:
+    """JR44-02, R44-58: "the call-site pin counts only `globals()["_seal"](...)` calls inside
+    top-level functions", so a bare name, an alias, an attribute, `globals().get`, or a call
+    inside a class method reaches the seal with no pinned site. Here every `_seal` reference in
+    the entry module's AST is counted: the one top-level definition and the 14 string constants
+    the pin already names, and nothing else. A name computed at run time is beyond any static
+    check."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    found = _seal_references(tree)
+    pinned = sum(len(sites) for sites in _seal_call_sites().values())
+    assert found["names"] == [], found
+    assert found["attributes"] == [], found
+    assert found["aliases"] == [] and found["declarations"] == [], found
+    definitions = [
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "_seal"
+    ]
+    assert len(definitions) == 1, found
+    assert len(found["definitions"]) == 1, found
+    expected = sum(len(reasons) for reasons in EXPECTED_SEAL_CALL_SITES.values())
+    assert len(found["strings"]) == pinned == expected == 14, (found, pinned, expected)
+
+
+def test_no_other_src_module_refers_to_the_seal() -> None:
+    """JR44-02's sweep, R44-58: no `*.py` under `src` other than the entry module refers to
+    `_seal` in any form `_seal_references` counts. It reads src and writes nothing."""
+    entry_path = Path(entry.__file__).resolve()
+    source_root = entry_path.parents[1]
+    scanned: list[Path] = []
+    references: list[str] = []
+    for path in sorted(source_root.rglob("*.py")):
+        if path.resolve() == entry_path:
+            continue
+        scanned.append(path.resolve())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        relative = path.relative_to(source_root).as_posix()
+        for kind, lines in _seal_references(tree).items():
+            references.extend(f"{relative}:{kind}:{line}" for line in lines)
+    siblings = {path.resolve() for path in entry_path.parent.glob("run_service_*.py")}
+    siblings.discard(entry_path)
+    assert siblings and siblings <= set(scanned), sorted(siblings - set(scanned))
+    assert references == []
+
+
+def test_the_pre_ledger_acquisition_exemption_is_row_87_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """JR44-03, R44-58: row 87 crashes before the resumed run publishes its ledger record
+    `RSA-PHASE41-TEST-01.json`, so the next invocation runs RESUME again and acquires once;
+    `acq_total` is still at most 1. The precedent is `FIRST_ROW_AFTER_LEDGER`. This is the third
+    exemption 44-16 did not name. It is not under R44-56 or R44-13, and it is now pinned to one
+    row and one raw problem so it cannot grow."""
+    assert EXTRA_ACQUIRING_ROWS == (87,)
+    rows = {row[0]: row for row in EXTRA_SEAL_ROWS}
+    row = rows[87]
+    assert row[1:4] == ("resume", "RSA-PHASE41-TEST-01.json", "before"), row
+    assert row[8] == (1, 1), row
+    driven = drive_seal_row(EXTRA_SEAL_CHECKED_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    raw = recovery_row_problems(row, {**driven["observed"], "consumption_problems": []})
+    assert raw == ["SC5 acq_next: 1 acquisitions in recovery"], raw
+    assert extra_seal_row_problems(row, driven["observed"]) == [], driven["observed"]
+
+
+@pytest.mark.parametrize("path", EARLIER_SEAL_SOURCES, ids=list(EARLIER_SEAL_SOURCES))
+def test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """JR44-05, R44-59: under each of the ten earlier sited plants, the clean-run, recovery and
+    VERIFY observations equal their expected lists. No `matrix_problems(...) == []` line is
+    asserted: each is implied by the equality before it (JR44-05's first point)."""
+    table = _seal_source_table(path)
+    install_sited_seal_phantom(table["plants"][path], SEAL_PLANT_SITES[path], monkeypatch)
+    clean = observed_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert clean == EXPECTED_BOUNDARIES, clean
+    recovered = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert recovered == EXPECTED_RECOVERY_BOUNDARIES, recovered
+    verified = observed_verify_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert verified == EXPECTED_VERIFY_BOUNDARIES, verified
+    monkeypatch.undo()

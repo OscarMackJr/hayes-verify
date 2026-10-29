@@ -975,3 +975,39 @@ check?
 **Scope.** 44-18 also adds, test-only and additively, checked copies of `drive_row` and the recovery and
 VERIFY drivers applying the same empty-entitlement next-invocation tree check, new row tests for rows
 1-44, and RED legs. No src change. Nothing is accepted. R44-64 and R44-56 are unchanged.
+
+# Gap plan 44-18 checker round 2 ruling (R44-67)
+
+Source: the orchestrator's own AskUserQuestion, one question, on 2026-10-29. It was asked after
+gsd-plan-checker round 2 returned ISSUES FOUND (0 blockers, 4 warnings) on the draft `44-18-PLAN.md`,
+which was then uncommitted; warning W-B said the earlier invocations are unchecked and unruled and need
+a developer ruling before execution. HEAD was `4b00d1f7c2`. No option was marked "(Recommended)". No
+free-text note was given.
+
+## R44-67, header "Earlier runs" (verbatim)
+
+**Question:** Gap plan 44-18 (draft, uncommitted) now checks the case tree around the NEXT invocation of
+all 104 crash-matrix rows (R44-65, R44-66). The plan-checker found that the EARLIER invocations are
+still unchecked and unruled: the crashed invocation of rows 1-62 (the first run of rows 1-24, the
+crashed recovery/VERIFY run of rows 25-44, the crashed sealing run of rows 45-62), plus the clean
+start-building run inside _crashed_case for rows 25-62. Because the next-invocation baseline is taken
+after those runs, a stray write during them lands in the baseline and is invisible. (Rows 63-104 are
+already covered by 44-17's sealing hook.) The checker's suggested fix adds 0 test nodes: at the start of
+each next-invocation window, in all four checked drivers, also assert the case tree equals the pristine
+tree (the five tracked case files at their tracked bytes plus the six directories), which covers every
+earlier invocation for all 104 rows, with one RED leg per driver. How should the earlier invocations be
+handled?
+
+**Options offered:**
+- "Fix in 44-18 (pristine check)": Add the pristine-tree assertion at the start of the next-invocation
+  window in all four checked drivers, test-only and additive, with one in-memory RED leg per driver. 0
+  new nodes.
+- "Accept as known risk": No code change. Recorded as your accepted residual, citing this ruling.
+- "Carry as open item": Recorded as an open item beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix in 44-18 (pristine check)"
+
+**Scope.** 44-18 also asserts, test-only and additively, at the start of the next-invocation window in
+all four checked drivers, that the case tree equals the pristine tree (the five tracked case files at
+their tracked bytes plus the six directories), with one in-memory RED leg per driver. No src change.
+Nothing is accepted. R44-64 and R44-56 are unchanged.

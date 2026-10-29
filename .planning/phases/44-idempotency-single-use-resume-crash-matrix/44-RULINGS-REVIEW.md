@@ -540,3 +540,44 @@ expected failures.
 
 **Scope.** The full suite runs once, after gap plan 44-14 is committed, and before gsd-verifier runs
 for Phase 44.
+
+# Verification gap ruling (R44-51)
+
+Source: the orchestrator's own AskUserQuestion, one question, on 2026-10-29. It was asked after
+`44-VERIFICATION.md` (gaps_found, 4/5, SC5 partial) was committed alone at `6e0a40a1a2`, and after the
+governed full suite was recorded at `28a7a7a44c` (`44-FULL-SUITE.md`). HEAD was `6e0a40a1a2` and
+porcelain 268. No option was marked "(Recommended)". No free-text note was given.
+
+## R44-51, header "SC5 gap" (verbatim)
+
+**Question:** Phase 44 verification came back gaps_found, 4/5 (committed at 6e0a40a1a2). SC5 is
+partial. The crash matrix has no rows for these seal paths:
+- the input-check, resume-authorization and ledger-race BLOCKED seals;
+- SEAL_BLOCKED_SPENT;
+- the FINISH_SEAL branch as its own source;
+- the fresh FAILED seal.
+
+A new publish on any of these paths would fail no completeness test. They rest only on the
+planner-written accept rows T-44-53c and T-44-55c, which you have never ruled on; R44-47 covered only
+the VERIFY_PACKAGE_THEN_SEAL rows. How should SC5 be closed?
+
+**Options offered:**
+- "Gap plan: all uncovered paths": A test-only gap plan, 44-15, adds rows and completeness checks for
+  every listed seal path, each with a phantom-publish control, additively like 44-14. Then a review
+  round, then a re-verify. The full suite was frozen at 424281070e, so you'd also need to rule on
+  whether to run it again (about 3 h).
+- "Accept the residual as yours": You accept the uncovered paths as known risk. The verification
+  report records an override citing this ruling, and SC5 is marked passed with that override. No code
+  change.
+- "Defer to tech debt": SC5 stays partial and is carried as an open item beside WR44-03. Phase 44
+  closes with gaps recorded, and nothing changes now.
+- "Stop here; decide later": Leave Phase 44 open at gaps_found. ROADMAP.md and STATE.md stay
+  untouched.
+
+**Selection (verbatim):** "Gap plan: all uncovered paths"
+
+**Scope.** This authorizes a test-only gap plan 44-15 that adds crash-matrix rows and completeness
+checks, each with a phantom-publish control, additively, for the six seal paths the question lists.
+It is followed by a review round and a re-verification. It does not rule on whether the full suite is
+run again after 44-15; that is to be asked separately. It accepts nothing: T-44-53c and T-44-55c stay
+unruled planner rows.

@@ -709,3 +709,106 @@ plan-checker blocked that framing. How should rows 84-85 be handled?
 constant with its own test, and the plan and its SUMMARY state that SC5 is not met for these two
 rows. It accepts nothing and authorizes no src change. SC5 stays open for rows 84-85 until the
 developer rules again, which must happen before Phase 44 is re-verified. Row 86 remains under R44-13.
+
+# Review round 4 rulings (R44-57..R44-60)
+
+Source: the orchestrator's own AskUserQuestion, four questions in one call, on 2026-10-29. It was asked
+after `44-REVIEW-GAPCLOSURE-4.md` (JR44-01..06: 1 Critical, 2 Warning, 3 Info) was committed alone at
+`6795456ed4`. HEAD was `6795456ed4` and porcelain 268. The orchestrator had confirmed JR44-01's
+restore-then-compare order in `tests/test_run_service_crash_matrix.py:3603-3606` before asking. No
+option was marked "(Recommended)". No free-text note was given.
+
+## R44-57, header "JR44-01" (verbatim)
+
+**Question:** JR44-01 (Critical), from the deep review of gap plan 44-16 (44-REVIEW-GAPCLOSURE-4.md,
+6795456ed4). The restoring hook that was meant to fix HR44-02 (`_unfault_restore_and_check`,
+tests/test_run_service_crash_matrix.py:3603-3606, also used by EXTRA_SEAL_TABLE at :4489-4490 and
+repeated at :3801-3802) writes the snapshot back first and then asserts the tree equals the snapshot,
+so that assertion cannot fail. Worse, it erases evidence: the reviewer's in-memory probe made the run
+service write the criteria file and a stray file during the verify_failed sealing invocation, and
+rows 83-86 and the completeness test still passed while the hook silently erased both paths. I
+confirmed the restore-then-compare order in the code. The suggested fix is additive: a new hook that
+compares the tree against what the fault is allowed to change BEFORE restoring, plus new table copies
+and row tests that use it. How should JR44-01 be disposed?
+
+**Options offered:**
+- "Fix in gap plan 44-17": A test-only, additive gap plan 44-17 adds the compare-before-restore hook
+  and new table copies and row tests that use it, with an in-memory RED leg showing a stray
+  sealing-time write now fails. Then plan-checker, execution and another review round. No src change.
+- "Accept as known risk": No code change. JR44-01 is recorded as your accepted residual, citing this
+  ruling, and Phase 44 closes with it open.
+- "Defer to tech debt": Carried as an open item beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix in gap plan 44-17"
+
+## R44-58, header "JR44 Warn" (verbatim)
+
+**Question:** Two Warnings from the same review (44-REVIEW-GAPCLOSURE-4.md). JR44-02: the seal
+call-site pin (`test_every_seal_call_site_is_pinned_and_named`, :3346-3378 and :4674-4697) counts only
+calls written `globals()["_seal"](...)` inside top-level functions, so a new seal call written bare,
+via `globals().get`, in a class method or through an alias passes unnoticed (reviewer legs B1-B4).
+JR44-03: `EXTRA_ACQUIRING_ROWS` (:4084, :4502-4503) is a third SC5 exemption (drops "SC5 acq_next"
+for row 87 by prefix match) that no ruling names and no test pins; growing it goes unnoticed (legs
+D10-D11). Its behaviour follows the precedent at :508 (acquisitions checked only after the ledger
+record), but it contradicts the plan's claim that nothing else exempts a row. How should JR44-02 and
+JR44-03 be disposed?
+
+**Options offered:**
+- "Fix both in 44-17": Same test-only, additive plan: a whole-module AST count that `_seal` appears
+  only at its definition and the 14 pinned sites (plus a sweep of other src modules), and a pin of
+  `EXTRA_ACQUIRING_ROWS == (87,)` with row 87's exact raw problem.
+- "Fix JR44-03 only": Pin the third exemption in 44-17; JR44-02 is recorded as accepted known risk,
+  citing this ruling.
+- "Accept both": No code change. Both recorded as accepted known risk, citing this ruling.
+- "Defer both": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix both in 44-17"
+
+## R44-59, header "JR44 Info" (verbatim)
+
+**Question:** Three Infos from the same review (44-REVIEW-GAPCLOSURE-4.md). JR44-04: the HR44-02
+module snapshot covers only `entry`, `store` and `fixture_run` (a never-undone rebinding of
+`recovery.missing_accept_states` passed row 79), and the bound-file check is captured from the live
+binding at fault time. JR44-05: a sibling `[]` check is implied by the equality asserted just before
+it, and the ten earlier sited plants are never observed against the clean, recovery and VERIFY
+sources. JR44-06: about 72 s of the crash matrix's new runtime repeats work (the crash matrix now
+takes ~124 s). How should JR44-04, JR44-05 and JR44-06 be disposed?
+
+**Options offered:**
+- "Fix all three in 44-17": Additive: widen the snapshot to every run-service module and capture the
+  bound-file check at import; add the missing sited-plant observations; any runtime trimming must be
+  additive (no existing test removed or changed).
+- "Fix JR44-04 and -05; accept -06": 44-17 fixes the snapshot and observation gaps; the runtime
+  duplication is recorded as accepted, citing this ruling.
+- "Accept all three": No code change. All three recorded as accepted known risk, citing this ruling.
+- "Defer all three": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all three in 44-17"
+
+## R44-60, header "Full suite" (verbatim)
+
+**Question:** R44-54 ordered one governed full-suite run (about 3 h) after "the last gap plan", and
+its scope said that if 44-16's review led to a further gap plan, which plan counts as last would be
+asked. If you rule any JR44 fix above, a gap plan 44-17 follows. When should the full suite run?
+
+**Options offered:**
+- "After 44-17 and its review": The full suite runs once, after 44-17 is executed and its review
+  round is done (and after any plan that review leads to, asked again if it arises), before
+  gsd-secure-phase and re-verification. If no 44-17 is ruled, run it now on HEAD.
+- "Now, and again after 44-17": Run it now on HEAD 6795456ed4, then again after 44-17 and its review.
+- "Now only": Run it now on HEAD; 44-17 is covered by gate (a) and the crash-matrix runs, and the
+  verification report records that the full suite predates 44-17, citing this ruling.
+
+**Selection (verbatim):** "After 44-17 and its review"
+
+**Scope.**
+- R44-57, R44-58 and R44-59 authorize one test-only, additive gap plan 44-17 that fixes JR44-01
+  through JR44-06 as their selected options describe, followed by plan-checker, execution and a
+  review round. No src change. Nothing is accepted.
+- JR44-06's runtime trimming must be additive: no existing test is removed or changed. If no sound
+  additive trim exists, that is reported, not worked around.
+- R44-60: the governed full suite runs once after 44-17 and its review round, before gsd-secure-phase
+  (R44-55) and re-verification. If that review leads to a further plan, which plan is last is to be
+  asked again.
+- Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
+  T-44-55c, T-44-59c and T-44-66 stay unruled.

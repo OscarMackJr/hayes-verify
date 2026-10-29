@@ -5222,3 +5222,565 @@ def test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_u
     monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
     assert verified == EXPECTED_VERIFY_BOUNDARIES, verified
     monkeypatch.undo()
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-18: the bound-file chain pinned at import, every reached module's state,
+# directories, the next invocation's tree, and the entitlement measured before the restore
+# (R44-61, R44-62, R44-65)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-61 ruled "Fix all three in 44-18" (KR44-01 here), R44-62 "Fix all five in 44-18" (KR44-04,
+# KR44-05 and KR44-06 here), and R44-65 "Fix in 44-18" (the next invocation's tree). 44-17's
+# `REAL_BOUND_FILES_UNCHANGED` is captured at import but reaches entry globals at call time, its
+# wide snapshot is identity-only over eight modules, its tree bytes list files only, and nothing
+# checked the next invocation's tree. None of 44-17's helpers is edited, and `drive_seal_row` is
+# not edited. The pins cover the 15 module pairs, the 12 stdlib entry points and the pin table's
+# content; they do not cover stdlib internals, C-level methods or the interpreter. Nothing here
+# rules on T-44-53c, T-44-55c, T-44-59c or T-44-66. SC5 is still not met for rows 84-85
+# (R44-56).
+
+# The import-time value of a name a module's dict does not hold.
+_ABSENT: Final[object] = object()
+# The bound-file pins, copied at import (KR44-01): the digest check below reads this copy only.
+PINNED_BOUND_AT_IMPORT: Final[dict[str, str]] = dict(entry.PINNED_BOUND_FILE_SHA256S)
+# Every `(module, name)` global the bound-file check reaches at call time, derived from source by
+# `_bound_chain_globals_derived` and pinned here by hand.
+BOUND_CHAIN_GLOBALS: Final[tuple[tuple[str, str], ...]] = (
+    ("hayes_verify.run_service_chain", "hashlib"),
+    ("hayes_verify.run_service_chain", "sha256_hex"),
+    ("hayes_verify.run_service_entry", "OSError"),
+    ("hayes_verify.run_service_entry", "PINNED_BOUND_FILE_SHA256S"),
+    ("hayes_verify.run_service_entry", "Path"),
+    ("hayes_verify.run_service_entry", "TypeError"),
+    ("hayes_verify.run_service_entry", "ValueError"),
+    ("hayes_verify.run_service_entry", "_RUN_BOUND_FILE_CHECKS"),
+    ("hayes_verify.run_service_entry", "_bound_files_pinned"),
+    ("hayes_verify.run_service_entry", "_bound_files_unchanged"),
+    ("hayes_verify.run_service_entry", "_first_refusal"),
+    ("hayes_verify.run_service_entry", "chain"),
+    ("hayes_verify.run_service_entry", "dict"),
+    ("hayes_verify.run_service_entry", "globals"),
+    ("hayes_verify.run_service_entry", "type"),
+)
+BOUND_CHAIN_AT_IMPORT: Final[dict[tuple[str, str], object]] = {
+    pair: vars(sys.modules[pair[0]]).get(pair[1], _ABSENT) for pair in BOUND_CHAIN_GLOBALS
+}
+# The stdlib entry points the chain and the digest check below call (plan-checker W2). The path
+# methods are resolved on `WindowsPath`, the class `Path()` instantiates here (W-C), so an
+# override on `Path` or `PurePath` is seen through the MRO.
+STDLIB_CHAIN_GLOBALS: Final[tuple[tuple[str, str], ...]] = (
+    ("builtins", "OSError"),
+    ("builtins", "TypeError"),
+    ("builtins", "ValueError"),
+    ("builtins", "dict"),
+    ("builtins", "globals"),
+    ("builtins", "type"),
+    ("hashlib", "sha256"),
+    ("pathlib", "Path"),
+    ("pathlib", "WindowsPath"),
+    ("pathlib", "WindowsPath.__truediv__"),
+    ("pathlib", "WindowsPath.is_file"),
+    ("pathlib", "WindowsPath.read_bytes"),
+)
+
+
+def _resolve(module: str, dotted: str) -> object:
+    """The object `dotted` names in `sys.modules[module]`, one `getattr` per part."""
+    value: object = sys.modules[module]
+    for part in dotted.split("."):
+        value = getattr(value, part)
+    return value
+
+
+STDLIB_CHAIN_AT_IMPORT: Final[dict[tuple[str, str], object]] = {
+    pair: _resolve(*pair) for pair in STDLIB_CHAIN_GLOBALS
+}
+
+
+def _local_names(node: ast.FunctionDef) -> set[str]:
+    """The parameter names of `node`, every name it stores or deletes, and every `except` alias."""
+    names = {argument.arg for argument in ast.walk(node.args) if isinstance(argument, ast.arg)}
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Name) and isinstance(sub.ctx, (ast.Store, ast.Del)):
+            names.add(sub.id)
+        elif isinstance(sub, ast.ExceptHandler) and sub.name:
+            names.add(sub.name)
+    return names
+
+
+def _bound_chain_globals_derived() -> set[tuple[str, str]]:
+    """Every `(module, name)` global the bound-file check reaches, derived from source by an AST
+    closure from `_bound_files_unchanged` (KR44-01). It walks each reached function's body and
+    collects every name loaded that is not local, every `module.attr` whose base is a
+    `hayes_verify` module bound in the function's module, every literal key of `globals()[...]`,
+    and each predicate name of a global holding `(code, predicate_name)` string pairs. It recurses
+    into each reached function defined in its own module. A new dispatch shape in src (any other
+    runtime lookup) needs this derivation extended."""
+    import inspect
+
+    module_type = type(entry)
+
+    def is_hayes(value: object) -> bool:
+        return isinstance(value, module_type) and (
+            value.__name__ == "hayes_verify" or value.__name__.startswith("hayes_verify.")
+        )
+
+    found: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str]] = set()
+    pending: list[tuple[object, str]] = [(entry, "_bound_files_unchanged")]
+
+    def visit(owner: object, reference: str) -> None:
+        found.add((owner.__name__, reference))
+        value = vars(owner).get(reference, _ABSENT)
+        if inspect.isfunction(value) and value.__module__ == owner.__name__:
+            pending.append((owner, reference))
+        if (
+            isinstance(value, tuple)
+            and value
+            and all(
+                isinstance(pair, tuple)
+                and len(pair) == 2
+                and all(isinstance(text, str) for text in pair)
+                for pair in value
+            )
+        ):
+            for _code, predicate in value:
+                visit(owner, predicate)
+
+    while pending:
+        module, name = pending.pop()
+        if (module.__name__, name) in seen:
+            continue
+        seen.add((module.__name__, name))
+        found.add((module.__name__, name))
+        tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+        node = next(
+            item for item in tree.body if isinstance(item, ast.FunctionDef) and item.name == name
+        )
+        local = _local_names(node)
+        for sub in (inner for statement in node.body for inner in ast.walk(statement)):
+            if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Load) and sub.id not in local:
+                visit(module, sub.id)
+            elif isinstance(sub, ast.Attribute) and isinstance(sub.value, ast.Name):
+                target = vars(module).get(sub.value.id)
+                if sub.value.id not in local and is_hayes(target):
+                    visit(target, sub.attr)
+            if (
+                isinstance(sub, ast.Subscript)
+                and isinstance(sub.value, ast.Call)
+                and isinstance(sub.value.func, ast.Name)
+                and sub.value.func.id == "globals"
+                and isinstance(sub.slice, ast.Constant)
+                and isinstance(sub.slice.value, str)
+            ):
+                visit(module, sub.slice.value)
+    return found
+
+
+def _bound_chain_problems() -> list[str]:
+    """Every chain pair and stdlib entry point that is not its import-time object, then whether
+    the pin table's content differs from the copy taken at import (KR44-01, KR44-05 K10)."""
+    problems = [
+        f"{module}.{name}"
+        for module, name in BOUND_CHAIN_GLOBALS
+        if vars(sys.modules[module]).get(name, _ABSENT) is not BOUND_CHAIN_AT_IMPORT[(module, name)]
+    ]
+    problems += [
+        f"{module}.{dotted}"
+        for module, dotted in STDLIB_CHAIN_GLOBALS
+        if _resolve(module, dotted) is not STDLIB_CHAIN_AT_IMPORT[(module, dotted)]
+    ]
+    if vars(entry).get("PINNED_BOUND_FILE_SHA256S") != PINNED_BOUND_AT_IMPORT:
+        problems.append("pin table content differs")
+    return problems
+
+
+def _bound_files_match_import_pins(root: Path) -> bool:
+    """Whether every bound file under `root` hashes to the digest copied at import. It reads no
+    entry global (KR44-01), so no stand-in leaked into the entry module can make it vacuous."""
+    import hashlib
+
+    if not PINNED_BOUND_AT_IMPORT:
+        return False
+    for relative, digest in PINNED_BOUND_AT_IMPORT.items():
+        path = Path(root) / relative
+        if not path.is_file():
+            return False
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            return False
+    return True
+
+
+# The container types whose content the module-state snapshot copies (KR44-05).
+_STATE_CONTAINER_TYPES: Final[tuple[type, ...]] = (dict, list, set, bytearray, tuple, frozenset)
+# Every `hayes_verify` module the run service reaches, from `RUN_SERVICE_MODULES` through
+# module-valued globals and the `__module__` of every function or class a reached module binds.
+RUN_SERVICE_REACH_NAMES: Final[tuple[str, ...]] = (
+    "hayes_verify.aa4_run_record_sink",
+    "hayes_verify.demo1a_assessment_package_writer",
+    "hayes_verify.demo1a_contracts",
+    "hayes_verify.demo2_evidence_acquisition",
+    "hayes_verify.demo2_supplied_artifact_seam",
+    "hayes_verify.demo3_comparison_kinds",
+    "hayes_verify.demo3_control_collectors",
+    "hayes_verify.demo3_control_evaluators",
+    "hayes_verify.demo3_fixture_run",
+    "hayes_verify.run_service_chain",
+    "hayes_verify.run_service_entry",
+    "hayes_verify.run_service_lifecycle",
+    "hayes_verify.run_service_recovery",
+    "hayes_verify.run_service_request",
+    "hayes_verify.run_service_store",
+    "hayes_verify.run_service_terminal",
+)
+RUN_SERVICE_REACH: Final[tuple] = tuple(sys.modules[name] for name in RUN_SERVICE_REACH_NAMES)
+
+
+def _run_service_reach_names() -> tuple[str, ...]:
+    """The sorted names of the `hayes_verify` modules reachable from `RUN_SERVICE_MODULES`
+    through module-valued globals and the `__module__` of every function or class a reached
+    module binds (KR44-05)."""
+    import inspect
+
+    module_type = type(entry)
+
+    def is_hayes(value: object) -> bool:
+        return isinstance(value, module_type) and (
+            value.__name__ == "hayes_verify" or value.__name__.startswith("hayes_verify.")
+        )
+
+    modules = {module.__name__: module for module in RUN_SERVICE_MODULES}
+    pending = list(modules.values())
+    while pending:
+        module = pending.pop()
+        for value in list(vars(module).values()):
+            target = None
+            if isinstance(value, module_type):
+                target = value
+            elif inspect.isfunction(value) or inspect.isclass(value):
+                target = sys.modules.get(getattr(value, "__module__", None) or "")
+            if is_hayes(target) and target.__name__ not in modules:
+                modules[target.__name__] = target
+                pending.append(target)
+    return tuple(sorted(modules))
+
+
+def _module_state() -> dict:
+    """Every reached module's bindings, and a deep copy of every container value it binds."""
+    import copy
+
+    bindings = {module.__name__: dict(vars(module)) for module in RUN_SERVICE_REACH}
+    contents = {
+        (module.__name__, key): copy.deepcopy(value)
+        for module in RUN_SERVICE_REACH
+        for key, value in vars(module).items()
+        if key != "__builtins__" and isinstance(value, _STATE_CONTAINER_TYPES)
+    }
+    return {"bindings": bindings, "contents": contents}
+
+
+def _module_state_changes(before: dict) -> list[str]:
+    """Every name added, removed or bound to another object in a reached module relative to
+    `before`, sorted per module, then every container value whose content differs."""
+    changes: list[str] = []
+    for module in RUN_SERVICE_REACH:
+        name = module.__name__
+        then = before["bindings"][name]
+        now = vars(module)
+        for key in sorted(set(then) | set(now)):
+            if key not in then or key not in now or then[key] is not now[key]:
+                changes.append(f"{name}.{key}")
+    for (name, key), value in before["contents"].items():
+        if vars(sys.modules[name]).get(key, _ABSENT) != value:
+            changes.append(f"{name}.{key} content")
+    return changes
+
+
+# The five tracked files `_case` copies, and the six directories of a case tree.
+CASE_TREE_FILES: Final[tuple[str, ...]] = (
+    "docs/demo3/CRITERIA_RULING_RECORD.json",
+    "docs/demo3/DESIGN_RULING_RECORD.json",
+    "docs/demo3/FIXTURE_RUN_PACKAGE.schema.json",
+    "docs/demo3/FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json",
+    "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+)
+CASE_TREE_DIRECTORIES: Final[tuple[str, ...]] = (
+    ".git/",
+    ".planning/",
+    "docs/",
+    "docs/demo3/",
+    "evidence/",
+    "generated/",
+)
+# R44-67: the pristine case tree, the five files at their tracked bytes plus the six directories,
+# captured at import. No driver sets it.
+PRISTINE_CASE_TREE: Final[dict[str, bytes | None]] = {
+    **{relative: (entry_tests.REPO_ROOT / relative).read_bytes() for relative in CASE_TREE_FILES},
+    **{directory: None for directory in CASE_TREE_DIRECTORIES},
+}
+
+
+def _case_tree_entries(root: Path) -> dict[str, bytes | None]:
+    """Every file under `root` to its bytes and every directory to None under `relative + "/"`,
+    keyed by POSIX paths relative to `root` (KR44-04)."""
+    entries: dict[str, bytes | None] = {}
+    for path in sorted(Path(root).rglob("*")):
+        relative = path.relative_to(root).as_posix()
+        if path.is_dir():
+            entries[relative + "/"] = None
+        elif path.is_file():
+            entries[relative] = path.read_bytes()
+    return entries
+
+
+def _directory_changes(before: dict, now: dict) -> list[str]:
+    """Every directory added to, then removed from, the case tree between `before` and `now`."""
+    then = {key for key in before if key.endswith("/")}
+    current = {key for key in now if key.endswith("/")}
+    added = [f"directory added: {directory}" for directory in sorted(current - then)]
+    removed = [f"directory removed: {directory}" for directory in sorted(then - current)]
+    return added + removed
+
+
+def _snapshot_state_then(
+    fault_hook: Callable[[str, dict[str, Path], pytest.MonkeyPatch], None],
+) -> Callable[[str, dict[str, Path], pytest.MonkeyPatch], None]:
+    """A fault hook: take the case tree's entries and the reached modules' state before anything
+    is installed, run `fault_hook` (44-17's, which clears `FAULT_SNAPSHOT`), then record both."""
+
+    def fault(path: str, roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+        entries = _case_tree_entries(roots["repository_root"])
+        state = _module_state()
+        fault_hook(path, roots, monkeypatch)
+        FAULT_SNAPSHOT["entries"] = entries
+        FAULT_SNAPSHOT["state"] = state
+
+    return fault
+
+
+def _unfault_check_state_then_restore(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The `unfault` hook of R44-61 and R44-62. In this order: record the case tree's entries and
+    check no directory was added or removed, before anything restores the tree (KR44-04); run
+    44-17's hook; check the bound-file chain against its import-time pins and the bound files
+    against the digests copied at import (KR44-01); check every reached module's bindings and
+    container content against the pre-fault snapshot (KR44-05)."""
+    root = Path(FAULT_SNAPSHOT["repository_root"])
+    entries = _case_tree_entries(root)
+    FAULT_SNAPSHOT["entries_before_restore"] = entries
+    assert _directory_changes(FAULT_SNAPSHOT["entries"], entries) == []
+    _unfault_check_then_restore(monkeypatch)
+    assert _bound_chain_problems() == []
+    assert _bound_files_match_import_pins(root) is True
+    assert _module_state_changes(FAULT_SNAPSHOT["state"]) == []
+
+
+# 44-17's checked tables with the state-checked hooks. Neither 44-17 table is mutated.
+FRESH_FAILED_STATE_CHECKED_TABLE: Final[dict] = {
+    **FRESH_FAILED_CHECKED_TABLE,
+    "fault": _snapshot_state_then(_snapshot_wide_then(_install_fresh_failed_fault)),
+    "unfault": _unfault_check_state_then_restore,
+}
+EXTRA_SEAL_STATE_CHECKED_TABLE: Final[dict] = {
+    **EXTRA_SEAL_CHECKED_TABLE,
+    "fault": _snapshot_state_then(_snapshot_wide_then(_install_extra_seal_fault)),
+    "unfault": _unfault_check_state_then_restore,
+}
+
+
+def _state_checked_table(path: str) -> dict:
+    """The state-checked table a faulted source belongs to."""
+    if path in FRESH_FAILED_STARTS:
+        return FRESH_FAILED_STATE_CHECKED_TABLE
+    if path in EXTRA_SEAL_STARTS:
+        return EXTRA_SEAL_STATE_CHECKED_TABLE
+    raise KeyError(path)
+
+
+# R44-65: the next invocation may change no case-tree file or directory.
+NEXT_INVOCATION_ENTITLEMENT: Final[tuple[str, ...]] = ()
+
+
+def _next_tree_changes(before: dict, now: dict) -> list[str]:
+    """Every case-tree entry whose presence or bytes differ between `before` and `now` and that
+    is not in `NEXT_INVOCATION_ENTITLEMENT`."""
+    return [
+        f"unentitled change: {key}"
+        for key in sorted(set(before) | set(now))
+        if before.get(key, _ABSENT) != now.get(key, _ABSENT)
+        and key not in NEXT_INVOCATION_ENTITLEMENT
+    ]
+
+
+def drive_seal_row_with_the_next_tree_checked(
+    table: dict, row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict:
+    """A checked copy of `drive_seal_row` (R44-65), which is not edited: the same body, with the
+    case tree checked pristine before the next invocation (R44-67) and measured around it
+    against the empty `NEXT_INVOCATION_ENTITLEMENT`. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    path, side = row[1], row[3]
+    index = _seal_key(table, row)[1]
+    prefix = table["prefix"][path]
+    counts = _counting_seams(monkeypatch)
+    roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+    store_root, repository_root = roots["store_root"], roots["repository_root"]
+    with pytest.raises(SimulatedCrash):
+        _run_sealing(
+            table, path, roots, overrides, crashing_seam(prefix + index, side, []), monkeypatch
+        )
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+    before_next = _case_tree_entries(repository_root)
+    assert before_next == PRISTINE_CASE_TREE
+
+    recorded = dispatch_recorder(monkeypatch)
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        **_seal_arguments(table, path, roots, overrides, sealing=False),
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    after_next = _case_tree_entries(repository_root)
+    assert _next_tree_changes(before_next, after_next) == []
+
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    record = state["record"]
+    stopped_at = "-" if record is None or record["stopped_at"] is None else record["stopped_at"]
+    observed = {
+        "action": dispatched_action(row, recorded),
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "reason": envelope["reason_code"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": _checker(state),
+        "final_event_last": chain.current_state(state["events"]) in lifecycle.FINAL_STATES,
+        "consumption_problems": consumption_problems(store_root),
+        "consumed_events": consumed_event_names(store_root),
+    }
+    return {
+        "observed": observed,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "index": index,
+        "prefix": prefix,
+    }
+
+
+def test_the_bound_file_chain_is_pinned_at_import() -> None:
+    """KR44-01, R44-61: "The bound-file check "captured at import" still runs through live module
+    globals". Here the 15 module pairs it reaches equal their derivation from source, the tracked
+    bound files hash to the digests copied at import, no pair or stdlib entry point differs from
+    its import-time object, the pin table's content is unchanged, and `Path()` instantiates the
+    pinned `WindowsPath`. Boundary: stdlib internals below those entry points, C-level methods
+    and the interpreter are not pinned."""
+    assert set(BOUND_CHAIN_GLOBALS) == _bound_chain_globals_derived()
+    assert _bound_files_match_import_pins(entry_tests.REPO_ROOT) is True
+    assert _bound_chain_problems() == []
+    assert tuple(sorted(PINNED_BOUND_AT_IMPORT)) == CASE_TREE_FILES
+    assert type(Path()) is STDLIB_CHAIN_AT_IMPORT[("pathlib", "WindowsPath")]
+
+
+def test_the_module_state_snapshot_covers_every_module_the_run_service_reaches() -> None:
+    """KR44-05, R44-62: the snapshot covers the 16 `hayes_verify` modules the run service
+    reaches, a superset of 44-17's eight, and copies the pin table's content."""
+    names = tuple(module.__name__ for module in RUN_SERVICE_REACH)
+    assert names == RUN_SERVICE_REACH_NAMES
+    assert _run_service_reach_names() == RUN_SERVICE_REACH_NAMES
+    assert set(RUN_SERVICE_MODULE_NAMES) <= set(RUN_SERVICE_REACH_NAMES)
+    state = _module_state()
+    assert ("hayes_verify.run_service_entry", "PINNED_BOUND_FILE_SHA256S") in state["contents"]
+    assert _module_state_changes(state) == []
+
+
+@pytest.mark.parametrize("path", list(FAULT_TREE_ENTITLEMENT), ids=list(FAULT_TREE_ENTITLEMENT))
+def test_each_fault_changes_only_its_entitlement_measured_before_the_restore(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """KR44-06, R44-62: the start is exactly the five case files at their tracked bytes and the
+    six directories, and the tree the state-checked hook recorded before the restore is the start
+    plus the fault's literal bytes. Neither `_tree_change_problems` nor `_fault_written_bytes` is
+    used, and there is no post-restore line."""
+    table = _state_checked_table(path)
+    roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+    repository = roots["repository_root"]
+    start = _case_tree_entries(repository)
+    files = tuple(sorted(relative for relative in start if not relative.endswith("/")))
+    assert files == CASE_TREE_FILES, files
+    directories = tuple(sorted(relative for relative in start if relative.endswith("/")))
+    assert directories == CASE_TREE_DIRECTORIES, directories
+    for relative in files:
+        assert start[relative] == (entry_tests.REPO_ROOT / relative).read_bytes(), relative
+    _run_sealing(table, path, roots, overrides, REAL_PUBLISH, monkeypatch)
+    monkeypatch.undo()
+    expected = dict(start)
+    for relative in FAULT_TREE_ENTITLEMENT[path]:
+        if path == "assembly_changed":
+            expected[relative] = b"{}"
+        else:
+            expected[relative] = start[relative] + b"\n"
+    # A consistency guard (the record is this run's); no threat row credits it.
+    assert FAULT_SNAPSHOT["path"] == path
+    assert FAULT_SNAPSHOT["entries_before_restore"] == expected
+
+
+@pytest.mark.parametrize("row", SEAL_ROWS, ids=[_recovery_row_id(row) for row in SEAL_ROWS])
+def test_seal_matrix_rows_with_the_next_invocation_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-65: rows 45-62 driven through the checked copy of `drive_seal_row`: the case tree is
+    pristine before the next invocation, which changes no file or directory, and no reached
+    module differs after `monkeypatch.undo()` from before the case was built."""
+    before = _module_state()
+    driven = drive_seal_row_with_the_next_tree_checked(SEAL_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    expected_problems, expected_events = SEAL_CONSUMPTION[row[1]]
+    assert seal_row_problems(row, driven["observed"], expected_problems) == [], driven["observed"]
+    assert driven["observed"]["consumed_events"] == expected_events, driven["observed"]
+    assert driven["published"] == SEAL_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+
+
+@pytest.mark.parametrize(
+    "row", FRESH_FAILED_ROWS, ids=[_recovery_row_id(row) for row in FRESH_FAILED_ROWS]
+)
+def test_fresh_failed_rows_hold_with_the_state_and_both_invocation_trees_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-61, R44-62 and R44-65: rows 63-82 driven through the state-checked table and the
+    checked copy of `drive_seal_row`."""
+    before = _module_state()
+    driven = drive_seal_row_with_the_next_tree_checked(
+        FRESH_FAILED_STATE_CHECKED_TABLE, row, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert seal_row_problems(row, driven["observed"], []) == [], driven["observed"]
+    assert driven["published"] == FRESH_FAILED_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+
+
+@pytest.mark.parametrize(
+    "row", EXTRA_SEAL_ROWS, ids=[_recovery_row_id(row) for row in EXTRA_SEAL_ROWS]
+)
+def test_extra_seal_matrix_rows_with_the_state_and_both_invocation_trees_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-61, R44-62 and R44-65: rows 83-104 driven through the state-checked table and the
+    checked copy of `drive_seal_row`, with the same exemptions through `extra_seal_row_problems`.
+    SC5 is not met for rows 84-85 under R44-56; row 86 stays under R44-13."""
+    before = _module_state()
+    driven = drive_seal_row_with_the_next_tree_checked(
+        EXTRA_SEAL_STATE_CHECKED_TABLE, row, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert extra_seal_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert driven["published"] == EXTRA_SEAL_NEXT[row[0]][0], driven["published"]
+    assert _module_state_changes(before) == []

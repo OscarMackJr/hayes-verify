@@ -2674,3 +2674,654 @@ def test_seal_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path:
         ]
     else:
         assert temporaries == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-15: the five FAILED seal call sites of `_run_opened` (R44-51)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-51's sixth path is the fresh FAILED seal. `_run_opened` seals FAILED at five call sites:
+# the demo3 refusal over a changed tree (R43-26), the demo3 assembly refusal, the post-build
+# bound-file/binding mismatch, the package-publish refusal and the R43-04 uncoded-exception
+# handler. GR44-01 showed that a shared `_seal` does not cover a publish added in a branch body,
+# so each call site is read here as its own source. That is the planner's reading, not a ruling.
+# Each path starts from a fresh case; a fault is installed for the sealing invocation only and
+# removed, and checked removed, before the next. The Task 1 helpers are reused unchanged.
+
+REAL_BUILD_DOCUMENT: Final[Callable[..., object]] = fixture_run.build_document
+REAL_PUBLISH_PACKAGE: Final[Callable[..., str]] = store.publish_package
+FRESH_FAILED_STARTS: Final[dict[str, tuple[int, str] | None]] = {
+    "assembly_changed": None,
+    "assembly_refused": None,
+    "bound_changed": None,
+    "package_refused": None,
+    "raised": None,
+}
+FRESH_FAILED_PREFIX: Final[dict[str, int]] = {
+    "assembly_changed": 8,
+    "assembly_refused": 8,
+    "bound_changed": 8,
+    "package_refused": 8,
+    "raised": 8,
+}
+FRESH_FAILED_INSTANTS: Final[dict[str, tuple[str, str]]] = {
+    "assembly_changed": ("2026-10-17T12:00:00Z", "2026-10-17T12:00:07Z"),
+    "assembly_refused": ("2026-10-17T12:00:00Z", "2026-10-17T12:00:07Z"),
+    "bound_changed": ("2026-10-17T12:00:00Z", "2026-10-17T12:00:07Z"),
+    "package_refused": ("2026-10-17T12:00:00Z", "2026-10-17T12:00:07Z"),
+    "raised": ("2026-10-17T12:00:00Z", "2026-10-17T12:00:07Z"),
+}
+FIRST_FRESH_FAILED_ROW: Final[dict[str, int]] = {
+    "assembly_changed": 63,
+    "assembly_refused": 67,
+    "bound_changed": 71,
+    "package_refused": 75,
+    "raised": 79,
+}
+# Pre-registered at planning (44-15-PLAN.md): each call site's seal publishes after the prefix.
+EXPECTED_FRESH_FAILED_BOUNDARIES: Final[dict[str, list[str]]] = {
+    "assembly_changed": ["terminal.json", "0007-FAILED.json"],
+    "assembly_refused": ["terminal.json", "0007-FAILED.json"],
+    "bound_changed": ["terminal.json", "0007-FAILED.json"],
+    "package_refused": ["terminal.json", "0007-FAILED.json"],
+    "raised": ["terminal.json", "0007-FAILED.json"],
+}
+# path: the sealing invocation's terminal state, reason, exit, terminal-record cause, terminal
+# record sha256 and package sha256. `assembly_changed` and `bound_changed` seal byte-identical
+# records; they differ in call site, which their plants tell apart.
+FRESH_FAILED_ENVELOPES: Final[dict[str, tuple]] = {
+    "assembly_changed": (
+        "FAILED",
+        "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        31,
+        None,
+        "ec1daeeec738e4af914bebc807e477ab4ed38bfc5c516fe66e91f6a1a4d377d8",
+        None,
+    ),
+    "assembly_refused": (
+        "FAILED",
+        "SVC_FIXTURE_ASSEMBLY_REFUSED",
+        31,
+        "FIXTURE_MANIFEST_UNUSABLE",
+        "41df4895ad06cdc6c66081b18841b87a00ce86aed95f645ce4347e9999a10256",
+        None,
+    ),
+    "bound_changed": (
+        "FAILED",
+        "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        31,
+        None,
+        "ec1daeeec738e4af914bebc807e477ab4ed38bfc5c516fe66e91f6a1a4d377d8",
+        None,
+    ),
+    "package_refused": (
+        "FAILED",
+        "SVC_PACKAGE_PUBLISH_REFUSED",
+        31,
+        "STORE_WRITE_FAILED",
+        "d9d7a6f9f8597fa275b03e5854ea2b2daa936bdd6b03f4cab3a785b307408ca6",
+        None,
+    ),
+    "raised": (
+        "FAILED",
+        "SVC_RUN_RAISED_UNEXPECTEDLY",
+        31,
+        None,
+        "33af3c5b13d39fd770f91ed3eeed4f2ff595115c0e7063839f36eca027e9f370",
+        None,
+    ),
+}
+# path: the next invocation's terminal record sha256 on the `terminal.json` before row, which
+# seals SEAL_FAILED_INTERRUPTED afresh at the second instant.
+FRESH_FAILED_RESEALED_SHA256: Final[dict[str, str]] = {
+    "assembly_changed": "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+    "assembly_refused": "88b8302fae4963f8b0c95c063c2d284742c91606159f3f1b58cc018a135bc3f8",
+    "bound_changed": "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+    "package_refused": "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+    "raised": "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+}
+# Row: the next invocation's publishes, in order.
+FRESH_FAILED_NEXT_PUBLISHES: Final[dict[int, list[str]]] = {
+    63: ["terminal.json", "0007-FAILED.json"],
+    64: ["0007-FAILED.json"],
+    65: ["0007-FAILED.json"],
+    66: [],
+    67: ["terminal.json", "0007-FAILED.json"],
+    68: ["0007-FAILED.json"],
+    69: ["0007-FAILED.json"],
+    70: [],
+    71: ["terminal.json", "0007-FAILED.json"],
+    72: ["0007-FAILED.json"],
+    73: ["0007-FAILED.json"],
+    74: [],
+    75: ["terminal.json", "0007-FAILED.json"],
+    76: ["0007-FAILED.json"],
+    77: ["0007-FAILED.json"],
+    78: [],
+    79: ["terminal.json", "0007-FAILED.json"],
+    80: ["0007-FAILED.json"],
+    81: ["0007-FAILED.json"],
+    82: [],
+}
+# path: the phantom plant's key, matched against `_seal`'s caller, terminal state, reason, cause
+# and the name of the exception being handled.
+FRESH_FAILED_PLANTS: Final[dict[str, tuple | str]] = {
+    "assembly_changed": (
+        "_run_opened",
+        "FAILED",
+        "SVC_BOUND_FILES_CHANGED_DURING_RUN",
+        None,
+        "FixtureRunRefusedError",
+    ),
+    "assembly_refused": (
+        "_run_opened",
+        "FAILED",
+        "SVC_FIXTURE_ASSEMBLY_REFUSED",
+        "FIXTURE_MANIFEST_UNUSABLE",
+        "FixtureRunRefusedError",
+    ),
+    "bound_changed": ("_run_opened", "FAILED", "SVC_BOUND_FILES_CHANGED_DURING_RUN", None, None),
+    "package_refused": (
+        "_run_opened",
+        "FAILED",
+        "SVC_PACKAGE_PUBLISH_REFUSED",
+        "STORE_WRITE_FAILED",
+        "StoreRefusedError",
+    ),
+    "raised": ("_run_opened", "FAILED", "SVC_RUN_RAISED_UNEXPECTEDLY", None, "KeyError"),
+}
+
+# By hand, never generated, in `RECOVERY_ROWS`'s columns: row, path, publish name, side,
+# next-invocation action, end state, exit, stopped_at, acquisitions (next invocation, all
+# invocations), rebuilds (next invocation), ledger records, journal entries.
+FRESH_FAILED_ROWS: Final[tuple[tuple, ...]] = (
+    (
+        63,
+        "assembly_changed",
+        "terminal.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        64,
+        "assembly_changed",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        65,
+        "assembly_changed",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        66,
+        "assembly_changed",
+        "0007-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        67,
+        "assembly_refused",
+        "terminal.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        68,
+        "assembly_refused",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        69,
+        "assembly_refused",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        70,
+        "assembly_refused",
+        "0007-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        71,
+        "bound_changed",
+        "terminal.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        72,
+        "bound_changed",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        73,
+        "bound_changed",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        74,
+        "bound_changed",
+        "0007-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        75,
+        "package_refused",
+        "terminal.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        76,
+        "package_refused",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        77,
+        "package_refused",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        78,
+        "package_refused",
+        "0007-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        79,
+        "raised",
+        "terminal.json",
+        "before",
+        "SEAL_FAILED_INTERRUPTED",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        80,
+        "raised",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        81,
+        "raised",
+        "0007-FAILED.json",
+        "before",
+        "FINISH_SEAL",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+    (
+        82,
+        "raised",
+        "0007-FAILED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "FAILED",
+        31,
+        "EVALUATING",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+)
+
+
+def _fresh_failed_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dict:
+    """The overrides of every invocation: a planted unusable corpus for `assembly_refused`."""
+    if path == "assembly_refused":
+        return {"fixture_directory": entry_tests._planted_unusable_corpus(tmp_path)}
+    return {}
+
+
+def _install_fresh_failed_fault(
+    path: str, roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The path's fault, for the sealing invocation only. The build-document wrappers write only
+    the case repository's criteria file, named by the call's own `repository_root`."""
+
+    def criteria(arguments: dict) -> Path:
+        return Path(arguments["repository_root"]) / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+
+    if path == "assembly_changed":
+
+        def building_over_a_changed_tree(**arguments: object) -> object:
+            criteria(arguments).write_bytes(b"{}")
+            return REAL_BUILD_DOCUMENT(**arguments)
+
+        monkeypatch.setattr(fixture_run, "build_document", building_over_a_changed_tree)
+    elif path == "bound_changed":
+
+        def building_then_changed(**arguments: object) -> object:
+            criteria(arguments).write_bytes(criteria(arguments).read_bytes() + b"\n")
+            return REAL_BUILD_DOCUMENT(**arguments)
+
+        monkeypatch.setattr(fixture_run, "build_document", building_then_changed)
+    elif path == "package_refused":
+
+        def refusing(*_arguments: object, **_keywords: object) -> str:
+            raise store.StoreRefusedError("STORE_WRITE_FAILED")
+
+        monkeypatch.setattr(store, "publish_package", refusing)
+    elif path == "raised":
+
+        def raising(**_arguments: object) -> object:
+            raise KeyError("planted uncoded error")
+
+        monkeypatch.setattr(fixture_run, "build_document", raising)
+
+
+def _remove_fresh_failed_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fixture_run, "build_document", REAL_BUILD_DOCUMENT)
+    monkeypatch.setattr(store, "publish_package", REAL_PUBLISH_PACKAGE)
+
+
+def _unfault_and_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The table's `unfault` hook: remove the fault, then check it is gone before any next
+    invocation runs (T-44-64)."""
+    _remove_fresh_failed_fault(monkeypatch)
+    assert fixture_run.build_document is REAL_BUILD_DOCUMENT
+    assert store.publish_package is REAL_PUBLISH_PACKAGE
+
+
+# The per-table values the generic seal helpers read (the same keys as `SEAL_TABLE`).
+FRESH_FAILED_TABLE: Final[dict] = {
+    "starts": FRESH_FAILED_STARTS,
+    "prefix": FRESH_FAILED_PREFIX,
+    "instants": FRESH_FAILED_INSTANTS,
+    "first": FIRST_FRESH_FAILED_ROW,
+    "boundaries": EXPECTED_FRESH_FAILED_BOUNDARIES,
+    "envelopes": FRESH_FAILED_ENVELOPES,
+    "plants": FRESH_FAILED_PLANTS,
+    "set_up": _fresh_failed_set_up,
+    "fault": _install_fresh_failed_fault,
+    "unfault": _unfault_and_check,
+    "empty_consumed": (),
+}
+
+
+def test_every_fresh_failed_seal_write_boundary_has_two_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_seal_boundaries(FRESH_FAILED_TABLE, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_FRESH_FAILED_BOUNDARIES
+    assert len(FRESH_FAILED_ROWS) == 20
+    assert seal_matrix_problems(FRESH_FAILED_TABLE, FRESH_FAILED_ROWS, observed) == []
+
+
+def test_the_fresh_failed_completeness_check_fires_when_a_row_is_dropped() -> None:
+    expected = EXPECTED_FRESH_FAILED_BOUNDARIES
+    assert seal_matrix_problems(FRESH_FAILED_TABLE, FRESH_FAILED_ROWS, expected) == []
+    for position, row in enumerate(FRESH_FAILED_ROWS):
+        dropped = FRESH_FAILED_ROWS[:position] + FRESH_FAILED_ROWS[position + 1 :]
+        path, index, name, side = _seal_key(FRESH_FAILED_TABLE, row)
+        assert seal_matrix_problems(FRESH_FAILED_TABLE, dropped, expected) == [
+            f"missing row {path} {index} {name} {side}"
+        ], row
+
+
+@pytest.mark.parametrize("path", list(FRESH_FAILED_STARTS), ids=list(FRESH_FAILED_STARTS))
+def test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-51, SC5: a publish is planted in memory into this FAILED call site only, through the
+    real publish seam. The fresh FAILED check reports both sides of it; the clean-run, recovery,
+    VERIFY and Task 1 seal checks, in the same leg, do not."""
+    install_seal_phantom(FRESH_FAILED_TABLE, path, monkeypatch)
+    observed = observed_seal_boundaries(FRESH_FAILED_TABLE, tmp_path, monkeypatch, paths=[path])
+    assert observed[path] == ["phantom.json", *EXPECTED_FRESH_FAILED_BOUNDARIES[path]], observed
+    rows = tuple(row for row in FRESH_FAILED_ROWS if row[1] == path)
+    problems = seal_matrix_problems(FRESH_FAILED_TABLE, rows, observed)
+    assert f"missing row {path} 1 phantom.json before" in problems, problems
+    assert f"missing row {path} 1 phantom.json after" in problems, problems
+    # With the plant still installed, every earlier check is blind to it.
+    clean = observed_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert clean == EXPECTED_BOUNDARIES
+    assert matrix_problems(ROWS, clean) == []
+    recovered = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert recovered == EXPECTED_RECOVERY_BOUNDARIES
+    assert recovery_matrix_problems(RECOVERY_ROWS, recovered) == []
+    verified = observed_verify_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert verified == EXPECTED_VERIFY_BOUNDARIES
+    assert verify_matrix_problems(VERIFY_ROWS, verified) == []
+    sealed = observed_seal_boundaries(SEAL_TABLE, tmp_path, monkeypatch)
+    assert sealed == EXPECTED_SEAL_BOUNDARIES
+    assert seal_matrix_problems(SEAL_TABLE, SEAL_ROWS, sealed) == []
+    monkeypatch.undo()
+
+    restored = observed_seal_boundaries(FRESH_FAILED_TABLE, tmp_path, monkeypatch, paths=[path])
+    monkeypatch.undo()
+    assert restored[path] == EXPECTED_FRESH_FAILED_BOUNDARIES[path]
+    assert seal_matrix_problems(FRESH_FAILED_TABLE, rows, restored) == []
+
+
+def test_the_fresh_failed_rows_are_spelled_by_hand() -> None:
+    assert [row[0] for row in FRESH_FAILED_ROWS] == list(range(63, 83))
+    for row in FRESH_FAILED_ROWS:
+        assert len(row) == 12, row
+        number, path, name, side, action, end_state, exit_code, stopped_at = row[:8]
+        acquisitions, rebuilds, ledger, journal = row[8:]
+        assert type(number) is int and type(name) is str, row
+        assert side == ("before" if number % 2 else "after"), row
+        assert path in FRESH_FAILED_STARTS, row
+        assert action in recovery.ACTIONS, row
+        assert end_state == "FAILED", row
+        assert exit_code == 31, row
+        assert stopped_at == "EVALUATING", row
+        assert type(acquisitions) is tuple and len(acquisitions) == 2, row
+        assert all(type(count) is int for count in acquisitions), row
+        assert all(type(count) is int for count in (rebuilds, ledger, journal)), row
+
+    # By AST: the value bound to FRESH_FAILED_ROWS holds only tuples and constants -- no call,
+    # comprehension, loop, name or operator.
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    values = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "FRESH_FAILED_ROWS"
+    ]
+    assigned = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "FRESH_FAILED_ROWS"
+            for target in node.targets
+        )
+    ]
+    assert len(values) == 1 and assigned == []
+    [value] = values
+    assert isinstance(value, ast.Tuple) and len(value.elts) == 20
+    assert all(isinstance(element, ast.Tuple) for element in value.elts)
+    kinds = {type(node) for node in ast.walk(value)}
+    assert kinds <= {ast.Tuple, ast.Constant, ast.Load}, kinds
+
+
+@pytest.mark.parametrize(
+    "row", FRESH_FAILED_ROWS, ids=[_recovery_row_id(row) for row in FRESH_FAILED_ROWS]
+)
+def test_fresh_failed_matrix_rows(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    driven = drive_seal_row(FRESH_FAILED_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    path = row[1]
+    assert seal_row_problems(row, observed, []) == [], observed
+    assert observed["consumed_events"] == ["0004-CONSUMED.json"], observed
+    assert driven["published"] == FRESH_FAILED_NEXT_PUBLISHES[row[0]], driven["published"]
+    envelope = driven["envelope"]
+    _state, reason, _exit, _cause, terminal_sha256, _package = FRESH_FAILED_ENVELOPES[path]
+    if (row[2], row[3]) == ("terminal.json", "before"):
+        assert envelope["terminal_record_sha256"] == FRESH_FAILED_RESEALED_SHA256[path], envelope
+        assert envelope["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", envelope
+    else:
+        assert envelope["terminal_record_sha256"] == terminal_sha256, envelope
+        assert envelope["reason_code"] == reason, envelope
+    assert envelope["package_sha256"] is None, envelope
+    temporaries = [
+        entry_path for entry_path, _data in driven["residue"] if "/.record-" in f"/{entry_path}"
+    ]
+    if row[3] == "before":
+        assert [entry_path.rsplit("/", 1)[-1] for entry_path in temporaries] == [
+            f".record-crash{driven['prefix'] + driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []

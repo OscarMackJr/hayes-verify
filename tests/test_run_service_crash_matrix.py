@@ -1863,3 +1863,814 @@ def test_verify_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_pat
         ]
     else:
         assert temporaries == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-15: the remaining BLOCKED-seal sources and the FINISH_SEAL branch (R44-51)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-51 authorized crash-matrix rows and completeness checks, each with a phantom-publish
+# control, for six seal paths. `SEAL_ROWS` covers five of them: the input-check BLOCKED seal of
+# `_run_opened`, the resume-authorization BLOCKED seal and SEAL_BLOCKED_SPENT of
+# `_existing_run`, the ledger-race BLOCKED seal of `_run_opened`, and the FINISH_SEAL branch of
+# `_existing_run` as its own source. The sixth, the fresh FAILED seal, follows in its own table.
+# Each source's sealing invocation starts from a pinned residue; its publishes after a pinned
+# prefix of the clean run's own publishes (`EXPECTED_BOUNDARIES[:prefix]`, already covered by
+# `ROWS`) are the seal's. The required set is derived from each seal's observed publishes, never
+# from the table. T-44-53c and T-44-55c are not ruled by this.
+
+OTHER_RUN_ID: Final[str] = "SVC-0000000000000000000000000000000000000000000000000000000000000000"
+# path: the clean-run publish index and side the sealing invocation starts from, or None for a
+# fresh case. The key order is the table's path order.
+SEAL_STARTS: Final[dict[str, tuple[int, str] | None]] = {
+    "input": (4, "after"),
+    "resume_auth": (4, "after"),
+    "spent": (4, "after"),
+    "race": None,
+    "finish": (10, "after"),
+}
+# path: the number of leading publishes of the sealing invocation that are the clean run's own.
+SEAL_PREFIX: Final[dict[str, int]] = {
+    "input": 0,
+    "resume_auth": 0,
+    "spent": 0,
+    "race": 5,
+    "finish": 0,
+}
+# path: (the sealing invocation's `now`, the next invocation's `now`).
+SEAL_INSTANTS: Final[dict[str, tuple[str, str]]] = {
+    "input": ("2026-10-17T12:00:07Z", "2026-10-17T12:00:09Z"),
+    "resume_auth": ("2026-11-02T00:00:00Z", "2026-11-02T00:00:02Z"),
+    "spent": ("2026-10-17T12:00:07Z", "2026-10-17T12:00:09Z"),
+    "race": ("2026-10-17T12:00:00Z", "2026-10-17T12:00:07Z"),
+    "finish": ("2026-10-17T12:00:07Z", "2026-10-17T12:00:09Z"),
+}
+FIRST_SEAL_ROW: Final[dict[str, int]] = {
+    "input": 45,
+    "resume_auth": 49,
+    "spent": 53,
+    "race": 57,
+    "finish": 61,
+}
+# Pre-registered at planning (44-15-PLAN.md): each seal's publishes after the prefix, in order.
+EXPECTED_SEAL_BOUNDARIES: Final[dict[str, list[str]]] = {
+    "input": ["terminal.json", "0004-BLOCKED.json"],
+    "resume_auth": ["terminal.json", "0004-BLOCKED.json"],
+    "spent": ["terminal.json", "0004-BLOCKED.json"],
+    "race": ["terminal.json", "0004-BLOCKED.json"],
+    "finish": ["0007-SEALED.json"],
+}
+# path: the sealing invocation's terminal state, reason, exit, terminal-record cause, terminal
+# record sha256 and package sha256.
+SEAL_ENVELOPES: Final[dict[str, tuple]] = {
+    "input": (
+        "BLOCKED",
+        "SVC_APPLICABILITY_NOT_BOUND",
+        30,
+        None,
+        "49b53e16f1aedc035657a9f6966222df000da95718665b3014db84f669e5625f",
+        None,
+    ),
+    "resume_auth": (
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        30,
+        "SVC_AUTHORIZATION_EXPIRED",
+        "61cb8a7edce29b4c38a49b735e323fbc7a58f9136a3b09edfd89486943243ce6",
+        None,
+    ),
+    "spent": (
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        30,
+        "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+        "6b2d7c49c223f55aab7c0a690367903f0ad2fcd86d6f66f1ac0bf1710563e6ff",
+        None,
+    ),
+    "race": (
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        30,
+        "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+        "432a9cb421f987027c71fa8fe1e6d137f9531a20ad75d0c8212582239e4fdb8c",
+        None,
+    ),
+    "finish": (
+        "SEALED",
+        None,
+        0,
+        None,
+        "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874",
+        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+    ),
+}
+# path: the next invocation's terminal record sha256 on the `terminal.json` before row, which
+# seals afresh at the second instant. `race`'s is `spent`'s sealing digest: the same
+# SEAL_BLOCKED_SPENT record at the same instant.
+SEAL_RESEALED_SHA256: Final[dict[str, str]] = {
+    "input": "9213cccad681f212a662ac64bfbb3ce7ea5b234d759bd800d8653e4c677ec319",
+    "resume_auth": "3182437ac94f04458e9ae5752269ede24d9b5a8831d6ee9d0c5a8f1c4d6da25e",
+    "spent": "2e12082ce1ef29df896650d9b9abc6daac380b14ec9233079d859e05a62ca7a1",
+    "race": "6b2d7c49c223f55aab7c0a690367903f0ad2fcd86d6f66f1ac0bf1710563e6ff",
+}
+# Row: the next invocation's publishes, in order.
+SEAL_NEXT_PUBLISHES: Final[dict[int, list[str]]] = {
+    45: ["terminal.json", "0004-BLOCKED.json"],
+    46: ["0004-BLOCKED.json"],
+    47: ["0004-BLOCKED.json"],
+    48: [],
+    49: ["terminal.json", "0004-BLOCKED.json"],
+    50: ["0004-BLOCKED.json"],
+    51: ["0004-BLOCKED.json"],
+    52: [],
+    53: ["terminal.json", "0004-BLOCKED.json"],
+    54: ["0004-BLOCKED.json"],
+    55: ["0004-BLOCKED.json"],
+    56: [],
+    57: ["terminal.json", "0004-BLOCKED.json"],
+    58: ["0004-BLOCKED.json"],
+    59: ["0004-BLOCKED.json"],
+    60: [],
+    61: ["0007-SEALED.json"],
+    62: [],
+}
+# path: (the expected `consumption_problems`, the expected CONSUMED event names). `spent` and
+# `race` hold another run's ledger record by design.
+SEAL_CONSUMPTION: Final[dict[str, tuple[list[str], list[str]]]] = {
+    "input": ([], []),
+    "resume_auth": ([], []),
+    "spent": (
+        [
+            (
+                "ledger names another run: "
+                "SVC-0000000000000000000000000000000000000000000000000000000000000000"
+            )
+        ],
+        [],
+    ),
+    "race": (
+        [
+            (
+                "ledger names another run: "
+                "SVC-0000000000000000000000000000000000000000000000000000000000000000"
+            )
+        ],
+        [],
+    ),
+    "finish": ([], ["0004-CONSUMED.json"]),
+}
+# path: the phantom plant's key. A 5-tuple is matched against `_seal`'s caller, terminal state,
+# reason, cause and the name of the exception being handled; "_finishable" plants into the
+# FINISH_SEAL branch, which does not call `_seal`.
+SEAL_PLANTS: Final[dict[str, tuple | str]] = {
+    "input": ("_run_opened", "BLOCKED", "SVC_APPLICABILITY_NOT_BOUND", None, None),
+    "resume_auth": (
+        "_existing_run",
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        "SVC_AUTHORIZATION_EXPIRED",
+        None,
+    ),
+    "spent": (
+        "_existing_run",
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+        None,
+    ),
+    "race": (
+        "_run_opened",
+        "BLOCKED",
+        "SVC_RESUME_AUTHORIZATION_REFUSED",
+        "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+        "StoreRefusedError",
+    ),
+    "finish": "_finishable",
+}
+
+# By hand, never generated, in `RECOVERY_ROWS`'s columns: row, path, publish name, side,
+# next-invocation action, end state, exit, stopped_at, acquisitions (next invocation, all
+# invocations), rebuilds (next invocation), ledger records, journal entries.
+SEAL_ROWS: Final[tuple[tuple, ...]] = (
+    (
+        45,
+        "input",
+        "terminal.json",
+        "before",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        46,
+        "input",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        47,
+        "input",
+        "0004-BLOCKED.json",
+        "before",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        48,
+        "input",
+        "0004-BLOCKED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        49,
+        "resume_auth",
+        "terminal.json",
+        "before",
+        "RESUME",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        50,
+        "resume_auth",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        51,
+        "resume_auth",
+        "0004-BLOCKED.json",
+        "before",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        52,
+        "resume_auth",
+        "0004-BLOCKED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        0,
+        0,
+    ),
+    (
+        53,
+        "spent",
+        "terminal.json",
+        "before",
+        "SEAL_BLOCKED_SPENT",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        54,
+        "spent",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        55,
+        "spent",
+        "0004-BLOCKED.json",
+        "before",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        56,
+        "spent",
+        "0004-BLOCKED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        57,
+        "race",
+        "terminal.json",
+        "before",
+        "SEAL_BLOCKED_SPENT",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        58,
+        "race",
+        "terminal.json",
+        "after",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        59,
+        "race",
+        "0004-BLOCKED.json",
+        "before",
+        "FINISH_SEAL",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (
+        60,
+        "race",
+        "0004-BLOCKED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "BLOCKED",
+        30,
+        "AUTHORIZED",
+        (0, 0),
+        0,
+        1,
+        0,
+    ),
+    (61, "finish", "0007-SEALED.json", "before", "FINISH_SEAL", "SEALED", 0, "-", (0, 1), 0, 1, 0),
+    (
+        62,
+        "finish",
+        "0007-SEALED.json",
+        "after",
+        "RETURN_DUPLICATE",
+        "SEALED",
+        0,
+        "-",
+        (0, 1),
+        0,
+        1,
+        0,
+    ),
+)
+
+
+def _plant_other_ledger(roots: dict[str, Path]) -> None:
+    """Publish another run's ledger record for the valid authorization through the real store
+    (`test_run_service_resume.py::_store_spent_by_another_run`'s record)."""
+    record = chain.consumption_record_for(
+        authorization_id=AUTHORIZATION_ID,
+        run_id=OTHER_RUN_ID,
+        manifest_sha256="6" * 64,
+        consumed_at_utc="2026-10-17T12:00:00Z",
+    )
+    store.publish_consumption(
+        chain.record_bytes(record), authorization_id=AUTHORIZATION_ID, **roots
+    )
+
+
+def _seal_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dict:
+    """Plant the other run's ledger record for `spent` and `race`; return the overrides of every
+    later invocation (the seam's applicability records for `input`)."""
+    if path in ("spent", "race"):
+        _plant_other_ledger(roots)
+    if path == "input":
+        return {"applicability_records": seam_applicability_records(sorted(PINNED_RECORDS))}
+    return {}
+
+
+# The per-table values the generic seal helpers below read.
+SEAL_TABLE: Final[dict] = {
+    "starts": SEAL_STARTS,
+    "prefix": SEAL_PREFIX,
+    "instants": SEAL_INSTANTS,
+    "first": FIRST_SEAL_ROW,
+    "boundaries": EXPECTED_SEAL_BOUNDARIES,
+    "envelopes": SEAL_ENVELOPES,
+    "plants": SEAL_PLANTS,
+    "set_up": _seal_set_up,
+    "fault": None,
+    "unfault": None,
+    "empty_consumed": ("race",),
+}
+
+
+def _seal_case(
+    table: dict, path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[dict[str, Path], dict]:
+    """The residue the path's sealing invocation runs on, and its persistent overrides."""
+    start = table["starts"][path]
+    if start is not None:
+        roots = _crashed_case(*start, tmp_path, monkeypatch)
+    else:
+        store_root, repository_root = _case(tmp_path)
+        roots = {"store_root": store_root, "repository_root": repository_root}
+    overrides = table["set_up"](path, roots, tmp_path)
+    return roots, overrides
+
+
+def _seal_arguments(
+    table: dict, path: str, roots: dict[str, Path], overrides: dict, *, sealing: bool
+) -> dict:
+    """The sealing (or next) invocation's `now`, `consumed_ids` and the path's overrides."""
+    first, second = table["instants"][path]
+    if sealing and path in table["empty_consumed"]:
+        consumed_ids: frozenset = frozenset()
+    else:
+        consumed_ids = store.read_consumed_ids(**roots)
+    return {"now": first if sealing else second, "consumed_ids": consumed_ids, **overrides}
+
+
+def _run_sealing(
+    table: dict,
+    path: str,
+    roots: dict[str, Path],
+    overrides: dict,
+    seam: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> dict:
+    """Run the path's sealing invocation under `seam`, with the table's fault installed for it
+    only. The real publish is put back, and the fault removed, even on a `SimulatedCrash`."""
+    arguments = _seal_arguments(table, path, roots, overrides, sealing=True)
+    try:
+        if table["fault"] is not None:
+            table["fault"](path, roots, monkeypatch)
+        monkeypatch.setattr(store, "_publish_exclusive", seam)
+        return _run(roots["store_root"], roots["repository_root"], **arguments)
+    finally:
+        monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+        if table["unfault"] is not None:
+            table["unfault"](monkeypatch)
+
+
+def observed_seal_boundaries(
+    table: dict,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    paths: list[str] | None = None,
+) -> dict[str, list[str]]:
+    """Each path's seal publishes under `recording_seam`, each from a fresh start: the sealing
+    invocation's publishes after its prefix, which must be the clean run's own. The envelope,
+    digests and terminal-record cause are asserted. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    observed: dict[str, list[str]] = {}
+    for path in table["starts"] if paths is None else paths:
+        roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+        log: list[str] = []
+        envelope = _run_sealing(table, path, roots, overrides, recording_seam(log), monkeypatch)
+        prefix = table["prefix"][path]
+        assert log[:prefix] == EXPECTED_BOUNDARIES[:prefix], (path, log)
+        state, reason, exit_code, cause, terminal_sha256, package_sha256 = table["envelopes"][path]
+        assert envelope["submission"] == "RUN_OPENED", envelope
+        assert envelope["terminal_state"] == state, envelope
+        assert envelope["reason_code"] == reason, envelope
+        assert entry.exit_code_of(envelope) == exit_code, envelope
+        assert envelope["terminal_record_sha256"] == terminal_sha256, envelope
+        assert envelope["package_sha256"] == package_sha256, envelope
+        sealed = _sealed_state(roots["store_root"], roots["repository_root"], BASELINE_RUN_ID)
+        assert sealed["record"]["cause_code"] == cause, sealed["record"]
+        observed[path] = log[prefix:]
+    return observed
+
+
+def _seal_key(table: dict, row: tuple) -> tuple[str, int, str, str]:
+    """`(path, publish index, name, side)`: the two sides of a path's seal publish i are its rows
+    `table["first"][path] + 2(i - 1)` and the one after."""
+    path = row[1]
+    return (path, (row[0] - table["first"][path]) // 2 + 1, row[2], row[3])
+
+
+def seal_matrix_problems(table: dict, rows: tuple, observed: dict[str, list[str]]) -> list[str]:
+    """Every required `(path, index, name, side)` the rows lack, then every row key not required."""
+    required = {
+        (path, i, name, side)
+        for path, names in observed.items()
+        for i, name in enumerate(names, 1)
+        for side in SIDES
+    }
+    keys = [_seal_key(table, row) for row in rows]
+    problems = [
+        f"missing row {path} {i} {name} {side}"
+        for path, i, name, side in sorted(required - set(keys))
+    ]
+    problems += [
+        f"unexpected row {path} {i} {name} {side}"
+        for path, i, name, side in keys
+        if (path, i, name, side) not in required
+    ]
+    return problems
+
+
+def drive_seal_row(
+    table: dict, row: tuple, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict:
+    """Start the row's path, crash its sealing invocation at the row's boundary, then run the
+    ordinary command once more at the path's second instant. The rebindings are left for the
+    caller's `monkeypatch.undo()`."""
+    path, side = row[1], row[3]
+    index = _seal_key(table, row)[1]
+    prefix = table["prefix"][path]
+    counts = _counting_seams(monkeypatch)
+    roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+    store_root, repository_root = roots["store_root"], roots["repository_root"]
+    with pytest.raises(SimulatedCrash):
+        _run_sealing(
+            table, path, roots, overrides, crashing_seam(prefix + index, side, []), monkeypatch
+        )
+    crashed = dict(counts)
+    residue = _target_snapshot(store_root)
+
+    recorded = dispatch_recorder(monkeypatch)
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    envelope = _run(
+        store_root,
+        repository_root,
+        **_seal_arguments(table, path, roots, overrides, sealing=False),
+    )
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    record = state["record"]
+    stopped_at = "-" if record is None or record["stopped_at"] is None else record["stopped_at"]
+    observed = {
+        "action": dispatched_action(row, recorded),
+        "terminal_state": "-" if envelope["terminal_state"] is None else envelope["terminal_state"],
+        "reason": envelope["reason_code"],
+        "exit": entry.exit_code_of(envelope),
+        "stopped_at": stopped_at,
+        "acq_next": counts["acquire"] - crashed["acquire"],
+        "acq_total": counts["acquire"],
+        "reb_next": counts["rebuild"] - crashed["rebuild"],
+        "ledger": len(store.read_consumed_ids(**roots)),
+        "journal": len(store.read_journal(**roots)),
+        "seal_problems": _checker(state),
+        "final_event_last": chain.current_state(state["events"]) in lifecycle.FINAL_STATES,
+        "consumption_problems": consumption_problems(store_root),
+        "consumed_events": consumed_event_names(store_root),
+    }
+    return {
+        "observed": observed,
+        "residue": residue,
+        "published": published,
+        "envelope": envelope,
+        "index": index,
+        "prefix": prefix,
+    }
+
+
+def seal_row_problems(row: tuple, observed: dict, expected_consumption: list[str]) -> list[str]:
+    """`recovery_row_problems` with the consumption check taken against `expected_consumption`,
+    since `spent` and `race` hold another run's ledger record by design."""
+    problems = recovery_row_problems(row, {**observed, "consumption_problems": []})
+    if observed.get("consumption_problems") != expected_consumption:
+        problems.append(f"SC5 consumption: {observed.get('consumption_problems')!r}")
+    return problems
+
+
+def install_seal_phantom(table: dict, path: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plant a publish into the path's own source, in memory: `phantom.json` in the run
+    directory, through the real publish seam resolved at call time.
+
+    A 5-tuple plant rebinds `entry._seal` to a wrapper that publishes exactly when its caller's
+    function name, the seal's state, reason and cause, and the name of the exception being
+    handled equal the plant. "_finishable" rebinds `entry._finishable` to publish when the
+    FINISH_SEAL branch's check answers True."""
+    plant = table["plants"][path]
+    if plant == "_finishable":
+        original_finishable = entry._finishable
+
+        def finishable_publishing(*arguments: object, **keywords: object) -> bool:
+            finishable = original_finishable(*arguments, **keywords)
+            if finishable is True:
+                caller = sys._getframe(1).f_locals
+                phantom = Path(caller["store_root"]) / "runs" / caller["run_id"] / "phantom.json"
+                store._publish_exclusive(b"{}\n", record_path=phantom)
+            return finishable
+
+        monkeypatch.setattr(entry, "_finishable", finishable_publishing)
+        return
+    original_seal = entry._seal
+
+    def sealing_publishing(**keywords: object) -> dict:
+        handled = sys.exc_info()[1]
+        key = (
+            sys._getframe(1).f_code.co_name,
+            keywords["terminal_state"],
+            keywords["reason_code"],
+            keywords["cause_code"],
+            None if handled is None else type(handled).__name__,
+        )
+        if key == plant:
+            phantom = Path(keywords["store_root"]) / "runs" / keywords["run_id"] / "phantom.json"
+            store._publish_exclusive(b"{}\n", record_path=phantom)
+        return original_seal(**keywords)
+
+    monkeypatch.setattr(entry, "_seal", sealing_publishing)
+
+
+def test_every_seal_write_boundary_has_two_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = observed_seal_boundaries(SEAL_TABLE, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert observed == EXPECTED_SEAL_BOUNDARIES
+    assert len(SEAL_ROWS) == 18
+    assert seal_matrix_problems(SEAL_TABLE, SEAL_ROWS, observed) == []
+
+
+def test_the_seal_completeness_check_fires_when_a_row_is_dropped() -> None:
+    assert seal_matrix_problems(SEAL_TABLE, SEAL_ROWS, EXPECTED_SEAL_BOUNDARIES) == []
+    for position, row in enumerate(SEAL_ROWS):
+        dropped = SEAL_ROWS[:position] + SEAL_ROWS[position + 1 :]
+        path, index, name, side = _seal_key(SEAL_TABLE, row)
+        assert seal_matrix_problems(SEAL_TABLE, dropped, EXPECTED_SEAL_BOUNDARIES) == [
+            f"missing row {path} {index} {name} {side}"
+        ], row
+
+
+@pytest.mark.parametrize("path", list(SEAL_STARTS), ids=list(SEAL_STARTS))
+def test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-51, SC5: a publish is planted in memory into this source's branch only, through the
+    real publish seam. The seal check reports both sides of it; the clean-run, recovery and
+    VERIFY checks, in the same leg, do not."""
+    install_seal_phantom(SEAL_TABLE, path, monkeypatch)
+    observed = observed_seal_boundaries(SEAL_TABLE, tmp_path, monkeypatch, paths=[path])
+    assert observed[path] == ["phantom.json", *EXPECTED_SEAL_BOUNDARIES[path]], observed
+    rows = tuple(row for row in SEAL_ROWS if row[1] == path)
+    problems = seal_matrix_problems(SEAL_TABLE, rows, observed)
+    assert f"missing row {path} 1 phantom.json before" in problems, problems
+    assert f"missing row {path} 1 phantom.json after" in problems, problems
+    # With the plant still installed, the clean-run, recovery and VERIFY checks are blind to it.
+    clean = observed_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert clean == EXPECTED_BOUNDARIES
+    assert matrix_problems(ROWS, clean) == []
+    recovered = observed_recovery_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert recovered == EXPECTED_RECOVERY_BOUNDARIES
+    assert recovery_matrix_problems(RECOVERY_ROWS, recovered) == []
+    verified = observed_verify_boundaries(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    assert verified == EXPECTED_VERIFY_BOUNDARIES
+    assert verify_matrix_problems(VERIFY_ROWS, verified) == []
+    monkeypatch.undo()
+
+    restored = observed_seal_boundaries(SEAL_TABLE, tmp_path, monkeypatch, paths=[path])
+    monkeypatch.undo()
+    assert restored[path] == EXPECTED_SEAL_BOUNDARIES[path]
+    assert seal_matrix_problems(SEAL_TABLE, rows, restored) == []
+
+
+def test_the_seal_rows_are_spelled_by_hand() -> None:
+    assert [row[0] for row in SEAL_ROWS] == list(range(45, 63))
+    for row in SEAL_ROWS:
+        assert len(row) == 12, row
+        number, path, name, side, action, end_state, exit_code, stopped_at = row[:8]
+        acquisitions, rebuilds, ledger, journal = row[8:]
+        assert type(number) is int and type(name) is str, row
+        assert side == ("before" if number % 2 else "after"), row
+        assert path in SEAL_STARTS, row
+        assert action in recovery.ACTIONS, row
+        assert end_state in ("BLOCKED", "SEALED"), row
+        assert exit_code in (30, 0), row
+        assert stopped_at in ("AUTHORIZED", "-"), row
+        assert type(acquisitions) is tuple and len(acquisitions) == 2, row
+        assert all(type(count) is int for count in acquisitions), row
+        assert all(type(count) is int for count in (rebuilds, ledger, journal)), row
+
+    # By AST: the value bound to SEAL_ROWS holds only tuples and constants -- no call,
+    # comprehension, loop, name or operator.
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    values = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "SEAL_ROWS"
+    ]
+    assigned = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "SEAL_ROWS" for target in node.targets
+        )
+    ]
+    assert len(values) == 1 and assigned == []
+    [value] = values
+    assert isinstance(value, ast.Tuple) and len(value.elts) == 18
+    assert all(isinstance(element, ast.Tuple) for element in value.elts)
+    kinds = {type(node) for node in ast.walk(value)}
+    assert kinds <= {ast.Tuple, ast.Constant, ast.Load}, kinds
+
+
+@pytest.mark.parametrize("row", SEAL_ROWS, ids=[_recovery_row_id(row) for row in SEAL_ROWS])
+def test_seal_matrix_rows(row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    driven = drive_seal_row(SEAL_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    observed = driven["observed"]
+    path = row[1]
+    expected_problems, expected_events = SEAL_CONSUMPTION[path]
+    assert seal_row_problems(row, observed, expected_problems) == [], observed
+    assert observed["consumed_events"] == expected_events, observed
+    assert driven["published"] == SEAL_NEXT_PUBLISHES[row[0]], driven["published"]
+    envelope = driven["envelope"]
+    _state, reason, _exit, _cause, terminal_sha256, package_sha256 = SEAL_ENVELOPES[path]
+    if (row[2], row[3]) == ("terminal.json", "before"):
+        expected_sha256 = SEAL_RESEALED_SHA256[path]
+    else:
+        expected_sha256 = terminal_sha256
+    assert envelope["terminal_record_sha256"] == expected_sha256, envelope
+    assert envelope["package_sha256"] == package_sha256, envelope
+    assert envelope["reason_code"] == reason, envelope
+    temporaries = [
+        entry_path for entry_path, _data in driven["residue"] if "/.record-" in f"/{entry_path}"
+    ]
+    if row[3] == "before":
+        assert [entry_path.rsplit("/", 1)[-1] for entry_path in temporaries] == [
+            f".record-crash{driven['prefix'] + driven['index']}.tmp"
+        ]
+    else:
+        assert temporaries == []

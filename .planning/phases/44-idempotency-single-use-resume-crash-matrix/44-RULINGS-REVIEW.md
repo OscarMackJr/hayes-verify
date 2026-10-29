@@ -943,3 +943,35 @@ plan-checker says it cannot reach phase close undisposed. How should next-invoca
 the case tree around the next invocation against an empty entitlement, new row tests that use it, and
 an in-memory RED leg (K7) that now fails. No src change. Nothing is accepted. R44-64 (full suite after
 44-18 and its review) and R44-56 are unchanged.
+
+# Gap plan 44-18 revision ruling (R44-66)
+
+Source: the orchestrator's own AskUserQuestion, one question, on 2026-10-29. It was asked after the
+planner's R44-65 revision of the draft `44-18-PLAN.md` (still uncommitted) reported that rows 1-44 are
+not reached by the checked `drive_seal_row` copy. HEAD was `8a1d9b9cab`. No option was marked
+"(Recommended)". No free-text note was given.
+
+## R44-66, header "Rows 1-44" (verbatim)
+
+**Question:** R44-65 ("Fix in 44-18") is now in the revised 44-18 draft as a checked copy of
+drive_seal_row that requires the case tree (files and directories) to be unchanged around the next
+invocation, covering all 60 rows drive_seal_row serves (SEAL 45-62, FRESH_FAILED 63-82, EXTRA 83-104),
+with the K7 leg now failing. Rows 1-44 (the original ROWS, RECOVERY_ROWS and VERIFY_ROWS) are driven by
+drive_row and the recovery and VERIFY drivers, which that copy does not reach, so a stray write during
+THEIR next invocation is still unchecked. R44-65's question spoke of "each crash-matrix row", but its
+selected option named only a drive_seal_row copy. Should rows 1-44 get the same next-invocation tree
+check?
+
+**Options offered:**
+- "Yes, in 44-18": Add checked copies of drive_row and the recovery and VERIFY drivers (additively, same
+  empty-entitlement tree check) and new row tests for rows 1-44, with RED legs. Adds about 44 nodes and
+  runtime to the crash matrix; the plan is re-checked.
+- "No; rows 45-104 suffice": Rows 1-44 stay without a next-invocation tree check; recorded as your
+  accepted residual, citing this ruling.
+- "Carry as open item": Recorded as an open item beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Yes, in 44-18"
+
+**Scope.** 44-18 also adds, test-only and additively, checked copies of `drive_row` and the recovery and
+VERIFY drivers applying the same empty-entitlement next-invocation tree check, new row tests for rows
+1-44, and RED legs. No src change. Nothing is accepted. R44-64 and R44-56 are unchanged.

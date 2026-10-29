@@ -5784,3 +5784,283 @@ def test_extra_seal_matrix_rows_with_the_state_and_both_invocation_trees_checked
     assert extra_seal_row_problems(row, driven["observed"]) == [], driven["observed"]
     assert driven["published"] == EXTRA_SEAL_NEXT[row[0]][0], driven["published"]
     assert _module_state_changes(before) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-18: dynamic name access allowlisted in the entry module and every other src
+# module (R44-61)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-61 ruled "Fix all three in 44-18" (KR44-02 here). 44-17's reference test counts literal
+# `_seal` references only, and is not edited. 44-17's record said a computed name is "beyond any
+# static check"; KR44-02 showed that too strong. The rule below covers the listed builtins
+# (called or used as values), the listed name-argument calls, the listed attributes, `getmembers`
+# and `builtins`. It does not cover a lookup through any other callable or native code.
+
+# Dynamic builtins matched as bare names only: an attribute match flags `re.compile`.
+BUILTIN_DYNAMIC_CALLS: Final[tuple[str, ...]] = (
+    "__import__",
+    "compile",
+    "eval",
+    "exec",
+    "locals",
+    "vars",
+)
+# Calls that take an attribute name, and the position of that name.
+NAME_ARGUMENT_CALLS: Final[dict[str, int]] = {
+    "getattr": 1,
+    "setattr": 1,
+    "delattr": 1,
+    "hasattr": 1,
+    "getattr_static": 1,
+    "attrgetter": 0,
+    "methodcaller": 0,
+}
+ALWAYS_DYNAMIC_CALLS: Final[tuple[str, ...]] = ("import_module", "__getattribute__")
+NAMESPACE_ATTRIBUTES: Final[tuple[str, ...]] = ("__dict__", "__globals__", "f_globals")
+# W1: these builtins used as a value (aliased, passed, stored) rather than called by name.
+DYNAMIC_BUILTIN_NAMES: Final[tuple[str, ...]] = (
+    "__import__",
+    "compile",
+    "delattr",
+    "eval",
+    "exec",
+    "getattr",
+    "globals",
+    "hasattr",
+    "locals",
+    "setattr",
+    "vars",
+)
+# W1: names that expose a whole namespace, flagged wherever they occur.
+NAMESPACE_NAMES: Final[tuple[str, ...]] = ("getmembers", "builtins", "__builtins__")
+# W-D: these names or attributes used as a value rather than called.
+DYNAMIC_ATTRIBUTE_NAMES: Final[tuple[str, ...]] = (
+    "__getattribute__",
+    "attrgetter",
+    "getattr_static",
+    "import_module",
+    "methodcaller",
+)
+# `namespace = globals()` behind `namespace[predicate_name]` in `_first_refusal`.
+ENTRY_DYNAMIC_NAME_ACCESS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("_first_refusal", "globals", "globals()"),
+)
+# Every other src module's dynamic name access: `(relative to src, owner, kind, text)`.
+SRC_DYNAMIC_NAME_ACCESS: Final[tuple[tuple[str, str, str, str], ...]] = (
+    ("hayes_verify/demo0_runtime_gap_matrix.py", "<module>", "globals", "globals()"),
+    ("hayes_verify/demo0_summary.py", "resolve_provenance_value", "globals", "globals()"),
+    (
+        "hayes_verify/demo1a_control_collectors.py",
+        "assemble_control_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_control_evaluators.py",
+        "_evidence_quality_codes",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_control_evaluators.py",
+        "evaluate_control_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_evidence_acquisition.py",
+        "acquire_repository_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_profile_approval_gate.py",
+        "approved_profile_refusal",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_target_resolution.py",
+        "target_resolution_refusal",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1b_evidence_acquisition.py",
+        "acquire_live_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1b_live_target_resolution.py",
+        "live_target_resolution",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo2_evidence_acquisition.py", "_walk", "globals", "globals()"),
+    ("hayes_verify/demo2_evidence_acquisition.py", "_walk_classes", "globals", "globals()"),
+    (
+        "hayes_verify/demo2_supplied_artifact_seam.py",
+        "SuppliedArtifactSeam",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_comparison_kinds.py", "compare", "globals", "globals()"),
+    (
+        "hayes_verify/demo3_control_collectors.py",
+        "collect_every_control",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "_applicability_stop_of",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "_evaluate_past_applicability",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_control_evaluators.py", "_evaluator_answer", "globals", "globals()"),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "_evidence_quality_codes",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "criterion_availability_code",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_fixture_run.py", "_first_output_refusal", "globals", "globals()"),
+    (
+        "hayes_verify/demo3_fixture_run.py",
+        "_identity_reaches_protected",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_fixture_run.py", "_refuse_unless", "globals", "globals()"),
+    ("hayes_verify/demo3_fixture_run.py", "seal_document", "globals", "globals()"),
+    (
+        "hayes_verify/evaluator_registry.py",
+        "EvaluatorRegistry",
+        "call",
+        "importlib.import_module(binding.module_name)",
+    ),
+    ("hayes_verify/run_service_request.py", "_first_refusal", "globals", "globals()"),
+    ("hayes_verify/run_service_store.py", "_first_refusal", "globals", "globals()"),
+    ("hayes_verify/run_service_store.py", "_identity_reaches", "globals", "globals()"),
+)
+
+
+def _dynamic_name_access(tree: ast.Module) -> list[tuple[str, str, str]]:
+    """Every dynamic name or namespace access in `tree`, as sorted `(owner, kind, text)` with
+    `owner` the enclosing top-level definition's name or `"<module>"` (KR44-02): `call`, a
+    bare-name dynamic builtin call or any `import_module`/`__getattribute__` call; `name`, a
+    name-argument call whose name is not a string literal; `globals`, a bare `globals()` that is
+    not directly subscripted by a string literal; `namespace`, any `__dict__`, `__globals__` or
+    `f_globals`; `alias`, a dynamic builtin or attribute name used other than as a call's
+    function; `members`, any `getmembers`, `builtins` or `__builtins__`, or an import of them."""
+
+    def is_string(node: ast.AST) -> bool:
+        return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        constant_keyed = {
+            id(node.value)
+            for node in ast.walk(top)
+            if isinstance(node, ast.Subscript) and is_string(node.slice)
+        }
+        called = {id(node.func) for node in ast.walk(top) if isinstance(node, ast.Call)}
+        for node in ast.walk(top):
+            if isinstance(node, ast.Call):
+                bare = node.func.id if isinstance(node.func, ast.Name) else None
+                attribute = node.func.attr if isinstance(node.func, ast.Attribute) else None
+                name = bare or attribute
+                if bare in BUILTIN_DYNAMIC_CALLS or name in ALWAYS_DYNAMIC_CALLS:
+                    found.append((owner, "call", ast.unparse(node)))
+                elif name in NAME_ARGUMENT_CALLS:
+                    arguments = node.args[NAME_ARGUMENT_CALLS[name] :]
+                    if not arguments or not is_string(arguments[0]):
+                        found.append((owner, "name", ast.unparse(node)))
+                elif bare == "globals" and id(node) not in constant_keyed:
+                    found.append((owner, "globals", ast.unparse(node)))
+            elif isinstance(node, ast.Attribute) and node.attr in NAMESPACE_ATTRIBUTES:
+                found.append((owner, "namespace", ast.unparse(node)))
+            if (
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Load)
+                and node.id in DYNAMIC_BUILTIN_NAMES
+                and id(node) not in called
+            ):
+                found.append((owner, "alias", node.id))
+            if id(node) not in called and (
+                (
+                    isinstance(node, ast.Name)
+                    and isinstance(node.ctx, ast.Load)
+                    and node.id in DYNAMIC_ATTRIBUTE_NAMES
+                )
+                or (
+                    isinstance(node, ast.Attribute)
+                    and isinstance(node.ctx, ast.Load)
+                    and node.attr in DYNAMIC_ATTRIBUTE_NAMES
+                )
+            ):
+                found.append((owner, "alias", ast.unparse(node)))
+            if (isinstance(node, ast.Name) and node.id in NAMESPACE_NAMES) or (
+                isinstance(node, ast.Attribute) and node.attr in NAMESPACE_NAMES
+            ):
+                found.append((owner, "members", ast.unparse(node)))
+            if isinstance(node, ast.alias) and (
+                node.name.split(".")[0] in NAMESPACE_NAMES
+                or node.name.split(".")[-1] in NAMESPACE_NAMES
+            ):
+                found.append((owner, "members", node.name))
+    return sorted(found)
+
+
+def test_the_entry_module_has_no_dynamic_name_access_but_the_allowlisted_one() -> None:
+    """KR44-02, R44-61: "entry has one non-constant dictionary key ... so an allowlist check
+    would close it". The reviewer's five spellings (a bytes key, `exec` of a literal, `.lower()`,
+    an f-string key, `getattr`/`__dict__` in other modules) and every further spelling measured
+    now fail here or in the sweep below. Scope: the listed builtins (called or used as values),
+    the listed name-argument calls and attributes, `getmembers` and `builtins`; not a lookup
+    through any other callable or native code."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    found = _dynamic_name_access(tree)
+    assert found == list(ENTRY_DYNAMIC_NAME_ACCESS), (
+        "update ENTRY_DYNAMIC_NAME_ACCESS deliberately",
+        found,
+    )
+
+
+def test_no_other_src_module_has_unlisted_dynamic_name_access() -> None:
+    """KR44-02's sweep, R44-61: every other `*.py` under `src` has exactly the pinned dynamic
+    name access sites. It is a repo-wide tripwire: any new site in src fails until
+    `SRC_DYNAMIC_NAME_ACCESS` is updated on purpose. It reads src and writes nothing."""
+    entry_path = Path(entry.__file__).resolve()
+    source_root = entry_path.parents[1]
+    scanned: list[Path] = []
+    found: list[tuple[str, str, str, str]] = []
+    for path in sorted(source_root.rglob("*.py")):
+        if path.resolve() == entry_path:
+            continue
+        scanned.append(path.resolve())
+        relative = path.relative_to(source_root).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _dynamic_name_access(tree))
+    siblings = {path.resolve() for path in entry_path.parent.glob("run_service_*.py")}
+    siblings.discard(entry_path)
+    assert siblings and siblings <= set(scanned), sorted(siblings - set(scanned))
+    assert found == list(SRC_DYNAMIC_NAME_ACCESS), (
+        "update SRC_DYNAMIC_NAME_ACCESS deliberately",
+        found,
+    )

@@ -812,3 +812,104 @@ asked. If you rule any JR44 fix above, a gap plan 44-17 follows. When should the
   asked again.
 - Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
   T-44-55c, T-44-59c and T-44-66 stay unruled.
+
+# Review round 5 rulings (R44-61..R44-64)
+
+Source: the orchestrator's own AskUserQuestion, four questions in one call, on 2026-10-29. It was asked
+after `44-REVIEW-GAPCLOSURE-5.md` (KR44-01..08: 0 Critical, 3 Warning, 5 Info) was committed alone at
+`8e4490374a`. HEAD was `8e4490374a` and porcelain 268. No option was marked "(Recommended)". No
+free-text note was given.
+
+## R44-61, header "KR44 Warn" (verbatim)
+
+**Question:** The deep review of gap plan 44-17 (44-REVIEW-GAPCLOSURE-5.md, 8e4490374a) found 0
+Critical, 3 Warning, 5 Info; JR44-01's tautology is confirmed gone. The Warnings: KR44-01, the
+bound-file check "captured at import" (`REAL_BOUND_FILES_UNCHANGED`, crash matrix :4830/:4940) still
+reaches four live globals at call time, so a pre-fault stand-in for `_bound_files_pinned` or
+`_RUN_BOUND_FILE_CHECKS` passes over a changed tree (JR44-04 closed for one name only). KR44-02, five
+one-line `_seal` spellings (bytes key, exec of a literal, .lower(), f-string key, getattr/__dict__ in
+other modules) pass both new JR44-02 tests; the entry module has one non-constant globals() key and no
+getattr/exec/eval, so an allowlist check would close it. KR44-03, the shard-ceiling projection
+(44-17-shard-ceiling.py) subtracts today's 125.55 s from a shard-6 figure recorded before the crash
+matrix file existed; the conclusion still holds on sound figures (2163.53 s < 3600), and R44-60's full
+suite is the real measurement. How should KR44-01, -02 and -03 be disposed?
+
+**Options offered:**
+- "Fix all three in 44-18": A test-only, additive gap plan 44-18: snapshot and identity-check the
+  bound-file chain's globals, add an allowlist check for dynamic name access in the entry module and
+  src sweep, and a corrected shard projection. Then plan-checker, execution and another review round.
+  No src change.
+- "Fix KR44-01 and -02; accept -03": 44-18 fixes the two test-strength warnings; KR44-03 is recorded as
+  accepted, citing this ruling, because R44-60's governed full suite measures the shards directly.
+- "Accept all three": No code change. All three recorded as accepted known risk, citing this ruling;
+  proceed to the full suite.
+- "Defer all three": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all three in 44-18"
+
+## R44-62, header "KR44 Info" (verbatim)
+
+**Question:** Five Infos from the same review (44-REVIEW-GAPCLOSURE-5.md). KR44-04: an empty directory
+created during sealing is neither seen nor restored (and next-invocation writes stay unchecked, already
+disclosed). KR44-05: the wide snapshot compares module bindings by identity only, so an in-place
+mutation (e.g. popping from `entry.PINNED_BOUND_FILE_SHA256S`) or a leak in a module the run service
+calls into passes. KR44-06: the 9-node entitlement test repeats the hook's measurement, and one line
+runs after the restore. KR44-07: the 44-17 SUMMARY's claim that caching starts is "unsound" is wrong (it
+is excluded by R44-59's scope, not soundness). KR44-08: blind spot I-2 is narrower than the SUMMARY
+states. How should KR44-04..08 be disposed?
+
+**Options offered:**
+- "Fix all five in 44-18": Additive: directories in the tree snapshot, value/content snapshot of
+  mutable module state, a pre-restore measurement for the entitlement test, and corrections of record
+  for KR44-07/-08 in the 44-18 SUMMARY.
+- "Fix -04 and -05; record -06..-08": 44-18 fixes the two coverage gaps; KR44-06..08 are recorded as
+  corrections of record in the 44-18 SUMMARY, citing this ruling, with no code change for them.
+- "Accept all five": No code change. All five recorded as accepted, citing this ruling.
+- "Defer all five": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all five in 44-18"
+
+## R44-63, header "JR44-05 rows" (verbatim)
+
+**Question:** JR44-05 open question (raised by the 44-17 planner and checker, recorded in
+44-17-SUMMARY.md). 44-17 added observations showing each of the ten earlier sited plants leaves the
+clean, recovery and VERIFY sources' publish observations unchanged. It does not drive the crash-matrix
+rows themselves (each row's next invocation and SC5 checks) under each plant. Should rows also be
+driven under each plant?
+
+**Options offered:**
+- "No; observations suffice": The publish observations under each plant are the completeness evidence;
+  driving every row under every plant is not required. Recorded citing this ruling.
+- "Yes, in 44-18": 44-18 also drives the rows of each sibling table under each sited plant and asserts
+  row problems are unchanged. Adds substantial runtime to the crash matrix.
+- "Defer": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "No; observations suffice"
+
+## R44-64, header "Full suite" (verbatim)
+
+**Question:** R44-60 ordered the governed full suite (about 3 h) once after 44-17 and its review, and
+said that if that review led to a further plan, which plan counts as last would be asked again. If you
+rule any fix above, a gap plan 44-18 follows. When should the full suite run?
+
+**Options offered:**
+- "After 44-18 and its review": Run it once after 44-18 is executed and reviewed (asked again if that
+  review leads to yet another plan), before gsd-secure-phase and re-verification. If no 44-18 is ruled,
+  run it now on HEAD.
+- "Now, and again after 44-18": Run it now on HEAD 8e4490374a, then again after 44-18 and its review.
+- "Now only": Run it now on HEAD; any 44-18 is covered by gate (a) and crash-matrix runs, and the
+  verification report records that the full suite predates 44-18, citing this ruling.
+
+**Selection (verbatim):** "After 44-18 and its review"
+
+**Scope.**
+- R44-61 and R44-62 authorize one test-only, additive gap plan 44-18 that fixes KR44-01 through KR44-08
+  as the selected options describe (KR44-07 and KR44-08 as corrections of record in the 44-18 SUMMARY),
+  followed by plan-checker, execution and a review round. No src change. Nothing is accepted.
+- R44-63 settles JR44-05's open question: the publish observations under each sited plant suffice;
+  rows are not driven under each plant.
+- R44-64: the governed full suite runs once after 44-18 and its review round, before gsd-secure-phase
+  (R44-55) and re-verification. If that review leads to a further plan, which plan is last is to be
+  asked again.
+- Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
+  T-44-55c, T-44-59c and T-44-66 stay unruled.

@@ -913,3 +913,33 @@ rule any fix above, a gap plan 44-18 follows. When should the full suite run?
   asked again.
 - Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
   T-44-55c, T-44-59c and T-44-66 stay unruled.
+
+# Gap plan 44-18 checker ruling (R44-65)
+
+Source: the orchestrator's own AskUserQuestion, one question, on 2026-10-29. It was asked after
+gsd-plan-checker returned ISSUES FOUND (0 blockers, 4 warnings) on the draft `44-18-PLAN.md`, which was
+then uncommitted; warning W3 said I-3 / K7 is undisposed and needs a developer ruling. HEAD was
+`fd8d9132ba`. No option was marked "(Recommended)". No free-text note was given.
+
+## R44-65, header "I-3 writes" (verbatim)
+
+**Question:** Gap plan 44-18 (draft, uncommitted) leaves one item undisposed: I-3 / probe K7. The
+checked hook (44-17) measures the case tree only around the SEALING invocation; a stray src write to
+the case repository during the NEXT invocation (the recovery/duplicate run each crash-matrix row
+drives) is checked by nothing. Your R44-62 question mentioned it only in parentheses as "already
+disclosed" and its selected option named only directories, so it is neither fixed nor accepted; the
+plan-checker says it cannot reach phase close undisposed. How should next-invocation writes be handled?
+
+**Options offered:**
+- "Fix in 44-18": Add to the same test-only, additive plan: a checked copy of drive_seal_row that
+  measures the case tree around the next invocation against an empty entitlement (nothing may change),
+  with new row tests using it and an in-memory RED leg (K7) that now fails. Adds runtime and nodes.
+- "Accept as known risk": No code change. Recorded as your accepted residual, citing this ruling.
+- "Carry as open item": Recorded as an open item beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix in 44-18"
+
+**Scope.** 44-18 also adds, test-only and additively, a checked copy of `drive_seal_row` that measures
+the case tree around the next invocation against an empty entitlement, new row tests that use it, and
+an in-memory RED leg (K7) that now fails. No src change. Nothing is accepted. R44-64 (full suite after
+44-18 and its review) and R44-56 are unchanged.

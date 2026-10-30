@@ -8079,3 +8079,223 @@ def test_the_tracked_run_service_files_are_pinned() -> None:
         path.resolve() == Path(sys.modules[f"hayes_verify.{path.stem}"].__file__).resolve()
         for path in files
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-20: frozen publish tables and the residue-keyed phantom control (R44-77)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-77 ruled "Fix all four in 44-20" (MR44-07 and MR44-08 here). The two publish tables, 44-19's
+# table test, `PHANTOM_ROWS` and 44-19's control are not edited. 44-19's control is keyed on the
+# invocation count and asserts the row check's blindness (corrected in the SUMMARY); the control
+# below is keyed on the residue, and the blindness is its own named pin. Nothing here rules on
+# T-44-53c, T-44-55c, T-44-59c or T-44-66.
+
+# MR44-07: the two next-invocation publish tables, by name.
+NEXT_PUBLISHES_TABLE_NAMES: Final[tuple[str, ...]] = (
+    "ROWS_NEXT_PUBLISHES",
+    "RECOVERY_NEXT_PUBLISHES",
+)
+
+
+def _next_publishes_literals(text: str) -> dict[str, dict[int, list[str]]]:
+    """MR44-07: each publish table's source literal in `text`, by `ast.literal_eval` of its
+    top-level annotated assignment."""
+    literals: dict[str, dict[int, list[str]]] = {}
+    for node in ast.parse(text).body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id in NEXT_PUBLISHES_TABLE_NAMES
+        ):
+            literals[node.target.id] = ast.literal_eval(node.value)
+    return literals
+
+
+def _frozen_next_publishes() -> object:
+    """MR44-07, R44-77: read-only copies of the two publish tables, built at import from this
+    file's source literals and never from the live tables: a `types.MappingProxyType` of
+    `types.MappingProxyType`s of tuples."""
+    import types
+
+    literals = _next_publishes_literals(Path(__file__).read_text(encoding="utf-8"))
+    return types.MappingProxyType(
+        {
+            name: types.MappingProxyType(
+                {row: tuple(entry) for row, entry in literals[name].items()}
+            )
+            for name in NEXT_PUBLISHES_TABLE_NAMES
+        }
+    )
+
+
+NEXT_PUBLISHES_FROZEN: Final = _frozen_next_publishes()
+
+
+def test_the_next_publishes_tables_equal_their_source_literals() -> None:
+    """MR44-07, R44-77: "Fix all four in 44-20". The live tables and the frozen copies equal the
+    tables' source literals, so an executed in-place or computed mutation of a live table fails
+    here; the frozen copies are read-only mappings of tuples with 24 and 16 rows. The `live`
+    tuple is this test's only load of the two names."""
+    literals = _next_publishes_literals(Path(__file__).read_text(encoding="utf-8"))
+    assert sorted(literals) == sorted(NEXT_PUBLISHES_TABLE_NAMES)
+    live = (ROWS_NEXT_PUBLISHES, RECOVERY_NEXT_PUBLISHES)
+    assert list(live) == [literals[name] for name in NEXT_PUBLISHES_TABLE_NAMES]
+    frozen = {
+        name: {row: list(entry) for row, entry in NEXT_PUBLISHES_FROZEN[name].items()}
+        for name in NEXT_PUBLISHES_TABLE_NAMES
+    }
+    assert frozen == literals
+    assert len(frozen["ROWS_NEXT_PUBLISHES"]) == 24
+    assert len(frozen["RECOVERY_NEXT_PUBLISHES"]) == 16
+    assert type(NEXT_PUBLISHES_FROZEN).__name__ == "mappingproxy"
+    assert all(
+        type(NEXT_PUBLISHES_FROZEN[name]).__name__ == "mappingproxy"
+        for name in NEXT_PUBLISHES_TABLE_NAMES
+    )
+    assert all(
+        isinstance(entry, tuple)
+        for name in NEXT_PUBLISHES_TABLE_NAMES
+        for entry in NEXT_PUBLISHES_FROZEN[name].values()
+    )
+
+
+# MR44-07: every load of the two table names in this file, `(owner, ast.unparse(parent))`,
+# sorted.
+NEXT_PUBLISHES_TABLE_USES: Final[tuple[tuple[str, str], ...]] = (
+    ("test_crash_matrix_rows_with_the_next_publishes_pinned", "ROWS_NEXT_PUBLISHES[row[0]]"),
+    (
+        "test_recovery_matrix_rows_with_the_next_publishes_pinned",
+        "RECOVERY_NEXT_PUBLISHES[row[0]]",
+    ),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "RECOVERY_NEXT_PUBLISHES.values"),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "RECOVERY_NEXT_PUBLISHES[34]"),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "RECOVERY_NEXT_PUBLISHES[40]"),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "ROWS_NEXT_PUBLISHES.values"),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "ROWS_NEXT_PUBLISHES[22]"),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "sorted(RECOVERY_NEXT_PUBLISHES)"),
+    ("test_the_next_publishes_are_pinned_for_rows_1_to_40", "sorted(ROWS_NEXT_PUBLISHES)"),
+    (
+        "test_the_next_publishes_pin_fires_on_a_residue_keyed_phantom",
+        "ROWS_NEXT_PUBLISHES if crash_row else RECOVERY_NEXT_PUBLISHES",
+    ),
+    (
+        "test_the_next_publishes_pin_fires_on_a_residue_keyed_phantom",
+        "ROWS_NEXT_PUBLISHES if crash_row else RECOVERY_NEXT_PUBLISHES",
+    ),
+    (
+        "test_the_next_publishes_pin_fires_on_a_residue_keyed_phantom",
+        "number in ROWS_NEXT_PUBLISHES",
+    ),
+    (
+        "test_the_next_publishes_tables_equal_their_source_literals",
+        "(ROWS_NEXT_PUBLISHES, RECOVERY_NEXT_PUBLISHES)",
+    ),
+    (
+        "test_the_next_publishes_tables_equal_their_source_literals",
+        "(ROWS_NEXT_PUBLISHES, RECOVERY_NEXT_PUBLISHES)",
+    ),
+)
+
+
+def test_the_next_publishes_tables_are_used_only_at_the_pinned_sites() -> None:
+    """MR44-07, R44-77: the two live tables are loaded in this file only at the 14 pinned sites,
+    so a textual mutation (a module-level `ROWS_NEXT_PUBLISHES[1].append(...)`) or a new reader
+    fails here. Every new reader uses `NEXT_PUBLISHES_FROZEN`."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    uses: list[tuple[str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for parent in ast.walk(top):
+            for child in ast.iter_child_nodes(parent):
+                if (
+                    isinstance(child, ast.Name)
+                    and child.id in NEXT_PUBLISHES_TABLE_NAMES
+                    and isinstance(child.ctx, ast.Load)
+                ):
+                    uses.append((owner, ast.unparse(parent)))
+    uses.sort()
+    assert uses == list(NEXT_PUBLISHES_TABLE_USES), (
+        "update NEXT_PUBLISHES_TABLE_USES deliberately",
+        uses,
+    )
+
+
+def _residue_keyed_phantom(fired: list[str]) -> Callable[..., object]:
+    """MR44-08, R44-77: an `entry.run` stand-in keyed on the residue, with no invocation count.
+    It notes whether the baseline run directory exists before calling the real `run` (resolved
+    when the stand-in is made), calls it, and only when the directory existed and the call
+    returned publishes `lr44-phantom.json` into it through the publish seam (resolved at call
+    time) and records that in `fired`."""
+    real_run = entry.run
+
+    def run(*arguments: object, **keywords: object) -> object:
+        run_directory = Path(str(keywords["store_root"])) / "runs" / BASELINE_RUN_ID
+        residue = run_directory.is_dir()
+        result = real_run(*arguments, **keywords)
+        if residue:
+            store._publish_exclusive(b"{}\n", record_path=run_directory / "lr44-phantom.json")
+            fired.append("lr44-phantom.json")
+        return result
+
+    return run
+
+
+@pytest.mark.parametrize("number", PHANTOM_ROWS, ids=[str(number) for number in PHANTOM_ROWS])
+def test_the_next_publishes_pin_fires_on_a_phantom_keyed_on_the_residue(
+    number: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-08, R44-77: the residue-keyed control. `entry.run` is rebound through this test's
+    `monkeypatch` to publish `lr44-phantom.json` after an invocation that returns and found the
+    run directory at its start; it fires exactly once, in the next invocation, and the driven
+    list is the frozen table entry plus the phantom. Driven again restored, it is the frozen
+    entry. No row-check assertion: the row checks' blindness is its own pin below."""
+    crash_row = number in NEXT_PUBLISHES_FROZEN["ROWS_NEXT_PUBLISHES"]
+    table = NEXT_PUBLISHES_FROZEN["ROWS_NEXT_PUBLISHES" if crash_row else "RECOVERY_NEXT_PUBLISHES"]
+    rows = {row[0]: row for row in (ROWS if crash_row else RECOVERY_ROWS)}
+    row = rows[number]
+    driver = (
+        drive_row_with_the_next_tree_checked
+        if crash_row
+        else drive_recovery_row_with_the_next_tree_checked
+    )
+    fired: list[str] = []
+    planted_root = tmp_path / "planted"
+    planted_root.mkdir()
+    monkeypatch.setattr(entry, "run", _residue_keyed_phantom(fired))
+    planted = driver(row, planted_root, monkeypatch)
+    monkeypatch.undo()
+    assert fired == ["lr44-phantom.json"]
+    assert planted["published"] == list(table[number]) + ["lr44-phantom.json"]
+    restored_root = tmp_path / "restored"
+    restored_root.mkdir()
+    restored = driver(row, restored_root, monkeypatch)
+    monkeypatch.undo()
+    assert restored["published"] == list(table[number])
+
+
+@pytest.mark.parametrize("number", PHANTOM_ROWS, ids=[str(number) for number in PHANTOM_ROWS])
+def test_the_row_checks_alone_stay_blind_to_the_residue_keyed_phantom(
+    number: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """a pin of a known limitation, not a control (MR44-08, R44-77): the row checks do not see a
+    next-invocation phantom; only the publish pin does. If `row_problems` or
+    `recovery_row_problems` is strengthened to see it, this node fails: update it deliberately."""
+    crash_row = number in NEXT_PUBLISHES_FROZEN["ROWS_NEXT_PUBLISHES"]
+    rows = {row[0]: row for row in (ROWS if crash_row else RECOVERY_ROWS)}
+    row = rows[number]
+    driver = (
+        drive_row_with_the_next_tree_checked
+        if crash_row
+        else drive_recovery_row_with_the_next_tree_checked
+    )
+    problems = row_problems if crash_row else recovery_row_problems
+    fired: list[str] = []
+    planted_root = tmp_path / "planted"
+    planted_root.mkdir()
+    monkeypatch.setattr(entry, "run", _residue_keyed_phantom(fired))
+    planted = driver(row, planted_root, monkeypatch)
+    monkeypatch.undo()
+    assert fired == ["lr44-phantom.json"]
+    assert planted["published"][-1] == "lr44-phantom.json"
+    assert problems(row, planted["observed"]) == [], planted["observed"]

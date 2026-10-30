@@ -1189,3 +1189,112 @@ this milestone. How should the old line be handled?
 - R44-73: rows 1-62 get the `_bound_chain_problems() == []` post-undo line only; no before-next chain
   check is required.
 - Nothing is accepted. R44-71 and R44-56 are unchanged.
+
+# Review round 7 rulings (R44-75..R44-78)
+
+Source: the orchestrator's own AskUserQuestion, four questions in one call, on 2026-10-30. It was asked
+after `44-REVIEW-GAPCLOSURE-7.md` (MR44-01..08: 0 Critical, 3 Warning, 5 Info) was committed alone at
+`fc1e709c40`. HEAD was `fc1e709c40` and porcelain 268. Before asking, the orchestrator read the
+reviewer's probe output (scratch `mr44-probe-a.txt`), which shows every MR44-01/02/03 bypass leg
+returning with no test firing. No option was marked "(Recommended)". No free-text note was given.
+
+## R44-75, header "MR44 Warn" (verbatim)
+
+**Question:** Deep review of gap plan 44-19 (44-REVIEW-GAPCLOSURE-7.md, fc1e709c40): 0 Critical, 3
+Warning, 5 Info. Each Warning is a bypass the reviewer ran in memory that no test caught, against a
+threat row 44-19 marks mitigated; I read the probe output and it confirms them. MR44-01: a
+`globals()['_PINNED_CHECKS'] = (('X', '_seal'),)` store rebinds the table the pinned
+`_first_refusal(_PINNED_CHECKS, data)` call uses, so it dispatches to `_seal`; all five static tests
+pass (LR44-03 only partly closed; T-44-97). MR44-02: `getattr(sys, 'modules')['built'+'ins']` and
+`pkgutil.resolve_name('builtins:eval')` reach the builtins and then `_seal`; `pydoc.locate`,
+`inspect.getmembers_static` and `pkgutil.resolve_name` from recovery.py also reach `_seal` (LR44-02
+only partly closed; T-44-96). MR44-03: the read-path pins cover reading the case tree but not listing
+it; a leaked os.scandir or rglob filter hides a stray file written in the next invocation, and the
+pristine, next-tree and post-undo lines all pass on rows 2, 25 and 87 (T-44-100). How should MR44-01,
+-02 and -03 be disposed?
+
+**Options offered:**
+- "Fix all three in 44-20": Test-only, additive gap plan 44-20: catch globals()-subscript stores to the
+  _first_refusal tables; flag getattr(sys,'modules'), pkgutil.resolve_name, pydoc.locate and inspect
+  member access in the entry and tracked-src sweeps; pin os.scandir / Path.rglob / iterdir enumeration
+  in the read-path pins. Then plan-checker, execution and a review round. No src change.
+- "Fix -01 and -03; accept -02": 44-20 fixes the table rebinding and the enumeration gap; MR44-02's
+  dynamic-resolution spellings are recorded as an accepted residual (an open-ended class), with T-44-96
+  corrected, citing this ruling.
+- "Accept all three": No code change. All three recorded as accepted residuals, and T-44-96, T-44-97
+  and T-44-100 corrected to say so, citing this ruling.
+- "Defer all three": Carried as open items beside WR44-03. Nothing changes now.
+
+**Selection (verbatim):** "Fix all three in 44-20"
+
+## R44-76, header "MR44-04" (verbatim)
+
+**Question:** MR44-04 (Info, same review): 44-17's seal sweep
+(test_no_other_src_module_refers_to_the_seal, crash matrix :5172) and three sibling run_service_*.py
+globs still read files from disk, including the 11 untracked Wave 2D src files. A clean checkout
+passes, but Wave 2D edits in this worktree can still fail a Phase 44 test. Making them tracked-only
+means editing existing lines, which needs a new named non-additive permission like R44-72. How should
+it be handled?
+
+**Options offered:**
+- "Permit the edit in 44-20": Allow 44-20 a named non-additive change making 44-17's seal sweep and the
+  three sibling globs read tracked files only (git ls-files); the plan names the exact lines and the
+  removed-line count; everything else stays additive.
+- "Accept the residual": No edit. Wave 2D edits can trip these sweeps; recorded as your accepted
+  residual, citing this ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "Permit the edit in 44-20"
+
+## R44-77, header "MR44 Info" (verbatim)
+
+**Question:** Remaining Infos from the same review. MR44-05: after commit D the tracked-only sweeps no
+longer look at untracked src that is importable in this worktree, and they read working-tree bytes for
+the index's file list. MR44-06: commit D's platform-aware line resolves the path class at call time
+instead of comparing with the import-time pin (other checks, _bound_chain_problems() and the
+PATH_CLASS pin, still catch a rebinding). MR44-07: the next-invocation publish tables are mutable
+lists; a module-level ROWS_NEXT_PUBLISHES[1].append(...) passes the shape check. MR44-08: the
+'residue-keyed' phantom control is actually keyed on the invocation count, and it asserts the row check
+stays blind, so it would fail if that check were strengthened. How should MR44-05..08 be disposed?
+
+**Options offered:**
+- "Fix all four in 44-20": Additive: an untracked-importable-src observation test, an import-time
+  comparison beside the commit D line, immutable (tuple) copies or a frozen snapshot check of the
+  publish tables, and a phantom control truly keyed on the residue with its blindness assertion
+  reworded as a separate pin.
+- "Fix -07 and -08; accept -05, -06": 44-20 hardens the tables and the phantom control; MR44-05 and
+  MR44-06 recorded as accepted, citing this ruling.
+- "Accept all four": No code change. All four recorded as accepted, citing this ruling.
+- "Defer all four": Carried as open items beside WR44-03.
+
+**Selection (verbatim):** "Fix all four in 44-20"
+
+## R44-78, header "Full suite" (verbatim)
+
+**Question:** R44-71 ordered the governed full suite (about 3 h) once after 44-19 and its review, and
+said that if that review led to a further plan, which plan counts as last would be asked again. If you
+rule any fix above, a gap plan 44-20 follows. When should the full suite run?
+
+**Options offered:**
+- "After 44-20 and its review": Run it once after 44-20 is executed and reviewed (asked again if that
+  review leads to yet another plan), before gsd-secure-phase and re-verification. If no 44-20 is ruled,
+  run it now on HEAD.
+- "Now, and again after 44-20": Run it now on HEAD fc1e709c40, then again after 44-20 and its review.
+- "Now only": Run it now on HEAD; any 44-20 is covered by gate (a) and crash-matrix runs, and the
+  verification report records that the full suite predates 44-20, citing this ruling.
+
+**Selection (verbatim):** "After 44-20 and its review"
+
+**Scope.**
+- R44-75 and R44-77 authorize one test-only gap plan 44-20 that fixes MR44-01 through MR44-03 and
+  MR44-05 through MR44-08 additively, as the selected options describe, followed by plan-checker,
+  execution and a review round. No src change. Nothing is accepted.
+- R44-76 permits exactly one named non-additive change in 44-20: 44-17's seal sweep
+  `test_no_other_src_module_refers_to_the_seal` and the three sibling run_service_*.py globs read
+  tracked files only (git ls-files). The plan names the exact lines changed and the removed-line count.
+  Every other change in 44-20 stays additive. Nothing else is permitted to be edited.
+- R44-78: the governed full suite runs once after 44-20 and its review round, before gsd-secure-phase
+  (R44-55) and re-verification. If that review leads to a further plan, which plan is last is to be
+  asked again.
+- Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
+  T-44-55c, T-44-59c and T-44-66 stay unruled.

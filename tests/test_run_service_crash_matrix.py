@@ -7287,3 +7287,288 @@ def test_extra_seal_matrix_rows_with_code_classes_and_read_path_checked(
     assert _function_code_changes() == []
     assert _read_path_problems() == []
     assert _bound_chain_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-19: rows 1-40's next-invocation publishes (R44-70) and the published == [] check
+# for rows 22, 34 and 40 (R44-69)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-70 ruled "Fix in 44-19", in the shape R44-47 gave `VERIFY_THIRD_PUBLISHES`: each row's
+# next invocation publishes exactly the list below. The lists were observed through the 44-18
+# checked drivers and are written by hand. R44-69 ruled "Fix all four in 44-19" (LR44-05 part 1
+# here). The original and 44-18 row tests are not edited. Nothing here rules on T-44-53c,
+# T-44-55c, T-44-59c or T-44-66.
+
+# Rows 1-24: the next invocation's publishes through `drive_row_with_the_next_tree_checked`, in
+# order.
+ROWS_NEXT_PUBLISHES: Final[dict[int, list[str]]] = {
+    1: [
+        "manifest.json",
+        "0001-RECEIVED.json",
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    2: [
+        "0001-RECEIVED.json",
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    3: [
+        "0001-RECEIVED.json",
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    4: [
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    5: [
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    6: [
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    7: [
+        "0003-AUTHORIZED.json",
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    8: [
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    9: [
+        "RSA-PHASE41-TEST-01.json",
+        "0004-CONSUMED.json",
+        "0005-ACQUIRING.json",
+        "0006-EVALUATING.json",
+        "package.json",
+        "terminal.json",
+        "0007-SEALED.json",
+    ],
+    10: ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
+    11: ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
+    12: ["terminal.json", "0005-FAILED.json"],
+    13: ["terminal.json", "0005-FAILED.json"],
+    14: ["terminal.json", "0006-FAILED.json"],
+    15: ["terminal.json", "0006-FAILED.json"],
+    16: ["terminal.json", "0007-FAILED.json"],
+    17: ["terminal.json", "0007-FAILED.json"],
+    18: ["terminal.json", "0007-SEALED.json"],
+    19: ["terminal.json", "0007-SEALED.json"],
+    20: ["0007-SEALED.json"],
+    21: ["0007-SEALED.json"],
+    22: [],
+    23: ["000001-SVC_REQUEST_NOT_AN_OBJECT.json"],
+    24: ["000002-SVC_REQUEST_NOT_AN_OBJECT.json"],
+}
+# Rows 25-40: the next invocation's publishes through
+# `drive_recovery_row_with_the_next_tree_checked`, in order.
+RECOVERY_NEXT_PUBLISHES: Final[dict[int, list[str]]] = {
+    25: [
+        "0001-RECEIVED.json",
+        "0002-VALIDATED.json",
+        "0003-AUTHORIZED.json",
+        "terminal.json",
+        "0004-BLOCKED.json",
+    ],
+    26: ["0002-VALIDATED.json", "0003-AUTHORIZED.json", "terminal.json", "0004-BLOCKED.json"],
+    27: ["0002-VALIDATED.json", "0003-AUTHORIZED.json", "terminal.json", "0004-BLOCKED.json"],
+    28: ["0003-AUTHORIZED.json", "terminal.json", "0004-BLOCKED.json"],
+    29: ["0003-AUTHORIZED.json", "terminal.json", "0004-BLOCKED.json"],
+    30: ["terminal.json", "0004-BLOCKED.json"],
+    31: ["terminal.json", "0004-BLOCKED.json"],
+    32: ["0004-BLOCKED.json"],
+    33: ["0004-BLOCKED.json"],
+    34: [],
+    35: ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
+    36: ["terminal.json", "0005-FAILED.json"],
+    37: ["terminal.json", "0005-FAILED.json"],
+    38: ["0005-FAILED.json"],
+    39: ["0005-FAILED.json"],
+    40: [],
+}
+
+
+def test_the_next_publishes_are_pinned_for_rows_1_to_40() -> None:
+    """R44-70 (W3): both tables cover exactly rows 1-24 and 25-40, rows 22, 34 and 40 publish
+    nothing, and each table is stored once, as one module-level literal of only dict, list and
+    constant nodes, so a computed or rebound table fails."""
+    assert sorted(ROWS_NEXT_PUBLISHES) == [row[0] for row in ROWS]
+    assert sorted(RECOVERY_NEXT_PUBLISHES) == [row[0] for row in RECOVERY_ROWS]
+    for value in (*ROWS_NEXT_PUBLISHES.values(), *RECOVERY_NEXT_PUBLISHES.values()):
+        assert isinstance(value, list)
+        assert all(isinstance(name, str) for name in value)
+    assert ROWS_NEXT_PUBLISHES[22] == []
+    assert RECOVERY_NEXT_PUBLISHES[34] == []
+    assert RECOVERY_NEXT_PUBLISHES[40] == []
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    allowed = (ast.Dict, ast.List, ast.Constant, ast.Load)
+    for name in ("ROWS_NEXT_PUBLISHES", "RECOVERY_NEXT_PUBLISHES"):
+        stores = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name)
+            and node.id == name
+            and isinstance(node.ctx, (ast.Store, ast.Del))
+        ]
+        assert len(stores) == 1, name
+        assigned = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == name
+        ]
+        assert len(assigned) == 1, name
+        nodes = list(ast.walk(assigned[0].value))
+        kinds = sorted({type(node).__name__ for node in nodes})
+        assert all(isinstance(node, allowed) for node in nodes), kinds
+
+
+@pytest.mark.parametrize("row", ROWS, ids=[_row_id(row) for row in ROWS])
+def test_crash_matrix_rows_with_the_next_publishes_pinned(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-70, LR44-05 part 1, R44-73: rows 1-24 through the checked copy of `drive_row`. Row 22
+    publishes nothing (its own line, before the table line); each row's next invocation
+    publishes exactly its hand-written list; then the five post-undo checks."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert row_problems(row, driven["observed"]) == [], driven["observed"]
+    if row[0] == 22:
+        assert driven["published"] == []
+    assert driven["published"] == ROWS_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+
+
+@pytest.mark.parametrize("row", RECOVERY_ROWS, ids=[_recovery_row_id(row) for row in RECOVERY_ROWS])
+def test_recovery_matrix_rows_with_the_next_publishes_pinned(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-70, LR44-05 part 1, R44-73: rows 25-40 through the checked copy of
+    `drive_recovery_row`. Rows 34 and 40 publish nothing (their own line, before the table
+    line); each row's next invocation publishes exactly its hand-written list; then the five
+    post-undo checks."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_recovery_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
+    if row[0] in (34, 40):
+        assert driven["published"] == []
+    assert driven["published"] == RECOVERY_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+
+
+# The rows on which the reviewer's residue-keyed phantom passed every existing row test.
+PHANTOM_ROWS: Final[tuple[int, ...]] = (1, 2, 10, 21, 25, 26, 35, 36)
+
+
+@pytest.mark.parametrize("number", PHANTOM_ROWS, ids=[str(number) for number in PHANTOM_ROWS])
+def test_the_next_publishes_pin_fires_on_a_residue_keyed_phantom(
+    number: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-70, as R44-47's committed control did for VERIFY: `entry.run` is rebound through
+    this test's `monkeypatch` to publish `lr44-phantom.json` into the run directory through the
+    publish seam after the next invocation. The driven list is the table entry plus the phantom,
+    while the row check stays blind; driven again restored, it is the table entry."""
+    crash_row = number in ROWS_NEXT_PUBLISHES
+    rows = {row[0]: row for row in (ROWS if crash_row else RECOVERY_ROWS)}
+    row = rows[number]
+    table = ROWS_NEXT_PUBLISHES if crash_row else RECOVERY_NEXT_PUBLISHES
+    target = 2 if crash_row else 3
+    driver = (
+        drive_row_with_the_next_tree_checked
+        if crash_row
+        else drive_recovery_row_with_the_next_tree_checked
+    )
+    problems = row_problems if crash_row else recovery_row_problems
+    real_run = entry.run
+    calls = {"count": 0}
+
+    def run(*arguments: object, **keywords: object) -> object:
+        calls["count"] += 1
+        result = real_run(*arguments, **keywords)
+        if calls["count"] == target:
+            run_directory = Path(str(keywords["store_root"])) / "runs" / BASELINE_RUN_ID
+            store._publish_exclusive(b"{}\n", record_path=run_directory / "lr44-phantom.json")
+        return result
+
+    planted_root = tmp_path / "planted"
+    planted_root.mkdir()
+    monkeypatch.setattr(entry, "run", run)
+    planted = driver(row, planted_root, monkeypatch)
+    monkeypatch.undo()
+    assert calls["count"] == target
+    assert planted["published"] == table[number] + ["lr44-phantom.json"]
+    assert problems(row, planted["observed"]) == [], planted["observed"]
+    restored_root = tmp_path / "restored"
+    restored_root.mkdir()
+    restored = driver(row, restored_root, monkeypatch)
+    monkeypatch.undo()
+    assert restored["published"] == table[number]

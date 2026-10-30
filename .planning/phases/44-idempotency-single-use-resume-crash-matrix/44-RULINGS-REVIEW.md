@@ -1114,3 +1114,78 @@ rule any fix above, a gap plan 44-19 follows. When should the full suite run?
   asked again.
 - Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
   T-44-55c, T-44-59c and T-44-66 stay unruled.
+
+# Gap plan 44-19 checker rulings (R44-72..R44-74)
+
+Source: the orchestrator's own AskUserQuestion, three questions in one call, on 2026-10-29. It was asked
+after gsd-plan-checker returned ISSUES FOUND (2 blockers, 6 warnings) on the draft `44-19-PLAN.md`,
+which was then uncommitted; blocker B1 and warnings W4 and W5 needed developer rulings. HEAD was
+`66b7d85c2d`. No option was marked "(Recommended)". No free-text note was given.
+
+## R44-72, header "LR44-01 edit" (verbatim)
+
+**Question:** Plan-checker blocker B1 on draft gap plan 44-19: LR44-01 is not actually closed. 44-19
+adds a NEW tracked-only src sweep as R44-68's option described, but 44-18's existing test
+(`test_no_other_src_module_has_unlisted_dynamic_name_access`, crash matrix :5950-5955) still reads the
+11 untracked Wave 2D src files and pins a site in the untracked `evaluator_registry.py`. So a clean
+checkout of HEAD still fails that test (27 sites vs 28 pinned), and any Wave 2D edit in this worktree
+can still fail a Phase 44 test. R44-68's option text said the new sweep was added "so a clean checkout
+passes", which additive-only rules cannot deliver. How should the 44-18 sweep be handled?
+
+**Options offered:**
+- "Permit one edit in 44-19": Allow 44-19 one non-additive change: make 44-18's sweep read tracked src
+  only (git ls-files) and drop the untracked evaluator_registry.py site from its allowlist. That
+  commit's numstat is no longer N 0; the plan names the exact lines changed and the removed-line count,
+  and everything else stays additive.
+- "Accept the residual": No edit. A clean checkout fails 44-18's sweep and Wave 2D edits can trip it;
+  recorded as your accepted residual, citing this ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03. 44-19 adds only the new tracked-only
+  sweep.
+
+**Selection (verbatim):** "Permit one edit in 44-19"
+
+## R44-73, header "Pre-next 1-62" (verbatim)
+
+**Question:** Plan-checker W4 on draft 44-19: rows 1-62 never run the bound-file chain check before
+their next invocation (LR44-04's title clause). The planner will add `_bound_chain_problems() == []` as
+a post-undo line to every successor test regardless (so leaks are caught after each row). A check
+BEFORE the next invocation for rows 1-62 would need a fifth checked copy of each driver; R44-69's
+question named only the V1a/V2/V3 leaks, so this part is unruled. Should rows 1-62 also get a
+pre-next-invocation chain check?
+
+**Options offered:**
+- "Post-undo line suffices": Rows 1-62 get the post-undo chain line only; no before-next chain check.
+  Recorded citing this ruling.
+- "Yes, in 44-19": Add, additively, checked driver copies that run the chain check before the next
+  invocation for rows 1-62, with RED legs. Adds nodes and runtime.
+- "Carry as open item": Recorded beside WR44-03. Nothing more now.
+
+**Selection (verbatim):** "Post-undo line suffices"
+
+## R44-74, header "44-18 flavour" (verbatim)
+
+**Question:** Plan-checker W5 on draft 44-19: R44-69 said "make the flavour pin platform-aware". 44-19
+adds a new platform-aware pin, but 44-18's existing line `type(Path()) is WindowsPath` (crash matrix
+:5689) stays Windows-only and would fail off Windows. CI runs on ubuntu, though no push is authorized
+this milestone. How should the old line be handled?
+
+**Options offered:**
+- "Permit one edit in 44-19": Allow 44-19 to change that one 44-18 line to the platform-aware form
+  (named line, counted in the removed-line total).
+- "Accept the residual": No edit; the old line stays Windows-only. Recorded as accepted, citing this
+  ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "Permit one edit in 44-19"
+
+**Scope.**
+- R44-72 permits exactly one non-additive change in 44-19: 44-18's sweep
+  `test_no_other_src_module_has_unlisted_dynamic_name_access` reads tracked src only (git ls-files),
+  and the untracked `evaluator_registry.py` site is dropped from its allowlist. The plan names the exact
+  lines changed and the removed-line count.
+- R44-74 permits changing the one 44-18 line `type(Path()) is WindowsPath` (crash matrix :5689) to the
+  platform-aware form, counted in the same removed-line total.
+- Every other change in 44-19 stays additive. No src change. Nothing else is permitted to be edited.
+- R44-73: rows 1-62 get the `_bound_chain_problems() == []` post-undo line only; no before-next chain
+  check is required.
+- Nothing is accepted. R44-71 and R44-56 are unchanged.

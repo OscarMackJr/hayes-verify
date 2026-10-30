@@ -8299,3 +8299,367 @@ def test_the_row_checks_alone_stay_blind_to_the_residue_keyed_phantom(
     assert fired == ["lr44-phantom.json"]
     assert planted["published"][-1] == "lr44-phantom.json"
     assert problems(row, planted["observed"]) == [], planted["observed"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-20: the case tree's enumeration (R44-75)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-75 ruled "Fix all three in 44-20" (MR44-03 here). `_case_tree_entries` and 44-19's pins,
+# hook, tables and successors are not edited. The enumeration entry points, the path class's
+# enumeration methods and code, and the pathlib classes' bindings are compared with their
+# import-time objects, and the case tree is listed again by a reader built only on the C
+# `os.scandir` and `io.open` captured at import. Residual: a change written and removed within
+# one invocation, C code and the interpreter. SC5 is still not met for rows 84-85 (R44-56).
+# Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
+
+# MR44-03: the stdlib enumeration entry points the case-tree reader reaches, resolved at import.
+STDLIB_ENUMERATION_GLOBALS: Final[tuple[tuple[str, str], ...]] = (
+    ("builtins", "sorted"),
+    ("os", "listdir"),
+    ("os", "scandir"),
+    ("os", "walk"),
+    ("pathlib", "_make_selector"),
+)
+STDLIB_ENUMERATION_AT_IMPORT: Final[dict[tuple[str, str], object]] = {
+    pair: _resolve(*pair) for pair in STDLIB_ENUMERATION_GLOBALS
+}
+# MR44-03: the path class's enumeration methods, resolved at import.
+PATH_CLASS_ENUMERATION_METHODS: Final[tuple[str, ...]] = (
+    "_make_child_relpath",
+    "_scandir",
+    "glob",
+    "is_dir",
+    "iterdir",
+    "relative_to",
+    "rglob",
+    "with_segments",
+)
+PATH_CLASS_ENUMERATION_AT_IMPORT: Final[dict[str, object]] = {
+    name: getattr(PATH_CLASS, name) for name in PATH_CLASS_ENUMERATION_METHODS
+}
+# MR44-03: the pathlib classes, and each class's own bindings, at import.
+PATHLIB_CLASS_NAMES: Final[tuple[str, ...]] = (
+    "Path",
+    "PosixPath",
+    "PurePath",
+    "PurePosixPath",
+    "PureWindowsPath",
+    "WindowsPath",
+)
+PATHLIB_CLASSES_AT_IMPORT: Final[dict[str, object]] = {
+    name: _resolve("pathlib", name) for name in PATHLIB_CLASS_NAMES
+}
+PATHLIB_CLASS_BINDINGS_AT_IMPORT: Final[dict[str, dict[str, object]]] = {
+    name: dict(vars(cls)) for name, cls in PATHLIB_CLASSES_AT_IMPORT.items()
+}
+
+
+def _enumeration_functions() -> dict[str, object]:
+    """MR44-03: every import-time enumeration value that is a Python function, labelled
+    `module.dotted` (the path-class methods as `module.class.name`)."""
+    import inspect
+
+    functions: dict[str, object] = {}
+    for (module, dotted), value in STDLIB_ENUMERATION_AT_IMPORT.items():
+        if inspect.isfunction(value):
+            functions[f"{module}.{dotted}"] = value
+    for name, value in PATH_CLASS_ENUMERATION_AT_IMPORT.items():
+        if inspect.isfunction(value):
+            functions[f"{PATH_CLASS.__module__}.{PATH_CLASS.__name__}.{name}"] = value
+    return functions
+
+
+ENUMERATION_CODE_AT_IMPORT: Final[dict[str, tuple[object, object, object]]] = {
+    label: _code_of(function) for label, function in _enumeration_functions().items()
+}
+
+
+def _enumeration_problems() -> list[str]:
+    """MR44-03, R44-75: every enumeration entry point or path-class enumeration method that is
+    not its import-time object, every pathlib class that is not its import-time class, every key
+    added to, removed from or rebound in a pathlib class's own bindings since import, and every
+    enumeration function whose code object or defaults are not the import-time objects or whose
+    keyword defaults differ."""
+    problems = [
+        f"{module}.{dotted}"
+        for module, dotted in STDLIB_ENUMERATION_GLOBALS
+        if _resolve(module, dotted) is not STDLIB_ENUMERATION_AT_IMPORT[(module, dotted)]
+    ]
+    problems += [
+        f"{PATH_CLASS.__name__}.{name}"
+        for name in PATH_CLASS_ENUMERATION_METHODS
+        if getattr(PATH_CLASS, name) is not PATH_CLASS_ENUMERATION_AT_IMPORT[name]
+    ]
+    problems += [
+        f"class pathlib.{name}"
+        for name in PATHLIB_CLASS_NAMES
+        if _resolve("pathlib", name) is not PATHLIB_CLASSES_AT_IMPORT[name]
+    ]
+    for name, cls in PATHLIB_CLASSES_AT_IMPORT.items():
+        then = PATHLIB_CLASS_BINDINGS_AT_IMPORT[name]
+        now = vars(cls)
+        problems += [
+            f"pathlib.{name}.{key}"
+            for key in sorted(set(then) | set(now))
+            if key not in then or key not in now or then[key] is not now[key]
+        ]
+    for label, function in _enumeration_functions().items():
+        code, defaults, kwdefaults = ENUMERATION_CODE_AT_IMPORT[label]
+        now_code = _code_of(function)
+        if now_code[0] is not code or now_code[1] is not defaults or now_code[2] != kwdefaults:
+            problems.append(f"code {label}")
+    return problems
+
+
+# MR44-03: the C primitives the independent case-tree reader uses, captured at import.
+CASE_TREE_SCANDIR: Final = STDLIB_ENUMERATION_AT_IMPORT[("os", "scandir")]
+CASE_TREE_OPEN: Final = STDLIB_READ_PATH_AT_IMPORT[("io", "open")]
+
+
+def _independent_case_tree(root: Path) -> dict[str, bytes | None]:
+    """MR44-03: the same listing as `_case_tree_entries`, built only on the C `os.scandir` and
+    `io.open` captured at import and `DirEntry` methods: no `Path` method, no `os` attribute
+    and no `sorted`."""
+    entries: dict[str, bytes | None] = {}
+    stack = [(str(root), "")]
+    while stack:
+        directory, prefix = stack.pop()
+        with CASE_TREE_SCANDIR(directory) as iterator:
+            for item in iterator:
+                relative = prefix + item.name
+                if item.is_dir(follow_symlinks=False):
+                    entries[relative + "/"] = None
+                    stack.append((item.path, relative + "/"))
+                elif item.is_file(follow_symlinks=False):
+                    with CASE_TREE_OPEN(item.path, "rb") as handle:
+                        entries[relative] = handle.read()
+    return entries
+
+
+def _tree_reader_disagreements(root: Path) -> list[str]:
+    """MR44-03: every key on which `_case_tree_entries(root)` and the independent listing of
+    `root` differ (a missing key reads as `_ABSENT`), sorted."""
+    listed = _case_tree_entries(root)
+    independent = _independent_case_tree(root)
+    return sorted(
+        key
+        for key in set(listed) | set(independent)
+        if listed.get(key, _ABSENT) != independent.get(key, _ABSENT)
+    )
+
+
+def _unpristine_case_repositories(root: Path) -> list[str]:
+    """MR44-03: from the independent listing of `root`, every `.../repo/` directory whose
+    entries differ from `PRISTINE_CASE_TREE`; `["no case repository"]` when there is none."""
+    tree = _independent_case_tree(root)
+    prefixes = sorted(key for key in tree if key.endswith("/repo/"))
+    if not prefixes:
+        return ["no case repository"]
+    problems: list[str] = []
+    for prefix in prefixes:
+        below = {
+            key[len(prefix) :]: value
+            for key, value in tree.items()
+            if key.startswith(prefix) and key != prefix
+        }
+        if below != PRISTINE_CASE_TREE:
+            difference = sorted(set(below) ^ set(PRISTINE_CASE_TREE))[:4]
+            problems.append(f"{prefix} differs: {difference or 'bytes'}")
+    return problems
+
+
+def _unfault_check_enumeration_then_restore(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MR44-03, R44-75: the `unfault` hook of the enumeration-checked tables. The enumeration
+    pins and the two case-tree readers' agreement are checked first, before 44-19's hook reads
+    the case tree; then 44-19's hook runs."""
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(Path(FAULT_SNAPSHOT["repository_root"])) == []
+    _unfault_check_code_classes_and_read_path_then_restore(monkeypatch)
+
+
+# 44-19's fully checked tables with the enumeration hook. Neither 44-19 table is mutated.
+FRESH_FAILED_ENUMERATION_CHECKED_TABLE: Final[dict] = {
+    **FRESH_FAILED_FULLY_CHECKED_TABLE,
+    "unfault": _unfault_check_enumeration_then_restore,
+}
+EXTRA_SEAL_ENUMERATION_CHECKED_TABLE: Final[dict] = {
+    **EXTRA_SEAL_FULLY_CHECKED_TABLE,
+    "unfault": _unfault_check_enumeration_then_restore,
+}
+
+
+def test_the_enumeration_pins_and_the_independent_tree_reader_hold(tmp_path: Path) -> None:
+    """MR44-03, R44-75: the enumeration pins hold now, the nine enumeration functions are
+    labelled as on win32, and on a fresh case the independent listing equals
+    `PRISTINE_CASE_TREE` and `_case_tree_entries`."""
+    assert _enumeration_problems() == []
+    if sys.platform == "win32":
+        assert set(ENUMERATION_CODE_AT_IMPORT) == {
+            "os.walk",
+            "pathlib.WindowsPath._make_child_relpath",
+            "pathlib.WindowsPath._scandir",
+            "pathlib.WindowsPath.glob",
+            "pathlib.WindowsPath.is_dir",
+            "pathlib.WindowsPath.iterdir",
+            "pathlib.WindowsPath.relative_to",
+            "pathlib.WindowsPath.rglob",
+            "pathlib.WindowsPath.with_segments",
+        }
+    _store_root, repository_root = _case(tmp_path)
+    tree = _independent_case_tree(repository_root)
+    assert tree == PRISTINE_CASE_TREE
+    assert tree == _case_tree_entries(repository_root)
+    assert _unpristine_case_repositories(tmp_path) == []
+    assert _tree_reader_disagreements(tmp_path) == []
+
+
+@pytest.mark.parametrize("row", VERIFY_ROWS, ids=[_recovery_row_id(row) for row in VERIFY_ROWS])
+def test_verify_matrix_rows_with_enumeration_and_the_case_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-03, R44-75: rows 41-44 as 44-19's successor, then the enumeration pins, the two
+    readers' agreement over `tmp_path` and the pristine case repository."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_verify_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert driven["published"] == VERIFY_THIRD_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(tmp_path) == []
+    assert _unpristine_case_repositories(tmp_path) == []
+
+
+@pytest.mark.parametrize("row", SEAL_ROWS, ids=[_recovery_row_id(row) for row in SEAL_ROWS])
+def test_seal_matrix_rows_with_enumeration_and_the_case_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-03, R44-75: rows 45-62 as 44-19's successor, then the three enumeration and
+    case-tree lines."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_seal_row_with_the_next_tree_checked(SEAL_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    expected_problems, expected_events = SEAL_CONSUMPTION[row[1]]
+    assert seal_row_problems(row, driven["observed"], expected_problems) == [], driven["observed"]
+    assert driven["observed"]["consumed_events"] == expected_events, driven["observed"]
+    assert driven["published"] == SEAL_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(tmp_path) == []
+    assert _unpristine_case_repositories(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    "row", FRESH_FAILED_ROWS, ids=[_recovery_row_id(row) for row in FRESH_FAILED_ROWS]
+)
+def test_fresh_failed_rows_hold_with_enumeration_and_the_case_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-03, R44-75: rows 63-82 as 44-19's successor, through the enumeration-checked table
+    (the new hook), then the three enumeration and case-tree lines."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_seal_row_with_the_next_tree_checked(
+        FRESH_FAILED_ENUMERATION_CHECKED_TABLE, row, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert seal_row_problems(row, driven["observed"], []) == [], driven["observed"]
+    assert driven["published"] == FRESH_FAILED_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(tmp_path) == []
+    assert _unpristine_case_repositories(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    "row", EXTRA_SEAL_ROWS, ids=[_recovery_row_id(row) for row in EXTRA_SEAL_ROWS]
+)
+def test_extra_seal_matrix_rows_with_enumeration_and_the_case_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-03, R44-75: rows 83-104 as 44-19's successor, through the enumeration-checked table
+    (the new hook), then the three enumeration and case-tree lines. SC5 is not met for rows
+    84-85 under R44-56; row 86 stays under R44-13."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_seal_row_with_the_next_tree_checked(
+        EXTRA_SEAL_ENUMERATION_CHECKED_TABLE, row, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert extra_seal_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert driven["published"] == EXTRA_SEAL_NEXT[row[0]][0], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(tmp_path) == []
+    assert _unpristine_case_repositories(tmp_path) == []
+
+
+@pytest.mark.parametrize("row", ROWS, ids=[_row_id(row) for row in ROWS])
+def test_crash_matrix_rows_with_enumeration_and_the_case_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-03, R44-75, R44-77: rows 1-24 as 44-19's successor, with the publish line read from
+    `NEXT_PUBLISHES_FROZEN` (MR44-07), then the three enumeration and case-tree lines."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert row_problems(row, driven["observed"]) == [], driven["observed"]
+    if row[0] == 22:
+        assert driven["published"] == []
+    assert driven["published"] == list(NEXT_PUBLISHES_FROZEN["ROWS_NEXT_PUBLISHES"][row[0]]), (
+        driven["published"]
+    )
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(tmp_path) == []
+    assert _unpristine_case_repositories(tmp_path) == []
+
+
+@pytest.mark.parametrize("row", RECOVERY_ROWS, ids=[_recovery_row_id(row) for row in RECOVERY_ROWS])
+def test_recovery_matrix_rows_with_enumeration_and_the_case_tree_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MR44-03, R44-75, R44-77: rows 25-40 as 44-19's successor, with the publish line read from
+    `NEXT_PUBLISHES_FROZEN` (MR44-07), then the three enumeration and case-tree lines."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_recovery_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
+    if row[0] in (34, 40):
+        assert driven["published"] == []
+    assert driven["published"] == list(NEXT_PUBLISHES_FROZEN["RECOVERY_NEXT_PUBLISHES"][row[0]]), (
+        driven["published"]
+    )
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+    assert _enumeration_problems() == []
+    assert _tree_reader_disagreements(tmp_path) == []
+    assert _unpristine_case_repositories(tmp_path) == []

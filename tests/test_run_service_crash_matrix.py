@@ -6525,8 +6525,8 @@ def test_the_tracked_src_listing_runs_only_git_ls_files() -> None:
                 and node.value.id == "subprocess"
             ):
                 uses.append((owner, node.attr))
-    assert imports == ["_tracked_src_python_files"]
-    assert uses == [("_tracked_src_python_files", "run")]
+    assert imports == ["_tracked_src_python_files", "_head_src_python_blobs"]
+    assert uses == [("_tracked_src_python_files", "run"), ("_head_src_python_blobs", "run")]
     function = next(
         top
         for top in tree.body
@@ -8663,3 +8663,98 @@ def test_recovery_matrix_rows_with_enumeration_and_the_case_tree_checked(
     assert _enumeration_problems() == []
     assert _tree_reader_disagreements(tmp_path) == []
     assert _unpristine_case_repositories(tmp_path) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-20: swept src equals HEAD (R44-80)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-80 ruled "Permit an edit in 44-20". Its only non-additive change is the two owner
+# assertions of 44-19's `test_the_tracked_src_listing_runs_only_git_ls_files`, which now admit
+# `_head_src_python_blobs` as the second `subprocess` owner; that test's docstring now reads
+# narrower than the code. `_tracked_src_python_files` and `TRACKED_SRC_LISTING_BODY` are not
+# edited. The blob test compares working-tree bytes after CRLF-to-LF normalisation, which is
+# git's autocrlf clean conversion (seven tracked src files are CRLF on disk and LF in the index;
+# no file has a lone CR after normalising): a CRLF-only change is invisible to it, and cannot
+# change what a sweep parses. Standing hazard: the blob test fails whenever a tracked src file
+# differs from HEAD, staged or not (an uncommitted TDD GREEN step, a Wave 2D edit), so commit src
+# before running the crash matrix or gate (a).
+
+
+def _head_src_python_blobs() -> dict[str, str]:
+    """R44-80: every `.py` path under `src` in HEAD's tree to its blob id, read-only, from `git
+    ls-tree -r -z HEAD -- src` (`GIT_*` dropped from the environment)."""
+    import os
+    import subprocess
+
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    result = subprocess.run(
+        ["git", "ls-tree", "-r", "-z", "HEAD", "--", "src"],
+        cwd=str(entry_tests.REPO_ROOT),
+        capture_output=True,
+        check=True,
+        timeout=30,
+        env=env,
+    )
+    records = [
+        record.split("\t", 1) for record in result.stdout.decode("utf-8").split("\0") if record
+    ]
+    return {name: meta.split()[2] for meta, name in records if name.endswith(".py")}
+
+
+# The six body statements of `_head_src_python_blobs`, docstring excluded, as `ast.unparse`
+# writes them.
+HEAD_SRC_LISTING_BODY: Final[tuple[str, ...]] = (
+    "import os",
+    "import subprocess",
+    "env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}",
+    (
+        "result = subprocess.run(['git', 'ls-tree', '-r', '-z', 'HEAD', '--', 'src'], "
+        "cwd=str(entry_tests.REPO_ROOT), capture_output=True, check=True, timeout=30, env=env)"
+    ),
+    (
+        "records = [record.split('\\t', 1) for record in "
+        "result.stdout.decode('utf-8').split('\\x00') if record]"
+    ),
+    "return {name: meta.split()[2] for meta, name in records if name.endswith('.py')}",
+)
+
+
+def test_the_head_src_listing_runs_only_git_ls_tree() -> None:
+    """R44-80: `_head_src_python_blobs`'s six body statements are pinned literally, the
+    `GIT_*`-dropping `env` statement and the read-only `git ls-tree -r -z HEAD -- src` call
+    included. 44-19's pin admits it as the second `subprocess` owner."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    function = next(
+        top
+        for top in tree.body
+        if isinstance(top, ast.FunctionDef) and top.name == "_head_src_python_blobs"
+    )
+    body = [ast.unparse(statement) for statement in _without_docstring(function.body)]
+    assert body == list(HEAD_SRC_LISTING_BODY)
+
+
+def test_every_swept_src_file_matches_its_head_blob() -> None:
+    """R44-80: "Permit an edit in 44-20". The index's `src` `.py` list equals HEAD's, and every
+    listed file's working-tree bytes hash to its HEAD blob, so the files every tracked-only sweep
+    reads are HEAD's. HEAD rather than the index: a staged edit, a staged add or delete and an
+    unstaged edit all fail it. The bytes are compared after CRLF-to-LF normalisation, git's
+    autocrlf clean conversion: a CRLF-only change is invisible here (the one sanctioned
+    `read_bytes`). Standing hazard: it fails whenever a tracked src file differs from HEAD (an
+    uncommitted TDD GREEN step, a Wave 2D edit); commit src before running the crash matrix or
+    gate (a)."""
+    import hashlib
+
+    files = _tracked_src_python_files()
+    listed = sorted(path.relative_to(entry_tests.REPO_ROOT).as_posix() for path in files)
+    blobs = _head_src_python_blobs()
+    assert "src/hayes_verify/run_service_entry.py" in listed
+    assert listed == sorted(blobs), sorted(set(listed) ^ set(blobs))
+    drifted: list[str] = []
+    for path in files:
+        relative = path.relative_to(entry_tests.REPO_ROOT).as_posix()
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        digest = hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
+        if digest != blobs[relative]:
+            drifted.append(relative)
+    assert drifted == [], drifted

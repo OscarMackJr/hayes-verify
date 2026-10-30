@@ -6951,3 +6951,339 @@ def test_the_window_copy_check_fires_on_a_moved_window_and_a_changed_constant() 
     constant.value = "_publish_exclusive_"
     changed_problems = _window_copy_problems(original, changed, window)
     assert [p for p in changed_problems if p.startswith("body differs")] != []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-19: code objects, the read path, reached classes and the platform's path class
+# (R44-69)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-69 ruled "Fix all four in 44-19" (LR44-04 and LR44-07 here). 44-18's pins, hook, tables and
+# row tests are not edited by this commit; 44-18's `type(Path()) is ... WindowsPath` line still
+# fails off Windows until 44-19 Task 4 (R44-74). The pins below do not cover stdlib internals
+# below `open` and `stat`, C code or the interpreter. Nothing here rules on T-44-53c, T-44-55c,
+# T-44-59c or T-44-66. SC5 is still not met for rows 84-85 (R44-56).
+
+# The stdlib read path below the bound-file chain (LR44-04 V2): resolved at import, compared by
+# identity after the fault and after every row.
+STDLIB_READ_PATH_GLOBALS: Final[tuple[tuple[str, str], ...]] = (
+    ("builtins", "open"),
+    ("io", "open"),
+    ("os", "stat"),
+    ("pathlib", "WindowsPath.open"),
+    ("pathlib", "WindowsPath.stat"),
+)
+STDLIB_READ_PATH_AT_IMPORT: Final[dict[tuple[str, str], object]] = {
+    pair: _resolve(*pair) for pair in STDLIB_READ_PATH_GLOBALS
+}
+# LR44-07: the class `Path()` instantiates on this platform, and its read-path methods.
+PATH_CLASS: Final[type] = type(Path())
+
+
+def _platform_path_class() -> type:
+    """LR44-07, R44-74: the platform's concrete path class, resolved at call time:
+    `pathlib.WindowsPath` on win32 and `pathlib.PosixPath` elsewhere."""
+    return _resolve("pathlib", "WindowsPath" if sys.platform == "win32" else "PosixPath")
+
+
+PATH_CLASS_METHODS: Final[tuple[str, ...]] = (
+    "__truediv__",
+    "is_file",
+    "open",
+    "read_bytes",
+    "stat",
+)
+PATH_CLASS_AT_IMPORT: Final[dict[str, object]] = {
+    name: getattr(PATH_CLASS, name) for name in PATH_CLASS_METHODS
+}
+
+
+def _pinned_function_labels() -> dict[str, object]:
+    """LR44-04: every pinned value that is a Python function, labelled `module.dotted` (the
+    path-class methods as `module.class.name`; on win32 these coincide with the `WindowsPath`
+    labels)."""
+    import inspect
+
+    values: dict[str, object] = {}
+    for (module, dotted), value in BOUND_CHAIN_AT_IMPORT.items():
+        values[f"{module}.{dotted}"] = value
+    for (module, dotted), value in STDLIB_CHAIN_AT_IMPORT.items():
+        values[f"{module}.{dotted}"] = value
+    for (module, dotted), value in STDLIB_READ_PATH_AT_IMPORT.items():
+        values[f"{module}.{dotted}"] = value
+    for name, value in PATH_CLASS_AT_IMPORT.items():
+        values[f"{PATH_CLASS.__module__}.{PATH_CLASS.__name__}.{name}"] = value
+    return {label: value for label, value in values.items() if inspect.isfunction(value)}
+
+
+def _code_of(function: Callable[..., object]) -> tuple[object, object, object]:
+    """A function's code object, defaults and a copy of its keyword defaults."""
+    kwdefaults = function.__kwdefaults__
+    return (
+        function.__code__,
+        function.__defaults__,
+        None if kwdefaults is None else dict(kwdefaults),
+    )
+
+
+FUNCTION_CODE_AT_IMPORT: Final[dict[str, tuple[object, object, object]]] = {
+    label: _code_of(function) for label, function in _pinned_function_labels().items()
+}
+
+
+def _function_code_changes() -> list[str]:
+    """LR44-04 V1a: every pinned function whose code object or defaults are not the import-time
+    objects, or whose keyword defaults differ, so an in-place `__code__` swap that keeps the
+    function's identity is seen."""
+    changes: list[str] = []
+    for label, function in _pinned_function_labels().items():
+        code, defaults, kwdefaults = FUNCTION_CODE_AT_IMPORT[label]
+        now = _code_of(function)
+        if now[0] is not code or now[1] is not defaults or now[2] != kwdefaults:
+            changes.append(label)
+    return changes
+
+
+def _read_path_problems() -> list[str]:
+    """LR44-04 V2, LR44-07: every read-path entry point or path-class method that is not its
+    import-time object, and `Path()` instantiating another class."""
+    problems = [
+        f"{module}.{dotted}"
+        for module, dotted in STDLIB_READ_PATH_GLOBALS
+        if _resolve(module, dotted) is not STDLIB_READ_PATH_AT_IMPORT[(module, dotted)]
+    ]
+    problems += [
+        f"{PATH_CLASS.__name__}.{name}"
+        for name in PATH_CLASS_METHODS
+        if getattr(PATH_CLASS, name) is not PATH_CLASS_AT_IMPORT[name]
+    ]
+    if type(Path()) is not PATH_CLASS:
+        problems.append("Path() class differs")
+    return problems
+
+
+def _reached_classes() -> dict[str, type]:
+    """LR44-04 V3: every class bound in a module the run service reaches, keyed
+    `module.qualname`, first binding kept."""
+    import inspect
+
+    classes: dict[str, type] = {}
+    for module in RUN_SERVICE_REACH:
+        for value in vars(module).values():
+            if inspect.isclass(value):
+                classes.setdefault(f"{value.__module__}.{value.__qualname__}", value)
+    return classes
+
+
+REACHED_CLASSES: Final[dict[str, type]] = _reached_classes()
+
+
+def _class_state() -> dict:
+    """Every reached class's dict bindings, and a deep copy of the container values of the
+    `hayes_verify` classes only (a copy over all of them differs from itself at once:
+    `Draft202012Validator.__attrs_attrs__`)."""
+    import copy
+
+    bindings = {label: dict(vars(cls)) for label, cls in REACHED_CLASSES.items()}
+    contents = {
+        (label, key): copy.deepcopy(value)
+        for label, cls in REACHED_CLASSES.items()
+        if cls.__module__.startswith("hayes_verify.")
+        for key, value in vars(cls).items()
+        if isinstance(value, _STATE_CONTAINER_TYPES)
+    }
+    return {"bindings": bindings, "contents": contents}
+
+
+def _class_state_changes(before: dict) -> list[str]:
+    """Every class key added, removed or rebound since `before`, then every container content
+    that differs."""
+    changes: list[str] = []
+    for label, cls in REACHED_CLASSES.items():
+        then = before["bindings"][label]
+        now = vars(cls)
+        for key in sorted(set(then) | set(now)):
+            if key not in then or key not in now or then[key] is not now[key]:
+                changes.append(f"{label}.{key}")
+    for (label, key), value in before["contents"].items():
+        if vars(REACHED_CLASSES[label]).get(key, _ABSENT) != value:
+            changes.append(f"{label}.{key} content")
+    return changes
+
+
+def _snapshot_classes_then(
+    fault_hook: Callable[[str, dict[str, Path], pytest.MonkeyPatch], None],
+) -> Callable[[str, dict[str, Path], pytest.MonkeyPatch], None]:
+    """A fault hook: take the reached classes' state before anything is installed, run
+    `fault_hook` (44-18's, whose inner 44-17 hook clears `FAULT_SNAPSHOT`), then record it."""
+
+    def fault(path: str, roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+        classes = _class_state()
+        fault_hook(path, roots, monkeypatch)
+        FAULT_SNAPSHOT["classes"] = classes
+
+    return fault
+
+
+def _unfault_check_code_classes_and_read_path_then_restore(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LR44-04, R44-69: the `unfault` hook of the fully checked tables. The read path and the
+    pinned functions' code are checked first, before 44-18's hook reads the case tree, so a
+    leaked opener or a swapped predicate cannot blind its tree and digest lines; then 44-18's
+    hook runs; then every reached class is compared with its pre-fault snapshot."""
+    assert _read_path_problems() == []
+    assert _function_code_changes() == []
+    _unfault_check_state_then_restore(monkeypatch)
+    assert _class_state_changes(FAULT_SNAPSHOT["classes"]) == []
+
+
+# 44-18's state-checked tables with the class snapshot and the new hook. Neither 44-18 table is
+# mutated.
+FRESH_FAILED_FULLY_CHECKED_TABLE: Final[dict] = {
+    **FRESH_FAILED_STATE_CHECKED_TABLE,
+    "fault": _snapshot_classes_then(FRESH_FAILED_STATE_CHECKED_TABLE["fault"]),
+    "unfault": _unfault_check_code_classes_and_read_path_then_restore,
+}
+EXTRA_SEAL_FULLY_CHECKED_TABLE: Final[dict] = {
+    **EXTRA_SEAL_STATE_CHECKED_TABLE,
+    "fault": _snapshot_classes_then(EXTRA_SEAL_STATE_CHECKED_TABLE["fault"]),
+    "unfault": _unfault_check_code_classes_and_read_path_then_restore,
+}
+
+
+def test_the_path_class_pins_follow_the_platform() -> None:
+    """LR44-07, R44-69: the path-class pins follow the platform: `Path()` instantiates
+    `PATH_CLASS`, which is `WindowsPath` on win32 and `PosixPath` elsewhere, and its read-path
+    methods are their import-time objects."""
+    assert type(Path()) is PATH_CLASS
+    expected = "WindowsPath" if sys.platform == "win32" else "PosixPath"
+    assert PATH_CLASS.__name__ == expected
+    assert PATH_CLASS is _platform_path_class()
+    assert _read_path_problems() == []
+    if sys.platform == "win32":
+        assert PATH_CLASS is STDLIB_CHAIN_AT_IMPORT[("pathlib", "WindowsPath")]
+
+
+def test_the_code_class_and_read_path_snapshots_cover_the_chain() -> None:
+    """LR44-04, R44-69: the code, read-path and class snapshots hold now and cover the chain.
+    The label-set and coverage assertions are tautological by construction (plan-checker I2);
+    only the literal nine-label set, asserted on win32, has independent force."""
+    import inspect
+
+    labels = _pinned_function_labels()
+    assert set(labels) == set(FUNCTION_CODE_AT_IMPORT)
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    state = _class_state()
+    assert _class_state_changes(state) == []
+    assert "hayes_verify.run_service_store.StoreRefusedError" in REACHED_CLASSES
+    pinned = [
+        value
+        for value in (*BOUND_CHAIN_AT_IMPORT.values(), *STDLIB_CHAIN_AT_IMPORT.values())
+        if inspect.isfunction(value)
+    ]
+    labelled = list(labels.values())
+    assert all(any(value is other for other in labelled) for value in pinned)
+    if sys.platform == "win32":
+        assert set(labels) == {
+            "hayes_verify.run_service_chain.sha256_hex",
+            "hayes_verify.run_service_entry._bound_files_pinned",
+            "hayes_verify.run_service_entry._bound_files_unchanged",
+            "hayes_verify.run_service_entry._first_refusal",
+            "pathlib.WindowsPath.__truediv__",
+            "pathlib.WindowsPath.is_file",
+            "pathlib.WindowsPath.open",
+            "pathlib.WindowsPath.read_bytes",
+            "pathlib.WindowsPath.stat",
+        }
+
+
+@pytest.mark.parametrize("row", VERIFY_ROWS, ids=[_recovery_row_id(row) for row in VERIFY_ROWS])
+def test_verify_matrix_rows_with_code_classes_and_read_path_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """LR44-04, R44-69, R44-73: rows 41-44 through the checked copy of `drive_verify_row`, with
+    44-18's assertions; after `monkeypatch.undo()` no reached module, reached class, pinned code
+    object, read-path entry or bound-chain pin differs."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_verify_row_with_the_next_tree_checked(row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert driven["published"] == VERIFY_THIRD_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+
+
+@pytest.mark.parametrize("row", SEAL_ROWS, ids=[_recovery_row_id(row) for row in SEAL_ROWS])
+def test_seal_matrix_rows_with_code_classes_and_read_path_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """LR44-04, R44-69, R44-73: rows 45-62 through the checked copy of `drive_seal_row`, with
+    44-18's assertions and the five post-undo checks."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_seal_row_with_the_next_tree_checked(SEAL_TABLE, row, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    expected_problems, expected_events = SEAL_CONSUMPTION[row[1]]
+    assert seal_row_problems(row, driven["observed"], expected_problems) == [], driven["observed"]
+    assert driven["observed"]["consumed_events"] == expected_events, driven["observed"]
+    assert driven["published"] == SEAL_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+
+
+@pytest.mark.parametrize(
+    "row", FRESH_FAILED_ROWS, ids=[_recovery_row_id(row) for row in FRESH_FAILED_ROWS]
+)
+def test_fresh_failed_rows_hold_with_code_classes_and_read_path_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """LR44-04, R44-69, R44-73: rows 63-82 through the fully checked table (the new hook) and
+    the checked copy of `drive_seal_row`, with 44-18's assertions and the five post-undo
+    checks."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_seal_row_with_the_next_tree_checked(
+        FRESH_FAILED_FULLY_CHECKED_TABLE, row, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert seal_row_problems(row, driven["observed"], []) == [], driven["observed"]
+    assert driven["published"] == FRESH_FAILED_NEXT_PUBLISHES[row[0]], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []
+
+
+@pytest.mark.parametrize(
+    "row", EXTRA_SEAL_ROWS, ids=[_recovery_row_id(row) for row in EXTRA_SEAL_ROWS]
+)
+def test_extra_seal_matrix_rows_with_code_classes_and_read_path_checked(
+    row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """LR44-04, R44-69, R44-73: rows 83-104 through the fully checked table (the new hook) and
+    the checked copy of `drive_seal_row`, with the same exemptions through
+    `extra_seal_row_problems` and the five post-undo checks. SC5 is not met for rows 84-85 under
+    R44-56; row 86 stays under R44-13."""
+    before = _module_state()
+    classes = _class_state()
+    driven = drive_seal_row_with_the_next_tree_checked(
+        EXTRA_SEAL_FULLY_CHECKED_TABLE, row, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert extra_seal_row_problems(row, driven["observed"]) == [], driven["observed"]
+    assert driven["published"] == EXTRA_SEAL_NEXT[row[0]][0], driven["published"]
+    assert _module_state_changes(before) == []
+    assert _class_state_changes(classes) == []
+    assert _function_code_changes() == []
+    assert _read_path_problems() == []
+    assert _bound_chain_problems() == []

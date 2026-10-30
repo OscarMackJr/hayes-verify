@@ -1298,3 +1298,99 @@ rule any fix above, a gap plan 44-20 follows. When should the full suite run?
   asked again.
 - Unchanged: R44-56 (rows 84-85, SC5 not met, a new ruling needed before re-verification); T-44-53c,
   T-44-55c, T-44-59c and T-44-66 stay unruled.
+
+# Gap plan 44-20 checker rulings (R44-79..R44-82)
+
+Source: the orchestrator's own AskUserQuestion, four questions in one call, on 2026-10-30. It was asked
+after gsd-plan-checker round 1 returned ISSUES FOUND (0 blockers, 4 warnings, 4 info) on the draft
+`44-20-PLAN.md`, which was then uncommitted, and listed four items no ruling covered. HEAD was
+`282f573763`. No option was marked "(Recommended)". No free-text note was given.
+
+## R44-79, header ":4980 glob" (verbatim)
+
+**Question:** Plan-checker round 1 on draft gap plan 44-20: 0 blockers, 4 warnings (fixable by the
+planner), and four items no ruling covers. First: R44-76 permitted making 44-17's seal sweep (:5172)
+and the three sibling run_service_*.py globs (:5180, :6054, :6472) tracked-only. A fourth disk glob,
+test_the_wide_fault_snapshot_covers_every_run_service_module at crash matrix :4980, also lists
+run_service_*.py on disk; the planner measured that an untracked sibling file makes it fail. R44-76
+named only three, so 44-20 leaves it. How should :4980 be handled?
+
+**Options offered:**
+- "Permit it in 44-20": Extend R44-76's edit to this fifth line: :4980 reads tracked files only, in the
+  same edit commit D (numstat becomes 5 5, the plan names the exact line). Everything else stays
+  additive.
+- "Accept the residual": No edit. An untracked run_service_*.py in this worktree can fail that test;
+  recorded as your accepted residual, citing this ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "Permit it in 44-20"
+
+## R44-80, header "MR44-05 idx" (verbatim)
+
+**Question:** MR44-05's second half: the tracked-only sweeps take the file list from the git index but
+read the working-tree bytes, so they are clean-checkout-true only while index and worktree agree.
+R44-77's selected option named only an 'untracked-importable-src observation test', which 44-20
+delivers; this half is neither fixed nor accepted. A committed check needs a second git call, which
+fails 44-19's pin test_the_tracked_src_listing_runs_only_git_ls_files, or an edit of the pinned
+_tracked_src_python_files body; both are non-additive. Today it is checked only by a scratch script at
+commits A-D and the frozen-path diff. How should it be handled?
+
+**Options offered:**
+- "Permit an edit in 44-20": Allow 44-20 a named non-additive change to 44-19's pin and/or helper so a
+  committed test compares the index (or HEAD) blob with the working-tree bytes for every swept src file;
+  the plan names the exact lines and count.
+- "Scratch check suffices": Keep the point-in-time scratch check at each commit plus the frozen-path
+  diff; T-44-107 is reworded to say there is no committed gate, citing this ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "Permit an edit in 44-20"
+
+## R44-81, header "Cross-module" (verbatim)
+
+**Question:** Cross-module rebinding of entry's _first_refusal check tables: R44-75 named only the
+globals()-subscript store (MR44-01), which 44-20 closes. The checker notes a different spelling: a
+function in another src module doing `entry._PINNED_CHECKS = ...` at runtime, before main, is not
+caught by any static rule (the live vars(entry) check sees only module-level stores run at import). No
+tracked src module names a check table today. How should it be handled?
+
+**Options offered:**
+- "Fix in 44-20": Additive: a tracked-src sweep that flags any attribute store or setattr naming one of
+  entry's check tables (or any entry global) from another module, with RED legs.
+- "Accept as residual": No code change; recorded as your accepted residual, citing this ruling.
+- "Defer to review round": Leave open; the 44-20 review round reports on it and you rule then.
+
+**Selection (verbatim):** "Fix in 44-20"
+
+## R44-82, header "MR44-02 rest" (verbatim)
+
+**Question:** MR44-02's disclosed residue: after 44-20, callables outside the named set can still
+reach builtins or _seal without a static rule catching them (pickle, string.Formatter,
+operator.attrgetter, functools, gc, ctypes, and strings built other than by + of literals). The plan
+says nothing is accepted, so this stays open unless ruled. How should it be handled?
+
+**Options offered:**
+- "Accept as residual": Record the open-ended dynamic-resolution class as your accepted residual (it
+  cannot be enumerated statically), citing this ruling; T-44-96 says so.
+- "Fix in 44-20": Additive: extend the sweeps to flag imports of pickle, string, operator, functools,
+  gc and ctypes in entry and tracked src, and non-literal string building near name lookups, with RED
+  legs.
+- "Defer to review round": Leave open; the 44-20 review round reports on it and you rule then.
+
+**Selection (verbatim):** "Accept as residual"
+
+**Scope.**
+- R44-79 extends R44-76's one non-additive edit commit to a fifth named line: crash matrix :4980 in
+  test_the_wide_fault_snapshot_covers_every_run_service_module reads tracked files only. Commit D's
+  numstat becomes 5 5 (before any R44-80 change); the plan names the exact line.
+- R44-80 permits a named non-additive change to 44-19's pin test_the_tracked_src_listing_runs_only_git_ls_files
+  and/or the _tracked_src_python_files helper, so that a committed test compares the index (or HEAD)
+  blob with the working-tree bytes for every swept src file. The plan names the exact lines and the
+  removed-line count.
+- R44-81 authorizes, additively in 44-20, a tracked-src sweep flagging any attribute store or setattr
+  naming one of entry's check tables (or any entry global) from another module, with RED legs.
+- R44-82 accepts, as the developer's residual, the open-ended dynamic-resolution class left after
+  44-20's MR44-02 fix (pickle, string.Formatter, operator.attrgetter, functools, gc, ctypes, and strings
+  built other than by + of literals). T-44-96 is to say so, citing this ruling. Only that class is
+  accepted; the named MR44-02 spellings are still fixed under R44-75.
+- Every other change in 44-20 stays additive. No src change. R44-75..R44-78, R44-56, and the unruled
+  status of T-44-53c, T-44-55c, T-44-59c and T-44-66 are unchanged.

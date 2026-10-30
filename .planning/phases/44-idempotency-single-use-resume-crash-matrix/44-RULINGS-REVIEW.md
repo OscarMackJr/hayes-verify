@@ -1394,3 +1394,57 @@ says nothing is accepted, so this stays open unless ruled. How should it be hand
   accepted; the named MR44-02 spellings are still fixed under R44-75.
 - Every other change in 44-20 stays additive. No src change. R44-75..R44-78, R44-56, and the unruled
   status of T-44-53c, T-44-55c, T-44-59c and T-44-66 are unchanged.
+
+# Gap plan 44-20 execution rulings (R44-83..R44-84)
+
+Source: the orchestrator's own AskUserQuestion, two questions in one call, on 2026-10-30. It was asked
+after the 44-20 executor stopped (S15) after commit D `309e8822d4` (commits A-D in; commit E and the
+SUMMARY not done). Before asking, the orchestrator confirmed that crash matrix line 8014 is the only
+`rglob("*.py")` match and that the plan's Task 1 step 5 prescribes it. HEAD was `309e8822d4` and
+porcelain 268. No option was marked "(Recommended)". No free-text note was given.
+
+## R44-83, header "Grep count" (verbatim)
+
+**Question:** Gap plan 44-20's executor stopped after commit D (A-D committed, crash matrix 673, every
+RED and EDIT CHECK D passed; commit E and the SUMMARY not done). The stop is a self-contradiction in
+the plan: Task 4's acceptance requires `grep -c 'rglob("*.py")'` on the crash matrix to print 0, but
+Task 1 step 5 prescribes, word for word, line 8014 `on_disk = {path.resolve() for path in
+(entry_tests.REPO_ROOT / "src").rglob("*.py")}` (MR44-05's names-only observation of untracked
+importable src, R44-77), so it prints 1. 44-17's old rglob loop is gone (I confirmed: line 8014 is the
+only match). Reaching 0 would need a non-additive edit of a Task 1 line, which no ruling permits. How
+should this be handled?
+
+**Options offered:**
+- "Expect 1; continue": Treat line 8014 as the one expected match (the criterion's intent, 44-17's
+  loop removed, is met); the executor resumes with commit E and Task 6, and the SUMMARY records the
+  corrected count and cites this ruling. No committed byte changes.
+- "Stop; re-plan": Halt 44-20 here; the plan's acceptance text is corrected and re-checked before
+  commit E.
+
+**Selection (verbatim):** "Expect 1; continue"
+
+## R44-84, header "ruff format" (verbatim)
+
+**Question:** Also disclosed by the executor: after commit D, `ruff format --check` on the crash
+matrix reports 1 file would be reformatted, because the shorter line 4980 lets ruff collapse the
+`files = {...}` comprehension (4978-4981) onto one line. Applying it would break commit D's ruled
+`5 5`. No test enforces ruff format; `ruff check` passes and the line-length regression passes (8).
+How should it be handled?
+
+**Options offered:**
+- "Leave unformatted": No change; recorded in the SUMMARY as a known format drift caused by the
+  R44-79 edit, citing this ruling.
+- "Permit a format commit": Allow one extra non-additive commit after E that applies only ruff
+  format's collapse of lines 4978-4981 (named lines, checked by numstat), nothing else.
+- "Defer to tech debt": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "Leave unformatted"
+
+**Scope.**
+- R44-83: Task 4's `rglob("*.py")` acceptance count is 1, the one match being crash matrix line 8014
+  prescribed by Task 1 step 5. The executor resumes 44-20 at Task 5 (commit E) and Task 6; the SUMMARY
+  records the corrected count citing R44-83. No committed byte changes because of this ruling.
+- R44-84: the crash matrix stays as commit D left it with respect to ruff format; the SUMMARY records
+  the format drift at lines 4978-4981 as caused by the R44-79 edit, citing R44-84. No format commit.
+- Nothing else changes: R44-75..R44-82, R44-56, and the unruled status of T-44-53c, T-44-55c,
+  T-44-59c and T-44-66 are unchanged.

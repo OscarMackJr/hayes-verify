@@ -7566,3 +7566,516 @@ def test_the_next_publishes_pin_fires_on_a_residue_keyed_phantom(
     restored = driver(row, restored_root, monkeypatch)
     monkeypatch.undo()
     assert restored["published"] == table[number]
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-20: namespace stores, dynamic resolution, cross-module rebinding, the import
+# closure, the import-time path class and the tracked run-service files (R44-75, R44-76, R44-77,
+# R44-81)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-75 ruled "Fix all three in 44-20", R44-77 "Fix all four in 44-20", R44-76 "Permit the edit
+# in 44-20" and R44-81 "Fix in 44-20". No existing line is edited by this commit. The open-ended
+# dynamic-resolution class (pickle, string.Formatter, operator.attrgetter, functools, gc, ctypes,
+# strings built other than by `+` of literals) is accepted under R44-82 and has no rule. Nothing
+# here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
+
+# MR44-01: the calls that return a namespace dictionary.
+NAMESPACE_CALLS: Final[tuple[str, ...]] = ("globals", "locals", "vars")
+
+
+def _is_namespace_call(node: ast.AST) -> bool:
+    """MR44-01: whether `node` is a call of `globals`, `locals` or `vars` by bare name."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in NAMESPACE_CALLS
+    )
+
+
+def _folded_string(node: ast.AST) -> str | None:
+    """A `str` constant's value; for an `ast.Add` whose two sides fold, their concatenation;
+    otherwise None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _folded_string(node.left)
+        right = _folded_string(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+# MR44-01: the one namespace site of the entry module, `(owner, kind, text)`.
+ENTRY_NAMESPACE_STORES: Final[tuple[tuple[str, str, str], ...]] = (
+    ("_first_refusal", "alias", "namespace = globals()"),
+)
+
+
+def _namespace_stores(tree: ast.Module) -> list[tuple[str, str, str]]:
+    """MR44-01, R44-75: every namespace site in `tree`, as sorted `(owner, kind, text)` with
+    `owner` the enclosing top-level definition's name or `"<module>"`: `alias`, an assignment of
+    a `globals()`, `locals()` or `vars()` call; `store`, a subscript store or delete through such
+    a call or a name bound to one, whatever its key; `method`, any attribute of such a call or
+    alias (`.update`, `.setdefault`, `.__setitem__`); `global`, every `global` declaration."""
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        aliases: set[str] = set()
+        for node in ast.walk(top):
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and _is_namespace_call(
+                node.value
+            ):
+                found.append((owner, "alias", ast.unparse(node)))
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                aliases.update(target.id for target in targets if isinstance(target, ast.Name))
+
+        def through(base: ast.AST, aliases: set[str] = aliases) -> bool:
+            return _is_namespace_call(base) or (isinstance(base, ast.Name) and base.id in aliases)
+
+        for node in ast.walk(top):
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.ctx, (ast.Store, ast.Del))
+                and through(node.value)
+            ):
+                found.append((owner, "store", ast.unparse(node)))
+            if isinstance(node, ast.Attribute) and through(node.value):
+                found.append((owner, "method", ast.unparse(node)))
+            if isinstance(node, ast.Global):
+                found.append((owner, "global", ", ".join(node.names)))
+    return sorted(found)
+
+
+def test_the_entry_module_never_stores_through_its_namespace() -> None:
+    """MR44-01, R44-75: "Fix all three in 44-20". The entry module's namespace sites are exactly
+    `_first_refusal`'s `namespace = globals()`: no subscript store or delete through a
+    `globals()`, `locals()` or `vars()` call or alias (any key), no method of one
+    (`globals().update(...)` included, with or without a keyword) and no `global` declaration."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    found = _namespace_stores(tree)
+    assert found == list(ENTRY_NAMESPACE_STORES), (
+        "update ENTRY_NAMESPACE_STORES deliberately",
+        found,
+    )
+
+
+def test_each_check_table_is_bound_once_counting_namespace_stores() -> None:
+    """MR44-01, R44-75: each of the four check tables is bound exactly once in the entry module,
+    counting `Name` stores and deletes and every subscript store or delete through a namespace
+    call or alias whose folded key is the table's name, and no `global` declaration names one.
+    A table counted zero times fails the second assertion (W4). `globals().update` with a
+    keyword is caught by the namespace test above only."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    aliases: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and _is_namespace_call(
+            node.value
+        ):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            aliases.update(target.id for target in targets if isinstance(target, ast.Name))
+    bindings = {name: 0 for name in CHECK_TABLE_PREDICATES}
+    declarations = {name: 0 for name in CHECK_TABLE_PREDICATES}
+    for node in ast.walk(tree):
+        stored = isinstance(getattr(node, "ctx", None), (ast.Store, ast.Del))
+        if isinstance(node, ast.Name) and stored and node.id in bindings:
+            bindings[node.id] += 1
+        if isinstance(node, ast.Subscript) and stored:
+            base = node.value
+            key = _folded_string(node.slice)
+            aliased = isinstance(base, ast.Name) and base.id in aliases
+            if (_is_namespace_call(base) or aliased) and key in bindings:
+                bindings[key] += 1
+        if isinstance(node, ast.Global):
+            for name in node.names:
+                if name in declarations:
+                    declarations[name] += 1
+    assert declarations == {name: 0 for name in CHECK_TABLE_PREDICATES}, declarations
+    assert bindings == {name: 1 for name in CHECK_TABLE_PREDICATES}, bindings
+
+
+# MR44-02: the modules, callables, name-argument calls, literal names and substrings that
+# resolve a name dynamically (the five spellings of `_resolution_reach`).
+RESOLUTION_MODULES: Final[tuple[str, ...]] = ("inspect", "pkgutil", "pydoc")
+RESOLUTION_CALLABLES: Final[tuple[str, ...]] = (
+    "getattr_static",
+    "getmembers",
+    "getmembers_static",
+    "getmodule",
+    "locate",
+    "resolve_name",
+)
+RESOLUTION_NAME_CALLS: Final[tuple[str, ...]] = ("delattr", "getattr", "hasattr", "setattr")
+RESOLUTION_LITERAL_NAMES: Final[tuple[str, ...]] = (
+    "__builtins__",
+    "__dict__",
+    "__globals__",
+    "builtins",
+    "f_builtins",
+    "f_globals",
+    "modules",
+    "__import__",
+    "compile",
+    "delattr",
+    "eval",
+    "exec",
+    "getattr",
+    "globals",
+    "hasattr",
+    "locals",
+    "setattr",
+    "vars",
+)
+RESOLUTION_SUBSTRINGS: Final[tuple[str, ...]] = ("builtins", "hayes_verify.run_service_entry")
+ENTRY_RESOLUTION_REACH: Final[tuple[tuple[str, str, str], ...]] = ()
+TRACKED_SRC_RESOLUTION_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
+
+
+def _docstring_ids(tree: ast.Module) -> set[int]:
+    """The `id` of the docstring `ast.Constant` of the module and of every function and class in
+    `tree` (I2)."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            first = node.body[0] if node.body else None
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
+                found.add(id(first.value))
+    return found
+
+
+def _resolution_reach(tree: ast.Module) -> list[tuple[str, str, str]]:
+    """MR44-02, R44-75: every dynamic-resolution site in `tree`, as sorted `(owner, kind, text)`:
+    `import`, an import of `inspect`, `pkgutil` or `pydoc` (every inspect member included);
+    `callable`, a name, attribute or imported name in `RESOLUTION_CALLABLES`; `literal-name`, a
+    `getattr`, `hasattr`, `setattr` or `delattr` call whose name (a literal or a `+`
+    concatenation of literals) is in `RESOLUTION_LITERAL_NAMES`; `string`, any string (folded
+    across `+`) containing `builtins` or `hayes_verify.run_service_entry`. Docstrings are
+    excluded: the entry module's own docstring names `hayes_verify.run_service_entry`
+    (measured). The open-ended remainder (pickle, string.Formatter, operator.attrgetter,
+    functools, gc, ctypes, strings built other than by `+` of literals) is accepted under R44-82
+    and has no rule."""
+    docstrings = _docstring_ids(tree)
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".")[0] in RESOLUTION_MODULES:
+                        found.append((owner, "import", alias.name))
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.level == 0
+                and node.module
+                and node.module.split(".")[0] in RESOLUTION_MODULES
+            ):
+                found.append((owner, "import", node.module))
+            if isinstance(node, ast.Name) and node.id in RESOLUTION_CALLABLES:
+                found.append((owner, "callable", node.id))
+            if isinstance(node, ast.Attribute) and node.attr in RESOLUTION_CALLABLES:
+                found.append((owner, "callable", ast.unparse(node)))
+            if isinstance(node, ast.alias) and node.name in RESOLUTION_CALLABLES:
+                found.append((owner, "callable", node.name))
+            if isinstance(node, ast.Call) and len(node.args) >= 2:
+                function = node.func
+                bare = function.id if isinstance(function, ast.Name) else None
+                name = bare or getattr(function, "attr", None)
+                named = _folded_string(node.args[1])
+                if name in RESOLUTION_NAME_CALLS and named in RESOLUTION_LITERAL_NAMES:
+                    found.append((owner, "literal-name", ast.unparse(node)))
+            if isinstance(node, (ast.Constant, ast.BinOp)) and id(node) not in docstrings:
+                value = _folded_string(node)
+                if value is not None and any(part in value for part in RESOLUTION_SUBSTRINGS):
+                    found.append((owner, "string", value))
+    return sorted(found)
+
+
+def test_the_entry_module_has_no_dynamic_resolution_reach() -> None:
+    """MR44-02, R44-75: the entry module has no dynamic-resolution site (the allowlist is
+    empty): no `inspect`, `pkgutil` or `pydoc`, none of the six callables, no literal-name
+    `getattr(sys, "modules")`-style call and no string naming the builtins or the entry module.
+    The open-ended remainder is accepted under R44-82."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    found = _resolution_reach(tree)
+    assert found == list(ENTRY_RESOLUTION_REACH), (
+        "update ENTRY_RESOLUTION_REACH deliberately",
+        found,
+    )
+
+
+def test_no_tracked_src_module_has_dynamic_resolution_reach() -> None:
+    """MR44-02, R44-75: no tracked src file other than the entry module has a dynamic-resolution
+    site (the allowlist is empty). It reads only what `git ls-files` lists."""
+    entry_path = Path(entry.__file__).resolve()
+    files = _tracked_src_python_files()
+    assert entry_path in [path.resolve() for path in files]
+    found: list[tuple[str, str, str, str]] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _resolution_reach(tree))
+    assert found == list(TRACKED_SRC_RESOLUTION_REACH), (
+        "update TRACKED_SRC_RESOLUTION_REACH deliberately",
+        found,
+    )
+
+
+# R44-81: the entry module's dotted name, the names whose rebinding from another module the
+# sweep flags on any base, and the (empty) allowlist.
+ENTRY_MODULE_NAME: Final[str] = "hayes_verify.run_service_entry"
+ENTRY_REBINDING_NAMES: Final[tuple[str, ...]] = (
+    "_BOUND_FILE_CHECKS",
+    "_INPUT_CHECKS",
+    "_PINNED_CHECKS",
+    "_RUN_BOUND_FILE_CHECKS",
+    "_first_refusal",
+)
+TRACKED_SRC_ENTRY_REBINDING: Final[tuple[tuple[str, str, str, str], ...]] = ()
+
+
+def _entry_rebinding(tree: ast.Module) -> list[tuple[str, str, str]]:
+    """R44-81: every site in `tree` that may rebind an entry global from another module, as
+    sorted `(owner, kind, text)`. Entry aliases are the names bound by `import
+    hayes_verify.run_service_entry as X`, `from hayes_verify import run_service_entry [as X]`,
+    `from . import run_service_entry [as X]` and any plain `Y = <alias>` (to a fixed point); the
+    dotted `hayes_verify.run_service_entry` counts too. `store`, an attribute store or delete on
+    an entry alias (any name) or of a name in `ENTRY_REBINDING_NAMES` on any base; `setattr`, a
+    `setattr` or `delattr` whose target is an entry alias or whose folded name is in
+    `ENTRY_REBINDING_NAMES`; `dunder`, any attribute named `__setattr__` or `__delattr__` (B1);
+    `entry-name`, any non-docstring string (folded across `+`) containing `run_service_entry`
+    (W1), so an alias from `getattr`, `importlib.import_module` or `__import__` is flagged at
+    its source."""
+    aliases: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            aliases.update(
+                alias.asname
+                for alias in node.names
+                if alias.name == ENTRY_MODULE_NAME and alias.asname
+            )
+        if isinstance(node, ast.ImportFrom):
+            absolute = node.level == 0 and node.module == "hayes_verify"
+            relative = node.level == 1 and node.module is None
+            if absolute or relative:
+                aliases.update(
+                    alias.asname or alias.name
+                    for alias in node.names
+                    if alias.name == "run_service_entry"
+                )
+
+    def is_entry(node: ast.AST) -> bool:
+        return (isinstance(node, ast.Name) and node.id in aliases) or (
+            ast.unparse(node) == ENTRY_MODULE_NAME
+        )
+
+    while True:
+        added = {
+            target.id
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign) and is_entry(node.value)
+            for target in node.targets
+            if isinstance(target, ast.Name) and target.id not in aliases
+        }
+        if not added:
+            break
+        aliases |= added
+    docstrings = _docstring_ids(tree)
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if isinstance(node, ast.Attribute):
+                if isinstance(node.ctx, (ast.Store, ast.Del)) and (
+                    is_entry(node.value) or node.attr in ENTRY_REBINDING_NAMES
+                ):
+                    found.append((owner, "store", ast.unparse(node)))
+                if node.attr in ("__setattr__", "__delattr__"):
+                    found.append((owner, "dunder", ast.unparse(node)))
+            if isinstance(node, ast.Call) and node.args:
+                function = node.func
+                bare = function.id if isinstance(function, ast.Name) else None
+                name = bare or getattr(function, "attr", None)
+                named = _folded_string(node.args[1]) if len(node.args) > 1 else None
+                if name in ("setattr", "delattr") and (
+                    is_entry(node.args[0]) or named in ENTRY_REBINDING_NAMES
+                ):
+                    found.append((owner, "setattr", ast.unparse(node)))
+            if isinstance(node, (ast.Constant, ast.BinOp)) and id(node) not in docstrings:
+                value = _folded_string(node)
+                if value is not None and "run_service_entry" in value:
+                    found.append((owner, "entry-name", value))
+    return sorted(found)
+
+
+def test_no_other_tracked_src_module_rebinds_an_entry_global() -> None:
+    """R44-81: "Fix in 44-20". No tracked src file other than the entry module stores, deletes or
+    `setattr`s an entry global through an entry alias, stores or deletes a check table or
+    `_first_refusal` on any base, names `__setattr__` or `__delattr__`, or holds a string naming
+    `run_service_entry` (the allowlist is empty). `vars(alias)[...]`, `alias.__dict__` and
+    non-literal `setattr` names are 44-18's sweep's; `sys.modules` and entry-name strings are
+    also `_resolution_reach`'s. It reads only what `git ls-files` lists."""
+    entry_path = Path(entry.__file__).resolve()
+    files = _tracked_src_python_files()
+    assert entry_path in [path.resolve() for path in files]
+    found: list[tuple[str, str, str, str]] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _entry_rebinding(tree))
+    assert found == list(TRACKED_SRC_ENTRY_REBINDING), (
+        "update TRACKED_SRC_ENTRY_REBINDING deliberately",
+        found,
+    )
+
+
+# MR44-05: the entry module's static `hayes_verify` import closure, sorted.
+RUN_SERVICE_IMPORT_CLOSURE: Final[tuple[str, ...]] = (
+    "hayes_verify",
+    "hayes_verify.aa4_run_record_sink",
+    "hayes_verify.demo1a_assessment_package_writer",
+    "hayes_verify.demo1a_contracts",
+    "hayes_verify.demo2_evidence_acquisition",
+    "hayes_verify.demo2_supplied_artifact_seam",
+    "hayes_verify.demo3_comparison_kinds",
+    "hayes_verify.demo3_control_collectors",
+    "hayes_verify.demo3_control_evaluators",
+    "hayes_verify.demo3_fixture_run",
+    "hayes_verify.run_service_chain",
+    "hayes_verify.run_service_entry",
+    "hayes_verify.run_service_lifecycle",
+    "hayes_verify.run_service_recovery",
+    "hayes_verify.run_service_request",
+    "hayes_verify.run_service_store",
+    "hayes_verify.run_service_terminal",
+)
+
+
+def _hayes_imports(tree: ast.Module, package: str) -> list[str]:
+    """MR44-05: every `hayes_verify` module name `tree` imports: each `import` name, and for each
+    `from` import its absolute base (a relative one resolved against `package`) and the base
+    plus each imported name."""
+    names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = package.split(".")
+                parent = ".".join(parts[: len(parts) - node.level + 1])
+                base = f"{parent}.{base}" if base else parent
+            names.append(base)
+            names.extend(f"{base}.{alias.name}" for alias in node.names)
+    return [name for name in names if name == "hayes_verify" or name.startswith("hayes_verify.")]
+
+
+def _run_service_import_closure() -> dict[str, Path]:
+    """MR44-05, R44-77: the entry module's static `hayes_verify` import closure, each module name
+    to its resolved file, found with `importlib.util.find_spec`. A dynamic import is outside a
+    static closure; it is pinned by `TRACKED_SRC_DYNAMIC_NAME_ACCESS`."""
+    import importlib.util
+
+    closure: dict[str, Path] = {entry.__name__: Path(entry.__file__).resolve()}
+    pending = [entry.__name__]
+    while pending:
+        name = pending.pop()
+        path = closure[name]
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        package = name if path.name == "__init__.py" else name.rpartition(".")[0]
+        for imported in _hayes_imports(tree, package):
+            if imported in closure:
+                continue
+            try:
+                spec = importlib.util.find_spec(imported)
+            except ModuleNotFoundError:
+                continue
+            if spec is None or spec.origin is None or not spec.origin.endswith(".py"):
+                continue
+            closure[imported] = Path(spec.origin).resolve()
+            pending.append(imported)
+    return closure
+
+
+def test_the_run_service_import_closure_holds_only_tracked_src() -> None:
+    """MR44-05, R44-77: "Fix all four in 44-20". The run service's static import closure holds
+    only files `git ls-files` lists, so the tracked-only sweeps give up no module the run service
+    imports. The failure message names the untracked importable files on disk (names only; they
+    are never read)."""
+    tracked = {path.resolve() for path in _tracked_src_python_files()}
+    closure = _run_service_import_closure()
+    on_disk = {path.resolve() for path in (entry_tests.REPO_ROOT / "src").rglob("*.py")}
+    untracked_importable = sorted(path.name for path in on_disk - tracked)
+    assert entry.__name__ in closure
+    assert set(RUN_SERVICE_REACH_NAMES) <= set(closure)
+    untracked_in_closure = sorted(name for name, path in closure.items() if path not in tracked)
+    assert untracked_in_closure == [], (untracked_in_closure, untracked_importable)
+    assert all(path in on_disk for path in closure.values())
+    assert sorted(closure) == list(RUN_SERVICE_IMPORT_CLOSURE)
+
+
+def test_the_bound_file_chain_is_pinned_at_import_with_the_import_time_path_class() -> None:
+    """MR44-06, R44-77: 44-18's chain test's four first lines, then `os.name` agreeing with
+    `sys.platform`, then 44-19's commit D line (not edited there), then two comparisons with the
+    import-time `PATH_CLASS`, so a rebinding of `pathlib.WindowsPath` that `Path()` follows
+    fails here even with the bound-chain check disarmed."""
+    import os
+
+    assert set(BOUND_CHAIN_GLOBALS) == _bound_chain_globals_derived()
+    assert _bound_files_match_import_pins(entry_tests.REPO_ROOT) is True
+    assert _bound_chain_problems() == []
+    assert tuple(sorted(PINNED_BOUND_AT_IMPORT)) == CASE_TREE_FILES
+    assert (os.name == "nt") is (sys.platform == "win32")
+    assert type(Path()) is _platform_path_class()
+    assert type(Path()) is PATH_CLASS
+    assert _platform_path_class() is PATH_CLASS
+
+
+# R44-76: the tracked `run_service_*.py` files beside the entry module, by name.
+TRACKED_RUN_SERVICE_FILES: Final[tuple[str, ...]] = (
+    "run_service_chain.py",
+    "run_service_entry.py",
+    "run_service_lifecycle.py",
+    "run_service_recovery.py",
+    "run_service_request.py",
+    "run_service_store.py",
+    "run_service_terminal.py",
+)
+
+
+def _tracked_run_service_files() -> list[Path]:
+    """R44-76: the paths `_tracked_src_python_files()` lists beside the entry module that match
+    `run_service_*.py`. No disk glob."""
+    entry_directory = Path(entry.__file__).resolve().parent
+    return [
+        path
+        for path in _tracked_src_python_files()
+        if path.resolve().parent == entry_directory and path.match("run_service_*.py")
+    ]
+
+
+def test_the_tracked_run_service_files_are_pinned() -> None:
+    """R44-76, R44-79 (Planner's reading 10): once 44-17's, 44-18's and 44-19's sibling sets and
+    the wide snapshot's run-service files come from this listing (commit D), each sibling set
+    and the scanned set share one tracked listing, so `siblings <= set(scanned)` holds by
+    construction and only its non-empty half keeps force. This is the independent pin: the
+    seven names literally, their module names against `RUN_SERVICE_MODULE_NAMES`, and each file
+    against the imported module's `__file__`."""
+    files = _tracked_run_service_files()
+    names = [path.name for path in files]
+    assert names == list(TRACKED_RUN_SERVICE_FILES)
+    expected = sorted(
+        name for name in RUN_SERVICE_MODULE_NAMES if name.startswith("hayes_verify.run_service_")
+    )
+    assert [f"hayes_verify.{path.stem}" for path in files] == expected
+    assert all(
+        path.resolve() == Path(sys.modules[f"hayes_verify.{path.stem}"].__file__).resolve()
+        for path in files
+    )

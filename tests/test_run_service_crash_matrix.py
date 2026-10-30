@@ -6322,3 +6322,632 @@ def test_verify_matrix_rows_with_the_next_invocation_tree_checked(
     assert recovery_row_problems(row, driven["observed"]) == [], driven["observed"]
     assert driven["published"] == VERIFY_THIRD_PUBLISHES[row[0]], driven["published"]
     assert _module_state_changes(before) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-19: tracked src only, the builtins, the `_first_refusal` dispatcher, and the
+# checked drivers' windows (R44-68, R44-69)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-68 ruled "Fix all three in 44-19" (LR44-01, LR44-02, LR44-03) and R44-69 "Fix all four in
+# 44-19" (LR44-06 here). 44-18's `test_no_other_src_module_has_unlisted_dynamic_name_access`,
+# `SRC_DYNAMIC_NAME_ACCESS` and `_dynamic_name_access` are not edited by this commit. 44-18's
+# sweep is changed only by 44-19 Task 4 (R44-72) to read tracked src; until then it reads
+# untracked files. The new rule does not cover a lookup through `pickle`, `string.Formatter` or
+# any other callable or native code. Nothing here rules on T-44-53c, T-44-55c, T-44-59c or
+# T-44-66.
+
+# The 27 dynamic name access sites of the tracked src files other than the entry module, in
+# `SRC_DYNAMIC_NAME_ACCESS`'s order: `(relative to src, owner, kind, text)` (LR44-01).
+TRACKED_SRC_DYNAMIC_NAME_ACCESS: Final[tuple[tuple[str, str, str, str], ...]] = (
+    ("hayes_verify/demo0_runtime_gap_matrix.py", "<module>", "globals", "globals()"),
+    ("hayes_verify/demo0_summary.py", "resolve_provenance_value", "globals", "globals()"),
+    (
+        "hayes_verify/demo1a_control_collectors.py",
+        "assemble_control_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_control_evaluators.py",
+        "_evidence_quality_codes",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_control_evaluators.py",
+        "evaluate_control_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_evidence_acquisition.py",
+        "acquire_repository_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_profile_approval_gate.py",
+        "approved_profile_refusal",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1a_target_resolution.py",
+        "target_resolution_refusal",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1b_evidence_acquisition.py",
+        "acquire_live_evidence",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo1b_live_target_resolution.py",
+        "live_target_resolution",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo2_evidence_acquisition.py", "_walk", "globals", "globals()"),
+    ("hayes_verify/demo2_evidence_acquisition.py", "_walk_classes", "globals", "globals()"),
+    (
+        "hayes_verify/demo2_supplied_artifact_seam.py",
+        "SuppliedArtifactSeam",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_comparison_kinds.py", "compare", "globals", "globals()"),
+    (
+        "hayes_verify/demo3_control_collectors.py",
+        "collect_every_control",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "_applicability_stop_of",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "_evaluate_past_applicability",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_control_evaluators.py", "_evaluator_answer", "globals", "globals()"),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "_evidence_quality_codes",
+        "globals",
+        "globals()",
+    ),
+    (
+        "hayes_verify/demo3_control_evaluators.py",
+        "criterion_availability_code",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_fixture_run.py", "_first_output_refusal", "globals", "globals()"),
+    (
+        "hayes_verify/demo3_fixture_run.py",
+        "_identity_reaches_protected",
+        "globals",
+        "globals()",
+    ),
+    ("hayes_verify/demo3_fixture_run.py", "_refuse_unless", "globals", "globals()"),
+    ("hayes_verify/demo3_fixture_run.py", "seal_document", "globals", "globals()"),
+    ("hayes_verify/run_service_request.py", "_first_refusal", "globals", "globals()"),
+    ("hayes_verify/run_service_store.py", "_first_refusal", "globals", "globals()"),
+    ("hayes_verify/run_service_store.py", "_identity_reaches", "globals", "globals()"),
+)
+
+
+def _tracked_src_python_files() -> list[Path]:
+    """LR44-01, R44-68: every `.py` file under `src` that the git index lists, read-only, in the
+    shape of `test_lint_line_length_regression.py`'s `git ls-files` call (`GIT_*` dropped from
+    the environment). A clean checkout holds exactly these files."""
+    import os
+    import subprocess
+
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", "src"],
+        cwd=str(entry_tests.REPO_ROOT),
+        capture_output=True,
+        check=True,
+        timeout=30,
+        env=env,
+    )
+    names = [name for name in result.stdout.decode("utf-8").split("\0") if name.endswith(".py")]
+    return [entry_tests.REPO_ROOT / name for name in sorted(names)]
+
+
+def test_no_tracked_src_module_has_unlisted_dynamic_name_access() -> None:
+    """LR44-01, R44-68: "Fix all three in 44-19". Every tracked `.py` file under `src` other
+    than the entry module has exactly the pinned dynamic name access sites. It reads only what
+    `git ls-files` lists, so it passes on what a clean checkout holds and an untracked file does
+    not move it. 44-18's sweep is changed only by 44-19 Task 4 (R44-72) to read tracked src;
+    until then it reads untracked files."""
+    entry_path = Path(entry.__file__).resolve()
+    files = _tracked_src_python_files()
+    resolved = [path.resolve() for path in files]
+    assert entry_path in resolved
+    siblings = {path.resolve() for path in entry_path.parent.glob("run_service_*.py")}
+    siblings.discard(entry_path)
+    assert siblings and siblings <= set(resolved), sorted(siblings - set(resolved))
+    found: list[tuple[str, str, str, str]] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _dynamic_name_access(tree))
+    assert found == list(TRACKED_SRC_DYNAMIC_NAME_ACCESS), (
+        "update TRACKED_SRC_DYNAMIC_NAME_ACCESS deliberately",
+        found,
+    )
+
+
+# The six body statements of `_tracked_src_python_files`, docstring excluded, as `ast.unparse`
+# writes them (W1).
+TRACKED_SRC_LISTING_BODY: Final[tuple[str, ...]] = (
+    "import os",
+    "import subprocess",
+    "env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}",
+    (
+        "result = subprocess.run(['git', 'ls-files', '-z', '--', 'src'], "
+        "cwd=str(entry_tests.REPO_ROOT), capture_output=True, check=True, timeout=30, env=env)"
+    ),
+    (
+        "names = [name for name in result.stdout.decode('utf-8').split('\\x00') "
+        "if name.endswith('.py')]"
+    ),
+    "return [entry_tests.REPO_ROOT / name for name in sorted(names)]",
+)
+
+
+def test_the_tracked_src_listing_runs_only_git_ls_files() -> None:
+    """LR44-01 (W1): `subprocess` is imported and used in this file only inside
+    `_tracked_src_python_files`, and that function's six body statements are pinned literally,
+    the `GIT_*`-dropping `env` statement included."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    imports: list[str] = []
+    uses: list[tuple[str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if isinstance(node, ast.Import) and any(
+                alias.name == "subprocess" for alias in node.names
+            ):
+                imports.append(owner)
+            if isinstance(node, ast.ImportFrom) and node.module == "subprocess":
+                imports.append(owner)
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "subprocess"
+            ):
+                uses.append((owner, node.attr))
+    assert imports == ["_tracked_src_python_files"]
+    assert uses == [("_tracked_src_python_files", "run")]
+    function = next(
+        top
+        for top in tree.body
+        if isinstance(top, ast.FunctionDef) and top.name == "_tracked_src_python_files"
+    )
+    body = [ast.unparse(statement) for statement in _without_docstring(function.body)]
+    assert body == list(TRACKED_SRC_LISTING_BODY)
+
+
+# LR44-02: attributes that reach a builtin whatever their base (`compile` is left out: it would
+# flag `re.compile`), and the strings that name the builtins or one of them.
+BUILTINS_REACH_ATTRIBUTES: Final[tuple[str, ...]] = (
+    "__import__",
+    "delattr",
+    "eval",
+    "exec",
+    "f_builtins",
+    "getattr",
+    "globals",
+    "hasattr",
+    "locals",
+    "setattr",
+    "vars",
+)
+BUILTINS_REACH_STRINGS: Final[tuple[str, ...]] = (
+    "__builtins__",
+    "builtins",
+    "__import__",
+    "compile",
+    "delattr",
+    "eval",
+    "exec",
+    "getattr",
+    "globals",
+    "hasattr",
+    "locals",
+    "setattr",
+    "vars",
+)
+ENTRY_BUILTINS_REACH: Final[tuple[tuple[str, str, str], ...]] = ()
+TRACKED_SRC_BUILTINS_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
+
+
+def _builtins_reach(tree: ast.Module) -> list[tuple[str, str, str]]:
+    """LR44-02, R44-68: every reach of the builtins in `tree`, as sorted `(owner, kind, text)`:
+    `attribute`, an attribute in `BUILTINS_REACH_ATTRIBUTES` whatever its base; `modules`, any
+    `.modules` attribute; `string`, a string constant in `BUILTINS_REACH_STRINGS`; `import`, a
+    `from builtins import ...` or a `from sys import modules`. The six spellings the reviewer
+    found (`globals()["__builtins__"]` then `"getattr"`, and `sys.modules["builtins"]` then
+    `.globals`, `.vars` or `.eval`, in entry or in another module) each match. `compile` is not
+    an attribute match. A lookup through `pickle`, `string.Formatter` or any other callable or
+    native code (L6, L7) is the disclosed residue and is not covered."""
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if isinstance(node, ast.Attribute) and node.attr in BUILTINS_REACH_ATTRIBUTES:
+                found.append((owner, "attribute", ast.unparse(node)))
+            if isinstance(node, ast.Attribute) and node.attr == "modules":
+                found.append((owner, "modules", ast.unparse(node)))
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value in BUILTINS_REACH_STRINGS
+            ):
+                found.append((owner, "string", node.value))
+            if isinstance(node, ast.ImportFrom) and (
+                node.module == "builtins"
+                or (node.module == "sys" and any(alias.name == "modules" for alias in node.names))
+            ):
+                found.append((owner, "import", str(node.module)))
+    return sorted(found)
+
+
+def test_the_entry_module_reaches_the_builtins_only_at_the_allowlisted_sites() -> None:
+    """LR44-02, R44-68: the entry module reaches the builtins at no site (the allowlist is
+    empty): no `sys.modules`, no `"builtins"` or `"__builtins__"` string, no dynamic builtin
+    name as a string or an attribute, no `from builtins import`."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    found = _builtins_reach(tree)
+    assert found == list(ENTRY_BUILTINS_REACH), (
+        "update ENTRY_BUILTINS_REACH deliberately",
+        found,
+    )
+
+
+def test_no_tracked_src_module_reaches_the_builtins_unlisted() -> None:
+    """LR44-02, R44-68: no tracked src file other than the entry module reaches the builtins
+    (the allowlist is empty). It reads only what `git ls-files` lists."""
+    entry_path = Path(entry.__file__).resolve()
+    files = _tracked_src_python_files()
+    assert entry_path in [path.resolve() for path in files]
+    found: list[tuple[str, str, str, str]] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _builtins_reach(tree))
+    assert found == list(TRACKED_SRC_BUILTINS_REACH), (
+        "update TRACKED_SRC_BUILTINS_REACH deliberately",
+        found,
+    )
+
+
+# LR44-03: the seven calls of entry's `_first_refusal`, `(owner, ast.unparse(call))`, sorted.
+FIRST_REFUSAL_CALLS: Final[tuple[tuple[str, str], ...]] = (
+    ("_bound_files_unchanged", "_first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root)"),
+    (
+        "_run_opened",
+        "_first_refusal(_INPUT_CHECKS, applicability_records, manifest, fixture_directory)",
+    ),
+    ("_run_opened", "_first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root)"),
+    ("main", "_first_refusal(_BOUND_FILE_CHECKS, parsed['repository_root'])"),
+    ("main", "_first_refusal(_PINNED_CHECKS, data)"),
+    (
+        "replay",
+        "_first_refusal(_INPUT_CHECKS, applicability_records, manifest, fixture_directory)",
+    ),
+    ("replay", "_first_refusal(_RUN_BOUND_FILE_CHECKS, repository_root)"),
+)
+# `ast.unparse` of `_first_refusal`'s definition, line by line.
+FIRST_REFUSAL_SOURCE: Final[tuple[str, ...]] = (
+    "def _first_refusal(checks: tuple[tuple[str, str], ...], *arguments: object) -> str | None:",
+    "    namespace = globals()",
+    "    for code, predicate_name in checks:",
+    "        if not namespace[predicate_name](*arguments):",
+    "            return code",
+    "    return None",
+)
+# The four check tables `_first_refusal` is called with, and their predicate names in order.
+CHECK_TABLE_PREDICATES: Final[dict[str, tuple[str, ...]]] = {
+    "_BOUND_FILE_CHECKS": ("_bound_files_pinned",),
+    "_INPUT_CHECKS": ("_applicability_bound", "_fixture_readable", "_corpus_matches"),
+    "_PINNED_CHECKS": (
+        "_pinned_file_readable",
+        "_pinned_file_digest_matches",
+        "_pinned_records_bound",
+    ),
+    "_RUN_BOUND_FILE_CHECKS": ("_bound_files_pinned",),
+}
+
+
+def test_every_first_refusal_call_names_a_pinned_check_table() -> None:
+    """LR44-03, R44-68: `_first_refusal` is the allowlisted `globals()` dispatcher, so a call
+    with a computed predicate name, an alias of it, or a rebound check table would reach `_seal`
+    past every static test. Here its seven calls are pinned by full text, no other load or
+    string of it exists in entry, its source is pinned, and each of the four tables is stored
+    once, as a module-level literal whose predicate names (in source and live) are pinned and
+    never `_seal`."""
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+    calls: list[tuple[str, str]] = []
+    loads: list[tuple[str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "_first_refusal"
+            ):
+                calls.append((owner, ast.unparse(node)))
+            if (
+                isinstance(node, ast.Name)
+                and node.id == "_first_refusal"
+                and id(node) not in called
+            ):
+                loads.append((owner, ast.unparse(node)))
+            if isinstance(node, ast.Constant) and node.value == "_first_refusal":
+                loads.append((owner, "string"))
+    assert sorted(calls) == list(FIRST_REFUSAL_CALLS), sorted(calls)
+    assert loads == []
+    definition = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_first_refusal"
+    ]
+    assert len(definition) == 1
+    assert ast.unparse(definition[0]).split("\n") == list(FIRST_REFUSAL_SOURCE)
+    for name, predicates in CHECK_TABLE_PREDICATES.items():
+        stores = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name)
+            and node.id == name
+            and isinstance(node.ctx, (ast.Store, ast.Del))
+        ]
+        assert len(stores) == 1, name
+        assigned = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == name
+        ]
+        assert len(assigned) == 1, name
+        value = assigned[0].value
+        assert isinstance(value, ast.Tuple), name
+        literal: list[object] = []
+        for element in value.elts:
+            assert isinstance(element, ast.Tuple), name
+            assert len(element.elts) == 2, name
+            assert isinstance(element.elts[1], ast.Constant), name
+            literal.append(element.elts[1].value)
+        assert tuple(literal) == predicates, name
+        live = tuple(predicate for _code, predicate in vars(entry)[name])
+        assert live == predicates, name
+        assert "_seal" not in predicates
+
+
+# W2: the one string site naming `_first_refusal` outside entry (`run_service_store.py`'s own
+# constant-keyed `globals()` lookup), and the two modules that define their own.
+FIRST_REFUSAL_OTHER_REACH: Final[tuple[tuple[str, str], ...]] = (
+    ("hayes_verify/run_service_store.py", "string"),
+)
+FIRST_REFUSAL_OWN_DEFINITIONS: Final[tuple[str, ...]] = (
+    "hayes_verify/run_service_request.py",
+    "hayes_verify/run_service_store.py",
+)
+
+
+def test_no_other_tracked_src_module_reaches_the_entry_first_refusal() -> None:
+    """LR44-03 (W2), R44-68: no other tracked src file reaches a `_first_refusal` by attribute
+    (`entry._first_refusal`), by import or alias, or by a new string. The one string is
+    `run_service_store.py`'s own lookup, and only `run_service_request.py` and
+    `run_service_store.py` name it, each defining its own."""
+    entry_path = Path(entry.__file__).resolve()
+    files = _tracked_src_python_files()
+    assert entry_path in [path.resolve() for path in files]
+    reach: list[tuple[str, str]] = []
+    named: list[str] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr == "_first_refusal":
+                reach.append((relative, "attribute"))
+            if isinstance(node, ast.Constant) and node.value == "_first_refusal":
+                reach.append((relative, "string"))
+            if isinstance(node, ast.alias) and "_first_refusal" in (node.name, node.asname):
+                reach.append((relative, "import"))
+            if isinstance(node, ast.Name) and node.id == "_first_refusal":
+                named.append(relative)
+        for top in tree.body:
+            if isinstance(top, ast.FunctionDef) and top.name == "_first_refusal":
+                named.append(relative)
+    assert reach == list(FIRST_REFUSAL_OTHER_REACH)
+    assert sorted(set(named)) == list(FIRST_REFUSAL_OWN_DEFINITIONS)
+
+
+# LR44-06: the statements of each checked driver from `before_next` up to the next invocation,
+# as `ast.unparse` writes them.
+DRIVER_WINDOWS: Final[dict[str, tuple[str, ...]]] = {
+    "drive_seal_row": (
+        "before_next = _case_tree_entries(repository_root)",
+        "assert before_next == PRISTINE_CASE_TREE",
+        "recorded = dispatch_recorder(monkeypatch)",
+        "published: list[str] = []",
+        "monkeypatch.setattr(store, '_publish_exclusive', recording_seam(published))",
+    ),
+    "drive_row": (
+        "before_next = _case_tree_entries(repository_root)",
+        "assert before_next == PRISTINE_CASE_TREE",
+        "published: list[str] = []",
+        "monkeypatch.setattr(store, '_publish_exclusive', recording_seam(published))",
+    ),
+    "drive_recovery_row": (
+        "before_next = _case_tree_entries(repository_root)",
+        "assert before_next == PRISTINE_CASE_TREE",
+        "recorded = dispatch_recorder(monkeypatch)",
+        "published: list[str] = []",
+        "monkeypatch.setattr(store, '_publish_exclusive', recording_seam(published))",
+    ),
+    "drive_verify_row": (
+        "before_next = _case_tree_entries(repository_root)",
+        "assert before_next == PRISTINE_CASE_TREE",
+        "recorded = dispatch_recorder(monkeypatch)",
+        "published: list[str] = []",
+        "monkeypatch.setattr(store, '_publish_exclusive', recording_seam(published))",
+    ),
+}
+# The three statements right after the next invocation.
+WINDOW_CLOSE: Final[tuple[str, ...]] = (
+    "monkeypatch.setattr(store, '_publish_exclusive', REAL_PUBLISH)",
+    "after_next = _case_tree_entries(repository_root)",
+    "assert _next_tree_changes(before_next, after_next) == []",
+)
+# The four statements each checked copy inserts into its original.
+WINDOW_INSERTED: Final[tuple[str, ...]] = (
+    "before_next = _case_tree_entries(repository_root)",
+    "assert before_next == PRISTINE_CASE_TREE",
+    "after_next = _case_tree_entries(repository_root)",
+    "assert _next_tree_changes(before_next, after_next) == []",
+)
+
+
+def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+    """`body` without a leading docstring statement."""
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        return body[1:]
+    return body
+
+
+def _calls_run(statement: ast.stmt) -> bool:
+    """Whether `statement` calls `_run` anywhere."""
+    return any(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_run"
+        for node in ast.walk(statement)
+    )
+
+
+def _window_copy_problems(
+    original: ast.FunctionDef, copy: ast.FunctionDef, window: tuple[str, ...]
+) -> list[str]:
+    """LR44-06: how `copy` differs from `original` plus the window. With the four
+    `WINDOW_INSERTED` statements removed (each present once), its body must equal the original's
+    by `ast.dump`; the window must open once, run up to the one `_run`-calling statement after
+    it, which is `envelope = _run(...)`, and be closed by the three `WINDOW_CLOSE` statements."""
+    problems: list[str] = []
+    if ast.dump(copy.args) != ast.dump(original.args):
+        problems.append("arguments differ")
+    if ast.dump(copy.returns) != ast.dump(original.returns):
+        problems.append("return annotation differs")
+    copy_body = _without_docstring(copy.body)
+    original_body = _without_docstring(original.body)
+    texts = [ast.unparse(statement) for statement in copy_body]
+    kept = list(copy_body)
+    for inserted in WINDOW_INSERTED:
+        positions = [k for k, statement in enumerate(kept) if ast.unparse(statement) == inserted]
+        if len(positions) != 1:
+            problems.append(f"inserted statement not present once: {inserted}")
+            continue
+        del kept[positions[0]]
+    dumped = [ast.dump(statement) for statement in kept]
+    expected = [ast.dump(statement) for statement in original_body]
+    if dumped != expected:
+        first = next(
+            (k for k, (a, b) in enumerate(zip(dumped, expected)) if a != b),
+            min(len(dumped), len(expected)),
+        )
+        problems.append(f"body differs at {first}")
+    runs = [k for k, statement in enumerate(copy_body) if _calls_run(statement)]
+    opened = [k for k, text in enumerate(texts) if text == window[0]]
+    if len(opened) != 1 or not runs:
+        problems.append("window placement differs: no single window or no _run")
+        return problems
+    start = opened[0]
+    after = [k for k in runs if k > start]
+    if len(after) != 1:
+        problems.append(f"window placement differs: _run statements after the window {after}")
+        return problems
+    next_run = after[0]
+    if tuple(texts[start:next_run]) != window:
+        problems.append("window placement differs: statements before the next invocation")
+    if not texts[next_run].startswith("envelope = _run("):
+        problems.append("window placement differs: next invocation is not envelope = _run(...)")
+    if tuple(texts[next_run + 1 : next_run + 4]) != WINDOW_CLOSE:
+        problems.append("window placement differs: statements after the next invocation")
+    return problems
+
+
+def _driver_definitions() -> dict[str, ast.FunctionDef]:
+    """The top-level function definitions of this file, by name."""
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    return {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+
+@pytest.mark.parametrize("original", list(DRIVER_WINDOWS), ids=list(DRIVER_WINDOWS))
+def test_each_checked_driver_is_its_original_plus_the_window(original: str) -> None:
+    """LR44-06, R44-69: each 44-18 checked driver is its original plus the four inserted
+    statements, with the window opened immediately before the next invocation and closed
+    immediately after it."""
+    definitions = _driver_definitions()
+    problems = _window_copy_problems(
+        definitions[original],
+        definitions[f"{original}_with_the_next_tree_checked"],
+        DRIVER_WINDOWS[original],
+    )
+    assert problems == []
+
+
+def test_the_window_copy_check_fires_on_a_moved_window_and_a_changed_constant() -> None:
+    """LR44-06, R44-69: the committed negative control of the window check. The unmutated copy
+    of `drive_row` passes; the copy with its `before_next` pair moved to just before
+    `after_next` fails at the placement and not at the body; the copy with one constant changed
+    fails at the body."""
+    import copy as copying
+
+    definitions = _driver_definitions()
+    original = definitions["drive_row"]
+    checked = definitions["drive_row_with_the_next_tree_checked"]
+    window = DRIVER_WINDOWS["drive_row"]
+    assert _window_copy_problems(original, checked, window) == []
+    moved = copying.deepcopy(checked)
+    texts = [ast.unparse(statement) for statement in moved.body]
+    start = texts.index(window[0])
+    pair = moved.body[start : start + 2]
+    del moved.body[start : start + 2]
+    texts = [ast.unparse(statement) for statement in moved.body]
+    close = texts.index(WINDOW_CLOSE[1])
+    moved.body[close:close] = pair
+    moved_problems = _window_copy_problems(original, moved, window)
+    placement = [p for p in moved_problems if p.startswith("window placement differs")]
+    assert placement != []
+    body = [p for p in moved_problems if p.startswith("body differs")]
+    assert body == []
+    changed = copying.deepcopy(checked)
+    constant = next(
+        node
+        for node in ast.walk(changed)
+        if isinstance(node, ast.Constant) and node.value == "_publish_exclusive"
+    )
+    constant.value = "_publish_exclusive_"
+    changed_problems = _window_copy_problems(original, changed, window)
+    assert [p for p in changed_problems if p.startswith("body differs")] != []

@@ -4977,7 +4977,7 @@ def test_the_wide_fault_snapshot_covers_every_run_service_module() -> None:
     }
     files = {
         f"hayes_verify.{module_path.stem}"
-        for module_path in Path(entry.__file__).parent.glob("run_service_*.py")
+        for module_path in _tracked_run_service_files()
     }
     assert set(RUN_SERVICE_MODULE_NAMES) == {entry.__name__} | bound | files
     assert set(SNAPSHOT_MODULES) <= set(RUN_SERVICE_MODULES)
@@ -5169,7 +5169,7 @@ def test_no_other_src_module_refers_to_the_seal() -> None:
     source_root = entry_path.parents[1]
     scanned: list[Path] = []
     references: list[str] = []
-    for path in sorted(source_root.rglob("*.py")):
+    for path in _tracked_src_python_files():
         if path.resolve() == entry_path:
             continue
         scanned.append(path.resolve())
@@ -5177,7 +5177,7 @@ def test_no_other_src_module_refers_to_the_seal() -> None:
         relative = path.relative_to(source_root).as_posix()
         for kind, lines in _seal_references(tree).items():
             references.extend(f"{relative}:{kind}:{line}" for line in lines)
-    siblings = {path.resolve() for path in entry_path.parent.glob("run_service_*.py")}
+    siblings = {path.resolve() for path in _tracked_run_service_files()}
     siblings.discard(entry_path)
     assert siblings and siblings <= set(scanned), sorted(siblings - set(scanned))
     assert references == []
@@ -6051,7 +6051,7 @@ def test_no_other_src_module_has_unlisted_dynamic_name_access() -> None:
         relative = path.relative_to(source_root).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         found.extend((relative, *item) for item in _dynamic_name_access(tree))
-    siblings = {path.resolve() for path in entry_path.parent.glob("run_service_*.py")}
+    siblings = {path.resolve() for path in _tracked_run_service_files()}
     siblings.discard(entry_path)
     assert siblings and siblings <= set(scanned), sorted(siblings - set(scanned))
     assert found == list(SRC_DYNAMIC_NAME_ACCESS), (
@@ -6469,7 +6469,7 @@ def test_no_tracked_src_module_has_unlisted_dynamic_name_access() -> None:
     files = _tracked_src_python_files()
     resolved = [path.resolve() for path in files]
     assert entry_path in resolved
-    siblings = {path.resolve() for path in entry_path.parent.glob("run_service_*.py")}
+    siblings = {path.resolve() for path in _tracked_run_service_files()}
     siblings.discard(entry_path)
     assert siblings and siblings <= set(resolved), sorted(siblings - set(resolved))
     found: list[tuple[str, str, str, str]] = []

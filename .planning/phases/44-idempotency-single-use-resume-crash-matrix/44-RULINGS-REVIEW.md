@@ -1448,3 +1448,125 @@ How should it be handled?
   the format drift at lines 4978-4981 as caused by the R44-79 edit, citing R44-84. No format commit.
 - Nothing else changes: R44-75..R44-82, R44-56, and the unruled status of T-44-53c, T-44-55c,
   T-44-59c and T-44-66 are unchanged.
+
+# Review round 8 rulings (R44-85..R44-89)
+
+Source: the orchestrator's own AskUserQuestion, on 2026-10-30, in two calls: four questions (R44-85..R44-88),
+then one question (R44-89) asked because those selections create gap plan 44-21 and R44-78 required the
+"last plan" question to be asked again. Both were asked after `44-REVIEW-GAPCLOSURE-8.md` (NR44-01..05:
+0 Critical, 3 Warning, 2 Info) was committed alone at `cef9615959`. HEAD was `cef9615959` and porcelain 268.
+Before asking, the orchestrator read the reviewer's probe output (scratch `nr44-probe-a.txt`: X-annassign,
+X-parameter, X-for, X-package and X-walrus each 0 of 17 static tests fail; SEMANTIC first_refusal returns
+None; CRLF-committed leg fails) and `nr44-pyver.txt` (3.14 lacks the three pathlib internals; 3.12 has
+them), and confirmed `git config --get core.autocrlf` prints `false`. No option was marked "(Recommended)".
+No free-text note was given.
+
+## R44-85, header "NR44-01" (verbatim)
+
+**Question:** Deep review of gap plan 44-20 (44-REVIEW-GAPCLOSURE-8.md, committed cef9615959): 0 Critical, 3
+Warning, 2 Info. MR44-01..08 are all closed. NR44-01 (Warning): R44-81's new cross-module sweep
+(test_no_other_tracked_src_module_rebinds_an_entry_global) only catches stores through a plain alias of
+entry. Five other spellings in another src module rebind an entry check predicate
+(_pinned_file_digest_matches) and no static test fails: an annotated alias, a function parameter, a
+for-loop target, package.run_service_entry.<name> after `import hayes_verify as package`, and a walrus
+alias. _first_refusal then returns no refusal. I checked the probe output and it confirms all five.
+T-44-113 claims 'any entry global'. How should NR44-01 be disposed?
+
+**Options offered:**
+- "Fix in 44-21": Test-only, additive gap plan 44-21: widen the sweep to resolve every name bound to entry
+  (annotated alias, parameter, for target, walrus, package attribute chain), with RED legs; T-44-113
+  corrected. Then checker, execution and a review round.
+- "Accept as residual": No code change; the five spellings recorded as your accepted residual and T-44-113
+  reworded to say only plain-alias stores are enforced, citing this ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03; nothing changes now.
+
+**Selection (verbatim):** "Fix in 44-21"
+
+## R44-86, header "NR44-02" (verbatim)
+
+**Question:** NR44-02 (Warning): 44-20's MR44-03 enumeration pins resolve CPython 3.12 pathlib internals at
+import (_make_selector, _make_child_relpath, _scandir). On 3.13+ these do not exist, so the whole crash
+matrix (675 tests) fails to collect; the reviewer showed this on 3.14. pyproject says requires-python
+>=3.11 (3.11 also lacks with_segments). The venv is 3.12, so nothing fails today. How should NR44-02 be
+disposed?
+
+**Options offered:**
+- "Fix in 44-21": Additive: the pins look the internals up defensively and a version-gated test asserts the
+  enumeration path that does exist on the running interpreter, so collection never fails; RED legs.
+- "Accept: pin to 3.12": No code change; recorded as your accepted residual that the crash matrix is valid
+  on CPython 3.12 only, citing this ruling.
+- "Defer to tech debt": Carried as an open item beside WR44-03.
+
+**Selection (verbatim):** "Fix in 44-21"
+
+## R44-87, header "NR44-03" (verbatim)
+
+**Question:** NR44-03 (Warning): test_every_swept_src_file_matches_its_head_blob strips CR before comparing
+and calls that 'git's autocrlf clean conversion', but this repo has core.autocrlf=false (I checked). So if
+a CRLF src file is ever committed as it sits on disk (7 tracked src files are CRLF in the worktree today),
+the test fails permanently even with src fully committed; the reviewer reproduced this in memory. The fix
+(accept either the raw or the CR-stripped bytes matching the HEAD blob, and correct T-44-107's wording)
+edits lines of 44-20's own test, so it is non-additive. How should NR44-03 be handled?
+
+**Options offered:**
+- "Permit the edit in 44-21": Allow 44-21 a named non-additive edit of that test's comparison (the plan
+  names exact lines and the removed-line count) so raw or normalised bytes matching the HEAD blob both
+  pass; T-44-107 corrected; RED legs.
+- "Fix additively in 44-21": No edit; add a sibling test that documents the raw-bytes case and reword
+  T-44-107. The existing test still fails if a CRLF src file is committed raw.
+- "Accept as residual": No change; recorded as your accepted residual that committing a CRLF src file raw
+  breaks this test, and T-44-107 reworded, citing this ruling.
+
+**Selection (verbatim):** "Permit the edit in 44-21"
+
+## R44-88, header "NR44 Info" (verbatim)
+
+**Question:** The two Infos. NR44-04: the governed full suite (R44-78) now contains the HEAD-blob test,
+which fails hours in if any tracked src file differs from HEAD; a one-node pre-flight would catch that
+first. NR44-05: the HEAD-blob test hard-codes SHA-1, so a SHA-256 repository would read every file as
+drifted (code reading only). How should NR44-04 and NR44-05 be disposed?
+
+**Options offered:**
+- "Pre-flight; accept -05": Before the governed full suite I run that single node (and git diff --quiet --
+  src) first and stop if it fails; NR44-05 recorded as accepted (repo is SHA-1), citing this ruling. No
+  code change.
+- "Fix both in 44-21": Additive: a pre-flight check documented for the suite run plus a
+  hash-algorithm-aware blob comparison, with RED legs.
+- "Accept both": No change; both recorded as accepted, citing this ruling.
+
+**Selection (verbatim):** "Pre-flight; accept -05"
+
+## R44-89, header "Full suite" (verbatim)
+
+**Question:** Your rulings just now create gap plan 44-21. R44-78 put the governed full suite (about 3 h,
+now 6 shards of roughly 5.5 h in total) after 44-20 and its review, and said that if that review led to
+another plan, I would ask again which plan counts as last. When should the full suite run? Under your
+NR44-04 ruling it is preceded in every case by a one-node pre-flight of the HEAD-blob test plus git diff
+--quiet -- src.
+
+**Options offered:**
+- "After 44-21 and its review": Run it once after 44-21 is executed and reviewed (asked again if that review
+  leads to yet another plan), before gsd-secure-phase and re-verification.
+- "Now, and again after 44-21": Run it now on HEAD cef9615959, then again after 44-21 and its review.
+- "Now only": Run it now on HEAD; 44-21 is covered by gate (a) and crash-matrix runs, and the verification
+  report records that the full suite predates 44-21, citing this ruling.
+
+**Selection (verbatim):** "After 44-21 and its review"
+
+**Scope.**
+- R44-85 and R44-86 authorize one test-only gap plan 44-21 that fixes NR44-01 and NR44-02 additively, as
+  the selected options describe (T-44-113 corrected), followed by plan-checker, execution and a review
+  round. No src change.
+- R44-87 permits exactly one named non-additive edit in 44-21: the comparison in 44-20's
+  test_every_swept_src_file_matches_its_head_blob, so that raw or CR-stripped bytes matching the HEAD blob
+  both pass; T-44-107 corrected; RED legs. The plan names the exact lines and the removed-line count.
+  Every other change in 44-21 stays additive.
+- R44-88: NR44-04 is handled operationally, with no code change: before the governed full suite the
+  orchestrator runs test_every_swept_src_file_matches_its_head_blob alone and `git diff --quiet -- src`,
+  and stops if either fails. NR44-05 (SHA-1 hard-coded) is accepted as the developer's residual; the
+  repository is SHA-1.
+- R44-89: the governed full suite runs once after 44-21 and its review round, before gsd-secure-phase
+  (R44-55) and re-verification; if that review leads to a further plan, which plan is last is to be asked
+  again. This supersedes R44-78's timing only.
+- Unchanged: R44-75..R44-84, R44-56 (rows 84-85, SC5 not met, a new ruling needed before
+  re-verification); T-44-53c, T-44-55c, T-44-59c and T-44-66 stay unruled.

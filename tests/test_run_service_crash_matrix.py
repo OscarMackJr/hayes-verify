@@ -5686,7 +5686,7 @@ def test_the_bound_file_chain_is_pinned_at_import() -> None:
     assert _bound_files_match_import_pins(entry_tests.REPO_ROOT) is True
     assert _bound_chain_problems() == []
     assert tuple(sorted(PINNED_BOUND_AT_IMPORT)) == CASE_TREE_FILES
-    assert type(Path()) is STDLIB_CHAIN_AT_IMPORT[("pathlib", "WindowsPath")]
+    assert type(Path()) is _platform_path_class()
 
 
 def test_the_module_state_snapshot_covers_every_module_the_run_service_reaches() -> None:
@@ -5947,12 +5947,6 @@ SRC_DYNAMIC_NAME_ACCESS: Final[tuple[tuple[str, str, str, str], ...]] = (
     ),
     ("hayes_verify/demo3_fixture_run.py", "_refuse_unless", "globals", "globals()"),
     ("hayes_verify/demo3_fixture_run.py", "seal_document", "globals", "globals()"),
-    (
-        "hayes_verify/evaluator_registry.py",
-        "EvaluatorRegistry",
-        "call",
-        "importlib.import_module(binding.module_name)",
-    ),
     ("hayes_verify/run_service_request.py", "_first_refusal", "globals", "globals()"),
     ("hayes_verify/run_service_store.py", "_first_refusal", "globals", "globals()"),
     ("hayes_verify/run_service_store.py", "_identity_reaches", "globals", "globals()"),
@@ -6050,7 +6044,7 @@ def test_no_other_src_module_has_unlisted_dynamic_name_access() -> None:
     source_root = entry_path.parents[1]
     scanned: list[Path] = []
     found: list[tuple[str, str, str, str]] = []
-    for path in sorted(source_root.rglob("*.py")):
+    for path in _tracked_src_python_files():
         if path.resolve() == entry_path:
             continue
         scanned.append(path.resolve())

@@ -8673,8 +8673,8 @@ def test_recovery_matrix_rows_with_enumeration_and_the_case_tree_checked(
 # assertions of 44-19's `test_the_tracked_src_listing_runs_only_git_ls_files`, which now admit
 # `_head_src_python_blobs` as the second `subprocess` owner; that test's docstring now reads
 # narrower than the code. `_tracked_src_python_files` and `TRACKED_SRC_LISTING_BODY` are not
-# edited. The blob test compares working-tree bytes after CRLF-to-LF normalisation, which is
-# git's autocrlf clean conversion (seven tracked src files are CRLF on disk and LF in the index;
+# edited. The blob test passes a file whose raw or CR-stripped bytes match its HEAD blob (R44-87,
+# R44-91; core.autocrlf=false, so git's clean conversion is the identity; seven are CRLF on disk;
 # no file has a lone CR after normalising): a CRLF-only change is invisible to it, and cannot
 # change what a sweep parses. Standing hazard: the blob test fails whenever a tracked src file
 # differs from HEAD, staged or not (an uncommitted TDD GREEN step, a Wave 2D edit), so commit src
@@ -8738,9 +8738,9 @@ def test_every_swept_src_file_matches_its_head_blob() -> None:
     """R44-80: "Permit an edit in 44-20". The index's `src` `.py` list equals HEAD's, and every
     listed file's working-tree bytes hash to its HEAD blob, so the files every tracked-only sweep
     reads are HEAD's. HEAD rather than the index: a staged edit, a staged add or delete and an
-    unstaged edit all fail it. The bytes are compared after CRLF-to-LF normalisation, git's
-    autocrlf clean conversion: a CRLF-only change is invisible here (the one sanctioned
-    `read_bytes`). Standing hazard: it fails whenever a tracked src file differs from HEAD (an
+    unstaged edit all fail it. Raw or CR-stripped bytes matching the blob pass (R44-87, R44-91;
+    core.autocrlf=false): a CRLF-only change to an LF blob is invisible; it reads bytes both in
+    the comparison and in `_raw_blob_id`. Hazard: fails if a tracked src file differs from HEAD (an
     uncommitted TDD GREEN step, a Wave 2D edit); commit src before running the crash matrix or
     gate (a)."""
     import hashlib
@@ -8755,7 +8755,7 @@ def test_every_swept_src_file_matches_its_head_blob() -> None:
         relative = path.relative_to(entry_tests.REPO_ROOT).as_posix()
         data = path.read_bytes().replace(b"\r\n", b"\n")
         digest = hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
-        if digest != blobs[relative]:
+        if blobs[relative] not in (digest, _raw_blob_id(path)):
             drifted.append(relative)
     assert drifted == [], drifted
 
@@ -8875,3 +8875,42 @@ def test_no_other_tracked_src_module_reaches_entry_or_stores_its_globals() -> No
         "update TRACKED_SRC_ENTRY_REACH deliberately",
         found,
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-21: raw or CR-stripped bytes may match the HEAD blob (R44-87)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-87 ruled "Permit the edit in 44-21" (NR44-03), and R44-91 "Permit rewording them". The
+# non-additive changes are the comparison line of `test_every_swept_src_file_matches_its_head_blob`,
+# which now passes a file whose raw bytes or CR-stripped bytes hash to its HEAD blob, and two
+# lines each of that test's docstring and 44-20's section comment, reworded to say so. This
+# repository sets `core.autocrlf=false`, so git's clean conversion here is the identity: a src
+# file committed as it sits on disk in CRLF form is stored as a CRLF blob, and only the raw form
+# matches it. CR stripping is not "git's autocrlf clean conversion" (T-44-107b). A CRLF-only
+# change to a file committed LF is still invisible. NR44-05
+# (SHA-1 hard-coded) is accepted under R44-88. Standing hazard unchanged: the blob test fails
+# whenever a tracked src file differs from HEAD; R44-88's pre-flight runs it alone first.
+
+# NR44-03: a CRLF sample and its blob ids, raw and CR-stripped (git hash-object --no-filters).
+RAW_BLOB_SAMPLE: Final[bytes] = b"a\r\nb\n"
+RAW_BLOB_SAMPLE_ID: Final[str] = "4565b4dcbbb38e655115621f1fbf039ec31fd3d0"
+STRIPPED_BLOB_SAMPLE_ID: Final[str] = "422c2b7ab3b3c668038da977e4e93a5fc623169c"
+
+
+def _raw_blob_id(path: Path) -> str:
+    """NR44-03, R44-87: the git blob id of `path`'s working-tree bytes exactly as read, with no
+    line-ending conversion."""
+    import hashlib
+
+    data = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
+
+
+def test_the_raw_blob_id_hashes_the_bytes_unconverted(tmp_path: Path) -> None:
+    """NR44-03, R44-87: `_raw_blob_id` hashes the bytes as read: a CRLF sample gives its raw blob
+    id, which is not the CR-stripped one."""
+    sample = tmp_path / "sample.txt"
+    sample.write_bytes(RAW_BLOB_SAMPLE)
+    assert _raw_blob_id(sample) == RAW_BLOB_SAMPLE_ID
+    assert _raw_blob_id(sample) != STRIPPED_BLOB_SAMPLE_ID

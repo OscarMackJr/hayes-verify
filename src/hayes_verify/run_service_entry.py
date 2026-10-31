@@ -792,6 +792,41 @@ def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
     )
 
 
+def _finishable_beside_stray_package(state: dict, event_bytes: bytes, event_name: str) -> bool:
+    """True exactly when FINISH_SEAL may finish the record the FAILED-interrupted arm of
+    VERIFY_PACKAGE_THEN_SEAL publishes beside the package it could not verify (R44-106,
+    D44-14): the log stops at EVALUATING with this run's ledger record or none, a package is
+    stored, the stored record is FAILED SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION with a null cause,
+    a null package digest and `stopped_at` EVALUATING, and `_sealed_consistent` holds over the
+    stored manifest, the stored events plus the would-be final event and the stored terminal
+    bytes with the package left out. The finished run is byte for byte the one that seal leaves
+    when nothing interrupts it, whose duplicate R44-13 answers with exit 33. Looked up by name at
+    call time. Never raises."""
+    decision = state["decision"]
+    if (
+        decision["last_state"] != lifecycle.EVALUATING
+        or decision["ledger"] not in (recovery.LEDGER_THIS_RUN, recovery.LEDGER_ABSENT)
+        or state["package"] is None
+    ):
+        return False
+    record = chain._canonical_document(state["terminal"])
+    if not (
+        isinstance(record, dict)
+        and record.get("terminal_state") == lifecycle.FAILED
+        and record.get("reason_code") == terminal.SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION
+        and record.get("cause_code") is None
+        and record.get("package_sha256") is None
+        and record.get("stopped_at") == lifecycle.EVALUATING
+    ):
+        return False
+    return globals()["_sealed_consistent"](
+        manifest_bytes=state["manifest_bytes"],
+        events=(*state["events"], (event_name, event_bytes)),
+        terminal_bytes=state["terminal"],
+        package=None,
+    )
+
+
 def _resume_drift(
     stored_manifest: object,
     request: object,
@@ -918,7 +953,8 @@ def _existing_run(
     through the uncounted seam `_rebuild_document` and seals SEALED when the bytes and the run's
     post-build checks match, else FAILED interrupted, never publishing a package, as is an
     uncoded error in `_verified_rebuild` (R44-27); FINISH_SEAL
-    appends the final event citing the stored terminal record when `_finishable`, else
+    appends the final event citing the stored terminal record when `_finishable`, or when
+    `_finishable_beside_stray_package` holds for the VERIFY arm's FAILED record (R44-106), else
     `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
     during recovery is exit 33 with the run id, and the run is left for the next invocation.
 
@@ -1080,7 +1116,13 @@ def _existing_run(
                 name = chain.event_name(len(events) + 1, final["entered_state"])
             except (TypeError, KeyError, ValueError):
                 return not_intact
-            if not globals()["_finishable"](found, chain.record_bytes(event), name):
+            event_bytes = chain.record_bytes(event)
+            # R44-106: the VERIFY arm's FAILED record beside its unverified package is finished
+            # too, so a crash inside that seal still ends in its final event.
+            if not (
+                globals()["_finishable"](found, event_bytes, name)
+                or globals()["_finishable_beside_stray_package"](found, event_bytes, name)
+            ):
                 return not_intact
             store.append_event(run_id=run_id, **final, **roots)
             return _envelope(

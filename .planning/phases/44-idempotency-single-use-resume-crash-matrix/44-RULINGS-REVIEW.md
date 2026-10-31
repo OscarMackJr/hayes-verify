@@ -1652,3 +1652,54 @@ R44-85?
   and any future entry must be added in a reviewed change.
 - Every other change in 44-21 stays additive. No src change. R44-75..R44-89, R44-56, and the unruled status
   of T-44-53c, T-44-55c, T-44-59c and T-44-66 are unchanged.
+
+# Gap plan 44-21 checker rulings (R44-93..R44-94)
+
+Source: the orchestrator's own AskUserQuestion, on 2026-10-30, in two calls of one question each. Both were
+asked after gsd-plan-checker round 1 on the draft `44-21-PLAN.md` returned ISSUES FOUND (1 blocker, 2
+warnings, 5 info) and listed one UNRULED item (R44-93); R44-94 concerns the checker's Info I3, which the
+planner could not fix without a ruling. HEAD was `1770d101aa` and porcelain 269 (268 plus the draft plan).
+No option was marked "(Recommended)". No free-text note was given.
+
+## R44-93, header "Estimates" (verbatim)
+
+**Question:** Plan-checker round 1 on gap plan 44-21 lists one item no ruling names. Each of commits A, B and
+C also refreshes the crash matrix's runtime entry in tests/suite_estimates.json (numstat 2 2, so 2 lines
+replaced each time, 6 in total). That is non-additive. The plan relies on its standing template rule S14
+(exception (b)), the same way 44-15 through 44-20 did without a separate ruling. R44-85..R44-92 do not
+mention it. How should it be handled?
+
+**Options offered:**
+- "Permit it in 44-21": Allow the 2 2 refresh of the crash-matrix entry in tests/suite_estimates.json in
+  commits A, B and C, that entry only, checked by numstat; recorded as ruled for 44-21 (and as the basis for
+  the 44-15..44-20 precedent).
+- "Once, in the last commit": Refresh the entry only once, in commit C, with 2 2; commits A and B leave
+  suite_estimates.json untouched.
+- "Do not refresh": Leave suite_estimates.json unchanged in 44-21; the shard-ceiling check uses its own
+  projection and the stale estimate is disclosed in the SUMMARY.
+
+**Selection (verbatim):** "Permit it in 44-21"
+
+## R44-94, header "Line 8743" (verbatim)
+
+**Question:** One more small item from 44-21's plan-checker (Info I3). The docstring line 8743 of
+test_every_swept_src_file_matches_its_head_blob still says '(the one sanctioned read_bytes)', but 44-21's
+new _raw_blob_id adds a second read_bytes per src file, so the sentence becomes inaccurate. R44-91 permits
+rewording only 8676-8677 and 8741-8742. How should line 8743 be handled?
+
+**Options offered:**
+- "Permit rewording 8743": Extend commit B's edit to line 8743 as well (one-for-one replacement); commit B
+  numstat becomes 45 6, checked by the edit-check script.
+- "Leave; record residual": No edit; the SUMMARY records the inaccurate wording at 8743 as a known residual,
+  citing this ruling.
+
+**Selection (verbatim):** "Permit rewording 8743"
+
+**Scope.**
+- R44-93 permits, in 44-21 only, the 2 2 refresh of the crash-matrix entry in tests/suite_estimates.json in
+  each of commits A, B and C, that entry only, checked by numstat. Recorded as ruled for 44-21 and as the
+  basis for the 44-15..44-20 precedent; it rules nothing about any later plan.
+- R44-94 extends commit B's named edit (R44-87, R44-91) to crash matrix line 8743, a one-for-one docstring
+  replacement; commit B's numstat becomes 45 6, checked by the edit-check script.
+- Every other change in 44-21 stays as R44-85..R44-92 rule. No src change. R44-56 and the unruled status of
+  T-44-53c, T-44-55c, T-44-59c and T-44-66 are unchanged.

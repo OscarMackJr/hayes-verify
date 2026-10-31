@@ -1887,3 +1887,27 @@ edited), and accepts, as an orchestrator selection under R44-95, frame and trace
 spellings outside the listed set as an open-ended residual on the same footing as R44-82. Every 44-22 claim
 names only what is enforced. Everything else unchanged, including R44-56 and the unruled T-44-53c,
 T-44-55c, T-44-59c and T-44-66.
+
+# Gap plan 44-22 final-check item under R44-95 (R44-103)
+
+Source: NOT a developer selection. Orchestrator selection under R44-95, taken on 2026-10-31 after
+gsd-plan-checker round 3 (final) on the draft `44-22-PLAN.md` returned PASSED with one warning and one UNRULED
+item. HEAD was `0af271504e` and porcelain 269 (268 plus the draft plan). The option marked "(Recommended)" is
+the one taken. The developer did not see this question.
+
+## R44-103, header "All-threads names"
+
+**Question:** The 44-22 planner added threading.settrace_all_threads and threading.setprofile_all_threads to
+FRAME_INTROSPECTION_NAMES (2 more samples; 21 names, 30 samples), beyond the five frame-source names
+R44-102's option listed. They are additive, measured at 0 sites in every tracked and untracked src file,
+and only tighten the sweep. Keep them?
+
+**Options:**
+- "Keep them (Recommended)": the two names and their samples stay as planned (block 1 143 lines, sha256
+  02c9fe176895194da9832f2c632b9e3d80ac2a8fb352cbb0d9be1236b85a7079); 44-22's SUMMARY cites this selection.
+- "Remove them": drop both names and samples and re-measure every figure.
+
+**Selection (orchestrator under R44-95):** "Keep them (Recommended)"
+
+**Scope.** R44-103 extends R44-102's widening by the two names; 44-22 stays fully additive. Everything else
+unchanged, including R44-56 and the unruled T-44-53c, T-44-55c, T-44-59c and T-44-66.

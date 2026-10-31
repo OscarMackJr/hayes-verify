@@ -239,7 +239,7 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
 - [x] **Phase 43: Terminal Records & the Run Entry** - Every accepted run seals exactly one terminal
   record that accounts for all 21 controls, distinguishes BLOCKED from FAILED, and replays byte for byte
   through the one `-m` command
-- [ ] **Phase 44: Idempotency, Single Use, Resume & Crash Matrix** - A duplicate request creates nothing
+- [x] **Phase 44: Idempotency, Single Use, Resume & Crash Matrix** - A duplicate request creates nothing
   new, an authorization is consumed at most once, resume is possible only before consumption, and a
   crash at any write boundary leaves a state the next invocation handles safely
 - [ ] **Phase 45: Live Entry on Recorded Responses & Closing Re-measurement** - The 21-control layer is
@@ -2120,7 +2120,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 41. Run Request Contract & Pure Lifecycle Core | v6.0 | 4/4 | Complete | 2026-10-18 |
 | 42. Run Store & Persistent Lifecycle | v6.0 | 9/9 | Complete | 2026-10-19 |
 | 43. Terminal Records & the Run Entry | v6.0 | 14/14 | Complete | 2026-10-24 |
-| 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 0/9 | Planned | - |
+| 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 0/TBD | Not started | - |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |
 

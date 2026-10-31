@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v6.0
 milestone_name: DEMO-4 — Generalized Assessment Run Service
 status: executing
-stopped_at: PAUSED 2026-10-25 IN PHASE 44 EXECUTION (/gsd-execute-phase 44) at plan 44-09 Task 2, by developer ruling R44-23 (DS-16, 0bd40585ea). 44-01..44-08 complete, SUMMARYs committed; 44-09 commit A b44ba38f01 (Task 1, tests only) is in; 44-09-SUMMARY.md not written. Gate (a) 671 passed; gate (b) DEMO-0 sweep 5 failed / 1150 passed - four EXPECTED_FAILED_IDS plus test_demo0_summary.py::test_divergence_is_flagged_and_never_refused, a 30 s git merge-base --is-ancestor timeout (passed in both 44-03 runs). Next on return - re-run that node alone in the background (R44-23); disposal of its result is not yet ruled; then the 44-09 SUMMARY (executor evidence in the session scratchpad, 44-09-*.txt), code review gate scoped to Phase 44 commits, regression gate, gsd-verifier, ROADMAP/STATE by hand. Resume note: .planning/phases/44-idempotency-single-use-resume-crash-matrix/.continue-here.md (delete it in the resumption's first commit). Rulings R44-15..R44-23 in 44-RULINGS-EXECUTE.md. This file written by hand, no state.* helper.
+stopped_at: PHASE 44 COMPLETE 2026-10-31 (24/24 plans: 44-01..44-09 plus 15 gap plans 44-10..44-24, incl. src gap plans 44-23/44-24 under R44-106/R44-110; verification passed 5/5, 49afb934c6). Rulings R44-01..R44-121 recorded verbatim in 44-RULINGS-RESEARCH/PLAN/EXECUTE/REVIEW.md; from R44-95 (developer delegation 2026-10-30) agent picks are labelled orchestrator selections, not developer rulings. Governed six-shard full suite #3 at be19be222f (44-FULL-SUITE-3.md, f20b306064): 8465 passed, 13 failed (the thirteen EXPECTED_FAILED_IDS), 1 skipped, union-check PROBLEMS 0. 44-SECURITY.md 255/255 closed, threats_open 0 (277b95f747, WR44-06 accept row 50a325bd96). IDEM requirement boxes NOT ticked by this update. Next - Phase 45 (Live Entry on Recorded Responses & Closing Re-measurement), not started. Still pending and not Phase 44's - the developer's CLAUDE.md checkpoint-entry swap and the tests/demo3_run_request_draft.py re-pin are uncommitted working-tree edits; the deferred EMS re-pin request (31addfa). This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-10-25
-last_activity_desc: Phase 44 paused at 44-09 Task 2 (R44-23); 8/9 plans complete.
+last_activity: 2026-10-31
+last_activity_desc: Phase 44 complete (24/24, verified passed 5/5; full suite #3 8465/13/1 PROBLEMS 0).
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 7
-  completed_phases: 4
-  total_plans: 45
-  completed_plans: 44
-  percent: 57
+  completed_phases: 5
+  total_plans: 60
+  completed_plans: 60
+  percent: 71
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
 # 2026-10-13: Phase 40 planned, 8 plans (40-01..08) -> plans 0/8; percent unchanged (phases).
@@ -39,6 +39,7 @@ progress:
 # 2026-10-24: Phase 43 Complete (14/14, ROADMAP Progress row; 43-VERIFICATION.md passed 5/5; 43-FULL-SUITE.md PROBLEMS 0) -> completed_phases 4 of 7, plans 36/36, percent 4/7 = 57.1 -> 57.
 # 2026-10-24: Phase 44 planned, 9 plans (44-01..09) -> plans 36/45; percent unchanged (phases).
 # 2026-10-25: 44-01..44-08 executed (SUMMARYs committed; 44-09 commit A in, SUMMARY not written; paused by R44-23) -> plans 44/45; percent unchanged (phases).
+# 2026-10-31: 44-09 completed and gap plans 44-10..44-24 (15) added and executed (SUMMARYs committed) -> plans 36 + 24 = 60/60; Phase 44 Complete (24/24, ROADMAP Progress row; 44-VERIFICATION.md passed 5/5; 44-FULL-SUITE-3.md PROBLEMS 0) -> completed_phases 5 of 7, plans 60/60, percent 5/7 = 71.4 -> 71.
 # The v5.0 derivation below is history (shipped 7/7, 75/75).
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.

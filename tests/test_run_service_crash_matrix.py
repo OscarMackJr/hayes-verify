@@ -8322,7 +8322,7 @@ STDLIB_ENUMERATION_GLOBALS: Final[tuple[tuple[str, str], ...]] = (
     ("pathlib", "_make_selector"),
 )
 STDLIB_ENUMERATION_AT_IMPORT: Final[dict[tuple[str, str], object]] = {
-    pair: _resolve(*pair) for pair in STDLIB_ENUMERATION_GLOBALS
+    pair: getattr(sys.modules[pair[0]], pair[1], _ABSENT) for pair in STDLIB_ENUMERATION_GLOBALS
 }
 # MR44-03: the path class's enumeration methods, resolved at import.
 PATH_CLASS_ENUMERATION_METHODS: Final[tuple[str, ...]] = (
@@ -8336,7 +8336,7 @@ PATH_CLASS_ENUMERATION_METHODS: Final[tuple[str, ...]] = (
     "with_segments",
 )
 PATH_CLASS_ENUMERATION_AT_IMPORT: Final[dict[str, object]] = {
-    name: getattr(PATH_CLASS, name) for name in PATH_CLASS_ENUMERATION_METHODS
+    name: getattr(PATH_CLASS, name, _ABSENT) for name in PATH_CLASS_ENUMERATION_METHODS
 }
 # MR44-03: the pathlib classes, and each class's own bindings, at import.
 PATHLIB_CLASS_NAMES: Final[tuple[str, ...]] = (
@@ -8384,12 +8384,12 @@ def _enumeration_problems() -> list[str]:
     problems = [
         f"{module}.{dotted}"
         for module, dotted in STDLIB_ENUMERATION_GLOBALS
-        if _resolve(module, dotted) is not STDLIB_ENUMERATION_AT_IMPORT[(module, dotted)]
+        if _resolve_if_present(module, dotted) is not STDLIB_ENUMERATION_AT_IMPORT[(module, dotted)]
     ]
     problems += [
         f"{PATH_CLASS.__name__}.{name}"
         for name in PATH_CLASS_ENUMERATION_METHODS
-        if getattr(PATH_CLASS, name) is not PATH_CLASS_ENUMERATION_AT_IMPORT[name]
+        if getattr(PATH_CLASS, name, _ABSENT) is not PATH_CLASS_ENUMERATION_AT_IMPORT[name]
     ]
     problems += [
         f"class pathlib.{name}"
@@ -8494,7 +8494,7 @@ def test_the_enumeration_pins_and_the_independent_tree_reader_hold(tmp_path: Pat
     labelled as on win32, and on a fresh case the independent listing equals
     `PRISTINE_CASE_TREE` and `_case_tree_entries`."""
     assert _enumeration_problems() == []
-    if sys.platform == "win32":
+    if sys.platform == "win32" and sys.version_info[:2] == (3, 12):
         assert set(ENUMERATION_CODE_AT_IMPORT) == {
             "os.walk",
             "pathlib.WindowsPath._make_child_relpath",
@@ -8914,3 +8914,83 @@ def test_the_raw_blob_id_hashes_the_bytes_unconverted(tmp_path: Path) -> None:
     sample.write_bytes(RAW_BLOB_SAMPLE)
     assert _raw_blob_id(sample) == RAW_BLOB_SAMPLE_ID
     assert _raw_blob_id(sample) != STRIPPED_BLOB_SAMPLE_ID
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-21: the enumeration pins on interpreters other than 3.12 (R44-86, NR44-02)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-86 ruled "Fix in 44-21" (NR44-02), and R44-90 "Permit the 5-line edit". 44-20's import-time
+# enumeration pins read CPython 3.12 pathlib internals; on 3.13+ `pathlib._make_selector`,
+# `Path._make_child_relpath` and `Path._scandir` do not exist (measured on 3.14), and on 3.11
+# `Path.with_segments` does not (not measured here). R44-90's five named lines of 44-20 now
+# resolve them with `_ABSENT` as the default. Below, a version-gated test asserts
+# which internals are absent on the running interpreter and that every public enumeration
+# entry point is present. The independent tree reader needs none of the internals.
+
+# NR44-02: the private enumeration internals each interpreter lacks, by `(major, minor)`; any
+# version from 3.13 on lacks `ENUMERATION_ABSENT_FROM_3_13`.
+ENUMERATION_ABSENT_BY_VERSION: Final[dict[tuple[int, int], tuple[str, ...]]] = {
+    (3, 11): ("PATH_CLASS.with_segments",),
+    (3, 12): (),
+}
+ENUMERATION_ABSENT_FROM_3_13: Final[tuple[str, ...]] = (
+    "PATH_CLASS._make_child_relpath",
+    "PATH_CLASS._scandir",
+    "pathlib._make_selector",
+)
+
+
+def _resolve_if_present(module: str, dotted: str) -> object:
+    """NR44-02: `_resolve`, or `_ABSENT` when a part is missing."""
+    value: object = sys.modules[module]
+    for part in dotted.split("."):
+        value = getattr(value, part, _ABSENT)
+        if value is _ABSENT:
+            return _ABSENT
+    return value
+
+
+def _absent_enumeration_internals() -> list[str]:
+    """NR44-02: every enumeration pin that resolved to `_ABSENT` at import, sorted."""
+    absent = [
+        f"{module}.{dotted}"
+        for module, dotted in STDLIB_ENUMERATION_GLOBALS
+        if STDLIB_ENUMERATION_AT_IMPORT[(module, dotted)] is _ABSENT
+    ]
+    absent += [
+        f"PATH_CLASS.{name}"
+        for name in PATH_CLASS_ENUMERATION_METHODS
+        if PATH_CLASS_ENUMERATION_AT_IMPORT[name] is _ABSENT
+    ]
+    return sorted(absent)
+
+
+def _split_label(label: str) -> tuple[str, str]:
+    """NR44-02: `"PATH_CLASS.x"` as `("pathlib", "<PATH_CLASS name>.x")`; `"m.d"` as `(m, d)`."""
+    module, dotted = label.split(".", 1)
+    if module == "PATH_CLASS":
+        return ("pathlib", f"{PATH_CLASS.__name__}.{dotted}")
+    return (module, dotted)
+
+
+def test_the_enumeration_pins_resolve_what_this_interpreter_has() -> None:
+    """NR44-02, R44-86: the enumeration pins absent on this interpreter are exactly its
+    version's, none appeared or vanished since import, and every public enumeration entry point
+    is present."""
+    version = sys.version_info[:2]
+    expected = ENUMERATION_ABSENT_BY_VERSION.get(version, ENUMERATION_ABSENT_FROM_3_13)
+    assert _absent_enumeration_internals() == sorted(expected)
+    assert _enumeration_problems() == []
+    present = [
+        f"{module}.{dotted}"
+        for module, dotted in STDLIB_ENUMERATION_GLOBALS
+        if f"{module}.{dotted}" not in expected
+    ]
+    present += [
+        f"PATH_CLASS.{name}"
+        for name in PATH_CLASS_ENUMERATION_METHODS
+        if f"PATH_CLASS.{name}" not in expected
+    ]
+    missing = [label for label in present if _resolve_if_present(*_split_label(label)) is _ABSENT]
+    assert missing == []

@@ -2225,3 +2225,55 @@ two docstrings at :762-766 and :795-805. Reword these four src lines as well?
   verified by the edit-check script.
 - Nothing else non-additive is permitted. R44-95 continues to apply to the 44-24 checker/review/suite
   loop. Unchanged: R44-75..R44-115.
+
+# Developer rulings on review 44-REVIEW-GAPCLOSURE-12 (R44-120..R44-121)
+
+Source: the developer's own AskUserQuestion selections (DEVELOPER rulings), two questions in one call, on
+2026-10-31, asked after gsd-code-reviewer wrote `44-REVIEW-GAPCLOSURE-12.md` (UR44-01..07: 0 Critical,
+0 Warning, 7 Info) over 44-24. HEAD was `202d3454f6`. Each question marked one option "(Recommended)" (the
+orchestrator's recommendation). No free-text note was given.
+
+## R44-120, header "UR44-03" (verbatim)
+
+**Question:** Review UR44-03 (44-REVIEW-GAPCLOSURE-12.md, Info): run_service_entry.py :1305-1314. A run's
+package publish can be refused because a package file already exists (STORE_RECORD_EXISTS). It then seals
+FAILED PACKAGE_PUBLISH_REFUSED beside that package. If it crashes before its final event, the run stays exit
+33 forever, the same SC5 shape as before. Only a tampered store or a foreign writer can plant the
+pre-existing package; the run's own code path never does. Nothing records it as accepted. How should it be
+handled?
+
+**Options offered:**
+- "Accept as residual (Recommended)": No src change. Record it as an accepted residual (reachable only by
+  store tampering or a foreign writer); the next gsd-secure-phase adds an accepted-risk row citing this
+  ruling. Proceed to the full suite.
+- "Fix in gap plan 44-25": Another src gap plan widening the finish to this shape too, with checker, review,
+  then full suite (~another 3-4 h of loop before the suite).
+
+**Selection (verbatim):** "Accept as residual (Recommended)"
+
+## R44-121, header "Info items" (verbatim)
+
+**Question:** Review UR44-01/UR44-02 (Info) are two remaining src docstring inaccuracies in
+run_service_entry.py. :960-961 says 'a FAILED record' but only two reasons are accepted. :802-806 says
+'byte for byte the uncrashed seal', which is not true for the R11 shape or the pre-publish RAISED shape.
+Fixing them is a non-additive src edit needing another src gap plan. UR44-04/05/06 (test-coverage and
+wording Info) are additive or test-text items. What should happen to these Info items?
+
+**Options offered:**
+- "Accept all; record only (Recommended)": No further plan. UR44-01/02/04/05/06 are accepted as recorded in
+  the review; UR44-07 goes to the next gsd-secure-phase (re-point the deleted pin's citations, note
+  T-44-122's superseded text, and cite repository checks instead of scratchpad-only scripts where
+  possible). 44-24 is the last plan before the full suite.
+- "Fix in gap plan 44-25": One more gap plan for the docstrings (src, non-additive) and the UR44-04
+  coverage additions, with checker and review, then the full suite.
+
+**Selection (verbatim):** "Accept all; record only (Recommended)"
+
+**Scope.**
+- R44-120: the FAILED SVC_PACKAGE_PUBLISH_REFUSED (cause STORE_RECORD_EXISTS) record beside a pre-existing
+  package, crashed before its final event, is an accepted residual (reachable only by store tampering or
+  a foreign writer). No src change. The next gsd-secure-phase adds an accepted-risk row citing R44-120.
+- R44-121: UR44-01, UR44-02, UR44-04, UR44-05 and UR44-06 are accepted as recorded in
+  44-REVIEW-GAPCLOSURE-12.md; no gap plan 44-25. UR44-07 (and SR44-07) go to the next gsd-secure-phase.
+  44-24 is the last plan before the governed full suite, which runs next after the R44-88 pre-flight.
+- Unchanged: R44-75..R44-119. Everything CLAUDE.md section Scope forbids stays forbidden.

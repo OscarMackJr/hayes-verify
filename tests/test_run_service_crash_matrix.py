@@ -8758,3 +8758,120 @@ def test_every_swept_src_file_matches_its_head_blob() -> None:
         if digest != blobs[relative]:
             drifted.append(relative)
     assert drifted == [], drifted
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-21: every reach of the entry module, and every entry global store (R44-85)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-85 ruled "Fix in 44-21" (NR44-01). 44-20's `_entry_rebinding` and its test are not edited.
+# A name in another tracked module can be bound to the entry module through an annotated alias,
+# a parameter, a loop target, a walrus or a package attribute chain; rather than follow each
+# binding form, this sweep makes every reach of the module object a site (any import naming
+# `run_service_entry`, any attribute or name `run_service_entry`), and every attribute store,
+# delete, `setattr` or `delattr` of any entry global (the names the entry module binds at top
+# level, pinned equal to its live globals) on any base a site. The allowlist is empty. Strings
+# naming the module stay `_entry_rebinding`'s; `vars(...)`/`__dict__` access and computed
+# `setattr` names stay 44-18's; `sys.modules` and the R44-82 class are unchanged. SC5 is still
+# not met for rows 84-85 (R44-56). Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
+
+# NR44-01: the entry module's leaf name, and the (empty) allowlist of reach and global stores.
+ENTRY_MODULE_LEAF: Final[str] = "run_service_entry"
+TRACKED_SRC_ENTRY_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
+
+
+def _entry_global_names(source: str) -> set[str]:
+    """NR44-01, R44-85: every name the module `source` binds at top level (a `def` or `class`
+    name, a top-level `Name` store, an import's bound name), dunder names excluded."""
+    names: set[str] = set()
+    for top in ast.parse(source).body:
+        if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(top.name)
+            continue
+        for node in ast.walk(top):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                names.add(node.id)
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
+    return {name for name in names if not name.startswith("__")}
+
+
+def _entry_reach(tree: ast.Module, names: set[str]) -> list[tuple[str, str, str]]:
+    """NR44-01, R44-85: every site in `tree` that reaches the entry module object or stores an
+    entry global, as sorted `(owner, kind, text)`. `import`, an import naming
+    `run_service_entry` in its module or its names, or a star import from `hayes_verify` or a
+    relative package; `attribute` and `name`, any attribute or name `run_service_entry`;
+    `global-store`, an attribute store or delete of a name in `names` on any base;
+    `global-setattr`, a `setattr` or `delattr` whose folded name is in `names`."""
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if isinstance(node, ast.Import) and any(
+                ENTRY_MODULE_LEAF in alias.name.split(".") for alias in node.names
+            ):
+                found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.ImportFrom):
+                parts = (node.module or "").split(".")
+                star = any(alias.name == "*" for alias in node.names) and (
+                    node.module in (None, "hayes_verify")
+                )
+                if (
+                    ENTRY_MODULE_LEAF in parts
+                    or any(alias.name == ENTRY_MODULE_LEAF for alias in node.names)
+                    or star
+                ):
+                    found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.Attribute) and node.attr == ENTRY_MODULE_LEAF:
+                found.append((owner, "attribute", ast.unparse(node)))
+            if isinstance(node, ast.Name) and node.id == ENTRY_MODULE_LEAF:
+                found.append((owner, "name", ast.unparse(node)))
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.ctx, (ast.Store, ast.Del))
+                and node.attr in names
+            ):
+                found.append((owner, "global-store", ast.unparse(node)))
+            if isinstance(node, ast.Call) and len(node.args) > 1:
+                function = node.func
+                bare = function.id if isinstance(function, ast.Name) else None
+                callee = bare or getattr(function, "attr", None)
+                named = _folded_string(node.args[1])
+                if callee in ("setattr", "delattr") and named in names:
+                    found.append((owner, "global-setattr", ast.unparse(node)))
+    return sorted(found)
+
+
+def test_the_entry_global_names_are_its_source_bindings() -> None:
+    """NR44-01, R44-85: the names `_entry_global_names` derives from the entry module's source
+    equal its live non-dunder globals, and include the four check tables, `_first_refusal`, every
+    check predicate, `_seal`, `run` and `main`."""
+    names = _entry_global_names(Path(entry.__file__).read_text(encoding="utf-8"))
+    live = {name for name in vars(entry) if not name.startswith("__")}
+    assert names == live, sorted(names ^ live)
+    predicates = {name for group in CHECK_TABLE_PREDICATES.values() for name in group}
+    assert set(ENTRY_REBINDING_NAMES) | predicates | {"_seal", "main", "run"} <= names
+
+
+def test_no_other_tracked_src_module_reaches_entry_or_stores_its_globals() -> None:
+    """NR44-01, R44-85: "Fix in 44-21". No tracked src file other than the entry module imports
+    it, names it as an attribute or a name, star-imports `hayes_verify`, or stores, deletes,
+    `setattr`s or `delattr`s any entry global on any base (the allowlist is empty). So an
+    annotated alias, a parameter, a loop target, a walrus or a package attribute chain cannot
+    rebind an entry global unseen. It reads only what `git ls-files` lists."""
+    entry_path = Path(entry.__file__).resolve()
+    names = _entry_global_names(Path(entry.__file__).read_text(encoding="utf-8"))
+    assert set(ENTRY_REBINDING_NAMES) <= names
+    files = _tracked_src_python_files()
+    assert entry_path in [path.resolve() for path in files]
+    found: list[tuple[str, str, str, str]] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _entry_reach(tree, names))
+    assert found == list(TRACKED_SRC_ENTRY_REACH), (
+        "update TRACKED_SRC_ENTRY_REACH deliberately",
+        found,
+    )

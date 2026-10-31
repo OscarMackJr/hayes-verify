@@ -2168,3 +2168,60 @@ its branch (:4100, :4517) are now dead code. Edit them?
   unused. Nothing else non-additive is permitted.
 - Everything CLAUDE.md section Scope forbids stays forbidden. R44-95 continues to apply to the 44-24
   checker/review/suite-timing loop. Unchanged: R44-75..R44-109.
+
+# Developer rulings on draft gap plan 44-24 (R44-116..R44-117) and orchestrator selections (R44-118..R44-119)
+
+Source for R44-116..R44-117: the developer's own AskUserQuestion selections (DEVELOPER rulings), two
+questions in one call, on 2026-10-31, asked after gsd-planner wrote the draft `44-24-PLAN.md` (uncommitted,
+before any plan-checker round) and returned UNRULED ITEMS U1-U5. HEAD was `d155e25276` and porcelain 269
+(268 plus the draft plan). Each question marked one option "(Recommended)" (the orchestrator's
+recommendation). No free-text note was given.
+
+## R44-116, header "Test text" (verbatim)
+
+**Question:** Gap plan 44-24 is drafted, not yet checked. Rewording only what R44-112 named leaves a broken
+sentence in one crash-matrix docstring: the claim starts on :8573 and only :8574 is permitted. After the
+RAISED widening, T2's own docstring (:9239, :9245) says the helper 'finishes only the VERIFY arm's FAILED
+record' and talks of 'two finishable shapes', and both become untrue. Permit these extra test-line
+rewordings?
+
+**Options offered:**
+- "Permit :8573, :9239, :9245 (Recommended)": Three more named non-additive docstring lines in the crash
+  matrix, verified line by line by the edit-check script.
+- "Permit :8573 only": Fix the broken sentence; T2's docstring keeps its old text plus an added comment
+  saying it predates R44-110.
+- "No extra edits": Keep the plan as drafted: :8574 alone, plus additive comments.
+
+**Selection (verbatim):** "Permit :8573, :9239, :9245 (Recommended)"
+
+## R44-117, header "src text" (verbatim)
+
+**Question:** In src/hayes_verify/run_service_entry.py, the _existing_run docstring (:956-957) and the
+FINISH_SEAL comment (:1120-1121) still name only the VERIFY arm's record. After R44-110 the helper also
+finishes RAISED records, and it never could tell VERIFY's record from R11's. R44-111 permitted only the
+two docstrings at :762-766 and :795-805. Reword these four src lines as well?
+
+**Options offered:**
+- "Reword them in commit S (Recommended)": Four more named non-additive src comment/docstring lines in
+  the same src commit; no behaviour change; edit-check verified.
+- "Leave them": Keep them unedited; the 44-24 SUMMARY records them as stale text.
+
+**Selection (verbatim):** "Reword them in commit S (Recommended)"
+
+## Orchestrator selections under R44-95 (not developer rulings)
+
+- R44-118 (U4): keep T5 and its one new in-memory one-shot fault at the SEALED seal (reusing
+  `_raise_planted_uncoded_error` and `crashing_seam`), so the RAISED residue is driven end to end; the
+  fault-only reachability stays recorded as accepted under R44-110 (T-44-136). The planner's
+  recommendation as drafted.
+- R44-119 (U5): permit the `2 2` crash-matrix estimate refresh in `tests/suite_estimates.json` for 44-24,
+  as R44-109 permitted it for 44-23 (a measured-runtime record, no assertion changed).
+
+**Scope.**
+- R44-116 permits, in addition to R44-112's four lines, exactly crash matrix :8573, :9239 and :9245
+  (line numbers at HEAD `d155e25276`), named line by line and verified by the edit-check script.
+- R44-117 permits, in addition to R44-111's two docstrings, exactly src/hayes_verify/run_service_entry.py
+  :956-957 and :1120-1121 (line numbers at HEAD `d155e25276`), comment/docstring text only, in commit S,
+  verified by the edit-check script.
+- Nothing else non-additive is permitted. R44-95 continues to apply to the 44-24 checker/review/suite
+  loop. Unchanged: R44-75..R44-115.

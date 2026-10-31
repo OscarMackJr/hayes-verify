@@ -44,8 +44,8 @@
     },
     {
       "path": "tests/test_run_service_crash_matrix.py",
-      "seconds": 270.63,
-      "summary_line": "684 passed in 270.63s"
+      "seconds": 269.69,
+      "summary_line": "687 passed in 269.69s"
     },
     {
       "path": "tests/test_run_service_duplicate.py",

@@ -5048,7 +5048,7 @@ def test_extra_seal_matrix_rows_with_the_tree_checked(
 ) -> None:
     """JR44-01 and JR44-04, R44-57 and R44-59: rows 83-104 driven through the checked hooks hold
     every value `test_extra_seal_matrix_rows` pins, with the same exemptions through the same
-    named constants. SC5 is not met for rows 84-85 under R44-56; row 86 stays under R44-13."""
+    named constants. Rows 84-85 are no longer exempted under R44-56; row 86 stays under R44-13."""
     driven = drive_seal_row(EXTRA_SEAL_CHECKED_TABLE, row, tmp_path, monkeypatch)
     monkeypatch.undo()
     observed = driven["observed"]
@@ -5752,7 +5752,7 @@ def test_extra_seal_matrix_rows_with_the_state_and_both_invocation_trees_checked
 ) -> None:
     """R44-61, R44-62 and R44-65: rows 83-104 driven through the state-checked table and the
     checked copy of `drive_seal_row`, with the same exemptions through `extra_seal_row_problems`.
-    SC5 is not met for rows 84-85 under R44-56; row 86 stays under R44-13."""
+    Rows 84-85 are no longer exempted under R44-56; row 86 stays under R44-13."""
     before = _module_state()
     driven = drive_seal_row_with_the_next_tree_checked(
         EXTRA_SEAL_STATE_CHECKED_TABLE, row, tmp_path, monkeypatch
@@ -7243,7 +7243,7 @@ def test_extra_seal_matrix_rows_with_code_classes_and_read_path_checked(
 ) -> None:
     """LR44-04, R44-69, R44-73: rows 83-104 through the fully checked table (the new hook) and
     the checked copy of `drive_seal_row`, with the same exemptions through
-    `extra_seal_row_problems` and the five post-undo checks. SC5 is not met for rows 84-85 under
+    `extra_seal_row_problems` and the five post-undo checks. Rows 84-85 are no longer exempted under
     R44-56; row 86 stays under R44-13."""
     before = _module_state()
     classes = _class_state()
@@ -8570,8 +8570,8 @@ def test_extra_seal_matrix_rows_with_enumeration_and_the_case_tree_checked(
     row: tuple, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """MR44-03, R44-75: rows 83-104 as 44-19's successor, through the enumeration-checked table
-    (the new hook), then the three enumeration and case-tree lines. SC5 is not met for rows
-    84-85 under R44-56; row 86 stays under R44-13."""
+    (the new hook), then the three enumeration and case-tree lines. Rows 84-85 are no longer
+    exempted under R44-56; row 86 stays under R44-13."""
     before = _module_state()
     classes = _class_state()
     driven = drive_seal_row_with_the_next_tree_checked(
@@ -9236,30 +9236,38 @@ def test_rows_84_and_85_finish_to_the_run_row_86_seals_under_r44_106(
 
 
 def test_the_stray_package_finish_is_narrow_under_r44_106(tmp_path: Path) -> None:
-    """R44-106: `_finishable_beside_stray_package` finishes only the VERIFY arm's FAILED record.
+    """R44-106, R44-110: `_finishable_beside_stray_package` finishes only the shapes below.
     Each residue is built with the store's own functions (44-07's `_residue`): a log at the
     named state, a ledger record naming this run, another run or none, the golden package, and
     a FAILED record with the named reason and `stopped_at`. The last refused leg's record has
     every field the helper reads in its finishable form but is built over a foreign manifest
     (another Hayes code commit), so only the seal predicate refuses it. The two finishable
-    shapes end in `0007-FAILED.json` with exit 31; every other shape is refused, exit 33, store
+    shapes, plus the RAISED one, end in `0007-FAILED.json`, exit 31; others: exit 33, store
     unchanged."""
     import test_run_service_resume as resume_tests
 
+    # R44-110: the RAISED leg is a finished leg; a FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN
+    # record takes its refused slot. R44-114: every next invocation below runs through
+    # `_SpiedResume._next`, and each leg asserts the helper's one answer, so a refusal made
+    # before the helper is reached fails the leg.
+    consulted: list[bool] = []
+    resume_tests = _SpiedResume(resume_tests, consulted)
     interrupted = "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
     finished = (
         ("EVALUATING", "this", interrupted, "EVALUATING", False),
         ("EVALUATING", None, interrupted, "EVALUATING", False),
+        ("EVALUATING", "this", "SVC_RUN_RAISED_UNEXPECTEDLY", "EVALUATING", False),
     )
     refused = (
         ("ACQUIRING", "this", interrupted, "ACQUIRING", False),
         ("EVALUATING", "other", interrupted, "EVALUATING", False),
-        ("EVALUATING", "this", "SVC_RUN_RAISED_UNEXPECTEDLY", "EVALUATING", False),
+        ("EVALUATING", "this", "SVC_BOUND_FILES_CHANGED_DURING_RUN", "EVALUATING", False),
         ("EVALUATING", "this", interrupted, "ACQUIRING", False),
         ("EVALUATING", "this", interrupted, "EVALUATING", True),
     )
     for leg in (*finished, *refused):
         last_state, ledger, reason_code, stopped_at, foreign = leg
+        consulted.clear()
         store_root, repository_root = _case(tmp_path)
         roots = {"store_root": store_root, "repository_root": repository_root}
         run_id = resume_tests._residue(
@@ -9297,10 +9305,19 @@ def test_the_stray_package_finish_is_narrow_under_r44_106(tmp_path: Path) -> Non
             assert envelope["reason_code"] == reason_code, (leg, envelope)
             assert entry.exit_code_of(envelope) == 31, (leg, envelope)
             assert names[-1] == "0007-FAILED.json", (leg, names)
+            assert consulted == [True], (leg, consulted)
+            settled = _target_snapshot(store_root)
+            again = resume_tests._next(store_root, repository_root)
+            assert again["submission"] == "RUN_EXISTS", (leg, again)
+            assert again["reason_code"] == "STORE_LOG_NOT_INTACT", (leg, again)
+            assert entry.exit_code_of(again) == 33, (leg, again)
+            assert _target_snapshot(store_root) == settled, leg
+            assert consulted == [True], (leg, "duplicate", consulted)
         else:
             assert envelope["reason_code"] == "STORE_LOG_NOT_INTACT", (leg, envelope)
             assert entry.exit_code_of(envelope) == 33, (leg, envelope)
             assert _target_snapshot(store_root) == before, leg
+            assert consulted == [False], (leg, consulted)
 
 
 def test_the_stray_package_finish_is_load_bearing(
@@ -9345,3 +9362,256 @@ def test_no_row_is_exempted_from_the_final_event_check_under_r44_106(
             rows[number], {**driven["observed"], "consumption_problems": []}
         )
         assert raw == list(R44_13_RULED_PROBLEMS), (number, raw)
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-24: the stray-package finish widened to the R43-04 handler's record (R44-110);
+# the last_state and `stopped_at` pair (R44-113); the helper consulted (R44-114); the R44-56
+# branch kept unused (R44-112)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-110 ("Widen in gap plan 44-24 (Recommended)", a developer ruling): in `_run_opened`,
+# `package.json` is published before `_seal(SEALED)` runs. If an uncoded exception escapes that
+# seal before its terminal publish, the R43-04 handler seals FAILED SVC_RUN_RAISED_UNEXPECTEDLY
+# beside the package, and a crash between that record and its final event left a consumed run
+# with no final event, exit 33 forever: the class R44-106 fixed for rows 84-85.
+# `_finishable_beside_stray_package` now accepts that reason too; its other checks are unchanged.
+# Reachability, stated as measured at planning: no row and no earlier plant of this file reaches
+# that residue (the `raised` and `finish_failed` paths fault before any package is published),
+# and it needs a fault after the publish (44-REVIEW-GAPCLOSURE-11 names a MemoryError, or a
+# non-store exception escaping `store.read_run`). The end-to-end test below plants that fault in
+# memory, once, at the SEALED seal (`_raise_planted_uncoded_error`'s KeyError), composed with
+# `crashing_seam`; everything else, the residue included, is the real `_run_opened`'s.
+#
+# R44-113 (an orchestrator selection under R44-95, SR44-01): `_sealed_consistent` does not refuse
+# a FAILED interrupted record at ACQUIRING or CONSUMED whose `stopped_at` agrees with the log, so
+# the helper's last_state and `stopped_at` checks are a jointly load-bearing pair: either alone
+# covers the other, and removing both finishes such a record. 44-23's record said otherwise.
+#
+# R44-114 (an orchestrator selection under R44-95, SR44-03): every leg of
+# `test_the_stray_package_finish_is_narrow_under_r44_106` runs its next invocation with a
+# delegating spy on the helper and asserts the helper's one answer, so a refusal made before the
+# helper is reached fails the leg.
+#
+# R44-112 ("Reword the 4, keep dead code (Recommended)", a developer ruling):
+# `SC5_UNRULED_EXCEPTION_PROBLEMS` and its branch stay, unused, and are pinned so.
+
+R44_110_RAISED: Final[str] = "SVC_RUN_RAISED_UNEXPECTEDLY"
+# (publish index, side) of the two crashes: after `terminal.json`, before `0007-FAILED.json`.
+R44_110_CRASHES: Final[tuple[tuple[int, str], ...]] = ((10, "after"), (11, "before"))
+R44_110_PUBLISHES: Final[list[str]] = [
+    *EXPECTED_BOUNDARIES[:9],
+    "terminal.json",
+    "0007-FAILED.json",
+]
+R44_113_LAST_STATE_CHECK: Final[str] = 'decision["last_state"] != lifecycle.EVALUATING\n        or '
+R44_113_STOPPED_AT_CHECK: Final[str] = (
+    '\n        and record.get("stopped_at") == lifecycle.EVALUATING'
+)
+R44_113_FINAL_EVENTS: Final[dict[str, str]] = {
+    "ACQUIRING": "0006-FAILED.json",
+    "CONSUMED": "0005-FAILED.json",
+}
+
+
+class _SpiedResume:
+    """R44-114: `test_run_service_resume` as the narrow-finish test reads it, except that `_next`
+    runs with `entry._finishable_beside_stray_package` wrapped in a delegating spy that appends
+    each answer to `consulted`. The spy is installed on its own MonkeyPatch for that one call and
+    undone in `finally`, so no rebinding outlives the call."""
+
+    def __init__(self, module: object, consulted: list[bool]) -> None:
+        self._module = module
+        self._consulted = consulted
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._module, name)
+
+    def _next(self, store_root: Path, repository_root: Path, **overrides: object) -> dict:
+        original = entry._finishable_beside_stray_package
+        consulted = self._consulted
+
+        def spy(state: dict, event_bytes: bytes, event_name: str) -> bool:
+            answer = original(state, event_bytes, event_name)
+            consulted.append(answer)
+            return answer
+
+        patch = pytest.MonkeyPatch()
+        try:
+            patch.setattr(entry, "_finishable_beside_stray_package", spy)
+            return self._module._next(store_root, repository_root, **overrides)
+        finally:
+            patch.undo()
+
+
+def _r44_110_sealed_seal_raising(fired: list[str]) -> Callable[..., dict]:
+    """`entry._seal` whose first SEALED call raises `_raise_planted_uncoded_error`'s uncoded
+    error before writing anything, as an exception escaping `_seal(SEALED)` after the package
+    publish would; every other call is the `_seal` bound when this is built."""
+    original = entry._seal
+
+    def sealing(**keywords: object) -> dict:
+        if keywords["terminal_state"] == lifecycle.SEALED and not fired:
+            fired.append("raised")
+            return _raise_planted_uncoded_error(**keywords)
+        return original(**keywords)
+
+    return sealing
+
+
+def test_a_raised_seal_beside_its_package_finishes_under_r44_110(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-110 end to end: a fresh run whose SEALED seal raises an uncoded error after
+    `package.json` is published is sealed FAILED SVC_RUN_RAISED_UNEXPECTEDLY beside the package
+    (exit 31). Crashed after that record's `terminal.json`, or before its `0007-FAILED.json`,
+    the next invocation appends the final event citing the durable record: FAILED, exit 31, no
+    package digest, one publish. The store then equals, byte for byte, the store the uncrashed
+    run leaves, and a further duplicate is exit 33 with nothing written, as row 86's is."""
+    fault: list[str] = []
+    store_root, repository_root = _case(tmp_path)
+    monkeypatch.setattr(entry, "_seal", _r44_110_sealed_seal_raising(fault))
+    sealed = _run(store_root, repository_root)
+    monkeypatch.undo()
+    assert fault == ["raised"], fault
+    assert sealed["terminal_state"] == lifecycle.FAILED, sealed
+    assert sealed["reason_code"] == R44_110_RAISED, sealed
+    assert entry.exit_code_of(sealed) == 31, sealed
+    expected_tree = _r44_106_records(store_root)
+    for index, side in R44_110_CRASHES:
+        crashed: list[str] = []
+        log: list[str] = []
+        store_root, repository_root = _case(tmp_path)
+        monkeypatch.setattr(entry, "_seal", _r44_110_sealed_seal_raising(crashed))
+        monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, log))
+        with pytest.raises(SimulatedCrash):
+            _run(store_root, repository_root)
+        monkeypatch.undo()
+        assert crashed == ["raised"], (index, crashed)
+        assert log == R44_110_PUBLISHES[:index], (index, log)
+        residue = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+        assert residue["names"][-1] == "0006-EVALUATING.json", (index, residue["names"])
+        assert residue["package"] is not None, index
+        assert residue["record"]["reason_code"] == R44_110_RAISED, (index, residue["record"])
+        published: list[str] = []
+        monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+        envelope = _run(store_root, repository_root, now=NEXT_NOW)
+        monkeypatch.undo()
+        assert envelope["submission"] == store.SUBMISSION_RUN_OPENED, (index, envelope)
+        assert envelope["terminal_state"] == lifecycle.FAILED, (index, envelope)
+        assert envelope["reason_code"] == R44_110_RAISED, (index, envelope)
+        assert envelope["terminal_record_sha256"] == sealed["terminal_record_sha256"], index
+        assert envelope["package_sha256"] is None, (index, envelope)
+        assert entry.exit_code_of(envelope) == 31, (index, envelope)
+        assert published == ["0007-FAILED.json"], (index, published)
+        state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+        assert chain.current_state(state["events"]) == lifecycle.FAILED, index
+        assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",), index
+        assert _r44_106_records(store_root) == expected_tree, index
+        before = _target_snapshot(store_root)
+        again = _run(store_root, repository_root, now=NEXT_NOW)
+        assert again["submission"] == "RUN_EXISTS", (index, again)
+        assert again["reason_code"] == "STORE_LOG_NOT_INTACT", (index, again)
+        assert entry.exit_code_of(again) == 33, (index, again)
+        assert _target_snapshot(store_root) == before, index
+
+
+def _r44_113_helper_without(*checks: str) -> Callable[..., bool]:
+    """An exact copy of `_finishable_beside_stray_package` as the entry module's source file
+    defines it, with each named check's text removed (each must occur there exactly once),
+    compiled into a copy of the entry module's namespace. It is read from the file, so a
+    rebinding of the helper cannot change the copy."""
+    text = Path(entry.__file__).read_text(encoding="utf-8")
+    [node] = [
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == "_finishable_beside_stray_package"
+    ]
+    source = ast.get_source_segment(text, node)
+    assert source is not None
+    for check in checks:
+        assert source.count(check) == 1, check
+        source = source.replace(check, "")
+    namespace = dict(vars(entry))
+    exec(compile(source, "<r44-113 copy>", "exec"), namespace)  # noqa: S102 -- R44-113 copy
+    return namespace["_finishable_beside_stray_package"]
+
+
+def test_last_state_and_stopped_at_are_a_jointly_load_bearing_pair_under_r44_113(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-113 (SR44-01): a FAILED SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION record at ACQUIRING or
+    CONSUMED, its `stopped_at` agreeing with the log, beside a package, built with 44-07's
+    `_residue`. The helper as bound refuses it (exit 33, store unchanged), and so does an exact
+    copy with either the last_state check or the `stopped_at` check removed. An exact copy with
+    both removed finishes it (FAILED, exit 31, its final event): `_sealed_consistent` does not
+    refuse it, so the pair is jointly load-bearing and neither check is redundant alone."""
+    import test_run_service_resume as resume_tests
+
+    variants = (
+        ("bound", (), False),
+        ("without last_state", (R44_113_LAST_STATE_CHECK,), False),
+        ("without stopped_at", (R44_113_STOPPED_AT_CHECK,), False),
+        ("without both", (R44_113_LAST_STATE_CHECK, R44_113_STOPPED_AT_CHECK), True),
+    )
+    for last_state, final_name in R44_113_FINAL_EVENTS.items():
+        for label, removed, finishes in variants:
+            leg = (last_state, label)
+            store_root, repository_root = _case(tmp_path)
+            run_id = resume_tests._residue(
+                store_root,
+                repository_root,
+                events=resume_tests.THROUGH[last_state],
+                ledger="this",
+                package=True,
+                terminal_state="FAILED",
+                reason_code="SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+            )
+            assert run_id == BASELINE_RUN_ID, leg
+            if removed:
+                stripped = _r44_113_helper_without(*removed)
+                monkeypatch.setattr(entry, "_finishable_beside_stray_package", stripped)
+            before = _target_snapshot(store_root)
+            envelope = resume_tests._next(store_root, repository_root)
+            monkeypatch.undo()
+            names = _sealed_state(store_root, repository_root, run_id)["names"]
+            if finishes:
+                assert envelope["terminal_state"] == lifecycle.FAILED, (leg, envelope)
+                assert entry.exit_code_of(envelope) == 31, (leg, envelope)
+                assert names[-1] == final_name, (leg, names)
+            else:
+                assert envelope["reason_code"] == "STORE_LOG_NOT_INTACT", (leg, envelope)
+                assert entry.exit_code_of(envelope) == 33, (leg, envelope)
+                assert _target_snapshot(store_root) == before, leg
+
+
+def test_the_r44_56_exemption_branch_stays_unused_under_r44_112() -> None:
+    """R44-112: `SC5_UNRULED_EXCEPTION_PROBLEMS` and its branch in `extra_seal_row_problems` are
+    kept, unused. No row is in `SC5_UNRULED_EXCEPTION_ROWS`, and this file reads the problems
+    constant exactly once, inside `extra_seal_row_problems`, as the body of the one `if` guarded
+    by membership in that empty constant, so the branch cannot run. Re-arming the branch fails
+    this pin; the problems constant is then re-pinned in the same edit (SR44-06)."""
+    assert SC5_UNRULED_EXCEPTION_ROWS == ()
+    assert [row[0] for row in EXTRA_SEAL_ROWS if row[0] in SC5_UNRULED_EXCEPTION_ROWS] == []
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    reads = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name)
+        and node.id == "SC5_UNRULED_EXCEPTION_PROBLEMS"
+        and isinstance(node.ctx, ast.Load)
+    ]
+    assert len(reads) == 1, [node.lineno for node in reads]
+    owners = [
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and any(child is reads[0] for child in ast.walk(node))
+    ]
+    assert owners == ["extra_seal_row_problems"], owners
+    guards = [
+        ast.unparse(node.test)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.If)
+        and any(child is reads[0] for statement in node.body for child in ast.walk(statement))
+    ]
+    assert guards == ["row[0] in SC5_UNRULED_EXCEPTION_ROWS"], guards

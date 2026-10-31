@@ -1808,3 +1808,44 @@ review led to another plan. R44-96/R44-97 create gap plan 44-22. When should the
 - R44-99 supersedes R44-89's timing only.
 - Unchanged: R44-56 (rows 84-85, SC5 not met) still needs a developer ruling before re-verification;
   T-44-53c, T-44-55c, T-44-59c and T-44-66 stay unruled.
+
+# Gap plan 44-22 planner items under R44-95 (R44-100..R44-101)
+
+Source: NOT a developer selection. Orchestrator selections under R44-95, taken on 2026-10-31 after
+gsd-planner wrote the draft `44-22-PLAN.md` (uncommitted, before any plan-checker round) and returned two
+items no ruling or selection covers. HEAD was `d82813c061` and porcelain 269 (268 plus the draft plan). The
+option marked "(Recommended)" is the one taken. The developer did not see these questions.
+
+## R44-100, header "String args"
+
+**Question:** R44-96's option lists attributes, names and imports. The draft 44-22 sweep also flags call
+arguments whose string folds to a listed frame name or "traceback" (e.g. getattr(frame, "f_" + "locals"),
+import_module("trace" + "back")); 44-18 covers computed names only, so without this those literal
+spellings pass. It flags 0 sites today and never looks at docstrings. Keep it?
+
+**Options:**
+- "Keep it (Recommended)": the string-argument kind, its 2 samples and the T-getattr RED leg stay; red-1
+  16/16.
+- "Remove it": drop the kind, re-measure (red-1 15/15, 19 samples).
+
+**Selection (orchestrator under R44-95):** "Keep it (Recommended)"
+
+## R44-101, header "Z5 residual"
+
+**Question:** 44-21's disclosed residual Z5: a CRLF-only change on disk to a src file committed with LF is
+invisible to the HEAD-blob test (it compares CR-stripped bytes). No ruling has accepted it. Line-ending-only
+changes do not change the Python token stream or AST; any other change is still caught, and PR44-02's new
+test catches a stray CR. How should it be disposed?
+
+**Options:**
+- "Accept as residual (Recommended)": recorded as accepted, citing this selection; 44-22's SUMMARY says
+  so. No code change.
+- "Fix in 44-22": an additive check that every LF-committed src file is LF on disk (would fail today: 7
+  tracked src files are CRLF on disk).
+
+**Selection (orchestrator under R44-95):** "Accept as residual (Recommended)"
+
+**Scope.** R44-100 adds the string-argument kind to R44-96's sweep. R44-101 accepts Z5 (line-ending-only
+differences against an LF blob) as an orchestrator selection under R44-95, not a developer ruling. 44-22
+stays fully additive. Everything else unchanged, including R44-56 and the unruled T-44-53c, T-44-55c,
+T-44-59c and T-44-66.

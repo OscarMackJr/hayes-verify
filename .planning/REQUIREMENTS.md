@@ -95,19 +95,19 @@ stands in for the other.
 
 ### Idempotency, single use, retry and resume — start rulings Q3, Q10, Q11
 
-- [ ] **IDEM-01**: A request's identity is derived from every field the run decision reads and from no
+- [x] **IDEM-01**: A request's identity is derived from every field the run decision reads and from no
       volatile field. A named test changes each bound field in turn and shows a different identity, and
       shows the same identity across two submissions at different times.
-- [ ] **IDEM-02**: A duplicate request returns the existing run's record and creates no new record, no
+- [x] **IDEM-02**: A duplicate request returns the existing run's record and creates no new record, no
       second consumption and no other side effect.
-- [ ] **IDEM-03**: A run authorization is consumed at most once, by a record that cannot be overwritten.
+- [x] **IDEM-03**: A run authorization is consumed at most once, by a record that cannot be overwritten.
       An expired or consumed authorization cannot start a run, and a run blocked before consumption
       consumes nothing.
-- [ ] **IDEM-04**: BLOCKED and FAILED are both final for their request (Q10). A further attempt is a new
+- [x] **IDEM-04**: BLOCKED and FAILED are both final for their request (Q10). A further attempt is a new
       request with a new identity, and a failed run's authorization is spent.
-- [ ] **IDEM-05**: A run may be resumed only before its authorization is consumed. Resume re-verifies
+- [x] **IDEM-05**: A run may be resumed only before its authorization is consumed. Resume re-verifies
       every digest bound in the manifest and refuses if any input has changed.
-- [ ] **IDEM-06**: A crash matrix stops a run at every write boundary and asserts, for each, what is left
+- [x] **IDEM-06**: A crash matrix stops a run at every write boundary and asserts, for each, what is left
       on disk and what the next invocation does (Q11). No crash point yields a second consumption or a
       run with no terminal outcome on the next invocation.
 
@@ -183,12 +183,12 @@ stands in for the other.
 | TERM-02 | Phase 43 | Complete (2026-10-24, by hand: schema `control_accounting` minItems/maxItems 21 with profile-ordered `prefixItems`, 20-/22-row and swapped plants rejected, EVALUATED/NOT_EVALUATED outside `CONTROL_OUTCOMES`; 43-VERIFICATION.md SC2; full suite 43-FULL-SUITE.md (f61267fc27)) |
 | TERM-03 | Phase 43 | Complete (2026-10-24, by hand: `terminal_state` BLOCKED/FAILED, each with `reason_code` and an event-log-derived `stopped_at`; missing-source clause met under R43-02 (three tests, masking accepted as T-43-13); 43-VERIFICATION.md SC3; full suite 43-FULL-SUITE.md (f61267fc27)) |
 | TERM-04 | Phase 43 | Complete (2026-10-24, by hand: `test_a_sealed_run_replays_byte_for_byte` against the package and terminal goldens (unchanged), planted `score`/`compliance_percent` rejected; 43-VERIFICATION.md SC4; full suite 43-FULL-SUITE.md (f61267fc27)) |
-| IDEM-01 | Phase 44 | Pending |
-| IDEM-02 | Phase 44 | Pending |
-| IDEM-03 | Phase 44 | Pending |
-| IDEM-04 | Phase 44 | Pending |
-| IDEM-05 | Phase 44 | Pending |
-| IDEM-06 | Phase 44 | Pending |
+| IDEM-01 | Phase 44 | Complete (2026-10-31, by hand: `test_each_bound_field_changes_the_identity_end_to_end`, `test_the_identity_is_the_same_across_two_submissions_at_different_times`, planted volatile member caught by `test_a_planted_volatile_identity_member_is_detected`; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC1; full suite 44-FULL-SUITE-3.md (be19be222f)) |
+| IDEM-02 | Phase 44 | Complete (2026-10-31, by hand: `test_a_duplicate_leaves_the_store_byte_identical_and_publishes_nothing`, `test_a_duplicate_of_a_sealed_run_returns_the_existing_record`, `test_the_duplicate_check_is_load_bearing`; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC2; full suite 44-FULL-SUITE-3.md (be19be222f)) |
+| IDEM-03 | Phase 44 | Complete (2026-10-31, by hand: `test_a_second_consumption_of_one_authorization_is_refused_whichever_run_attempts_it`, `test_sc3_a_second_consumption_attempt_leaves_the_ledger_byte_identical`, under R44-03; legacy-consumed reuse (WR44-06) accepted under developer ruling R44-32; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC3; full suite 44-FULL-SUITE-3.md (be19be222f)) |
+| IDEM-04 | Phase 44 | Complete (2026-10-31, by hand: `test_blocked_and_failed_are_final_for_their_request`, `test_a_failed_run_spends_its_authorization_and_a_further_attempt_is_a_new_request`; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC3; full suite 44-FULL-SUITE-3.md (be19be222f)) |
+| IDEM-05 | Phase 44 | Complete (2026-10-31, by hand: `test_resume_refuses_a_changed_binding`, `test_the_drift_check_is_load_bearing`, `test_resume_after_consumption_seals_failed_interrupted_without_acquiring`; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC4; full suite 44-FULL-SUITE-3.md (be19be222f)) |
+| IDEM-06 | Phase 44 | Complete (2026-10-31, by hand: `test_every_write_boundary_has_two_rows`, `test_the_completeness_check_fires_when_a_row_is_dropped`, rows 84-85 by `test_rows_84_and_85_finish_to_the_run_row_86_seals_under_r44_106` and `test_no_row_is_exempted_from_the_final_event_check_under_r44_106` under R44-106/R44-108/R44-110, R44-120 residual accepted; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC5; full suite 44-FULL-SUITE-3.md (be19be222f)) |
 | LIVE-01 | Phase 45 | Pending |
 | LIVE-02 | Phase 45 | Pending |
 | LIVE-03 | Phase 45 | Pending |

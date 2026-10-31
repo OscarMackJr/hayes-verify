@@ -2080,3 +2080,91 @@ estimate refreshed 2 2. Permit these?
   verify the exact lines. The next gsd-secure-phase re-points the 44-SECURITY.md rows that cite the deleted
   pin. Nothing else may be edited.
 - R44-95 continues to apply to the 44-23 checker/review/suite-timing loop. Unchanged: R44-75..R44-107.
+
+# Developer rulings on review 44-REVIEW-GAPCLOSURE-11 (R44-110..R44-112) and orchestrator selections (R44-113..R44-115)
+
+Source for R44-110..R44-112: the developer's own AskUserQuestion selections (DEVELOPER rulings), three
+questions in one call, on 2026-10-31, asked after gsd-code-reviewer wrote `44-REVIEW-GAPCLOSURE-11.md`
+(SR44-01..08: 0 Critical, 3 Warning, 5 Info) over 44-23. HEAD was `409490bc38`. Each question marked one
+option "(Recommended)" (the orchestrator's recommendation). No free-text note was given. Before asking,
+the orchestrator reran the reviewer's in-memory probe (`probe_acquiring.py`, no file written) and read
+`run_service_entry.py:1255-1331`; SR44-01's output reproduced and SR44-02's path exists as described.
+
+## R44-110, header "SR44-02" (verbatim)
+
+**Question:** Review SR44-02 (44-REVIEW-GAPCLOSURE-11.md, Warning): the 44-23 fix finishes only a FAILED
+record with reason SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION. Suppose an unexpected exception escapes
+_seal(SEALED) after the package is published (run_service_entry.py :1302-1327), and the run then crashes
+before its final event. The FAILED SVC_RUN_RAISED_UNEXPECTEDLY record left beside the package still ends
+with no final event and exit 33 forever, the same SC5 failure R44-106 fixed for rows 84-85. Only a fault
+after the publish reaches it, and no crash-matrix row covers it. One T2 test leg now pins the refusal. How
+should it be handled?
+
+**Options offered:**
+- "Widen in gap plan 44-24 (Recommended)": src change: the helper accepts {INTERRUPTED,
+  RAISED_UNEXPECTEDLY}; T2's RAISED leg becomes a finished leg (FAILED, exit 31, duplicates exit 33 as row
+  86), with RED legs, checker, review, then full suite and secure-phase.
+- "Accept as your residual": No src change. The RAISED shape is recorded as an accepted residual
+  (fault-only reachability). T2 leg's docstring is amended to say the refusal is a ruled residual;
+  44-SECURITY.md gets an accepted-risk row citing this ruling.
+- "Defer to a later phase": Carry it as tech debt; re-verification records it as a known gap.
+
+**Selection (verbatim):** "Widen in gap plan 44-24 (Recommended)"
+
+## R44-111, header "src docs" (verbatim)
+
+**Question:** Review SR44-04/SR44-05 (Info) are wrong docstrings in src/hayes_verify/run_service_entry.py.
+The new helper's docstring (:795-805) says it targets only the VERIFY arm's record, but it cannot tell
+that record from the identical R11 one. The _sealed_consistent docstring (:762-766) lists two callers,
+and there are now three. Fixing either is a non-additive src edit, which R44-106 does not cover. Fix them?
+
+**Options offered:**
+- "Fix in 44-24 (Recommended)": Permit rewording exactly those two docstrings (named lines, edit-check
+  verified), in the same src commit as any SR44-02 change, or as a docstring-only src commit if SR44-02 is
+  accepted.
+- "Leave; note in review": No src edit; the inaccuracy is recorded in the review disposition only.
+
+**Selection (verbatim):** "Fix in 44-24 (Recommended)"
+
+## R44-112, header "Stale text" (verbatim)
+
+**Question:** Review SR44-08 (Info): four test docstrings R44-109 left unedited as history (crash matrix
+:5051, :5755, :7246, :8574) belong to tests that still run, and each says 'SC5 is not met for rows
+84-85', the opposite of what the tests now require. SR44-06 (Info): SC5_UNRULED_EXCEPTION_PROBLEMS and
+its branch (:4100, :4517) are now dead code. Edit them?
+
+**Options offered:**
+- "Reword the 4, keep dead code (Recommended)": Permit a named non-additive rewording of those 4
+  docstring lines in 44-24; leave SC5_UNRULED_EXCEPTION_PROBLEMS and its branch (harmless while T4 pins
+  the rows at ()), adding a pin that it stays unused.
+- "Reword 4 and remove dead code": Also delete the dead constant and branch (more non-additive lines,
+  named in the plan).
+- "Leave all as history": No edits; record in the review disposition.
+
+**Selection (verbatim):** "Reword the 4, keep dead code (Recommended)"
+
+## Orchestrator selections under R44-95 (not developer rulings)
+
+- R44-113 (SR44-01, Warning): fix in 44-24 additively. Pin that the helper's last_state and `stopped_at`
+  checks are jointly load-bearing (an in-memory leg removing both must finish a residue the shipped
+  helper refuses), and correct the false "_sealed_consistent also refuses ACQUIRING" claim in the 44-24
+  SUMMARY and threat register (the committed 44-23 PLAN, SUMMARY and T-44-122 are not edited; the 44-24
+  SUMMARY records the correction). Recommended option of the orchestrator's own triage.
+- R44-114 (SR44-03, Warning): fix in 44-24 additively. Each T2 refused leg asserts, through a delegating
+  spy, that the helper was consulted and returned False, so a refusal before the helper cannot pass.
+- R44-115 (SR44-07, Info): no 44-24 change; the next gsd-secure-phase re-points T-44-76, T-44-83,
+  T-44-83b, T-44-83c and SC5-R44-56 (as R44-109 already orders). SR44-06 is ruled by R44-112.
+
+**Scope.**
+- R44-110 authorizes a src change in gap plan 44-24 for this purpose only: the stray-package finish
+  helper also accepts a FAILED SVC_RUN_RAISED_UNEXPECTEDLY record (all its other checks unchanged), and
+  T2's RAISED leg becomes a finished leg. RED legs, plan-checker, execution and a review round follow,
+  then the governed full suite and gsd-secure-phase again. Changing T2's existing RAISED leg is a
+  non-additive test edit the plan must name line by line.
+- R44-111 permits rewording exactly the two named docstrings in src/hayes_verify/run_service_entry.py
+  (:762-766 and :795-805), named line by line and verified by an edit-check script.
+- R44-112 permits rewording exactly the four named docstring lines (crash matrix :5051, :5755, :7246,
+  :8574), keeps SC5_UNRULED_EXCEPTION_PROBLEMS and its branch, and requires a new pin that it stays
+  unused. Nothing else non-additive is permitted.
+- Everything CLAUDE.md section Scope forbids stays forbidden. R44-95 continues to apply to the 44-24
+  checker/review/suite-timing loop. Unchanged: R44-75..R44-109.

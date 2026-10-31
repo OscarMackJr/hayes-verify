@@ -1849,3 +1849,41 @@ test catches a stray CR. How should it be disposed?
 differences against an LF blob) as an orchestrator selection under R44-95, not a developer ruling. 44-22
 stays fully additive. Everything else unchanged, including R44-56 and the unruled T-44-53c, T-44-55c,
 T-44-59c and T-44-66.
+
+# Gap plan 44-22 checker item under R44-95 (R44-102)
+
+Source: NOT a developer selection. Orchestrator selection under R44-95, taken on 2026-10-31 after
+gsd-plan-checker round 1 on the draft `44-22-PLAN.md` returned ISSUES FOUND (2 blockers, 1 warning, 2 info)
+and listed one UNRULED item. HEAD was `87bea20865` and porcelain 269 (268 plus the draft plan). The checker's
+probe (scratch `44-22-chk1-evade.txt`) shows five spellings that no sweep from 44-18 to the draft 44-22
+flags and that rebind a caller's namespace at runtime on 3.12; its `44-22-chk1-fixmeasure.txt` shows the
+widened rule flagging 0 sites today in the 81 other tracked src files and catching all five. The option
+marked "(Recommended)" is the one taken. The developer did not see this question.
+
+## R44-102, header "Frame sweep"
+
+**Question:** The draft 44-22 frame sweep can be evaded by match-class keyword patterns
+(ast.MatchClass.kwd_attrs such as f_back=, f_locals=, __traceback__=, tb_frame=) on frames or exceptions
+obtained through sys._current_frames, logging.currentframe or sys.exception() (E1, E3, E4), and by dotted
+attrgetter strings such as "f_back.f_locals" (E2, E5; operator.attrgetter is in R44-82's accepted class).
+The plan's claim "no other tracked src module can read a frame or a traceback" is therefore false. Each
+review round so far has found a further spelling; frame introspection is an open-ended class. How should
+it be disposed?
+
+**Options:**
+- "Widen and narrow the claims (Recommended)": widen block 1 additively as measured (a pattern kind for
+  MatchClass kwd_attrs naming a listed name; a string-argument match on any dot-separated part of the folded
+  string; the frame-source names _current_frames, _current_exceptions, currentframe, last_traceback,
+  last_exc), with samples and RED legs E1-E5; and rewrite every claim (truths, Purpose, Task 1 done,
+  T-44-113b/c) to say only that the listed spellings are flagged, disclosing that frame introspection
+  beyond them is an open-ended class accepted on the same footing as R44-82.
+- "Widen only": widen as above, keep the broad claim.
+- "Narrow only": no widening; claims limited to the listed spellings; E1-E5 accepted as residual.
+
+**Selection (orchestrator under R44-95):** "Widen and narrow the claims (Recommended)"
+
+**Scope.** R44-102 extends R44-96/R44-100's sweep, still fully additive (block 1 grows; no existing line
+edited), and accepts, as an orchestrator selection under R44-95, frame and traceback introspection by
+spellings outside the listed set as an open-ended residual on the same footing as R44-82. Every 44-22 claim
+names only what is enforced. Everything else unchanged, including R44-56 and the unruled T-44-53c,
+T-44-55c, T-44-59c and T-44-66.

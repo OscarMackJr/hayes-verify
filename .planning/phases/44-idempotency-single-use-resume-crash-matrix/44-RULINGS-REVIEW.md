@@ -2018,3 +2018,65 @@ on your behalf. Is that closure acceptable?
   names; they are no longer unruled.
 - R44-95's delegation continues to apply to the loop around 44-23 (its checker, review and suite-timing
   questions), recorded as orchestrator selections. Unchanged: R44-75..R44-105.
+
+# Developer rulings on src gap plan 44-23 (R44-108..R44-109)
+
+Source: the developer's own AskUserQuestion selections (DEVELOPER rulings), two questions in one call, on
+2026-10-31, asked after gsd-planner wrote the draft `44-23-PLAN.md` (uncommitted, before any plan-checker
+round) and returned UNRULED ITEMS U1-U4. HEAD was `6874fcde90` and porcelain 269 (268 plus the draft plan).
+Each question marked one option "(Recommended)" (the planner's or orchestrator's recommendation). No
+free-text note was given.
+
+## R44-108, header "U1 finding" (verbatim)
+
+**Question:** Src gap plan 44-23 is drafted (not yet checked). Design: FINISH_SEAL learns to finish the one
+record shape a crash in the FAILED-interrupted seal leaves, so rows 84-85 now end in their final event
+(FAILED, exit 31) on the next ordinary invocation, and the finished run is byte-identical to row 86's. But,
+exactly like row 86, its seal check still reports TERMINAL_PACKAGE_PRESENCE_MISMATCH (the unverified package
+stays beside the FAILED record). Row 86 carries that finding under your R44-13. R44-106 ruled the final
+event, not this finding. How should rows 84-85's remaining finding be handled?
+
+**Options offered:**
+- "Exempt like row 86 (Recommended)": A new R44_106_FINISHED_ROWS = (84, 85) constant exempts exactly row
+  86's problem string for these two rows; SC5 counts as met for 84-85 with this named finding, citing this
+  ruling. Planner's recommendation.
+- "Widen R44-13 to 84-86": Fold 84-85 into R44_13_RULED_ROWS = (84, 85, 86), extending R44-13 itself rather
+  than adding a new constant.
+- "No exemption; re-plan": The finding must not be exempted; the planner redesigns (a seal-clean outcome
+  would change row 86 and overturn R44-13).
+
+**Selection (verbatim):** "Exempt like row 86 (Recommended)"
+
+## R44-109, header "U2-U4 edits" (verbatim)
+
+**Question:** 44-23 must change existing test lines because the fix flips pinned behaviour: 54 lines in the
+crash matrix (E1-E8) -- rows 84/85's expected outcome ('-'/33 to FAILED/31), EXTRA_SEAL_NEXT entries,
+SC5_UNRULED_EXCEPTION_ROWS (84, 85) to (), comments/docstring, one elif gaining the new constant, and
+deleting the 44-16 pin test_sc5_is_not_met_for_rows_84_and_85_under_r44_56 (replaced by a new test
+asserting no row is exempted from the final-event check). Plus src entry: 2 lines changed, 44 added. Also:
+12 older comments saying 'SC5 not met for rows 84-85' would be left as history, and the crash-matrix
+estimate refreshed 2 2. Permit these?
+
+**Options offered:**
+- "Permit all as named (Recommended)": Permit exactly E1-E8 (54 removed lines, named in the plan), leave the
+  12 older comments as history superseded by the new block header, and the 2 2 estimate refresh;
+  edit-check scripts verify the exact lines. 44-SECURITY.md rows citing the deleted pin are re-pointed at
+  the next secure-phase.
+- "Permit, but update comments": As above, plus also rewrite the 12 older 'SC5 not met' comments (more
+  non-additive lines, named in the plan).
+- "Keep the old pin": Do not delete test_sc5_is_not_met_for_rows_84_and_85_under_r44_56; the planner must
+  find a way to keep it (it asserts the old behaviour, so it would have to be inverted rather than kept).
+
+**Selection (verbatim):** "Permit all as named (Recommended)"
+
+**Scope.**
+- R44-108: rows 84-85's remaining TERMINAL_PACKAGE_PRESENCE_MISMATCH finding after the 44-23 fix is exempted
+  through a new R44_106_FINISHED_ROWS = (84, 85) constant naming exactly row 86's problem string; SC5 counts
+  as met for rows 84-85 with this named finding once 44-23 is verified. R44-13 is not widened.
+- R44-109 permits in 44-23 exactly the named crash-matrix edits E1-E8 (54 removed lines, including deleting
+  test_sc5_is_not_met_for_rows_84_and_85_under_r44_56, replaced by a new test), the src change to
+  src/hayes_verify/run_service_entry.py (2 lines changed, 44 added, under R44-106), the 2 2 crash-matrix
+  estimate refresh, and leaving the 12 older "SC5 not met" comments unedited as history. Edit-check scripts
+  verify the exact lines. The next gsd-secure-phase re-points the 44-SECURITY.md rows that cite the deleted
+  pin. Nothing else may be edited.
+- R44-95 continues to apply to the 44-23 checker/review/suite-timing loop. Unchanged: R44-75..R44-107.

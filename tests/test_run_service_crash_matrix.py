@@ -9137,3 +9137,32 @@ def test_no_other_tracked_src_module_introspects_frames() -> None:
         "update TRACKED_SRC_FRAME_REACH deliberately",
         found,
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-22: no swept src file keeps a CR after CRLF stripping (R44-97, PR44-02)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-97 is an orchestrator selection under R44-95 ("Fix additively in 44-22 (Recommended)"),
+# not a developer ruling. 44-21's HEAD-blob comparison accepts a file whose CR-stripped bytes
+# hash to its blob. If a src file is committed raw with CRLF and every CRLF then becomes CR CR
+# LF on disk, the stripped bytes equal the raw blob and that test passes, although the file now
+# reads with twice the lines and a different AST. Such a file keeps a CR after stripping. This
+# test asserts that no tracked src file does; the blob test is unchanged (T-44-107b). A file
+# committed raw with CRLF and unchanged still passes both. SC5 is still not met for rows 84-85
+# (R44-56).
+
+
+def test_no_swept_src_file_holds_a_cr_after_crlf_stripping() -> None:
+    """PR44-02, R44-97 (an orchestrator selection under R44-95): no `.py` file under `src` that
+    `git ls-files` lists holds a CR byte once every CRLF is replaced by LF, so the CR-stripped
+    branch of `test_every_swept_src_file_matches_its_head_blob` cannot pass a CR CR LF drift of
+    a file committed raw with CRLF."""
+    files = _tracked_src_python_files()
+    assert Path(entry.__file__).resolve() in [path.resolve() for path in files]
+    holding = [
+        path.relative_to(entry_tests.REPO_ROOT).as_posix()
+        for path in files
+        if b"\r" in path.read_bytes().replace(b"\r\n", b"\n")
+    ]
+    assert holding == [], holding

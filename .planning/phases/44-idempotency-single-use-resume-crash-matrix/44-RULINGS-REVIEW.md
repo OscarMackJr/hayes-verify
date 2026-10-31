@@ -1570,3 +1570,85 @@ NR44-04 ruling it is preceded in every case by a one-node pre-flight of the HEAD
   again. This supersedes R44-78's timing only.
 - Unchanged: R44-75..R44-84, R44-56 (rows 84-85, SC5 not met, a new ruling needed before
   re-verification); T-44-53c, T-44-55c, T-44-59c and T-44-66 stay unruled.
+
+# Gap plan 44-21 planner rulings (R44-90..R44-92)
+
+Source: the orchestrator's own AskUserQuestion, three questions in one call, on 2026-10-30. It was asked
+after gsd-planner wrote the draft `44-21-PLAN.md` (uncommitted, before any plan-checker round) and
+returned two UNRULED ITEMS plus a reading of R44-85 to confirm. Before asking, the orchestrator read crash
+matrix lines 8324-8326, 8338-8340, 8387, 8392, 8497, 8676-8677, 8741-8742 and 8758 at HEAD and confirmed
+they hold the text the planner named. HEAD was `917e8db802` and porcelain 269 (268 plus the draft plan).
+No option was marked "(Recommended)". No free-text note was given.
+
+## R44-90, header "NR44-02 edit" (verbatim)
+
+**Question:** Gap plan 44-21 is drafted (not committed). NR44-02 cannot be fixed additively as R44-86's
+option assumed: the Python-3.12-only pathlib lookups run at import in 44-20's committed lines (crash
+matrix 8324-8326 and 8338-8340), so on 3.13+ the file raises AttributeError before any appended code runs
+(I confirmed the lines; the planner reproduced it in memory). A real fix needs a named non-additive edit
+of 5 lines (8325, 8339, 8387, 8392: look the internals up with an _ABSENT default; 8497: the win32
+label-set gate also requires Python 3.12), plus 80 appended lines (numstat 85 5) with RED legs. Editing
+only 8325/8339 would let it collect but every enumeration check would fail on 3.13+. Caveat: 3.13 is not
+installed here; only 3.14 was measured. How should NR44-02 be handled?
+
+**Options offered:**
+- "Permit the 5-line edit": Allow 44-21 one named non-additive commit C editing exactly lines 8325, 8339,
+  8387, 8392 and 8497 (5 removed, 5 added) plus the 80-line appended block, checked by an edit-check
+  script; RED legs; T-44-114 mitigated.
+- "Accept: valid on 3.12 only": No edit; Task 3 dropped. Recorded as your accepted residual that the crash
+  matrix only collects on CPython 3.12, citing this ruling; T-44-114 becomes accept. Supersedes R44-86's
+  fix.
+- "Defer to tech debt": Task 3 dropped; NR44-02 carried as an open item beside WR44-03, recorded as open
+  (not accepted).
+
+**Selection (verbatim):** "Permit the 5-line edit"
+
+## R44-91, header "NR44-03 text" (verbatim)
+
+**Question:** R44-87 permitted only the comparison line of test_every_swept_src_file_matches_its_head_blob.
+The false wording ('git's autocrlf clean conversion'; this repo has core.autocrlf=false) also sits in
+44-20's section comment (crash matrix 8676-8677) and the test docstring (8741-8742), 4 lines. As drafted,
+44-21 leaves them and corrects the record in commit B's message and the SUMMARY (T-44-117). How should
+those 4 lines be handled?
+
+**Options offered:**
+- "Permit rewording them": Extend R44-87's edit commit B to those 4 named lines (comment 8676-8677,
+  docstring 8741-8742), rewording them to the true behaviour; numstat becomes 44 5 instead of 40 1,
+  checked by the edit-check script.
+- "Leave; correct in record": No edit of those lines; commit B's message and the SUMMARY record that the
+  in-file wording is wrong, citing this ruling.
+
+**Selection (verbatim):** "Permit rewording them"
+
+## R44-92, header "R44-85 read" (verbatim)
+
+**Question:** The planner's reading of R44-85 ('resolve every name bound to entry'): instead of tracking
+each binding form, the new sweep flags in every other tracked src module (a) any import, attribute or name
+run_service_entry and any star import from hayes_verify, and (b) any store, delete, setattr or delattr of
+any of entry's 93 globals on any base object. This catches all five reviewer spellings (RED legs
+predicted 19/19) and today flags 0 sites in the 81 other tracked src files, but it is stricter than the
+option's wording: no other module may reference entry at all (allowlist empty). Does that reading satisfy
+R44-85?
+
+**Options offered:**
+- "Yes, adopt it": The stricter 'no other module touches entry' sweep is the R44-85 fix; any future
+  legitimate reference must be added to the allowlist in a reviewed change.
+- "No, track bindings": Planner revises Task 1 to follow each binding form (annotated alias, parameter,
+  for target, walrus, package attribute chain) to entry, rather than banning any reference.
+
+**Selection (verbatim):** "Yes, adopt it"
+
+**Scope.**
+- R44-90 permits exactly one further named non-additive commit C in 44-21: crash matrix lines 8325, 8339,
+  8387, 8392 and 8497 (as numbered at HEAD `917e8db802`; the plan restates them at commit C's base), 5
+  removed and 5 added, plus the 80-line appended block, numstat 85 5, checked by an edit-check script, with
+  RED legs; T-44-114 is mitigated. This is how R44-86's fix is delivered.
+- R44-91 extends R44-87's edit commit B to four more named lines: the section comment at crash matrix
+  8676-8677 and the docstring at 8741-8742, reworded to the true behaviour; commit B's numstat becomes
+  44 5, checked by the edit-check script.
+- R44-92 adopts the planner's reading of R44-85: the new sweep bans any reference to run_service_entry
+  (import, attribute or name), any star import from hayes_verify, and any store, delete, setattr or
+  delattr of any entry global on any base, in every other tracked src module; the allowlist starts empty
+  and any future entry must be added in a reviewed change.
+- Every other change in 44-21 stays additive. No src change. R44-75..R44-89, R44-56, and the unruled status
+  of T-44-53c, T-44-55c, T-44-59c and T-44-66 are unchanged.

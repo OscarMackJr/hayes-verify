@@ -1911,3 +1911,54 @@ and only tighten the sweep. Keep them?
 
 **Scope.** R44-103 extends R44-102's widening by the two names; 44-22 stays fully additive. Everything else
 unchanged, including R44-56 and the unruled T-44-53c, T-44-55c, T-44-59c and T-44-66.
+
+# Review round 10 dispositions under R44-95 (R44-104..R44-105)
+
+Source: NOT a developer selection. Orchestrator selections under R44-95, taken on 2026-10-31 after
+`44-REVIEW-GAPCLOSURE-10.md` (QR44-01..04: 0 Critical, 0 Warning, 4 Info) was committed alone at
+`02e7600749`. HEAD was `02e7600749` and porcelain 268. Before selecting, the orchestrator read
+`qr44-probe-a.txt` (P1-pdb-commands: no frame sweep or 44-18 site; every static leg returns). The option
+marked "(Recommended)" is the one taken. The developer did not see these questions.
+
+## R44-104, header "QR44 Info"
+
+**Question:** Review round 10 found 0 Critical, 0 Warning and 4 Info. QR44-01: a pdb.Pdb driven by a command
+string can walk up the stack and store into entry's namespace; the reviewer places it inside R44-102's
+accepted frame class (it is frame introspection by an unlisted spelling). QR44-02: 44-22-SUMMARY.md:173 says
+"messages and paths are never sites", but strings passed to a call are flagged (errs toward flagging; 0
+sites today). QR44-03: the docstring at crash matrix 9157-9160 says the CR-stripped branch "cannot pass" a
+CR CR LF drift; the branch does pass it, and only the separate PR44-02 node fails. QR44-04:
+logging.traceback.walk_stack (R44-102 class) and a variable field string to string.Formatter().get_field
+(R44-82 class) are not flagged. How should QR44-01..04 be disposed?
+
+**Options:**
+- "Accept all four; correct the record (Recommended)": no code change. QR44-01 and QR44-04 are recorded as
+  found spellings inside the classes accepted by R44-102 and R44-82 (P1 pdb command strings; walk_stack;
+  variable get_field strings). QR44-02's true statement: string constants that are call arguments are
+  checked, so a message or path passed to a call can be flagged; docstrings and non-argument strings are
+  not. QR44-03's true statement: the HEAD-blob test's CR-stripped branch does pass a CR CR LF drift against
+  a raw-CRLF blob; test_no_swept_src_file_holds_a_cr_after_crlf_stripping is what fails it, so both nodes
+  must run together. These statements supersede the inaccurate wording at 44-22-SUMMARY.md:173 and crash
+  matrix 9157-9160.
+- "Fix QR44-01 in 44-23": additive block flagging imports of pdb/bdb and the name breakpoint, with RED legs.
+- "Fix QR44-01 and QR44-03 in 44-23": as above plus a named non-additive docstring edit.
+
+**Selection (orchestrator under R44-95):** "Accept all four; correct the record (Recommended)"
+
+## R44-105, header "Full suite"
+
+**Question:** R44-99 put the governed full suite after 44-22 and its review, and said to ask again if that
+review led to another plan. R44-104 creates no further plan. Which plan is last?
+
+**Options:**
+- "44-22 is last; run it now (Recommended)": 44-22 is the last gap plan before the governed full suite. Run
+  R44-88's pre-flight (test_every_swept_src_file_matches_its_head_blob alone, and git diff --quiet -- src),
+  stop if either fails, then the governed six-shard full suite on HEAD, before gsd-secure-phase.
+- "Plan 44-23 first".
+
+**Selection (orchestrator under R44-95):** "44-22 is last; run it now (Recommended)"
+
+**Scope.** R44-104 accepts QR44-01..04 as orchestrator selections under R44-95 and records the corrected
+statements above. R44-105 names 44-22 as the last gap plan before the governed full suite. Unchanged: R44-56
+(rows 84-85, SC5 not met) still needs a developer ruling before re-verification; T-44-53c, T-44-55c,
+T-44-59c and T-44-66 stay unruled.

@@ -1962,3 +1962,59 @@ review led to another plan. R44-104 creates no further plan. Which plan is last?
 statements above. R44-105 names 44-22 as the last gap plan before the governed full suite. Unchanged: R44-56
 (rows 84-85, SC5 not met) still needs a developer ruling before re-verification; T-44-53c, T-44-55c,
 T-44-59c and T-44-66 stay unruled.
+
+# Developer rulings after gsd-secure-phase (R44-106..R44-107)
+
+Source: the developer's own AskUserQuestion selections (DEVELOPER rulings, not orchestrator selections),
+two questions in one call, on 2026-10-31. They were asked after `44-SECURITY.md` was committed alone at
+`73ea32d136` (214 items, 213 closed, threats_open 1: SC5-R44-56). HEAD was `73ea32d136` and porcelain 268.
+No option was marked "(Recommended)". No free-text note was given.
+
+## R44-106, header "Rows 84-85" (verbatim)
+
+**Question:** Phase 44 has reached the point R44-95 leaves to you. Everything up to here ran unattended: gap
+plans 44-21 and 44-22 are done and reviewed (last review: 0 Critical, 0 Warning), the governed full suite
+passed (8459 passed, 13 expected failures, union PROBLEMS 0; 44-FULL-SUITE-2.md), and gsd-secure-phase wrote
+44-SECURITY.md (73ea32d136): 213 of 214 items closed. The one open item is SC5 for crash-matrix rows 84-85
+(R44-56): a crash inside the FAILED-interrupted seal of VERIFY_PACKAGE_THEN_SEAL leaves a consumed run with
+no final event, exit 33 forever. It is pinned by a test but not fixed (src unchanged since 44-11).
+Re-verification cannot pass while it is open. How should rows 84-85 be handled?
+
+**Options offered:**
+- "Fix in a src gap plan": Plan 44-23, a src change so a crash in the FAILED-interrupted seal still ends in
+  a final event (or a defined recoverable state), with RED legs, checker, execution, review, then the full
+  suite again (~3.5 h) and secure-phase again.
+- "Accept as your residual": Record rows 84-85 as your accepted residual (SC5 met with a named, accepted
+  exception); 44-SECURITY.md gets an accepted-risk entry citing this ruling, and re-verification proceeds.
+- "Defer to a later phase": SC5 stays not met for rows 84-85; it is carried as tech debt into a later phase,
+  and re-verification records Phase 44 as gaps_found on that item.
+
+**Selection (verbatim):** "Fix in a src gap plan"
+
+## R44-107, header "4 old rows" (verbatim)
+
+**Question:** The security auditor marked the four never-ruled threats T-44-53c, T-44-55c, T-44-59c and
+T-44-66 as CLOSED because later plans added mitigations for what they describe (rows and completeness
+checks from 44-14..44-16 under R44-51/R44-53; R44-54 and the full suite for T-44-59c). It accepted nothing
+on your behalf. Is that closure acceptable?
+
+**Options offered:**
+- "Closed by later mitigation": Record your ruling that T-44-53c, T-44-55c, T-44-59c and T-44-66 are closed
+  by the later mitigations the audit names; they stop being 'unruled'.
+- "Mark as superseded": Record them as superseded by the named later rows rather than closed in their own
+  right.
+- "Review each first": I put each one to you separately with its evidence before anything is recorded.
+
+**Selection (verbatim):** "Closed by later mitigation"
+
+**Scope.**
+- R44-106 supersedes R44-56's open status as to disposition: rows 84-85 are to be FIXED by a src gap plan
+  44-23 (a crash inside the FAILED-interrupted seal of VERIFY_PACKAGE_THEN_SEAL must still end in a final
+  event, or in a defined recoverable state), with RED legs, plan-checker, execution and a review round,
+  followed by the governed full suite again and gsd-secure-phase again. SC5 stays not met until that fix is
+  verified. A src change is authorized for this purpose only; everything CLAUDE.md section Scope forbids
+  stays forbidden.
+- R44-107: T-44-53c, T-44-55c, T-44-59c and T-44-66 are closed by the later mitigations 44-SECURITY.md
+  names; they are no longer unruled.
+- R44-95's delegation continues to apply to the loop around 44-23 (its checker, review and suite-timing
+  questions), recorded as orchestrator selections. Unchanged: R44-75..R44-105.

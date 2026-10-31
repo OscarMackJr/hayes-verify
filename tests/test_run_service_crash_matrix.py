@@ -3816,11 +3816,11 @@ def test_only_the_criteria_writing_faults_leave_the_case_tree_changed(
 # observes every publish of that invocation (prefix 0), so a publish added in the RESUME branch
 # body is caught too.
 #
-# SC5 is NOT met for rows 84-85 under R44-56: a crash inside the VERIFY FAILED-interrupted seal
-# leaves a consumed run without an outcome. Open until the developer rules again before
-# re-verification. Rows 84-85 are pinned as unchanged src behaves today and exempted from exactly
-# two SC5 checks only through `SC5_UNRULED_EXCEPTION_ROWS`. Row 86 stays under R44-13 through
-# `R44_13_RULED_ROWS`. T-44-66 is not accepted by this.
+# R44-56 pinned SC5 as NOT met for rows 84-85: a crash inside the VERIFY FAILED-interrupted seal
+# left a consumed run without an outcome. R44-106 ("Fix in a src gap plan") superseded that: since
+# 44-23, FINISH_SEAL finishes that record, so rows 84-85 end in their final event, and their one
+# remaining seal finding, row 86's, is exempted through `R44_106_FINISHED_ROWS`.
+# `SC5_UNRULED_EXCEPTION_ROWS` is empty. Row 86 stays under R44-13 through `R44_13_RULED_ROWS`.
 
 # path: the clean-run publish index and side the sealing invocation starts from, or None for a
 # fresh case. The key order is the table's path order.
@@ -3952,8 +3952,18 @@ EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
         "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
         None,
     ),
-    84: ([], None, None, "STORE_LOG_NOT_INTACT"),
-    85: ([], None, None, "STORE_LOG_NOT_INTACT"),
+    84: (
+        ["0007-FAILED.json"],
+        "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
+    85: (
+        ["0007-FAILED.json"],
+        "053498a10e9ba451e406bc164e34d0940c59cda2dbf57c7b41b8e12b46d9cba3",
+        None,
+        "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+    ),
     86: ([], None, None, "STORE_LOG_NOT_INTACT"),
     87: (
         [
@@ -4083,11 +4093,10 @@ EXTRA_SEAL_CONSUMED_EVENTS: Final[dict[str, list[str]]] = {
 # runs again and acquires once. Its acquisitions over all invocations are still 1.
 EXTRA_ACQUIRING_ROWS: Final[tuple[int, ...]] = (87,)
 
-# R44-56, "Pin as a named SC5 exception": SC5 is NOT met for these rows (a consumed run without an
-# outcome). Open until the developer rules again before re-verification. This accepts nothing and
-# authorizes no src change; the rows are pinned as unchanged src behaves today, and exempted from
-# exactly these two SC5 checks only through this constant.
-SC5_UNRULED_EXCEPTION_ROWS: Final[tuple[int, ...]] = (84, 85)
+# R44-56, "Pin as a named SC5 exception", superseded as to disposition by R44-106 ("Fix in a src
+# gap plan"): no row is exempted from the final-event check any more. The constant stays, empty,
+# so that exemption cannot quietly return.
+SC5_UNRULED_EXCEPTION_ROWS: Final[tuple[int, ...]] = ()
 SC5_UNRULED_EXCEPTION_PROBLEMS: Final[tuple[str, ...]] = (
     "SC5 final_event_last: the run does not end with its final event",
     "SC5 seal_problems: ('TERMINAL_RECORD_ORPHANED',)",
@@ -4097,6 +4106,9 @@ R44_13_RULED_ROWS: Final[tuple[int, ...]] = (86,)
 R44_13_RULED_PROBLEMS: Final[tuple[str, ...]] = (
     "SC5 seal_problems: ('TERMINAL_PACKAGE_PRESENCE_MISMATCH',)",
 )
+# R44-106: rows 84-85, finished by FINISH_SEAL to the run row 86's seal leaves, carry exactly row
+# 86's finding (`R44_13_RULED_PROBLEMS`) and are exempted from it as row 86 is.
+R44_106_FINISHED_ROWS: Final[tuple[int, ...]] = (84, 85)
 
 # By hand, never generated, in `RECOVERY_ROWS`'s columns: row, path, publish name, side,
 # next-invocation action, end state, exit, stopped_at, acquisitions (next invocation, all
@@ -4122,8 +4134,8 @@ EXTRA_SEAL_ROWS: Final[tuple[tuple, ...]] = (
         "terminal.json",
         "after",
         "FINISH_SEAL",
-        "-",
-        33,
+        "FAILED",
+        31,
         "EVALUATING",
         (0, 1),
         0,
@@ -4136,8 +4148,8 @@ EXTRA_SEAL_ROWS: Final[tuple[tuple, ...]] = (
         "0007-FAILED.json",
         "before",
         "FINISH_SEAL",
-        "-",
-        33,
+        "FAILED",
+        31,
         "EVALUATING",
         (0, 1),
         0,
@@ -4495,7 +4507,8 @@ EXTRA_SEAL_TABLE: Final[dict] = {
 def extra_seal_row_problems(row: tuple, observed: dict) -> list[str]:
     """`recovery_row_problems` with every SC5 check run on every row, then: for a row in
     `EXTRA_ACQUIRING_ROWS`, only the "SC5 acq_next" problem dropped (the column is still compared
-    exactly); for a row in `SC5_UNRULED_EXCEPTION_ROWS` (R44-56) or `R44_13_RULED_ROWS` (R44-13),
+    exactly); for a row in `SC5_UNRULED_EXCEPTION_ROWS` (R44-56, now empty), `R44_13_RULED_ROWS`
+    (R44-13) or `R44_106_FINISHED_ROWS` (R44-106, row 86's problems),
     each named exempted string removed exactly once, and one that is not observed reported; and
     any consumption problem reported."""
     problems = recovery_row_problems(row, {**observed, "consumption_problems": []})
@@ -4503,7 +4516,7 @@ def extra_seal_row_problems(row: tuple, observed: dict) -> list[str]:
         problems = [problem for problem in problems if not problem.startswith("SC5 acq_next")]
     if row[0] in SC5_UNRULED_EXCEPTION_ROWS:
         exempted: tuple[str, ...] = SC5_UNRULED_EXCEPTION_PROBLEMS
-    elif row[0] in R44_13_RULED_ROWS:
+    elif row[0] in R44_13_RULED_ROWS or row[0] in R44_106_FINISHED_ROWS:
         exempted = R44_13_RULED_PROBLEMS
     else:
         exempted = ()
@@ -4752,42 +4765,6 @@ def test_the_finish_plant_fires_on_every_finish_seal_state_and_the_sited_ones_do
         )
         monkeypatch.undo()
         assert [name for name, names in sited.items() if "phantom.json" in names] == [path], sited
-
-
-def test_sc5_is_not_met_for_rows_84_and_85_under_r44_56(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """R44-56, Scope: "44-16 pins rows 84-85 as unchanged src behaves today, in a separately
-    named exception constant with its own test, and the plan and its SUMMARY state that SC5 is
-    not met for these two rows. It accepts nothing and authorizes no src change. SC5 stays open
-    for rows 84-85 until the developer rules again, which must happen before Phase 44 is
-    re-verified. Row 86 remains under R44-13."
-
-    SC5 is not met for rows 84-85, open until ruled again before re-verification. This pins the
-    exemption so it cannot quietly grow: without the constant, rows 84 and 85 report exactly
-    these two SC5 problems, and row 86 exactly its one."""
-    assert SC5_UNRULED_EXCEPTION_ROWS == (84, 85)
-    assert SC5_UNRULED_EXCEPTION_PROBLEMS == (
-        "SC5 final_event_last: the run does not end with its final event",
-        "SC5 seal_problems: ('TERMINAL_RECORD_ORPHANED',)",
-    )
-    assert R44_13_RULED_ROWS == (86,)
-    assert R44_13_RULED_PROBLEMS == ("SC5 seal_problems: ('TERMINAL_PACKAGE_PRESENCE_MISMATCH',)",)
-    assert set(SC5_UNRULED_EXCEPTION_ROWS).isdisjoint(R44_13_RULED_ROWS)
-    exempted = {*SC5_UNRULED_EXCEPTION_ROWS, *R44_13_RULED_ROWS}
-    assert [row[0] for row in EXTRA_SEAL_ROWS if row[0] in exempted] == [84, 85, 86]
-    rows = {row[0]: row for row in EXTRA_SEAL_ROWS}
-    for number, expected in (
-        (84, list(SC5_UNRULED_EXCEPTION_PROBLEMS)),
-        (85, list(SC5_UNRULED_EXCEPTION_PROBLEMS)),
-        (86, list(R44_13_RULED_PROBLEMS)),
-    ):
-        driven = drive_seal_row(EXTRA_SEAL_TABLE, rows[number], tmp_path, monkeypatch)
-        monkeypatch.undo()
-        raw = recovery_row_problems(
-            rows[number], {**driven["observed"], "consumption_problems": []}
-        )
-        assert raw == expected, (number, raw)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -9166,3 +9143,205 @@ def test_no_swept_src_file_holds_a_cr_after_crlf_stripping() -> None:
         if b"\r" in path.read_bytes().replace(b"\r\n", b"\n")
     ]
     assert holding == [], holding
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-23: a crash inside the VERIFY FAILED-interrupted seal still ends in its final
+# event (R44-106)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-106 ("Fix in a src gap plan", a developer ruling): a crash inside the FAILED-interrupted
+# seal of VERIFY_PACKAGE_THEN_SEAL must still end in a final event. Rows 84-85 leave the FAILED
+# record durable beside the package the rebuild could not verify; FINISH_SEAL now finishes it
+# through `entry._finishable_beside_stray_package`, so the next invocation appends the final
+# event the crash cut off. The finished run is byte for byte the run row 86's uncrashed seal
+# leaves, so it carries row 86's one seal finding and its duplicate is R44-13's exit 33.
+# Comments and docstrings above that say SC5 is not met for rows 84-85 record R44-56 as it stood
+# before 44-23; R44-106 supersedes them. 44-16's pin of the R44-56 exemption is replaced by
+# `test_no_row_is_exempted_from_the_final_event_check_under_r44_106` below.
+
+R44_106_REFERENCE_ROW_NUMBER: Final[int] = 86
+
+
+def _r44_106_drive(
+    number: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[dict[str, Path], dict, dict, list[str]]:
+    """Row `number`'s sealing invocation crashed at its boundary, then one ordinary next
+    invocation, as `drive_seal_row` does; returns the roots, the next invocation's arguments,
+    its envelope and its publishes. The rebindings are left for the caller's
+    `monkeypatch.undo()`."""
+    [row] = [candidate for candidate in EXTRA_SEAL_ROWS if candidate[0] == number]
+    path, side = row[1], row[3]
+    index = _seal_key(EXTRA_SEAL_TABLE, row)[1]
+    prefix = EXTRA_SEAL_TABLE["prefix"][path]
+    roots, overrides = _seal_case(EXTRA_SEAL_TABLE, path, tmp_path, monkeypatch)
+    with pytest.raises(SimulatedCrash):
+        _run_sealing(
+            EXTRA_SEAL_TABLE,
+            path,
+            roots,
+            overrides,
+            crashing_seam(prefix + index, side, []),
+            monkeypatch,
+        )
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    arguments = _seal_arguments(EXTRA_SEAL_TABLE, path, roots, overrides, sealing=False)
+    envelope = _run(roots["store_root"], roots["repository_root"], **arguments)
+    monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    return roots, arguments, envelope, published
+
+
+def _r44_106_records(store_root: Path) -> list[tuple[str, bytes | None]]:
+    """The store tree without the crash's own temporary files (`.record-*.tmp`)."""
+    return [item for item in _target_snapshot(store_root) if "/.record-" not in f"/{item[0]}"]
+
+
+def test_rows_84_and_85_finish_to_the_run_row_86_seals_under_r44_106(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-106: after a crash inside the VERIFY FAILED-interrupted seal (rows 84, 85), the next
+    invocation appends the final event citing the durable record: FAILED
+    SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION, exit 31, the record's sha256, no package digest, one
+    publish. The store then equals, byte for byte, the store row 86 leaves (the seal completed
+    before the crash), so the only SC5 finding left is row 86's, under R44-13, and a further
+    duplicate is R44-13's exit 33 with nothing written."""
+    reference_roots, _arguments, reference, _published = _r44_106_drive(
+        R44_106_REFERENCE_ROW_NUMBER, tmp_path, monkeypatch
+    )
+    monkeypatch.undo()
+    assert reference["reason_code"] == "STORE_LOG_NOT_INTACT", reference
+    expected_tree = _r44_106_records(reference_roots["store_root"])
+    expected_terminal = EXTRA_SEAL_ENVELOPES["verify_failed"][4]
+    for number in R44_106_FINISHED_ROWS:
+        roots, arguments, envelope, published = _r44_106_drive(number, tmp_path, monkeypatch)
+        monkeypatch.undo()
+        assert envelope["submission"] == store.SUBMISSION_RUN_OPENED, (number, envelope)
+        assert envelope["terminal_state"] == lifecycle.FAILED, (number, envelope)
+        assert envelope["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", envelope
+        assert envelope["terminal_record_sha256"] == expected_terminal, (number, envelope)
+        assert envelope["package_sha256"] is None, (number, envelope)
+        assert entry.exit_code_of(envelope) == 31, (number, envelope)
+        assert published == ["0007-FAILED.json"], (number, published)
+        state = _sealed_state(roots["store_root"], roots["repository_root"], BASELINE_RUN_ID)
+        assert chain.current_state(state["events"]) == lifecycle.FAILED, number
+        assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",), number
+        assert _r44_106_records(roots["store_root"]) == expected_tree, number
+        before = _target_snapshot(roots["store_root"])
+        again = _run(roots["store_root"], roots["repository_root"], **arguments)
+        assert again["submission"] == "RUN_EXISTS", (number, again)
+        assert again["reason_code"] == "STORE_LOG_NOT_INTACT", (number, again)
+        assert entry.exit_code_of(again) == 33, (number, again)
+        assert _target_snapshot(roots["store_root"]) == before, number
+
+
+def test_the_stray_package_finish_is_narrow_under_r44_106(tmp_path: Path) -> None:
+    """R44-106: `_finishable_beside_stray_package` finishes only the VERIFY arm's FAILED record.
+    Each residue is built with the store's own functions (44-07's `_residue`): a log at the
+    named state, a ledger record naming this run, another run or none, the golden package, and
+    a FAILED record with the named reason and `stopped_at`. The last refused leg's record has
+    every field the helper reads in its finishable form but is built over a foreign manifest
+    (another Hayes code commit), so only the seal predicate refuses it. The two finishable
+    shapes end in `0007-FAILED.json` with exit 31; every other shape is refused, exit 33, store
+    unchanged."""
+    import test_run_service_resume as resume_tests
+
+    interrupted = "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"
+    finished = (
+        ("EVALUATING", "this", interrupted, "EVALUATING", False),
+        ("EVALUATING", None, interrupted, "EVALUATING", False),
+    )
+    refused = (
+        ("ACQUIRING", "this", interrupted, "ACQUIRING", False),
+        ("EVALUATING", "other", interrupted, "EVALUATING", False),
+        ("EVALUATING", "this", "SVC_RUN_RAISED_UNEXPECTEDLY", "EVALUATING", False),
+        ("EVALUATING", "this", interrupted, "ACQUIRING", False),
+        ("EVALUATING", "this", interrupted, "EVALUATING", True),
+    )
+    for leg in (*finished, *refused):
+        last_state, ledger, reason_code, stopped_at, foreign = leg
+        store_root, repository_root = _case(tmp_path)
+        roots = {"store_root": store_root, "repository_root": repository_root}
+        run_id = resume_tests._residue(
+            store_root,
+            repository_root,
+            events=resume_tests.THROUGH[last_state],
+            ledger=ledger,
+            package=True,
+            terminal_state=None if foreign else "FAILED",
+            reason_code=reason_code,
+            stopped_at=stopped_at,
+        )
+        assert run_id == BASELINE_RUN_ID, leg
+        if foreign:
+            manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
+            manifest = chain.manifest_document(manifest_bytes)
+            other = {**manifest, "hayes_code_commit": "1" * 40}
+            assert other != manifest, leg
+            record = resume_tests.terminal.terminal_record_for(
+                manifest=other,
+                manifest_sha256=chain.sha256_hex(chain.record_bytes(other)),
+                terminal_state="FAILED",
+                stopped_at=stopped_at,
+                reason_code=reason_code,
+                cause_code=None,
+                package=None,
+                sealed_at_utc=resume_tests.NOW,
+            )
+            store.publish_terminal_record(chain.record_bytes(record), run_id=run_id, **roots)
+        before = _target_snapshot(store_root)
+        envelope = resume_tests._next(store_root, repository_root)
+        names = _sealed_state(store_root, repository_root, run_id)["names"]
+        if leg in finished:
+            assert envelope["terminal_state"] == lifecycle.FAILED, (leg, envelope)
+            assert envelope["reason_code"] == reason_code, (leg, envelope)
+            assert entry.exit_code_of(envelope) == 31, (leg, envelope)
+            assert names[-1] == "0007-FAILED.json", (leg, names)
+        else:
+            assert envelope["reason_code"] == "STORE_LOG_NOT_INTACT", (leg, envelope)
+            assert entry.exit_code_of(envelope) == 33, (leg, envelope)
+            assert _target_snapshot(store_root) == before, leg
+
+
+def test_the_stray_package_finish_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-106, in memory: with `_finishable_beside_stray_package` answering False, row 84's
+    next invocation is again STORE_LOG_NOT_INTACT, exit 33, with no final event (the R44-56
+    behaviour); restored, it is FAILED, exit 31, ending in its final event."""
+    monkeypatch.setattr(entry, "_finishable_beside_stray_package", lambda *_arguments: False)
+    roots, _arguments, disarmed, _published = _r44_106_drive(84, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert disarmed["reason_code"] == "STORE_LOG_NOT_INTACT", disarmed
+    assert entry.exit_code_of(disarmed) == 33
+    state = _sealed_state(roots["store_root"], roots["repository_root"], BASELINE_RUN_ID)
+    assert chain.current_state(state["events"]) == lifecycle.EVALUATING
+    roots, _arguments, restored, _published = _r44_106_drive(84, tmp_path, monkeypatch)
+    monkeypatch.undo()
+    assert restored["terminal_state"] == lifecycle.FAILED, restored
+    assert entry.exit_code_of(restored) == 31
+    state = _sealed_state(roots["store_root"], roots["repository_root"], BASELINE_RUN_ID)
+    assert chain.current_state(state["events"]) == lifecycle.FAILED
+
+
+def test_no_row_is_exempted_from_the_final_event_check_under_r44_106(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R44-106 replaces 44-16's R44-56 pin. No row is exempted from the final-event check:
+    `SC5_UNRULED_EXCEPTION_ROWS` is empty, and rows 84, 85 and 86 each report, before any
+    exemption, exactly row 86's one R44-13 problem. The exemptions cannot quietly grow."""
+    assert SC5_UNRULED_EXCEPTION_ROWS == ()
+    assert R44_106_FINISHED_ROWS == (84, 85)
+    assert R44_13_RULED_ROWS == (86,)
+    assert R44_13_RULED_PROBLEMS == ("SC5 seal_problems: ('TERMINAL_PACKAGE_PRESENCE_MISMATCH',)",)
+    assert set(R44_106_FINISHED_ROWS).isdisjoint(R44_13_RULED_ROWS)
+    exempted = {*SC5_UNRULED_EXCEPTION_ROWS, *R44_106_FINISHED_ROWS, *R44_13_RULED_ROWS}
+    assert [row[0] for row in EXTRA_SEAL_ROWS if row[0] in exempted] == [84, 85, 86]
+    rows = {row[0]: row for row in EXTRA_SEAL_ROWS}
+    for number in (84, 85, 86):
+        driven = drive_seal_row(EXTRA_SEAL_TABLE, rows[number], tmp_path, monkeypatch)
+        monkeypatch.undo()
+        raw = recovery_row_problems(
+            rows[number], {**driven["observed"], "consumption_problems": []}
+        )
+        assert raw == list(R44_13_RULED_PROBLEMS), (number, raw)

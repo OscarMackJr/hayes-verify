@@ -762,8 +762,8 @@ def _sealed_consistent(
     """True exactly when the R43-05 cross-check `seal_problems` finds nothing over the given
     manifest, events, terminal bytes and package bytes and, when a package is present, the
     terminal record cites the package's sha256 (D44-08). The one seal check of this module:
-    `_on_disk_state` and `_finishable` each call it, looked up by name at call time (R44-36).
-    Never raises."""
+    `_on_disk_state`, `_finishable` and `_finishable_beside_stray_package` (the last with the
+    package left out) each call it, looked up by name at call time (R44-36). Never raises."""
     if (
         terminal.seal_problems(
             manifest_bytes=manifest_bytes,
@@ -793,15 +793,18 @@ def _finishable(state: dict, event_bytes: bytes, event_name: str) -> bool:
 
 
 def _finishable_beside_stray_package(state: dict, event_bytes: bytes, event_name: str) -> bool:
-    """True exactly when FINISH_SEAL may finish the record the FAILED-interrupted arm of
-    VERIFY_PACKAGE_THEN_SEAL publishes beside the package it could not verify (R44-106,
-    D44-14): the log stops at EVALUATING with this run's ledger record or none, a package is
-    stored, the stored record is FAILED SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION with a null cause,
-    a null package digest and `stopped_at` EVALUATING, and `_sealed_consistent` holds over the
-    stored manifest, the stored events plus the would-be final event and the stored terminal
-    bytes with the package left out. The finished run is byte for byte the one that seal leaves
-    when nothing interrupts it, whose duplicate R44-13 answers with exit 33. Looked up by name at
-    call time. Never raises."""
+    """True when FINISH_SEAL may finish a stored FAILED record beside a stored package (R44-106,
+    R44-110, D44-14): the log stops at EVALUATING with this run's ledger record or none, a
+    package is stored, the stored record is FAILED with reason
+    SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION or SVC_RUN_RAISED_UNEXPECTEDLY, a null cause, a null
+    package digest and `stopped_at` EVALUATING, and `_sealed_consistent` holds over the stored
+    manifest, the stored events plus the would-be final event and the stored terminal bytes
+    with the package left out. It cannot tell the VERIFY arm's FAILED-interrupted record from
+    the identical record SEAL_FAILED_INTERRUPTED (R11) publishes, and it checks only that a
+    package is stored, never its bytes: any bytes at `package.json`, from any origin, pass.
+    The finished run is byte for byte the one the same seal leaves when nothing interrupts it,
+    and its duplicate is exit 33, as row 86's is under R44-13. Looked up by name at call time.
+    Never raises."""
     decision = state["decision"]
     if (
         decision["last_state"] != lifecycle.EVALUATING
@@ -813,7 +816,8 @@ def _finishable_beside_stray_package(state: dict, event_bytes: bytes, event_name
     if not (
         isinstance(record, dict)
         and record.get("terminal_state") == lifecycle.FAILED
-        and record.get("reason_code") == terminal.SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION
+        and record.get("reason_code")
+        in (terminal.SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION, terminal.SVC_RUN_RAISED_UNEXPECTEDLY)
         and record.get("cause_code") is None
         and record.get("package_sha256") is None
         and record.get("stopped_at") == lifecycle.EVALUATING
@@ -954,7 +958,7 @@ def _existing_run(
     post-build checks match, else FAILED interrupted, never publishing a package, as is an
     uncoded error in `_verified_rebuild` (R44-27); FINISH_SEAL
     appends the final event citing the stored terminal record when `_finishable`, or when
-    `_finishable_beside_stray_package` holds for the VERIFY arm's FAILED record (R44-106), else
+    `_finishable_beside_stray_package` holds for a FAILED record beside a package (R44-110), else
     `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
     during recovery is exit 33 with the run id, and the run is left for the next invocation.
 
@@ -1117,8 +1121,8 @@ def _existing_run(
             except (TypeError, KeyError, ValueError):
                 return not_intact
             event_bytes = chain.record_bytes(event)
-            # R44-106: the VERIFY arm's FAILED record beside its unverified package is finished
-            # too, so a crash inside that seal still ends in its final event.
+            # R44-106, R44-110: a FAILED interrupted or RAISED record beside a stored package is
+            # finished too, so a crash between that record and its final event still ends in it.
             if not (
                 globals()["_finishable"](found, event_bytes, name)
                 or globals()["_finishable_beside_stray_package"](found, event_bytes, name)

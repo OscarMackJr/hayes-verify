@@ -1728,3 +1728,83 @@ commits.
   (no live run, push, merge, workflow dispatch or binding activation).
 - Unchanged: R44-75..R44-94; T-44-53c, T-44-55c, T-44-59c and T-44-66 stay unruled unless a question taken
   under R44-95 names them.
+
+# Review round 9 dispositions under R44-95 (R44-96..R44-99)
+
+Source: NOT a developer selection. These are orchestrator selections under R44-95 (the developer's
+delegation "go as far as you can, eg. gap phases, unattended using recommended options"), taken on
+2026-10-31 after `44-REVIEW-GAPCLOSURE-9.md` (PR44-01..03: 0 Critical, 2 Warning, 1 Info) was committed
+alone at `3a2b3c7980`. HEAD was `3a2b3c7980` and porcelain 268. Before selecting, the orchestrator read the
+reviewer's probe output (scratch `pr44-probe-a.txt`: F1-getframe-f_locals and both F2-traceback-f_locals
+legs fail 0 of 19 static tests; SEMANTIC shows entry._pinned_records_bound rebound and the table returning
+None; G1 every-CRLF-to-CRCRLF returns while the AST differs; G0 returns, G2 and G3 fail) and
+`pr44-314-all.txt` (679 passed on CPython 3.14.4). Each question below is written as it would have been
+asked; the option marked "(Recommended)" is the one taken. The developer did not see these questions.
+
+## R44-96, header "PR44-01"
+
+**Question:** PR44-01 (Warning): another tracked src module can rebind an entry global without naming entry,
+by walking the call stack (sys._getframe or exc.__traceback__.tb_frame) to _first_refusal's frame and
+writing through f_locals into its `namespace` (entry's globals). Real call paths exist (chain.sha256_hex,
+fixture_run.document_kind_of). No static test fires. How should it be disposed?
+
+**Options:**
+- "Fix in 44-22 (Recommended)": test-only, additive: a sweep
+  test_no_other_tracked_src_module_introspects_frames with an empty allowlist flagging frame and
+  traceback introspection (_getframe, f_back, f_locals, tb_frame, tb_next, gi_frame, cr_frame, ag_frame,
+  __traceback__, exc_info, settrace, setprofile, monitoring, call_tracing, and imports of traceback), RED
+  legs F1/F2, T-44-113b amended.
+- "Accept as residual": recorded as accepted under R44-82's open-ended class.
+- "Defer to tech debt".
+
+**Selection (orchestrator under R44-95):** "Fix in 44-22 (Recommended)"
+
+## R44-97, header "PR44-02"
+
+**Question:** PR44-02 (Warning): 44-21's CR-stripped acceptance branch lets a real change through when a src
+file is committed raw with CRLF and every CRLF then becomes CR CR LF on disk (G1 returns; the AST differs).
+Latent today (all HEAD src blobs LF; 0 of 82 files keep a CR after stripping). How should it be disposed?
+
+**Options:**
+- "Fix additively in 44-22 (Recommended)": add test_no_swept_src_file_holds_a_cr_after_crlf_stripping
+  (no tracked src file holds a CR after CRLF-to-LF stripping), G1 as a RED leg, G0/Z1 as returning legs,
+  T-44-107b's residual extended. No existing line edited.
+- "Edit line 8758 in 44-22": a named one-line non-additive edit of the comparison.
+- "Accept as residual".
+
+**Selection (orchestrator under R44-95):** "Fix additively in 44-22 (Recommended)"
+
+## R44-98, header "PR44-03"
+
+**Question:** PR44-03 (Info): on 3.13+ line 8497 skips the enumeration label-set check (the 3.14 set is a
+stable 7 labels) and the docstring still says "nine"; the independent C os.scandir reader still backs it,
+so it does not fail open. How should it be disposed?
+
+**Options:**
+- "Accept; correct the record (Recommended)": no code change; 44-22's SUMMARY records the skip and the
+  stale "nine" wording as accepted, citing this selection.
+- "Pin the 3.14 set in 44-22": additive pin of the 7-label set for 3.14.
+
+**Selection (orchestrator under R44-95):** "Accept; correct the record (Recommended)"
+
+## R44-99, header "Full suite"
+
+**Question:** R44-89 put the governed full suite after 44-21 and its review, and said to ask again if that
+review led to another plan. R44-96/R44-97 create gap plan 44-22. When should the full suite run?
+
+**Options:**
+- "After 44-22 and its review (Recommended)": once, after 44-22 is executed and reviewed, preceded by
+  R44-88's pre-flight; if that review leads to yet another plan, ask again.
+- "Now, and again after 44-22".
+
+**Selection (orchestrator under R44-95):** "After 44-22 and its review (Recommended)"
+
+**Scope.**
+- R44-96 and R44-97 authorize one test-only, fully additive gap plan 44-22 (no line edits, no src change)
+  that fixes PR44-01 and PR44-02 as the selected options describe, followed by plan-checker, execution and a
+  review round. The crash-matrix entry's 2 2 refresh in tests/suite_estimates.json in each 44-22 commit is
+  selected on the same footing as R44-93.
+- R44-98 accepts PR44-03 as an orchestrator selection under R44-95, not a developer ruling.
+- R44-99 supersedes R44-89's timing only.
+- Unchanged: R44-56 (rows 84-85, SC5 not met) still needs a developer ruling before re-verification;
+  T-44-53c, T-44-55c, T-44-59c and T-44-66 stay unruled.

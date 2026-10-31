@@ -1703,3 +1703,28 @@ rewording only 8676-8677 and 8741-8742. How should line 8743 be handled?
   replacement; commit B's numstat becomes 45 6, checked by the edit-check script.
 - Every other change in 44-21 stays as R44-85..R44-92 rule. No src change. R44-56 and the unruled status of
   T-44-53c, T-44-55c, T-44-59c and T-44-66 are unchanged.
+
+# Developer delegation for unattended continuation (R44-95)
+
+Source: the developer's own chat message on 2026-10-30, typed while the 44-21 executor was running (after
+commit A `1067953417`). It was not an AskUserQuestion selection. It is recorded verbatim and committed
+alone, after the 44-21 executor finished (SUMMARY `68c646fffc`), so it does not sit between that plan's
+commits.
+
+## R44-95, developer message (verbatim)
+
+"go as far as you can, eg. gap phases, unattended using recommended options"
+
+**How the orchestrator applies it (its reading, not part of the message).**
+- Each later decision the GSD loop would put to the developer (review-finding dispositions, gap-plan scope,
+  planner or checker unruled items, which plan is last for the full suite) is still written as a question
+  with options, one option marked "(Recommended)", and the orchestrator takes that option. Each is recorded
+  here as "Orchestrator selection under R44-95 (the recommended option)", never as a developer selection.
+- The recommended option fixes rather than accepts any Critical or Warning where a test-only fix is
+  possible. A non-additive edit is still named line by line, as R44-72, R44-76, R44-87 and R44-90 were.
+- Not covered by R44-95, and left for the developer: R44-56 (rows 84-85, SC5 not met) needs a new
+  developer ruling before re-verification; any `checkpoint:human-verify` gate (project CLAUDE.md: never
+  auto-approvable, never satisfied by agent-authored text); and anything project CLAUDE.md section Scope forbids
+  (no live run, push, merge, workflow dispatch or binding activation).
+- Unchanged: R44-75..R44-94; T-44-53c, T-44-55c, T-44-59c and T-44-66 stay unruled unless a question taken
+  under R44-95 names them.

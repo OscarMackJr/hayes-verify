@@ -8994,3 +8994,146 @@ def test_the_enumeration_pins_resolve_what_this_interpreter_has() -> None:
     ]
     missing = [label for label in present if _resolve_if_present(*_split_label(label)) is _ABSENT]
     assert missing == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap closure 44-22: listed frame and traceback spellings outside entry (R44-96, R44-100, R44-102)
+# ---------------------------------------------------------------------------------------------
+#
+# R44-96, R44-100 and R44-102 are orchestrator selections under R44-95, not developer rulings.
+# `_first_refusal` holds the entry module's globals in a local, `namespace`, and its predicates
+# call other tracked modules (`chain.sha256_hex`, `fixture_run.document_kind_of`). Such a module
+# could reach a frame above it and store an entry global through `f_locals` without naming the
+# entry module, so 44-21's reach sweep cannot see it. This sweep flags the listed spellings of
+# frame and traceback introspection in every tracked src module other than entry, with an empty
+# allowlist: an attribute or a name in the list, an import of `traceback` or of a listed name,
+# a class pattern keyword in the list (`case T(f_locals=...)`), and a call argument (positional
+# or keyword) whose folded string has a listed name or `traceback` as a dot-separated part
+# (`"f_back.f_locals"`).
+# Docstrings, comments and other string constants are never inspected. Frame and traceback
+# introspection by any other spelling is an open-ended class accepted under R44-102, on the same
+# footing as R44-82; this sweep claims only the listed spellings. `f_globals` stays 44-18's
+# (`NAMESPACE_ATTRIBUTES`); `inspect` stays 44-20's. SC5 is still not met for rows 84-85
+# (R44-56). Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
+
+# PR44-01: frame and traceback introspection names, the module, and the (empty) allowlist.
+FRAME_INTROSPECTION_NAMES: Final[tuple[str, ...]] = (
+    "_getframe",
+    "f_back",
+    "f_locals",
+    "tb_frame",
+    "tb_next",
+    "gi_frame",
+    "cr_frame",
+    "ag_frame",
+    "__traceback__",
+    "exc_info",
+    "settrace",
+    "setprofile",
+    "monitoring",
+    "call_tracing",
+    "_current_frames",
+    "_current_exceptions",
+    "currentframe",
+    "last_traceback",
+    "last_exc",
+    "settrace_all_threads",
+    "setprofile_all_threads",
+)
+FRAME_INTROSPECTION_MODULE: Final[str] = "traceback"
+TRACKED_SRC_FRAME_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
+# PR44-01: one source per listed name and per site kind; each must give exactly one site.
+FRAME_INTROSPECTION_SAMPLES: Final[tuple[tuple[str, str], ...]] = (
+    ("_getframe", "sys._getframe(1)"),
+    ("f_back", "frame.f_back"),
+    ("f_locals", "frame.f_locals"),
+    ("tb_frame", "trace.tb_frame"),
+    ("tb_next", "trace.tb_next"),
+    ("gi_frame", "generator.gi_frame"),
+    ("cr_frame", "coroutine.cr_frame"),
+    ("ag_frame", "agenerator.ag_frame"),
+    ("__traceback__", "error.__traceback__"),
+    ("exc_info", "sys.exc_info()"),
+    ("settrace", "sys.settrace(None)"),
+    ("setprofile", "sys.setprofile(None)"),
+    ("monitoring", "sys.monitoring"),
+    ("call_tracing", "sys.call_tracing(len, ((),))"),
+    ("_current_frames", "sys._current_frames()"),
+    ("_current_exceptions", "sys._current_exceptions()"),
+    ("currentframe", "logging.currentframe()"),
+    ("last_traceback", "sys.last_traceback"),
+    ("last_exc", "sys.last_exc"),
+    ("settrace_all_threads", "threading.settrace_all_threads(None)"),
+    ("setprofile_all_threads", "threading.setprofile_all_threads(None)"),
+    ("name", "_getframe(1)"),
+    ("from-import", "from sys import _getframe"),
+    ("import", "import traceback"),
+    ("module-from-import", "from traceback import walk_stack"),
+    ("pattern", "match frame:\n    case T(f_locals=space):\n        pass"),
+    ("string-argument", 'getattr(frame, "f_" + "locals")'),
+    ("dotted-string-argument", 'attrgetter("f_back." + "f_locals")'),
+    ("module-string-argument", 'import_module("trace" + "back")'),
+    ("keyword-string-argument", 'get_field(field_name="0.f_" + "locals")'),
+)
+
+
+def _frame_introspection(tree: ast.Module) -> list[tuple[str, str, str]]:
+    """PR44-01, R44-96, R44-100, R44-102: every listed frame or traceback spelling in `tree`, as
+    sorted `(owner, kind, text)`. `attribute` and `name`, an attribute or a name in
+    `FRAME_INTROSPECTION_NAMES`; `import`, an import of `traceback` or of a listed name;
+    `pattern`, a class pattern with a listed keyword; `string-argument`, a call argument
+    (positional or keyword) whose folded string has a listed name or `traceback` as a
+    dot-separated part. String constants are read only as call arguments, so docstrings are
+    never sites."""
+    listed = set(FRAME_INTROSPECTION_NAMES)
+    matched = listed | {FRAME_INTROSPECTION_MODULE}
+    found: list[tuple[str, str, str]] = []
+    for top in tree.body:
+        owner = getattr(top, "name", "<module>")
+        for node in ast.walk(top):
+            if isinstance(node, ast.Attribute) and node.attr in listed:
+                found.append((owner, "attribute", ast.unparse(node)))
+            if isinstance(node, ast.Name) and node.id in listed:
+                found.append((owner, "name", ast.unparse(node)))
+            if isinstance(node, ast.Import) and any(
+                FRAME_INTROSPECTION_MODULE in alias.name.split(".") for alias in node.names
+            ):
+                found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.ImportFrom) and (
+                FRAME_INTROSPECTION_MODULE in (node.module or "").split(".")
+                or any(alias.name in listed for alias in node.names)
+            ):
+                found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.MatchClass) and listed & set(node.kwd_attrs):
+                found.append((owner, "pattern", ast.unparse(node)))
+            if isinstance(node, ast.Call) and any(
+                matched & set((_folded_string(argument) or "").split("."))
+                for argument in [*node.args, *(keyword.value for keyword in node.keywords)]
+            ):
+                found.append((owner, "string-argument", ast.unparse(node)))
+    return sorted(found)
+
+
+def test_no_other_tracked_src_module_introspects_frames() -> None:
+    """PR44-01, R44-96, R44-100, R44-102 (orchestrator selections under R44-95): no tracked src
+    file other than the entry module uses a listed frame or traceback spelling (the allowlist is
+    empty). Other spellings are accepted under R44-102. Each sample gives exactly one site, and
+    every listed name has a sample. It reads only what `git ls-files` lists."""
+    labels = {label for label, _ in FRAME_INTROSPECTION_SAMPLES}
+    assert set(FRAME_INTROSPECTION_NAMES) <= labels
+    for label, source in FRAME_INTROSPECTION_SAMPLES:
+        assert len(_frame_introspection(ast.parse(source))) == 1, label
+    entry_path = Path(entry.__file__).resolve()
+    files = _tracked_src_python_files()
+    assert entry_path in [path.resolve() for path in files]
+    found: list[tuple[str, str, str, str]] = []
+    for path in files:
+        if path.resolve() == entry_path:
+            continue
+        relative = path.relative_to(entry_tests.REPO_ROOT / "src").as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found.extend((relative, *item) for item in _frame_introspection(tree))
+    assert found == list(TRACKED_SRC_FRAME_REACH), (
+        "update TRACKED_SRC_FRAME_REACH deliberately",
+        found,
+    )

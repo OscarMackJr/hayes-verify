@@ -42,7 +42,7 @@ from test_run_service_request import _VOLATILE_WORDS, _key_words
 from hayes_verify import run_service_request as request_contract
 
 BASELINE_RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
-MANIFEST_SHA256: Final[str] = "570ccc194a2e90bba4ada184c51f9f6a09a1c7dca26a3da25d5cea8a104e0687"
+MANIFEST_SHA256: Final[str] = "33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57"
 SECOND_INSTANT: Final[str] = "2026-10-17T12:00:07Z"
 OTHER_COMMIT: Final[str] = "0123456789abcdef0123456789abcdef01234567"
 OTHER_DIGEST: Final[str] = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"

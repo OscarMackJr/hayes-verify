@@ -343,7 +343,7 @@ def test_every_command_outcome_prints_one_json_envelope(
                 assert str(tmp_path) not in value, (case_name, value)
         if case_name == "sealed":
             assert envelope["terminal_record_sha256"] == (
-                "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+                "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
             )
             assert envelope["package_sha256"] == (
                 "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
@@ -997,7 +997,7 @@ def test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing(
     disarmed = _envelope_of(out)
     assert (status, err, disarmed["terminal_state"]) == (0, "", "SEALED"), disarmed
     assert disarmed["terminal_record_sha256"] == (
-        "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+        "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
     )
     assert disarmed["package_sha256"] == (
         "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"

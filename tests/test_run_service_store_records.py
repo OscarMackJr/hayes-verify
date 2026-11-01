@@ -828,3 +828,27 @@ def test_the_manifest_and_events_agree_with_their_schemas_on_disk(tmp_path: Path
             assert matched == expected, (name, matched)
             seen_labels.update(matched)
     assert seen_labels == {"non_final", "reason", "sealed"}
+
+
+RETAINED_SET_SHA256: Final[str] = hashlib.sha256(b"stand-in retained set").hexdigest()
+
+
+def test_submit_binds_the_retained_set_digest(tmp_path: Path) -> None:
+    store_root, repository_root = _store(tmp_path)
+    outcome, run_id = _submit(
+        store_root, repository_root, _request(), retained_set_sha256=RETAINED_SET_SHA256
+    )
+    assert outcome == "RUN_OPENED", outcome
+    stored = json.loads((store_root / "runs" / run_id / "manifest.json").read_bytes())
+    assert stored["retained_set_sha256"] == RETAINED_SET_SHA256
+    plain_root, plain_repository = _store(tmp_path)
+    outcome, run_id = _submit(plain_root, plain_repository, _request())
+    assert outcome == "RUN_OPENED", outcome
+    plain = json.loads((plain_root / "runs" / run_id / "manifest.json").read_bytes())
+    assert "retained_set_sha256" in plain
+    assert plain["retained_set_sha256"] is None
+    for bad in (RETAINED_SET_SHA256.upper(), RETAINED_SET_SHA256[:63], 42, ""):
+        empty_root, empty_repository = _store(tmp_path)
+        with pytest.raises(ValueError):
+            _submit(empty_root, empty_repository, _request(), retained_set_sha256=bad)
+        assert list(empty_root.rglob("*.json")) == []

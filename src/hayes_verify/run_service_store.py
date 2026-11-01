@@ -703,11 +703,13 @@ def submit_request(
     fixture_corpus_sha256: str,
     store_root: Path,
     repository_root: Path,
+    retained_set_sha256: str | None = None,
 ) -> tuple[str, str]:
     """Open a run for an accepted request, or journal a refused one (D42-17, D42-19).
 
     Returns `(SUBMISSION_RUN_OPENED, run_id)` or `(SUBMISSION_JOURNALED, entry_name)`. The
-    authorization record is never written anywhere, and nothing is consumed here.
+    authorization record is never written anywhere, and nothing is consumed here. The optional
+    `retained_set_sha256` (null by default) is bound into the manifest (D45-04).
     """
     root = _require_root(store_root, repository_root)
     if not request_contract.is_utc_instant(now):
@@ -727,6 +729,11 @@ def submit_request(
         or re.fullmatch(request_contract.DIGEST_PATTERN, fixture_corpus_sha256) is None
     ):
         raise ValueError("fixture_corpus_sha256 must be 64 lowercase hex")
+    if retained_set_sha256 is not None and (
+        type(retained_set_sha256) is not str
+        or re.fullmatch(request_contract.DIGEST_PATTERN, retained_set_sha256) is None
+    ):
+        raise ValueError("retained_set_sha256 must be null or 64 lowercase hex")
     code = request_contract.evaluate_request(request, authorization, consumed_ids, now)
     if code is None:
         manifest = chain.manifest_for(
@@ -734,6 +741,7 @@ def submit_request(
             authorization,
             hayes_code_commit=hayes_code_commit,
             fixture_corpus_sha256=fixture_corpus_sha256,
+            retained_set_sha256=retained_set_sha256,
         )
         run_id = _write_manifest(manifest, store_root=root, repository_root=repository_root)
         for state in (lifecycle.RECEIVED, lifecycle.VALIDATED, lifecycle.AUTHORIZED):

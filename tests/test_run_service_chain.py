@@ -92,6 +92,7 @@ MANIFEST_KEYS: Final[frozenset[str]] = frozenset(
         "commit_sha",
         "hayes_code_commit",
         "fixture_corpus_sha256",
+        "retained_set_sha256",
     }
 )
 MANIFEST_DIGEST_KEYS: Final[tuple[str, ...]] = (
@@ -326,7 +327,7 @@ def test_the_manifest_builder_agrees_with_its_schema() -> None:
     mutations.append(("ems_authority_pin:extra", pin))
     accepted = [label for label, mutated in mutations if validator.is_valid(mutated)]
     assert accepted == []
-    assert len(mutations) == 12 + 1 + 10 + 2 + 1 + 1 + 1 + 1
+    assert len(mutations) == 13 + 1 + 10 + 2 + 1 + 1 + 1 + 1
 
 
 UNAPPROVED_CONTROL_IDS: Final[list[str]] = [f"EMS-CTRL-{number}" for number in range(100, 121)]
@@ -723,3 +724,69 @@ def test_chain_codes_equal_their_names_and_carry_no_outcome_token() -> None:
     for code in codes:
         assert getattr(chain, code) == code, code
         assert code not in CONTROL_OUTCOMES, code
+
+
+RETAINED_SET_SHA256: Final[str] = hashlib.sha256(b"stand-in retained set").hexdigest()
+RETAINED_MALFORMED: Final[tuple[object, ...]] = (
+    RETAINED_SET_SHA256.upper(),
+    RETAINED_SET_SHA256[:63],
+    42,
+    "",
+    RETAINED_SET_SHA256 + "\n",
+)
+
+
+def _manifest_with_retained(value: object) -> dict:
+    return chain.manifest_for(
+        _request(), _authorization(),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=FIXTURE_CORPUS_SHA256,
+        retained_set_sha256=value,
+    )
+
+
+def test_the_manifest_binds_a_retained_set_digest_or_null() -> None:
+    validator = Draft202012Validator(MANIFEST_SCHEMA)
+    plain = _manifest()
+    assert plain["retained_set_sha256"] is None
+    assert validator.is_valid(plain)
+    assert chain.manifest_is_well_formed(plain)
+    bound = _manifest_with_retained(RETAINED_SET_SHA256)
+    assert bound["retained_set_sha256"] == RETAINED_SET_SHA256
+    assert validator.is_valid(bound)
+    assert chain.manifest_is_well_formed(bound)
+    for bad in RETAINED_MALFORMED:
+        with pytest.raises(ValueError):
+            _manifest_with_retained(bad)
+        planted = copy.deepcopy(plain)
+        planted["retained_set_sha256"] = bad
+        assert not validator.is_valid(planted), bad
+        assert not chain.manifest_is_well_formed(planted), bad
+    removed = copy.deepcopy(plain)
+    del removed["retained_set_sha256"]
+    assert not validator.is_valid(removed)
+    assert not chain.manifest_is_well_formed(removed)
+
+
+def test_retained_binding_ok_is_load_bearing() -> None:
+    upper = RETAINED_SET_SHA256.upper()
+    planted = _manifest()
+    planted["retained_set_sha256"] = upper
+
+    def refused() -> bool:
+        try:
+            _manifest_with_retained(upper)
+        except ValueError:
+            return not chain.manifest_is_well_formed(planted)
+        return False
+
+    assert refused()
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(chain, "_retained_binding_ok", lambda _value: True)
+        assert _manifest_with_retained(upper)["retained_set_sha256"] == upper
+        assert chain.manifest_is_well_formed(planted)
+        assert not refused()
+    finally:
+        patch.undo()
+    assert refused()

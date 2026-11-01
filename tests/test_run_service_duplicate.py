@@ -176,7 +176,7 @@ def test_a_duplicate_of_a_sealed_run_returns_the_existing_record(
     assert duplicate["reason_code"] is None
     assert duplicate["terminal_record_sha256"] == hashlib.sha256(terminal_bytes).hexdigest()
     assert duplicate["terminal_record_sha256"] == (
-        "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+        "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
     )
     assert duplicate["package_sha256"] == hashlib.sha256(package_bytes).hexdigest()
     assert duplicate["package_sha256"] == stored["package_sha256"]

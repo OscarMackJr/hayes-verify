@@ -62,7 +62,7 @@ from hayes_verify.demo1a_contracts import CONTROL_OUTCOMES, is_success_shaped
 AUTHORIZATION_ID: Final[str] = "RSA-PHASE41-TEST-01"
 RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
 ZERO_RUN_ID: Final[str] = "SVC-" + "0" * 64
-MANIFEST_SHA256: Final[str] = "570ccc194a2e90bba4ada184c51f9f6a09a1c7dca26a3da25d5cea8a104e0687"
+MANIFEST_SHA256: Final[str] = "33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57"
 CONSUMED_AT_UTC: Final[str] = "2026-10-17T12:00:00Z"
 LATER_UTC: Final[str] = "2026-10-17T12:00:07Z"
 LINK: Final[str] = "STORE_ROOT_IS_A_LINK"
@@ -486,14 +486,14 @@ def test_a_run_publishes_its_ledger_record_before_consumed(
     assert names == CLEAN_RUN_PUBLISHES, names
     data = (store_root / "consumed" / "RSA-PHASE41-TEST-01.json").read_bytes()
     assert len(data) == 342
-    assert _sha256(data) == "beb795d130af5b62ae9914ef2c07acfb03afa7eacce7426f5c8078dcdb2fa9d6"
+    assert _sha256(data) == "f84d5f476793257f39ba7a1f2dc75999136916d881f902a37f324cf345dc55c0"
     document = json.loads(data.decode("utf-8"))
     run_id = envelope["run_id"]
     assert document["run_id"] == run_id
     manifest = (store_root / "runs" / run_id / "manifest.json").read_bytes()
     assert document["manifest_sha256"] == _sha256(manifest)
     assert envelope["terminal_record_sha256"] == (
-        "f92ab076f7b340ee00a4b8473d5d08fcdd85c075bd60a429a325d7e959ff7874"
+        "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
     )
 
 

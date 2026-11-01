@@ -7,8 +7,9 @@ consumption (D44-09, D44-12, R44-09), seal BLOCKED because another run spent the
 and seal from it (D44-14, R44-12), finish a seal whose terminal record is durable (D44-14), return
 the sealed run as a duplicate (D44-07, D44-08), or refuse a shape that is not intact. Anything that
 is not a dict of exactly those keys with in-domain values is refused, never raised on.
-`manifest_drift` names the first of the ten D44-10 bindings that changed between the stored and the
-recomputed manifest, and `missing_accept_states` names the accept events a resume still appends.
+`manifest_drift` names the first of the eleven D44-10 and D45-04 bindings that changed between
+the stored and the recomputed manifest, and `missing_accept_states` names the accept events a
+resume still appends.
 
 What it touches. It reads no file, no clock, no environment and no module location, and it reaches
 no network and no process. Its only first-party import is the lifecycle module, whose state
@@ -138,6 +139,7 @@ DRIFT_BINDINGS: Final[tuple[str, ...]] = (
     "commit_sha",
     "hayes_code_commit",
     "fixture_corpus_sha256",
+    "retained_set_sha256",
 )
 CAUSE_OF_BINDING: Final[dict[str, str]] = {
     "request_digest": "REQUEST_DIGEST",
@@ -150,6 +152,7 @@ CAUSE_OF_BINDING: Final[dict[str, str]] = {
     "commit_sha": "COMMIT_SHA",
     "hayes_code_commit": "HAYES_CODE_COMMIT",
     "fixture_corpus_sha256": "FIXTURE_CORPUS_SHA256",
+    "retained_set_sha256": "RETAINED_SET_SHA256",
 }
 
 
@@ -199,7 +202,7 @@ def decide(state: object) -> str:
 
 
 def manifest_drift(stored: object, fresh: object) -> str | None:
-    """The cause of the first D44-10 binding that differs; None when all ten are equal."""
+    """The cause of the first binding that differs; None when all eleven are equal (D45-04)."""
     if type(stored) is not dict or type(fresh) is not dict:
         return CAUSE_OF_BINDING[DRIFT_BINDINGS[0]]
     for binding in DRIFT_BINDINGS:

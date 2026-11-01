@@ -115,6 +115,7 @@ MANIFEST_FIELDS: Final[frozenset[str]] = frozenset(
         "commit_sha",
         "hayes_code_commit",
         "fixture_corpus_sha256",
+        "retained_set_sha256",
     }
 )
 JOURNAL_FIELDS: Final[frozenset[str]] = frozenset(
@@ -133,6 +134,11 @@ JOURNAL_FIELDS: Final[frozenset[str]] = frozenset(
 
 def _matches(pattern: str, value: object) -> bool:
     return type(value) is str and re.fullmatch(pattern, value) is not None
+
+
+def _retained_binding_ok(value: object) -> bool:
+    """True for null or 64 lowercase hex: the one rule of the retained-set binding (D45-04)."""
+    return value is None or _matches(request_contract.DIGEST_PATTERN, value)
 
 
 def _sequence_ok(sequence: object, limit: int) -> bool:
@@ -179,11 +185,13 @@ def manifest_for(
     *,
     hayes_code_commit: str,
     fixture_corpus_sha256: str,
+    retained_set_sha256: str | None = None,
 ) -> dict:
     """The run manifest binding every input the run reads (D42-18).
 
     The Hayes code commit is injected, never read (T-1-28). The fixture corpus digest is
-    injected and bound (D43-02).
+    injected and bound (D43-02). The retained-set digest is always present: null for a
+    fixture-only run, 64 lowercase hex for a retained replay (D45-04).
     """
     code = request_contract.check_request(request)
     if code is not None:
@@ -197,6 +205,8 @@ def manifest_for(
         raise ValueError("hayes_code_commit must be a 40-hex lowercase commit")
     if not _matches(request_contract.DIGEST_PATTERN, fixture_corpus_sha256):
         raise ValueError("fixture_corpus_sha256 must be 64 lowercase hex")
+    if not _retained_binding_ok(retained_set_sha256):
+        raise ValueError("retained_set_sha256 must be null or 64 lowercase hex")
     identity = request_contract.identity_of(request)
     return {
         "record_kind": MANIFEST_RECORD_KIND,
@@ -211,6 +221,7 @@ def manifest_for(
         "commit_sha": identity["commit_sha"],
         "hayes_code_commit": hayes_code_commit,
         "fixture_corpus_sha256": fixture_corpus_sha256,
+        "retained_set_sha256": retained_set_sha256,
     }
 
 
@@ -335,7 +346,8 @@ def manifest_is_well_formed(document: object) -> bool:
 
     That is: exactly the manifest fields; the record kind; a run id that is `SVC-` followed by
     the request digest; 64-hex digests; the approved profile digest; the confirmed EMS pin; the
-    sorted approved control set; a well-formed target and two 40-hex commits.
+    sorted approved control set; a well-formed target and two 40-hex commits; and a retained-set
+    digest that is null or 64-hex (D45-04).
     """
     if type(document) is not dict or set(document) != MANIFEST_FIELDS:
         return False
@@ -367,6 +379,7 @@ def manifest_is_well_formed(document: object) -> bool:
         and _matches(commit, document["commit_sha"])
         and _matches(commit, document["hayes_code_commit"])
         and _matches(digest, document["fixture_corpus_sha256"])
+        and _retained_binding_ok(document["retained_set_sha256"])
     )
 
 

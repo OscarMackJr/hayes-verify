@@ -128,6 +128,16 @@
       "pattern": "^[0-9a-f]{64}$",
       "type": "string"
     },
+    "retained_set_sha256": {
+      "description": "The sha256 of the retained set a retained replay evaluated, or null for a fixture-only run (D45-04).",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "run_id": {
       "description": "RUN_ID_PREFIX followed by the request digest (D41-02).",
       "maxLength": 68,
@@ -154,7 +164,8 @@
     "request_digest",
     "request_record_sha256",
     "run_id",
-    "target_repository"
+    "target_repository",
+    "retained_set_sha256"
   ],
   "title": "Run-service manifest",
   "type": "object"

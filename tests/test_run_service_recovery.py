@@ -413,8 +413,8 @@ def test_manifest_drift_names_the_first_differing_binding() -> None:
 def test_the_drift_bindings_are_the_manifest_fields_less_kind_and_run_id() -> None:
     bindings = recovery.DRIFT_BINDINGS
     assert set(bindings) == chain.MANIFEST_FIELDS - {"record_kind", "run_id"}
-    assert len(bindings) == 10
-    assert len(set(bindings)) == 10
+    assert len(bindings) == 11
+    assert len(set(bindings)) == 11
     assert set(recovery.CAUSE_OF_BINDING) == set(bindings)
     for binding in bindings:
         cause = recovery.CAUSE_OF_BINDING[binding]
@@ -443,3 +443,42 @@ def test_the_recovery_names_equal_their_values() -> None:
     assert len(set(recovery.ACTIONS)) == 8
     assert recovery.DECISION_KEYS == KEYS
     assert tuple(lifecycle.STATES) == LAST_STATES[1:]
+
+
+RETAINED_A: Final[str] = "2" * 64
+RETAINED_B: Final[str] = "3" * 64
+
+
+def _drift_pair() -> tuple[dict[str, object], dict[str, object]]:
+    stored = _manifest()
+    fresh = _manifest()
+    stored["retained_set_sha256"] = RETAINED_A
+    fresh["retained_set_sha256"] = RETAINED_A
+    return stored, fresh
+
+
+def test_the_retained_set_binding_drifts_last() -> None:
+    stored, fresh = _drift_pair()
+    assert recovery.manifest_drift(stored, fresh) is None
+    fresh["retained_set_sha256"] = RETAINED_B
+    assert recovery.manifest_drift(stored, fresh) == "RETAINED_SET_SHA256"
+    fresh["fixture_corpus_sha256"] = "9" * 64
+    assert recovery.manifest_drift(stored, fresh) == "FIXTURE_CORPUS_SHA256"
+    null_stored, null_fresh = _manifest(), _manifest()
+    null_stored["retained_set_sha256"] = None
+    null_fresh["retained_set_sha256"] = RETAINED_A
+    assert recovery.manifest_drift(null_stored, null_fresh) == "RETAINED_SET_SHA256"
+    assert recovery.DRIFT_BINDINGS[-1] == "retained_set_sha256"
+
+
+def test_the_retained_set_drift_binding_is_load_bearing() -> None:
+    stored, fresh = _drift_pair()
+    fresh["retained_set_sha256"] = RETAINED_B
+    assert recovery.manifest_drift(stored, fresh) == "RETAINED_SET_SHA256"
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(recovery, "DRIFT_BINDINGS", recovery.DRIFT_BINDINGS[:-1])
+        assert recovery.manifest_drift(stored, fresh) is None
+    finally:
+        patch.undo()
+    assert recovery.manifest_drift(stored, fresh) == "RETAINED_SET_SHA256"

@@ -237,7 +237,7 @@
     "This document was produced by a fixture run over committed fixtures. It is not a live assessment. It carries no aggregate score and no compliance claim.",
     "This run's authorization is recorded as consumed only by this run's CONSUMED event; no consumed-authorization ledger exists before Phase 44, so a different request naming the same authorization is not refused as already consumed."
   ],
-  "manifest_sha256": "570ccc194a2e90bba4ada184c51f9f6a09a1c7dca26a3da25d5cea8a104e0687",
+  "manifest_sha256": "33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57",
   "package_sha256": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
   "reason_code": null,
   "record_kind": "RUN_SERVICE_TERMINAL_RECORD",

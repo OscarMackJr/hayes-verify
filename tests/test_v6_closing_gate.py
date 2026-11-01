@@ -934,3 +934,33 @@ def test_rehearsal_covers_every_required_form() -> None:
     assert FORMS["do_not_accept_with_reason"][0]["ACCEPT_WHY"][0] == "Other"
     assert "ACCEPT_WHY" not in FORMS["do_not_accept_without_reason"][0]
     assert FORMS["not_representable"][1] == frozenset({"NEXT", "DEBT_T45_62"})
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-03 Task 3: the committed record. Its check holds over the unruled skeleton on disk and, by
+# the in-memory twin, over every rehearsed ruled form before anything is asked. No test asserts
+# gate_problems over the record on disk (R46-02, D46-04).
+# ---------------------------------------------------------------------------------------------
+
+
+def _check_record_text(text: str) -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    assert "\r" not in text
+    assert g.record_problems(text) == []
+    assert g.checkpoint_state(text) in {"NOT_PERFORMED", "PERFORMED"}
+    assert g.checkpoint_header(text) == g.checkpoint_header(skeleton)
+    if g.checkpoint_state(text) == "NOT_PERFORMED":
+        assert text == skeleton
+
+
+def test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it() -> None:
+    data = g.CHECKPOINT_PATH.read_bytes()
+    assert b"\r" not in data
+    _check_record_text(data.decode("utf-8"))
+
+
+@pytest.mark.parametrize("name", EXPECTED_FORM_NAMES)
+def test_the_committed_record_check_holds_over_a_rehearsed_form(name: str) -> None:
+    form = g.rehearse(name)
+    assert g.checkpoint_state(form) == "PERFORMED"
+    _check_record_text(form)

@@ -297,3 +297,33 @@ equal to the backup above):
 ```
 23 passed in 1.08s
 ```
+
+## 46-03 Task 3
+
+The record was written by code only:
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v6_closing_gate as g; g.write_skeleton()"`.
+The file did not exist before. It is the unruled skeleton: no ruling line, no selection, no typed
+text. Check:
+
+```
+True 0 NOT_PERFORMED
+```
+
+Added `_check_record_text`, `test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it` (reads
+`g.CHECKPOINT_PATH`; no CR, `record_problems == []`, state in NOT_PERFORMED / PERFORMED, header
+equal to the skeleton's, and equal to the skeleton while NOT_PERFORMED) and its in-memory twin
+`test_the_committed_record_check_holds_over_a_rehearsed_form`, parametrised over the 13
+REHEARSAL_FORM_NAMES. No test applies `gate_problems` to the record on disk (R46-02). Test file
+additive in this task.
+
+Summary line, `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`:
+
+```
+37 passed in 1.22s
+```
+
+Credential sweep with the record present, `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_aa4_suite_credential_sweep.py`:
+
+```
+29 passed in 48.94s
+```

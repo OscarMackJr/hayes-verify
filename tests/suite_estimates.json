@@ -229,8 +229,8 @@
     },
     {
       "path": "tests/test_suite_shard_six_tools.py",
-      "seconds": 10.59,
-      "summary_line": "15 passed in 10.59s"
+      "seconds": 8.92,
+      "summary_line": "26 passed in 8.92s"
     }
   ]
 }

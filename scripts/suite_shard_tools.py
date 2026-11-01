@@ -473,7 +473,7 @@ def measured_manifest(manifest, collected, seconds, unsharded):
     return result
 
 
-def measurement_record(runs, manifest_files, measured_on, procedure, under_counted):
+def measurement_record(runs, manifest_files, measured_on, procedure, under_counted, phase="40"):
     """The measurement record over the passes in order; the last pass is the measured one."""
     if not runs:
         raise RunOutputError("no run to record")
@@ -514,7 +514,7 @@ def measurement_record(runs, manifest_files, measured_on, procedure, under_count
     return {
         "record_kind": "suite-shard-measurement",
         "schema_version": 1,
-        "phase": "40",
+        "phase": phase,
         "measured_on": measured_on,
         "procedure": procedure,
         "ceiling_seconds": 3600,
@@ -822,7 +822,7 @@ def _cmd_measure_record(args):
                 raise RunOutputError(f"the prior run does not re-check: {', '.join(failing)}")
         listed = sorted({path for shard in shards for path in shard["files"]})
         record = measurement_record(
-            prior + [run], listed, args.measured_on, procedure, under_counted
+            prior + [run], listed, args.measured_on, procedure, under_counted, phase=args.phase
         )
         over = record["runs"][-1]["shards_at_or_over_ceiling"]
         updated = None
@@ -879,6 +879,7 @@ def main(argv=None):
     p_rec.add_argument("--run-order", required=True)
     p_rec.add_argument("--measured-on", required=True)
     p_rec.add_argument("--pass-number", type=int, required=True)
+    p_rec.add_argument("--phase", default="40")
     p_rec.add_argument("--prior-record")
     p_rec.add_argument("--write-record", required=True)
     p_rec.add_argument("--write-manifest")

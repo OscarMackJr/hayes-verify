@@ -643,6 +643,22 @@ def test_the_measure_record_command_builds_a_canonical_record_from_the_outputs(
     assert capsys.readouterr().out.startswith("REFUSED")
 
 
+def test_measure_record_phase_flag_defaults_to_40(tmp_path) -> None:
+    plant = _record_plant(tmp_path)
+    raws = {}
+    cases = (("default", []), ("forty", ["--phase", "40"]), ("fortyfive", ["--phase", "45"]))
+    for name, extra in cases:
+        out = tmp_path / name
+        out.mkdir()
+        assert TOOLS["main"](_record_argv(plant, out) + extra) == 0
+        raws[name] = (out / "record-1.json").read_bytes()
+    assert raws["default"] == raws["forty"]
+    base, moved = json.loads(raws["default"]), json.loads(raws["fortyfive"])
+    assert base["phase"] == "40" and moved["phase"] == "45"
+    moved["phase"] = "40"
+    assert moved == base
+
+
 def test_the_measure_record_command_refuses_a_bad_union_and_holds_the_manifest_at_the_ceiling(
     tmp_path, capsys
 ) -> None:

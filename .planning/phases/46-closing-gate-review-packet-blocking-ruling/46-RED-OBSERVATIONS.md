@@ -65,3 +65,57 @@ Shard checks. Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_sui
 ```
 41 passed in 30.71s
 ```
+
+## 46-02 Task 1
+
+RED. Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`,
+over a first draft of `tests/v6_closing_gate.py` with four checks absent: the header without the
+two SGATE-02 / D46-03 statements, `checkpoint_state` without the misplaced-ruling-line reading,
+`record_problems` without the carriage-return check, `write_skeleton` without its refusal.
+Each test failed on its own assertion:
+
+```
+>           assert header.count(statement) == 1, statement
+E           AssertionError: No answer starts or prepares a run, edits CLAUDE.md or changes the transport allowlist.
+E           assert 0 == 1
+>       assert g.checkpoint_state(in_header) == "PERFORMED"
+E       AssertionError: assert 'NOT_PERFORMED' == 'PERFORMED'
+>           assert problem in g.record_problems(form), label
+E           AssertionError: a carriage return
+E           assert 'record: carriage return present' in []
+>       with pytest.raises(g.RulingPresentError):
+E       Failed: DID NOT RAISE <class 'v6_closing_gate.RulingPresentError'>
+FAILED tests/test_v6_closing_gate.py::test_the_skeleton_header_carries_every_pinned_statement
+FAILED tests/test_v6_closing_gate.py::test_checkpoint_state_is_not_performed_until_a_ruling_exists
+FAILED tests/test_v6_closing_gate.py::test_a_damaged_record_reads_malformed
+FAILED tests/test_v6_closing_gate.py::test_the_skeleton_writer_refuses_to_overwrite_a_ruling
+4 failed, 6 passed in 0.66s
+```
+
+An earlier RED run over the same draft failed the state test sooner, on a real defect: the header
+named the ruling heading in backticks, so the skeleton held `### Developer Ruling` 15 times, not
+14. The header now says "the body under its Developer Ruling heading". That run:
+
+```
+E       AssertionError: assert 15 == 14
+4 failed, 6 passed in 0.70s
+```
+
+The import check (`test_the_gate_module_imports_nothing_network_capable`) was already clean over
+the module. Its RED is the same `import_problems` call over a copy of the module with
+`import urllib.request` appended under a temporary root, asserted `== []` by a scratchpad script
+run with `./.venv/Scripts/python.exe`:
+
+```
+AssertionError: ['v6_closing_gate.py: network-capable import urllib']
+```
+
+The test keeps that planted copy as its own negative control.
+
+GREEN. Same command, final module:
+
+```
+10 passed in 0.58s
+```
+
+Acceptance one-liner: `[] NOT_PERFORMED 14 False`.

@@ -1,8 +1,10 @@
 """Phase 46 gate tests (46-01): the fourteen items, their questions, labels and descriptions are
-pinned character for character, neutral and within the tool's limits (SGATE-02).
+pinned character for character, neutral and within the tool's limits (SGATE-02). 46-02 adds the
+single-select record grammar tests.
 
-No test writes a checkpoint record and none states a developer ruling. Every planted text below
-is a test input held in memory.
+No test writes the checkpoint record (the skeleton writer is exercised under `tmp_path` only) and
+none states a developer ruling. Every planted text and every answered form below is a synthetic
+test input held in memory, dated 2026-01-01.
 
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -14,9 +16,12 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from pathlib import Path
 from typing import Final
 
 import demo3_run_request_builder as builder
+import demo3_run_request_imports as imports
+import pytest
 import test_demo2_layer_confinement as confinement
 import v6_closing_gate as g
 
@@ -239,3 +244,188 @@ def test_no_item_collects_run_particulars() -> None:
         "ACCEPT_WHY: owner: Owner approval",
         "ACCEPT_WHY: approval: Owner approval",
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-02: the single-select record grammar. Every form below is a synthetic test input built in
+# memory from render_checkpoint_skeleton(); none is read from disk and none is a ruling.
+# ---------------------------------------------------------------------------------------------
+
+TEST_INPUT: Final[str] = "TEST INPUT -- not a developer statement"
+ASKED_ON: Final[str] = "2026-01-01"
+OPTION_LABEL: Final[str] = "**Option selected (verbatim):** "
+NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
+PROVENANCE_LINE: Final[str] = (
+    "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on "
+    f"{ASKED_ON}; not relayed through any subagent."
+)
+
+# The sentences the header must carry (SGATE-02, D46-03, D46-04, and the kept Phase 38 ones).
+REQUIRED_HEADER_SENTENCES: Final[tuple[str, ...]] = (
+    "Only the orchestrator writes a ruling field",
+    "Committed alone",
+    "Never auto-approvable.",
+    "`workflow.auto_advance`",
+    "An executor that reaches the checkpoint task halts and returns",
+    "BACKSLASH_ESCAPED_V1",
+    "No answer starts or prepares a run, edits CLAUDE.md or changes the transport allowlist.",
+    "The gate collects intent only: no target, commit, owner approval or scope is asked.",
+    "An item answered Not ruling now stays NOT YET RULED and carries forward.",
+)
+
+
+def _skeleton() -> str:
+    return g.render_checkpoint_skeleton()
+
+
+def _hand_ruled(text: str, item: str, body: list[str]) -> str:
+    """`text` with `item`'s sentinel line replaced by `body`, built by hand in memory."""
+    lines = text.split("\n")
+    start = lines.index(g._heading_line(item))
+    sentinel = next(i for i in range(start, len(lines)) if lines[i] == g.NOT_YET_RULED)
+    return "\n".join(lines[:sentinel] + body + lines[sentinel + 1 :])
+
+
+def _ruling_body(label: str) -> list[str]:
+    return [OPTION_LABEL + f'"{label}"', NOTES_LABEL + "none", PROVENANCE_LINE]
+
+
+def _insert_in_header(text: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    return "\n".join(lines[:1] + extra + lines[1:])
+
+
+def _insert_before_ruling_heading(text: str, item: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    start = lines.index(g._heading_line(item))
+    ruling = next(i for i in range(start, len(lines)) if lines[i] == "### Developer Ruling")
+    return "\n".join(lines[:ruling] + extra + lines[ruling:])
+
+
+def test_the_skeleton_header_carries_every_pinned_statement() -> None:
+    skeleton = _skeleton()
+    header = g.checkpoint_header(skeleton)
+    assert header and not header.startswith("## ")
+    assert len(g.HEADER_STATEMENTS) == len(set(g.HEADER_STATEMENTS)) == 17
+    for statement in g.HEADER_STATEMENTS:
+        assert header.count(statement) == 1, statement
+        assert skeleton.count(statement) == 1, statement
+    for sentence in REQUIRED_HEADER_SENTENCES:
+        assert any(sentence in statement for statement in g.HEADER_STATEMENTS), sentence
+    authored = g.agent_authored_checkpoint_text(skeleton)
+    assert header in authored
+    assert g.NOT_YET_RULED not in authored.split("\n")
+    assert "### Developer Ruling" not in authored.split("\n")
+    assert _text_problems(authored.split("\n")) == []
+    assert "(Recommended)" not in skeleton
+    marker = "Never auto-approvable."
+    planted = skeleton.replace(marker, "This should be read. " + marker)
+    assert planted != skeleton
+    found = _text_problems(g.agent_authored_checkpoint_text(planted).split("\n"))
+    assert [problem.split(":")[0] for problem in found] == ["AGENT_CONCLUSION_PATTERN"]
+
+
+def test_checkpoint_state_is_not_performed_until_a_ruling_exists() -> None:
+    skeleton = _skeleton()
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+    assert g.record_problems(skeleton) == []
+    assert g.asked_item_problems(skeleton) == []
+    assert skeleton.count("### Developer Ruling") == len(g.ITEM_IDS) == 14
+    assert "\r" not in skeleton
+    assert all(value is None for value in g.ruled_selection(skeleton).values())
+    assert all(g.asked_question(skeleton, item) is None for item in g.ITEM_IDS)
+    ruled = _hand_ruled(skeleton, "ACCEPT", _ruling_body(NOT_RULING_NOW))
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+    assert g.ruled_selection(ruled)["ACCEPT"] == NOT_RULING_NOW
+    in_header = _insert_in_header(skeleton, [OPTION_LABEL + '"Let stand"'])
+    assert g.checkpoint_state(in_header) == "PERFORMED"
+    mention = _insert_in_header(skeleton, ["See " + OPTION_LABEL + "for the grammar."])
+    assert g.checkpoint_state(mention) == "NOT_PERFORMED"
+
+
+def _damaged_forms() -> dict[str, str]:
+    skeleton = _skeleton()
+    lines = skeleton.split("\n")
+    headings = [g._heading_line(item) for item in g.ITEM_IDS]
+    cut = lines.index(headings[3])
+    twice = lines.index(headings[2])
+    duplicated = lines[: twice + 1] + [headings[2]] + lines[twice + 1 :]
+    missing = [line for line in lines if line != headings[5]]
+    ruled = _hand_ruled(skeleton, "ACCEPT", _ruling_body(NOT_RULING_NOW)).split("\n")
+    ruled_cut = ruled[: ruled.index(headings[3]) + 4]
+    return {
+        "empty text": "",
+        "cut after the third item": "\n".join(lines[:cut]),
+        "duplicated item heading": "\n".join(duplicated),
+        "missing item heading": "\n".join(missing),
+        "ruled record cut mid-item": "\n".join(ruled_cut),
+    }
+
+
+def _named_damage() -> dict[str, tuple[str, str]]:
+    skeleton = _skeleton()
+    header = g.checkpoint_header(skeleton)
+    option = OPTION_LABEL + '"Let stand"'
+    return {
+        "a carriage return": (skeleton.replace("\n", "\r\n"), "record: carriage return present"),
+        "an altered header": (
+            skeleton.replace(header, header + " extra"),
+            "record: header differs from the skeleton's header",
+        ),
+        "a ruling line in the header": (
+            _insert_in_header(skeleton, [option]),
+            "record: ruling line outside every item's ruling body",
+        ),
+        "a ruling line before its ruling heading": (
+            _insert_before_ruling_heading(skeleton, "DEBT_T45_62", [option]),
+            "DEBT_T45_62: ruling line outside its ruling body",
+        ),
+        "a single-select body on the multi-select item": (
+            _hand_ruled(skeleton, "NEXT", _ruling_body(g.OFFERED_OPTIONS["NEXT"][0])),
+            g.MULTI_SELECT_BODY_PROBLEM.format(item="NEXT"),
+        ),
+        "a ruled body outside the three-line grammar": (
+            _hand_ruled(skeleton, "DEBT_ALL", _ruling_body("Let stand as listed")[:2]),
+            "DEBT_ALL: ruling body carries a line outside its three-line grammar",
+        ),
+    }
+
+
+def test_a_damaged_record_reads_malformed() -> None:
+    for label, form in _damaged_forms().items():
+        assert g.checkpoint_state(form) == "MALFORMED", label
+        assert g.MALFORMED_PROBLEM in g.record_problems(form), label
+    skeleton = _skeleton()
+    assert g.MALFORMED_PROBLEM not in g.record_problems(skeleton)
+    for label, (form, problem) in _named_damage().items():
+        assert form != skeleton, label
+        assert problem in g.record_problems(form), label
+        assert g.checkpoint_state(form) != "MALFORMED", label
+
+
+def test_the_skeleton_writer_refuses_to_overwrite_a_ruling(tmp_path: Path) -> None:
+    target = tmp_path / "record.md"
+    expected = g.render_checkpoint_skeleton().encode("utf-8")
+    g.write_skeleton(path=target)
+    assert target.read_bytes() == expected and b"\r" not in expected
+    g.write_skeleton(path=target)
+    assert target.read_bytes() == expected
+    ruled = _hand_ruled(_skeleton(), "ACCEPT", _ruling_body(NOT_RULING_NOW)).encode("utf-8")
+    target.write_bytes(ruled)
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    assert target.read_bytes() == ruled
+    target.write_bytes(b"not a record at all\n")
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    assert target.read_bytes() == b"not a record at all\n"
+
+
+def test_the_gate_module_imports_nothing_network_capable(tmp_path: Path) -> None:
+    module = Path(g.__file__).resolve()
+    assert imports.import_problems(module, repository_root=g.REPO_ROOT, strict=False) == []
+    planted = tmp_path / "tests" / "v6_closing_gate.py"
+    planted.parent.mkdir()
+    planted.write_bytes(module.read_bytes() + b"import urllib.request\n")
+    reached = imports.import_problems(planted, repository_root=tmp_path, strict=False)
+    assert "v6_closing_gate.py: network-capable import urllib" in reached

@@ -34,3 +34,34 @@ Shard checks before the Task 1 commit. Command: `./.venv/Scripts/python.exe -m p
 ```
 46 passed in 34.74s
 ```
+
+## 46-01 Task 2
+
+T-46-06, explicit base `068b5237e1` (the commit that created this plan). Command:
+`git diff --quiet 068b5237e1 HEAD -- 'tests/demo3_run_request_*.py' 'tests/test_demo3_run_request_*.py' 'tests/test_demo3_debt_*.py' tests/demo3_design_gate.py tests/demo3_criteria_gate.py; echo EXIT=$?`
+
+```
+EXIT=0
+```
+
+Command:
+`git status --porcelain -- 'tests/demo3_run_request_*.py' 'tests/test_demo3_run_request_*.py' 'tests/test_demo3_debt_*.py' tests/demo3_design_gate.py tests/demo3_criteria_gate.py`
+
+```
+ M tests/demo3_run_request_draft.py
+```
+
+Single-file run. Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`
+
+```
+5 passed in 0.41s
+```
+
+It differs from the provisional row (`5 passed in 0.40s`), so that row's `seconds` and
+`summary_line` were updated to 0.41 and the line above.
+
+Shard checks. Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_suite_shard_partition.py tests/test_suite_shard_six_tools.py tests/test_suite_shard_completeness.py`
+
+```
+41 passed in 30.71s
+```

@@ -143,6 +143,11 @@
       "summary_line": "14 passed in 6.71s"
     },
     {
+      "path": "tests/test_run_service_retained_gaps_two.py",
+      "seconds": 4.4,
+      "summary_line": "15 passed in 4.40s"
+    },
+    {
       "path": "tests/test_run_service_retained_gates.py",
       "seconds": 8.99,
       "summary_line": "12 passed in 8.99s"

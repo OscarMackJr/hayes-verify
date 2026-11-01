@@ -324,17 +324,36 @@ def _target_matches(repository_name: object, commit_sha: object, target: dict) -
     )
 
 
-def carries_retained_alias(manifest: object) -> bool:
-    """True when any record of a fixture manifest names a `fixture:retained/` source (CR45-C1)."""
-    records = manifest.get("records") if type(manifest) is dict else None
-    if type(records) is not list:
+def _source_names_retained(source: object) -> bool:
+    """True when a source names the retained slot in any spelling the slot check accepts (W1).
+
+    The normalisation is `demo3_fixture_run.source_slot_problems`: the prefix is matched without
+    case, the remainder is split on `/` and each segment is compared lower-cased.
+    """
+    if type(source) is not str or not source.lower().startswith("fixture:"):
         return False
-    return any(
-        type(record) is dict
-        and type(record.get("source")) is str
-        and record["source"].startswith(RETAINED_SOURCE_PREFIX)
-        for record in records
-    )
+    segments = {segment.lower() for segment in source[len("fixture:") :].split("/")}
+    return "retained" in segments
+
+
+def carries_retained_alias(manifest: object) -> bool:
+    """True when a record or a supplied entry names a retained source in any spelling (CR45-C1,
+    CR45R2-W1)."""
+    if type(manifest) is not dict:
+        return False
+    for key in ("records", "supplied"):
+        entries = manifest.get(key)
+        if type(entries) is not list:
+            continue
+        for entry in entries:
+            if type(entry) is dict and _source_names_retained(entry.get("source")):
+                return True
+    return False
+
+
+def _set_serves_a_record(entries: list) -> bool:
+    """True when the set serves at least one record (CR45R2-W2, an orchestrator selection)."""
+    return len(entries) > 0
 
 
 def _fixture_entries_match(index: dict) -> bool:
@@ -590,7 +609,18 @@ def materialise(base_manifest: dict, index: dict, texts: dict[str, str]) -> dict
 
 
 def verify_retained_set(directory: Path, base_manifest: dict) -> dict:
-    """Verify one retained set against the base manifest. Raises `RetainedSetRefusedError`."""
+    """Verify one retained set against the base manifest. Raises `RetainedSetRefusedError`.
+
+    An uncoded read error of a malformed set is `RETAINED_SET_UNREADABLE` (CR45R2-W3, an
+    orchestrator selection); a coded refusal passes through unchanged.
+    """
+    try:
+        return _verified_view(directory, base_manifest)
+    except _READ_ERRORS as exc:
+        raise _refuse(RETAINED_SET_UNREADABLE, "the retained set shape") from exc
+
+
+def _verified_view(directory: Path, base_manifest: dict) -> dict:
     if not _layout_is_exact(directory):
         raise _refuse(RETAINED_SET_UNREADABLE, "the retained set layout is not exact")
     if not _responses_are_contiguous(directory):
@@ -604,6 +634,8 @@ def verify_retained_set(directory: Path, base_manifest: dict) -> dict:
     named = _named_responses(responses)
     blobs = named["blobs"]
     retained = [entry for entry in index["records"] if entry["origin"] == ORIGIN_RETAINED]
+    if not _set_serves_a_record(retained):
+        raise _refuse(RETAINED_RESPONSE_UNBOUND, "the set serves no record")
     for entry in retained:
         if not _record_has_response(entry, blobs):
             raise _refuse(

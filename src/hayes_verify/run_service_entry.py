@@ -436,11 +436,12 @@ def _resume_retained_digest(retained_set_directory: object) -> str | None:
 
 
 def _replay_retained_matches(manifest: dict, retained_set_directory: object) -> bool:
-    """Replay's retained compare: True for a null manifest binding, else True only when the
-    directory is given, verifies and has the manifest's digest (D45-01)."""
+    """Replay's retained compare: for a null manifest binding True only when no set is given
+    (CR45R2-W3), else True only when the directory is given, verifies and has the manifest's
+    digest (D45-01)."""
     recorded = manifest.get("retained_set_sha256")
     if recorded is None:
-        return True
+        return retained_set_directory is None
     if retained_set_directory is None:
         return False
     try:
@@ -1732,7 +1733,8 @@ def replay(
     D45-01: a retained run is rebuilt through stage 2 over `retained_set_directory`. A SEALED
     retained run replayed without its set, with another set or with a set that refuses is
     `REPLAY_CORPUS_MISMATCH`; a FAILED retained assembly refusal needs its bound set too, and
-    binds the stored cause (CR45-C2, R45-05).
+    binds the stored cause (CR45-C2, R45-05); so does every other FAILED class of a retained
+    run, and a set given for a null binding is `REPLAY_CORPUS_MISMATCH` (CR45R2-C1, W3).
 
     D43-05, R43-09, R43-12. Replay reads the manifest, the events and the sealed files through the
     store's readers, checks the R43-05 cross-check `seal_problems`, checks the supplied request
@@ -1841,14 +1843,16 @@ def replay(
             cause_code = None
         elif derived is not None:
             return (REPLAY_STOP_DIFFERS,)
+        elif not globals()["_replay_retained_matches"](manifest, retained_set_directory):
+            # R45-05, CR45R2-C1: a FAILED retained run replays only over its bound set, whatever
+            # its reason; a set given for a null binding is a mismatch too (CR45R2-W3).
+            return (REPLAY_CORPUS_MISMATCH,)
         elif (
             reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED
             and manifest.get("retained_set_sha256") is not None
         ):
             # CR45-C2: the stored cause came from mid-run set state no supplied input reproduces,
-            # so it is bound as T-43-50 binds the FAILED class; replay needs the bound set.
-            if not globals()["_replay_retained_matches"](manifest, retained_set_directory):
-                return (REPLAY_CORPUS_MISMATCH,)
+            # so it is bound as T-43-50 binds the FAILED class.
             cause_code = stored_record["cause_code"]
         elif reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED:
             try:

@@ -24,8 +24,8 @@
     },
     {
       "path": "tests/test_run_service_chain.py",
-      "seconds": 0.28,
-      "summary_line": "14 passed in 0.28s"
+      "seconds": 0.32,
+      "summary_line": "20 passed in 0.32s"
     },
     {
       "path": "tests/test_run_service_chain_gates.py",
@@ -34,8 +34,8 @@
     },
     {
       "path": "tests/test_run_service_command.py",
-      "seconds": 17.2,
-      "summary_line": "17 passed in 17.20s"
+      "seconds": 5.18,
+      "summary_line": "17 passed in 5.18s"
     },
     {
       "path": "tests/test_run_service_consumption.py",
@@ -44,18 +44,18 @@
     },
     {
       "path": "tests/test_run_service_crash_matrix.py",
-      "seconds": 269.69,
-      "summary_line": "687 passed in 269.69s"
+      "seconds": 264.25,
+      "summary_line": "687 passed in 264.25s (0:04:24)"
     },
     {
       "path": "tests/test_run_service_duplicate.py",
-      "seconds": 10.49,
-      "summary_line": "13 passed in 10.49s"
+      "seconds": 13.23,
+      "summary_line": "13 passed in 13.23s"
     },
     {
       "path": "tests/test_run_service_entry.py",
-      "seconds": 36.1,
-      "summary_line": "40 passed in 36.10s"
+      "seconds": 19.58,
+      "summary_line": "40 passed in 19.58s"
     },
     {
       "path": "tests/test_run_service_entry_gates.py",
@@ -74,13 +74,13 @@
     },
     {
       "path": "tests/test_run_service_identity.py",
-      "seconds": 2.06,
-      "summary_line": "5 passed in 2.06s"
+      "seconds": 1.63,
+      "summary_line": "5 passed in 1.63s"
     },
     {
       "path": "tests/test_run_service_ledger.py",
-      "seconds": 2.8,
-      "summary_line": "21 passed in 2.80s"
+      "seconds": 2.27,
+      "summary_line": "21 passed in 2.27s"
     },
     {
       "path": "tests/test_run_service_lifecycle.py",
@@ -94,8 +94,8 @@
     },
     {
       "path": "tests/test_run_service_recovery.py",
-      "seconds": 0.24,
-      "summary_line": "11 passed in 0.24s"
+      "seconds": 0.19,
+      "summary_line": "13 passed in 0.19s"
     },
     {
       "path": "tests/test_run_service_recovery_gates.py",
@@ -104,8 +104,8 @@
     },
     {
       "path": "tests/test_run_service_replay.py",
-      "seconds": 18.9,
-      "summary_line": "14 passed in 18.90s"
+      "seconds": 9.53,
+      "summary_line": "14 passed in 9.53s"
     },
     {
       "path": "tests/test_run_service_request.py",
@@ -119,8 +119,8 @@
     },
     {
       "path": "tests/test_run_service_resume.py",
-      "seconds": 12.63,
-      "summary_line": "40 passed in 12.63s"
+      "seconds": 13.3,
+      "summary_line": "40 passed in 13.30s"
     },
     {
       "path": "tests/test_run_service_single_use.py",
@@ -144,18 +144,18 @@
     },
     {
       "path": "tests/test_run_service_store_records.py",
-      "seconds": 1.68,
-      "summary_line": "13 passed in 1.68s"
+      "seconds": 12.46,
+      "summary_line": "20 passed in 12.46s"
     },
     {
       "path": "tests/test_run_service_store_sealed.py",
-      "seconds": 4.67,
-      "summary_line": "10 passed in 4.67s"
+      "seconds": 0.84,
+      "summary_line": "10 passed in 0.84s"
     },
     {
       "path": "tests/test_run_service_terminal.py",
-      "seconds": 1.69,
-      "summary_line": "14 passed in 1.69s"
+      "seconds": 0.83,
+      "summary_line": "14 passed in 0.83s"
     },
     {
       "path": "tests/test_run_service_terminal_gates.py",

@@ -408,3 +408,43 @@ tests/v6_closing_gate.py:0
 
 S9: `_reach_offenders` over both files returns `{}`; longest line 100 columns, no tab, no CR, one
 trailing LF.
+
+## 46-04 Task 2
+
+Test file additive in this task (`git diff --numstat`: 103/0). Command for every run below:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`
+
+RECORD_FIELD_LABELS measured before pinning: the `**...:**` field labels of
+`render_checkpoint_skeleton()` are `Options offered, in order:`, `Presented in:` and
+`Question as asked:`; the 13 rehearsed forms add `Free-text notes (verbatim):`,
+`Option selected (verbatim):`, `Options selected (verbatim):` and `Provenance:` (all in the
+first form, none in the other 12). None matches `(?i)target|commit sha|owner|approval|scope:`.
+No INTENT_VALUES member carries a FORBIDDEN_VALUE_TOKENS token; the token list is as the plan
+names it, unwidened and unnarrowed.
+
+RED. Draft = the final test file with `_action_problems` returning `[]`. Final sha256
+`d699ce75ce93a9d1b1f2b02882f8209678f184db760bdbb1684b8ff23af05610`, draft
+`142d6f36a0914e42ca061e5d4d6a148358aa2e4c85c3fd26e466a28e53b3286b`.
+
+```
+>       assert _action_problems(planted_value, labels, g.HEADER_STATEMENTS) == [
+E       AssertionError: assert [] == ['value RUN_S...arries START']
+>       assert _action_problems(planted, RECORD_FIELD_LABELS, g.HEADER_STATEMENTS) == caught
+E       AssertionError: assert [] == ['value RUN_S...arries START']
+FAILED tests/test_v6_closing_gate.py::test_no_answer_value_starts_a_run - Ass...
+FAILED tests/test_v6_closing_gate.py::test_the_no_action_rule_is_load_bearing
+2 failed, 41 passed in 3.11s
+```
+
+Load-bearing leg, in memory (`monkeypatch` fixture parameter): FORBIDDEN_VALUE_TOKENS set to `()`
+silences the planted value `RUN_STARTED`; `monkeypatch.undo()` restores the report. The planted
+field `**Target:**` and a header without the no-action sentence are each reported.
+
+GREEN. Final file restored (sha256 equal to the saved final above). Same command:
+
+```
+43 passed in 3.11s
+```
+
+S9: `_reach_offenders` over both files returns `{}`; longest line 100 columns, no tab, no CR, one
+trailing LF.

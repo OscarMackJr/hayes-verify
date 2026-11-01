@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Final
@@ -1088,3 +1089,105 @@ def test_the_transport_allowlist_is_unchanged_over_committed_trees() -> None:
     assert g.TRANSPORT_SHA256 == endpoint_pins.TRANSPORT_SHA256
     absent = _pin_problems(PLANTED_COMMIT, g.TRANSPORT_PATH, g.TRANSPORT_SHA256)
     assert absent == [f"{g.TRANSPORT_PATH}: absent at {PLANTED_COMMIT}"]
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-04 Task 2: no answer value starts a run, edits CLAUDE.md or changes the allowlist (SGATE-02,
+# D46-03, research Pitfall 9). Every planted value and field below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+FORBIDDEN_VALUE_TOKENS: Final[tuple[str, ...]] = (
+    "START",
+    "PREPARE",
+    "APPEND",
+    "CLAUDE",
+    "ALLOWLIST",
+    "TRANSPORT",
+    "AUTHORIZED",
+    "APPROVED",
+)
+# Measured from render_checkpoint_skeleton() and every rehearsed form, then pinned.
+RECORD_FIELD_LABELS: Final[frozenset[str]] = frozenset(
+    {
+        "Free-text notes (verbatim):",
+        "Option selected (verbatim):",
+        "Options offered, in order:",
+        "Options selected (verbatim):",
+        "Presented in:",
+        "Provenance:",
+        "Question as asked:",
+    }
+)
+FIELD_LABEL_RE: Final[re.Pattern[str]] = re.compile(r"\*\*([^*\n]+?:)\*\*")
+PARTICULAR_FIELD_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?i)target|commit sha|owner|approval|scope:"
+)
+NO_ACTION_SENTENCE: Final[str] = (
+    "No answer starts or prepares a run, edits CLAUDE.md or changes the transport allowlist."
+)
+NO_ACTION_MISSING: Final[str] = "header: the no-action sentence is missing"
+
+
+def _field_labels(text: str) -> frozenset[str]:
+    return frozenset(FIELD_LABEL_RE.findall(text))
+
+
+def _action_problems(values, field_labels, header) -> list[str]:
+    """Pure: a recorded value carrying a forbidden action token, a record field naming a run
+    particular, or a header without the no-action sentence."""
+    problems = [
+        f"value {value}: carries {token}"
+        for value in values
+        for token in FORBIDDEN_VALUE_TOKENS
+        if token in value
+    ]
+    problems += [
+        f"field {label}: names a run particular"
+        for label in sorted(field_labels)
+        if PARTICULAR_FIELD_RE.search(label)
+    ]
+    if NO_ACTION_SENTENCE not in header:
+        problems.append(NO_ACTION_MISSING)
+    return problems
+
+
+def _record_forms() -> dict[str, str]:
+    forms = {name: g.rehearse(name) for name in g.REHEARSAL_FORM_NAMES}
+    return {"skeleton": g.render_checkpoint_skeleton(), **forms}
+
+
+def test_no_answer_value_starts_a_run() -> None:
+    mapped = {value for mapping in g.LABEL_TO_VALUE.values() for value in mapping.values()}
+    assert mapped <= g.INTENT_VALUES
+    assert "NEXT_RUN_AUTHORIZATION_REQUEST_LATER" in g.INTENT_VALUES
+    assert NO_ACTION_SENTENCE in g.HEADER_STATEMENTS
+    forms = _record_forms()
+    labels = frozenset().union(*(_field_labels(text) for text in forms.values()))
+    assert labels == RECORD_FIELD_LABELS
+    assert [label for label in labels if PARTICULAR_FIELD_RE.search(label)] == []
+    for name, text in forms.items():
+        assert _action_problems((), _field_labels(text), g.HEADER_STATEMENTS) == [], name
+    assert _action_problems(sorted(g.INTENT_VALUES), labels, g.HEADER_STATEMENTS) == []
+
+    planted_value = ["RUN_STARTED"]
+    assert _action_problems(planted_value, labels, g.HEADER_STATEMENTS) == [
+        "value RUN_STARTED: carries START"
+    ]
+    planted_record = forms["all_accept"] + "\n**Target:** TEST INPUT -- not a developer statement\n"
+    planted_labels = _field_labels(planted_record)
+    assert planted_labels - RECORD_FIELD_LABELS == {"Target:"}
+    assert _action_problems((), planted_labels, g.HEADER_STATEMENTS) == [
+        "field Target:: names a run particular"
+    ]
+    header = tuple(text for text in g.HEADER_STATEMENTS if text != NO_ACTION_SENTENCE)
+    assert _action_problems((), labels, header) == [NO_ACTION_MISSING]
+
+
+def test_the_no_action_rule_is_load_bearing(monkeypatch) -> None:
+    planted = ["RUN_STARTED"]
+    caught = ["value RUN_STARTED: carries START"]
+    assert _action_problems(planted, RECORD_FIELD_LABELS, g.HEADER_STATEMENTS) == caught
+    monkeypatch.setattr(sys.modules[__name__], "FORBIDDEN_VALUE_TOKENS", ())
+    assert _action_problems(planted, RECORD_FIELD_LABELS, g.HEADER_STATEMENTS) == []
+    monkeypatch.undo()
+    assert _action_problems(planted, RECORD_FIELD_LABELS, g.HEADER_STATEMENTS) == caught

@@ -24,12 +24,18 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import hashlib
+import sys
 from pathlib import Path
 from typing import Final
 
+import demo1b_recorded_github as double
 import pytest
+import run_service_retained_stage1 as stage1
 
 import hayes_verify.run_service_entry as entry
+from hayes_verify import demo1a_git_reader as reader
+from hayes_verify import demo1b_github_transport as transport
 
 SOURCE_DIRECTORY: Final[Path] = Path(entry.__file__).resolve().parent
 RETAINED_MODULE: Final[str] = "run_service_retained"
@@ -158,3 +164,153 @@ def test_the_retained_path_gate_is_load_bearing(tmp_path: Path) -> None:
         disarm.undo()
     assert disarmed == []
     assert _problems_of(planted) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# LIVE-04 and SC1 (plan 45-05, D45-08, D45-10). What these prove, and what they do not.
+#
+# They prove: the transport is the byte-pinned file with the GET-only allowlist; no test can reach
+# a socket (the netblock is installed and every stage-1 fetch is built with an injected opener);
+# the real request checks run below the opener seam, so the recorded proof walks the path a live
+# read would; the command has no mode that starts a live read; the transport is imported only by
+# the pinned demo1b set; the four unserved classes stay supplied artifacts.
+#
+# They do not prove what any response contained. The corpus behind the recorded opener,
+# `tests/fixtures/demo1b/transport/recorded_responses.json`, is a Phase 30 synthetic corpus (its
+# own `$comment`: authored for fixture use only, never a live capture).
+# The label `RETAINED_GITHUB_RESPONSE` means "retained through the transport fetch seam",
+# and the label is never "obtained from GitHub" -- it never claims that.
+# ---------------------------------------------------------------------------------------------
+
+TRANSPORT_PATH: Final[str] = "src/hayes_verify/demo1b_github_transport.py"
+TRANSPORT_SHA256: Final[str] = "47b45c976ae3b31bd66c49e6a5890949a2578a172c0fc064529893ec4fa0e6f0"
+TRANSPORT_MODULE: Final[str] = "demo1b_github_transport"
+REPO_ROOT: Final[Path] = SOURCE_DIRECTORY.parent.parent
+TOKEN_FOR_TESTS: Final[str] = double.SYNTHETIC_CLASSIC_TOKEN
+UNRULED_URL: Final[str] = (
+    "https://api.github.com/repos/oscarmackjr-twg/RiskMVP/branches/main/protection"
+)
+REPOSITORY_URL: Final[str] = "https://api.github.com/repos/oscarmackjr-twg/RiskMVP"
+BLOB_URL: Final[str] = REPOSITORY_URL + "/git/blobs/c7dc17de37b9fdee9a4c9662acea8c1cc3a614b3"
+SIX_RULED_URLS: Final[tuple[str, ...]] = (
+    REPOSITORY_URL,
+    REPOSITORY_URL + "/commits/42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+    REPOSITORY_URL + "/git/trees/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?recursive=1",
+    BLOB_URL,
+    BLOB_URL,
+    BLOB_URL,
+)
+FIVE_IMPORTERS: Final[frozenset[str]] = frozenset(
+    {
+        "src/hayes_verify/demo1b_live_platform_evidence_provider.py",
+        "src/hayes_verify/demo1b_live_repository_evidence_provider.py",
+        "src/hayes_verify/demo1b_live_target_resolution.py",
+        "src/hayes_verify/demo1b_retained_response_writer.py",
+        "src/hayes_verify/demo1b_" + "run.py",
+    }
+)
+
+
+def fetch_calls_without_opener(source: str) -> list[int]:
+    """Line numbers of every `make_fetch(...)` call in `source` that passes no `opener=`."""
+    found: list[int] = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        if name == "make_fetch" and not any(k.arg == "opener" for k in node.keywords):
+            found.append(node.lineno)
+    return found
+
+
+def _fetch_with(opener: object):
+    return transport.make_fetch(
+        token_provider=lambda: TOKEN_FOR_TESTS, clock=double.fixed_clock, opener=opener
+    )
+
+
+def _refusal_code(call) -> str | None:
+    try:
+        call()
+    except transport.TransportRefusedError as exc:
+        return exc.code
+    return None
+
+
+def test_the_transport_is_byte_unchanged() -> None:
+    data = (REPO_ROOT / TRANSPORT_PATH).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == TRANSPORT_SHA256
+    assert b"\r" not in data
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    blob = reader.walk_blobs(head, repository_root=REPO_ROOT)[TRANSPORT_PATH][1]
+    assert reader.read_blob_bytes(blob, repository_root=REPO_ROOT) == data
+    assert transport.ALLOWED_HTTP_METHODS == frozenset({"GET"})
+    assert len(transport.RULED_URL_PATTERNS) == 4
+    assert transport.TRANSPORT_REFUSAL_CODES == (
+        "TRANSPORT_METHOD_REFUSED",
+        "TRANSPORT_SCHEME_REFUSED",
+        "TRANSPORT_HOST_REFUSED",
+        "TRANSPORT_PATH_REFUSED",
+    )
+
+
+def test_no_network_call_is_reachable_in_tests() -> None:
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    unstubbed = transport.make_fetch(
+        token_provider=lambda: TOKEN_FOR_TESTS, clock=double.fixed_clock
+    )
+    response = unstubbed(transport.repository_url())
+    assert response.status is None
+    assert response.error == "URLError: NetworkAccessBlockedError"
+
+    driver = Path(stage1.__file__).read_text(encoding="utf-8")
+    assert "make_fetch(" in driver
+    assert fetch_calls_without_opener(driver) == []
+    call = "make_fetch(token_provider=None, clock=None)"
+    planted = "def _sneak():\n    return transport." + call + "\n"
+    assert fetch_calls_without_opener(planted) == [2]
+    assert fetch_calls_without_opener(planted.replace("clock=None", "clock=None, opener=1")) == []
+
+
+def test_the_real_request_checks_run_below_the_opener_seam(tmp_path: Path) -> None:
+    opener = double.RecordedOpener()
+    fetch = _fetch_with(opener)
+    assert _refusal_code(lambda: fetch(UNRULED_URL)) == "TRANSPORT_PATH_REFUSED"
+
+    def post() -> object:
+        return transport.github_get(
+            REPOSITORY_URL,
+            token_provider=lambda: TOKEN_FOR_TESTS,
+            clock=double.fixed_clock,
+            opener=opener,
+            method="POST",
+        )
+
+    assert _refusal_code(post) == "TRANSPORT_METHOD_REFUSED"
+    assert opener.requests == []
+
+    built = stage1.build_retained_set(tmp_path / "set")
+    requests = built["opener_requests"]
+    assert [method for method, _url, _auth in requests] == ["GET"] * 6
+    assert tuple(url for _method, url, _auth in requests) == SIX_RULED_URLS
+    assert all(auth is not None and auth.startswith("Bearer ") for _m, _u, auth in requests)
+
+
+def test_the_opener_seam_check_is_load_bearing() -> None:
+    armed = double.RecordedOpener()
+    assert _refusal_code(lambda: _fetch_with(armed)(UNRULED_URL)) == "TRANSPORT_PATH_REFUSED"
+    assert armed.requests == []
+
+    disarm = pytest.MonkeyPatch()
+    disarmed = double.RecordedOpener()
+    try:
+        disarm.setattr(transport, "_REQUEST_CHECKS", ())
+        assert _refusal_code(lambda: _fetch_with(disarmed)(UNRULED_URL)) is None
+        assert len(disarmed.requests) == 1
+    finally:
+        disarm.undo()
+
+    restored = double.RecordedOpener()
+    assert _refusal_code(lambda: _fetch_with(restored)(UNRULED_URL)) == "TRANSPORT_PATH_REFUSED"
+    assert restored.requests == []

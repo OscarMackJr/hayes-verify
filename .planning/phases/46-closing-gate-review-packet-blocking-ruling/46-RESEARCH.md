@@ -456,19 +456,19 @@ def committed_claude_unchanged(freeze: str, root) -> bool:
 | A6 | The affected-sweep/phase-gate runtime is about 1.5-2 h backgrounded (Ph 41: 4605 s; Ph 43: 5215-6942 s per plan, 4 expected failures). Not measured here. | Validation Architecture | Wrong scheduling only. |
 | A7 | Adding rows to `tests/suite_shards.json`/`suite_estimates.json` for new test files is not a "pinned or certified file" stop under D46-12 (Phases 41-45 did it routinely). | Pitfall 6 | A surprise developer stop mid-execution. State it in the plan's first task. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **SC2 reading.** What is "a gate test fails while the checkpoint is unperformed"?
+1. **SC2 reading.** RESOLVED by R46-02 (predicate reading). What is "a gate test fails while the checkpoint is unperformed"?
    - Known: all prior gates pass over the skeleton and return `NOT_PERFORMED`; D46-04 lets the phase close honestly unperformed/partly performed.
    - Unclear: whether the developer wants a committed test that is red until answered.
    - Recommendation: the predicate reading (Pitfall 8); put it in must_haves and have the plan-checker confirm. Raise to the developer only if the orchestrator disagrees.
-2. **D46-01 has five labels; tooling limits (A1, A2).**
+2. **D46-01 has five labels; tooling limits (A1, A2).** RESOLVED by R46-01 (two items, NEXT and NEXT_NONE); limits confirmed from the orchestrator's tool schema.
    - Known: Phase 38 pins 2-4 labels/question; D46-01 is locked verbatim; "any departure is a new stop".
    - Unclear: the true tool limit and whether the empty selection is expressible.
    - Recommendation: before pinning text, ask the orchestrator to check the AskUserQuestion schema. If 4 is the limit, the least-departure fix keeps all five labels verbatim and splits into two items: `NEXT` (multi-select of the four step labels) and `NEXT_NONE` (single-select: "None now -- close v6.0 only" / "Not ruling now"), with `None now` plus any step recorded as `CONTRADICTORY` and left NOT_RULED (R43-21/R43-23 precedent). This is a structural change to a locked decision; get a one-line developer confirmation (a new stop under D46-12) rather than assuming it is discretion.
-3. **Where K is recorded** so the SC3 test can bind to it (skeleton commit cannot name its own hash). Options: the ledger commit, the R commit's record header line, or a constant committed with the verify task after R (a second post-R commit, allowed only if it touches no record). Planner to choose and test.
-4. **Debt-question count.** Section A has nine candidates; with NEXT (1-2), ACCEPT (1), nine debt items and one overall question the gate is 12-13 questions = 4 calls. Planner may merge A.3+A.4 (both Phase 43 SEALED-package class) and A.6 (+R44-104) to keep calls <= 3; a merged question must name each id it covers and "a ruling covers only what its question named" (record each id separately or ask separately).
-5. **Phase 46 gate test run in the phase gate.** D46-13 keeps "every run-service file and every `tests/test_demo0_*.py`" in the phase gate. Confirm with the orchestrator whether that is a final targeted pass (Validation Architecture proposes one, expected 4 known failures) or only a citation of SHARD-05.
+3. **Where K is recorded** (RESOLVED: the `**Freeze commit K:**` ledger line, 46-08 Task 1) so the SC3 test can bind to it (skeleton commit cannot name its own hash). Options: the ledger commit, the R commit's record header line, or a constant committed with the verify task after R (a second post-R commit, allowed only if it touches no record). Planner to choose and test.
+4. **Debt-question count.** RESOLVED by R46-03 (the nine, each asked alone, no merging). Section A has nine candidates; with NEXT (1-2), ACCEPT (1), nine debt items and one overall question the gate is 12-13 questions = 4 calls. Planner may merge A.3+A.4 (both Phase 43 SEALED-package class) and A.6 (+R44-104) to keep calls <= 3; a merged question must name each id it covers and "a ruling covers only what its question named" (record each id separately or ask separately).
+5. **Phase 46 gate test run in the phase gate.** RESOLVED: a final targeted backgrounded pass, 46-07 Task 2. D46-13 keeps "every run-service file and every `tests/test_demo0_*.py`" in the phase gate. Confirm with the orchestrator whether that is a final targeted pass (Validation Architecture proposes one, expected 4 known failures) or only a citation of SHARD-05.
 
 ## Environment Availability
 

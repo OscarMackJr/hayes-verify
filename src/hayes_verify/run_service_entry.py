@@ -373,6 +373,69 @@ def _rebuild_document(**arguments: object) -> object:
     return fixture_run.build_document(**globals()["_stage_two_arguments"](dict(arguments)))
 
 
+def _retained_package_problem(
+    manifest: object, package: object, retained_set_directory: object
+) -> str | None:
+    """The cause a package is not bound to the manifest's retained set, else None (D45-03)."""
+    return retained.package_binding_problem(manifest, package, retained_set_directory)
+
+
+def _expected_package_corpus(manifest: dict, retained_set_directory: object) -> str | None:
+    """The corpus digest a rebuilt package must bind, or None when it cannot be known (D45-01).
+
+    The manifest's `fixture_corpus_sha256` when it binds no retained set, else the verified
+    index's materialised-manifest digest; None when the set refuses or is not supplied.
+    """
+    if manifest.get("retained_set_sha256") is None:
+        return manifest["fixture_corpus_sha256"]
+    if retained_set_directory is None:
+        return None
+    try:
+        directory = Path(retained_set_directory)
+        if retained.retained_set_sha256(directory) != manifest["retained_set_sha256"]:
+            return None
+        index = json.loads((directory / retained.INDEX_NAME).read_bytes().decode("utf-8"))
+        digest = index["materialised_manifest_sha256"]
+    except (retained.RetainedSetRefusedError, *_READ_ERRORS):
+        return None
+    return digest if type(digest) is str else None
+
+
+def _resume_retained_digest(retained_set_directory: object) -> str | None:
+    """The retained-set digest a resume binds fresh: None without a set, 64 zeros when it
+    refuses, so the binding names the difference (D44-10, D45-04)."""
+    if retained_set_directory is None:
+        return None
+    try:
+        return retained.retained_set_sha256(Path(retained_set_directory))
+    except (retained.RetainedSetRefusedError, *_READ_ERRORS):
+        return "0" * 64
+
+
+def _replay_retained_matches(manifest: dict, retained_set_directory: object) -> bool:
+    """Replay's retained compare: True for a null manifest binding, else True only when the
+    directory is given, verifies and has the manifest's digest (D45-01)."""
+    recorded = manifest.get("retained_set_sha256")
+    if recorded is None:
+        return True
+    if retained_set_directory is None:
+        return False
+    try:
+        return retained.retained_set_sha256(Path(retained_set_directory)) == recorded
+    except (retained.RetainedSetRefusedError, *_READ_ERRORS):
+        return False
+
+
+def _stage_two_keywords(manifest: dict, retained_set_directory: object) -> dict:
+    """The stage-2 build keywords of a rebuild or replay: `{}` for a fixture-only run (D45-01)."""
+    if retained_set_directory is None and manifest.get("retained_set_sha256") is None:
+        return {}
+    return {
+        "retained_set_directory": retained_set_directory,
+        "retained_set_sha256": manifest.get("retained_set_sha256"),
+    }
+
+
 def _acceptance_digest(fixture_directory: object) -> str | None:
     """The fixture corpus digest bound at acceptance, or None when the manifest is unreadable."""
     try:
@@ -585,8 +648,23 @@ def _seal(
     now: str,
     store_root: Path,
     repository_root: Path,
+    retained_set_directory: object = None,
 ) -> dict:
-    """Publish the run's one terminal record, then the final event citing it (D42-14, D43-11)."""
+    """Publish the run's one terminal record, then the final event citing it (D42-14, D43-11).
+
+    D45-03: a SEALED package whose retained binding differs from the manifest's is never sealed;
+    it seals FAILED `SVC_FIXTURE_ASSEMBLY_REFUSED` with the binding's cause, so the inner
+    document is never sealed without its outer record. In `_run_opened` the package is already
+    published when this refusal fires, so it leaves a package beside a FAILED record; the next
+    invocation answers `STORE_LOG_NOT_INTACT`, never SEALED (the designed residue).
+    """
+    if terminal_state == lifecycle.SEALED and package is not None:
+        problem = globals()["_retained_package_problem"](manifest, package, retained_set_directory)
+        if problem is not None:
+            terminal_state = lifecycle.FAILED
+            reason_code = terminal.SVC_FIXTURE_ASSEMBLY_REFUSED
+            cause_code = problem
+            package = None
     _manifest_bytes, events = store.read_run(
         run_id=run_id, store_root=store_root, repository_root=repository_root
     )
@@ -916,9 +994,12 @@ def _resume_drift(
     *,
     fixture_directory: object,
     hayes_code_commit: str,
+    retained_set_directory: object = None,
 ) -> str | None:
     """The cause of the first D44-10 binding that differs between the stored manifest and one
-    recomputed from the supplied inputs, or None when all ten are equal (D44-10, R44-09).
+    recomputed from the supplied inputs, or None when all eleven are equal (D44-10, R44-09,
+    D45-04). The retained-set binding is the digest of the supplied set (64 zeros when it
+    refuses), or null without one, so a changed or omitted set names `RETAINED_SET_SHA256`.
 
     The fresh manifest binds the authorization when it is a dict (else `{}`, so the
     authorization binding names the difference) and the corpus digest a fresh read gives (else
@@ -932,6 +1013,7 @@ def _resume_drift(
             authorization if type(authorization) is dict else {},
             hayes_code_commit=hayes_code_commit,
             fixture_corpus_sha256=digest if digest is not None else "0" * 64,
+            retained_set_sha256=globals()["_resume_retained_digest"](retained_set_directory),
         )
     except (TypeError, ValueError):
         fresh = None
@@ -969,8 +1051,12 @@ def _verified_rebuild(
     fixture_directory: object,
     applicability_records: object,
     repository_root: Path,
+    retained_set_directory: object = None,
 ) -> object:
     """The rebuilt package when VERIFY_PACKAGE_THEN_SEAL may seal SEALED, else None (D44-14).
+
+    D45-01: a retained run's rebuild runs stage 2 over the supplied set, and its package must
+    bind the corpus `_expected_package_corpus` names, not the manifest's base fixture digest.
 
     The uncounted rebuild through `_rebuild_document`, the byte, corpus, bound-file and
     pinned-binding checks, then the SEALED record `_sealed_record_for` returns, as `_run_opened`
@@ -984,14 +1070,17 @@ def _verified_rebuild(
                 fixture_directory=fixture_directory,
                 applicability_records=applicability_records,
                 repository_root=repository_root,
+                **globals()["_stage_two_keywords"](manifest, retained_set_directory),
             )
         except fixture_run.FixtureRunRefusedError:
             return None
         bindings = rebuilt.get("bindings") if isinstance(rebuilt, dict) else None
+        expected = globals()["_expected_package_corpus"](manifest, retained_set_directory)
         if not (
             isinstance(bindings, dict)
             and chain.record_bytes(rebuilt) == found["package"]
-            and bindings.get("fixture_corpus_sha256") == manifest["fixture_corpus_sha256"]
+            and expected is not None
+            and bindings.get("fixture_corpus_sha256") == expected
             and globals()["_bound_files_unchanged"](repository_root)
             and globals()["_document_bindings_pinned"](rebuilt)
         ):
@@ -1103,6 +1192,7 @@ def _existing_run(
         "manifest_bytes": manifest_bytes,
         "now": now,
         **roots,
+        **_retained_keyword(retained_set_directory),
     }
     interrupted = {
         "terminal_state": lifecycle.FAILED,
@@ -1148,6 +1238,7 @@ def _existing_run(
                 authorization,
                 fixture_directory=fixture_directory,
                 hayes_code_commit=hayes_code_commit,
+                **_retained_keyword(retained_set_directory),
             )
             if cause is not None:
                 return globals()["_seal"](
@@ -1229,6 +1320,7 @@ def _existing_run(
                 fixture_directory=fixture_directory,
                 applicability_records=applicability_records,
                 repository_root=repository_root,
+                **_retained_keyword(retained_set_directory),
             )
             if rebuilt is not None:
                 return globals()["_seal"](
@@ -1341,6 +1433,7 @@ def _run_opened(
         "manifest_bytes": manifest_bytes,
         "now": now,
         **roots,
+        **_retained_keyword(retained_set_directory),
     }
     try:
         try:
@@ -1561,8 +1654,13 @@ def replay(
     fixture_directory: object,
     store_root: Path,
     repository_root: Path,
+    retained_set_directory: object = None,
 ) -> tuple[str, ...]:
     """Replay one sealed run from the inputs its manifest binds; `()` when everything matches.
+
+    D45-01: a retained run is rebuilt through stage 2 over `retained_set_directory`. A SEALED
+    retained run replayed without its set, with another set or with a set that refuses is
+    `REPLAY_CORPUS_MISMATCH`; a FAILED assembly refusal re-derives its cause over the set given.
 
     D43-05, R43-09, R43-12. Replay reads the manifest, the events and the sealed files through the
     store's readers, checks the R43-05 cross-check `seal_problems`, checks the supplied request
@@ -1623,8 +1721,12 @@ def replay(
         "applicability_records": applicability_records,
         "repository_root": repository_root,
     }
+    stage_two = globals()["_stage_two_keywords"](manifest, retained_set_directory)
+    rebuilding_with_set = {**rebuilding, **stage_two}
     if terminal_state == lifecycle.SEALED:
-        if _acceptance_digest(fixture_directory) != manifest["fixture_corpus_sha256"]:
+        if _acceptance_digest(fixture_directory) != manifest[
+            "fixture_corpus_sha256"
+        ] or not globals()["_replay_retained_matches"](manifest, retained_set_directory):
             found.add(REPLAY_CORPUS_MISMATCH)
         if not _applicability_bound(applicability_records, manifest, fixture_directory):
             found.add(REPLAY_APPLICABILITY_NOT_BOUND)
@@ -1633,14 +1735,16 @@ def replay(
         if found:
             return tuple(code for code in REPLAY_FINDING_CODES if code in found)
         try:
-            package = fixture_run.build_document(**rebuilding)
+            package = fixture_run.build_document(
+                **globals()["_stage_two_arguments"](rebuilding_with_set)
+            )
         except fixture_run.FixtureRunRefusedError:
             return (REPLAY_PACKAGE_UNREBUILDABLE,)
         bindings = package.get("bindings") if isinstance(package, dict) else None
         bound_corpus = bindings.get("fixture_corpus_sha256") if isinstance(bindings, dict) else None
-        if (
-            chain.record_bytes(package) != package_bytes
-            or bound_corpus != manifest["fixture_corpus_sha256"]
+        expected = globals()["_expected_package_corpus"](manifest, retained_set_directory)
+        if chain.record_bytes(package) != package_bytes or (
+            expected is None or bound_corpus != expected
         ):
             found.add(REPLAY_PACKAGE_DIFFERS)
         stop = {"stopped_at": None, "reason_code": None, "cause_code": None}
@@ -1666,8 +1770,10 @@ def replay(
         elif derived is not None:
             return (REPLAY_STOP_DIFFERS,)
         elif reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED:
+            if stage_two and retained_set_directory is None:
+                return (REPLAY_CORPUS_MISMATCH,)
             try:
-                fixture_run.build_document(**rebuilding)
+                fixture_run.build_document(**globals()["_stage_two_arguments"](rebuilding_with_set))
             except fixture_run.FixtureRunRefusedError as exc:
                 if exc.code != stored_record["cause_code"]:
                     return (REPLAY_STOP_DIFFERS,)

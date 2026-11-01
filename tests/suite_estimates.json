@@ -138,9 +138,24 @@
       "summary_line": "9 passed in 4.12s"
     },
     {
+      "path": "tests/test_run_service_retained_gates.py",
+      "seconds": 0.79,
+      "summary_line": "3 passed in 0.79s"
+    },
+    {
+      "path": "tests/test_run_service_retained_recovery.py",
+      "seconds": 4.99,
+      "summary_line": "7 passed in 4.99s"
+    },
+    {
       "path": "tests/test_run_service_retained_refusals.py",
       "seconds": 2.0,
       "summary_line": "25 passed in 2.00s"
+    },
+    {
+      "path": "tests/test_run_service_retained_seal.py",
+      "seconds": 3.51,
+      "summary_line": "5 passed in 3.51s"
     },
     {
       "path": "tests/test_run_service_single_use.py",

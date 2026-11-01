@@ -1,8 +1,8 @@
 ---
 phase: 45-live-entry-on-recorded-responses-closing-re-measurement
 verified: 2026-11-01T00:00:00Z
-status: human_needed
-score: 5/5 success criteria verified (2 judgement items for the developer)
+status: passed
+score: 5/5 success criteria verified (2 judgement items ruled by the developer: R45-07, R45-08)
 overrides_applied: 0
 re_verification: null
 gaps: []
@@ -77,3 +77,12 @@ No TBD, FIXME or XXX markers were checked beyond summaries. Spot-checks of the t
 None. Human decisions pending: the two items in the frontmatter (CR45R3-W1 acceptance and the dirty-tree disclosure).
 
 _Verified: 2026-11-01. Verifier: Claude (gsd-verifier). Not committed._
+
+## Human items resolved (orchestrator, 2026-11-01)
+
+Both human_verification items were ruled by the developer at the orchestrator's own AskUserQuestion and recorded verbatim in `45-RULINGS-EXECUTE.md` (commit 1fd7dc40a7):
+
+- R45-07 "Carry as disclosed debt (Recommended)": CR45R3-W1 stays carried debt and goes into the Phase 46 review packet with its reproduction.
+- R45-08 "Accept with disclosure (Recommended)": SUITE-MEASURE-PHASE-45.json is accepted as recorded; the dirty-tree disclosure goes into the Phase 46 review packet.
+
+The status moves from human_needed to passed on those two rulings alone. No observable truth, carried-debt item or disclosure above was changed.

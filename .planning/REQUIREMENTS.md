@@ -45,7 +45,7 @@ stands in for the other.
 - [x] **SHARD-04**: Every existing pinned assertion, procedure document or record the six-shard change
       touches is named in the plan and superseded under a recorded developer ruling. The Phase 39
       measurement record, `39-DISPOSITION.md` and the GATE-02 record stay byte-identical.
-- [ ] **SHARD-05**: After the last build phase and before the closing gate, all six shards are measured
+- [x] **SHARD-05**: After the last build phase and before the closing gate, all six shards are measured
       again at one frozen commit with their own record (Q11). A shard over 3600 s is reported to the gate
       as measured, never adjusted.
 
@@ -113,14 +113,14 @@ stands in for the other.
 
 ### Live entry for the demo3 layer, on recorded responses only — start rulings Q3, Q9
 
-- [ ] **LIVE-01**: Stage 1 reads repository and platform evidence through the existing transport's fetch
+- [x] **LIVE-01**: Stage 1 reads repository and platform evidence through the existing transport's fetch
       seam and retains each response with its content. The transport's method and path allowlist is
       byte-unchanged.
-- [ ] **LIVE-02**: Stage 2 evaluates the retained copy with the demo3 chain unchanged. Each record it
+- [x] **LIVE-02**: Stage 2 evaluates the retained copy with the demo3 chain unchanged. Each record it
       evaluates is bound one-to-one to a retained response, with digest equality proven by a named test.
-- [ ] **LIVE-03**: The service manifest records the true origin of the evidence and the digest of the
+- [x] **LIVE-03**: The service manifest records the true origin of the evidence and the digest of the
       retained set. The inner fixture-run document is never emitted without that outer record.
-- [ ] **LIVE-04**: The recorded-response proof runs the same code path a live read would run below the
+- [x] **LIVE-04**: The recorded-response proof runs the same code path a live read would run below the
       opener seam. A named gate proves no network call is reachable in tests, and the one `-m` command has
       no mode that starts a live read. The four classes with no live transport stay supplied artifacts,
       disclosed as such.
@@ -168,7 +168,7 @@ stands in for the other.
 | SHARD-02 | Phase 40 | Complete (2026-10-17, by hand: close-run junit timings plus `tests/suite_estimates.json`; `tests/test_suite_shard_six_tools.py` refuses an untimed file with no estimate) |
 | SHARD-03 | Phase 40 | Complete (2026-10-17, by hand: `SUITE-MEASURE-PHASE-40.json` at f632eedfac, six shards at 0ea7d9c5b2, slowest 3586.83 s; failed ids the 13 of `EXPECTED_FAILED_IDS`, the 11 known plus the 2 DEMO-0 provenance ids by developer ruling `40-RULINGS-EXPECTED-IDS.md`; Phase 39 record unchanged) |
 | SHARD-04 | Phase 40 | Complete (2026-10-17, by hand: signed list R40 c9efeddc27; `tests/test_suite_shard_completeness_bound.py` at BOUND e052f4612d; `40-SHARD-SUPERSESSION.md` under G5; 39-DISPOSITION and GATE-02 unchanged) |
-| SHARD-05 | Phase 45 | Pending |
+| SHARD-05 | Phase 45 | Complete (2026-11-01, by hand: SC5: `.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json` at 34b8330f96, six shards, union-check PROBLEMS 0, max 1901.88 s, no ceiling; judge `tests/test_suite_shard_phase45_measurement.py` (7de4ee0494); accepted with the dirty-tree disclosure under R45-08; 45-VERIFICATION.md passed 5/5) |
 | SVC-01 | Phase 41 | Complete (2026-10-18, by hand: closed `schemas/run_service_request.schema.json`; `tests/test_run_service_request.py::test_each_field_degenerate_value_is_refused_with_its_own_code`; 41-VERIFICATION.md SC1) |
 | SVC-02 | Phase 43 | Complete (2026-10-24, by hand: one `-m` command (`run_service_entry.py` the only `__main__` guard), one JSON envelope per outcome, closure gates for no network/process and no environment read, plus the run-time zero-`os.environ` test; `git diff --quiet -- pyproject.toml` exit 0; 43-VERIFICATION.md SC5; full suite 43-FULL-SUITE.md (f61267fc27)) |
 | SVC-03 | Phase 41 | Complete (2026-10-18, by hand: stage 2 `SVC_PROFILE_DIGEST_MISMATCH` / `SVC_CONTROL_SET_MISMATCH`; `::test_no_refusal_path_creates_a_file`; 41-VERIFICATION.md SC2) |
@@ -189,10 +189,10 @@ stands in for the other.
 | IDEM-04 | Phase 44 | Complete (2026-10-31, by hand: `test_blocked_and_failed_are_final_for_their_request`, `test_a_failed_run_spends_its_authorization_and_a_further_attempt_is_a_new_request`; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC3; full suite 44-FULL-SUITE-3.md (be19be222f)) |
 | IDEM-05 | Phase 44 | Complete (2026-10-31, by hand: `test_resume_refuses_a_changed_binding`, `test_the_drift_check_is_load_bearing`, `test_resume_after_consumption_seals_failed_interrupted_without_acquiring`; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC4; full suite 44-FULL-SUITE-3.md (be19be222f)) |
 | IDEM-06 | Phase 44 | Complete (2026-10-31, by hand: `test_every_write_boundary_has_two_rows`, `test_the_completeness_check_fires_when_a_row_is_dropped`, rows 84-85 by `test_rows_84_and_85_finish_to_the_run_row_86_seals_under_r44_106` and `test_no_row_is_exempted_from_the_final_event_check_under_r44_106` under R44-106/R44-108/R44-110, R44-120 residual accepted; 44-VERIFICATION.md (passed 5/5, 49afb934c6) SC5; full suite 44-FULL-SUITE-3.md (be19be222f)) |
-| LIVE-01 | Phase 45 | Pending |
-| LIVE-02 | Phase 45 | Pending |
-| LIVE-03 | Phase 45 | Pending |
-| LIVE-04 | Phase 45 | Pending |
+| LIVE-01 | Phase 45 | Complete (2026-11-01, by hand: SC1: transport sha256 47b45c97...e6f0 pinned by `test_the_transport_is_byte_unchanged`; stage 1 via `tests/run_service_retained_stage1.py` (RecordedOpener into make_fetch); 45-VERIFICATION.md passed 5/5) |
+| LIVE-02 | Phase 45 | Complete (2026-11-01, by hand: SC2: `test_retained_body_digest_equals_stored_bytes`-class equalities, planted record refused, FAILED retained replay over another set `REPLAY_CORPUS_MISMATCH` (CR45-C2, CR45R2-C1 closed); 45-VERIFICATION.md passed 5/5) |
+| LIVE-03 | Phase 45 | Complete (2026-11-01, by hand: SC3: thirteenth manifest field `retained_set_sha256`, `_seal` outer-record refusal, fixture-only run over retained aliases refused (CR45-C1 closed; CR45R3-W1 carried under R45-07); 45-VERIFICATION.md passed 5/5) |
+| LIVE-04 | Phase 45 | Complete (2026-11-01, by hand: SC4: `tests/test_run_service_retained_gates.py` 12 tests (no network, closed 8-flag set, no mode, transport importers pinned, four classes FIXTURE_SUPPLIED); 45-VERIFICATION.md passed 5/5) |
 | SGATE-01 | Phase 46 | Pending |
 | SGATE-02 | Phase 46 | Pending |
 

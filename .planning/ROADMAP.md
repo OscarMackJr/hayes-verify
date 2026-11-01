@@ -242,7 +242,7 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
 - [x] **Phase 44: Idempotency, Single Use, Resume & Crash Matrix** - A duplicate request creates nothing
   new, an authorization is consumed at most once, resume is possible only before consumption, and a
   crash at any write boundary leaves a state the next invocation handles safely
-- [ ] **Phase 45: Live Entry on Recorded Responses & Closing Re-measurement** - The 21-control layer is
+- [x] **Phase 45: Live Entry on Recorded Responses & Closing Re-measurement** - The 21-control layer is
   reachable from the transport's fetch seam through retain-then-evaluate, proven on recorded responses
   with no network reachable, and all six shards are measured again at the final build commit
 - [ ] **Phase 46: Closing Gate -- Review Packet & Blocking Ruling** - An agent-prepared review packet
@@ -2048,7 +2048,7 @@ phase's discussion or at a checkpoint.
   5. A new record shows all six shards measured again at one frozen commit with their own record file;
      any shard over 3600 s is reported as measured, never adjusted, and the record names the commit the
      gate's review packet will cite.
-**Plans**: 7 plans, waves 1-7 strictly sequential (every plan edits the shard manifest or the estimates file, and one pytest process runs at a time); 45-07 is autonomous: false (the orchestrator runs the six shards in the main session; the D45-12 stop is a blocking developer ruling); recorded corpus is the Phase 30 synthetic one (R45-03): 45-01 D45-04 thirteenth manifest field retained_set_sha256 and the pins it forces (HEAD-derived map); 45-02 pure run_service_retained module (verify, origin index, materialise), test-only stage-1 driver, own-code refusals, tripwire 59->60; 45-03 entry acceptance binding, target check, one optional --retained-set flag, stage 2 in both seams, ENTRY_FIRST_PARTY 7->8, MEASURED_CLOSURE 17->18; 45-04 _seal outer-record check (SC3), resume/rebuild/replay on stage 2, static gate; 45-05 the LIVE-04 named gate (transport byte-unchanged, no network, no live mode, importers pinned, four supplied classes); 45-06 measure-record --phase (default 40), phase gate with every DEMO-0 test, code-final commit; 45-07 SHARD-05 six shards at one frozen commit, SUITE-MEASURE-PHASE-45.json, judge committed after
+**Plans**: 9 plans (7 planned + gap plans 45-08, 45-09 after code review), executed 01-05, 08, 09, 06, 07 strictly sequentially; rulings R45-01..R45-08; SHARD-05 measured at 34b8330f96 (six shards, PROBLEMS 0, max 1901.88 s, no ceiling); verified passed 5/5 (R45-07 carries CR45R3-W1, R45-08 accepts the dirty-tree disclosure). Original plan list: 7 plans, waves 1-7 strictly sequential (every plan edits the shard manifest or the estimates file, and one pytest process runs at a time); 45-07 is autonomous: false (the orchestrator runs the six shards in the main session; the D45-12 stop is a blocking developer ruling); recorded corpus is the Phase 30 synthetic one (R45-03): 45-01 D45-04 thirteenth manifest field retained_set_sha256 and the pins it forces (HEAD-derived map); 45-02 pure run_service_retained module (verify, origin index, materialise), test-only stage-1 driver, own-code refusals, tripwire 59->60; 45-03 entry acceptance binding, target check, one optional --retained-set flag, stage 2 in both seams, ENTRY_FIRST_PARTY 7->8, MEASURED_CLOSURE 17->18; 45-04 _seal outer-record check (SC3), resume/rebuild/replay on stage 2, static gate; 45-05 the LIVE-04 named gate (transport byte-unchanged, no network, no live mode, importers pinned, four supplied classes); 45-06 measure-record --phase (default 40), phase gate with every DEMO-0 test, code-final commit; 45-07 SHARD-05 six shards at one frozen commit, SUITE-MEASURE-PHASE-45.json, judge committed after
 
 ### Phase 46: Closing Gate -- Review Packet & Blocking Ruling
 **Goal**: The developer, not an agent, decides what is next after reviewing the service as built. An
@@ -2121,7 +2121,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 42. Run Store & Persistent Lifecycle | v6.0 | 9/9 | Complete | 2026-10-19 |
 | 43. Terminal Records & the Run Entry | v6.0 | 14/14 | Complete | 2026-10-24 |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
-| 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | In Progress | - |
+| 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

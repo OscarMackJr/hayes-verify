@@ -46,6 +46,7 @@ import hayes_verify.run_service_store as store
 from hayes_verify import run_service_chain as chain
 from hayes_verify import run_service_lifecycle as lifecycle
 from hayes_verify import run_service_recovery as recovery
+from hayes_verify import run_service_retained as retained
 
 BASELINE_RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
 SIDES: Final[tuple[str, str]] = ("before", "after")
@@ -4781,7 +4782,7 @@ def test_the_finish_plant_fires_on_every_finish_seal_state_and_the_sited_ones_do
 # Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66. SC5 is still not met for rows
 # 84-85 (R44-56).
 
-# The entry module and the seven `hayes_verify` modules it binds.
+# The entry module and the eight `hayes_verify` modules it binds.
 RUN_SERVICE_MODULES: Final[tuple] = (
     entry,
     fixture_run,
@@ -4791,6 +4792,7 @@ RUN_SERVICE_MODULES: Final[tuple] = (
     entry.request_contract,
     store,
     entry.terminal,
+    retained,
 )
 RUN_SERVICE_MODULE_NAMES: Final[tuple[str, ...]] = (
     "hayes_verify.run_service_entry",
@@ -4801,6 +4803,7 @@ RUN_SERVICE_MODULE_NAMES: Final[tuple[str, ...]] = (
     "hayes_verify.run_service_request",
     "hayes_verify.run_service_store",
     "hayes_verify.run_service_terminal",
+    "hayes_verify.run_service_retained",
 )
 # Captured at import (JR44-04), never from the live binding: a stand-in leaked before the fault
 # would otherwise make the bound-file check vacuous.
@@ -5408,6 +5411,7 @@ RUN_SERVICE_REACH_NAMES: Final[tuple[str, ...]] = (
     "hayes_verify.run_service_lifecycle",
     "hayes_verify.run_service_recovery",
     "hayes_verify.run_service_request",
+    "hayes_verify.run_service_retained",
     "hayes_verify.run_service_store",
     "hayes_verify.run_service_terminal",
 )
@@ -5667,7 +5671,7 @@ def test_the_bound_file_chain_is_pinned_at_import() -> None:
 
 
 def test_the_module_state_snapshot_covers_every_module_the_run_service_reaches() -> None:
-    """KR44-05, R44-62: the snapshot covers the 16 `hayes_verify` modules the run service
+    """KR44-05, R44-62: the snapshot covers the 17 `hayes_verify` modules the run service
     reaches, a superset of 44-17's eight, and copies the pin table's content."""
     names = tuple(module.__name__ for module in RUN_SERVICE_REACH)
     assert names == RUN_SERVICE_REACH_NAMES
@@ -7930,6 +7934,7 @@ RUN_SERVICE_IMPORT_CLOSURE: Final[tuple[str, ...]] = (
     "hayes_verify.run_service_lifecycle",
     "hayes_verify.run_service_recovery",
     "hayes_verify.run_service_request",
+    "hayes_verify.run_service_retained",
     "hayes_verify.run_service_store",
     "hayes_verify.run_service_terminal",
 )
@@ -8022,6 +8027,7 @@ TRACKED_RUN_SERVICE_FILES: Final[tuple[str, ...]] = (
     "run_service_lifecycle.py",
     "run_service_recovery.py",
     "run_service_request.py",
+    "run_service_retained.py",
     "run_service_store.py",
     "run_service_terminal.py",
 )
@@ -8043,7 +8049,7 @@ def test_the_tracked_run_service_files_are_pinned() -> None:
     the wide snapshot's run-service files come from this listing (commit D), each sibling set
     and the scanned set share one tracked listing, so `siblings <= set(scanned)` holds by
     construction and only its non-empty half keeps force. This is the independent pin: the
-    seven names literally, their module names against `RUN_SERVICE_MODULE_NAMES`, and each file
+    eight names literally, their module names against `RUN_SERVICE_MODULE_NAMES`, and each file
     against the imported module's `__file__`."""
     files = _tracked_run_service_files()
     names = [path.name for path in files]

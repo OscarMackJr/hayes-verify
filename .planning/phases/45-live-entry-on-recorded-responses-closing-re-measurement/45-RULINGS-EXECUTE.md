@@ -108,3 +108,29 @@ TOCTOU (Recommended)"
 CR45-W3, CR45-W4 and CR45-W5. CR45-W2 and CR45-W6 stay carried: W6 is closed by C1's natural-path test.
 CR45-I1..I5 are not ruled. A new reason, cause or finding code, any other count change, or any other
 assertion change is still a developer stop.
+
+## Orchestrator record after re-review 2 (no developer question asked; not a developer ruling)
+
+`45-REVIEW-2.md` reviewed the gap commit 8eb1c66549. It reports CR45R2-C1 Critical, three Warnings
+(W1..W3) and three Info items (I1..I3). The orchestrator reproduced CR45R2-C1 independently with its own
+scratch test. A retained run made to raise in acquisition ends FAILED `SVC_RUN_RAISED_UNEXPECTEDLY`. Its
+replay printed `()` over the bound set and `()` over an empty directory.
+
+**Reading of R45-05 (orchestrator, recorded here so it can be checked).** R45-05's selected option says
+"For a retained FAILED replay it requires a set-digest match, otherwise REPLAY_CORPUS_MISMATCH". The
+text names no reason class, so it covers every FAILED replay of a manifest with a non-null
+`retained_set_sha256`. Plan 45-08 implemented it for `SVC_FIXTURE_ASSEMBLY_REFUSED` only. CR45R2-C1 is
+therefore an incomplete implementation of R45-05, and gap plan 45-09 completes it under R45-05. The same
+option says "refuses a fixture-only run whose fixture carries fixture:retained/ aliases". CR45R2-W1's
+case and path variants of that alias are the same alias, so 45-09 also closes them under R45-05.
+
+**Agent selections under the standing delegation** (developer ruling 2026-09-17, reaffirmed 2026-11-01,
+"keep going, run unattended"; "decide Criticals and design questions yourself and report afterwards"):
+45-09 also fixes CR45R2-W2 (refuse a retained set that serves no retained record) and CR45R2-W3 (no raw
+traceback from a malformed set in replay). Both are recorded as orchestrator selections, not developer
+rulings. CR45R2-I1..I3 are carried.
+
+**Limits that still stop for the developer:**
+- a new reason, cause or finding code;
+- any count or pin change;
+- any change to an existing test's assertion, including one that today asserts `()` for a FAILED retained replay.

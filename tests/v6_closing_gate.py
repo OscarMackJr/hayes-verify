@@ -1214,3 +1214,209 @@ def _conditional_problems(text: str) -> list[str]:
         if selections.get(trigger) != label:
             problems.append(f"{item}: ruled without {trigger} recorded as {label!r}")
     return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-03 Task 2: the SC2 gate predicate (R46-02) and the in-memory rehearsal (D46-12)
+# ---------------------------------------------------------------------------------------------
+
+REQUIRED_ITEMS: Final[tuple[str, ...]] = tuple(
+    item for item in ITEM_IDS if item not in CONDITIONAL_ITEMS
+)
+_ORCHESTRATOR_PROVENANCE_RE: Final[re.Pattern[str]] = re.compile(
+    r"\*\*Provenance:\*\* Asked by the orchestrator's own AskUserQuestion in the main session "
+    r"on ([0-9]{4}-[0-9]{2}-[0-9]{2}); not relayed through any subagent\."
+)
+PROVENANCE_PROBLEM: Final[str] = (
+    "{item}: provenance is not the orchestrator's AskUserQuestion sentence with a valid date"
+)
+
+
+def _answered(text: str, item: str) -> bool:
+    """True when the item's ruling body opens with its selection line (multi or single)."""
+    if item in MULTI_SELECT_ITEMS:
+        return ruled_multi_selection(text, item) is not None
+    return ruled_selection(text).get(item) is not None
+
+
+def _unasked_problems(text: str) -> list[str]:
+    """Each required item not asked, or asked and not answered."""
+    problems: list[str] = []
+    for item in REQUIRED_ITEMS:
+        if asked_question(text, item) is None:
+            problems.append(f"{item}: not asked")
+        elif not _answered(text, item):
+            problems.append(f"{item}: asked, not answered")
+    return problems
+
+
+def _condition_gate_problems(text: str) -> list[str]:
+    """A conditional item is required exactly when its trigger is recorded with the trigger
+    label, and is neither asked nor answered otherwise."""
+    selections = ruled_selection(text)
+    problems: list[str] = []
+    for item, (trigger, label) in CONDITIONAL_ITEMS.items():
+        triggered = selections.get(trigger) == label
+        touched = asked_question(text, item) is not None or _answered(text, item)
+        if triggered and not _answered(text, item):
+            problems.append(f"{item}: required after {label}")
+        if touched and not triggered:
+            problems.append(f"{item}: asked without {label}")
+    return problems
+
+
+def _is_calendar_date(value: str) -> bool:
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _provenance_problems(text: str) -> list[str]:
+    """Each answered item whose ruling body holds not exactly one provenance line equal to the
+    orchestrator's AskUserQuestion sentence, with a calendar date."""
+    bodies = _item_bodies(text)
+    problems: list[str] = []
+    for item in ITEM_IDS:
+        if not _answered(text, item):
+            continue
+        found = [
+            line for line in _body_lines(bodies.get(item, "")) if line.startswith("**Provenance:**")
+        ]
+        match = _ORCHESTRATOR_PROVENANCE_RE.fullmatch(found[0]) if len(found) == 1 else None
+        if match is None or not _is_calendar_date(match.group(1)):
+            problems.append(PROVENANCE_PROBLEM.format(item=item))
+    return problems
+
+
+def gate_problems(text: str) -> list[str]:
+    """The SC2 gate predicate under R46-02: the record_problems problems, then each required item
+    not asked or not answered, then the ACCEPT_WHY condition, then each answered item's
+    provenance. Non-empty on the skeleton and on any partly asked record; `[]` only when every
+    required item was asked and answered with the orchestrator's provenance (ACCEPT_WHY exactly
+    when ACCEPT is `Do not accept`). A contradictory pair and `Not ruling now` answers still give
+    `[]`: they are recorded verbatim (D46-04). Pure; it reads no file, and no committed test
+    applies it to the record on disk."""
+    return (
+        record_problems(text)
+        + _unasked_problems(text)
+        + _condition_gate_problems(text)
+        + _provenance_problems(text)
+    )
+
+
+# The rehearsal (D46-12). Every answer below is a synthetic test input, never a developer
+# statement and never written to disk: it is applied in memory to render_checkpoint_skeleton()
+# with SYNTHETIC_PROVENANCE_DATE, so each answered form is proven recordable before anyone asks.
+
+REHEARSAL_TEXT: Final[str] = "TEST INPUT -- not a developer statement"
+REHEARSAL_FORM_NAMES: Final[tuple[str, ...]] = (
+    "all_accept",
+    "all_decline",
+    "partial_call_1",
+    "other_text_edges",
+    "not_ruling_now_everywhere",
+    "next_single",
+    "next_several",
+    "next_all_four",
+    "next_other_text",
+    "pair_contradictory",
+    "not_representable",
+    "do_not_accept_with_reason",
+    "do_not_accept_without_reason",
+)
+
+Answers = dict[str, tuple[object, str | None]]
+
+
+def _edge_text(item: str) -> str:
+    """Typed text with a leading and a trailing space, a double quote, a backslash and a line
+    break, tagged with its item."""
+    return (
+        f" {REHEARSAL_TEXT} on {item}, with a \"quote\", a " + chr(92) + " backslash, a new line"
+        + chr(10) + "and an edge space "
+    )
+
+
+def _base_answers(
+    next_labels: tuple[str, ...] = (NEXT_STEP_LABELS[0],), next_typed: str | None = None
+) -> Answers:
+    answers: Answers = {
+        "NEXT": (next_labels, next_typed),
+        "NEXT_NONE": (NOT_RULING_NOW, None),
+        "ACCEPT": ("Accept as built", None),
+    }
+    answers.update({item: ("Let stand", None) for item in DEBT_ITEMS})
+    answers["DEBT_ALL"] = ("Let stand as listed", None)
+    return answers
+
+
+def rehearsal_forms() -> dict[str, tuple[Answers, frozenset[str]]]:
+    """Each rehearsed form's answers and its not_representable set, keyed by
+    REHEARSAL_FORM_NAMES."""
+    steps = NEXT_STEP_LABELS
+    nothing: frozenset[str] = frozenset()
+    decline: Answers = {item: (FIX_NEXT_LABEL, None) for item in (*DEBT_ITEMS, "DEBT_ALL")}
+    decline.update(
+        {
+            "NEXT": ((steps[3],), None),
+            "NEXT_NONE": (NOT_RULING_NOW, None),
+            "ACCEPT": (DO_NOT_ACCEPT, None),
+            "ACCEPT_WHY": ("No reason given", None),
+        }
+    )
+    partial = {item: answer for item, answer in _base_answers().items() if item in ASK_CALLS[0]}
+    partial["ACCEPT"] = ("Accept with the carried debt stated", None)
+    other: Answers = {item: (OTHER_LABEL, _edge_text(item)) for item in REQUIRED_ITEMS}
+    other["NEXT"] = ((OTHER_LABEL,), _edge_text("NEXT"))
+    not_ruling: Answers = {
+        item: (NOT_RULING_NOW, None)
+        for item in REQUIRED_ITEMS
+        if NOT_RULING_NOW in OFFERED_OPTIONS[item]
+    }
+    not_ruling["NEXT"] = ((steps[1],), None)
+    pair = _base_answers((steps[2],))
+    pair["NEXT_NONE"] = (NONE_NOW_LABEL, None)
+    escape = REHEARSAL_TEXT + chr(0x1B)
+    unrepresentable = _base_answers((steps[0], OTHER_LABEL), escape)
+    unrepresentable["DEBT_T45_62"] = (OTHER_LABEL, escape)
+    with_reason = _base_answers()
+    with_reason["ACCEPT"] = (DO_NOT_ACCEPT, None)
+    without_reason = dict(with_reason)
+    with_reason["ACCEPT_WHY"] = (OTHER_LABEL, REHEARSAL_TEXT + " -- a typed reason")
+    return {
+        "all_accept": (_base_answers(), nothing),
+        "all_decline": (decline, nothing),
+        "partial_call_1": (partial, nothing),
+        "other_text_edges": (other, nothing),
+        "not_ruling_now_everywhere": (not_ruling, nothing),
+        "next_single": (_base_answers((steps[2],)), nothing),
+        "next_several": (_base_answers((steps[1], steps[3])), nothing),
+        "next_all_four": (_base_answers((steps[3], steps[2], steps[1], steps[0])), nothing),
+        "next_other_text": (
+            _base_answers((steps[0], OTHER_LABEL), _edge_text("NEXT")),
+            nothing,
+        ),
+        "pair_contradictory": (pair, nothing),
+        "not_representable": (unrepresentable, frozenset({"NEXT", "DEBT_T45_62"})),
+        "do_not_accept_with_reason": (with_reason, nothing),
+        "do_not_accept_without_reason": (without_reason, nothing),
+    }
+
+
+def rehearse(name: str) -> str:
+    """The form `name` applied to render_checkpoint_skeleton() call by call, as the orchestrator
+    would ask: call 1, then ACCEPT_WHY in a call of its own, then calls 2 to 4. In memory only."""
+    answers, flagged = rehearsal_forms()[name]
+    text = render_checkpoint_skeleton()
+    for call in (ASK_CALLS[0], tuple(CONDITIONAL_ITEMS), *ASK_CALLS[1:]):
+        part = {item: answers[item] for item in call if item in answers}
+        if part:
+            text = apply_answers(
+                text,
+                part,
+                asked_on=SYNTHETIC_PROVENANCE_DATE,
+                not_representable=frozenset(flagged & set(part)),
+            )
+    return text

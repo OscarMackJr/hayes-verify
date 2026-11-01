@@ -783,3 +783,154 @@ def test_the_multi_select_rule_is_load_bearing(monkeypatch) -> None:
     assert problem in g.record_problems(planted)
     assert g.pair_state(pair) == "CONTRADICTORY"
     assert g.ruled_value(pair, "NEXT") == "NOT_RULED"
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-03 Task 2: the SC2 gate predicate (R46-02) and the rehearsal over every answered form. The
+# forms are built in memory from render_checkpoint_skeleton(); none is read from disk, and no
+# test here applies gate_problems to the committed record (D46-04).
+# ---------------------------------------------------------------------------------------------
+
+EXPECTED_FORM_NAMES: Final[tuple[str, ...]] = (
+    "all_accept",
+    "all_decline",
+    "partial_call_1",
+    "other_text_edges",
+    "not_ruling_now_everywhere",
+    "next_single",
+    "next_several",
+    "next_all_four",
+    "next_other_text",
+    "pair_contradictory",
+    "not_representable",
+    "do_not_accept_with_reason",
+    "do_not_accept_without_reason",
+)
+INCOMPLETE_FORMS: Final[tuple[str, ...]] = ("partial_call_1", "do_not_accept_without_reason")
+FORMS: Final = g.rehearsal_forms()
+REHEARSAL_PROVENANCE: Final[str] = PROVENANCE_LINE
+AGENT_PROVENANCE: Final[str] = "**Provenance:** Recorded by an agent."
+
+
+def _one_replaced(text: str, old: str, new: str) -> str:
+    assert old in text
+    return text.replace(old, new, 1)
+
+
+def test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer() -> None:
+    skeleton = _skeleton()
+    assert g.REQUIRED_ITEMS == tuple(item for item in EXPECTED_ITEM_IDS if item != "ACCEPT_WHY")
+    assert g.gate_problems(skeleton) == [f"{item}: not asked" for item in g.REQUIRED_ITEMS]
+    assert len(g.gate_problems(skeleton)) == 13
+    for name in EXPECTED_FORM_NAMES:
+        if name not in INCOMPLETE_FORMS:
+            assert g.gate_problems(g.rehearse(name)) == [], name
+    partial = g.gate_problems(g.rehearse("partial_call_1"))
+    debts = [item for item in EXPECTED_ITEM_IDS if item.startswith("DEBT_")]
+    assert len(debts) == 10
+    assert partial == [f"{item}: not asked" for item in debts]
+    assert g.gate_problems(g.rehearse("do_not_accept_without_reason")) == [
+        "ACCEPT_WHY: required after Do not accept"
+    ]
+    answered = g.rehearse("all_accept")
+    assert answered.count(REHEARSAL_PROVENANCE) == 13
+    removed = _one_replaced(answered, REHEARSAL_PROVENANCE + "\n", "")
+    replaced = _one_replaced(answered, REHEARSAL_PROVENANCE, AGENT_PROVENANCE)
+    in_body = _one_replaced(
+        answered, REHEARSAL_PROVENANCE, REHEARSAL_PROVENANCE + "\nThis answer is accepted."
+    )
+    bad_date = _one_replaced(answered, f"on {ASKED_ON};", "on 2026-02-31;")
+    no_trigger = _one_replaced(
+        g.rehearse("do_not_accept_with_reason"),
+        OPTION_LABEL + '"Do not accept"',
+        OPTION_LABEL + '"Accept as built"',
+    )
+    for label, form in {
+        "a provenance line removed": removed,
+        "a provenance line replaced by agent text": replaced,
+        "a non-grammar line inside a ruling body": in_body,
+        "a provenance date that is no calendar day": bad_date,
+        "ACCEPT_WHY without Do not accept": no_trigger,
+    }.items():
+        assert form != answered, label
+        assert g.gate_problems(form) != [], label
+    assert g.PROVENANCE_PROBLEM.format(item="NEXT") in g.gate_problems(removed)
+    assert "ACCEPT_WHY: asked without Do not accept" in g.gate_problems(no_trigger)
+    assert g.PROVENANCE_PROBLEM.format(item="NEXT") in g.gate_problems(bad_date)
+    assert g.record_problems(bad_date) == []
+
+
+def test_every_record_check_holds_over_every_rehearsed_form() -> None:
+    skeleton = _skeleton()
+    for name, (answers, flagged) in FORMS.items():
+        form = g.rehearse(name)
+        assert form != skeleton, name
+        assert g.record_problems(form) == [], name
+        assert g.checkpoint_header(form) == g.checkpoint_header(skeleton), name
+        assert g.checkpoint_state(form) == "PERFORMED", name
+        assert "\r" not in form, name
+        assert form.encode("utf-8").decode("utf-8") == form, name
+        for item, (label, typed) in answers.items():
+            if item in flagged:
+                assert g.selection_kind(form, item) == "OTHER_NOT_REPRESENTABLE", (name, item)
+                assert g.decoded_notes(form, item) is None, (name, item)
+            elif typed is not None:
+                assert g.decoded_notes(form, item) == typed, (name, item)
+        lines = _multi_lines(form)
+        if "NEXT" in answers:
+            assert len(lines) == 1, name
+            assert g.parse_multi_selection(lines[0]) == answers["NEXT"][0], name
+            assert g.render_multi_selection(g.parse_multi_selection(lines[0])) == lines[0], name
+        else:
+            assert lines == [], name
+    assert g.pair_state(g.rehearse("pair_contradictory")) == "CONTRADICTORY"
+    assert g.ruled_value(g.rehearse("pair_contradictory"), "NEXT_NONE") == "NOT_RULED"
+
+
+def test_gate_problems_is_load_bearing(monkeypatch) -> None:
+    answered = g.rehearse("all_accept")
+    mention = "**Provenance:** Recorded by an agent, not by AskUserQuestion."
+    planted = _one_replaced(answered, REHEARSAL_PROVENANCE, mention)
+    removed = _one_replaced(answered, REHEARSAL_PROVENANCE + "\n", "")
+    problem = g.PROVENANCE_PROBLEM.format(item="NEXT")
+    assert g.record_problems(planted) == []
+    assert g.gate_problems(planted) == [problem]
+    monkeypatch.setattr(g, "_provenance_problems", lambda text: [])
+    assert g.gate_problems(planted) == []
+    # The removed line also breaks the three-line grammar, so record_problems still holds it.
+    assert g.gate_problems(removed) != []
+    monkeypatch.undo()
+    assert g.gate_problems(planted) == [problem]
+    skeleton = _skeleton()
+    assert len(g.gate_problems(skeleton)) == 13
+    monkeypatch.setattr(g, "_unasked_problems", lambda text: [])
+    assert g.gate_problems(skeleton) == []
+    monkeypatch.undo()
+    assert len(g.gate_problems(skeleton)) == 13
+
+
+def test_rehearsal_covers_every_required_form() -> None:
+    assert g.REHEARSAL_FORM_NAMES == EXPECTED_FORM_NAMES
+    assert tuple(FORMS) == EXPECTED_FORM_NAMES
+    assert len(EXPECTED_FORM_NAMES) == 13
+    for name, (answers, flagged) in FORMS.items():
+        assert flagged <= set(answers), name
+        for _label, typed in answers.values():
+            assert typed is None or g.REHEARSAL_TEXT in typed, name
+    nexts = {name: FORMS[name][0]["NEXT"][0] for name in FORMS if "NEXT" in FORMS[name][0]}
+    assert len(nexts["next_single"]) == 1
+    assert len(nexts["next_several"]) == 2
+    assert sorted(nexts["next_all_four"]) == sorted(EXPECTED_NEXT_LABELS)
+    assert nexts["next_all_four"] != EXPECTED_NEXT_LABELS
+    assert "Other" in nexts["next_other_text"]
+    edges = FORMS["other_text_edges"][0]
+    assert all(typed.startswith(" ") and typed.endswith(" ") for _, typed in edges.values())
+    for _label, typed in edges.values():
+        assert '"' in typed and chr(92) in typed and chr(10) in typed, typed
+    offering = [item for item in g.ITEM_IDS if NOT_RULING_NOW in g.OFFERED_OPTIONS[item]]
+    everywhere = FORMS["not_ruling_now_everywhere"][0]
+    assert all(everywhere[item][0] == NOT_RULING_NOW for item in offering if item in everywhere)
+    assert set(offering) - set(everywhere) == {"ACCEPT_WHY"}
+    assert FORMS["do_not_accept_with_reason"][0]["ACCEPT_WHY"][0] == "Other"
+    assert "ACCEPT_WHY" not in FORMS["do_not_accept_without_reason"][0]
+    assert FORMS["not_representable"][1] == frozenset({"NEXT", "DEBT_T45_62"})

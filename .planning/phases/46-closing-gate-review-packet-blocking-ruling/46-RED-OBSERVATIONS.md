@@ -237,3 +237,63 @@ GREEN. Final module restored (sha256 equal to the backup above). Same command:
 ```
 19 passed in 0.85s
 ```
+
+## 46-03 Task 2
+
+Both files additive in this task (`git diff --numstat`: module 206/0, tests 151/0). Command for every
+run below: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`
+
+RED, draft A: the final module (sha256
+`cf906bcae99e88106bf334ae6eb75d2c9fbcf9a4ec86a043f7ca666e94e79ca2`) with `_unasked_problems`,
+`_condition_gate_problems` and `_provenance_problems` returning `[]` (draft sha256
+`639a9b11be702e6bfbc43048ea686720cb812165dbcaea464391c15cee112d3c`):
+
+```
+>       assert g.gate_problems(skeleton) == [f"{item}: not asked" for item in g.REQUIRED_ITEMS]
+E       AssertionError: assert [] == ['NEXT: not a...t asked', ...]
+>       assert g.gate_problems(planted) == [problem]
+E       assert [] == ['NEXT: prove...a valid date']
+FAILED tests/test_v6_closing_gate.py::test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer
+FAILED tests/test_v6_closing_gate.py::test_gate_problems_is_load_bearing - as...
+2 failed, 21 passed in 1.00s
+```
+
+RED, draft B: the final module with the rehearsal planted, so `rehearse` returns CRLF text and
+`REHEARSAL_FORM_NAMES` lacks `next_all_four` (draft sha256
+`f476c1866c316f9dfbecfc5cdb6a64d8662bc8b34233f0d00755d633d55582b9`):
+
+```
+>               assert g.gate_problems(g.rehearse(name)) == [], name
+E               AssertionError: all_accept
+>           assert g.record_problems(form) == [], name
+E           AssertionError: all_accept
+>       assert old in text
+>       assert g.REHEARSAL_FORM_NAMES == EXPECTED_FORM_NAMES
+E         At index 7 diff: 'next_other_text' != 'next_all_four'
+FAILED tests/test_v6_closing_gate.py::test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer
+FAILED tests/test_v6_closing_gate.py::test_every_record_check_holds_over_every_rehearsed_form
+FAILED tests/test_v6_closing_gate.py::test_gate_problems_is_load_bearing - as...
+FAILED tests/test_v6_closing_gate.py::test_rehearsal_covers_every_required_form
+4 failed, 19 passed in 1.00s
+```
+
+Load-bearing legs, in memory (`monkeypatch` fixture parameter):
+- `_provenance_problems` disarmed to `[]` lets a provenance line that names AskUserQuestion but is
+  not the orchestrator's sentence pass `gate_problems`; `undo()` restores the problem.
+- The removed-provenance form stays caught under that disarm, because removing the line also
+  breaks the 46-02 three-line grammar that `record_problems` checks.
+- `_unasked_problems` disarmed to `[]` makes `gate_problems(skeleton) == []`; `undo()` restores
+  the 13 problems.
+
+Acceptance one-liner: `./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v6_closing_gate as g; s=g.render_checkpoint_skeleton(); r={n: g.gate_problems(g.rehearse(n)) for n in g.REHEARSAL_FORM_NAMES}; print(len(g.gate_problems(s)), sorted(n for n, p in r.items() if p))"`
+
+```
+13 ['do_not_accept_without_reason', 'partial_call_1']
+```
+
+Rehearsal: `record_problems == []` over all 13 forms; 0 failed. GREEN, final module restored (sha256
+equal to the backup above):
+
+```
+23 passed in 1.08s
+```

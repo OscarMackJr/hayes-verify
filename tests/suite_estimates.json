@@ -218,6 +218,11 @@
       "summary_line": "1 passed in 9.64s"
     },
     {
+      "path": "tests/test_suite_shard_phase45_measurement.py",
+      "seconds": 10.55,
+      "summary_line": "9 passed in 10.55s"
+    },
+    {
       "path": "tests/test_suite_shard_signed_list.py",
       "seconds": 0.59,
       "summary_line": "9 passed in 0.59s"

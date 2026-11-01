@@ -325,6 +325,7 @@
         "tests/test_run_service_terminal_gates.py",
         "tests/test_stream_adapter_aa4.py",
         "tests/test_suite_shard_completeness_bound.py",
+        "tests/test_suite_shard_phase45_measurement.py",
         "tests/test_suite_shard_six_measurement.py"
       ],
       "collected": 1735,

@@ -64,11 +64,13 @@ ENTRY_FIRST_PARTY: Final[frozenset[str]] = frozenset(
         "hayes_verify.run_service_lifecycle",
         "hayes_verify.run_service_recovery",
         "hayes_verify.run_service_request",
+        "hayes_verify.run_service_retained",
         "hayes_verify.run_service_store",
         "hayes_verify.run_service_terminal",
     }
 )
 # Measured at planning (43-04 pre-registered ground truth): the entry's first-party closure.
+# D45-09: the entry imports `run_service_retained`, so the closure is 18 (one name added).
 MEASURED_CLOSURE: Final[frozenset[str]] = frozenset(
     {
         "hayes_verify",
@@ -85,6 +87,7 @@ MEASURED_CLOSURE: Final[frozenset[str]] = frozenset(
         "hayes_verify.run_service_lifecycle",
         "hayes_verify.run_service_recovery",
         "hayes_verify.run_service_request",
+        "hayes_verify.run_service_retained",
         "hayes_verify.run_service_store",
         "hayes_verify.run_service_terminal",
     }
@@ -388,7 +391,7 @@ def test_the_entry_first_party_imports_are_exactly_the_allowlist() -> None:
 def test_the_entry_closure_reads_no_environment_variable() -> None:
     closure = first_party_closure_paths(ENTRY, ENTRY_NAME)
     assert set(closure) == MEASURED_CLOSURE | {ENTRY_NAME}, sorted(closure)
-    assert len(closure) == 17
+    assert len(closure) == 18
     assert environment_variable_reads(closure) == []
     assert set(module_location_reads(closure)) == MEASURED_LOCATION_READS
     sites = module_location_sites(closure)

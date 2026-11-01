@@ -59,8 +59,8 @@
     },
     {
       "path": "tests/test_run_service_entry_gates.py",
-      "seconds": 5.69,
-      "summary_line": "14 passed in 5.69s"
+      "seconds": 1.98,
+      "summary_line": "14 passed in 1.98s"
     },
     {
       "path": "tests/test_run_service_entry_sources.py",
@@ -131,6 +131,11 @@
       "path": "tests/test_run_service_retained_closure.py",
       "seconds": 1.14,
       "summary_line": "5 passed in 1.14s"
+    },
+    {
+      "path": "tests/test_run_service_retained_entry.py",
+      "seconds": 4.12,
+      "summary_line": "9 passed in 4.12s"
     },
     {
       "path": "tests/test_run_service_retained_refusals.py",

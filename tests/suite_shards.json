@@ -308,6 +308,7 @@
         "tests/test_run_service_resume.py",
         "tests/test_run_service_retained.py",
         "tests/test_run_service_retained_closure.py",
+        "tests/test_run_service_retained_entry.py",
         "tests/test_run_service_retained_refusals.py",
         "tests/test_run_service_single_use.py",
         "tests/test_run_service_store.py",

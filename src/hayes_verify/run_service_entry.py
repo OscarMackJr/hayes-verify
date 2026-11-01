@@ -125,11 +125,18 @@ The command (SVC-02, D43-15..17). `main` is the service's one `-m` command, star
         --now <Z instant> --hayes-commit <40 hex>
 
 It reads its arguments with a closed hand-written parser of the seven flags (R43-14): each flag
-exactly once as `--flag value`, in any order, and nothing else. Any other argument list, an
-unreadable or undecodable request or authorization file, an instant that is not a Z instant or a
-commit that is not 40 lowercase hex is exit 35 SVC_ARGUMENTS_REFUSED with nothing written
-(R43-07). Before submission the checks run in this order, each refusal writing nothing: each of
-the five path flags absolute and non-empty, else exit 35 with nothing read (R43-15); the request
+exactly once as `--flag value`, in any order, and nothing else, plus one optional eighth flag
+`--retained-set <dir>` (D45-10): a directory of already-retained responses, an input and not a
+mode (R45 Q5). With it, `run` verifies the set and its target at acceptance and binds its digest
+in the manifest (D45-01, D45-06); `--fixture-dir` stays required; no fetch happens anywhere in
+this module. The set in the tests is the Phase 30 synthetic corpus (S16), and its origin label
+means "retained through the transport fetch seam", never "obtained from GitHub".
+
+Any other argument list, an unreadable or undecodable request or authorization file, an instant
+that is not a Z instant or a commit that is not 40 lowercase hex is exit 35 SVC_ARGUMENTS_REFUSED
+with nothing written (R43-07). Before submission the checks run in this order, each refusal
+writing nothing: each of the five path flags (and the retained-set flag, when given) absolute and
+non-empty, else exit 35 with nothing read (R43-15); the request
 and authorization files read and decoded, the instant and the commit (exit 35); the pinned
 applicability file under the repository root readable, its sha256 equal to
 `PINNED_APPLICABILITY_SHA256` and its records bound to the confirmed EMS triple (D43-04, exit 34);
@@ -151,6 +158,7 @@ from hayes_verify import run_service_chain as chain
 from hayes_verify import run_service_lifecycle as lifecycle
 from hayes_verify import run_service_recovery as recovery
 from hayes_verify import run_service_request as request_contract
+from hayes_verify import run_service_retained as retained
 from hayes_verify import run_service_store as store
 from hayes_verify import run_service_terminal as terminal
 
@@ -236,6 +244,8 @@ _PATH_FLAGS: Final[tuple[str, ...]] = (
     "store_root",
     "repository_root",
 )
+# D45-10: the one optional input flag, checked apart so `_PATH_FLAGS` stays the five-tuple.
+_OPTIONAL_PATH_FLAGS: Final[tuple[str, ...]] = ("retained_set",)
 
 REPLAY_RECORDS_UNREADABLE: Final[str] = "REPLAY_RECORDS_UNREADABLE"
 REPLAY_SEAL_INCONSISTENT: Final[str] = "REPLAY_SEAL_INCONSISTENT"
@@ -311,15 +321,56 @@ def _fixture_manifest(fixture_directory: object) -> dict:
     return fixture_run.load_fixture(Path(fixture_directory))
 
 
+def _retained_keyword(retained_set_directory: object) -> dict:
+    """The keyword a retained replay adds to a call, or `{}` for a fixture-only run.
+
+    Every new keyword travels only through this helper, so a fixture-only invocation makes
+    exactly the calls it made before Phase 45 (stand-ins with fixed signatures keep working).
+    """
+    if retained_set_directory is None:
+        return {}
+    return {"retained_set_directory": retained_set_directory}
+
+
+def _stage_two_arguments(arguments: dict) -> dict:
+    """The build keywords of a call, with the retained set verified and swapped in (D45-01).
+
+    Without `retained_set_directory` the arguments are returned unchanged. With it, the keys
+    `retained_set_directory` and `retained_set_sha256` are removed, the set is verified against
+    the base fixture, its digest must equal the one bound at acceptance, and the fixture
+    directory handed to the build is the verified materialised directory (stage 2, D45-05).
+    A refusal is a `RetainedSetRefusedError`, a `FixtureRunRefusedError`.
+    """
+    if "retained_set_directory" not in arguments:
+        return arguments
+    given = dict(arguments)
+    directory = Path(given.pop("retained_set_directory"))
+    bound_digest = given.pop("retained_set_sha256", None)
+    base = globals()["_fixture_manifest"](given["fixture_directory"])
+    retained.verify_retained_set(directory, base)
+    if retained.retained_set_sha256(directory) != bound_digest:
+        raise retained.RetainedSetRefusedError(
+            retained.RETAINED_SET_BINDING_DIFFERS,
+            "the retained set differs from the one bound at acceptance",
+        )
+    given["fixture_directory"] = directory / retained.MATERIALISED_DIRNAME
+    return given
+
+
 def _acquire_document(**arguments: object) -> object:
-    """The counted acquisition seam (D44-16, R44-05); Phase 45 puts the real fetch here."""
-    return fixture_run.build_document(**arguments)
+    """The counted acquisition seam (D44-16, R44-05).
+
+    D45-01 supersedes R44-05's fetch half: no fetch happens here. With a supplied retained set
+    this runs stage 2 (verify, then `build_document` over the materialised manifest); without
+    one it is the fixture build it always was. R44-05's replay half stands.
+    """
+    return fixture_run.build_document(**globals()["_stage_two_arguments"](dict(arguments)))
 
 
 def _rebuild_document(**arguments: object) -> object:
-    """The uncounted rebuild seam (D44-14, R44-05); Phase 45 puts the retained-response replay
-    here."""
-    return fixture_run.build_document(**arguments)
+    """The uncounted rebuild seam (D44-14, R44-05); stage 2 over a supplied retained set when one
+    is given (D45-01, which supersedes R44-05's fetch half), the fixture build otherwise."""
+    return fixture_run.build_document(**globals()["_stage_two_arguments"](dict(arguments)))
 
 
 def _acceptance_digest(fixture_directory: object) -> str | None:
@@ -331,6 +382,21 @@ def _acceptance_digest(fixture_directory: object) -> str | None:
         return fixture_run.fixture_corpus_sha256(manifest)
     except _READ_ERRORS:
         return None
+
+
+def _retained_acceptance_problem(
+    retained_set_directory: object, fixture_directory: object, request: object
+) -> str | None:
+    """The cause a supplied retained set is refused at acceptance, else None (D45-06).
+
+    The set is verified against the base fixture and its target must equal the request's
+    repository and commit. A fixture-only run never calls this (R43-10).
+    """
+    try:
+        base = globals()["_fixture_manifest"](fixture_directory)
+        return retained.acceptance_problem(Path(retained_set_directory), base, request)
+    except _READ_ERRORS:
+        return retained.RETAINED_SET_UNREADABLE
 
 
 def _manifest_is_object(manifest: object) -> bool:
@@ -641,11 +707,13 @@ def _read_json_file(path: object) -> tuple[bool, object]:
 
 
 def _parse_arguments(arguments: object) -> dict | None:
-    """The closed hand-written parser of the seven flags (R43-14).
+    """The closed hand-written parser of the seven required flags and one optional (R43-14, D45-10).
 
-    Exactly fourteen string tokens, `--flag value` for each flag once, in any order. Anything else
-    is None: a help flag, an unknown or abbreviated flag, `--flag=value`, a missing or repeated
-    flag, an odd token count, a non-string token, or a value starting with `--`.
+    Exactly fourteen string tokens, `--flag value` for each required flag once, in any order, or
+    sixteen when `--retained-set value` is also given once. Anything else is None: a help flag, an
+    unknown or abbreviated flag, `--flag=value`, a missing or repeated flag, an odd token count, a
+    non-string token, or a value starting with `--`. The optional flag is an input directory, not a
+    mode: nothing in the command selects a live read (R45 Q5).
     """
     flags = {
         "--request": "request",
@@ -656,21 +724,25 @@ def _parse_arguments(arguments: object) -> dict | None:
         "--now": "now",
         "--hayes-commit": "hayes_commit",
     }
-    if type(arguments) is not list or len(arguments) != 2 * len(flags):
+    optional = {"--retained-set": "retained_set"}
+    if type(arguments) is not list or len(arguments) not in (2 * len(flags), 2 * len(flags) + 2):
         return None
     if any(type(token) is not str for token in arguments):
         return None
     parsed: dict[str, str] = {}
     for flag, value in zip(arguments[0::2], arguments[1::2], strict=True):
-        key = flags.get(flag)
+        key = flags.get(flag) or optional.get(flag)
         if key is None or key in parsed or value.startswith("--"):
             return None
         parsed[key] = value
+    if any(key not in parsed for key in flags.values()):
+        return None
     return parsed
 
 
 def _paths_absolute(parsed: object) -> bool:
-    """True only when each of the five path flags holds a non-empty absolute path (R43-15).
+    """True only when each of the five path flags, and the optional retained-set flag when it is
+    present, holds a non-empty absolute path (R43-15, D45-10).
 
     `Path.is_absolute` is pure and reads no working directory; on Windows it is False for a
     drive-relative `C:x` and a root-relative `\\x`. Never raises.
@@ -679,6 +751,12 @@ def _paths_absolute(parsed: object) -> bool:
         return False
     for key in _PATH_FLAGS:
         value = parsed.get(key)
+        if type(value) is not str or value == "" or not Path(value).is_absolute():
+            return False
+    for key in _OPTIONAL_PATH_FLAGS:
+        if key not in parsed:
+            continue
+        value = parsed[key]
         if type(value) is not str or value == "" or not Path(value).is_absolute():
             return False
     return True
@@ -939,6 +1017,7 @@ def _existing_run(
     hayes_code_commit: str,
     store_root: Path,
     repository_root: Path,
+    retained_set_directory: object = None,
 ) -> dict | None:
     """The envelope of a request whose run is already on disk, or None for the fresh path.
 
@@ -1096,6 +1175,7 @@ def _existing_run(
                 now=now,
                 store_root=store_root,
                 repository_root=repository_root,
+                **_retained_keyword(retained_set_directory),
             )
         if action == recovery.FINISH_SEAL:
             # D44-14: a durable terminal record is finished by the final event citing it, at
@@ -1186,6 +1266,7 @@ def _run_opened(
     now: str,
     store_root: Path,
     repository_root: Path,
+    retained_set_directory: object = None,
 ) -> dict:
     """The shared tail of an opened run: input checks, the ledger record, CONSUMED, then
     acquisition, evaluation and the seal (D44-02). Moved verbatim from `run`; plan 44-07's
@@ -1266,10 +1347,19 @@ def _run_opened(
             for state in (lifecycle.ACQUIRING, lifecycle.EVALUATING):
                 store.append_event(run_id=run_id, entered_state=state, entered_at_utc=now, **roots)
             try:
+                stage_two = (
+                    {}
+                    if retained_set_directory is None
+                    else {
+                        "retained_set_directory": retained_set_directory,
+                        "retained_set_sha256": manifest["retained_set_sha256"],
+                    }
+                )
                 document = globals()["_acquire_document"](
                     fixture_directory=fixture_directory,
                     applicability_records=applicability_records,
                     repository_root=repository_root,
+                    **stage_two,
                 )
             except fixture_run.FixtureRunRefusedError as exc:
                 # R43-26: a refusal over a changed tree is the bound-file stop, not demo3's.
@@ -1346,6 +1436,7 @@ def run(
     hayes_code_commit: str,
     store_root: Path,
     repository_root: Path,
+    retained_set_directory: object = None,
 ) -> dict:
     """Run one request to its envelope; an accepted run ends in exactly one terminal record.
 
@@ -1355,6 +1446,11 @@ def run(
     already on disk is answered from its stored files. The probe reads the store root first, so a
     refused store root answers 33 before an applicability (34) or fixture (35) refusal of the same
     call (R44-14, change 1).
+
+    `retained_set_directory` (D45-01) is the supplied retained set of a retained replay, or None
+    for a fixture-only run. It is verified and its target compared with the request's before a
+    run opens; a refusal is `SVC_FIXTURE_MANIFEST_UNREADABLE` (exit 35, nothing written, R45 Q3),
+    and its digest is bound in the manifest as `retained_set_sha256` (D45-04).
     """
     if not request_contract.is_utc_instant(now):
         raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
@@ -1368,12 +1464,25 @@ def run(
         hayes_code_commit=hayes_code_commit,
         store_root=store_root,
         repository_root=repository_root,
+        **_retained_keyword(retained_set_directory),
     )
     if found is not None:
         return found
     digest = globals()["_acceptance_digest"](fixture_directory)
     if digest is None:
         return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
+    bound_retained: dict = {}
+    if retained_set_directory is not None:
+        if (
+            globals()["_retained_acceptance_problem"](
+                retained_set_directory, fixture_directory, request
+            )
+            is not None
+        ):
+            return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
+        bound_retained = {
+            "retained_set_sha256": retained.retained_set_sha256(Path(retained_set_directory))
+        }
     code = globals()["_pre_run_applicability_refusal"](
         request,
         authorization,
@@ -1396,6 +1505,7 @@ def run(
             fixture_corpus_sha256=digest,
             store_root=store_root,
             repository_root=repository_root,
+            **bound_retained,
         )
     except store.StoreRefusedError as exc:
         return _envelope(reason_code=exc.code)
@@ -1413,6 +1523,7 @@ def run(
         now=now,
         store_root=store_root,
         repository_root=repository_root,
+        **_retained_keyword(retained_set_directory),
     )
 
 
@@ -1639,6 +1750,11 @@ def main(argv: list[str] | None = None) -> int:
                 except store.StoreRefusedError as exc:
                     envelope = _envelope(reason_code=exc.code)
                 else:
+                    retained_flag = (
+                        {"retained_set_directory": Path(parsed["retained_set"])}
+                        if "retained_set" in parsed
+                        else {}
+                    )
                     envelope = run(
                         request,
                         authorization,
@@ -1649,6 +1765,7 @@ def main(argv: list[str] | None = None) -> int:
                         hayes_code_commit=parsed["hayes_commit"],
                         store_root=Path(parsed["store_root"]),
                         repository_root=Path(parsed["repository_root"]),
+                        **retained_flag,
                     )
     sys.stdout.write(json.dumps(envelope, sort_keys=True) + "\n")
     return exit_code_of(envelope)

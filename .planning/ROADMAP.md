@@ -2068,7 +2068,7 @@ by agent-authored text; until performed, the correct record is that it has not b
      rehearsed in memory before the question is asked.
   3. The developer's record is committed alone, and `git diff --quiet <v6.0 opening commit> -- CLAUDE.md`
      and a pin on the transport allowlist both pass; no answer is recorded as starting a run.
-**Plans**: TBD
+**Plans**: 8 plans, waves 1-8 strictly sequential (one pytest process at a time; 46-01 and 46-05 add shard and estimate rows); 46-08 is autonomous: false (the blocking checkpoint, asked only by the orchestrator); rulings R46-01..R46-03 (46-RULINGS-PLAN.md); no src module, no full suite (D46-13): 46-01 gate items and pinned texts (NEXT/NEXT_NONE per R46-01, ACCEPT with the conditional ACCEPT_WHY, nine debt items per R46-03, DEBT_ALL), swept and digested; 46-02 single-select record grammar, skeleton, apply_answers, record_problems; 46-03 multi-select NEXT, contradictory pair rule, gate_problems (R46-02 predicate), rehearsal over every answered form, skeleton record written; 46-04 SC3 pins over committed trees bound to K, no answer starts a run; 46-05 packet machinery (quotes, derived blocks, FIG lines, unmeasured-number and no-ruling sweeps), service as built, SHARD-05 figures; 46-06 forks ruled, ruled items cited, debt quoted and listed, disclosures, questions, 46-REVIEW-PACKET.md written; 46-07 pre-freeze (review rounds closed, rehearsal green, phase-gate targeted pass); 46-08 K, the blocking checkpoint, record committed alone (R)
 
 ## Progress
 
@@ -2122,7 +2122,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 43. Terminal Records & the Run Entry | v6.0 | 14/14 | Complete | 2026-10-24 |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
-| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/TBD | Not started | - |
+| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 0/8 | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import sys
 from pathlib import Path
 from typing import Final
@@ -32,6 +33,7 @@ from typing import Final
 import demo1b_recorded_github as double
 import pytest
 import run_service_retained_stage1 as stage1
+import test_run_service_pins as pins
 
 import hayes_verify.run_service_entry as entry
 from hayes_verify import demo1a_git_reader as reader
@@ -314,3 +316,171 @@ def test_the_opener_seam_check_is_load_bearing() -> None:
     restored = double.RecordedOpener()
     assert _refusal_code(lambda: _fetch_with(restored)(UNRULED_URL)) == "TRANSPORT_PATH_REFUSED"
     assert restored.requests == []
+
+
+REQUIRED_FLAGS: Final[tuple[str, ...]] = (
+    "--request",
+    "--authorization",
+    "--fixture-dir",
+    "--store-root",
+    "--repository-root",
+    "--now",
+    "--hayes-commit",
+)
+FLAG_WORDS_REFUSED: Final[tuple[str, ...]] = ("live", "mode", "token", "url", "network", "fetch")
+REQUEST_PROPERTIES: Final[tuple[str, ...]] = (
+    "commit_sha",
+    "control_ids",
+    "ems_authority_pin",
+    "profile_digest",
+    "run_authorization_id",
+    "target_repository",
+)
+SCHEMA_NAMES: Final[tuple[str, ...]] = ("request", "authorization", "manifest")
+BASE_FIXTURE_DIGEST: Final[str] = "37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31"
+UNSERVED_CLASSES: Final[dict[str, str]] = {
+    "EV-0016": "EMS_SERVICE_EVIDENCE",
+    "EV-0021": "EMS_ORGANIZATIONAL_EVIDENCE",
+    "EV-0022": "EMS_APPLICATION_EVIDENCE",
+    "EV-0023": "EMS_EMS_EVIDENCE",
+}
+
+
+def _dict_keys_assigned_to(tree: ast.Module, function: str, target: str) -> set[str]:
+    """The string keys of the dict literal assigned to `target` inside `function`."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == function:
+            for inner in ast.walk(node):
+                if (
+                    isinstance(inner, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == target for t in inner.targets)
+                    and isinstance(inner.value, ast.Dict)
+                ):
+                    return {
+                        key.value
+                        for key in inner.value.keys
+                        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+                    }
+    return set()
+
+
+def _valid_tokens() -> list[str]:
+    return [token for flag in REQUIRED_FLAGS for token in (flag, "a")]
+
+
+def test_the_command_flag_set_is_closed_at_eight() -> None:
+    tree = ast.parse(Path(entry.__file__).read_text(encoding="utf-8"))
+    required = _dict_keys_assigned_to(tree, "_parse_arguments", "flags")
+    optional = _dict_keys_assigned_to(tree, "_parse_arguments", "optional")
+    assert required == set(REQUIRED_FLAGS)
+    assert optional == {"--retained-set"}
+    for flag in required | optional:
+        assert not any(word in flag for word in FLAG_WORDS_REFUSED), flag
+
+    parse = entry._parse_arguments
+    assert parse(_valid_tokens()) is not None
+    assert parse([*_valid_tokens(), "--retained-set", "a"]) is not None
+    for extra in ("--live", "--mode", "--token", "--fetch", "--network"):
+        assert parse([*_valid_tokens(), extra, "on"]) is None, extra
+        assert parse([*_valid_tokens(), extra + "=on", "a"]) is None, extra
+
+
+def mode_property_names(schema: object) -> list[str]:
+    """Every property name, at any depth, that spells `mode` or `live`."""
+    found: list[str] = []
+    if isinstance(schema, dict):
+        for key, value in schema.items():
+            if key == "properties" and isinstance(value, dict):
+                found.extend(name for name in value if "mode" in name or "live" in name)
+            found.extend(mode_property_names(value))
+    elif isinstance(schema, list):
+        for value in schema:
+            found.extend(mode_property_names(value))
+    return found
+
+
+def test_the_request_schema_is_closed_and_has_no_mode() -> None:
+    schemas = {
+        name: json.loads(
+            (REPO_ROOT / "schemas" / f"run_service_{name}.schema.json").read_text(encoding="utf-8")
+        )
+        for name in SCHEMA_NAMES
+    }
+    for name, schema in schemas.items():
+        assert schema["additionalProperties"] is False, name
+        assert mode_property_names(schema) == [], name
+    assert sorted(schemas["request"]["properties"]) == list(REQUEST_PROPERTIES)
+    assert sorted(schemas["request"]["required"]) == list(REQUEST_PROPERTIES)
+    planted = {"properties": {"run_" + "mode": {}, "nested": {"properties": {"is_" + "live": {}}}}}
+    assert mode_property_names(planted) == ["run_mode", "is_live"]
+
+
+def _imports_transport(tree: ast.Module) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name.split(".")[-1] == TRANSPORT_MODULE for alias in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "").split(".")[-1] == TRANSPORT_MODULE:
+                return True
+            if any(alias.name == TRANSPORT_MODULE for alias in node.names):
+                return True
+    return False
+
+
+def transport_importers_in(paths: list[Path]) -> set[str]:
+    """File names among `paths` (other than the transport) whose AST imports the transport."""
+    return {
+        path.name
+        for path in paths
+        if path.name != TRANSPORT_MODULE + ".py"
+        and _imports_transport(ast.parse(path.read_text(encoding="utf-8")))
+    }
+
+
+def _planted_importer(tmp_path: Path) -> Path:
+    path = tmp_path / "run_service_planted.py"
+    path.write_text(
+        "from hayes_verify import demo1b_" + "github_transport as transport\n", encoding="utf-8"
+    )
+    return path
+
+
+def test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport(
+    tmp_path: Path,
+) -> None:
+    found = globals()["transport_importers_in"](sorted(SOURCE_DIRECTORY.glob("*.py")))
+    assert {"src/hayes_verify/" + name for name in found} == FIVE_IMPORTERS
+    assert pins.pinned_paths_in("src/hayes_verify/" + name for name in found) == FIVE_IMPORTERS
+    planted = _planted_importer(tmp_path)
+    assert globals()["transport_importers_in"]([planted]) == {"run_service_planted.py"}
+
+
+def test_the_transport_importer_gate_is_load_bearing(tmp_path: Path) -> None:
+    planted = _planted_importer(tmp_path)
+    assert globals()["transport_importers_in"]([planted]) != set()
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setitem(globals(), "transport_importers_in", lambda _paths: set())
+        disarmed = globals()["transport_importers_in"]([planted])
+    finally:
+        disarm.undo()
+    assert disarmed == set()
+    assert globals()["transport_importers_in"]([planted]) != set()
+
+
+def test_the_four_unserved_classes_remain_supplied_artifacts(tmp_path: Path) -> None:
+    built = stage1.build_retained_set(tmp_path / "set")
+    base = built["base_manifest"]
+    stored = json.loads((built["root"] / "materialised" / "manifest.json").read_bytes())
+    assert stored["supplied"] == base["supplied"]
+    assert {e["evidence_record_id"]: e["evidence_source_class"] for e in stored["supplied"]} == (
+        UNSERVED_CLASSES
+    )
+    labels = {e["evidence_record_id"]: e for e in built["index"]["records"]}
+    for record_id in UNSERVED_CLASSES:
+        label = labels[record_id]
+        assert label["origin"] == "FIXTURE_SUPPLIED", record_id
+        assert label["artifact_id"] is None and label["body_sha256"] is None, record_id
+        assert label["fixture_corpus_sha256"] == BASE_FIXTURE_DIGEST, record_id
+    assert built["index"]["base_fixture_corpus_sha256"] == BASE_FIXTURE_DIGEST

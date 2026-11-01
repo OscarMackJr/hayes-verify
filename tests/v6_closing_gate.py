@@ -314,6 +314,7 @@ _RULING_LINE_PREFIXES: Final[tuple[str, ...]] = (
     "**Option selected (verbatim):**",
     "**Free-text notes (verbatim):**",
     "**Provenance:**",
+    "**Options selected (verbatim):**",
 )
 _HEADER_RULING_PROBLEM: Final[str] = "record: ruling line outside every item's ruling body"
 _NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
@@ -582,7 +583,7 @@ def asked_item_problems(text: str) -> list[str]:
     Holds vacuously on the wholly unasked, wholly unruled skeleton. A body that is not the
     sentinel, a body line outside the three-line grammar, a duplicated or missing item heading and
     a ruling line outside its item's ruling body are each reported. A multi-select item reports
-    any body other than the sentinel."""
+    any body outside its three-line multi-select grammar (46-03)."""
     problems: list[str] = []
     selections = ruled_selection(text)
     bodies = _item_bodies(text)
@@ -603,7 +604,7 @@ def asked_item_problems(text: str) -> list[str]:
         if body.strip() == NOT_YET_RULED:
             continue
         if item in MULTI_SELECT_ITEMS:
-            problems.append(MULTI_SELECT_BODY_PROBLEM.format(item=item))
+            problems.extend(_multi_body_problems(text, item, body, asked))
             continue
         body_problem = _ruling_body_problem(item, body)
         if body_problem is not None:
@@ -779,8 +780,12 @@ def record_problems(text: str) -> list[str]:
     found = _blocks_of(text)
     expected = _blocks_of(skeleton)
     for item in ITEM_IDS:
-        if selections.get(item) is None and item in found and found[item] != expected[item]:
+        ruled = selections.get(item) is not None or (
+            item in MULTI_SELECT_ITEMS and ruled_multi_selection(text, item) is not None
+        )
+        if not ruled and item in found and found[item] != expected[item]:
             problems.append(f"{item}: unruled item differs from the skeleton's block")
+    problems.extend(_conditional_problems(text))
     return problems
 
 
@@ -814,7 +819,12 @@ OTHER_NOT_REPRESENTABLE: Final[str] = "OTHER_NOT_REPRESENTABLE"
 def selection_kind(text: str, item: str) -> str:
     """One of the seven selection kinds. An unoffered label is not an answer and reads
     ASKED_UNANSWERED (asked_item_problems reports it). Typed text under Other is a recorded
-    answer on every item."""
+    answer on every item. 46-03: NEXT and NEXT_NONE read CONTRADICTORY while `pair_state` says so,
+    and the multi-select NEXT is read from its `Options selected` line."""
+    if item in PAIR_ITEMS and pair_state(text) == CONTRADICTORY:
+        return CONTRADICTORY
+    if item in MULTI_SELECT_ITEMS:
+        return _multi_selection_kind(text, item)
     selected = ruled_selection(text).get(item)
     asked = asked_question(text, item) is not None
     if selected is None:
@@ -835,7 +845,12 @@ def selection_kind(text: str, item: str) -> str:
 
 def ruled_value(text: str, item: str) -> str:
     """The offered label's value only for OFFERED_OPTION; FREE_TEXT_RECORDED only for
-    OTHER_FREE_TEXT; NOT_RULED otherwise. Typed text is never mapped onto an option."""
+    OTHER_FREE_TEXT; NOT_RULED otherwise. Typed text is never mapped onto an option. For the
+    multi-select NEXT (R46-05): NOT_RULED when the pair is contradictory or NEXT is unanswered,
+    otherwise the mapped values joined by "; " (`ruled_multi_value` gives them as a tuple)."""
+    if item in MULTI_SELECT_ITEMS:
+        values = ruled_multi_value(text, item)
+        return NOT_RULED if values is None else "; ".join(values)
     kind = selection_kind(text, item)
     if kind == OFFERED_OPTION:
         return LABEL_TO_VALUE[item][ruled_selection(text)[item]]
@@ -912,7 +927,7 @@ def _notes_line_for(
 
 def apply_answers(
     text: str,
-    answers: dict[str, tuple[str, str | None]],
+    answers: dict[str, tuple[str | tuple[str, ...], str | None]],
     *,
     asked_on: str,
     not_representable: frozenset[str] = frozenset(),
@@ -920,7 +935,10 @@ def apply_answers(
     """A new text in which each named item's question line, options line and ruling body are
     filled: the label verbatim, typed text through `encode_notes`, the provenance line with
     `asked_on`. Pure; refuses with `AnswerRefusedError` before changing anything, and never
-    overwrites an item that is already ruled. A multi-select item is refused (plan 46-03)."""
+    overwrites an item that is already ruled. 46-03: the multi-select NEXT takes a tuple of
+    labels (recorded in the order given; empty, duplicate and unoffered selections are refused),
+    every other item takes one label, and a conditional item is refused unless its trigger is
+    recorded, or given in the same answers, with the trigger label."""
     _check_date(asked_on)
     lines = _normalise(text).split("\n")
     blocks = _item_blocks(lines)
@@ -932,7 +950,10 @@ def apply_answers(
         if item not in ITEM_IDS:
             raise AnswerRefusedError(f"unknown item {item!r}")
         if item in MULTI_SELECT_ITEMS:
-            raise AnswerRefusedError(MULTI_SELECT_REFUSAL.format(item=item))
+            if not isinstance(label, tuple):
+                raise AnswerRefusedError(MULTI_SELECT_SHAPE_REFUSAL.format(item=item))
+        elif not isinstance(label, str):
+            raise AnswerRefusedError(SINGLE_SELECT_SHAPE_REFUSAL.format(item=item))
         if item not in blocks:
             raise AnswerRefusedError(f"{item}: item heading is duplicated or missing")
         body = bodies.get(item)
@@ -944,7 +965,13 @@ def apply_answers(
             raise AnswerRefusedError(f"{item}: no question line to fill")
         if not any(_OPTIONS_LINE_RE.match(line) for line in block):
             raise AnswerRefusedError(f"{item}: no options line to fill")
-        notes_lines[item] = _notes_line_for(item, label, typed, item in not_representable)
+        if item in MULTI_SELECT_ITEMS:
+            notes_lines[item] = _multi_notes_line_for(
+                item, label, typed, item in not_representable
+            )
+        else:
+            notes_lines[item] = _notes_line_for(item, label, typed, item in not_representable)
+    _check_conditions(text, answers)
     for item, (start, end) in sorted(blocks.items(), key=lambda pair: -pair[1][0]):
         if item not in answers:
             continue
@@ -952,7 +979,7 @@ def apply_answers(
         in_ruling = False
         for line in lines[start:end]:
             if RULING_HEADING_RE.match(line):
-                body = _ruled_body(answers[item][0], notes_lines[item], asked_on)
+                body = _answer_body(item, answers[item][0], notes_lines[item], asked_on)
                 out += [line, "", body, ""]
                 in_ruling = True
                 continue
@@ -965,3 +992,225 @@ def apply_answers(
             out.append(line)
         lines[start:end] = out
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-03: the multi-select NEXT grammar, the NEXT / NEXT_NONE pair rule and the conditional
+# ACCEPT_WHY item (R46-01, R46-05, D46-02)
+# ---------------------------------------------------------------------------------------------
+
+_MULTI_LABEL: Final[str] = "**Options selected (verbatim):** "
+_OPTIONS_LINE_MULTI_RE: Final[re.Pattern[str]] = re.compile(
+    r'\*\*Options selected \(verbatim\):\*\* ("[^"\n]+"(?:; "[^"\n]+")*)'
+)
+_MULTI_ENTRY_RE: Final[re.Pattern[str]] = re.compile(r'"([^"\n]+)"')
+
+MULTI_SELECT_SHAPE_REFUSAL: Final[str] = (
+    "{item}: a multi-select answer is (a tuple of labels, typed text or None)"
+)
+SINGLE_SELECT_SHAPE_REFUSAL: Final[str] = (
+    "{item}: a single-select answer is (one label, typed text or None)"
+)
+MULTI_SELECT_GRAMMAR_PROBLEM: Final[str] = (
+    "{item}: ruling body carries a line outside its three-line multi-select grammar"
+)
+
+CONTRADICTORY: Final[str] = "CONTRADICTORY"
+CONSISTENT: Final[str] = "CONSISTENT"
+INCOMPLETE: Final[str] = "INCOMPLETE"
+PAIR_ITEMS: Final[tuple[str, str]] = ("NEXT", "NEXT_NONE")
+
+
+def render_multi_selection(labels: tuple[str, ...]) -> str:
+    """The one `Options selected` line: each label double-quoted verbatim, in the order given,
+    separated by `; `. A label that is empty, not a str, or holds a double quote or a line break
+    cannot be recorded between quotes and is refused."""
+    if not isinstance(labels, tuple) or not labels:
+        raise AnswerRefusedError("a multi-selection is a non-empty tuple of labels")
+    for label in labels:
+        if not isinstance(label, str) or not label or '"' in label or "\n" in label:
+            raise AnswerRefusedError(f"label {label!r} cannot be recorded between double quotes")
+    return _MULTI_LABEL + "; ".join(f'"{label}"' for label in labels)
+
+
+def parse_multi_selection(line: str) -> tuple[str, ...]:
+    """The labels of one `Options selected` line, in recorded order; `render_multi_selection` of
+    the result is the line again. A line outside that grammar raises ValueError."""
+    match = _OPTIONS_LINE_MULTI_RE.fullmatch(line)
+    if match is None:
+        raise ValueError("not an `Options selected (verbatim)` line")
+    return tuple(_MULTI_ENTRY_RE.findall(match.group(1)))
+
+
+def _duplicate_labels(labels: tuple[str, ...]) -> list[str]:
+    """Each label that occurs more than once, once, in order of its first repeat."""
+    seen: set[str] = set()
+    repeated: list[str] = []
+    for label in labels:
+        if label in seen and label not in repeated:
+            repeated.append(label)
+        seen.add(label)
+    return repeated
+
+
+def ruled_multi_selection(text: str, item: str = "NEXT") -> tuple[str, ...] | None:
+    """The verbatim labels of a multi-select item: those of the ruling body's first non-blank line
+    when that line is an `Options selected` line, else None (unruled or outside the grammar)."""
+    body = _item_bodies(text).get(item)
+    if body is None or body.strip() == NOT_YET_RULED:
+        return None
+    found = _body_lines(body)
+    if not found or _OPTIONS_LINE_MULTI_RE.fullmatch(found[0]) is None:
+        return None
+    return parse_multi_selection(found[0])
+
+
+def _multi_body_problems(text: str, item: str, body: str, asked: bool) -> list[str]:
+    """The asked-item checks for a multi-select ruled body: exactly the `Options selected` line,
+    the notes line and the provenance line; every label offered or Other; no label twice; the
+    notes rules of Phase 38 read with Other when Other is among the labels."""
+    found = _body_lines(body)
+    if not found or _OPTIONS_LINE_MULTI_RE.fullmatch(found[0]) is None:
+        return [MULTI_SELECT_BODY_PROBLEM.format(item=item)]
+    problems: list[str] = []
+    grammar = (
+        len(found) == 3
+        and found[1].startswith(_NOTES_LABEL)
+        and _NOTES_LINE_RE.match(found[1]) is not None
+        and _PROVENANCE_LINE_RE.match(found[2]) is not None
+    )
+    if not grammar:
+        problems.append(MULTI_SELECT_GRAMMAR_PROBLEM.format(item=item))
+    labels = parse_multi_selection(found[0])
+    if not asked:
+        problems.append(f"{item}: ruled but never recorded as asked")
+    problems.extend(
+        f"{item}: selection {label!r} is not offered or Other"
+        for label in labels
+        if label not in OFFERED_OPTIONS[item] and label != OTHER_LABEL
+    )
+    problems.extend(
+        f"{item}: label {label!r} selected more than once" for label in _duplicate_labels(labels)
+    )
+    if grammar:
+        selected = OTHER_LABEL if OTHER_LABEL in labels else labels[0]
+        problems.extend(_notes_problems(text, item, selected))
+    if not _PROVENANCE_LINE_RE.search(body):
+        problems.append(f"{item}: ruled without an AskUserQuestion provenance line")
+    return problems
+
+
+def _multi_selection_kind(text: str, item: str) -> str:
+    """OFFERED_OPTION when every label is offered; with Other among them, the Other reading
+    (OTHER_FREE_TEXT, OTHER_NOT_REPRESENTABLE, OTHER_NOT_RULED); a duplicate or unoffered label is
+    not an answer and reads ASKED_UNANSWERED."""
+    labels = ruled_multi_selection(text, item)
+    if labels is None:
+        return ASKED_UNANSWERED if asked_question(text, item) is not None else NOT_ASKED
+    offered = OFFERED_OPTIONS[item]
+    if _duplicate_labels(labels) or any(
+        label not in offered and label != OTHER_LABEL for label in labels
+    ):
+        return ASKED_UNANSWERED
+    if OTHER_LABEL in labels:
+        if _notes_token(text, item) == NOT_REPRESENTABLE:
+            return OTHER_NOT_REPRESENTABLE
+        typed = decoded_notes(text, item)
+        return OTHER_FREE_TEXT if typed is not None and typed.strip() else OTHER_NOT_RULED
+    return OFFERED_OPTION
+
+
+def _is_contradictory(next_labels: tuple[str, ...], none_label: str) -> bool:
+    """`None now -- close v6.0 only` on NEXT_NONE together with any step label on NEXT."""
+    return none_label == NONE_NOW_LABEL and any(
+        label in NEXT_STEP_LABELS for label in next_labels
+    )
+
+
+def pair_state(text: str) -> str:
+    """CONTRADICTORY when NEXT_NONE is recorded `None now -- close v6.0 only` and NEXT holds any
+    step label; INCOMPLETE while either item is unanswered; CONSISTENT otherwise (Other alone on
+    NEXT, or `Not ruling now` on NEXT_NONE, is no contradiction).
+
+    While the pair reads CONTRADICTORY, both answers stay recorded verbatim and both items read
+    CONTRADICTORY / NOT_RULED; nothing is inferred from either (CLAUDE.md Human checkpoints,
+    R43-21 / R43-23 precedent). R46-01's text says the answer marks `that item` NOT YET RULED, in
+    the singular. Marking both items is the orchestrator's conservative interpretation of R46-01,
+    not a ruling; the review packet discloses it before the developer answers (plan 46-06)."""
+    next_labels = ruled_multi_selection(text, "NEXT")
+    none_label = ruled_selection(text).get("NEXT_NONE")
+    if next_labels is None or none_label is None:
+        return INCOMPLETE
+    if _is_contradictory(next_labels, none_label):
+        return CONTRADICTORY
+    return CONSISTENT
+
+
+def ruled_multi_value(text: str, item: str = "NEXT") -> tuple[str, ...] | None:
+    """The mapped value of each recorded label, in recorded order (FREE_TEXT_RECORDED for Other
+    with typed text, NOT_RULED for Other without it); None while the pair is contradictory or the
+    item is unanswered or outside its grammar (R46-05)."""
+    if item in PAIR_ITEMS and pair_state(text) == CONTRADICTORY:
+        return None
+    kind = _multi_selection_kind(text, item)
+    if kind in (NOT_ASKED, ASKED_UNANSWERED):
+        return None
+    labels = ruled_multi_selection(text, item) or ()
+    other = FREE_TEXT_RECORDED if kind == OTHER_FREE_TEXT else NOT_RULED
+    return tuple(
+        other if label == OTHER_LABEL else LABEL_TO_VALUE[item][label] for label in labels
+    )
+
+
+def _multi_notes_line_for(
+    item: str, labels: tuple[str, ...], typed: str | None, flagged: bool
+) -> str:
+    """The notes right-hand side for a multi-selection, after refusing an empty, duplicate,
+    unoffered or unrecordable selection; then Phase 38's notes rules, read with Other when Other
+    is among the labels and with an offered label otherwise."""
+    render_multi_selection(labels)
+    for label in labels:
+        if label not in OFFERED_OPTIONS[item] and label != OTHER_LABEL:
+            raise AnswerRefusedError(f"{item}: label {label!r} is neither offered nor Other")
+    repeated = _duplicate_labels(labels)
+    if repeated:
+        raise AnswerRefusedError(f"{item}: label {repeated[0]!r} selected more than once")
+    selected = OTHER_LABEL if OTHER_LABEL in labels else labels[0]
+    return _notes_line_for(item, selected, typed, flagged)
+
+
+def _answer_body(
+    item: str, answer: str | tuple[str, ...], notes_line: str, asked_on: str
+) -> str:
+    """The ruled body: Phase 38's three lines, with the `Options selected` line in place of the
+    `Option selected` line for a multi-select item."""
+    if item not in MULTI_SELECT_ITEMS:
+        return _ruled_body(answer, notes_line, asked_on)
+    tail = _ruled_body(OTHER_LABEL, notes_line, asked_on).split("\n")[1:]
+    return "\n".join([render_multi_selection(answer), *tail])
+
+
+def _check_conditions(text: str, answers: dict[str, tuple[object, str | None]]) -> None:
+    """Refuse a conditional item unless its trigger is given in the same answers, or already
+    recorded, with the trigger label (D46-02: ACCEPT_WHY only after `Do not accept`)."""
+    recorded = ruled_selection(text)
+    for item, (trigger, label) in CONDITIONAL_ITEMS.items():
+        if item not in answers:
+            continue
+        given = answers[trigger][0] if trigger in answers else None
+        if given != label and recorded.get(trigger) != label:
+            raise AnswerRefusedError(f"{item}: asked without {trigger} recorded as {label!r}")
+
+
+def _conditional_problems(text: str) -> list[str]:
+    """A ruled conditional item whose trigger is not recorded with the trigger label."""
+    bodies = _item_bodies(text)
+    selections = ruled_selection(text)
+    problems: list[str] = []
+    for item, (trigger, label) in CONDITIONAL_ITEMS.items():
+        body = bodies.get(item)
+        if body is None or _is_unruled(body):
+            continue
+        if selections.get(trigger) != label:
+            problems.append(f"{item}: ruled without {trigger} recorded as {label!r}")
+    return problems

@@ -168,3 +168,72 @@ restored from the scratchpad copy before this run):
 ```
 15 passed in 0.79s
 ```
+
+## 46-03 Task 1
+
+S12 stop first (HEAD 75427a7917, 0 edits): Task 1's ACCEPT_WHY condition conflicted with the 46-02
+tests at `tests/test_v6_closing_gate.py` L494-546. Ruled by the developer as R46-04 ("Amend 46-02
+inputs (Recommended)") and R46-05 ("Use that reading"), recorded in `46-RULINGS-EXECUTE.md` at
+d5e340e799. Nothing in this ledger is a ruling.
+
+Conflict observed with the final module and the 46-02 tests unamended. Command:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`
+
+```
+E               v6_closing_gate.AnswerRefusedError: ACCEPT_WHY: asked without ACCEPT recorded as 'Do not accept'
+FAILED tests/test_v6_closing_gate.py::test_apply_answers_refuses_what_it_cannot_store
+FAILED tests/test_v6_closing_gate.py::test_typed_text_round_trips_exactly - v...
+FAILED tests/test_v6_closing_gate.py::test_free_text_is_never_mapped_onto_an_option
+3 failed, 12 passed in 0.78s
+```
+
+46-02 lines changed under R46-04 (HEAD-at-d5e340e799 line numbers; nothing outside L494-546):
+- L495 `g.apply_answers(skeleton, {"ACCEPT_WHY": ("Other", nbsp)}, ...)` now applies
+  `_with_trigger("ACCEPT_WHY", "Other", nbsp)`; the NBSP `__cause__` assertion is unchanged.
+- L498 `recorded = _applied("ACCEPT_WHY", "Other", nbsp, not_representable=flagged)` now an
+  `apply_answers` call over `_with_trigger(...)` with the same flag; the NOT REPRESENTABLE,
+  selection_kind, ruled_value and record_problems assertions are unchanged.
+- L504, L505 the two flagged refusals now pass `_with_trigger(...)` answers, so each is refused for
+  its own notes reason and not for the condition.
+- L515 and L524 (`test_typed_text_round_trips_exactly`) and L543
+  (`test_free_text_is_never_mapped_onto_an_option`): `_applied(...)` became
+  `_applied_with_trigger(...)`; every assertion in those loops is unchanged.
+- Added: one comment line after L493; the helpers `_with_trigger` and `_applied_with_trigger` after
+  L508; after L528, `every["ACCEPT"] = ("Do not accept", None)`. The 13-provenance count at L532 stands
+  unchanged, because all 13 single-select items are still applied.
+
+RED. First draft = the final module with the four Task 1 checks absent (`_duplicate_labels`
+returns [], `_is_contradictory` returns False, `_check_conditions` and `_conditional_problems`
+no-ops); final sha256 `46c4cb6bdb0e0ad25dac4e43f4d4404c8ef24de1be7951d4b2a1481620cb42d5`, draft
+`aaa4a18c629f94b68dbe3b3f21a95dfe06c80023755063470bbf60462c4a84f3`. Same command:
+
+```
+>       with pytest.raises(g.AnswerRefusedError):
+E       Failed: DID NOT RAISE <class 'v6_closing_gate.AnswerRefusedError'>
+        answers = {"NEXT": ((STEPS[2],), None), "NEXT_NONE": (NONE_NOW, None)}
+>       assert g.pair_state(pair) == "CONTRADICTORY"
+E       AssertionError: assert 'CONSISTENT' == 'CONTRADICTORY'
+FAILED tests/test_v6_closing_gate.py::test_multi_select_round_trips_and_refuses
+FAILED tests/test_v6_closing_gate.py::test_the_next_pair_reads_contradictory_and_stays_not_ruled
+FAILED tests/test_v6_closing_gate.py::test_accept_why_is_conditional_on_do_not_accept
+FAILED tests/test_v6_closing_gate.py::test_the_multi_select_rule_is_load_bearing
+4 failed, 15 passed in 1.05s
+```
+
+Load-bearing legs, in memory (`monkeypatch` fixture parameter): `_duplicate_labels` disarmed to
+`[]` lets the planted duplicate apply and the planted duplicate record pass record_problems;
+`_is_contradictory` disarmed to False makes the planted pair read CONSISTENT; `undo()` restores
+both.
+
+Module lines removed, each inside an extended function: `asked_item_problems` (docstring line, the
+multi-select sentinel-only line), `record_problems` (the unruled-differs condition),
+`selection_kind` (docstring line), `ruled_value` (docstring line), `apply_answers` (signature
+annotation, docstring line, the multi-select refusal, the notes-line call, the body call).
+`MULTI_SELECT_BODY_PROBLEM`, `MULTI_SELECT_REFUSAL` and `_RULING_LINE_PREFIXES` stay byte-identical;
+the tuple gains one inserted line.
+
+GREEN. Final module restored (sha256 equal to the backup above). Same command:
+
+```
+19 passed in 0.85s
+```

@@ -491,19 +491,35 @@ def test_apply_answers_refuses_what_it_cannot_store() -> None:
     nbsp = chr(0xA0) + TEST_INPUT
     with pytest.raises(g.NotesNotRepresentableError):
         g.encode_notes(nbsp)
+    # R46-04: ACCEPT_WHY is applied together with ACCEPT "Do not accept" in the same answers.
     with pytest.raises(g.AnswerRefusedError) as caught:
-        g.apply_answers(skeleton, {"ACCEPT_WHY": ("Other", nbsp)}, asked_on=ASKED_ON)
+        g.apply_answers(skeleton, _with_trigger("ACCEPT_WHY", "Other", nbsp), asked_on=ASKED_ON)
     assert isinstance(caught.value.__cause__, g.NotesNotRepresentableError)
     flagged = frozenset({"ACCEPT_WHY"})
-    recorded = _applied("ACCEPT_WHY", "Other", nbsp, not_representable=flagged)
+    recorded = g.apply_answers(
+        skeleton,
+        _with_trigger("ACCEPT_WHY", "Other", nbsp),
+        asked_on=ASKED_ON,
+        not_representable=flagged,
+    )
     assert OPTION_LABEL + '"Other"' in recorded
     assert NOTES_LABEL + "NOT REPRESENTABLE" in recorded
     assert g.selection_kind(recorded, "ACCEPT_WHY") == "OTHER_NOT_REPRESENTABLE"
     assert g.ruled_value(recorded, "ACCEPT_WHY") == g.NOT_RULED == "NOT_RULED"
     assert g.record_problems(recorded) == []
-    _refused({"ACCEPT_WHY": ("Other", TEST_INPUT)}, not_representable=flagged)
-    _refused({"ACCEPT_WHY": ("No reason given", None)}, not_representable=flagged)
+    _refused(_with_trigger("ACCEPT_WHY", "Other", TEST_INPUT), not_representable=flagged)
+    _refused(_with_trigger("ACCEPT_WHY", "No reason given"), not_representable=flagged)
     assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+
+
+def _with_trigger(item: str, label: str, typed: str | None = None) -> dict:
+    """R46-04: one answer, with ACCEPT "Do not accept" alongside when the item is ACCEPT_WHY."""
+    trigger = {"ACCEPT": ("Do not accept", None)} if item == "ACCEPT_WHY" else {}
+    return {**trigger, item: (label, typed)}
+
+
+def _applied_with_trigger(item: str, label: str, typed: str | None = None) -> str:
+    return g.apply_answers(_skeleton(), _with_trigger(item, label, typed), asked_on=ASKED_ON)
 
 
 def test_typed_text_round_trips_exactly() -> None:
@@ -512,7 +528,7 @@ def test_typed_text_round_trips_exactly() -> None:
         + chr(10) + "a tab" + chr(9) + "and a trailing space "
     )
     for item in SINGLE_SELECT_ITEMS:
-        applied = _applied(item, "Other", typed)
+        applied = _applied_with_trigger(item, "Other", typed)
         assert g.decoded_notes(applied, item) == typed, item
         assert "\r" not in applied, item
         assert g.record_problems(applied) == [], item
@@ -521,11 +537,12 @@ def test_typed_text_round_trips_exactly() -> None:
         assert g.checkpoint_state(applied) == "PERFORMED", item
     for item in SINGLE_SELECT_ITEMS:
         for label in g.OFFERED_OPTIONS[item]:
-            applied = _applied(item, label)
+            applied = _applied_with_trigger(item, label)
             assert g.record_problems(applied) == [], (item, label)
             assert g.ruled_value(applied, item) == g.LABEL_TO_VALUE[item][label], (item, label)
             assert g.decoded_notes(applied, item) is None, (item, label)
     every = {item: (g.OFFERED_OPTIONS[item][0], None) for item in SINGLE_SELECT_ITEMS}
+    every["ACCEPT"] = ("Do not accept", None)  # R46-04: the trigger ACCEPT_WHY requires
     answered = g.apply_answers(_skeleton(), every, asked_on=ASKED_ON)
     assert g.record_problems(answered) == []
     assert g.ruled_selection(answered)["NEXT"] is None
@@ -540,7 +557,7 @@ def test_free_text_is_never_mapped_onto_an_option() -> None:
     assert g.decoded_notes(text, "DEBT_T45_62") == "Let stand"
     for item in SINGLE_SELECT_ITEMS:
         for label in g.OFFERED_OPTIONS[item]:
-            text = _applied(item, "Other", label)
+            text = _applied_with_trigger(item, "Other", label)
             assert g.selection_kind(text, item) == "OTHER_FREE_TEXT", (item, label)
             assert g.ruled_value(text, item) == g.FREE_TEXT_RECORDED, (item, label)
             assert g.record_problems(text) == [], (item, label)
@@ -590,3 +607,179 @@ def test_asked_item_checks_fire_on_an_altered_question_or_unoffered_selection() 
     blank = "**Question as asked:** NOT YET ASKED"
     asked_only = _skeleton().replace(blank, "**Question as asked:** " + g.QUESTIONS["NEXT"], 1)
     assert "NEXT: unruled item differs from the skeleton's block" in g.record_problems(asked_only)
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-03 Task 1: the multi-select NEXT, the NEXT / NEXT_NONE pair rule and the conditional
+# ACCEPT_WHY. Every selection and typed text below is a synthetic test input, held in memory.
+# ---------------------------------------------------------------------------------------------
+
+STEPS: Final[tuple[str, ...]] = EXPECTED_NEXT_LABELS
+NONE_NOW: Final[str] = "None now -- close v6.0 only"
+DO_NOT_ACCEPT: Final[str] = "Do not accept"
+MULTI_LABEL: Final[str] = "**Options selected (verbatim):** "
+EDGE_TEXT: Final[str] = (
+    " " + TEST_INPUT + ' with a "quote", a ' + chr(92) + " backslash, a new line" + chr(10)
+    + "and an edge space "
+)
+
+
+def _next(labels: tuple[str, ...], typed: str | None = None, text: str | None = None) -> str:
+    base = _skeleton() if text is None else text
+    return g.apply_answers(base, {"NEXT": (labels, typed)}, asked_on=ASKED_ON)
+
+
+def _multi_lines(text: str) -> list[str]:
+    return [line for line in text.split("\n") if line.startswith(MULTI_LABEL)]
+
+
+def test_multi_select_round_trips_and_refuses() -> None:
+    selections = (
+        ((STEPS[2],), None),
+        ((STEPS[0], STEPS[3]), None),
+        ((STEPS[3], STEPS[1], STEPS[0], STEPS[2]), None),
+        ((STEPS[2], "Other"), EDGE_TEXT),
+    )
+    for labels, typed in selections:
+        applied = _next(labels, typed)
+        lines = _multi_lines(applied)
+        assert len(lines) == 1, labels
+        assert g.parse_multi_selection(lines[0]) == labels
+        assert g.render_multi_selection(labels) == lines[0]
+        assert g.render_multi_selection(g.parse_multi_selection(lines[0])) == lines[0]
+        assert g.ruled_multi_selection(applied) == labels
+        assert g.record_problems(applied) == [], labels
+        assert g.decoded_notes(applied, "NEXT") == typed, labels
+        assert g.checkpoint_state(applied) == "PERFORMED", labels
+        assert g.ruled_selection(applied)["NEXT_NONE"] is None
+    several = _next((STEPS[0], STEPS[3]))
+    assert g.ruled_multi_value(several) == (
+        "NEXT_RUN_AUTHORIZATION_REQUEST_LATER",
+        "NEXT_FIX_DEBT_FIRST",
+    )
+    assert g.ruled_value(several, "NEXT") == (
+        "NEXT_RUN_AUTHORIZATION_REQUEST_LATER; NEXT_FIX_DEBT_FIRST"
+    )
+    assert g.selection_kind(several, "NEXT") == "OFFERED_OPTION"
+    with_other = _next((STEPS[2], "Other"), EDGE_TEXT)
+    assert g.ruled_multi_value(with_other) == ("NEXT_OPEN_DEMO5", "FREE_TEXT_RECORDED")
+    assert g.selection_kind(with_other, "NEXT") == "OTHER_FREE_TEXT"
+    assert g.ruled_multi_value(_skeleton()) is None
+    assert g.ruled_value(_skeleton(), "NEXT") == "NOT_RULED"
+    assert g.selection_kind(_skeleton(), "NEXT") == "NOT_ASKED"
+    refusals = {
+        "an empty selection": {"NEXT": ((), None)},
+        "a duplicate label": {"NEXT": ((STEPS[0], STEPS[0]), None)},
+        "an unoffered label": {"NEXT": (("Maybe",), None)},
+        "Not ruling now on NEXT": {"NEXT": ((NOT_RULING_NOW,), None)},
+        "a bare str for NEXT": {"NEXT": (STEPS[0], None)},
+        "a tuple for a single-select item": {"ACCEPT": (("Accept as built",), None)},
+        "Other without text": {"NEXT": (("Other",), None)},
+        "text without Other": {"NEXT": ((STEPS[0],), TEST_INPUT)},
+    }
+    for label, answers in refusals.items():
+        _refused(answers)
+        assert label
+    with pytest.raises(g.AnswerRefusedError):
+        g.render_multi_selection(('a "quoted" label',))
+    with pytest.raises(g.AnswerRefusedError):
+        g.render_multi_selection(())
+    with pytest.raises(ValueError):
+        g.parse_multi_selection(OPTION_LABEL + f'"{STEPS[0]}"')
+
+
+def test_the_next_pair_reads_contradictory_and_stays_not_ruled() -> None:
+    answers = {"NEXT": ((STEPS[2],), None), "NEXT_NONE": (NONE_NOW, None)}
+    pair = g.apply_answers(_skeleton(), answers, asked_on=ASKED_ON)
+    assert g.pair_state(pair) == "CONTRADICTORY"
+    for item in ("NEXT", "NEXT_NONE"):
+        assert g.selection_kind(pair, item) == "CONTRADICTORY", item
+        assert g.ruled_value(pair, item) == "NOT_RULED", item
+    assert g.ruled_multi_value(pair) is None
+    assert g.ruled_multi_selection(pair) == (STEPS[2],)
+    assert g.ruled_selection(pair)["NEXT_NONE"] == NONE_NOW
+    assert g.record_problems(pair) == []
+    in_two_calls = _next((STEPS[2],), text=g.apply_answers(
+        _skeleton(), {"NEXT_NONE": (NONE_NOW, None)}, asked_on=ASKED_ON
+    ))
+    assert g.pair_state(in_two_calls) == "CONTRADICTORY"
+    other = g.apply_answers(
+        _skeleton(),
+        {"NEXT": (("Other",), TEST_INPUT), "NEXT_NONE": (NONE_NOW, None)},
+        asked_on=ASKED_ON,
+    )
+    assert g.pair_state(other) == "CONSISTENT"
+    assert g.ruled_value(other, "NEXT_NONE") == "NEXT_NONE_CLOSE_ONLY"
+    assert g.ruled_value(other, "NEXT") == "FREE_TEXT_RECORDED"
+    for step in STEPS:
+        not_now = g.apply_answers(
+            _skeleton(),
+            {"NEXT": ((step,), None), "NEXT_NONE": (NOT_RULING_NOW, None)},
+            asked_on=ASKED_ON,
+        )
+        assert g.pair_state(not_now) == "CONSISTENT", step
+        assert g.ruled_value(not_now, "NEXT") == g.LABEL_TO_VALUE["NEXT"][step], step
+    alone = g.apply_answers(_skeleton(), {"NEXT_NONE": (NONE_NOW, None)}, asked_on=ASKED_ON)
+    assert g.pair_state(alone) == "INCOMPLETE"
+    assert g.pair_state(_next((STEPS[0],))) == "INCOMPLETE"
+    assert g.pair_state(_skeleton()) == "INCOMPLETE"
+
+
+def test_accept_why_is_conditional_on_do_not_accept() -> None:
+    why = {"ACCEPT_WHY": ("No reason given", None)}
+    _refused(why)
+    for label in g.OFFERED_OPTIONS["ACCEPT"]:
+        if label == DO_NOT_ACCEPT:
+            continue
+        _refused({"ACCEPT": (label, None), **why})
+        _refused(why, _applied("ACCEPT", label))
+    _refused({"ACCEPT": ("Other", TEST_INPUT), **why})
+    same = g.apply_answers(_skeleton(), {"ACCEPT": (DO_NOT_ACCEPT, None), **why}, asked_on=ASKED_ON)
+    after = g.apply_answers(_applied("ACCEPT", DO_NOT_ACCEPT), why, asked_on=ASKED_ON)
+    assert same == after
+    assert g.record_problems(same) == []
+    assert g.ruled_value(same, "ACCEPT_WHY") == "NO_REASON_GIVEN"
+    assert g.ruled_value(same, "ACCEPT") == "NOT_ACCEPTED"
+    chosen = OPTION_LABEL + f'"{DO_NOT_ACCEPT}"'
+    assert same.count(chosen) == 1
+    planted = same.replace(chosen, OPTION_LABEL + '"Accept as built"')
+    problem = "ACCEPT_WHY: ruled without ACCEPT recorded as 'Do not accept'"
+    assert problem in g.record_problems(planted)
+    assert problem not in g.record_problems(same)
+    for typed in (TEST_INPUT, "Accept as built"):
+        reason = g.apply_answers(
+            _skeleton(),
+            {"ACCEPT": (DO_NOT_ACCEPT, None), "ACCEPT_WHY": ("Other", typed)},
+            asked_on=ASKED_ON,
+        )
+        assert g.record_problems(reason) == [], typed
+        assert g.selection_kind(reason, "ACCEPT_WHY") == "OTHER_FREE_TEXT", typed
+        assert g.ruled_value(reason, "ACCEPT_WHY") == "FREE_TEXT_RECORDED", typed
+        assert g.ruled_value(reason, "ACCEPT") == "NOT_ACCEPTED", typed
+        assert g.decoded_notes(reason, "ACCEPT_WHY") == typed, typed
+
+
+def test_the_multi_select_rule_is_load_bearing(monkeypatch) -> None:
+    duplicate = {"NEXT": ((STEPS[1], STEPS[1]), None)}
+    single = _next((STEPS[1],))
+    line = g.render_multi_selection((STEPS[1],))
+    assert single.count(line) == 1
+    planted = single.replace(line, MULTI_LABEL + f'"{STEPS[1]}"; "{STEPS[1]}"')
+    problem = f"NEXT: label {STEPS[1]!r} selected more than once"
+    pair_answers = {"NEXT": ((STEPS[0],), None), "NEXT_NONE": (NONE_NOW, None)}
+    pair = g.apply_answers(_skeleton(), pair_answers, asked_on=ASKED_ON)
+    _refused(duplicate)
+    assert problem in g.record_problems(planted)
+    assert g.pair_state(pair) == "CONTRADICTORY"
+    monkeypatch.setattr(g, "_duplicate_labels", lambda labels: [])
+    recorded = g.apply_answers(_skeleton(), duplicate, asked_on=ASKED_ON)
+    assert g.ruled_multi_selection(recorded) == (STEPS[1], STEPS[1])
+    assert g.record_problems(planted) == []
+    monkeypatch.setattr(g, "_is_contradictory", lambda next_labels, none_label: False)
+    assert g.pair_state(pair) == "CONSISTENT"
+    assert g.ruled_value(pair, "NEXT") == "NEXT_RUN_AUTHORIZATION_REQUEST_LATER"
+    monkeypatch.undo()
+    _refused(duplicate)
+    assert problem in g.record_problems(planted)
+    assert g.pair_state(pair) == "CONTRADICTORY"
+    assert g.ruled_value(pair, "NEXT") == "NOT_RULED"

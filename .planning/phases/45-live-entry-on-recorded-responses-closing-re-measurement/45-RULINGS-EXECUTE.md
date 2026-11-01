@@ -134,3 +134,48 @@ rulings. CR45R2-I1..I3 are carried.
 - a new reason, cause or finding code;
 - any count or pin change;
 - any change to an existing test's assertion, including one that today asserts `()` for a FAILED retained replay.
+
+## R45-07 and R45-08 (one call, two questions), on 45-VERIFICATION.md's two human items
+
+Source: the orchestrator's own AskUserQuestion, one call of two questions, after `45-VERIFICATION.md`
+(status human_needed, 5/5, committed alone at d400aedebd). Each selection was the first option, marked
+"(Recommended)". Selecting it is the developer's ruling. No free-text note was given.
+
+### R45-07, header "CR45R3-W1" (verbatim)
+
+**Question:** Phase 45 verification scored 5/5 with no gaps but stays human_needed on two judgements.
+First, CR45R3-W1: the retained-alias check refuses every true alias spelling (case, ./, /, backslash,
+//, supplied), but not look-alike sources such as 'fixture: retained/', 'fixture:retained_/',
+'fixture:re-tained/', a zero-width space, a Cyrillic 'а', or '%2F'. A fixture-only run over such a
+hand-edited manifest seals SEALED without an outer record. Its package is not byte-identical to the
+retained package, and nothing downstream reads those strings as retained. Fixing it now changes src
+after the SHARD-05 freeze, which voids the ~2.6 h measurement and forces a repeat. How should
+CR45R3-W1 be handled?
+
+**Options offered:**
+- "Carry as disclosed debt (Recommended)": Keep the measurement. List CR45R3-W1 in the Phase 46 review
+  packet as carried debt, with its reproduction. A later milestone can add an ASCII allowlist for
+  fixture sources.
+- "Fix now and re-measure": Gap plan 45-10 adds an ASCII allowlist (or equivalent) for fixture source
+  strings. Then 45-06's gate and 45-07's six shards are repeated at a new frozen commit (several hours).
+
+**Selected:** "Carry as disclosed debt (Recommended)"
+
+### R45-08, header "Dirty tree" (verbatim)
+
+**Question:** Second: the six shards ran with four pre-session uncommitted edits in the working tree:
+tests/demo3_run_request_draft.py (your pending re-pin, imported by several demo3 tests) and three
+scripts/ Wave 2D files. The Phase 44 suite ran the same way. The record names commit 34b8330f96, and
+45-07-SUMMARY discloses the four files, so 'the tree at the frozen commit' describes committed trees,
+not the exact executing tree. Do you accept the SHARD-05 record with that disclosure?
+
+**Options offered:**
+- "Accept with disclosure (Recommended)": Accept SUITE-MEASURE-PHASE-45.json as recorded. The disclosure
+  is carried into the Phase 46 review packet, as at Phase 44.
+- "Re-measure on a clean tree": You first commit or set aside your four edits yourself; agents may not
+  stash or reset here. Then the six shards are repeated.
+
+**Selected:** "Accept with disclosure (Recommended)"
+
+**Scope.** These two rulings resolve only the two human items in 45-VERIFICATION.md. Both the carried
+debt and the disclosure must appear in the Phase 46 review packet.

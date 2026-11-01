@@ -2122,7 +2122,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 43. Terminal Records & the Run Entry | v6.0 | 14/14 | Complete | 2026-10-24 |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
-| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 1/8 | In Progress | - |
+| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 2/8 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

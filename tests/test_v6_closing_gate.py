@@ -429,3 +429,164 @@ def test_the_gate_module_imports_nothing_network_capable(tmp_path: Path) -> None
     planted.write_bytes(module.read_bytes() + b"import urllib.request\n")
     reached = imports.import_problems(planted, repository_root=tmp_path, strict=False)
     assert "v6_closing_gate.py: network-capable import urllib" in reached
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-02 Task 2: apply_answers over single-select items. Every answer is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+SINGLE_SELECT_ITEMS: Final[tuple[str, ...]] = tuple(
+    item for item in EXPECTED_ITEM_IDS if item != "NEXT"
+)
+
+
+def _applied(item: str, label: str, typed: str | None = None, **keywords) -> str:
+    return g.apply_answers(_skeleton(), {item: (label, typed)}, asked_on=ASKED_ON, **keywords)
+
+
+def _refused(answers: dict, text: str | None = None, asked_on: str = ASKED_ON, **keywords) -> None:
+    base = _skeleton() if text is None else text
+    snapshot = base.encode("utf-8")
+    with pytest.raises(g.AnswerRefusedError):
+        g.apply_answers(base, answers, asked_on=asked_on, **keywords)
+    assert base.encode("utf-8") == snapshot
+
+
+def test_apply_answers_refuses_what_it_cannot_store() -> None:
+    skeleton = _skeleton()
+    ruled = _applied("DEBT_T45_62", "Let stand")
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+    step = g.OFFERED_OPTIONS["NEXT"][0]
+    cases = {
+        "unknown item": ({"NOPE": (NOT_RULING_NOW, None)}, skeleton, ASKED_ON),
+        # The exception type only, never its message, so plan 46-03 needs no edit here.
+        "NEXT given a bare str label": ({"NEXT": (step, None)}, skeleton, ASKED_ON),
+        "a label not offered": ({"ACCEPT": ("Maybe", None)}, skeleton, ASKED_ON),
+        "text beside an offered label": (
+            {"DEBT_T45_62": ("Let stand", TEST_INPUT)},
+            skeleton,
+            ASKED_ON,
+        ),
+        "Other without text": ({"ACCEPT": ("Other", None)}, skeleton, ASKED_ON),
+        "Other with empty text": ({"ACCEPT": ("Other", "")}, skeleton, ASKED_ON),
+        "Other with whitespace text": ({"ACCEPT": ("Other", " \t ")}, skeleton, ASKED_ON),
+        "an already-ruled item": (
+            {"DEBT_T45_62": ("Fix in the next milestone", None)},
+            ruled,
+            ASKED_ON,
+        ),
+        "a short date": ({"ACCEPT": (NOT_RULING_NOW, None)}, skeleton, "2026-1-1"),
+        "not a date": ({"ACCEPT": (NOT_RULING_NOW, None)}, skeleton, "not-a-date"),
+        "month 13": ({"ACCEPT": (NOT_RULING_NOW, None)}, skeleton, "2026-13-01"),
+        "no such day": ({"ACCEPT": (NOT_RULING_NOW, None)}, skeleton, "2026-02-31"),
+        "one bad item voids the set": (
+            {"ACCEPT": (NOT_RULING_NOW, None), "DEBT_ALL": ("Maybe", None)},
+            skeleton,
+            ASKED_ON,
+        ),
+    }
+    for label, (answers, text, date) in cases.items():
+        _refused(answers, text, date)
+        assert label
+    nbsp = chr(0xA0) + TEST_INPUT
+    with pytest.raises(g.NotesNotRepresentableError):
+        g.encode_notes(nbsp)
+    with pytest.raises(g.AnswerRefusedError) as caught:
+        g.apply_answers(skeleton, {"ACCEPT_WHY": ("Other", nbsp)}, asked_on=ASKED_ON)
+    assert isinstance(caught.value.__cause__, g.NotesNotRepresentableError)
+    flagged = frozenset({"ACCEPT_WHY"})
+    recorded = _applied("ACCEPT_WHY", "Other", nbsp, not_representable=flagged)
+    assert OPTION_LABEL + '"Other"' in recorded
+    assert NOTES_LABEL + "NOT REPRESENTABLE" in recorded
+    assert g.selection_kind(recorded, "ACCEPT_WHY") == "OTHER_NOT_REPRESENTABLE"
+    assert g.ruled_value(recorded, "ACCEPT_WHY") == g.NOT_RULED == "NOT_RULED"
+    assert g.record_problems(recorded) == []
+    _refused({"ACCEPT_WHY": ("Other", TEST_INPUT)}, not_representable=flagged)
+    _refused({"ACCEPT_WHY": ("No reason given", None)}, not_representable=flagged)
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+
+
+def test_typed_text_round_trips_exactly() -> None:
+    typed = (
+        " " + TEST_INPUT + ' with a "double quote", a ' + chr(92) + " backslash, a new line"
+        + chr(10) + "a tab" + chr(9) + "and a trailing space "
+    )
+    for item in SINGLE_SELECT_ITEMS:
+        applied = _applied(item, "Other", typed)
+        assert g.decoded_notes(applied, item) == typed, item
+        assert "\r" not in applied, item
+        assert g.record_problems(applied) == [], item
+        assert g.selection_kind(applied, item) == "OTHER_FREE_TEXT", item
+        assert g.ruled_value(applied, item) == g.FREE_TEXT_RECORDED, item
+        assert g.checkpoint_state(applied) == "PERFORMED", item
+    for item in SINGLE_SELECT_ITEMS:
+        for label in g.OFFERED_OPTIONS[item]:
+            applied = _applied(item, label)
+            assert g.record_problems(applied) == [], (item, label)
+            assert g.ruled_value(applied, item) == g.LABEL_TO_VALUE[item][label], (item, label)
+            assert g.decoded_notes(applied, item) is None, (item, label)
+    every = {item: (g.OFFERED_OPTIONS[item][0], None) for item in SINGLE_SELECT_ITEMS}
+    answered = g.apply_answers(_skeleton(), every, asked_on=ASKED_ON)
+    assert g.record_problems(answered) == []
+    assert g.ruled_selection(answered)["NEXT"] is None
+    assert answered.count(PROVENANCE_LINE) == len(SINGLE_SELECT_ITEMS) == 13
+
+
+def test_free_text_is_never_mapped_onto_an_option() -> None:
+    text = _applied("DEBT_T45_62", "Other", "Let stand")
+    assert g.ruled_selection(text)["DEBT_T45_62"] == "Other"
+    assert g.selection_kind(text, "DEBT_T45_62") == "OTHER_FREE_TEXT"
+    assert g.ruled_value(text, "DEBT_T45_62") == "FREE_TEXT_RECORDED"
+    assert g.decoded_notes(text, "DEBT_T45_62") == "Let stand"
+    for item in SINGLE_SELECT_ITEMS:
+        for label in g.OFFERED_OPTIONS[item]:
+            text = _applied(item, "Other", label)
+            assert g.selection_kind(text, item) == "OTHER_FREE_TEXT", (item, label)
+            assert g.ruled_value(text, item) == g.FREE_TEXT_RECORDED, (item, label)
+            assert g.record_problems(text) == [], (item, label)
+
+
+def test_a_ruled_item_is_never_overwritten_is_load_bearing(monkeypatch) -> None:
+    ruled = _applied("DEBT_T44_136", "Let stand")
+    answers = {"DEBT_T44_136": ("Fix in the next milestone", None)}
+    _refused(answers, ruled)
+    monkeypatch.setattr(g, "_is_unruled", lambda body: True)
+    overwritten = g.apply_answers(ruled, answers, asked_on=ASKED_ON)
+    assert overwritten != ruled
+    assert g.ruled_selection(overwritten)["DEBT_T44_136"] == "Fix in the next milestone"
+    monkeypatch.undo()
+    _refused(answers, ruled)
+
+
+def test_asked_item_checks_fire_on_an_altered_question_or_unoffered_selection() -> None:
+    item = "DEBT_T43_63"
+    clean = _applied(item, "Let stand")
+    assert g.asked_question(clean, item) == g.QUESTIONS[item]
+    assert g.offered_labels(clean, item) == g.OFFERED_OPTIONS[item]
+    assert g.record_problems(clean) == []
+    question = "**Question as asked:** " + g.QUESTIONS[item]
+    assert clean.count(question) == 1 and question.endswith(".")
+    altered = clean.replace(question, question[:-1] + "!")
+    assert "DEBT_T43_63: recorded question does not match QUESTIONS" in g.record_problems(altered)
+    options = "`Let stand`; `Fix in the next milestone`; `Not ruling now`"
+    assert clean.count(options) == 1
+    reordered = clean.replace(options, "`Fix in the next milestone`; `Let stand`; `Not ruling now`")
+    problem = "DEBT_T43_63: recorded options do not match OFFERED_OPTIONS"
+    assert problem in g.record_problems(reordered)
+    chosen = OPTION_LABEL + '"Let stand"'
+    assert clean.count(chosen) == 1
+    unoffered = clean.replace(chosen, OPTION_LABEL + '"Maybe"')
+    problem = "DEBT_T43_63: selection 'Maybe' is not offered or Other"
+    assert problem in g.record_problems(unoffered)
+    bare_other = clean.replace(chosen, OPTION_LABEL + '"Other"')
+    problem = "DEBT_T43_63: selection 'Other' without free-text notes"
+    assert problem in g.record_problems(bare_other)
+    quoted = clean.replace(NOTES_LABEL + "none", NOTES_LABEL + '"x"')
+    assert "DEBT_T43_63: quoted notes beside an offered label" in g.record_problems(quoted)
+    no_provenance = clean.replace(PROVENANCE_LINE + "\n", "")
+    assert no_provenance != clean
+    problem = "DEBT_T43_63: ruled without an AskUserQuestion provenance line"
+    assert problem in g.record_problems(no_provenance)
+    blank = "**Question as asked:** NOT YET ASKED"
+    asked_only = _skeleton().replace(blank, "**Question as asked:** " + g.QUESTIONS["NEXT"], 1)
+    assert "NEXT: unruled item differs from the skeleton's block" in g.record_problems(asked_only)

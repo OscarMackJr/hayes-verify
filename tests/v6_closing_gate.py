@@ -17,6 +17,7 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import datetime
 import re
 from pathlib import Path
 from typing import Final
@@ -795,3 +796,172 @@ def write_skeleton(path: Path = CHECKPOINT_PATH) -> None:
         if checkpoint_state(existing) != "NOT_PERFORMED" or asked_item_problems(existing):
             raise RulingPresentError(f"{path.name} holds a ruling or is not the skeleton")
     write_lf(path, render_checkpoint_skeleton())
+
+
+# ---------------------------------------------------------------------------------------------
+# Selection kinds and recorded values (46-02 Task 2), as in Phase 38
+# ---------------------------------------------------------------------------------------------
+
+NOT_ASKED: Final[str] = "NOT_ASKED"
+ASKED_UNANSWERED: Final[str] = "ASKED_UNANSWERED"
+OFFERED_OPTION: Final[str] = "OFFERED_OPTION"
+KIND_NOT_RULING_NOW: Final[str] = "NOT_RULING_NOW"
+OTHER_FREE_TEXT: Final[str] = "OTHER_FREE_TEXT"
+OTHER_NOT_RULED: Final[str] = "OTHER_NOT_RULED"
+OTHER_NOT_REPRESENTABLE: Final[str] = "OTHER_NOT_REPRESENTABLE"
+
+
+def selection_kind(text: str, item: str) -> str:
+    """One of the seven selection kinds. An unoffered label is not an answer and reads
+    ASKED_UNANSWERED (asked_item_problems reports it). Typed text under Other is a recorded
+    answer on every item."""
+    selected = ruled_selection(text).get(item)
+    asked = asked_question(text, item) is not None
+    if selected is None:
+        return ASKED_UNANSWERED if asked else NOT_ASKED
+    if selected == OTHER_LABEL:
+        if _notes_token(text, item) == NOT_REPRESENTABLE:
+            return OTHER_NOT_REPRESENTABLE
+        typed = decoded_notes(text, item)
+        if typed is not None and typed.strip():
+            return OTHER_FREE_TEXT
+        return OTHER_NOT_RULED
+    if selected == NOT_RULING_NOW:
+        return KIND_NOT_RULING_NOW
+    if selected in OFFERED_OPTIONS[item]:
+        return OFFERED_OPTION
+    return ASKED_UNANSWERED
+
+
+def ruled_value(text: str, item: str) -> str:
+    """The offered label's value only for OFFERED_OPTION; FREE_TEXT_RECORDED only for
+    OTHER_FREE_TEXT; NOT_RULED otherwise. Typed text is never mapped onto an option."""
+    kind = selection_kind(text, item)
+    if kind == OFFERED_OPTION:
+        return LABEL_TO_VALUE[item][ruled_selection(text)[item]]
+    if kind == OTHER_FREE_TEXT:
+        return FREE_TEXT_RECORDED
+    return NOT_RULED
+
+
+# ---------------------------------------------------------------------------------------------
+# apply_answers (46-02 Task 2): Phase 38's signature and behaviour, single-select items only
+# ---------------------------------------------------------------------------------------------
+
+_DATE_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+MULTI_SELECT_REFUSAL: Final[str] = "{item}: multi-select item, handled by plan 46-03"
+
+
+class AnswerRefusedError(ValueError):
+    """An answer set that cannot be applied; nothing is returned or written."""
+
+
+def _ruled_body(selected: str, notes_line: str, asked_on: str) -> str:
+    return "\n".join(
+        [
+            f'**Option selected (verbatim):** "{selected}"',
+            f"{_NOTES_LABEL}{notes_line}",
+            (
+                "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main "
+                f"session on {asked_on}; not relayed through any subagent."
+            ),
+        ]
+    )
+
+
+def _is_unruled(body: str | None) -> bool:
+    """True only for a ruling body equal to the sentinel; the guard against overwriting a ruling."""
+    return body is not None and body.strip() == NOT_YET_RULED
+
+
+def _check_date(asked_on: str) -> None:
+    if not isinstance(asked_on, str) or _DATE_RE.fullmatch(asked_on) is None:
+        raise AnswerRefusedError("asked_on is not shaped YYYY-MM-DD")
+    try:
+        datetime.date.fromisoformat(asked_on)
+    except ValueError as error:
+        raise AnswerRefusedError("asked_on is not a calendar date") from error
+
+
+def _notes_line_for(
+    item: str, label: str, typed: str | None, flagged: bool
+) -> str:  # the right-hand side of the notes line
+    if label == OTHER_LABEL:
+        if flagged:
+            if typed is not None:
+                try:
+                    encode_notes(typed)
+                except NotesNotRepresentableError:
+                    return NOT_REPRESENTABLE
+                raise AnswerRefusedError(f"{item}: text flagged not representable is representable")
+            return NOT_REPRESENTABLE
+        if typed is None or not typed.strip():
+            raise AnswerRefusedError(f"{item}: Other without text")
+        try:
+            return f'"{encode_notes(typed)}"'
+        except NotesNotRepresentableError as error:
+            raise AnswerRefusedError(f"{item}: {error}") from error
+    if flagged:
+        raise AnswerRefusedError(f"{item}: NOT REPRESENTABLE beside a label other than Other")
+    if label not in OFFERED_OPTIONS[item]:
+        raise AnswerRefusedError(f"{item}: label {label!r} is neither offered nor Other")
+    if typed is not None:
+        raise AnswerRefusedError(f"{item}: text beside the offered label {label!r}")
+    return "none"
+
+
+def apply_answers(
+    text: str,
+    answers: dict[str, tuple[str, str | None]],
+    *,
+    asked_on: str,
+    not_representable: frozenset[str] = frozenset(),
+) -> str:
+    """A new text in which each named item's question line, options line and ruling body are
+    filled: the label verbatim, typed text through `encode_notes`, the provenance line with
+    `asked_on`. Pure; refuses with `AnswerRefusedError` before changing anything, and never
+    overwrites an item that is already ruled. A multi-select item is refused (plan 46-03)."""
+    _check_date(asked_on)
+    lines = _normalise(text).split("\n")
+    blocks = _item_blocks(lines)
+    bodies = _item_bodies(text)
+    if not set(not_representable) <= set(answers):
+        raise AnswerRefusedError("not_representable names an item with no answer")
+    notes_lines: dict[str, str] = {}
+    for item, (label, typed) in answers.items():
+        if item not in ITEM_IDS:
+            raise AnswerRefusedError(f"unknown item {item!r}")
+        if item in MULTI_SELECT_ITEMS:
+            raise AnswerRefusedError(MULTI_SELECT_REFUSAL.format(item=item))
+        if item not in blocks:
+            raise AnswerRefusedError(f"{item}: item heading is duplicated or missing")
+        body = bodies.get(item)
+        if not _is_unruled(body):
+            raise AnswerRefusedError(f"{item}: already ruled, or has no ruling section")
+        start, end = blocks[item]
+        block = lines[start:end]
+        if not any(_QUESTION_LINE_RE.match(line) for line in block):
+            raise AnswerRefusedError(f"{item}: no question line to fill")
+        if not any(_OPTIONS_LINE_RE.match(line) for line in block):
+            raise AnswerRefusedError(f"{item}: no options line to fill")
+        notes_lines[item] = _notes_line_for(item, label, typed, item in not_representable)
+    for item, (start, end) in sorted(blocks.items(), key=lambda pair: -pair[1][0]):
+        if item not in answers:
+            continue
+        out: list[str] = []
+        in_ruling = False
+        for line in lines[start:end]:
+            if RULING_HEADING_RE.match(line):
+                body = _ruled_body(answers[item][0], notes_lines[item], asked_on)
+                out += [line, "", body, ""]
+                in_ruling = True
+                continue
+            if in_ruling:
+                continue
+            if _QUESTION_LINE_RE.match(line):
+                line = f"**Question as asked:** {QUESTIONS[item]}"
+            elif _OPTIONS_LINE_RE.match(line):
+                line = f"**Options offered, in order:** {_expected_options_line(item)}"
+            out.append(line)
+        lines[start:end] = out
+    return "\n".join(lines)

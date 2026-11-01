@@ -119,3 +119,52 @@ GREEN. Same command, final module:
 ```
 
 Acceptance one-liner: `[] NOT_PERFORMED 14 False`.
+
+## 46-02 Task 2
+
+RED. Command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py`,
+over a first draft of `tests/v6_closing_gate.py` whose `apply_answers` returned its input
+unchanged (no fill, no refusal). Each new test failed on its own assertion:
+
+```
+>       assert g.checkpoint_state(ruled) == "PERFORMED"
+E       AssertionError: assert 'NOT_PERFORMED' == 'PERFORMED'
+>           assert g.decoded_notes(applied, item) == typed, item
+E           AssertionError: NEXT_NONE
+>       assert g.ruled_selection(text)["DEBT_T45_62"] == "Other"
+E       AssertionError: assert None == 'Other'
+>       with pytest.raises(g.AnswerRefusedError):
+E       Failed: DID NOT RAISE <class 'v6_closing_gate.AnswerRefusedError'>
+>       assert g.asked_question(clean, item) == g.QUESTIONS[item]
+E       AssertionError: assert None == 'How do you rule on debt item T-43-63 (GC43-IN-06), quoted from its source record in the review packet section � DEBT_...on names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.'
+FAILED tests/test_v6_closing_gate.py::test_apply_answers_refuses_what_it_cannot_store
+FAILED tests/test_v6_closing_gate.py::test_typed_text_round_trips_exactly - A...
+FAILED tests/test_v6_closing_gate.py::test_free_text_is_never_mapped_onto_an_option
+FAILED tests/test_v6_closing_gate.py::test_a_ruled_item_is_never_overwritten_is_load_bearing
+FAILED tests/test_v6_closing_gate.py::test_asked_item_checks_fire_on_an_altered_question_or_unoffered_selection
+5 failed, 10 passed in 0.74s
+```
+
+(The `�` above is the console's rendering of the section sign; the test text holds `chr(0xA7)`.)
+
+The refusal test's RED above landed on its precondition. A second draft removed only the two
+lines of the multi-select refusal from the final module. Command: the same, with node
+`tests/test_v6_closing_gate.py::test_apply_answers_refuses_what_it_cannot_store`:
+
+```
+answers = {'NEXT': ('request a new run authorization in a later milestone', None)}
+>       with pytest.raises(g.AnswerRefusedError):
+E       Failed: DID NOT RAISE <class 'v6_closing_gate.AnswerRefusedError'>
+1 failed in 0.45s
+```
+
+Load-bearing leg, in memory: `test_a_ruled_item_is_never_overwritten_is_load_bearing` sets
+`_is_unruled` to always-True with the `monkeypatch` fixture, asserts the ruled item is
+overwritten, then `monkeypatch.undo()` and asserts the refusal again.
+
+GREEN. Same command, final module (sha256 `1e8d2c4a2f33e5dad71bb4205ca580fa49e60627b953d32999240d32144772c6`
+restored from the scratchpad copy before this run):
+
+```
+15 passed in 0.79s
+```

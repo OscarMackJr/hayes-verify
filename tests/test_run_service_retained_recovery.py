@@ -8,8 +8,8 @@ What this proves.
   the same set seals SEALED through VERIFY_PACKAGE_THEN_SEAL with one uncounted rebuild and zero
   acquisitions, and with no set seals FAILED `SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION` (T-45-28).
 * `replay` of a sealed retained run needs its own set: with it the result is `()`, with no set,
-  another set or a tampered set it is `("REPLAY_CORPUS_MISMATCH",)` (T-45-29). A FAILED assembly
-  refusal re-derives its cause over the set given.
+  another set or a tampered set it is `("REPLAY_CORPUS_MISMATCH",)` (T-45-29). A FAILED retained
+  run needs its bound set too and binds the stored cause (R45-05).
 * `test_the_retained_rebuild_compare_is_load_bearing`, `test_resume_retained_digest_is_load_bearing`
   and `test_replay_retained_matches_is_load_bearing` (S10): each shows refused, then disarmed on a
   second `pytest.MonkeyPatch()`, then restored in `finally`. No tracked file is edited to disarm
@@ -278,8 +278,8 @@ def test_replay_of_a_failed_retained_run_rederives_its_cause(tmp_path: Path) -> 
     record = _stored_terminal(envelope, store_root, repository_root)
     assert record["cause_code"] == "RETAINED_MATERIALISED_MANIFEST_DIFFERS", record
     run_id = envelope["run_id"]
-    assert _replay(store_root, repository_root, run_id, retained_set_directory=root) == ()
-    fresh = _set(tmp_path, "fresh")
-    assert _replay(store_root, repository_root, run_id, retained_set_directory=fresh) == (
-        "REPLAY_STOP_DIFFERS",
+    assert _replay(store_root, repository_root, run_id, retained_set_directory=root) == (
+        CORPUS_MISMATCH
     )
+    fresh = _set(tmp_path, "fresh")
+    assert _replay(store_root, repository_root, run_id, retained_set_directory=fresh) == ()

@@ -8,10 +8,11 @@ What this proves, by AST over the shipped source.
 * `run_service_retained.py` calls no `build_document`, and no other `src/hayes_verify/*.py` module
   imports `run_service_retained`.
 * The checker `retained_path_problems` fires, by function name, on a planted module whose `_sneak`
-  builds without `_stage_two_arguments` (`test_the_retained_path_gate_fires_on_a_planted_caller`),
-  and a checker collapsed to `lambda _tree: []` on a second `pytest.MonkeyPatch()` reads that
-  plant as clean (`test_the_retained_path_gate_is_load_bearing`, S10); it is restored in `finally`.
-  No tracked file is edited to disarm anything.
+  builds without `_stage_two_arguments` (`test_the_retained_path_gate_fires_on_a_planted_caller`).
+  `test_the_retained_path_gate_is_load_bearing` (S10) runs the real gate test over a planted copy
+  of the entry: it raises AssertionError, passes once a second `pytest.MonkeyPatch()` collapses the
+  checker to `lambda _tree: []`, and raises again once that patch is undone in `finally` (CR45-W5,
+  R45-06). No tracked file is edited to disarm anything.
 
 What this does not prove. Plan 45-05 adds the LIVE-04 gates to this file. It does not prove what
 the verified set contains (`test_run_service_retained*.py`).
@@ -156,16 +157,38 @@ def test_the_retained_path_gate_fires_on_a_planted_caller(tmp_path: Path) -> Non
 
 
 def test_the_retained_path_gate_is_load_bearing(tmp_path: Path) -> None:
-    planted = _planted(tmp_path)
-    assert _problems_of(planted) != []
-    disarm = pytest.MonkeyPatch()
+    # Fragments, so this file's own text carries no build call for another sweep to read.
+    stage_two = 'globals()["_stage' + '_two_arguments"](dict(arguments))'
+    built = "fixture_run." + "build_document(**" + stage_two + ")"
+    source = Path(entry.__file__).read_text(encoding="utf-8")
+    assert source.count(built) == 2
+    plant_directory = tmp_path / "plant"
+    plant_directory.mkdir()
+    planted = plant_directory / Path(entry.__file__).name
+    planted.write_text(
+        source.replace(built, "fixture_run." + "build_document(**dict(arguments))", 1),
+        encoding="utf-8",
+    )
+    assert _problems_of(planted) == ["_acquire_document: builds without _stage_two_arguments"]
+
+    real_gate = test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path
+    real_gate()
+    plant = pytest.MonkeyPatch()
     try:
-        disarm.setitem(globals(), "retained_path_problems", lambda _tree: [])
-        disarmed = _problems_of(planted)
+        plant.setattr(entry, "__file__", str(planted))
+        with pytest.raises(AssertionError):
+            test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path()
+        disarm = pytest.MonkeyPatch()
+        try:
+            disarm.setitem(globals(), "retained_path_problems", lambda _tree: [])
+            test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path()
+        finally:
+            disarm.undo()
+        with pytest.raises(AssertionError):
+            test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path()
     finally:
-        disarm.undo()
-    assert disarmed == []
-    assert _problems_of(planted) != []
+        plant.undo()
+    test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path()
 
 
 # ---------------------------------------------------------------------------------------------
@@ -457,16 +480,49 @@ def test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport(
 
 
 def test_the_transport_importer_gate_is_load_bearing(tmp_path: Path) -> None:
-    planted = _planted_importer(tmp_path)
-    assert globals()["transport_importers_in"]([planted]) != set()
-    disarm = pytest.MonkeyPatch()
+    # The real gate test runs over a copy of src plus one module that imports the transport with a
+    # plain `import`; the disarmed predicate keeps only the `from ... import` branches (CR45-W5).
+    copied = tmp_path / "src-copy"
+    copied.mkdir()
+    for path in sorted(SOURCE_DIRECTORY.glob("*.py")):
+        (copied / path.name).write_bytes(path.read_bytes())
+    (copied / "run_service_sneak.py").write_text(
+        "im" + "port hayes_verify.demo1b_" + "github_transport\n", encoding="utf-8"
+    )
+    counter = iter(range(100))
+
+    def fresh() -> Path:
+        directory = tmp_path / f"gate-{next(counter)}"
+        directory.mkdir()
+        return directory
+
+    def from_import_only(tree: ast.Module) -> bool:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                if (node.module or "").split(".")[-1] == TRANSPORT_MODULE:
+                    return True
+                if any(alias.name == TRANSPORT_MODULE for alias in node.names):
+                    return True
+        return False
+
+    gate = test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport
+    gate(fresh())
+    plant = pytest.MonkeyPatch()
     try:
-        disarm.setitem(globals(), "transport_importers_in", lambda _paths: set())
-        disarmed = globals()["transport_importers_in"]([planted])
+        plant.setitem(globals(), "SOURCE_DIRECTORY", copied)
+        with pytest.raises(AssertionError):
+            test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport(fresh())
+        disarm = pytest.MonkeyPatch()
+        try:
+            disarm.setitem(globals(), "_imports_transport", from_import_only)
+            test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport(fresh())
+        finally:
+            disarm.undo()
+        with pytest.raises(AssertionError):
+            test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport(fresh())
     finally:
-        disarm.undo()
-    assert disarmed == set()
-    assert globals()["transport_importers_in"]([planted]) != set()
+        plant.undo()
+    gate(fresh())
 
 
 def test_the_four_unserved_classes_remain_supplied_artifacts(tmp_path: Path) -> None:

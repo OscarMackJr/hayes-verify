@@ -332,23 +332,46 @@ def _retained_keyword(retained_set_directory: object) -> dict:
     return {"retained_set_directory": retained_set_directory}
 
 
+def _fixture_carries_retained_alias(fixture_directory: object) -> bool:
+    """True when the fixture manifest names a `fixture:retained/` source (CR45-C1).
+
+    An unreadable fixture is False: the later checks keep owning an unreadable fixture.
+    """
+    try:
+        manifest = globals()["_fixture_manifest"](fixture_directory)
+    except _READ_ERRORS:
+        return False
+    return retained.carries_retained_alias(manifest)
+
+
 def _stage_two_arguments(arguments: dict) -> dict:
     """The build keywords of a call, with the retained set verified and swapped in (D45-01).
 
-    Without `retained_set_directory` the arguments are returned unchanged. With it, the keys
+    Without `retained_set_directory` the arguments are returned unchanged, unless the fixture
+    carries a retained alias: a fixture-only call refuses it with `RETAINED_OUTER_RECORD_ABSENT`,
+    for the inner document is never sealed without the outer record (CR45-C1). With it, the keys
     `retained_set_directory` and `retained_set_sha256` are removed, the set is verified against
     the base fixture, its digest must equal the one bound at acceptance, and the fixture
     directory handed to the build is the verified materialised directory (stage 2, D45-05).
     A refusal is a `RetainedSetRefusedError`, a `FixtureRunRefusedError`.
     """
     if "retained_set_directory" not in arguments:
+        try:
+            fixture = globals()["_fixture_manifest"](arguments["fixture_directory"])
+        except _READ_ERRORS:
+            return arguments
+        if retained.carries_retained_alias(fixture):
+            raise retained.RetainedSetRefusedError(
+                retained.RETAINED_OUTER_RECORD_ABSENT,
+                "a retained alias in the fixture of a fixture-only run",
+            )
         return arguments
     given = dict(arguments)
     directory = Path(given.pop("retained_set_directory"))
     bound_digest = given.pop("retained_set_sha256", None)
     base = globals()["_fixture_manifest"](given["fixture_directory"])
-    retained.verify_retained_set(directory, base)
-    if retained.retained_set_sha256(directory) != bound_digest:
+    view = retained.verify_retained_set(directory, base)
+    if view["retained_set_sha256"] != bound_digest:
         raise retained.RetainedSetRefusedError(
             retained.RETAINED_SET_BINDING_DIFFERS,
             "the retained set differs from the one bound at acceptance",
@@ -448,16 +471,48 @@ def _acceptance_digest(fixture_directory: object) -> str | None:
 
 
 def _retained_acceptance_problem(
-    retained_set_directory: object, fixture_directory: object, request: object
+    retained_set_directory: object,
+    fixture_directory: object,
+    request: object,
+    bound_digest: str | None = None,
 ) -> str | None:
     """The cause a supplied retained set is refused at acceptance, else None (D45-06).
 
     The set is verified against the base fixture and its target must equal the request's
-    repository and commit. A fixture-only run never calls this (R43-10).
+    repository and commit; with `bound_digest` the one verified view must have that digest
+    (CR45-W1). A fixture-only run never calls this (R43-10).
     """
     try:
         base = globals()["_fixture_manifest"](fixture_directory)
-        return retained.acceptance_problem(Path(retained_set_directory), base, request)
+        return retained.acceptance_problem(
+            Path(retained_set_directory), base, request, bound_digest=bound_digest
+        )
+    except _READ_ERRORS:
+        return retained.RETAINED_SET_UNREADABLE
+
+
+def _retained_target_problem(
+    manifest: dict, retained_set_directory: object, fixture_directory: object
+) -> str | None:
+    """The cause the set given differs from the target and digest the manifest binds, else None.
+
+    None for a null binding. Stage 2 re-checks one verified view against the manifest before it
+    builds, at acquisition and at rebuild (CR45-W1). Never raises.
+    """
+    recorded = manifest.get("retained_set_sha256")
+    if recorded is None:
+        return None
+    if retained_set_directory is None:
+        return retained.RETAINED_SET_BINDING_DIFFERS
+    try:
+        base = globals()["_fixture_manifest"](fixture_directory)
+        bound = {
+            "target_repository": manifest["target_repository"],
+            "commit_sha": manifest["commit_sha"],
+        }
+        return retained.acceptance_problem(
+            Path(retained_set_directory), base, bound, bound_digest=recorded
+        )
     except _READ_ERRORS:
         return retained.RETAINED_SET_UNREADABLE
 
@@ -1066,6 +1121,11 @@ def _verified_rebuild(
     """
     try:
         try:
+            problem = globals()["_retained_target_problem"](
+                manifest, retained_set_directory, fixture_directory
+            )
+            if problem is not None:
+                raise retained.RetainedSetRefusedError(problem, "the set and the manifest differ")
             rebuilt = globals()["_rebuild_document"](
                 fixture_directory=fixture_directory,
                 applicability_records=applicability_records,
@@ -1440,6 +1500,11 @@ def _run_opened(
             for state in (lifecycle.ACQUIRING, lifecycle.EVALUATING):
                 store.append_event(run_id=run_id, entered_state=state, entered_at_utc=now, **roots)
             try:
+                problem = globals()["_retained_target_problem"](
+                    manifest, retained_set_directory, fixture_directory
+                )
+                if problem is not None:
+                    raise retained.RetainedSetRefusedError(problem, "the set and the manifest")
                 stage_two = (
                     {}
                     if retained_set_directory is None
@@ -1543,7 +1608,8 @@ def run(
     `retained_set_directory` (D45-01) is the supplied retained set of a retained replay, or None
     for a fixture-only run. It is verified and its target compared with the request's before a
     run opens; a refusal is `SVC_FIXTURE_MANIFEST_UNREADABLE` (exit 35, nothing written, R45 Q3),
-    and its digest is bound in the manifest as `retained_set_sha256` (D45-04).
+    and its digest is bound in the manifest as `retained_set_sha256` (D45-04). A fixture-only
+    run's fixture may carry no `fixture:retained/` alias: it is refused the same way (CR45-C1).
     """
     if not request_contract.is_utc_instant(now):
         raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
@@ -1566,16 +1632,21 @@ def run(
         return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
     bound_retained: dict = {}
     if retained_set_directory is not None:
+        try:
+            set_digest = retained.retained_set_sha256(Path(retained_set_directory))
+        except (retained.RetainedSetRefusedError, *_READ_ERRORS):
+            return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
         if (
             globals()["_retained_acceptance_problem"](
-                retained_set_directory, fixture_directory, request
+                retained_set_directory, fixture_directory, request, bound_digest=set_digest
             )
             is not None
         ):
             return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
-        bound_retained = {
-            "retained_set_sha256": retained.retained_set_sha256(Path(retained_set_directory))
-        }
+        bound_retained = {"retained_set_sha256": set_digest}
+    elif globals()["_fixture_carries_retained_alias"](fixture_directory):
+        # CR45-C1: a fixture-only run's fixture may carry no retained alias.
+        return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
     code = globals()["_pre_run_applicability_refusal"](
         request,
         authorization,
@@ -1660,7 +1731,8 @@ def replay(
 
     D45-01: a retained run is rebuilt through stage 2 over `retained_set_directory`. A SEALED
     retained run replayed without its set, with another set or with a set that refuses is
-    `REPLAY_CORPUS_MISMATCH`; a FAILED assembly refusal re-derives its cause over the set given.
+    `REPLAY_CORPUS_MISMATCH`; a FAILED retained assembly refusal needs its bound set too, and
+    binds the stored cause (CR45-C2, R45-05).
 
     D43-05, R43-09, R43-12. Replay reads the manifest, the events and the sealed files through the
     store's readers, checks the R43-05 cross-check `seal_problems`, checks the supplied request
@@ -1769,9 +1841,16 @@ def replay(
             cause_code = None
         elif derived is not None:
             return (REPLAY_STOP_DIFFERS,)
-        elif reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED:
-            if stage_two and retained_set_directory is None:
+        elif (
+            reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED
+            and manifest.get("retained_set_sha256") is not None
+        ):
+            # CR45-C2: the stored cause came from mid-run set state no supplied input reproduces,
+            # so it is bound as T-43-50 binds the FAILED class; replay needs the bound set.
+            if not globals()["_replay_retained_matches"](manifest, retained_set_directory):
                 return (REPLAY_CORPUS_MISMATCH,)
+            cause_code = stored_record["cause_code"]
+        elif reason_code == terminal.SVC_FIXTURE_ASSEMBLY_REFUSED:
             try:
                 fixture_run.build_document(**globals()["_stage_two_arguments"](rebuilding_with_set))
             except fixture_run.FixtureRunRefusedError as exc:

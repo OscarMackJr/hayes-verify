@@ -324,8 +324,32 @@ def _target_matches(repository_name: object, commit_sha: object, target: dict) -
     )
 
 
+def carries_retained_alias(manifest: object) -> bool:
+    """True when any record of a fixture manifest names a `fixture:retained/` source (CR45-C1)."""
+    records = manifest.get("records") if type(manifest) is dict else None
+    if type(records) is not list:
+        return False
+    return any(
+        type(record) is dict
+        and type(record.get("source")) is str
+        and record["source"].startswith(RETAINED_SOURCE_PREFIX)
+        for record in records
+    )
+
+
+def _fixture_entries_match(index: dict) -> bool:
+    """Every FIXTURE_SUPPLIED entry names the base fixture the index names (CR45-W3)."""
+    return all(
+        entry["fixture_corpus_sha256"] == index["base_fixture_corpus_sha256"]
+        for entry in index["records"]
+        if entry["origin"] == ORIGIN_FIXTURE
+    )
+
+
 def _base_fixture_matches(index: dict, base_manifest: dict) -> bool:
     if index["base_fixture_corpus_sha256"] != fixture_run.fixture_corpus_sha256(base_manifest):
+        return False
+    if not _fixture_entries_match(index):
         return False
     slots = {
         entry["evidence_record_id"]: entry["slot_id"]
@@ -386,18 +410,23 @@ def _set_files(directory: Path) -> list[tuple[str, Path]]:
     return sorted(files)
 
 
+def _set_digest_of(contents: list[tuple[str, bytes]]) -> str:
+    """The set digest over named bytes: one document of `[name, sha256]`, sorted by name."""
+    files = [[name, hashlib.sha256(data).hexdigest()] for name, data in sorted(contents)]
+    document = {"record_kind": SET_DIGEST_RECORD_KIND, "files": files}
+    return hashlib.sha256(chain.record_bytes(document)).hexdigest()
+
+
 def retained_set_sha256(directory: Path) -> str:
     """The digest of every file of a retained set, by relative posix name, sorted."""
     if not _layout_is_exact(directory):
         raise _refuse(RETAINED_SET_UNREADABLE, "the retained set layout is not exact")
     if not _responses_are_contiguous(directory):
         raise _refuse(RETAINED_RESPONSE_NOT_CONTIGUOUS, "the retained responses are not contiguous")
-    files = [
-        [name, hashlib.sha256(_read(path, "a retained file is unreadable")).hexdigest()]
-        for name, path in _set_files(directory)
+    contents = [
+        (name, _read(path, "a retained file is unreadable")) for name, path in _set_files(directory)
     ]
-    document = {"record_kind": SET_DIGEST_RECORD_KIND, "files": files}
-    return hashlib.sha256(chain.record_bytes(document)).hexdigest()
+    return _set_digest_of(contents)
 
 
 def _is_digest(value: object) -> bool:
@@ -449,6 +478,11 @@ def _index_shape_ok(index: object) -> bool:
     return identifiers == sorted(set(identifiers))
 
 
+def _provenance_reads_ok(record: dict) -> bool:
+    """The stage-1 writer records `status` 200 (an int) and `error` None for each kept read (W4)."""
+    return type(record["status"]) is int and record["status"] == 200 and record["error"] is None
+
+
 def _read_responses(directory: Path) -> list[dict]:
     """Every response, in order: its id, provenance record and stored body, digest-checked."""
     folder = Path(directory) / RETAINED_RESPONSES_DIRNAME
@@ -458,10 +492,8 @@ def _read_responses(directory: Path) -> list[dict]:
     for number in range(1, count + 1):
         artifact_id = f"RESP-{number:04d}"
         body = _read(folder / f"{artifact_id}.body", "a retained body is unreadable")
-        record = _json_of(
-            _read(folder / f"{artifact_id}.json", "a provenance record is unreadable"),
-            f"the provenance record of {artifact_id} is not json",
-        )
+        record_raw = _read(folder / f"{artifact_id}.json", "a provenance record is unreadable")
+        record = _json_of(record_raw, f"the provenance record of {artifact_id} is not json")
         shaped = (
             type(record) is dict
             and set(record) == _PROVENANCE_KEYS
@@ -473,9 +505,13 @@ def _read_responses(directory: Path) -> list[dict]:
         )
         if not shaped:
             raise _refuse(RETAINED_SET_UNREADABLE, f"the provenance record of {artifact_id}")
+        if not _provenance_reads_ok(record):
+            raise _refuse(RETAINED_SET_UNREADABLE, f"the provenance status of {artifact_id}")
         if not _body_digest_matches(body, record):
             raise _refuse(RETAINED_BODY_DIGEST_MISMATCH, f"the stored body of {artifact_id}")
-        responses.append({"artifact_id": artifact_id, "record": record, "raw": body})
+        responses.append(
+            {"artifact_id": artifact_id, "record": record, "raw": body, "record_raw": record_raw}
+        )
     return responses
 
 
@@ -619,8 +655,16 @@ def verify_retained_set(directory: Path, base_manifest: dict) -> dict:
     rebuilt = chain.record_bytes(materialise(base_manifest, index, texts))
     if not _materialised_bytes_match(stored_raw, rebuilt, index):
         raise _refuse(RETAINED_MATERIALISED_MANIFEST_DIFFERS, "the materialised manifest bytes")
+    contents = [
+        (INDEX_NAME, index_raw),
+        (MATERIALISED_DIRNAME + "/" + fixture_run.MANIFEST_NAME, stored_raw),
+    ]
+    for held in responses:
+        prefix = RETAINED_RESPONSES_DIRNAME + "/" + held["artifact_id"]
+        contents += [(prefix + ".body", held["raw"]), (prefix + ".json", held["record_raw"])]
+    # The digest is of the bytes verified above, not of a second read of the directory (W1).
     return {
-        "retained_set_sha256": retained_set_sha256(directory),
+        "retained_set_sha256": _set_digest_of(contents),
         "target": dict(index["target"]),
         "materialised_manifest_sha256": index["materialised_manifest_sha256"],
         "materialised_directory": root / MATERIALISED_DIRNAME,
@@ -643,8 +687,13 @@ def repository_name_of(target_repository: object) -> str | None:
     return found.group(1) + "/" + found.group(2)
 
 
-def acceptance_problem(directory: Path, base_manifest: dict, request: object) -> str | None:
-    """The cause of a refusal of the set or of the request's target, else None. Never raises."""
+def acceptance_problem(
+    directory: Path, base_manifest: dict, request: object, bound_digest: str | None = None
+) -> str | None:
+    """The cause of a refusal of the set or of the request's target, else None. Never raises.
+
+    With `bound_digest` the digest of the one verified view must equal it (CR45-W1).
+    """
     try:
         view = verify_retained_set(directory, base_manifest)
     except RetainedSetRefusedError as refusal:
@@ -658,6 +707,10 @@ def acceptance_problem(directory: Path, base_manifest: dict, request: object) ->
         return RETAINED_TARGET_MISMATCH
     if not _target_matches(name, commit_sha, view["target"]):
         return RETAINED_TARGET_MISMATCH
+    if bound_digest is not None and not _set_digest_matches(
+        view["retained_set_sha256"], bound_digest
+    ):
+        return RETAINED_SET_BINDING_DIFFERS
     return None
 
 

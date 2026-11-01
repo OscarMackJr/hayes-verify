@@ -309,6 +309,7 @@
         "tests/test_run_service_retained.py",
         "tests/test_run_service_retained_closure.py",
         "tests/test_run_service_retained_entry.py",
+        "tests/test_run_service_retained_gaps.py",
         "tests/test_run_service_retained_gates.py",
         "tests/test_run_service_retained_recovery.py",
         "tests/test_run_service_retained_refusals.py",

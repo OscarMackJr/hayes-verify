@@ -4,8 +4,8 @@
   "entries": [
     {
       "path": "tests/test_demo1a_profile_boundaries.py",
-      "seconds": 7.66,
-      "summary_line": "23 passed in 7.66s"
+      "seconds": 2.9,
+      "summary_line": "23 passed in 2.90s"
     },
     {
       "path": "tests/test_demo3_debt_suite_measurement.py",
@@ -121,6 +121,21 @@
       "path": "tests/test_run_service_resume.py",
       "seconds": 13.3,
       "summary_line": "40 passed in 13.30s"
+    },
+    {
+      "path": "tests/test_run_service_retained.py",
+      "seconds": 48.13,
+      "summary_line": "9 passed in 48.13s"
+    },
+    {
+      "path": "tests/test_run_service_retained_closure.py",
+      "seconds": 1.14,
+      "summary_line": "5 passed in 1.14s"
+    },
+    {
+      "path": "tests/test_run_service_retained_refusals.py",
+      "seconds": 2.0,
+      "summary_line": "25 passed in 2.00s"
     },
     {
       "path": "tests/test_run_service_single_use.py",

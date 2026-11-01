@@ -1118,6 +1118,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     Phase 44 (D44-18, developer selection 2026-10-24, 'One new pure module,
     run_service_recovery.py'): the pure recovery module run_service_recovery.py lands in the same
     commit as its bump. The count goes from 58 to 59 (plan 44-03); the count outside
+    new_since_phase_23 stays 35.
+
+    Phase 45 (D45-09, developer selection 2026-10-31, 'One new module,
+    run_service_retained.py'): the retained-replay module run_service_retained.py lands in the
+    same commit as its bump. The count goes from 59 to 60 (plan 45-02); the count outside
     new_since_phase_23 stays 35."""
     all_source = set(_all_source_module_names())
     globbed = set(_all_module_names())
@@ -1148,10 +1153,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_terminal.py",
             "run_service_entry.py",
             "run_service_recovery.py",
+            "run_service_retained.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 59
+    assert len(outside) == 60
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

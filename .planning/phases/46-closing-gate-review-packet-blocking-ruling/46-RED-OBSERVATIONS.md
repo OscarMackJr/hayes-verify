@@ -448,3 +448,45 @@ GREEN. Final file restored (sha256 equal to the saved final above). Same command
 
 S9: `_reach_offenders` over both files returns `{}`; longest line 100 columns, no tab, no CR, one
 trailing LF.
+
+## 46-05 Task 1
+
+N0 = 268 at dispatch and re-measured first (HEAD e879385f49). Command for the single-file runs:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py`
+
+Opening texts swept before pinning (PREFERENCE_RE, AGENT_CONCLUSION_PATTERN,
+`builder.authorizing_text_problems`, BARE_WORD, DISCOVERY_TOKENS, a digit search outside TITLE):
+5 texts, 0 hits. None was reworded.
+
+RED. Draft = the final module with the CR refusal removed from `slice_quote` and the
+OPENING_STATEMENTS loop removed from `render_review_packet`. Final module sha256
+`be6a7cfba964e8f45bf38f56dc15fc254da09289c686dd3e24b4bfb3b8f1f13d` saved outside the repository,
+draft `f8875acb0d9bdcf19c74748be1c1fdbd9f9a71bda9164a8fc0d5c3760a251b73`.
+
+```
+>       with pytest.raises(p.QuoteMarkerError, match="carriage return"):
+E       Failed: DID NOT RAISE <class 'v6_closing_packet.QuoteMarkerError'>
+>       assert _opening_problems(rendered) == []
+E       AssertionError: assert ['missing bef...nt-prepared.'] == []
+FAILED tests/test_v6_closing_packet.py::test_every_quote_block_equals_its_source
+FAILED tests/test_v6_closing_packet.py::test_the_packet_opens_as_agent_prepared
+2 failed in 1.08s
+```
+
+GREEN. Final module restored (sha256 equal to the saved final above). Same command:
+
+```
+2 passed in 1.01s
+```
+
+After the ruff fixes made by hand (import form, `functools.cache`, parenthesised literals; no text
+changed), same command: `2 passed in 0.99s`. That line is the provisional estimate row.
+
+Shard row: `tests/test_v6_closing_packet.py` added to shard-6 (lowest recorded seconds, 2923.06)
+after `tests/test_v6_closing_gate.py`; no `collected` or `seconds` edit. Shard tests, with the new
+file, run in the background:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py tests/test_suite_shard_partition.py tests/test_suite_shard_six_tools.py tests/test_suite_shard_completeness.py`
+
+```
+43 passed in 31.80s
+```

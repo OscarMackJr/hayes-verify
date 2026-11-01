@@ -23,7 +23,10 @@ import demo3_run_request_builder as builder
 import demo3_run_request_imports as imports
 import pytest
 import test_demo2_layer_confinement as confinement
+import test_demo3_run_request_endpoints as endpoint_pins
 import v6_closing_gate as g
+
+from hayes_verify import demo1a_git_reader as reader
 
 NOT_RULING_NOW: Final[str] = "Not ruling now"
 QUESTIONS_DIGEST: Final[str] = (
@@ -964,3 +967,124 @@ def test_the_committed_record_check_holds_over_a_rehearsed_form(name: str) -> No
     form = g.rehearse(name)
     assert g.checkpoint_state(form) == "PERFORMED"
     _check_record_text(form)
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-04 Task 1: SC3 over committed trees (D46-08, D46-09). CLAUDE.md and the transport allowlist
+# are compared as blobs at the opening commit and at K: K is the ledger's freeze line once plan
+# 46-08 records it, else HEAD. No test here reads the working-tree copy of either file.
+# ---------------------------------------------------------------------------------------------
+
+CLAUDE_PATH: Final[str] = "CLAUDE.md"
+# The parent of de26f2aedd, the last commit before the opening commit that changed CLAUDE.md; its
+# CLAUDE.md blob differs from the opening one (measured, ledger section 46-04 Task 1).
+PLANTED_COMMIT: Final[str] = "cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43"
+FREEZE_HEX: Final[str] = "0123456789abcdef" * 2 + "01234567"
+FREEZE_LABEL: Final[str] = "**Freeze commit K:** "
+
+
+def _entry(tree: str, name: str, mode: str) -> str:
+    for entry in reader.read_tree(tree, repository_root=g.REPO_ROOT):
+        if entry.name == name and entry.mode == mode:
+            return entry.object_id
+    raise KeyError(f"{name} (mode {mode}) is not in tree {tree}")
+
+
+def _blob_at(commit: str, path: str) -> bytes:
+    """The committed bytes of `path` at `commit`, walked one tree at a time. KeyError if absent."""
+    tree = reader.read_commit(commit, repository_root=g.REPO_ROOT)["tree"]
+    *directories, name = path.split("/")
+    for part in directories:
+        tree = _entry(tree, part, "40000")
+    return reader.read_blob_bytes(_entry(tree, name, "100644"), repository_root=g.REPO_ROOT)
+
+
+def _freeze_commit_for_test() -> str:
+    """K from the ledger's freeze line once plan 46-08 records it, else HEAD."""
+    recorded = g.freeze_commit(g.LEDGER_PATH.read_text(encoding="utf-8"))
+    if recorded is not None:
+        return recorded
+    return reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+
+
+def _reaches_head(freeze: str) -> bool:
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    return freeze == head or reader.is_ancestor(freeze, head, repository_root=g.REPO_ROOT)
+
+
+def _pin_problems(freeze: str, path: str, sha256: str, size: int | None = None) -> list[str]:
+    try:
+        frozen = _blob_at(freeze, path)
+    except KeyError:
+        return [f"{path}: absent at {freeze}"]
+    problems: list[str] = []
+    if _blob_at(g.OPENING_COMMIT, path) != frozen:
+        problems.append(f"{path}: the blob at {freeze} differs from the opening commit's")
+    if hashlib.sha256(frozen).hexdigest() != sha256:
+        problems.append(f"{path}: the sha256 at {freeze} is not the pinned digest")
+    if size is not None and len(frozen) != size:
+        problems.append(f"{path}: {len(frozen)} bytes at {freeze}, pinned {size}")
+    return problems
+
+
+def _claude_problems(freeze: str) -> list[str]:
+    return _pin_problems(freeze, CLAUDE_PATH, g.CLAUDE_COMMITTED_SHA256, g.CLAUDE_COMMITTED_BYTES)
+
+
+def test_the_freeze_commit_line_is_read_exactly() -> None:
+    line = FREEZE_LABEL + FREEZE_HEX
+    assert len(FREEZE_HEX) == 40
+    assert g.freeze_commit("") is None
+    assert g.freeze_commit(line) == FREEZE_HEX
+    assert g.freeze_commit(f"## 46-08 Task 1\n\n{line}\n\nmore text\n") == FREEZE_HEX
+    near_misses = {
+        "indented": "  " + line,
+        "39 hex": line[:-1],
+        "41 hex": line + "8",
+        "uppercase": FREEZE_LABEL + FREEZE_HEX.upper(),
+        "mid-line": "the line " + line,
+        "trailing text": line + " (K)",
+    }
+    for name, planted in near_misses.items():
+        assert g.freeze_commit(f"before\n{planted}\nafter\n") is None, name
+    with pytest.raises(ValueError):
+        g.freeze_commit(f"{line}\n\n{line}\n")
+
+
+def test_claude_md_is_unchanged_over_committed_trees() -> None:
+    freeze = _freeze_commit_for_test()
+    assert _reaches_head(freeze)
+    assert reader.is_ancestor(g.OPENING_COMMIT, freeze, repository_root=g.REPO_ROOT)
+    frozen = _blob_at(freeze, CLAUDE_PATH)
+    assert _blob_at(g.OPENING_COMMIT, CLAUDE_PATH) == frozen
+    assert len(g.CLAUDE_COMMITTED_SHA256) == 64
+    assert hashlib.sha256(frozen).hexdigest() == g.CLAUDE_COMMITTED_SHA256
+    assert len(frozen) == g.CLAUDE_COMMITTED_BYTES
+    assert _claude_problems(freeze) == []
+
+
+def test_the_claude_md_pin_is_load_bearing(monkeypatch) -> None:
+    assert _blob_at(PLANTED_COMMIT, CLAUDE_PATH) != _blob_at(g.OPENING_COMMIT, CLAUDE_PATH)
+    monkeypatch.setattr(sys.modules[__name__], "_freeze_commit_for_test", lambda: PLANTED_COMMIT)
+    assert _freeze_commit_for_test() == PLANTED_COMMIT
+    size = len(_blob_at(PLANTED_COMMIT, CLAUDE_PATH))
+    assert _claude_problems(_freeze_commit_for_test()) == [
+        f"CLAUDE.md: the blob at {PLANTED_COMMIT} differs from the opening commit's",
+        f"CLAUDE.md: the sha256 at {PLANTED_COMMIT} is not the pinned digest",
+        f"CLAUDE.md: {size} bytes at {PLANTED_COMMIT}, pinned {g.CLAUDE_COMMITTED_BYTES}",
+    ]
+    monkeypatch.undo()
+    assert _freeze_commit_for_test() != PLANTED_COMMIT
+    assert _claude_problems(_freeze_commit_for_test()) == []
+
+
+def test_the_transport_allowlist_is_unchanged_over_committed_trees() -> None:
+    freeze = _freeze_commit_for_test()
+    assert _reaches_head(freeze)
+    assert _pin_problems(freeze, g.TRANSPORT_PATH, g.TRANSPORT_SHA256) == []
+    frozen = _blob_at(freeze, g.TRANSPORT_PATH)
+    assert _blob_at(g.OPENING_COMMIT, g.TRANSPORT_PATH) == frozen
+    assert hashlib.sha256(frozen).hexdigest() == g.TRANSPORT_SHA256
+    assert g.TRANSPORT_SHA256 == endpoint_pins.TRANSPORT_SHA256
+    absent = _pin_problems(PLANTED_COMMIT, g.TRANSPORT_PATH, g.TRANSPORT_SHA256)
+    assert absent == [f"{g.TRANSPORT_PATH}: absent at {PLANTED_COMMIT}"]

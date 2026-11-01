@@ -1420,3 +1420,33 @@ def rehearse(name: str) -> str:
                 not_representable=frozenset(flagged & set(part)),
             )
     return text
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-04: SC3 over committed trees (D46-08, D46-09). Nothing here reads the working tree: the test
+# file compares blobs at named commits only, the opening commit and the freeze commit K.
+# ---------------------------------------------------------------------------------------------
+
+OPENING_COMMIT: Final[str] = "ba327723bc234c68ba6e935f6d896cd445424098"
+CLAUDE_COMMITTED_SHA256: Final[str] = (
+    "615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1"
+)
+CLAUDE_COMMITTED_BYTES: Final[int] = 9477
+TRANSPORT_PATH: Final[str] = "src/hayes_verify/demo1b_github_transport.py"
+TRANSPORT_SHA256: Final[str] = (
+    "47b45c976ae3b31bd66c49e6a5890949a2578a172c0fc064529893ec4fa0e6f0"
+)
+# Plan 46-08 Task 1 records K in the ledger as one whole line of exactly this shape.
+FREEZE_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Freeze commit K:\*\* ([0-9a-f]{40})$", re.MULTILINE
+)
+FREEZE_LINE_REPEATED: Final[str] = "the freeze commit K is recorded on {count} lines, not one"
+
+
+def freeze_commit(text: str) -> str | None:
+    """K as recorded in `text`: the 40 lowercase hex of the one whole line matching
+    FREEZE_LINE_RE, or None when there is no such line. Two or more raise ValueError. Pure."""
+    found = FREEZE_LINE_RE.findall(text)
+    if len(found) > 1:
+        raise ValueError(FREEZE_LINE_REPEATED.format(count=len(found)))
+    return found[0] if found else None

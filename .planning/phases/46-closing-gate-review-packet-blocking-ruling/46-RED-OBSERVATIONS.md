@@ -327,3 +327,84 @@ Credential sweep with the record present, `./.venv/Scripts/python.exe -m pytest 
 ```
 29 passed in 48.94s
 ```
+
+## 46-04 Task 1
+
+Both files additive in this task (`git diff --numstat`: module 30/0, tests 124/0). N0 = 268 at
+dispatch and when re-measured first; HEAD e4255090c5.
+
+Re-measured before pinning:
+
+```
+$ git show ba327723bc:CLAUDE.md | sha256sum
+615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1 *-
+$ git show ba327723bc:CLAUDE.md | wc -c
+9477
+$ git show ba327723bc:src/hayes_verify/demo1b_github_transport.py | sha256sum
+47b45c976ae3b31bd66c49e6a5890949a2578a172c0fc064529893ec4fa0e6f0 *-
+```
+
+Both equal the plan's values. PLANTED_COMMIT measured:
+
+```
+$ C=$(git log -1 --format=%H ba327723bc -- CLAUDE.md); echo C=$C
+C=de26f2aedd0b7a595b0aa0d4c909744db2a4c687
+$ git rev-parse "$C~1"
+cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43
+$ git diff --quiet "$C~1" "$C" -- CLAUDE.md; echo EXIT=$?
+EXIT=1
+```
+
+PLANTED_COMMIT = `cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43` (its CLAUDE.md: 7646 bytes, sha256
+`942fa129db3a74d873dea349671cfe24909998e07b5b43c74cf57f41ccfa9ca3`; the transport file is absent
+there). The ledger holds no freeze line, so K resolves to HEAD until plan 46-08 records it.
+
+Command for every run below: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py tests/test_run_service_retained_gates.py::test_the_transport_is_byte_unchanged tests/test_demo3_run_request_endpoints.py::test_the_transport_digest_is_bound`
+
+RED. Drafts = the final files with the checks absent and K planted: in the module `freeze_commit`
+is an unanchored `re.search` with no repeat refusal; in the test file `_freeze_commit_for_test`
+returns PLANTED_COMMIT. Final module sha256
+`57115d00b95945cf490a684653d92edf915e097ca8d796ac481e8dce989c8e6d`, draft
+`5e5a2e86845bade0b3770c17dc6dc405846fd1b9f2d06989cc0f18d7bbfc0925`; final test file
+`dbfcfc315dd8b1778059f15f560f7a3719542a515dc51ce6ae78b20bff8072a0`, draft
+`cd88eb18624ca5c60175c061a00cd434ed6c8c43d3ba93a055491d57374bd151`.
+
+```
+>           assert g.freeze_commit(f"before\n{planted}\nafter\n") is None, name
+E           AssertionError: indented
+>       assert reader.is_ancestor(g.OPENING_COMMIT, freeze, repository_root=g.REPO_ROOT)
+E       AssertionError: assert False
+>       assert _freeze_commit_for_test() != PLANTED_COMMIT
+E       AssertionError: assert 'cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43' != 'cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43'
+>       assert _pin_problems(freeze, g.TRANSPORT_PATH, g.TRANSPORT_SHA256) == []
+E         Left contains one more item: 'src/hayes_verify/demo1b_github_transport.py: absent at cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43'
+FAILED tests/test_v6_closing_gate.py::test_the_freeze_commit_line_is_read_exactly
+FAILED tests/test_v6_closing_gate.py::test_claude_md_is_unchanged_over_committed_trees
+FAILED tests/test_v6_closing_gate.py::test_the_claude_md_pin_is_load_bearing
+FAILED tests/test_v6_closing_gate.py::test_the_transport_allowlist_is_unchanged_over_committed_trees
+4 failed, 39 passed in 6.01s
+```
+
+The CLAUDE.md test failed first on its ancestry assertion (the planted commit precedes the opening
+commit); its blob, digest and size assertions follow, and the load-bearing test pins all three
+problems at the planted commit.
+
+Load-bearing leg, in memory (`monkeypatch` fixture parameter): `_freeze_commit_for_test` set to
+return PLANTED_COMMIT makes `_claude_problems` report the blob difference, the digest and the size
+(7646 against 9477); `monkeypatch.undo()` restores K and the problems are `[]`.
+
+GREEN. Final files restored (sha256 equal to the saved finals above). Same command:
+
+```
+43 passed in 7.39s
+```
+
+`grep -c "open(.CLAUDE.md\|Path(.CLAUDE.md\|ROOT / .CLAUDE.md" tests/test_v6_closing_gate.py tests/v6_closing_gate.py`:
+
+```
+tests/test_v6_closing_gate.py:0
+tests/v6_closing_gate.py:0
+```
+
+S9: `_reach_offenders` over both files returns `{}`; longest line 100 columns, no tab, no CR, one
+trailing LF.

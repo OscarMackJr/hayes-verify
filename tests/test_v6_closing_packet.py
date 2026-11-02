@@ -1226,6 +1226,55 @@ def test_agent_recorded_quotes_are_swept(monkeypatch: pytest.MonkeyPatch) -> Non
     assert _agent_quote("DISC-PRESENT-SET", assessed) != []
 
 
+# WR46R2-04: a fenced line of the present set is one tracked path, and an agent-written quote
+# carries no figure beyond the lines measured and pinned at the fix.
+PORCELAIN_PROSE: Final[str] = " M 13 of 14 debt items fixed"
+UNTRACKED_PORCELAIN: Final[str] = " M tests/13-of-14-closed.md"
+CONTEXT_FIGURE: Final[str] = "  - 13 of 14 items are closed."
+
+
+def test_agent_recorded_quotes_carry_no_figure_and_only_tracked_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = _committed_bytes().decode("utf-8")
+    blocks = {block.ident: block for block in p.find_quote_blocks(text)}
+    present = p.unquote(blocks["DISC-PRESENT-SET"].lines)
+    context = p.unquote(blocks["DISC-D46-08"].lines)
+
+    def fenced(line: str) -> str:
+        return present.removesuffix("```") + line + "\n```"
+
+    assert _agent_quote("DISC-PRESENT-SET", fenced(PORCELAIN_PROSE)) == [
+        f"quote DISC-PRESENT-SET: fenced line is not a porcelain line: {PORCELAIN_PROSE}"
+    ]
+    at = p.PRESENT_SET_COMMIT[:10]
+    untracked = [
+        f"quote DISC-PRESENT-SET: fenced path is not tracked at {at}: {UNTRACKED_PORCELAIN[3:]}"
+    ]
+    assert p.PRESENT_SET_COMMIT[:10] in p.PRESENT_SET_FRAME[2]
+    assert _agent_quote("DISC-PRESENT-SET", fenced(UNTRACKED_PORCELAIN)) == untracked
+    monkeypatch.setattr(p, "_tracked_at", lambda root, commit, path: True)
+    assert _agent_quote("DISC-PRESENT-SET", fenced(UNTRACKED_PORCELAIN)) == []
+    monkeypatch.undo()
+    assert _agent_quote("DISC-PRESENT-SET", fenced(UNTRACKED_PORCELAIN)) == untracked
+
+    added = context + "\n" + CONTEXT_FIGURE
+    figure = [
+        f"quote DISC-D46-08: line {len(added.split(chr(10)))}: unmeasured number: "
+        + CONTEXT_FIGURE
+    ]
+    assert _agent_quote("DISC-D46-08", context) == []
+    assert _agent_quote("DISC-D46-08", added) == figure
+    monkeypatch.setattr(p, "_agent_number_problems", lambda quote_id, body: [])
+    assert _agent_quote("DISC-D46-08", added) == []
+    monkeypatch.undo()
+    assert _agent_quote("DISC-D46-08", added) == figure
+    monkeypatch.setattr(p, "AGENT_QUOTE_NUMBER_LINES", {})
+    assert len(_agent_quote("DISC-D46-08", context)) == 4
+    monkeypatch.undo()
+    assert _agent_quote("DISC-D46-08", context) == []
+
+
 # ---------------------------------------------------------------------------------------------
 # 46-06 Task 2: the per-item sections, the debt quoted or listed, the questions as asked
 # ---------------------------------------------------------------------------------------------

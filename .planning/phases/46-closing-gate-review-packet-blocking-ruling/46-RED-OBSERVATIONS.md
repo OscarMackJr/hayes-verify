@@ -1362,3 +1362,36 @@ GREEN, both Phase 46 files (the packet re-rendered, unchanged):
 ```
 82 passed in 185.50s (0:03:05)
 ```
+
+## Round-2 review fix WR46R2-04 -- the present set holds tracked paths, and agent-written quotes carry no free figure
+
+Finding: the present-set fence accepted any text as a porcelain line, and the quotes of this
+phase's agent-written files were never swept for numbers.
+
+Fix:
+- A porcelain line now holds one path, bare or double-quoted, and nothing else
+  (`_PORCELAIN_LINE_RE`), and each fenced path must be tracked at the HEAD the frame records,
+  `PRESENT_SET_COMMIT` = 0fdd730016 (`_tracked_at`, `git cat-file -e`).
+- `agent_quote_problems` runs the number sweep over each line of every agent-written quote but
+  the present set (`_agent_number_problems`). The D46-08 context entry carries four lines with
+  figures (the opening commit, the start rulings Q1-Q8, the CLAUDE.md sizes and digests); the
+  review's statement that ID_SHAPES removes them all did not hold when measured. Those four lines
+  are pinned by sha256 in `AGENT_QUOTE_NUMBER_LINES`; any other line with a figure is reported.
+
+RED: `test_agent_recorded_quotes_carry_no_figure_and_only_tracked_paths` over the code before the
+fix, failing on its own assertion (`assert [] == ['quote DISC-... items fixed']`):
+
+```
+1 failed in 0.68s
+```
+
+Load-bearing legs, each through the `monkeypatch` fixture parameter and restored by `undo()`:
+`_tracked_at` returning True lets an untracked fenced path through; `_agent_number_problems`
+returning [] lets a planted `  - 13 of 14 items are closed.` through; an empty
+`AGENT_QUOTE_NUMBER_LINES` reports the four measured lines of the committed entry.
+
+GREEN, both Phase 46 files (the packet re-rendered, unchanged):
+
+```
+83 passed in 181.71s (0:03:01)
+```

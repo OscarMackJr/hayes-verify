@@ -779,7 +779,9 @@ def _quote_block_problems(
                           (evaluation_label(at), _decoded(blob_at(root, at or "HEAD", path)))):
         if slice_quote(source, start, end) != body:
             problems.append(f"{name}: body differs from its source at {label}")
-    problems.extend(agent_quote_problems(block.ident, path, body, opening_claude_text(root)))
+    problems.extend(
+        agent_quote_problems(block.ident, path, body, opening_claude_text(root), root)
+    )
     return problems
 
 
@@ -1758,7 +1760,10 @@ ASSESSMENT_WORDS: Final[tuple[str, ...]] = (
 _SUMMARY_PATH_RE: Final[re.Pattern[str]] = re.compile(
     r"(?<![\w/:.-])((?:[\w.-]+/)+[\w.-]+\.(?:py|ps1|json|md))\b"
 )
-_PORCELAIN_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^[ MADRCU?!]{2} (\S.*)$", re.MULTILINE)
+# WR46R2-04: a porcelain line holds one path, bare or double-quoted, and nothing else.
+_PORCELAIN_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r'^[ MADRCU?!]{2} ("(?:[^"\\\n]|\\.)+"|\S+)$', re.MULTILINE
+)
 
 
 def summary_paths(text: str) -> frozenset[str]:
@@ -1813,10 +1818,32 @@ PRESENT_SET_FRAME: Final[tuple[str, ...]] = (
 )
 PRESENT_SET_CLOSE: Final[str] = "```"
 PRESENT_SET_FRAME_PROBLEM: Final[str] = "a line outside the fence is not the pinned frame"
+# WR46R2-04: the HEAD the present set was recorded at, as the pinned frame names it.
+PRESENT_SET_COMMIT: Final[str] = "0fdd730016df9e59d7d37c0015664944c610b921"
+# WR46R2-04: the lines of an agent-written quote that carry a figure, each measured at the fix
+# and pinned by its sha256: the four lines of the D46-08 context entry naming the opening
+# commit, the start rulings and the CLAUDE.md sizes and digests. Any other line with a figure is
+# reported.
+AGENT_QUOTE_NUMBER_LINES: Final[dict[str, frozenset[str]]] = {
+    "DISC-D46-08": frozenset(
+        {
+            "2e93b0a24c752da3e931dcdbb226f8200921d609b4f7eac13e188d7844ae43d4",
+            "6adaf6f9c8dee2eb2e97a687707a75c110cbca7f4e3dc983b4fefcd18e6a8276",
+            "fc2ba35893f33ed7eb12bf62935c7eb687964ebc42fd5ba5934068869023b6ea",
+            "5ad13a62c8b4170a6fcf87ad02ff9885b91b43646e4720ff5356d80107f3af22",
+        }
+    ),
+}
 
 
-def present_set_problems(body: str) -> list[str]:
-    """The pinned frame, then only porcelain lines, then the closing fence and nothing after."""
+def _tracked_at(root: Path, commit: str, path: str) -> bool:
+    """`path` is a tracked file or directory at the full commit `commit` (`git cat-file -e`)."""
+    return _git(str(root), "cat-file", "-e", f"{commit}:{path}")[0] == 0
+
+
+def present_set_problems(body: str, root: Path = REPO_ROOT) -> list[str]:
+    """The pinned frame, then only porcelain lines, each naming one path tracked at the recorded
+    HEAD (WR46R2-04), then the closing fence and nothing after."""
     lines = body.split("\n")
     frame = len(PRESENT_SET_FRAME)
     if (
@@ -1825,21 +1852,49 @@ def present_set_problems(body: str) -> list[str]:
         or lines[-1] != PRESENT_SET_CLOSE
     ):
         return [PRESENT_SET_FRAME_PROBLEM]
-    return [
-        f"fenced line is not a porcelain line: {line}"
-        for line in lines[frame:-1]
-        if _PORCELAIN_LINE_RE.fullmatch(line) is None
-    ]
+    problems: list[str] = []
+    for line in lines[frame:-1]:
+        match = _PORCELAIN_LINE_RE.fullmatch(line)
+        if match is None:
+            problems.append(f"fenced line is not a porcelain line: {line}")
+            continue
+        path = match.group(1)
+        bare = path[1:-1] if path.startswith('"') and "\\" not in path else path
+        if not _tracked_at(root, PRESENT_SET_COMMIT, bare):
+            problems.append(
+                f"fenced path is not tracked at {short(PRESENT_SET_COMMIT)}: {path}"
+            )
+    return problems
 
 
-def agent_quote_problems(quote_id: str, path: str, body: str, claude_text: str) -> list[str]:
-    """The assessment and ruling sweeps over the body of a quote whose path lies under
-    AGENT_RECORDED_PREFIXES, and the frame check for the present tracked-modified set."""
+def _agent_number_problems(quote_id: str, body: str) -> list[str]:
+    """WR46R2-04: the number sweep over each line of an agent-written quote, except the lines
+    pinned in AGENT_QUOTE_NUMBER_LINES; the present set is held line by line to tracked paths
+    instead."""
+    if quote_id == PRESENT_SET_QUOTE:
+        return []
+    pinned = AGENT_QUOTE_NUMBER_LINES.get(quote_id, frozenset())
+    problems: list[str] = []
+    for number, line in enumerate(body.split("\n"), 1):
+        if hashlib.sha256(line.encode("utf-8")).hexdigest() in pinned:
+            continue
+        if unmeasured_number_problems(line):
+            problems.append(f"line {number}: unmeasured number: {line}")
+    return problems
+
+
+def agent_quote_problems(
+    quote_id: str, path: str, body: str, claude_text: str, root: Path = REPO_ROOT
+) -> list[str]:
+    """The assessment, ruling and number sweeps over the body of a quote whose path lies under
+    AGENT_RECORDED_PREFIXES, and the frame and path checks for the present tracked-modified
+    set."""
     if not path.startswith(AGENT_RECORDED_PREFIXES):
         return []
     found = assessment_problems(body) + ruling_text_problems(body, claude_text)
+    found += _agent_number_problems(quote_id, body)
     if quote_id == PRESENT_SET_QUOTE:
-        found += present_set_problems(body)
+        found += present_set_problems(body, root)
     return [f"quote {quote_id}: {problem}" for problem in found]
 
 

@@ -951,3 +951,18 @@ E       AssertionError: assert ['MULTI_SELEC...LECT_REFUSAL'] == []
 GREEN, `tests/test_v6_closing_gate.py` alone: `50 passed in 3.42s`. Planted leg, in memory: a
 `MULTI_SELECT_BODY_PROBLEM` naming plan 46-03 set through the `monkeypatch` fixture parameter is
 reported; `undo()` clears it. `ruff check`: `All checks passed!`.
+
+## Round-1 review fixes -- packet re-rendered after the gate-module fixes
+
+The packet's 42 `gate` derived blocks cite the last commit touching `tests/v6_closing_gate.py`. A
+commit cannot carry a packet that cites its own hash, so the five gate-module fix commits
+(88df23502f, b221f41ae0, b985fb9887, 4ef042ac68, 0e301e84da) left the committed packet citing
+b9a2582024, and `test_v6_closing_packet.py` read it as stale from 88df23502f until this commit.
+`write_packet()` was re-run; the diff is exactly those 42 marker lines, now citing 0e301e84da
+(`git diff --numstat`: 42 added, 42 removed). No other packet line changed.
+
+Both Phase 46 files, with the re-rendered packet on disk, before this commit:
+
+```
+66 passed in 156.88s (0:02:36)
+```

@@ -572,3 +572,95 @@ Acceptance checks:
 - There is no `open(` or `Path(` in the module.
 
 S9: `_reach_offenders` returns `{}`. The longest line is 99 columns; LF, ASCII, no tab.
+
+## 46-05 Task 3
+
+Command for the single-file runs:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py`
+
+RED. The draft is the final Task 3 module with the `_service`, `_criteria` and `_shard` calls left
+out of `render_review_packet`; the test file is the final one. Final module sha256
+`6cde7b45e5155c60640b86dbab1d1c6df512e7fd6071bc50d08bbd5aeab4afb6` was saved outside the
+repository; the draft had `3f7a7b7aa93edb11f63388df60d460f1142c6d3facda55cc4e86b2f74b44021a`.
+
+```
+>       assert set(expected) <= set(figs), sorted(set(expected) - set(figs))
+>       assert p.HEADING_CRITERIA in rendered.split("\n")
+>       assert p.HEADING_SHARD in rendered.split("\n")
+3 failed, 5 passed in 4.01s
+```
+
+First GREEN attempt, with the final module restored (sha256 equal to the saved final above):
+
+```
+E         Left contains 8 more items, first extra item: 'quote SVC-COMMAND: not in the quote table'
+FAILED tests/test_v6_closing_packet.py::test_every_quote_block_equals_its_source
+1 failed, 7 passed in 17.59s
+```
+
+Cause: the Task 1 test passed a quote table holding only the planted quote, so once the packet
+carries real quotes, each of them reads "not in the quote table". The input became
+`{**p.QUOTES, "PLANTED-Q": PLANTED_QUOTE}`.
+
+Second attempt:
+
+```
+E       AssertionError: assert ['derived STA...ecomputation'] == ['derived PLA...ecomputation']
+1 failed, 7 passed in 17.80s
+```
+
+Cause: the drift leg changed the first `> RECEIVED`, which now sits in the rendered STATES block
+and not in the planted block. It now changes the last occurrence, which is in the planted block.
+The expected report is unchanged. Neither fix loosens an assertion; both are to this plan's own
+test inputs.
+
+GREEN:
+
+```
+8 passed in 17.48s
+```
+
+Measured, with each figure derived by code and recomputed by the test through an import:
+
+| Figure | Value |
+|--------|-------|
+| lifecycle states | 9 |
+| BLOCKED / FAILED / STOP codes | 6 / 5 / 11 |
+| validator / seal finding codes | 6 / 13 |
+| replay finding codes | 13 |
+| applicability-file codes | 3 |
+| request-side refusal codes | 21 / 12 / 3 / 6 |
+| `-m` flags | 8 |
+| run_service schema files | 7 |
+
+The exit codes are shown by name, all seven constants: EXIT_RUN_SEALED 0, then the six non-zero
+exits 30 to 35 (BLOCKED, FAILED, REQUEST_JOURNALED, STORE_REFUSED, APPLICABILITY_FILE_REFUSED,
+ARGUMENTS_REFUSED). The plan's Task 3 behaviour line reads "the five non-zero exits 30-35"; the
+range holds six, and all six are shown.
+
+Every count matches the 46-RESEARCH.md table. SHARD-05 reads unsharded_collected 8586,
+known_failed_ids 13, ceiling_seconds 3600 and run commit 34b8330f96, at the record's last-touch
+commit 7de4ee0494.
+
+Quotes:
+- Each of Phases 41-45 has one quote. Their test tokens number 20, 15, 22, 26 and 2.
+  UNRESOLVED_TEST_NAMES is measured as `()`.
+- The Phase 42 start marker is the full row-1 prefix through `| VERIFIED (regression)`, because
+  the report was regenerated after its first version (earliest holding commit 45389ab883).
+- The Phase 44 start marker is `| # | Criterion (ROADMAP.md, Phase 44)`.
+- The `--retained-set` paragraph is quoted on its own (b3ac4bc5e4).
+
+Acceptance checks:
+- quote blocks 8;
+- `figure_problems`, `unmeasured_number_problems` and FIG count print `0 0 25`;
+- there is no packet file on disk.
+
+Estimate row refreshed from `2 passed in 0.99s` to `8 passed in 17.48s`. Shard tests, with the new
+file, run in the background:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py tests/test_suite_shard_partition.py tests/test_suite_shard_six_tools.py tests/test_suite_shard_completeness.py`
+
+```
+49 passed in 51.77s
+```
+
+S9: `_reach_offenders` returns `{}`. The longest line is 99 columns; LF, ASCII, no tab.

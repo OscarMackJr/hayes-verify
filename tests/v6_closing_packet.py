@@ -763,10 +763,238 @@ OPENING_STATEMENTS: Final[tuple[str, ...]] = (
 
 
 def render_review_packet(*, repository_root: Path) -> str:
-    """The packet, LF-joined with one trailing LF. Sections are added by 46-05 Task 3 and 46-06."""
+    """The packet, LF-joined with one trailing LF. Plan 46-06 adds the remaining sections."""
     out = _Out()
     out.add(TITLE)
     out.add(PACKET_OPENING)
     for statement in OPENING_STATEMENTS:
         out.add(statement)
+    _service(out, repository_root)
+    _criteria(out, repository_root)
+    _shard(out, repository_root)
     return out.text()
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-05 Task 3: the service as built, the Phase 41-45 success criteria, the SHARD-05 record
+# ---------------------------------------------------------------------------------------------
+
+ENTRY_PATH: Final[str] = "src/hayes_verify/run_service_entry.py"
+LIFECYCLE_PATH: Final[str] = "src/hayes_verify/run_service_lifecycle.py"
+TERMINAL_PATH: Final[str] = "src/hayes_verify/run_service_terminal.py"
+REQUEST_PATH: Final[str] = "src/hayes_verify/run_service_request.py"
+RETAINED_PATH: Final[str] = "src/hayes_verify/run_service_retained.py"
+SCHEMAS_DIR: Final[str] = "schemas"
+SCHEMA_GLOB: Final[str] = "schemas/run_service_*.schema.json"
+SUITE_45_PATH: Final[str] = ".planning/suite-runtime/SUITE-MEASURE-PHASE-45.json"
+FLAG_COUNT_PATTERN: Final[str] = r"\x22--[a-z-]+\x22: \x22"
+FLAG_LIST_PATTERN: Final[str] = r"\x22(--[a-z-]+)\x22: \x22"
+EXIT_NAME_PATTERN: Final[str] = r"^(EXIT_[A-Z_]+): Final\[int\] = [0-9]+$"
+_PHASES: Final[str] = ".planning/phases"
+_SC42_START: Final[str] = (
+    "| 1 | The manifest is written once when a request is accepted and binds the digest of "
+    "every input the run reads; a named test shows a second write is refused and leaves the "
+    "first byte-identical | VERIFIED (regression)"
+)
+
+SERVICE_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "SVC-COMMAND": (
+        ENTRY_PATH,
+        "The command (SVC-02, D43-15..17).",
+        "It reads its arguments with a closed",
+    ),
+    "SVC-RETAINED-FLAG": (
+        ENTRY_PATH,
+        (
+            "exactly once as `--flag value`, in any order, and nothing else, plus one "
+            "optional eighth flag"
+        ),
+        "Any other argument list",
+    ),
+    "RETAINED-REPLAY": (RETAINED_PATH, "What it decides.", "What it touches."),
+}
+SC_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "SC-41": (
+        f"{_PHASES}/41-run-request-contract-pure-lifecycle-core/41-VERIFICATION.md",
+        "### Observable Truths (ROADMAP success criteria, verbatim contract)",
+        "### Required Artifacts",
+    ),
+    "SC-42": (
+        f"{_PHASES}/42-run-store-persistent-lifecycle/42-VERIFICATION.md",
+        _SC42_START,
+        "**Score:**",
+    ),
+    "SC-43": (
+        f"{_PHASES}/43-terminal-records-the-run-entry/43-VERIFICATION.md",
+        "## Goal achievement: success criteria",
+        "## Deferred items (Phase 44)",
+    ),
+    "SC-44": (
+        f"{_PHASES}/44-idempotency-single-use-resume-crash-matrix/44-VERIFICATION.md",
+        "| # | Criterion (ROADMAP.md, Phase 44)",
+        "**Score:**",
+    ),
+    "SC-45": (
+        (
+            f"{_PHASES}/45-live-entry-on-recorded-responses-closing-re-measurement/"
+            "45-VERIFICATION.md"
+        ),
+        "## Observable truths (ROADMAP success criteria)",
+        "## Requirements coverage",
+    ),
+}
+QUOTES.update(SERVICE_QUOTES)
+QUOTES.update(SC_QUOTES)
+
+# (FIG id, kind, locator, path), in packet order.
+_TERMINAL_CODES: Final[tuple[str, ...]] = (
+    "BLOCKED_CODES",
+    "FAILED_CODES",
+    "STOP_CODES",
+    "VALIDATOR_FINDING_CODES",
+    "SEAL_FINDING_CODES",
+)
+_ENTRY_CODES: Final[tuple[str, ...]] = ("REPLAY_FINDING_CODES", "APPLICABILITY_FILE_CODES")
+_REQUEST_CODES: Final[tuple[str, ...]] = (
+    "REQUEST_REFUSAL_CODES",
+    "PROFILE_REFUSAL_CODES",
+    "AUTHORIZATION_REFUSAL_CODES",
+)
+EXIT_NAMES: Final[tuple[str, ...]] = (
+    "EXIT_RUN_SEALED",
+    "EXIT_RUN_BLOCKED",
+    "EXIT_RUN_FAILED",
+    "EXIT_REQUEST_JOURNALED",
+    "EXIT_STORE_REFUSED",
+    "EXIT_APPLICABILITY_FILE_REFUSED",
+    "EXIT_ARGUMENTS_REFUSED",
+)
+
+
+def _py(module: str, name: str, *, count: bool) -> str:
+    dotted = f"hayes_verify.{module}.{name}"
+    return f"len({dotted})" if count else dotted
+
+
+HEADING_SERVICE: Final[str] = "## The service as built"
+HEADING_CRITERIA: Final[str] = "## Success criteria of Phases 41-45 and the tests that prove them"
+HEADING_SHARD: Final[str] = "## SHARD-05 record"
+SHARD_POSTDATE_STATEMENT: Final[str] = (
+    "The Phase 46 packet and gate files postdate this record and are not in its counts."
+)
+CRITERIA_INTRO: Final[str] = (
+    "Each block below is quoted from that phase's verification report, from the table that maps "
+    "each success criterion to the tests that prove it. No assessment is added."
+)
+UNRESOLVED_INTRO: Final[str] = (
+    "Test names in the quote above with no definition under tests/ at HEAD, listed as quoted:"
+)
+# Test names quoted from the Phase 41-45 reports with no `def test_<name>` under tests/ at HEAD,
+# measured; the packet lists them under their phase's quote, with no assessment.
+UNRESOLVED_TEST_NAMES: Final[tuple[str, ...]] = ()
+_TEST_TOKEN_RE: Final[re.Pattern[str]] = re.compile(r"\btest_[A-Za-z0-9_]+\b(?!\.py)")
+_TEST_DEF_RE: Final[re.Pattern[str]] = re.compile(r"\bdef (test_[A-Za-z0-9_]+)")
+
+
+def quoted_test_names(text: str) -> tuple[str, ...]:
+    """The `test_<name>` tokens of `text`, in first-seen order, file names excluded."""
+    return tuple(dict.fromkeys(_TEST_TOKEN_RE.findall(text)))
+
+
+@functools.cache
+def defined_test_names(root: Path) -> frozenset[str]:
+    """Every `def test_<name>` under tests/ as committed at HEAD (`git grep`)."""
+    code, out = _git(str(root), "grep", "-h", "-o", "-E", r"def test_[A-Za-z0-9_]+", "HEAD",
+                     "--", "tests")
+    if code not in (0, 1):
+        raise OSError(f"git grep exited {code}")
+    return frozenset(_TEST_DEF_RE.findall(out.decode("utf-8")))
+
+
+def unresolved_test_names(text: str, root: Path) -> tuple[str, ...]:
+    defined = defined_test_names(root)
+    return tuple(name for name in quoted_test_names(text) if name not in defined)
+
+
+def _quote(out: _Out, quote_id: str, root: Path) -> str:
+    path, start, end = QUOTES[quote_id]
+    lines = quote_block(quote_id, path, start, end, repository_root=root)
+    out.add(*lines)
+    return unquote(lines)
+
+
+def _derived(out: _Out, derived_id: str, path: str, kind: str, locator: str, root: Path) -> None:
+    out.add(*derived_block(derived_id, path, kind, locator, repository_root=root))
+
+
+def _figs(out: _Out, root: Path, rows: list[tuple[str, str, str, str]]) -> None:
+    out.add(*(fig_line(ident, kind, locator, path, repository_root=root)
+              for ident, kind, locator, path in rows))
+
+
+def _service(out: _Out, root: Path) -> None:
+    out.add(HEADING_SERVICE)
+    out.add("The command, quoted from the docstring of the entry module:")
+    _quote(out, "SVC-COMMAND", root)
+    out.add("The optional input flag, quoted from the same docstring:")
+    _quote(out, "SVC-RETAINED-FLAG", root)
+    out.add("The flags of the closed parser, derived from its two flag tables:")
+    _derived(out, "FLAGS", ENTRY_PATH, "regex", FLAG_LIST_PATTERN, root)
+    _figs(out, root, [("command_flags", "regex", FLAG_COUNT_PATTERN, ENTRY_PATH)])
+    out.add("The lifecycle states:")
+    _derived(out, "STATES", LIFECYCLE_PATH, "py", _py("run_service_lifecycle", "STATES",
+                                                       count=False), root)
+    _figs(out, root, [("lifecycle_states", "py",
+                       _py("run_service_lifecycle", "STATES", count=True), LIFECYCLE_PATH)])
+    out.add("The terminal codes and the finding codes of the terminal record:")
+    for name in _TERMINAL_CODES:
+        _derived(out, name, TERMINAL_PATH, "py", _py("run_service_terminal", name, count=False),
+                 root)
+    _figs(out, root, [(name.lower(), "py", _py("run_service_terminal", name, count=True),
+                       TERMINAL_PATH) for name in _TERMINAL_CODES])
+    out.add("The replay finding codes and the applicability-file codes of the entry:")
+    for name in _ENTRY_CODES:
+        _derived(out, name, ENTRY_PATH, "py", _py("run_service_entry", name, count=False), root)
+    _figs(out, root, [(name.lower(), "py", _py("run_service_entry", name, count=True),
+                       ENTRY_PATH) for name in _ENTRY_CODES])
+    out.add("The request-side refusal codes, in their three groups, and their total:")
+    for name in _REQUEST_CODES:
+        _derived(out, name, REQUEST_PATH, "py", _py("run_service_request", name, count=False),
+                 root)
+    _figs(out, root, [(name.lower(), "py", _py("run_service_request", name, count=True),
+                       REQUEST_PATH) for name in (*_REQUEST_CODES, "REFUSAL_CODES")])
+    out.add("The exit codes of the command, by name:")
+    _derived(out, "EXIT_NAMES", ENTRY_PATH, "regex", EXIT_NAME_PATTERN, root)
+    _figs(out, root, [(name.lower(), "py", _py("run_service_entry", name, count=False),
+                       ENTRY_PATH) for name in EXIT_NAMES])
+    out.add("The run service schemas:")
+    _derived(out, "SCHEMAS", SCHEMAS_DIR, "glob", SCHEMA_GLOB, root)
+    _figs(out, root, [("schema_files", "glob", SCHEMA_GLOB, SCHEMAS_DIR)])
+    out.add("The retained-replay path, quoted from the docstring of the retained-set module:")
+    _quote(out, "RETAINED-REPLAY", root)
+
+
+def _criteria(out: _Out, root: Path) -> None:
+    out.add(HEADING_CRITERIA)
+    out.add(CRITERIA_INTRO)
+    for quote_id in SC_QUOTES:
+        out.add(f"### Phase {quote_id.removeprefix('SC-')}")
+        body = _quote(out, quote_id, root)
+        unresolved = unresolved_test_names(body, root)
+        if unresolved:
+            out.add(UNRESOLVED_INTRO)
+            out.add(*(f"- `{name}`" for name in unresolved))
+
+
+def _shard(out: _Out, root: Path) -> None:
+    out.add(HEADING_SHARD)
+    out.add(f"The record is `{SUITE_45_PATH}`.")
+    _figs(out, root, [
+        ("shard05_unsharded_collected", "json", "unsharded_collected", SUITE_45_PATH),
+        ("shard05_known_failed_ids", "json", "len(known_failed_ids)", SUITE_45_PATH),
+        ("shard05_ceiling_seconds", "json", "ceiling_seconds", SUITE_45_PATH),
+        ("shard05_run_commit", "json", "runs[0].run_commit", SUITE_45_PATH),
+    ])
+    out.add("The known failed ids of the record:")
+    _derived(out, "KNOWN_FAILED_IDS", SUITE_45_PATH, "json", "known_failed_ids", root)
+    out.add(SHARD_POSTDATE_STATEMENT)

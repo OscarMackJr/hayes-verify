@@ -244,8 +244,8 @@
     },
     {
       "path": "tests/test_v6_closing_packet.py",
-      "seconds": 0.99,
-      "summary_line": "2 passed in 0.99s"
+      "seconds": 17.48,
+      "summary_line": "8 passed in 17.48s"
     }
   ]
 }

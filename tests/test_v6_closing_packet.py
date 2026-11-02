@@ -110,7 +110,7 @@ def test_every_quote_block_equals_its_source() -> None:
     assert derived.kind == "derived" and derived.where == f"py:{STATES_LOCATOR}"
     assert derived.commit == _git("log", "-1", "--format=%H", "--", LIFECYCLE_PATH)[:10]
     assert p.unquote(derived.lines).split("\n") == list(lifecycle.STATES)
-    table = {"PLANTED-Q": PLANTED_QUOTE}
+    table = {**p.QUOTES, "PLANTED-Q": PLANTED_QUOTE}
     assert p.block_problems(text, repository_root=ROOT, quotes=table) == []
 
     scanned = p.scannable_text(text).split("\n")
@@ -118,7 +118,8 @@ def test_every_quote_block_equals_its_source() -> None:
         assert block.lines[0] in scanned and block.lines[-1] in scanned
         assert not any(line in scanned for line in block.lines[1:-1]), block.ident
 
-    altered = text.replace("> " + lifecycle.STATES[0], "> " + lifecycle.STATES[0] + "X", 1)
+    head, marker, tail = text.rpartition("> " + lifecycle.STATES[0])
+    altered = head + marker + "X" + tail
     assert p.block_problems(altered, repository_root=ROOT, quotes=table) == [
         "derived PLANTED-D: body differs from its recomputation"
     ]
@@ -394,3 +395,163 @@ def test_each_packet_sweep_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
     assert p.unmeasured_number_problems(figure) == []
     monkeypatch.undo()
     assert p.unmeasured_number_problems(figure) == [f"line 1: unmeasured number: {figure}"]
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-05 Task 3: the service as built, the Phase 41-45 success criteria, the SHARD-05 record
+# ---------------------------------------------------------------------------------------------
+
+
+def _figs(text: str) -> dict[str, p.Fig]:
+    found: dict[str, p.Fig] = {}
+    for line in text.split("\n"):
+        fig = p.parse_fig_line(line)
+        if fig is not None:
+            found[fig.ident] = fig
+    return found
+
+
+def _service_expected() -> dict[str, int]:
+    """The service figures by direct import of the src constants, apart from the renderer."""
+    source = (ROOT / ENTRY_PATH).read_bytes().decode("utf-8")
+    return {
+        "lifecycle_states": len(lifecycle.STATES),
+        "blocked_codes": len(terminal.BLOCKED_CODES),
+        "failed_codes": len(terminal.FAILED_CODES),
+        "stop_codes": len(terminal.STOP_CODES),
+        "validator_finding_codes": len(terminal.VALIDATOR_FINDING_CODES),
+        "seal_finding_codes": len(terminal.SEAL_FINDING_CODES),
+        "replay_finding_codes": len(service_entry.REPLAY_FINDING_CODES),
+        "applicability_file_codes": len(service_entry.APPLICABILITY_FILE_CODES),
+        "refusal_codes": len(request.REFUSAL_CODES),
+        "request_refusal_codes": len(request.REQUEST_REFUSAL_CODES),
+        "profile_refusal_codes": len(request.PROFILE_REFUSAL_CODES),
+        "authorization_refusal_codes": len(request.AUTHORIZATION_REFUSAL_CODES),
+        "command_flags": len(re.findall(r'"--[a-z-]+": "', source)),
+        "exit_run_sealed": service_entry.EXIT_RUN_SEALED,
+        "exit_run_blocked": service_entry.EXIT_RUN_BLOCKED,
+        "exit_run_failed": service_entry.EXIT_RUN_FAILED,
+        "exit_request_journaled": service_entry.EXIT_REQUEST_JOURNALED,
+        "exit_store_refused": service_entry.EXIT_STORE_REFUSED,
+        "exit_applicability_file_refused": service_entry.EXIT_APPLICABILITY_FILE_REFUSED,
+        "exit_arguments_refused": service_entry.EXIT_ARGUMENTS_REFUSED,
+        "schema_files": len(_git("ls-files", "--", "schemas/run_service_*.schema.json").split()),
+    }
+
+
+# Measured at research time (46-RESEARCH.md Pattern 2) and confirmed by import at 46-05.
+SERVICE_FIGURES: Final[dict[str, int]] = {
+    "lifecycle_states": 9,
+    "blocked_codes": 6,
+    "failed_codes": 5,
+    "stop_codes": 11,
+    "validator_finding_codes": 6,
+    "seal_finding_codes": 13,
+    "replay_finding_codes": 13,
+    "applicability_file_codes": 3,
+    "refusal_codes": 21,
+    "request_refusal_codes": 12,
+    "profile_refusal_codes": 3,
+    "authorization_refusal_codes": 6,
+    "command_flags": 8,
+    "exit_run_sealed": 0,
+    "exit_run_blocked": 30,
+    "exit_run_failed": 31,
+    "exit_request_journaled": 32,
+    "exit_store_refused": 33,
+    "exit_applicability_file_refused": 34,
+    "exit_arguments_refused": 35,
+    "schema_files": 7,
+}
+
+
+def test_service_figures_are_derived_by_code() -> None:
+    rendered = _rendered()
+    figs = _figs(rendered)
+    expected = _service_expected()
+    assert expected == SERVICE_FIGURES
+    assert set(expected) <= set(figs), sorted(set(expected) - set(figs))
+    assert {ident: int(figs[ident].value) for ident in expected} == expected
+    for ident in expected:
+        _check_fig(figs[ident])
+    assert p.figure_problems(rendered, repository_root=ROOT) == []
+    section = p.packet_section(rendered, p.HEADING_SERVICE)
+    blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+    assert p.unquote(blocks["STATES"].lines).split("\n") == list(lifecycle.STATES)
+    flags = p.unquote(blocks["FLAGS"].lines).split("\n")
+    assert len(flags) == SERVICE_FIGURES["command_flags"] and flags[-1] == "--retained-set"
+    command = p.unquote(blocks["SVC-COMMAND"].lines)
+    assert all(f"{flag} <" in command for flag in flags[:-1])
+    assert "`--retained-set <dir>`" in p.unquote(blocks["SVC-RETAINED-FLAG"].lines)
+    assert p.unquote(blocks["EXIT_NAMES"].lines).split("\n") == list(p.EXIT_NAMES)
+    assert "RETAINED-REPLAY" in blocks
+    line = figs["stop_codes"]
+    drifted = rendered.replace(f"- FIG stop_codes: {line.value} |", "- FIG stop_codes: 12 |", 1)
+    assert p.figure_problems(drifted, repository_root=ROOT) == [
+        f"FIG stop_codes: value 12 != {line.value}"
+    ]
+
+
+PHASE_REPORTS: Final[dict[str, str]] = {
+    "41": "41-run-request-contract-pure-lifecycle-core",
+    "42": "42-run-store-persistent-lifecycle",
+    "43": "43-terminal-records-the-run-entry",
+    "44": "44-idempotency-single-use-resume-crash-matrix",
+    "45": "45-live-entry-on-recorded-responses-closing-re-measurement",
+}
+
+
+def _defined_tests() -> set[str]:
+    out = _git("grep", "-I", "-h", "-E", r"^\s*(async\s+)?def test_", "HEAD", "--", "tests")
+    return set(re.findall(r"def (test_\w+)", out))
+
+
+def test_each_phase_success_criterion_cites_its_tests() -> None:
+    rendered = _rendered()
+    assert p.HEADING_CRITERIA in rendered.split("\n")
+    section = p.packet_section(rendered, p.HEADING_CRITERIA)
+    defined = _defined_tests()
+    unresolved: list[str] = []
+    for phase, directory in PHASE_REPORTS.items():
+        sub = p.packet_section(section, f"### Phase {phase}")
+        blocks = p.find_quote_blocks(sub)
+        report = f".planning/phases/{directory}/{phase}-VERIFICATION.md"
+        assert [(b.kind, b.path) for b in blocks] == [("quote", report)], phase
+        body = p.unquote(blocks[0].lines)
+        names = set(re.findall(r"\btest_\w+\b(?!\.py)", body))
+        assert names, phase
+        missing = sorted(names - defined)
+        unresolved.extend(missing)
+        listed = [line[3:-1] for line in sub.split("\n") if line.startswith("- `test_")]
+        assert listed == [name for name in p.quoted_test_names(body) if name in missing], phase
+    assert tuple(sorted(unresolved)) == tuple(sorted(p.UNRESOLVED_TEST_NAMES))
+    assert p.unresolved_test_names("`test_planted_name_with_no_definition`", ROOT) == (
+        "test_planted_name_with_no_definition",
+    )
+    assert p.quoted_test_names("tests/test_x.py::test_y and test_z") == ("test_y", "test_z")
+
+
+def test_the_shard_05_record_is_cited_with_its_figures() -> None:
+    rendered = _rendered()
+    assert p.HEADING_SHARD in rendered.split("\n")
+    section = p.packet_section(rendered, p.HEADING_SHARD)
+    figs = _figs(section)
+    record_commit = _git("log", "-1", "--format=%H", "--", SUITE_45_PATH).strip()
+    record = json.loads(_blob_at(record_commit, SUITE_45_PATH))
+    expected = {
+        "shard05_unsharded_collected": str(record["unsharded_collected"]),
+        "shard05_known_failed_ids": str(len(record["known_failed_ids"])),
+        "shard05_ceiling_seconds": str(record["ceiling_seconds"]),
+        "shard05_run_commit": record["runs"][0]["run_commit"],
+    }
+    assert {ident: fig.value for ident, fig in figs.items()} == expected
+    assert expected["shard05_known_failed_ids"] == "13"
+    for fig in figs.values():
+        assert fig.path == SUITE_45_PATH and fig.commit == record_commit[:10]
+        _check_fig(fig)
+    blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+    assert p.unquote(blocks["KNOWN_FAILED_IDS"].lines).split("\n") == record["known_failed_ids"]
+    assert p.SHARD_POSTDATE_STATEMENT == (
+        "The Phase 46 packet and gate files postdate this record and are not in its counts."
+    )
+    assert p.SHARD_POSTDATE_STATEMENT in section.split("\n")

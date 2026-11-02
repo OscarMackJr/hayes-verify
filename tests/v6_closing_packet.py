@@ -197,7 +197,7 @@ LOCATOR_KINDS: Final[tuple[str, ...]] = (
 # Kinds for derived blocks only, never for a FIG line (46-06): `regex_ids` gives the distinct
 # matches in numeric order; `present` gives each TOKEN_SEPARATOR-joined token of the locator that
 # occurs verbatim in the source, in locator order.
-DERIVED_KINDS: Final[tuple[str, ...]] = ("regex_ids", "present")
+DERIVED_KINDS: Final[tuple[str, ...]] = ("regex_ids", "present", "gate")
 TOKEN_SEPARATOR: Final[str] = " ; "
 _NUMBER_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]+")
 _PY_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(
@@ -222,6 +222,38 @@ def _py_value(locator: str, path: str) -> object:
     return len(value) if match.group(1) else value
 
 
+GATE_PATH: Final[str] = "tests/v6_closing_gate.py"
+GATE_FIELDS: Final[tuple[str, ...]] = ("QUESTION", "OPTIONS", "ASK")
+_GATE_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(r"^([A-Z]+)\[([A-Z0-9_]+)\]$")
+
+
+def gate_value(locator: str, path: str) -> list[str]:
+    """The pinned texts of one gate item, read from the gate module (46-06): `QUESTION[<item>]`
+    is its question; `OPTIONS[<item>]` its labels with their descriptions, in order;
+    `ASK[<item>]` the header, the multiSelect flag, the question and the options of its
+    AskUserQuestion entry. The caller binds the module to its last-touch commit."""
+    match = _GATE_LOCATOR_RE.match(locator)
+    if match is None or match.group(1) not in GATE_FIELDS:
+        raise LocatorError(f"gate locator does not parse: {locator!r}")
+    if path != GATE_PATH:
+        raise LocatorError(f"gate locator path {path} is not {GATE_PATH}")
+    field, item = match.groups()
+    if item not in g.ITEM_IDS:
+        raise LocatorError(f"gate locator names an unknown item: {item}")
+    options = [f"{label} -- {g.OPTION_DESCRIPTIONS[item][label]}" for label in
+               g.OFFERED_OPTIONS[item]]
+    if field == "QUESTION":
+        return [g.QUESTIONS[item]]
+    if field == "OPTIONS":
+        return options
+    return [
+        f"header: {g.ITEM_HEADERS[item]}",
+        f"multiSelect: {'true' if g.MULTI_SELECT[item] else 'false'}",
+        f"question: {g.QUESTIONS[item]}",
+        *(f"option: {line}" for line in options),
+    ]
+
+
 def _json_value(locator: str, text: str) -> object:
     match = _JSON_LOCATOR_RE.match(locator)
     if match is None or bool(match.group(1)) != bool(match.group(3)):
@@ -241,6 +273,8 @@ def locate(kind: str, locator: str, path: str, commit: str, *, repository_root: 
         raise LocatorError(f"unknown locator kind: {kind}")
     if kind == "py":
         return _py_value(locator, path)
+    if kind == "gate":
+        return gate_value(locator, path)
     if kind == "glob":
         return [
             name
@@ -818,6 +852,9 @@ def render_review_packet(*, repository_root: Path) -> str:
     _forks(out, repository_root)
     _ruled(out, repository_root)
     _disclosures(out, repository_root)
+    _how(out)
+    _items(out, repository_root)
+    _questions(out, repository_root)
     return out.text()
 
 
@@ -1336,3 +1373,340 @@ def _disclosures(out: _Out, root: Path) -> None:
     out.add("CLAUDE.md Section Human checkpoints, quoted from the same commit:")
     _quote(out, "CLAUDE-HUMAN-CHECKPOINTS", root)
     out.add(SWAP_STATEMENT)
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-06 Task 2: how the questions are asked, the per-item sections with the debt quoted or listed,
+# and the questions as they will be asked (R46-01, R46-03, D46-02, D46-05, D46-07)
+# ---------------------------------------------------------------------------------------------
+
+PAIR_RULE_DISCLOSURE: Final[str] = (
+    "R46-01 says that 'None now' selected together with a step marks that item NOT YET RULED. "
+    "This gate marks both NEXT and NEXT_NONE NOT YET RULED in that case. That reading of R46-01 "
+    "is the orchestrator's interpretation, not a ruling, and nothing is inferred from either "
+    "answer."
+)
+HEADING_HOW: Final[str] = "## How the questions are asked"
+HOW_STATEMENTS: Final[tuple[str, ...]] = (
+    (
+        "The orchestrator asks the items through its own AskUserQuestion calls in the main "
+        "session, in the calls listed under Questions as they will be asked, in that order."
+    ),
+    (
+        "ACCEPT_WHY is asked in a call of its own, right after the call that holds ACCEPT, and "
+        "only when ACCEPT is answered `Do not accept`."
+    ),
+    (
+        "NEXT is a multi-select of the step labels. The option `None now -- close v6.0 only` is "
+        "asked as the separate item NEXT_NONE."
+    ),
+    (
+        "An answer of `None now -- close v6.0 only` together with any step is recorded verbatim "
+        "and left NOT YET RULED."
+    ),
+    "An item answered `Not ruling now` stays NOT YET RULED.",
+    "Text typed under Other is recorded verbatim and never mapped onto an option.",
+    "No option carries a preference.",
+    "The developer may decline to be asked.",
+)
+HEADING_QUESTIONS: Final[str] = "## Questions as they will be asked"
+QUESTION_PREFIX: Final[str] = "**Question as it will be asked:** "
+OPTIONS_HEADING: Final[str] = "**Options, in order, each with its description:**"
+DEBT_QUOTES_INTRO: Final[str] = "The source records of this item, each quoted verbatim:"
+LISTED_INTRO: Final[str] = (
+    "The debt below is listed by id, by phase, each with its source; nothing is quoted or "
+    "assessed. Items ruled before are under Already ruled and not asked again."
+)
+CONDITIONAL_INTRO: Final[str] = "Asked alone, only when ACCEPT is recorded as `Do not accept`."
+ASK_INTRO: Final[str] = (
+    "Each entry below is derived by code from the gate module: the header, the multiSelect flag, "
+    "the question, and each offered label with its description, as the call will carry them."
+)
+
+
+def item_heading(item: str) -> str:
+    """The `## <SECTION> <ITEM>` heading the record's `**Presented in:**` line names."""
+    return f"## {g.SECTION} {item}"
+
+
+DEBT_QUOTES: Final[dict[str, dict[str, tuple[str, str, str | None]]]] = {
+    "DEBT_CR45_W2": {
+        "D-CR45-W2-REVIEW": (f"{_P45}/45-REVIEW.md", "### CR45-W2:", "### CR45-W3:"),
+        "D-CR45-W2-VERIFICATION": (
+            f"{_P45}/45-VERIFICATION.md",
+            "- **CR45-W2 / T-45-31**",
+            ONE_LINE,
+        ),
+        "D-T-45-31": (f"{_P45}/45-04-PLAN.md", "| T-45-31 |", ONE_LINE),
+        "D-T-45-61": (f"{_P45}/45-08-PLAN.md", "| T-45-61 |", ONE_LINE),
+        "D-R45-06-SCOPE": (
+            f"{_P45}/45-RULINGS-EXECUTE.md",
+            "**Scope.** These rulings cover CR45-C1",
+            PARAGRAPH,
+        ),
+    },
+    "DEBT_T45_62": {
+        "D-T-45-62": (f"{_P45}/45-08-PLAN.md", "| T-45-62 |", ONE_LINE),
+        "D-T-45-62-VERIFICATION": (
+            f"{_P45}/45-VERIFICATION.md",
+            "- **T-45-62 (method)**",
+            ONE_LINE,
+        ),
+        "D-T-45-62-REVIEW-2": (f"{_P45}/45-REVIEW-2.md", "| CR45-W4 |", ONE_LINE),
+    },
+    "DEBT_T43_63": {
+        "D-T-43-63": (f"{_P43}/43-08-PLAN.md", "| T-43-63 |", ONE_LINE),
+        "D-GC43-IN-06": (
+            f"{_P43}/43-REVIEW-GAPCLOSURE.md",
+            "### GC43-IN-06 (Info)",
+            "### GC43-IN-07",
+        ),
+    },
+    "DEBT_T43_64": {
+        "D-T-43-64": (f"{_P43}/43-08-PLAN.md", "| T-43-64 |", ONE_LINE),
+    },
+    "DEBT_CR43_07": {
+        "D-CR43-07": (f"{_P43}/43-REVIEW.md", "### CR43-07 (Info)", "### CR43-08"),
+        "D-CR43-07-VERIFICATION": (
+            f"{_P43}/43-VERIFICATION.md",
+            "The 23 files changed in the phase range",
+            PARAGRAPH,
+        ),
+    },
+    "DEBT_T44_119": {
+        "D-T-44-119": (f"{_P44}/44-SECURITY.md", "| T-44-119 |", ONE_LINE),
+        "D-AR-119": (f"{_P44}/44-SECURITY.md", "| AR-119 |", ONE_LINE),
+        "D-R44-102": (f"{_P44}/44-VERIFICATION.md", '- **R44-102 ("Widen', "- **R44-104 ("),
+        "D-R44-104": (f"{_P44}/44-VERIFICATION.md", "- **R44-104 (", "- **R44-118.**"),
+    },
+    "DEBT_T44_120": {
+        "D-T-44-120": (f"{_P44}/44-SECURITY.md", "| T-44-120 |", ONE_LINE),
+        "D-AR-120": (f"{_P44}/44-SECURITY.md", "| AR-120 |", ONE_LINE),
+        "D-R44-101": (f"{_P44}/44-VERIFICATION.md", "- **Z5 (R44-101", '- **R44-102 ("Widen'),
+    },
+    "DEBT_T44_118": {
+        "D-T-44-118": (f"{_P44}/44-SECURITY.md", "| T-44-118 |", ONE_LINE),
+        "D-AR-118": (f"{_P44}/44-SECURITY.md", "| AR-118 |", ONE_LINE),
+        "D-R44-98": (f"{_P44}/44-VERIFICATION.md", "- **PR44-03 (R44-98", "- **Z5 (R44-101"),
+    },
+    "DEBT_T44_136": {
+        "D-T-44-136": (f"{_P44}/44-SECURITY.md", "| T-44-136 |", ONE_LINE),
+        "D-AR-136": (f"{_P44}/44-SECURITY.md", "| AR-136 |", ONE_LINE),
+        "D-R44-118": (
+            f"{_P44}/44-VERIFICATION.md",
+            "- **R44-118.**",
+            "**Fixed as ruled (previous report, kept):**",
+        ),
+        "D-R44-95-SELECTIONS": (
+            f"{_P44}/44-VERIFICATION.md",
+            "- **Orchestrator selections under R44-95, NOT developer rulings:**",
+            PARAGRAPH,
+        ),
+    },
+}
+for _quotes in DEBT_QUOTES.values():
+    QUOTES.update(_quotes)
+
+# The debt as listed (46-RESEARCH.md section C), (token, source path), by phase; each token is
+# spelled as its source writes it. The items the 44-VERIFICATION developer-rulings list names are
+# cited under RULED_CITATIONS instead, so that no id is in two of the three categories.
+LISTED_DEBT: Final[tuple[tuple[str, str], ...]] = (
+    ("CR40-04, 05, 06, 09, 14 and Info items", f"{_P40}/40-VERIFICATION.md"),
+    ("CR40R4-08..17", f"{_P40}/40-VERIFICATION.md"),
+    ("CR40R7-02..04", f"{_P40}/40-VERIFICATION.md"),
+    ("CR40R8-01..04", f"{_P40}/40-VERIFICATION.md"),
+    ("The slowest shard, shard-4, ran 3586.83 s", f"{_P40}/40-VERIFICATION.md"),
+    ("CR40R5-03", f"{_P40}/40-REVIEW-R5.md"),
+    ("CR40R5-04", f"{_P40}/40-REVIEW-R5.md"),
+    ("CR40R5-06", f"{_P40}/40-REVIEW-R5.md"),
+    ("CR40R5-07", f"{_P40}/40-REVIEW-R5.md"),
+    ("CR40R5-08", f"{_P40}/40-REVIEW-R5.md"),
+    ("CR40R5-09", f"{_P40}/40-REVIEW-R5.md"),
+    ("CR40R5-10", f"{_P40}/40-REVIEW-R5.md"),
+    ("IN41-01..07", f"{_P41}/41-VERIFICATION.md"),
+    ("R2-IN42-02", f"{_P42}/42-VERIFICATION.md"),
+    ("R5-IN42-01..03", f"{_P42}/42-RULINGS-REVIEW-5.md"),
+    ("T-43-12", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-13", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-14", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-31", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-34", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-38", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-50", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-52", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-54", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-57", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-68", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-72", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-77", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-84", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-86", f"{_P43}/43-VERIFICATION.md"),
+    ("T-43-89", f"{_P43}/43-VERIFICATION.md"),
+    ("CR43-08", f"{_P43}/43-VERIFICATION.md"),
+    ("CR43-09", f"{_P43}/43-VERIFICATION.md"),
+    ("CR43-10", f"{_P43}/43-VERIFICATION.md"),
+    ("CR43-11", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43-IN-05", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43-IN-07", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43-IN-08", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43B-IN-01", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43B-IN-02", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43C-IN-01", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43C-IN-02", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43C-IN-03", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43D-IN-01", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43D-IN-02", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43D-IN-03", f"{_P43}/43-VERIFICATION.md"),
+    ("GC43D-IN-04", f"{_P43}/43-VERIFICATION.md"),
+    ("UR44-07", f"{_P44}/44-VERIFICATION.md"),
+    ("R44-96", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-97", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-99", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-100", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-103", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-105", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-113", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-114", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-115", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("R44-119", f"{_P44}/44-RULINGS-REVIEW.md"),
+    ("CR45-I1..I5", f"{_P45}/45-RULINGS-EXECUTE.md"),
+    ("CR45R2-I1..I3", f"{_P45}/45-RULINGS-EXECUTE.md"),
+    ("CR45R2-W2", f"{_P45}/45-RULINGS-EXECUTE.md"),
+    ("CR45R2-W3", f"{_P45}/45-RULINGS-EXECUTE.md"),
+    ("CR45R3-I1", f"{_P45}/45-VERIFICATION.md"),
+    ("45-07 amended its own commit before any other commit", f"{_P45}/45-VERIFICATION.md"),
+    ("The 45-07 judge waives three Phase 40 binding messages", f"{_P45}/45-VERIFICATION.md"),
+    ("The 13 known failing ids are pre-existing and unchanged", f"{_P45}/45-VERIFICATION.md"),
+    ("CR45R3-I2", f"{_P45}/45-REVIEW-3.md"),
+)
+ID_TOKEN_RE: Final[re.Pattern[str]] = re.compile(
+    r"[A-Z][A-Za-z0-9]*(?:-[A-Z0-9]+)*-[A-Z]?[0-9]+"
+    r"(?:\.\.(?:[A-Z][A-Za-z0-9-]*-)?[A-Z]?[0-9]+)?"
+)
+_RANGE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^(?P<head>.*?)(?P<a>[0-9]+)\.\.(?P<tail>.*?)(?P<b>[0-9]+)$"
+)
+
+
+def expand_ids(token: str) -> frozenset[str]:
+    """The ids a token names: every id it holds, with a range such as `CR45-I1..I5` or
+    `R44-96..R44-105` expanded to each id in it."""
+    found: set[str] = set()
+    for ident in ID_TOKEN_RE.findall(token):
+        match = _RANGE_RE.match(ident)
+        if match is None or not match.group("head").endswith(match.group("tail")):
+            found.add(ident)
+            continue
+        width = len(match.group("a")) if match.group("a").startswith("0") else 1
+        low, high = int(match.group("a")), int(match.group("b"))
+        found.update(match.group("head") + str(n).zfill(width) for n in range(low, high + 1))
+    return frozenset(found)
+
+
+def asked_ids() -> frozenset[str]:
+    return frozenset().union(*(expand_ids(text) for text in g.DEBT_IDS.values()))
+
+
+def cited_ids() -> frozenset[str]:
+    return frozenset(ident for ids, _ in RULED_CITATIONS for ident in ids)
+
+
+def listed_ids(listed: tuple[tuple[str, str], ...] = LISTED_DEBT) -> frozenset[str]:
+    return frozenset().union(*(expand_ids(token) for token, _ in listed))
+
+
+def listed_sources(listed: tuple[tuple[str, str], ...] = LISTED_DEBT) -> dict[str, list[str]]:
+    """Source path -> its tokens, in LISTED_DEBT order."""
+    grouped: dict[str, list[str]] = {}
+    for token, path in listed:
+        grouped.setdefault(path, []).append(token)
+    return grouped
+
+
+def category_problems(listed: tuple[tuple[str, str], ...] = LISTED_DEBT) -> list[str]:
+    """One problem per id in two of the asked, cited and listed categories, and per listed token
+    repeated."""
+    problems: list[str] = []
+    named = {"asked": asked_ids(), "cited": cited_ids(), "listed": listed_ids(listed)}
+    for first, second in (("asked", "cited"), ("asked", "listed"), ("cited", "listed")):
+        for ident in sorted(named[first] & named[second]):
+            problems.append(f"{ident}: {first} and {second}")
+    tokens = [token for token, _ in listed]
+    for token in sorted({token for token in tokens if tokens.count(token) > 1}):
+        problems.append(f"{token}: listed {tokens.count(token)} times")
+    return problems
+
+
+def listed_presence_problems(
+    listed: tuple[tuple[str, str], ...] = LISTED_DEBT, *, repository_root: Path
+) -> list[str]:
+    """One problem per listed token that does not occur verbatim in its source at HEAD."""
+    problems: list[str] = []
+    for token, path in listed:
+        if token not in blob_at(repository_root, "HEAD", path).decode("utf-8"):
+            problems.append(f"{token}: not in {path} at HEAD")
+    return problems
+
+
+def _phase_of(path: str) -> str:
+    return next(phase for phase, directory in PHASE_DIRS.items() if path.startswith(directory))
+
+
+def _how(out: _Out) -> None:
+    out.add(HEADING_HOW)
+    for statement in HOW_STATEMENTS:
+        out.add(statement)
+    out.add(PAIR_RULE_DISCLOSURE)
+
+
+def _item_question(out: _Out, item: str, root: Path) -> None:
+    out.add(QUESTION_PREFIX.rstrip())
+    _derived(out, f"ITEM-QUESTION-{item}", GATE_PATH, "gate", f"QUESTION[{item}]", root)
+    out.add(OPTIONS_HEADING)
+    _derived(out, f"ITEM-OPTIONS-{item}", GATE_PATH, "gate", f"OPTIONS[{item}]", root)
+
+
+def _items(out: _Out, root: Path) -> None:
+    for item in g.ITEM_IDS:
+        out.add(item_heading(item))
+        out.add(g.ITEM_TITLES[item] + ".")
+        _item_question(out, item, root)
+        if item in DEBT_QUOTES:
+            out.add(DEBT_QUOTES_INTRO)
+            for quote_id in DEBT_QUOTES[item]:
+                _quote(out, quote_id, root)
+        if item == "DEBT_ALL":
+            _listed(out, root)
+
+
+def _listed(out: _Out, root: Path) -> None:
+    out.add(LISTED_INTRO)
+    current = ""
+    for path, tokens in listed_sources().items():
+        phase = _phase_of(path)
+        if phase != current:
+            out.add(f"### Listed debt of Phase {phase}")
+            current = phase
+        out.add(f"Listed from `{path}`:")
+        name = path.rsplit("/", 1)[1].removesuffix(".md")
+        _derived(out, f"DEBT-ALL-{name}", path, "present", TOKEN_SEPARATOR.join(tokens), root)
+
+
+def _call_item(out: _Out, item: str, root: Path) -> None:
+    out.add(f"#### {item}")
+    _derived(out, f"ASK-{item}", GATE_PATH, "gate", f"ASK[{item}]", root)
+
+
+def _questions(out: _Out, root: Path) -> None:
+    out.add(HEADING_QUESTIONS)
+    out.add(PAIR_RULE_DISCLOSURE)
+    out.add(ASK_INTRO)
+    for number, call in enumerate(g.ASK_CALLS, 1):
+        out.add(f"### Call {number}")
+        for item in call:
+            _call_item(out, item, root)
+        if number == 1:
+            for conditional in g.CONDITIONAL_ITEMS:
+                out.add(f"### Conditional call: {conditional}")
+                out.add(CONDITIONAL_INTRO)
+                _call_item(out, conditional, root)

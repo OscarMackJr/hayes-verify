@@ -730,3 +730,68 @@ Machinery added for the new quotes, all in the packet module and the same file's
 
 S9: `_reach_offenders` returns `{}` for both files; the longest line is 99; LF, ASCII, no tab;
 `as monkeypatch:` occurs 0 times. `ruff check` over the two files: `All checks passed!`.
+
+## 46-06 Task 1 -- GREEN after its commit
+
+The Task 1 commit is ec9552bb9a. Run over the committed tree, before any Task 2 edit:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py`
+
+```
+11 passed in 73.09s (0:01:13)
+```
+
+`tests/test_lint_line_length_regression.py` after the commit: `8 passed in 2.42s`.
+
+## 46-06 Task 2
+
+RED: the three new tests ran against the module with `_how`, `_items` and `_questions` written
+but not called from `render_review_packet`. Each failed on its own assertion that its sections
+exist, with the three node ids `test_the_debt_section_separates_ruled_asked_and_listed`,
+`test_every_item_has_its_presented_in_section` and `test_the_questions_appear_exactly_as_pinned`:
+
+```
+FAILED tests/test_v6_closing_packet.py::test_the_debt_section_separates_ruled_asked_and_listed
+FAILED tests/test_v6_closing_packet.py::test_every_item_has_its_presented_in_section
+FAILED tests/test_v6_closing_packet.py::test_the_questions_appear_exactly_as_pinned
+3 failed in 9.79s
+```
+
+Sweep finding before any pin, recorded as found. Written as plain lines, the pinned gate texts of
+the nine debt items trip `unmeasured_number_problems`: each item id, for example `DEBT_CR45_W2`,
+holds digits after an underscore, which no ID_SHAPES entry removes. The first draft reported 72
+lines, all inside the questions and option descriptions that `tests/v6_closing_gate.py` pins. No
+pinned text was reworded and ID_SHAPES was not widened. Instead, every question, every label with
+its description, and every call entry is rendered as a derived block recomputed by code from the
+gate module (derived-only kind `gate`, bound to the module's last-touch commit with the file clean
+against HEAD). Read raw, the same texts give `[]` from `ruling_text_problems` and
+`assessment_problems`.
+
+The orchestrator's sentence PAIR_RULE_DISCLOSURE and the eight HOW_STATEMENTS were run through
+`ruling_text_problems`, `unmeasured_number_problems` and `assessment_problems` before they were
+pinned: 0 hits each.
+
+GREEN, after the sections were wired into the renderer:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py`
+
+```
+14 passed in 140.98s (0:02:20)
+```
+
+One test line was then wrapped to 100 columns (no assertion changed), and the file re-ran:
+
+```
+14 passed in 142.52s (0:02:22)
+```
+
+Acceptance command (the plan's Task 2 one-liner over the rendered packet): `True 0`.
+
+Categories: `category_problems()` and `listed_presence_problems()` both return `[]`. The
+items that the 44-VERIFICATION developer-rulings list names (GR44-03..06, IN44-02/03, GC44-02/03,
+the helper limits, UR44-01..06) are cited under RULED_CITATIONS and not listed, so that no id is in
+two categories; UR44-07 stays listed. GC43-IN-06 (asked) is not listed. The R44-95 delegated
+selections are listed one id at a time, without the asked R44-98, R44-101, R44-102, R44-104 and
+R44-118.
+
+S9: `_reach_offenders` returns `{}` for both files; the longest line is 99 in the module and
+100 in the test file; LF, ASCII, no tab; `as monkeypatch:` occurs 0 times. `ruff check`:
+`All checks passed!`.

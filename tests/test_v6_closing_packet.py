@@ -724,3 +724,206 @@ def test_the_disclosures_are_quoted_not_assessed(monkeypatch: pytest.MonkeyPatch
     assert p.assessment_problems(planted) == ["assessment word: harmless"]
     for word in p.ASSESSMENT_WORDS:
         assert p.assessment_problems(f"It is {word.upper()} here.") != [], word
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-06 Task 2: the per-item sections, the debt quoted or listed, the questions as asked
+# ---------------------------------------------------------------------------------------------
+
+GATE_PATH: Final[str] = "tests/v6_closing_gate.py"
+
+
+def _options(item: str) -> list[str]:
+    g = p.g
+    return [f"{label} -- {g.OPTION_DESCRIPTIONS[item][label]}" for label in g.OFFERED_OPTIONS[item]]
+
+
+def _gate_block(blocks: dict[str, p.Block], ident: str) -> list[str]:
+    block = blocks[ident]
+    assert block.kind == "derived" and block.path == GATE_PATH, ident
+    assert block.commit == _last(GATE_PATH)[:10], ident
+    return p.unquote(block.lines).split("\n")
+
+
+def _listed_pairs(section: str) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    for block in p.find_quote_blocks(section):
+        if block.where.startswith("present:"):
+            pairs.extend((token, block.path) for token in p.unquote(block.lines).split("\n"))
+    return pairs
+
+
+def test_the_debt_section_separates_ruled_asked_and_listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    rendered = _rendered()
+    g = p.g
+    for item in g.DEBT_ITEMS:
+        section = _sections(rendered, p.item_heading(item))
+        blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+        quotes = [ident for ident, block in blocks.items() if block.kind == "quote"]
+        assert quotes == list(p.DEBT_QUOTES[item]) and quotes, item
+        for ident in quotes:
+            _check_quote(blocks[ident], *p.QUOTES[ident])
+        question = _gate_block(blocks, f"ITEM-QUESTION-{item}")
+        assert all(ident in question[0] for ident in ID_TOKEN_RE.findall(g.DEBT_IDS[item]))
+        assert p.assessment_problems(p.scannable_text(section)) == [], item
+
+    section = _sections(rendered, p.item_heading("DEBT_ALL"))
+    pairs = _listed_pairs(section)
+    assert sorted(pairs) == sorted(p.LISTED_DEBT)
+    assert len(pairs) == len(set(pairs)) == len({token for token, _ in pairs})
+    head = _head()
+    for token, path in p.LISTED_DEBT:
+        assert token in _blob_at(head, path), token
+    assert p.listed_presence_problems(repository_root=ROOT) == []
+    assert p.block_problems(section, repository_root=ROOT) == []
+    assert p.assessment_problems(p.scannable_text(section)) == []
+
+    assert p.expand_ids("CR45-I1..I5") == {f"CR45-I{n}" for n in range(1, 6)}
+    assert "R44-98" in p.expand_ids("R44-96..R44-105")
+    assert p.expand_ids("CR40R4-08..17") == {f"CR40R4-{n:02d}" for n in range(8, 18)}
+    asked = {i for text in g.DEBT_IDS.values() for i in ID_TOKEN_RE.findall(text)}
+    cited = {ident for ids, _ in p.RULED_CITATIONS for ident in ids}
+    listed = set().union(*(p.expand_ids(token) for token, _ in p.LISTED_DEBT))
+    assert asked == p.asked_ids() and cited == p.cited_ids() and listed == p.listed_ids()
+    assert not asked & cited and not asked & listed and not cited & listed
+    assert p.category_problems() == []
+
+    verification = ".planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/"
+    verification += "45-VERIFICATION.md"
+    absent = (*p.LISTED_DEBT, ("CR45R9-W9", verification))
+    assert p.listed_presence_problems(absent, repository_root=ROOT) == [
+        f"CR45R9-W9: not in {verification} at HEAD"
+    ]
+    duplicate = (*p.LISTED_DEBT, p.LISTED_DEBT[0])
+    assert p.category_problems(duplicate) == [f"{p.LISTED_DEBT[0][0]}: listed 2 times"]
+    overlap = (*p.LISTED_DEBT, ("T-45-62", verification))
+    assert p.category_problems(overlap) == ["T-45-62: asked and listed"]
+    monkeypatch.setattr(p, "ID_TOKEN_RE", NEVER)
+    assert p.category_problems(overlap) == []
+    monkeypatch.undo()
+    assert p.category_problems(overlap) == ["T-45-62: asked and listed"]
+
+    block = next(b for b in p.find_quote_blocks(section) if b.where.startswith("present:"))
+    planted = section.replace(block.lines[0], block.lines[0].replace(
+        " (derived ", " ; CR45R9-W9 (derived ", 1), 1)
+    planted = planted.replace(block.lines[-1], "> CR45R9-W9\n" + block.lines[-1], 1)
+    assert p.block_problems(planted, repository_root=ROOT) == [
+        f"derived {block.ident}: body differs from its recomputation"
+    ]
+    minor = p.scannable_text(section) + "\nThis is minor.\n"
+    assert p.assessment_problems(minor) == ["assessment word: minor"]
+
+
+def _presented_problems(text: str) -> list[str]:
+    g = p.g
+    problems: list[str] = []
+    skeleton = g.render_checkpoint_skeleton().split("\n")
+    for item in g.ITEM_IDS:
+        if f"**Presented in:** 46-REVIEW-PACKET.md {g.SECTION} {item}" not in skeleton:
+            problems.append(f"{item}: not presented in the record")
+        count = text.count("\n" + p.item_heading(item) + "\n")
+        if count != 1:
+            problems.append(f"{item}: heading occurs {count} times")
+            continue
+        section = p.packet_section(text, p.item_heading(item))
+        lines = section.split("\n")
+        if "**Question as it will be asked:**" not in lines:
+            problems.append(f"{item}: no question line")
+            continue
+        blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+        after = lines[lines.index("**Question as it will be asked:**") + 2]
+        if after != blocks[f"ITEM-QUESTION-{item}"].lines[0]:
+            problems.append(f"{item}: the question block does not follow the question line")
+        if _gate_block(blocks, f"ITEM-QUESTION-{item}") != [g.QUESTIONS[item]]:
+            problems.append(f"{item}: question differs")
+        if _gate_block(blocks, f"ITEM-OPTIONS-{item}") != _options(item):
+            problems.append(f"{item}: options differ")
+    return problems
+
+
+def test_every_item_has_its_presented_in_section() -> None:
+    rendered = _rendered()
+    assert _presented_problems(rendered) == []
+    heading = p.item_heading("DEBT_T43_64")
+    assert heading == "## " + chr(0xA7) + " DEBT_T43_64"
+    doubled = rendered + "\n" + heading + "\n"
+    assert _presented_problems(doubled) == ["DEBT_T43_64: heading occurs 2 times"]
+    drifted = rendered.replace("> Let stand -- DEBT_T43_64", "> Let stand -- DEBT_T43_65", 1)
+    assert _presented_problems(drifted) == ["DEBT_T43_64: options differ"]
+    assert p.block_problems(drifted, repository_root=ROOT) == [
+        "derived ITEM-OPTIONS-DEBT_T43_64: body differs from its recomputation"
+    ]
+
+
+def _ask_expected(item: str) -> list[str]:
+    g = p.g
+    return [
+        f"header: {g.ITEM_HEADERS[item]}",
+        "multiSelect: " + ("true" if item in g.MULTI_SELECT_ITEMS else "false"),
+        f"question: {g.QUESTIONS[item]}",
+        *(f"option: {line}" for line in _options(item)),
+    ]
+
+
+def _questions_problems(text: str) -> list[str]:
+    g = p.g
+    problems: list[str] = []
+    for heading in (p.HEADING_HOW, p.HEADING_QUESTIONS):
+        if heading not in text.split("\n"):
+            return [f"missing {heading}"]
+    how = p.packet_section(text, p.HEADING_HOW)
+    if how.count(p.PAIR_RULE_DISCLOSURE) != 1:
+        problems.append("the pair-rule disclosure is not once in How the questions are asked")
+    section = p.packet_section(text, p.HEADING_QUESTIONS)
+    before = section.split("\n### Call 1\n")[0]
+    if before.count(p.PAIR_RULE_DISCLOSURE) != 1 or section.count(p.PAIR_RULE_DISCLOSURE) != 1:
+        problems.append("the pair-rule disclosure is not once before Call 1")
+    calls = [f"### Call {n}" for n in range(1, len(g.ASK_CALLS) + 1)]
+    headings = [line for line in section.split("\n") if line.startswith("### ")]
+    if headings != [calls[0], "### Conditional call: ACCEPT_WHY", *calls[1:]]:
+        problems.append(f"call headings: {headings}")
+        return problems
+    blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+    for heading, items in [*zip(calls, g.ASK_CALLS), ("### Conditional call: ACCEPT_WHY",
+                                                       ("ACCEPT_WHY",))]:
+        sub = p.packet_section(section, heading)
+        if [line[5:] for line in sub.split("\n") if line.startswith("#### ")] != list(items):
+            problems.append(f"{heading}: items differ")
+        for item in items:
+            if _gate_block(blocks, f"ASK-{item}") != _ask_expected(item):
+                problems.append(f"{item}: the call entry differs")
+    return problems
+
+
+def test_the_questions_appear_exactly_as_pinned() -> None:
+    rendered = _rendered()
+    assert p.PAIR_RULE_DISCLOSURE == (
+        "R46-01 says that 'None now' selected together with a step marks that item NOT YET "
+        "RULED. This gate marks both NEXT and NEXT_NONE NOT YET RULED in that case. That reading "
+        "of R46-01 is the orchestrator's interpretation, not a ruling, and nothing is inferred "
+        "from either answer."
+    )
+    assert _questions_problems(rendered) == []
+    section = p.packet_section(rendered, p.HEADING_QUESTIONS)
+    assert p.block_problems(section, repository_root=ROOT) == []
+    claude = _claude()
+    for text in (p.PAIR_RULE_DISCLOSURE, *p.HOW_STATEMENTS):
+        assert p.ruling_text_problems(text, claude) == [], text
+        assert p.unmeasured_number_problems(text) == [], text
+        assert p.assessment_problems(text) == [], text
+
+    question = "question: " + p.g.QUESTIONS["ACCEPT"]
+    changed = rendered.replace("> " + question, "> " + question[:-1] + ",", 1)
+    assert changed != rendered
+    assert _questions_problems(changed) == ["ACCEPT: the call entry differs"]
+    assert p.block_problems(changed, repository_root=ROOT) == [
+        "derived ASK-ACCEPT: body differs from its recomputation"
+    ]
+    first = rendered.replace(p.PAIR_RULE_DISCLOSURE + "\n", "", 1)
+    assert _questions_problems(first) == [
+        "the pair-rule disclosure is not once in How the questions are asked"
+    ]
+    head, _, tail = rendered.rpartition(p.PAIR_RULE_DISCLOSURE + "\n")
+    assert _questions_problems(head + tail) == [
+        "the pair-rule disclosure is not once before Call 1"
+    ]

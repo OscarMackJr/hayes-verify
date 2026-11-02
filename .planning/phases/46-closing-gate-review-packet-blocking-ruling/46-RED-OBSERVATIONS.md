@@ -1316,3 +1316,49 @@ GREEN, `tests/test_v6_closing_packet.py` alone:
 ```
 28 passed in 173.80s (0:02:53)
 ```
+
+## Round-2 review fix WR46R2-02 -- the remaining routes around the number sweep are closed
+
+Finding: a code span shaped like a path or a file name was removed whether or not it named
+anything; an end marker with no open block was skipped by the number sweep and ignored by the
+block reader; FIG ids were never pinned. Found while fixing, of the same shape: a derived block's
+id was not pinned either.
+
+Fix:
+- A code span is removed only when it has the reference shape and names something tracked at the
+  evaluation commit: a rooted path or directory (a node id after `::` aside), or the bare name of
+  a tracked file (`References`, `_known_reference`).
+- `find_quote_blocks` raises on an end marker outside any block (`ORPHAN_END_PROBLEM`), so
+  `block_problems` reports it.
+- `fig_table()` pins every FIG row the renderer writes, (id, kind, locator, path), from the same
+  row constants the renderer now uses; `figure_problems` reports a line that is not one row
+  (`FIG_TABLE_PROBLEM`). A caller may pass `figs=` for planted rows.
+- `derived_id(kind, locator, path)` gives the one id a pinned derived block may carry;
+  `block_problems` reports any other (`DERIVED_ID_PROBLEM`).
+
+Phase 46's own test inputs changed with it, none of them an assertion of a test that existed
+before Phase 46: the planted derived blocks are now named as their locators give (`STATES`,
+`ITEM-QUESTION-ACCEPT`), the planted FIG lines pass their own table, and the `_REFERENCE_SPAN_RE`
+disarm leg now plants a tracked name outside the span shape (`19-V2_1-NODE-IDS.txt`), since an
+untracked span is kept by the existence check whatever the shape rule says.
+
+RED: `test_the_round_two_routes_around_the_number_sweep_are_closed` over the code before the fix,
+failing on its own assertion (`AssertionError: The gate holds `tests/13-of-14` answers.`, `assert
+[] == ['line 1: unm...14` answers.']`):
+
+```
+1 failed in 0.62s
+```
+
+Load-bearing legs, each through the `monkeypatch` fixture parameter and restored by `undo()`:
+`_known_reference` returning True lets the three span plants through; `_fig_table_problem`
+returning None lets the FIG id plant through; `_derived_id_problem` returning None lets the
+derived id plant through. Each orphan end marker is reported alone and appended to the committed
+packet. The committed packet's FIG rows equal `fig_table()`, and each derived block's id equals
+`derived_id(...)`.
+
+GREEN, both Phase 46 files (the packet re-rendered, unchanged):
+
+```
+82 passed in 185.50s (0:03:05)
+```

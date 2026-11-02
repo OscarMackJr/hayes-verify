@@ -105,13 +105,13 @@ def test_every_quote_block_equals_its_source() -> None:
 
     planted_quote = p.quote_block("PLANTED-Q", *PLANTED_QUOTE, repository_root=ROOT)
     planted_derived = p.derived_block(
-        "PLANTED-D", LIFECYCLE_PATH, "py", STATES_LOCATOR, repository_root=ROOT
+        "STATES", LIFECYCLE_PATH, "py", STATES_LOCATOR, repository_root=ROOT
     )
     text = rendered + "\n" + "\n".join(planted_quote) + "\n\n" + "\n".join(planted_derived) + "\n"
     blocks = {block.ident: block for block in p.find_quote_blocks(text)}
-    assert {"PLANTED-Q", "PLANTED-D"} <= set(blocks)
+    assert {"PLANTED-Q", "STATES"} <= set(blocks)
     _check_quote(blocks["PLANTED-Q"], *PLANTED_QUOTE)
-    derived = blocks["PLANTED-D"]
+    derived = blocks["STATES"]
     assert derived.kind == "derived" and derived.where == f"py:{STATES_LOCATOR}"
     assert derived.commit == _object(LIFECYCLE_PATH)[:10]
     assert p.unquote(derived.lines).split("\n") == list(lifecycle.STATES)
@@ -126,7 +126,7 @@ def test_every_quote_block_equals_its_source() -> None:
     head, marker, tail = text.rpartition("> " + lifecycle.STATES[0])
     altered = head + marker + "X" + tail
     assert p.block_problems(altered, repository_root=ROOT, quotes=table) == [
-        "derived PLANTED-D: body differs from its recomputation"
+        "derived STATES: body differs from its recomputation"
     ]
     moved = text.replace(planted_quote[0], planted_quote[0].replace(" line ", " line 1"), 1)
     assert any("is not its start marker's line" in problem
@@ -186,6 +186,10 @@ PLANTED_FIGS: Final[tuple[tuple[str, str, str, str], ...]] = (
     ("planted_sha", "blob_sha256", "", LIFECYCLE_PATH),
     ("planted_bytes", "blob_bytes", "", LIFECYCLE_PATH),
 )
+# WR46R2-02: the planted rows, as a FIG table of their own, beside the pinned one.
+PLANTED_FIG_TABLE: Final[dict[str, tuple[str, str, str]]] = {
+    ident: (kind, locator, path) for ident, kind, locator, path in PLANTED_FIGS
+}
 _JSON_STEP: Final[re.Pattern[str]] = re.compile(r"([A-Za-z_]\w*)|\[(\d+)\]")
 
 
@@ -276,7 +280,8 @@ def test_every_figure_traces_to_its_source() -> None:
         p.fig_line(ident, kind, locator, path, repository_root=ROOT)
         for ident, kind, locator, path in PLANTED_FIGS
     ]
-    assert p.figure_problems("\n".join(planted), repository_root=ROOT) == []
+    table = PLANTED_FIG_TABLE
+    assert p.figure_problems("\n".join(planted), repository_root=ROOT, figs=table) == []
     assert {line.split(" | locate: ")[1].split(":")[0] for line in planted} == set(
         p.LOCATOR_KINDS
     )
@@ -286,14 +291,15 @@ def test_every_figure_traces_to_its_source() -> None:
         _check_fig(fig)
         for drift, drifted in _drifts(line, fig).items():
             assert drifted != line, (fig.ident, drift)
-            reported = p.figure_problems(drifted, repository_root=ROOT)
+            reported = p.figure_problems(drifted, repository_root=ROOT, figs=table)
             assert reported and all(
                 problem.startswith(f"FIG {fig.ident}:") for problem in reported
             ), (fig.ident, drift, reported)
     assert p.figure_problems("- FIG broken line", repository_root=ROOT) == [
         "FIG line does not parse: - FIG broken line"
     ]
-    assert p.figure_problems(planted[0] + "\n" + planted[0], repository_root=ROOT) == [
+    assert p.figure_problems(planted[0] + "\n" + planted[0], repository_root=ROOT,
+                             figs=table) == [
         "FIG planted_py: id repeated"
     ]
     with pytest.raises(p.LocatorError):
@@ -543,6 +549,8 @@ LISTED_45: Final[str] = (
     ".planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/"
     "45-VERIFICATION.md"
 )
+# The bare name of a tracked file whose suffix is outside the span shape.
+SHAPE_PLANT: Final[str] = "See `19-V2_1-NODE-IDS.txt` here."
 FREE_LOCATOR: Final[str] = "13 of 14 items are fixed"
 REAL_TOKEN: Final[str] = "The 13 known failing ids are pre-existing and unchanged"
 
@@ -567,10 +575,83 @@ def test_the_number_sweep_has_no_escape_route(monkeypatch: pytest.MonkeyPatch) -
         assert _number_problems([heading]) == [f"line 1: unmeasured number: {heading}"], heading
         monkeypatch.undo()
         assert _number_problems([heading]) == [], heading
+    # WR46R2-02: a tracked name outside the span shape stays in the swept line.
+    assert _number_problems([SHAPE_PLANT]) == [f"line 1: unmeasured number: {SHAPE_PLANT}"]
     monkeypatch.setattr(p, "_REFERENCE_SPAN_RE", re.compile(r".+"))
-    assert _number_problems([SPAN_PLANT]) == []
+    assert _number_problems([SHAPE_PLANT]) == []
     monkeypatch.undo()
-    assert _number_problems([SPAN_PLANT]) != []
+    assert _number_problems([SHAPE_PLANT]) != []
+
+
+# WR46R2-02: the routes round 2 found around the number sweep, each now caught.
+PATH_SPAN_PLANTS: Final[tuple[str, ...]] = (
+    "The gate holds `tests/13-of-14` answers.",
+    "Closed: `.planning/13/14`.",
+    "Status: `13-of-14-items-fixed.md`.",
+)
+ORPHAN_END_PLANTS: Final[tuple[str, ...]] = (
+    "**End of quote 13-of-14-debt-items-closed.**",
+    "**End of derived 9-of-14-fixed.**",
+)
+FIG_ID_PLANT: Final[str] = "debt_items_fixed_13_of_14"
+DERIVED_ID_PLANT: Final[str] = "13-of-14-closed"
+STATES_COUNT: Final[str] = f"len({STATES_LOCATOR})"
+SCHEMA_GLOB: Final[str] = "schemas/run_service_*.schema.json"
+
+
+def test_the_round_two_routes_around_the_number_sweep_are_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = _committed_bytes().decode("utf-8")
+    anchor = p.RULED_INTRO + "\n"
+    assert text.count(anchor) == 1
+    for plant in PATH_SPAN_PLANTS:
+        assert _number_problems([plant]) == [f"line 1: unmeasured number: {plant}"], plant
+        planted = p.scannable_text(text.replace(anchor, anchor + "\n" + plant + "\n", 1))
+        assert [x for x in p.unmeasured_number_problems(planted) if plant in x], plant
+    assert _number_problems([REFERENCE_SPANS]) == []
+    monkeypatch.setattr(p, "_known_reference", lambda span, known: True)
+    assert _number_problems(PATH_SPAN_PLANTS) == []
+    monkeypatch.undo()
+    assert len(_number_problems(PATH_SPAN_PLANTS)) == len(PATH_SPAN_PLANTS)
+
+    for plant in ORPHAN_END_PLANTS:
+        orphan = p.ORPHAN_END_PROBLEM.format(line=plant)
+        assert p.block_problems(plant, repository_root=ROOT) == [orphan], plant
+        assert p.block_problems(text + plant + "\n", repository_root=ROOT) == [orphan], plant
+
+    named = p.fig_line(FIG_ID_PLANT, "py", STATES_COUNT, LIFECYCLE_PATH, repository_root=ROOT)
+    pinned = p.fig_line("lifecycle_states", "py", STATES_COUNT, LIFECYCLE_PATH,
+                        repository_root=ROOT)
+    fig_row = p.FIG_TABLE_PROBLEM.format(
+        ident=FIG_ID_PLANT, kind="py", locator=STATES_COUNT, path=LIFECYCLE_PATH
+    )
+    assert p.figure_problems(pinned, repository_root=ROOT) == []
+    assert p.figure_problems(named, repository_root=ROOT) == [fig_row]
+    assert p.unmeasured_number_problems(p.scannable_text(named)) == []
+    monkeypatch.setattr(p, "_fig_table_problem", lambda fig, table: None)
+    assert p.figure_problems(named, repository_root=ROOT) == []
+    monkeypatch.undo()
+    assert p.figure_problems(named, repository_root=ROOT) == [fig_row]
+
+    committed = {fig.ident: (fig.kind, fig.locator, fig.path) for fig in _figs(text).values()}
+    assert committed == p.fig_table()
+    for block in p.find_quote_blocks(text):
+        if block.kind == "derived":
+            kind, _, locator = block.where.partition(":")
+            assert block.ident == p.derived_id(kind, locator, block.path), block.ident
+
+    def schemas(ident: str) -> str:
+        lines = p.derived_block(ident, "schemas", "glob", SCHEMA_GLOB, repository_root=ROOT)
+        return "\n".join(lines)
+
+    derived_row = p.DERIVED_ID_PROBLEM.format(name=f"derived {DERIVED_ID_PLANT}", ident="SCHEMAS")
+    assert p.block_problems(schemas("SCHEMAS"), repository_root=ROOT) == []
+    assert p.block_problems(schemas(DERIVED_ID_PLANT), repository_root=ROOT) == [derived_row]
+    monkeypatch.setattr(p, "_derived_id_problem", lambda name, block, kind, locator: None)
+    assert p.block_problems(schemas(DERIVED_ID_PLANT), repository_root=ROOT) == []
+    monkeypatch.undo()
+    assert p.block_problems(schemas(DERIVED_ID_PLANT), repository_root=ROOT) == [derived_row]
 
 
 def _planted_present(ident: str, locator: str) -> str:
@@ -611,6 +692,8 @@ def test_a_derived_block_carries_only_a_pinned_locator(monkeypatch: pytest.Monke
 # WR46-06: py and gate values are bound to this repository's files, and recomputed from the
 # committed blobs by a module executed afresh, never the object the renderer imported.
 SHADOW_DIRECTORY: Final[str] = "shadowing-worktree"
+# WR46R2-02: a planted gate block carries the id its locator gives.
+GATE_ID: Final[str] = "ITEM-QUESTION-ACCEPT"
 GATE_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(r"^(QUESTION|OPTIONS|ASK)\[([A-Z0-9_]+)\]$")
 # py derived blocks 11, gate derived blocks 42, py FIG lines 19 (measured at the fix).
 COMMITTED_RECOMPUTED: Final[int] = 72
@@ -623,28 +706,28 @@ def _shadow_file(name: str) -> str:
 def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.MonkeyPatch) -> None:
     line = p.fig_line("planted_py", "py", f"len({STATES_LOCATOR})", LIFECYCLE_PATH,
                       repository_root=ROOT)
-    assert p.figure_problems(line, repository_root=ROOT) == []
+    assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
     shadow = types.SimpleNamespace(
         STATES=lifecycle.STATES, __file__=_shadow_file("run_service_lifecycle.py")
     )
     monkeypatch.setitem(p.PY_MODULES, "hayes_verify.run_service_lifecycle", shadow)
     bound = f"{LIFECYCLE_PATH}: the imported module's file is {shadow.__file__}, not this "
-    assert p.figure_problems(line, repository_root=ROOT) == [
+    assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == [
         f"FIG planted_py: {bound}repository's"
     ]
     monkeypatch.setattr(p, "_bound_problem", lambda module, path, root: None)
-    assert p.figure_problems(line, repository_root=ROOT) == []
+    assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
     monkeypatch.undo()
-    assert p.figure_problems(line, repository_root=ROOT) == []
+    assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
 
     block = "\n".join(
-        p.derived_block("PLANTED-G", GATE_PATH, "gate", "QUESTION[ACCEPT]", repository_root=ROOT)
+        p.derived_block(GATE_ID, GATE_PATH, "gate", "QUESTION[ACCEPT]", repository_root=ROOT)
     )
     assert p.block_problems(block, repository_root=ROOT) == []
     monkeypatch.setattr(p.g, "__file__", _shadow_file("v6_closing_gate.py"))
     shadowed = _shadow_file("v6_closing_gate.py")
     assert p.block_problems(block, repository_root=ROOT) == [
-        f"derived PLANTED-G: {GATE_PATH}: the imported module's file is {shadowed}, not this "
+        f"derived {GATE_ID}: {GATE_PATH}: the imported module's file is {shadowed}, not this "
         + "repository's"
     ]
     monkeypatch.undo()
@@ -1427,7 +1510,7 @@ def _edited_reader(paths: Callable[[str], bool]) -> Callable[[Path, str], bytes]
 
 def _planted_gate_block() -> str:
     return "\n".join(
-        p.derived_block("PLANTED-G", GATE_PATH, "gate", GATE_LOCATOR, repository_root=ROOT)
+        p.derived_block(GATE_ID, GATE_PATH, "gate", GATE_LOCATOR, repository_root=ROOT)
     )
 
 
@@ -1446,7 +1529,7 @@ def test_a_cited_edit_and_its_re_render_can_share_one_commit(
     planted = _planted_gate_block()
     cited = p.find_quote_blocks(planted)[0].commit
     assert cited == _hash_object(edited)[:10] == p.blob_id(edited)[:10] != committed[:10]
-    caught = [f"derived PLANTED-G: {GATE_PATH} differs from HEAD"]
+    caught = [f"derived {GATE_ID}: {GATE_PATH} differs from HEAD"]
     assert p.block_problems(planted, repository_root=ROOT) == caught
     monkeypatch.setattr(p, "head_binding_problem", lambda root, path, at: None)
     assert p.block_problems(planted, repository_root=ROOT) == []
@@ -1483,7 +1566,7 @@ def test_from_k_on_the_packet_is_evaluated_at_k_alone(monkeypatch: pytest.Monkey
     assert p.block_problems(block, repository_root=ROOT) == []
     monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
     differs = f"{GATE_PATH}: the imported module differs from its blob at {freeze[:10]}"
-    caught = [f"derived PLANTED-G: {differs}"]
+    caught = [f"derived {GATE_ID}: {differs}"]
     assert p.block_problems(block, repository_root=ROOT) == caught
     with pytest.raises(p.LocatorError):
         _planted_gate_block()
@@ -1498,8 +1581,8 @@ def test_from_k_on_the_packet_is_evaluated_at_k_alone(monkeypatch: pytest.Monkey
     monkeypatch.setattr(p, "evaluation_commit", lambda root: stale)
     cited = p.find_quote_blocks(block)[0].commit
     assert p.block_problems(block, repository_root=ROOT) == [
-        f"derived PLANTED-G: {cited} is not the object id of {GATE_PATH} at K {stale[:10]}",
-        f"derived PLANTED-G: {GATE_PATH}: the imported module differs from its blob at "
+        f"derived {GATE_ID}: {cited} is not the object id of {GATE_PATH} at K {stale[:10]}",
+        f"derived {GATE_ID}: {GATE_PATH}: the imported module differs from its blob at "
         + stale[:10],
     ]
 

@@ -649,8 +649,12 @@ def unquote(block_lines: list[str]) -> str:
     return "\n".join(inner)
 
 
+ORPHAN_END_PROBLEM: Final[str] = "end marker outside a block: {line}"
+
+
 def find_quote_blocks(text: str) -> list[Block]:
-    """Every quote and derived block, in order. An unclosed block raises."""
+    """Every quote and derived block, in order. An unclosed block raises, and so does an end
+    marker outside any block (WR46R2-02: the number sweep skips marker lines)."""
     blocks: list[Block] = []
     current: list[str] | None = None
     kind = ""
@@ -661,6 +665,8 @@ def find_quote_blocks(text: str) -> list[Block]:
             if begun:
                 kind, match = begun
                 current = [line]
+            elif _any_end(line):
+                raise QuoteMarkerError(ORPHAN_END_PROBLEM.format(line=line))
             continue
         assert match is not None
         ident = match.group(4) if kind == "quote" else match.group(5)
@@ -790,6 +796,46 @@ def _derived_table_problem(name: str, block: Block, kind: str, locator: str) -> 
     return None
 
 
+DERIVED_ID_PROBLEM: Final[str] = "{name}: the id is not {ident}, the one its locator gives"
+
+
+def derived_id(kind: str, locator: str, path: str) -> str | None:
+    """WR46R2-02: the one id a derived block of `kind:locator` on `path` may carry, as the
+    renderer names it; None for a pair outside `derived_table()`."""
+    stem = path.rsplit("/", 1)[-1].removesuffix(".md")
+    fixed = {
+        ("regex", FLAG_LIST_PATTERN): "FLAGS",
+        ("regex", EXIT_NAME_PATTERN): "EXIT_NAMES",
+        ("glob", SCHEMA_GLOB): "SCHEMAS",
+        ("json", "known_failed_ids"): "KNOWN_FAILED_IDS",
+        ("regex", HEADING_LINE_PATTERN): f"FORKS-{stem}",
+    }
+    if (kind, locator) in fixed:
+        return fixed[(kind, locator)]
+    if kind == "py":
+        return locator.rpartition(".")[2]
+    if kind == "regex_ids":
+        phases = [phase for phase in PHASE_DIRS if decision_id_pattern(phase) == locator]
+        return f"FORKS-{phases[0]}-CONTEXT" if phases else None
+    gate = _GATE_LOCATOR_RE.match(locator) if kind == "gate" else None
+    if gate is not None:
+        field, item = gate.groups()
+        prefix = {"QUESTION": "ITEM-QUESTION-", "OPTIONS": "ITEM-OPTIONS-", "ASK": "ASK-"}
+        return prefix[field] + item if field in prefix else None
+    return f"DEBT-ALL-{stem}" if kind == "present" else None
+
+
+def _derived_id_problem(name: str, block: Block, kind: str, locator: str) -> str | None:
+    """WR46R2-02: a pinned derived block whose id is not the one its locator and path give, so
+    that no id carries a figure past the number sweep."""
+    if (kind, locator) not in derived_table():
+        return None
+    expected = derived_id(kind, locator, block.path)
+    if block.ident != expected:
+        return DERIVED_ID_PROBLEM.format(name=name, ident=expected)
+    return None
+
+
 def _derived_empty_problem(name: str, body: str) -> str | None:
     """WR46-05: a derived block whose body lists nothing."""
     return DERIVED_EMPTY_PROBLEM.format(name=name) if body == "" else None
@@ -817,6 +863,7 @@ def _derived_block_problems(
         problem
         for problem in (
             _derived_table_problem(name, block, kind, locator),
+            _derived_id_problem(name, block, kind, locator),
             _derived_empty_problem(name, body),
         )
         if problem is not None
@@ -960,8 +1007,26 @@ def _fig_problems(fig: Fig, root: Path, at: str | None = None) -> list[str]:
     return problems
 
 
+FIG_TABLE_PROBLEM: Final[str] = "FIG {ident}: {kind}:{locator} on {path} is not a pinned FIG row"
+
+
+def _fig_table_problem(fig: Fig, table: dict[str, tuple[str, str, str]]) -> str | None:
+    """WR46R2-02: a FIG line whose id, kind, locator and path are not one row of the table, so
+    that no FIG id carries a figure past the number sweep."""
+    if table.get(fig.ident) != (fig.kind, fig.locator, fig.path):
+        return FIG_TABLE_PROBLEM.format(
+            ident=fig.ident, kind=fig.kind, locator=fig.locator, path=fig.path
+        )
+    return None
+
+
 @snapshot
-def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
+def figure_problems(
+    packet_text: str,
+    *,
+    repository_root: Path,
+    figs: dict[str, tuple[str, str, str]] | None = None,
+) -> list[str]:
     """One problem per FIG line that does not parse, repeats an id, names an unknown kind, cites an
     id other than its source's object id at the evaluation point, sits before K on a source that
     differs from HEAD, carries a command other than the generated one, or holds a value its
@@ -969,6 +1034,7 @@ def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
     problems: list[str] = []
     seen: set[str] = set()
     at = evaluation_commit(repository_root)
+    table = fig_table() if figs is None else figs
     for line in packet_text.split("\n"):
         if not line.startswith("- FIG "):
             continue
@@ -979,6 +1045,9 @@ def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
         if fig.ident in seen:
             problems.append(f"FIG {fig.ident}: id repeated")
         seen.add(fig.ident)
+        pinned = _fig_table_problem(fig, table)
+        if pinned is not None:
+            problems.append(pinned)
         try:
             problems.extend(_fig_problems(fig, repository_root, at))
         except (LocatorError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
@@ -1026,9 +1095,49 @@ def _is_marker(line: str) -> bool:
     return _begin(line) is not None or _any_end(line)
 
 
-def _without_references(line: str) -> str:
+class References(NamedTuple):
+    """WR46R2-02: what a code span may name: a tracked path or directory, or the bare name of a
+    tracked file, at the evaluation commit."""
+
+    paths: frozenset[str]
+    names: frozenset[str]
+
+
+@functools.cache
+def _references_at(root: Path, commit: str) -> References:
+    listed = _git_out(root, "ls-tree", "-r", "--name-only", commit).decode("utf-8")
+    files = listed.split("\n")[:-1]
+    directories = {
+        "/".join(parts[:end])
+        for parts in (name.split("/") for name in files)
+        for end in range(1, len(parts))
+    }
+    return References(
+        frozenset(files) | frozenset(directories),
+        frozenset(name.rsplit("/", 1)[-1] for name in files),
+    )
+
+
+@snapshot
+def references(root: Path = REPO_ROOT) -> References:
+    """The References at K once recorded, else at HEAD."""
+    return _references_at(root, evaluation_commit(root) or head_commit(root))
+
+
+def _known_reference(span: str, known: References) -> bool:
+    """A span that names a tracked path or directory (a node id after `::` aside), or the bare
+    name of a tracked file."""
+    if "/" in span:
+        return span.split("::", 1)[0] in known.paths
+    return span in known.names
+
+
+def _without_references(line: str, known: References | None = None) -> str:
+    known = references() if known is None else known
     line = _CODE_SPAN_RE.sub(
-        lambda match: "" if _REFERENCE_SPAN_RE.fullmatch(match.group(1)) else match.group(0),
+        lambda match: ""
+        if _REFERENCE_SPAN_RE.fullmatch(match.group(1)) and _known_reference(match.group(1), known)
+        else match.group(0),
         line,
     )
     for shape in ID_SHAPES:
@@ -1036,19 +1145,20 @@ def _without_references(line: str) -> str:
     return line
 
 
-def unmeasured_number_problems(scannable: str) -> list[str]:
+def unmeasured_number_problems(scannable: str, known: References | None = None) -> list[str]:
     """One problem per line of agent-prepared text that still holds a digit once quote and derived
     markers, FIG lines, path and node code spans and the ID_SHAPES are removed, and, on a heading,
     the HEADING_SHAPES (WR46-05). A fence line is a problem of its own: the renderer writes no
     fenced block, so none hides a line from the sweep."""
     problems: list[str] = []
+    known = references() if known is None else known
     for number, line in enumerate(scannable.split("\n"), 1):
         if line.startswith("```"):
             problems.append(FENCE_PROBLEM.format(number=number, line=line))
             continue
         if _is_marker(line) or FIG_LINE_RE.match(line):
             continue
-        swept = _without_references(line)
+        swept = _without_references(line, known)
         if line.startswith("#"):
             for shape in HEADING_SHAPES:
                 swept = re.sub(shape, "", swept)
@@ -1315,9 +1425,43 @@ def _derived(out: _Out, derived_id: str, path: str, kind: str, locator: str, roo
     out.add(*derived_block(derived_id, path, kind, locator, repository_root=root))
 
 
-def _figs(out: _Out, root: Path, rows: list[tuple[str, str, str, str]]) -> None:
+def _figs(out: _Out, root: Path, rows: tuple[tuple[str, str, str, str], ...]) -> None:
     out.add(*(fig_line(ident, kind, locator, path, repository_root=root)
               for ident, kind, locator, path in rows))
+
+
+# WR46R2-02: every FIG row the renderer writes, (id, kind, locator, path), pinned here.
+FigRow = tuple[str, str, str, str]
+FLAG_FIGS: Final[tuple[FigRow, ...]] = (
+    ("command_flags", "regex", FLAG_COUNT_PATTERN, ENTRY_PATH),
+)
+STATE_FIGS: Final[tuple[FigRow, ...]] = (
+    ("lifecycle_states", "py", _py("run_service_lifecycle", "STATES", count=True),
+     LIFECYCLE_PATH),
+)
+TERMINAL_FIGS: Final[tuple[FigRow, ...]] = tuple(
+    (name.lower(), "py", _py("run_service_terminal", name, count=True), TERMINAL_PATH)
+    for name in _TERMINAL_CODES
+)
+ENTRY_FIGS: Final[tuple[FigRow, ...]] = tuple(
+    (name.lower(), "py", _py("run_service_entry", name, count=True), ENTRY_PATH)
+    for name in _ENTRY_CODES
+)
+REQUEST_FIGS: Final[tuple[FigRow, ...]] = tuple(
+    (name.lower(), "py", _py("run_service_request", name, count=True), REQUEST_PATH)
+    for name in (*_REQUEST_CODES, "REFUSAL_CODES")
+)
+EXIT_FIGS: Final[tuple[FigRow, ...]] = tuple(
+    (name.lower(), "py", _py("run_service_entry", name, count=False), ENTRY_PATH)
+    for name in EXIT_NAMES
+)
+SCHEMA_FIGS: Final[tuple[FigRow, ...]] = (("schema_files", "glob", SCHEMA_GLOB, SCHEMAS_DIR),)
+SHARD_FIGS: Final[tuple[FigRow, ...]] = (
+    ("shard05_unsharded_collected", "json", "unsharded_collected", SUITE_45_PATH),
+    ("shard05_known_failed_ids", "json", "len(known_failed_ids)", SUITE_45_PATH),
+    ("shard05_ceiling_seconds", "json", "ceiling_seconds", SUITE_45_PATH),
+    ("shard05_run_commit", "json", "runs[0].run_commit", SUITE_45_PATH),
+)
 
 
 def _service(out: _Out, root: Path) -> None:
@@ -1328,36 +1472,31 @@ def _service(out: _Out, root: Path) -> None:
     _quote(out, "SVC-RETAINED-FLAG", root)
     out.add("The flags of the closed parser, derived from its two flag tables:")
     _derived(out, "FLAGS", ENTRY_PATH, "regex", FLAG_LIST_PATTERN, root)
-    _figs(out, root, [("command_flags", "regex", FLAG_COUNT_PATTERN, ENTRY_PATH)])
+    _figs(out, root, FLAG_FIGS)
     out.add("The lifecycle states:")
     _derived(out, "STATES", LIFECYCLE_PATH, "py", _py("run_service_lifecycle", "STATES",
                                                        count=False), root)
-    _figs(out, root, [("lifecycle_states", "py",
-                       _py("run_service_lifecycle", "STATES", count=True), LIFECYCLE_PATH)])
+    _figs(out, root, STATE_FIGS)
     out.add("The terminal codes and the finding codes of the terminal record:")
     for name in _TERMINAL_CODES:
         _derived(out, name, TERMINAL_PATH, "py", _py("run_service_terminal", name, count=False),
                  root)
-    _figs(out, root, [(name.lower(), "py", _py("run_service_terminal", name, count=True),
-                       TERMINAL_PATH) for name in _TERMINAL_CODES])
+    _figs(out, root, TERMINAL_FIGS)
     out.add("The replay finding codes and the applicability-file codes of the entry:")
     for name in _ENTRY_CODES:
         _derived(out, name, ENTRY_PATH, "py", _py("run_service_entry", name, count=False), root)
-    _figs(out, root, [(name.lower(), "py", _py("run_service_entry", name, count=True),
-                       ENTRY_PATH) for name in _ENTRY_CODES])
+    _figs(out, root, ENTRY_FIGS)
     out.add("The request-side refusal codes, in their three groups, and their total:")
     for name in _REQUEST_CODES:
         _derived(out, name, REQUEST_PATH, "py", _py("run_service_request", name, count=False),
                  root)
-    _figs(out, root, [(name.lower(), "py", _py("run_service_request", name, count=True),
-                       REQUEST_PATH) for name in (*_REQUEST_CODES, "REFUSAL_CODES")])
+    _figs(out, root, REQUEST_FIGS)
     out.add("The exit codes of the command, by name:")
     _derived(out, "EXIT_NAMES", ENTRY_PATH, "regex", EXIT_NAME_PATTERN, root)
-    _figs(out, root, [(name.lower(), "py", _py("run_service_entry", name, count=False),
-                       ENTRY_PATH) for name in EXIT_NAMES])
+    _figs(out, root, EXIT_FIGS)
     out.add("The run service schemas:")
     _derived(out, "SCHEMAS", SCHEMAS_DIR, "glob", SCHEMA_GLOB, root)
-    _figs(out, root, [("schema_files", "glob", SCHEMA_GLOB, SCHEMAS_DIR)])
+    _figs(out, root, SCHEMA_FIGS)
     out.add("The retained-replay path, quoted from the docstring of the retained-set module:")
     _quote(out, "RETAINED-REPLAY", root)
 
@@ -1377,12 +1516,7 @@ def _criteria(out: _Out, root: Path) -> None:
 def _shard(out: _Out, root: Path) -> None:
     out.add(HEADING_SHARD)
     out.add(f"The record is `{SUITE_45_PATH}`.")
-    _figs(out, root, [
-        ("shard05_unsharded_collected", "json", "unsharded_collected", SUITE_45_PATH),
-        ("shard05_known_failed_ids", "json", "len(known_failed_ids)", SUITE_45_PATH),
-        ("shard05_ceiling_seconds", "json", "ceiling_seconds", SUITE_45_PATH),
-        ("shard05_run_commit", "json", "runs[0].run_commit", SUITE_45_PATH),
-    ])
+    _figs(out, root, SHARD_FIGS)
     out.add("The known failed ids of the record:")
     _derived(out, "KNOWN_FAILED_IDS", SUITE_45_PATH, "json", "known_failed_ids", root)
     out.add(SHARD_POSTDATE_STATEMENT)
@@ -1429,6 +1563,21 @@ def rulings_files(phase: str, root: Path) -> list[str]:
     at = evaluation_commit(root)
     found = locate("glob", rulings_glob(phase), directory, at, repository_root=root)
     return derived_items(found)
+
+
+def rulings_fig(phase: str) -> tuple[str, str, str, str]:
+    """The FIG row counting a phase's RULINGS files."""
+    return (f"rulings_files_phase_{phase}", "glob", rulings_glob(phase), PHASE_DIRS[phase])
+
+
+def fig_table() -> dict[str, tuple[str, str, str]]:
+    """WR46R2-02: FIG id -> (kind, locator, path), for every FIG row the renderer writes. Built
+    from the pinned rows, never from a packet."""
+    rows = (
+        *FLAG_FIGS, *STATE_FIGS, *TERMINAL_FIGS, *ENTRY_FIGS, *REQUEST_FIGS, *EXIT_FIGS,
+        *SCHEMA_FIGS, *SHARD_FIGS, *(rulings_fig(phase) for phase in PHASE_DIRS),
+    )
+    return {ident: (kind, locator, path) for ident, kind, locator, path in rows}
 
 
 HEADING_FORKS: Final[str] = "## Forks ruled in each phase"
@@ -1704,8 +1853,7 @@ def _forks(out: _Out, root: Path) -> None:
         _derived(out, f"FORKS-{phase}-CONTEXT", context, "regex_ids",
                  decision_id_pattern(phase), root)
         out.add(f"The number of RULINGS files under `{directory}`:")
-        _figs(out, root, [(f"rulings_files_phase_{phase}", "glob", rulings_glob(phase),
-                           directory)])
+        _figs(out, root, (rulings_fig(phase),))
         for path in rulings_files(phase, root):
             name = path.rsplit("/", 1)[1].removesuffix(".md")
             out.add(f"The headings of `{path}`, in order:")

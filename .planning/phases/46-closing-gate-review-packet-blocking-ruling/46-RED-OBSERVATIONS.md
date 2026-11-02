@@ -1430,3 +1430,33 @@ GREEN, `tests/test_v6_closing_gate.py` alone (the packet module and the packet a
 ```
 55 passed in 10.40s
 ```
+
+## Round-2 review fix IN46R2-01 -- the ruling commit's place in the sequence is a committed check
+
+Finding: one edit to the date makes a rehearsed form pass the strict gate; the text alone cannot
+tell agent text from a relayed answer, and the 46-08 step-8 commands were the only sequence check.
+
+Fix, in `tests/test_v6_closing_gate.py`: `_ruling_commit_problems(freeze)` turns step 8 into a
+committed check. While the record at HEAD is the skeleton it reports nothing. Otherwise R, the
+last commit touching the record, must touch the record alone, and its only parent must be the
+ledger commit that recorded K. This makes a wrong ruling commit a red test. It is not proof that a
+developer ruled, and the record still carries no ruling written by any agent.
+
+RED: `test_the_ruling_commit_follows_the_freeze_ledger_commit` over a draft whose
+`_ruling_commit_problems` returned [], failing on its own assertion (`assert [] ==
+['cb088f279a:... recording K']`):
+
+```
+1 failed in 0.70s
+```
+
+Planted cases, real commits of this phase: c635466962 recorded 46-RULINGS-EXECUTE.md alone on
+cb088f279a, which recorded the stand-in ledger line (holds); cb088f279a as R (both problems).
+Load-bearing leg: `_commit_files` and `_parents` replaced through the `monkeypatch` fixture
+parameter silence both problems; `undo()` restores them.
+
+GREEN, `tests/test_v6_closing_gate.py` alone (the packet module and the packet are unchanged):
+
+```
+56 passed in 11.03s
+```

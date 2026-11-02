@@ -1474,6 +1474,64 @@ def test_the_freeze_commit_is_the_one_before_its_ledger_commit(monkeypatch) -> N
     assert _freeze_line_problems(OTHER_K, ledger=PLANTED_LEDGER, line=PLANTED_LINE) == parent
 
 
+# IN46R2-01: once the record at HEAD is no longer the skeleton, the last commit touching it (R)
+# holds the record alone, and its only parent is the ledger commit that recorded K. This is
+# 46-08's step-8 sequence as a committed check; it is not proof that a developer ruled. The
+# planted case is real: c635466962 recorded 46-RULINGS-EXECUTE.md alone, on cb088f279a.
+RULING_FILES_PROBLEM: Final[str] = "{ruling}: the ruling commit R touches more than the record"
+RULING_PARENT_PROBLEM: Final[str] = "{ruling}: R's only parent is not the commit recording K"
+PLANTED_RECORD: Final[str] = (
+    f"{g.PHASE_DIR.relative_to(g.REPO_ROOT).as_posix()}/46-RULINGS-EXECUTE.md"
+)
+PLANTED_R: Final[str] = "c635466962aaede2ed0af3a41ba0387cf5bd2cea"
+NOT_R: Final[str] = "cb088f279a23dfabb12578e8c6a53d6964c5d439"
+
+
+def _ruling_commit_problems(
+    freeze: str,
+    *,
+    record: str = g.CHECKPOINT_RELATIVE_PATH,
+    ledger: str = g.LEDGER_RELATIVE_PATH,
+    line: str | None = None,
+    ruling: str | None = None,
+) -> list[str]:
+    """R holds the record alone and follows the ledger commit that recorded K; nothing while the
+    record at HEAD is the skeleton."""
+    root = g.REPO_ROOT
+    if ruling is None:
+        head = reader.resolve_head_commit(repository_root=root)
+        if _blob_at(head, record) == g.render_checkpoint_skeleton().encode("utf-8"):
+            return []
+        ruling = packet._git_out(root, "log", "-1", "--format=%H", head, "--", record).decode(
+            "ascii"
+        ).strip()
+    line = FREEZE_LABEL + freeze if line is None else line
+    holder = _first_holder(ledger, line)
+    problems: list[str] = []
+    if _commit_files(ruling) != {record}:
+        problems.append(RULING_FILES_PROBLEM.format(ruling=ruling[:10]))
+    if holder is None or _parents(ruling) != [holder]:
+        problems.append(RULING_PARENT_PROBLEM.format(ruling=ruling[:10]))
+    return problems
+
+
+def test_the_ruling_commit_follows_the_freeze_ledger_commit(monkeypatch) -> None:
+    assert _ruling_commit_problems(_freeze_commit_for_test()) == []
+    planted = {"record": PLANTED_RECORD, "ledger": PLANTED_LEDGER, "line": PLANTED_LINE}
+    assert _ruling_commit_problems(PLANTED_K, **planted, ruling=PLANTED_R) == []
+    caught = [
+        RULING_FILES_PROBLEM.format(ruling=NOT_R[:10]),
+        RULING_PARENT_PROBLEM.format(ruling=NOT_R[:10]),
+    ]
+    assert _ruling_commit_problems(PLANTED_K, **planted, ruling=NOT_R) == caught
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "_commit_files", lambda commit: frozenset({PLANTED_RECORD}))
+    monkeypatch.setattr(module, "_parents", lambda commit: [NOT_R])
+    assert _ruling_commit_problems(PLANTED_K, **planted, ruling=NOT_R) == []
+    monkeypatch.undo()
+    assert _ruling_commit_problems(PLANTED_K, **planted, ruling=NOT_R) == caught
+
+
 def test_the_transport_allowlist_is_unchanged_over_committed_trees() -> None:
     freeze = _freeze_commit_for_test()
     assert _reaches_head(freeze)

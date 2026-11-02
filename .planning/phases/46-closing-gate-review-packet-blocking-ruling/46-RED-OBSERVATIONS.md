@@ -966,3 +966,29 @@ Both Phase 46 files, with the re-rendered packet on disk, before this commit:
 ```
 66 passed in 156.88s (0:02:36)
 ```
+
+## Round-1 review fix WR46-02 -- K must hold the frozen surface
+
+Finding: the SC3 tests accepted any K reaching HEAD with the opening commit as an ancestor, so
+K = the opening commit compared the opening blob with itself.
+
+Fix: `_freeze_surface_problems(K)` in `tests/test_v6_closing_gate.py` reports a K equal to
+`OPENING_COMMIT`, a K at which the committed packet (`FROZEN_PATHS`) is absent or differs from its
+blob at HEAD, and a K at which the record is absent or is not the unruled skeleton byte for byte.
+`test_the_freeze_commit_holds_the_frozen_surface` applies it to the K the SC3 tests use (HEAD
+until plan 46-08 records K). Every planted K is read by `freeze_commit` from an in-memory ledger
+text; the ledger on disk holds no freeze line.
+
+RED: both new tests over a draft whose `_freeze_surface_problems` returned `[]`, each failing on
+its own assertion (`assert [] == ['the freeze ...6cd445424098']` for K = the opening commit):
+
+```
+2 failed in 0.82s
+```
+
+GREEN, `tests/test_v6_closing_gate.py` alone: `52 passed in 6.59s`. Planted K values and their
+problems: the opening commit (opening, packet absent, record absent; `_claude_problems` of it is
+`[]`, the vacuous case); 40eeeb21cf (packet absent, record absent); 9fcba6807a (the packet before
+the round-1 fixes: differs from HEAD). Load-bearing leg: `FROZEN_PATHS` set to `()` through the
+`monkeypatch` fixture parameter lets 9fcba6807a pass; `undo()` reports it again. `ruff check`:
+`All checks passed!`.

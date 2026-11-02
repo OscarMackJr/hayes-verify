@@ -1270,6 +1270,76 @@ def test_the_claude_md_pin_is_load_bearing(monkeypatch) -> None:
     assert _claude_problems(_freeze_commit_for_test()) == []
 
 
+# WR46-02: K is the freeze commit only when it holds the frozen phase surface: the unruled record,
+# and the committed packet as it stands at HEAD. The opening commit, or any early ancestor, does
+# not, so SC3 cannot be met by comparing the opening blob with itself.
+FROZEN_PATHS: Final[tuple[str, ...]] = (g.PACKET_RELATIVE_PATH,)
+FREEZE_OPENING_PROBLEM: Final[str] = "the freeze commit K is the opening commit"
+# 46-01 Task 1 (no record, no packet) and 46-06 Task 3 (the packet before the round-1 fixes).
+EARLY_PHASE_COMMIT: Final[str] = "40eeeb21cf2a1cdd8ca178e96c0c766645925ebc"
+PRE_FIX_PACKET_COMMIT: Final[str] = "9fcba6807a55f35d76c3b587c7b3636b71880322"
+
+
+def _freeze_surface_problems(freeze: str) -> list[str]:
+    """Problems of a K that does not hold the frozen surface: K is the opening commit; a path of
+    FROZEN_PATHS is absent at K or differs from its blob at HEAD; the record at K is absent or is
+    not the unruled skeleton byte for byte."""
+    problems = [FREEZE_OPENING_PROBLEM] if freeze == g.OPENING_COMMIT else []
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    for path in FROZEN_PATHS:
+        try:
+            frozen = _blob_at(freeze, path)
+        except KeyError:
+            problems.append(f"{path}: absent at {freeze}")
+            continue
+        if frozen != _blob_at(head, path):
+            problems.append(f"{path}: differs between {freeze} and HEAD")
+    record = g.CHECKPOINT_RELATIVE_PATH
+    try:
+        recorded = _blob_at(freeze, record)
+    except KeyError:
+        return [*problems, f"{record}: absent at {freeze}"]
+    if recorded != g.render_checkpoint_skeleton().encode("utf-8"):
+        problems.append(f"{record}: not the unruled skeleton at {freeze}")
+    return problems
+
+
+def _planted_freeze(commit: str) -> str:
+    """K read by freeze_commit from an in-memory ledger text holding `commit`; never on disk."""
+    recorded = g.freeze_commit(f"## 46-08 Task 1\n\n{FREEZE_LABEL}{commit}\n\nmore text\n")
+    assert recorded == commit
+    return recorded
+
+
+def test_the_freeze_commit_holds_the_frozen_surface() -> None:
+    assert _freeze_surface_problems(_freeze_commit_for_test()) == []
+    packet, record = g.PACKET_RELATIVE_PATH, g.CHECKPOINT_RELATIVE_PATH
+    opening = _planted_freeze(g.OPENING_COMMIT)
+    assert _claude_problems(opening) == []
+    assert _freeze_surface_problems(opening) == [
+        FREEZE_OPENING_PROBLEM,
+        f"{packet}: absent at {opening}",
+        f"{record}: absent at {opening}",
+    ]
+    early = _planted_freeze(EARLY_PHASE_COMMIT)
+    assert _freeze_surface_problems(early) == [
+        f"{packet}: absent at {early}",
+        f"{record}: absent at {early}",
+    ]
+    stale = _planted_freeze(PRE_FIX_PACKET_COMMIT)
+    assert _freeze_surface_problems(stale) == [f"{packet}: differs between {stale} and HEAD"]
+
+
+def test_the_frozen_surface_check_is_load_bearing(monkeypatch) -> None:
+    stale = _planted_freeze(PRE_FIX_PACKET_COMMIT)
+    caught = [f"{g.PACKET_RELATIVE_PATH}: differs between {stale} and HEAD"]
+    assert _freeze_surface_problems(stale) == caught
+    monkeypatch.setattr(sys.modules[__name__], "FROZEN_PATHS", ())
+    assert _freeze_surface_problems(stale) == []
+    monkeypatch.undo()
+    assert _freeze_surface_problems(stale) == caught
+
+
 def test_the_transport_allowlist_is_unchanged_over_committed_trees() -> None:
     freeze = _freeze_commit_for_test()
     assert _reaches_head(freeze)

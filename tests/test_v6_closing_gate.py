@@ -516,6 +516,28 @@ def test_the_skeleton_writers_byte_check_is_load_bearing(tmp_path: Path, monkeyp
     assert target.read_bytes() == form
 
 
+# IN46R2-03: bytes that are not UTF-8 are no skeleton either; the writer says so, and leaves them.
+NON_UTF8_PLANT: Final[bytes] = b"\xff\xfe TEST INPUT -- not a developer statement\n"
+
+
+def test_the_skeleton_writer_refuses_bytes_that_are_not_utf8(
+    tmp_path: Path, monkeypatch
+) -> None:
+    target = tmp_path / "46-CHECKPOINT-CLOSING-GATE.md"
+    target.write_bytes(NON_UTF8_PLANT)
+    with pytest.raises((g.RulingPresentError, UnicodeDecodeError)) as caught:
+        g.write_skeleton(path=target)
+    assert caught.type is g.RulingPresentError
+    assert target.read_bytes() == NON_UTF8_PLANT
+    monkeypatch.setattr(g, "_existing_text", lambda data: data.decode("utf-8"))
+    with pytest.raises(UnicodeDecodeError):
+        g.write_skeleton(path=target)
+    monkeypatch.undo()
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    assert target.read_bytes() == NON_UTF8_PLANT
+
+
 def test_the_gate_module_imports_nothing_network_capable(tmp_path: Path) -> None:
     module = Path(g.__file__).resolve()
     assert imports.import_problems(module, repository_root=g.REPO_ROOT, strict=False) == []

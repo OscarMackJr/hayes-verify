@@ -858,12 +858,21 @@ def _is_skeleton_bytes(data: bytes) -> bool:
     return data == render_checkpoint_skeleton().encode("utf-8")
 
 
+def _existing_text(data: bytes) -> str:
+    """Round-2 review fix IN46R2-03: the existing file's text; bytes that are not UTF-8 are no
+    skeleton, and are refused as such rather than raising a decode error."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise RulingPresentError("the existing file is not UTF-8, so not the skeleton") from error
+
+
 def write_skeleton(path: Path = CHECKPOINT_PATH) -> None:
     """Write the skeleton, refusing to overwrite a file that holds anything but the unruled
     record: an existing file is left untouched unless it is the skeleton byte for byte."""
     if path.exists():
         data = path.read_bytes()
-        existing = data.decode("utf-8")
+        existing = _existing_text(data)
         if checkpoint_state(existing) != "NOT_PERFORMED" or asked_item_problems(existing):
             raise RulingPresentError(f"{path.name} holds a ruling or is not the skeleton")
         if not _is_skeleton_bytes(data):

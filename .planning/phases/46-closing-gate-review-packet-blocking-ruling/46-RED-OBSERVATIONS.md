@@ -1494,3 +1494,37 @@ GREEN, `tests/test_v6_closing_gate.py` alone, before the commit:
 ```
 57 passed in 10.40s
 ```
+
+## Round-2 review fix IN46R2-03 -- the skeleton writer refuses non-UTF-8 bytes as no skeleton
+
+At-commit run of the IN46R2-02 commit 50425a04aa (it edited the gate module and carried the
+packet's re-render), both Phase 46 files:
+
+```
+87 passed in 184.39s (0:03:04)
+```
+
+Finding: `write_skeleton` decoded an existing file before its byte check, so non-UTF-8 bytes
+raised `UnicodeDecodeError` instead of `RulingPresentError` (the file was left untouched).
+
+Fix, in `tests/v6_closing_gate.py`: `_existing_text(data)` decodes and turns a decode error into
+`RulingPresentError`; the file is still left untouched.
+
+RED: `test_the_skeleton_writer_refuses_bytes_that_are_not_utf8` over the code before the fix,
+failing on its own assertion (`assert <class 'UnicodeDecodeError'> is <class
+'v6_closing_gate.RulingPresentError'>`):
+
+```
+1 failed in 0.76s
+```
+
+Load-bearing leg: `_existing_text` replaced through the `monkeypatch` fixture parameter by a bare
+decode lets the `UnicodeDecodeError` through; `undo()` refuses with `RulingPresentError` again;
+the planted bytes are unchanged throughout.
+
+This commit edits the gate module and carries the packet's re-render (42 lines, the gate
+blocks' cited blob id). GREEN, `tests/test_v6_closing_gate.py` alone, before the commit:
+
+```
+58 passed in 11.06s
+```

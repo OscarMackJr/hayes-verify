@@ -50,3 +50,24 @@ orchestrator's.
 **Option selected (verbatim):** "Fix cheap ones too"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01.
+
+## R46-08 -- disposition of the round-2 Warnings (46-REVIEW-R2.md, cb088f279a)
+
+**Question as asked:** "Review round 2 (46-REVIEW-R2.md, cb088f279a) confirmed every round-1 failure scenario closed. It found 1 Critical, which is fixed before K regardless. CR46R2-01: the packet binds to the last-touch commit of 51 paths, so every gate fix leaves the packet test red, and after K the packet test and the frozen-surface test cannot both pass. Suggested fix: cite blob ids, evaluated at K. It also found 4 Warnings. WR46R2-01: the FIG-command test runs command strings from the committed packet before checking them against the generator. WR46R2-02: four remaining ways around the number sweep. WR46R2-03: the record half of the K check has no negative control. WR46R2-04: the present-set regex accepts prose. What should happen with the 4 Warnings?"
+
+**Options offered, in order:** "Fix all 4 (Recommended)"; "Fix Critical only"; "Let me pick per item"
+
+**Option selected (verbatim):** "Fix all 4 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-09 -- disposition of the round-2 Info items
+
+**Question as asked:** "What should happen with the 6 round-2 Info items? IN46R2-01: one date edit lets a rehearsed record pass. IN46R2-02: the ruling heading line and whitespace-only lines are not compared. IN46R2-03: write_skeleton raises the wrong error type on a non-UTF-8 file. IN46R2-04: the re-executed blob shares its g38 helper with the module it checks. IN46R2-05: the IN46-04 cost estimate is overstated. IN46R2-06: the estimate rows are stale; 46-07 refreshes them."
+
+**Options offered, in order:** "Fix cheap ones too"; "Leave as disclosed"
+
+**Option selected (verbatim):** "Fix cheap ones too"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01.

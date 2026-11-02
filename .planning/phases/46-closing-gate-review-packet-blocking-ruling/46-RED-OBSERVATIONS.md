@@ -490,3 +490,85 @@ file, run in the background:
 ```
 43 passed in 31.80s
 ```
+
+## 46-05 stop and resumption
+
+After the Task 1 commit (34e1bef397), while the DEMO-0 batch ran in the background, one command
+the plan does not need was denied by the guard hook. That stopped the plan under S12. The denied
+command, verbatim:
+
+```
+cd /c/temp/standars/hayes-verify && git log -1 --format=%H -- tests/test_demo0_summary.py; ls ../ems 2>/dev/null | head -2; ps -W | grep -i venv | grep -ic "pytho[n]"
+```
+
+The denial text, verbatim:
+
+```
+PreToolUse:Bash hook error: ["C:/temp/standars/hayes-verify/.venv/Scripts/python.exe" "C:/temp/standars/hayes-verify/scripts/claude_hooks/guard.py"]: DENIED: Never touch ../ems from a command.
+```
+
+resumed at Task 2 by orchestrator decision 2026-11-01; the denied probe is abandoned, not retried
+
+## 46-05 Task 2
+
+HEAD 34e1bef397 and N0 268. The porcelain count is 269 at the start because 46-05-SUMMARY.md is
+uncommitted. Command for every run below:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py`
+
+RED. The draft is the Task 2 module with four checks absent:
+- the command check of `_fig_problems`
+- the value check of `_fig_problems`
+- the digit check of `unmeasured_number_problems`
+- the RULING_CLAIM_RE line of `ruling_text_problems`
+
+The draft's final module had sha256
+`7df9d2e9b24696d18395f9907dae5036eaee375c71046d1432e53c30e9ce42a1`, saved outside the repository;
+the draft itself had `1ab0b2589eaf9bb6fe23cbcb70c58936269a803b61763cdd1216eca57fe9668f`.
+
+```
+E               AssertionError: ('planted_py', 'value', [])
+E           AssertionError: The service has 12 modes.
+E           AssertionError: SGATE-01
+FAILED tests/test_v6_closing_packet.py::test_every_figure_traces_to_its_source
+FAILED tests/test_v6_closing_packet.py::test_the_packet_carries_no_ruling_and_no_unmeasured_figure
+FAILED tests/test_v6_closing_packet.py::test_each_packet_sweep_is_load_bearing
+3 failed, 2 passed in 2.81s
+```
+
+First GREEN attempt, with the final module restored (sha256 equal to the saved final above):
+
+```
+E           AssertionError: GC43-IN-06
+E           assert ['line 1: unm...-IN-06 here.'] == []
+FAILED tests/test_v6_closing_packet.py::test_each_packet_sweep_is_load_bearing
+1 failed, 4 passed in 3.91s
+```
+
+Cause: the requirement-id shape ran before the finding-id shape and took `IN-06` out of
+`GC43-IN-06`, which left `GC43-`. Fix: the finding shape now runs first, and ID_SHAPE_PLANTS was
+reordered with it. No shape was widened or narrowed; only the order changed.
+
+GREEN. The module sha256 after the reorder is
+`e895d0d17aac3adad7e79c966a9a8c38786a6e74cc5ea572fd71ed03afb6c135`:
+
+```
+5 passed in 3.84s
+```
+
+Load-bearing legs, all in memory through the `monkeypatch` fixture parameter:
+- Each ID_SHAPES entry removed in turn makes its planted token reported (10 tokens), and
+  `monkeypatch.undo()` restores the removal.
+- RULING_CLAIM_RE set to a never-matching pattern silences
+  `The developer accepted the service.`; undo restores the report.
+- DIGIT_RE set to a never-matching pattern silences `The service has 12 modes.`; undo restores
+  the report.
+
+Each figure drift is reported with its FIG id named, for each of the six locator kinds: value,
+commit, command and kind (24 legs).
+
+Acceptance checks:
+- `grep -c "eval(" tests/v6_closing_packet.py` prints 0.
+- CLAUDE.md is read only as `blob_at(root, g.OPENING_COMMIT, CLAUDE_PATH)` (`git show`).
+- There is no `open(` or `Path(` in the module.
+
+S9: `_reach_offenders` returns `{}`. The longest line is 99 columns; LF, ASCII, no tab.

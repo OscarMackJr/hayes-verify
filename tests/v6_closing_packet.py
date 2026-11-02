@@ -25,6 +25,7 @@ import subprocess
 from pathlib import Path
 from typing import Final, NamedTuple
 
+import demo3_run_request_builder as builder
 import v6_closing_gate as g
 
 from hayes_verify import (
@@ -474,6 +475,240 @@ def _derived_block_problems(name: str, block: Block, body: str, root: Path) -> l
     items = derived_items(locate(kind, locator, block.path, commit, repository_root=root))
     if body != "\n".join(items):
         problems.append(f"{name}: body differs from its recomputation")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# FIG lines (46-05 Task 2, D46-10): one number per line, with its source, commit and command
+# ---------------------------------------------------------------------------------------------
+
+FIG_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^- FIG ([a-z0-9_]+): (.+?) \| source: (\S+)@([0-9a-f]{10}) "
+    r"\| locate: ([a-z0-9_]+):(.*?) \| command: (.+)$"
+)
+_PYTHON: Final[str] = "./.venv/Scripts/python.exe -I -c"
+_COMMAND_UNSAFE: Final[re.Pattern[str]] = re.compile(r"['\"|\n]")
+
+
+class Fig(NamedTuple):
+    ident: str
+    value: str
+    path: str
+    commit: str
+    kind: str
+    locator: str
+    command: str
+
+
+def parse_fig_line(line: str) -> Fig | None:
+    match = FIG_LINE_RE.match(line)
+    return None if match is None else Fig(*match.groups())
+
+
+def _git_show_expression(commit: str, path: str) -> str:
+    return (
+        f"subprocess.run(['git', 'show', '{commit}:{path}'], capture_output=True, "
+        f"check=True).stdout"
+    )
+
+
+def _json_expression(locator: str) -> str:
+    match = _JSON_LOCATOR_RE.match(locator)
+    if match is None or bool(match.group(1)) != bool(match.group(3)):
+        raise LocatorError(f"json locator does not parse: {locator!r}")
+    expression = "d"
+    for key, index in _JSON_STEP_RE.findall(match.group(2)):
+        expression += f"[{index}]" if index else f"[{key!r}]"
+    return f"len({expression})" if match.group(1) else expression
+
+
+def fig_command(kind: str, locator: str, path: str, commit: str) -> str:
+    """The command that reproduces a FIG value from `path` at `commit` (ten hex), generated from
+    the locator. A locator or path holding a quote, a bar or a line break is refused."""
+    if _COMMAND_UNSAFE.search(locator) or _COMMAND_UNSAFE.search(path):
+        raise LocatorError("a locator or path holds a quote, a bar or a line break")
+    show = _git_show_expression(commit, path)
+    if kind == "py":
+        match = _PY_LOCATOR_RE.match(locator)
+        if match is None or bool(match.group(1)) != bool(match.group(4)):
+            raise LocatorError(f"py locator does not parse: {locator!r}")
+        attribute = f"m.{match.group(3)}"
+        shown = f"len({attribute})" if match.group(1) else attribute
+        return f'{_PYTHON} "import {match.group(2)} as m; print({shown})"'
+    if kind == "json":
+        return (
+            f'{_PYTHON} "import json, subprocess; d = json.loads({show}); '
+            f'print({_json_expression(locator)})"'
+        )
+    if kind == "regex":
+        return (
+            f'{_PYTHON} "import re, subprocess; t = {show}.decode(); '
+            f"print(len(re.findall(r'{locator}', t, re.M)))\""
+        )
+    if kind == "glob":
+        listing = (
+            f"subprocess.run(['git', 'ls-tree', '-r', '--name-only', '{commit}', '--', "
+            f"'{path}'], capture_output=True, check=True).stdout.decode().split()"
+        )
+        return (
+            f'{_PYTHON} "import fnmatch, subprocess; n = {listing}; '
+            f"print(sum(fnmatch.fnmatchcase(x, '{locator}') for x in n))\""
+        )
+    if kind == "blob_sha256":
+        return f'{_PYTHON} "import hashlib, subprocess; print(hashlib.sha256({show}).hexdigest())"'
+    if kind == "blob_bytes":
+        return f'{_PYTHON} "import subprocess; print(len({show}))"'
+    raise LocatorError(f"unknown locator kind: {kind}")
+
+
+def fig_value(kind: str, value: object) -> str:
+    """A located value as FIG text: a count for `regex` and `glob`, else the value itself, which
+    must be a number or a string."""
+    if kind in ("regex", "glob"):
+        return str(len(value))  # type: ignore[arg-type]
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise LocatorError(f"a FIG value is a number or a string, not {type(value).__name__}")
+    return str(value)
+
+
+def fig_line(ident: str, kind: str, locator: str, path: str, *, repository_root: Path) -> str:
+    """The FIG line for a value located in `path` at its last-touch commit."""
+    commit = short(last_commit(repository_root, path))
+    value = fig_value(kind, locate(kind, locator, path, commit, repository_root=repository_root))
+    return (
+        f"- FIG {ident}: {value} | source: {path}@{commit} | locate: {kind}:{locator} "
+        f"| command: {fig_command(kind, locator, path, commit)}"
+    )
+
+
+def _fig_problems(fig: Fig, root: Path) -> list[str]:
+    name = f"FIG {fig.ident}"
+    if fig.kind not in LOCATOR_KINDS:
+        return [f"{name}: unknown locator kind {fig.kind}"]
+    problems: list[str] = []
+    last = short(last_commit(root, fig.path))
+    if fig.commit != last:
+        problems.append(f"{name}: commit {fig.commit} is not the last touching {fig.path}")
+    if not is_clean(root, fig.path):
+        problems.append(f"{name}: {fig.path} differs from HEAD")
+    if fig.command != fig_command(fig.kind, fig.locator, fig.path, fig.commit):
+        problems.append(f"{name}: the command is not the one its locator generates")
+    value = fig_value(fig.kind, locate(fig.kind, fig.locator, fig.path, last,
+                                       repository_root=root))
+    if fig.value != value:
+        problems.append(f"{name}: value {fig.value} != {value}")
+    return problems
+
+
+def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
+    """One problem per FIG line that does not parse, repeats an id, names an unknown kind, cites a
+    commit other than its source's last touch, sits on a source that differs from HEAD, carries a
+    command other than the generated one, or holds a value its locator does not recompute."""
+    problems: list[str] = []
+    seen: set[str] = set()
+    for line in packet_text.split("\n"):
+        if not line.startswith("- FIG "):
+            continue
+        fig = parse_fig_line(line)
+        if fig is None:
+            problems.append(f"FIG line does not parse: {line}")
+            continue
+        if fig.ident in seen:
+            problems.append(f"FIG {fig.ident}: id repeated")
+        seen.add(fig.ident)
+        try:
+            problems.extend(_fig_problems(fig, repository_root))
+        except (LocatorError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
+            problems.append(f"FIG {fig.ident}: {error}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# The unmeasured-number sweep (D46-10, SC1)
+# ---------------------------------------------------------------------------------------------
+
+# Identifier shapes removed before the digit check, each with a planted leg in the tests.
+# The finding shape runs first, so that `IN-06` is not taken out of `GC43-IN-06` alone.
+ID_SHAPES: Final[tuple[str, ...]] = (
+    r"\b[A-Z]{2}[0-9]{2}[A-Z0-9]*(?:-[A-Z]{2})?-[A-Z]?[0-9]{1,2}\b",
+    r"\b(?!SHARD-|DEMO-)[A-Z]{2,8}-[0-9]{2}\b",
+    r"\b[DR][0-9]{2}-[0-9]{2,3}\b",
+    r"\bT-[0-9]{1,2}-[0-9]{1,3}[a-z]?\b",
+    r"\bPhase [0-9]{1,2}\b",
+    r"\bv[0-9]+\.[0-9]+\b",
+    r"\bDEMO-[0-9]+[A-Z]?\b",
+    r"\bSHARD-[0-9]{2}\b",
+    r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b",
+    r"\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b",
+)
+DIGIT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]")
+_CODE_SPAN_RE: Final[re.Pattern[str]] = re.compile(r"`([^`\n]+)`")
+_REFERENCE_SPAN_RE: Final[re.Pattern[str]] = re.compile(
+    r"/|::|^\./|\.(?:py|json|md)\b|^-m |^git "
+)
+
+
+def _is_marker(line: str) -> bool:
+    return _begin(line) is not None or _any_end(line)
+
+
+def _without_references(line: str) -> str:
+    line = _CODE_SPAN_RE.sub(
+        lambda match: "" if _REFERENCE_SPAN_RE.search(match.group(1)) else match.group(0), line
+    )
+    for shape in ID_SHAPES:
+        line = re.sub(shape, "", line)
+    return line
+
+
+def unmeasured_number_problems(scannable: str) -> list[str]:
+    """One problem per line of agent-prepared text that still holds a digit once quote and derived
+    markers, FIG lines, headings, fenced command blocks, path, node and command code spans and the
+    ID_SHAPES are removed."""
+    problems: list[str] = []
+    fenced = False
+    for number, line in enumerate(scannable.split("\n"), 1):
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or line.startswith("#") or _is_marker(line) or FIG_LINE_RE.match(line):
+            continue
+        if DIGIT_RE.search(_without_references(line)):
+            problems.append(f"line {number}: unmeasured number: {line}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# The no-ruling sweeps (D46-10, SC1, T-1-07)
+# ---------------------------------------------------------------------------------------------
+
+RULING_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
+    r"\bthe developer (?:rules|ruled|accepts|accepted|selects|selected|approves|approved"
+    r"|decides|decided)\b|^\*\*(?:Option selected|Options selected|Selected)",
+    re.IGNORECASE | re.MULTILINE,
+)
+RECOMMENDED_MARK: Final[str] = "(Recommended)"
+CLAUDE_PATH: Final[str] = "CLAUDE.md"
+
+
+def opening_claude_text(repository_root: Path) -> str:
+    """CLAUDE.md as committed at the v6.0 opening commit (`git show`), never the working file."""
+    return blob_at(repository_root, g.OPENING_COMMIT, CLAUDE_PATH).decode("utf-8")
+
+
+def ruling_text_problems(scannable: str, claude_text: str) -> list[str]:
+    """Every authorizing term, the v4.1 approval words, a preference, an agent conclusion, a
+    claim that the developer ruled, and an option marked `(Recommended)`, in agent-prepared
+    text."""
+    problems = list(builder.authorizing_text_problems(scannable))
+    problems.extend(builder.approval_text_problems(scannable, claude_text))
+    problems.extend(f"preference: {m.group(0)}" for m in g.PREFERENCE_RE.finditer(scannable))
+    problems.extend(
+        f"agent conclusion: {m.group(0)}" for m in g.AGENT_CONCLUSION_PATTERN.finditer(scannable)
+    )
+    problems.extend(f"ruling claim: {m.group(0)}" for m in RULING_CLAIM_RE.finditer(scannable))
+    if RECOMMENDED_MARK in scannable:
+        problems.append(f"option marked {RECOMMENDED_MARK}")
     return problems
 
 

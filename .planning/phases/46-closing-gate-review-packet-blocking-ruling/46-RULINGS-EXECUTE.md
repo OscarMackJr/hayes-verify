@@ -92,3 +92,24 @@ orchestrator's.
 **Option selected (verbatim):** "Fix cheap ones too"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02.
+
+## R46-12 -- disposition of the round-4 Warnings (46-REVIEW-R4.md, c49791f2d3)
+
+**Question as asked:** "Review round 4 (46-REVIEW-R4.md, c49791f2d3) found 1 Critical, which is fixed before K regardless. CR46R4-01: if you decline to be asked at the 46-08 checkpoint, the new ruled-HEAD rehearsal test goes red at the first commit after the ledger commit and stays red (reproduced: 1 failed). Fix: plant R only on L, plus a decline-path rehearsal. It also found 2 Warnings. WR46R4-01: after K, a change to a value the packet cites (not just bytes, e.g. a new refusal code in run_service_*) still turns 3 packet tests red for good, because the tests' independent cross-checks read the live modules. Fix: read those from K's tree too, or carry it as stated debt in the packet. WR46R4-02: the ruling-claim sweep still misses "The developer's ruling is ...", a comma or 3 words between subject and verb, a missing "the", "signed off" and "opted for". A sentence-scoped pattern is proposed (0 matches on the packet and all 152 pinned texts). What should happen with the 2 Warnings?"
+
+**Options offered, in order:** "Fix both (Recommended)"; "Fix 02, carry 01 as debt"; "Fix Critical only"
+
+**Option selected (verbatim):** "Fix both (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-13 -- disposition of the round-4 Info items
+
+**Question as asked:** "What should happen with the 5 round-4 Info items? IN46R4-01: invented ids (FIXED-13, v13.14) and non-decimal numerals (circled, superscript, Roman) pass the number sweep. IN46R4-02: frozen_report and write_frozen_tree accept HEAD or a short id and cache it (no caller does this today). IN46R4-03: cwd=tree fails closed (WinError 267) on a long temp root. IN46R4-04: the frozen subprocess runs outside the netblock; measured, it loads no socket, ssl or http module. IN46R4-05: the IN46R3-04 staging order is only in a docstring; the 46-07-PLAN.md:53 fix-commit rule is not amended."
+
+**Options offered, in order:** "Fix cheap ones too"; "Leave as disclosed"
+
+**Option selected (verbatim):** "Fix cheap ones too"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02.

@@ -1253,7 +1253,7 @@ ID_SHAPES: Final[tuple[str, ...]] = (
     r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b",
     r"\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b",
 )
-DIGIT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]")
+DIGIT_RE: Final[re.Pattern[str]] = re.compile(r"\d")  # IN46R3-01: any Unicode decimal digit
 _CODE_SPAN_RE: Final[re.Pattern[str]] = re.compile(r"`([^`\n]+)`")
 # WR46-05: a code span is removed only when the whole span is a repository path (with an optional
 # node id) or a bare file name; any other span, `13/14` included, stays in the swept line.

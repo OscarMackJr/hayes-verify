@@ -690,6 +690,20 @@ def test_the_round_two_routes_around_the_number_sweep_are_closed(
     assert p.block_problems(schemas(DERIVED_ID_PLANT), repository_root=ROOT) == [derived_row]
 
 
+# IN46R3-01: a decimal digit of any script is swept, not ASCII alone. A figure spelled in words is
+# not swept; that is a stated limit of any digit sweep.
+WIDE_DIGIT_PLANT: Final[str] = "\uff11\uff13 of \uff11\uff14 debt items are fixed."
+
+
+def test_a_digit_of_any_script_is_swept(monkeypatch: pytest.MonkeyPatch) -> None:
+    caught = [f"line 1: unmeasured number: {WIDE_DIGIT_PLANT}"]
+    assert _number_problems([WIDE_DIGIT_PLANT]) == caught
+    monkeypatch.setattr(p, "DIGIT_RE", re.compile(r"[0-9]"))
+    assert _number_problems([WIDE_DIGIT_PLANT]) == []
+    monkeypatch.undo()
+    assert _number_problems([WIDE_DIGIT_PLANT]) == caught
+
+
 # WR46R3-03: a node id after `::` is removed only with its path, and only when it names a test
 # defined in that file at the evaluation commit; any other suffix stays in the swept line.
 NODE_PLANT: Final[str] = "Closed: `tests/test_v6_closing_gate.py::items_13_of_14`."

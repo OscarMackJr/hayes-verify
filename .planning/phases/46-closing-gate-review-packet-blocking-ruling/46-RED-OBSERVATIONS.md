@@ -1849,3 +1849,31 @@ GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes un
 ```
 36 passed in 181.99s (0:03:01)
 ```
+
+## Round-3 review fix IN46R3-01 -- the digit sweep reads a decimal digit of any script
+
+Finding: `DIGIT_RE` was `[0-9]`, so fullwidth digits passed the number sweep; a figure spelled in
+words passes any digit sweep.
+
+Fix: `DIGIT_RE` is `\d`, every Unicode decimal digit. Figures spelled in words are not swept; that
+part is not fixed, and it is stated in the new test's comment and in the fix record. The packet's
+scannable text holds no non-ASCII digit (the re-render and the committed packet tests are green).
+
+RED: `test_a_digit_of_any_script_is_swept` (the planted line is written with `１`-style
+escapes, so the source stays ASCII) over the pattern before the fix, failing on its own assertion
+(`[] == ['line 1: unmeasured number: ...']`):
+
+```
+1 failed in 0.78s
+```
+
+Load-bearing leg: `DIGIT_RE` set back to `[0-9]` through the `monkeypatch` fixture parameter lets
+the plant through; after `undo()` it is reported.
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes unchanged), then
+`tests/test_v6_closing_gate.py` alone:
+
+```
+37 passed in 184.02s (0:03:04)
+61 passed in 22.06s
+```

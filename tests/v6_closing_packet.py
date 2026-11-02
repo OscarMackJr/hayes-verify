@@ -123,10 +123,24 @@ def _matching(lines: list[str], marker: str) -> list[int]:
     return [index for index, line in enumerate(lines) if line.startswith(marker)]
 
 
+# End markers that are not line prefixes (46-06): ONE_LINE ends the quote after its start line,
+# so a table row is quoted alone; PARAGRAPH ends it before the first blank line after its start.
+ONE_LINE: Final[str] = "\n"
+PARAGRAPH: Final[str] = "\n\n"
+# An end marker `through(marker)` keeps the one line starting with `marker`, for a section that a
+# later commit extended (the quote then ends at the same line at its commit and at HEAD).
+_THROUGH: Final[str] = "\n+"
+
+
+def through(marker: str) -> str:
+    return _THROUGH + marker
+
+
 def slice_quote(source_text: str, start: str, end: str | None) -> str:
     """The lines from the one line starting with `start` up to, not including, the one line
-    starting with `end` after it (to the end when `end` is None), trailing blank lines removed.
-    A source holding a CR is refused."""
+    starting with `end` after it (to the end when `end` is None, the start line alone when `end`
+    is ONE_LINE, up to the next blank line when `end` is PARAGRAPH), trailing blank lines
+    removed. A source holding a CR is refused."""
     if "\r" in source_text:
         raise QuoteMarkerError("the source holds a carriage return")
     lines = source_text.split("\n")
@@ -135,13 +149,19 @@ def slice_quote(source_text: str, start: str, end: str | None) -> str:
         raise QuoteMarkerError(f"start marker {start!r} occurs {len(starts)} times")
     first = starts[0]
     stop = len(lines)
-    if end is not None:
-        ends = _matching(lines, end)
+    if end == ONE_LINE:
+        stop = first + 1
+    elif end == PARAGRAPH:
+        blanks = [index for index in range(first + 1, len(lines)) if not lines[index].strip()]
+        stop = blanks[0] if blanks else len(lines)
+    elif end is not None:
+        marker = end.removeprefix(_THROUGH)
+        ends = _matching(lines, marker)
         if len(ends) != 1:
-            raise QuoteMarkerError(f"end marker {end!r} occurs {len(ends)} times")
-        if ends[0] <= first:
-            raise QuoteMarkerError(f"end marker {end!r} does not follow {start!r}")
-        stop = ends[0]
+            raise QuoteMarkerError(f"end marker {marker!r} occurs {len(ends)} times")
+        if ends[0] < first or (ends[0] == first and marker == end):
+            raise QuoteMarkerError(f"end marker {marker!r} does not follow {start!r}")
+        stop = ends[0] + (1 if marker != end else 0)
     kept = lines[first:stop]
     while kept and not kept[-1].strip():
         kept.pop()
@@ -174,6 +194,12 @@ LOCATOR_KINDS: Final[tuple[str, ...]] = (
     "blob_sha256",
     "blob_bytes",
 )
+# Kinds for derived blocks only, never for a FIG line (46-06): `regex_ids` gives the distinct
+# matches in numeric order; `present` gives each TOKEN_SEPARATOR-joined token of the locator that
+# occurs verbatim in the source, in locator order.
+DERIVED_KINDS: Final[tuple[str, ...]] = ("regex_ids", "present")
+TOKEN_SEPARATOR: Final[str] = " ; "
+_NUMBER_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]+")
 _PY_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(
     r"^(len\()?([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+)\.([A-Z][A-Z0-9_]*)(\)?)$"
 )
@@ -211,7 +237,7 @@ def locate(kind: str, locator: str, path: str, commit: str, *, repository_root: 
     (group one when the pattern has a group), `glob` every tracked path at the commit under
     `path`; `py` reads an attribute of a listed src module, which the caller binds to the commit
     by requiring the path clean against HEAD and the commit its last touch."""
-    if kind not in LOCATOR_KINDS:
+    if kind not in LOCATOR_KINDS and kind not in DERIVED_KINDS:
         raise LocatorError(f"unknown locator kind: {kind}")
     if kind == "py":
         return _py_value(locator, path)
@@ -229,7 +255,12 @@ def locate(kind: str, locator: str, path: str, commit: str, *, repository_root: 
     text = raw.decode("utf-8")
     if kind == "json":
         return _json_value(locator, text)
-    return re.findall(locator, text, re.MULTILINE)
+    if kind == "present":
+        return [token for token in locator.split(TOKEN_SEPARATOR) if token in text]
+    found = re.findall(locator, text, re.MULTILINE)
+    if kind == "regex_ids":
+        return sorted(set(found), key=lambda item: [int(n) for n in _NUMBER_RE.findall(item)])
+    return found
 
 
 # ---------------------------------------------------------------------------------------------
@@ -252,6 +283,17 @@ DERIVED_END_RE: Final[re.Pattern[str]] = re.compile(
 
 # quote id -> (path, start marker, end marker or None); filled by 46-05 Task 3 and 46-06.
 QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {}
+# quote id -> the full commit a quote is sliced at, when it is not the earliest commit holding its
+# start marker (46-06: CLAUDE.md is quoted at the v6.0 opening commit, D46-09).
+QUOTE_COMMITS: Final[dict[str, str]] = {}
+
+
+def quote_commit(quote_id: str, path: str, start: str, *, repository_root: Path) -> str:
+    """The commit a quote is sliced at: its pinned commit, else the earliest holding `start`."""
+    pinned = QUOTE_COMMITS.get(quote_id)
+    if pinned is not None:
+        return pinned
+    return earliest_commit_holding(repository_root, path, start)
 
 
 class Block(NamedTuple):
@@ -291,8 +333,9 @@ def derived_lines(
 def quote_block(
     quote_id: str, path: str, start: str, end: str | None, *, repository_root: Path
 ) -> list[str]:
-    """The quote, sliced at the earliest commit holding `start`, its line computed there."""
-    commit = earliest_commit_holding(repository_root, path, start)
+    """The quote, sliced at the earliest commit holding `start` (or its pinned commit), its line
+    computed there."""
+    commit = quote_commit(quote_id, path, start, repository_root=repository_root)
     source = _decoded(blob_at(repository_root, commit, path))
     text = slice_quote(source, start, end)
     return quote_lines(quote_id, path, commit, start_line(source, start), text)
@@ -450,7 +493,7 @@ def _quote_block_problems(
     path, start, end = quotes[block.ident]
     if block.path != path:
         return [f"{name}: path {block.path} is not {path}"]
-    commit = earliest_commit_holding(root, path, start)
+    commit = quote_commit(block.ident, path, start, repository_root=root)
     problems: list[str] = []
     if short(commit) != block.commit:
         problems.append(f"{name}: commit {block.commit} is not the earliest holding its start")
@@ -772,6 +815,9 @@ def render_review_packet(*, repository_root: Path) -> str:
     _service(out, repository_root)
     _criteria(out, repository_root)
     _shard(out, repository_root)
+    _forks(out, repository_root)
+    _ruled(out, repository_root)
+    _disclosures(out, repository_root)
     return out.text()
 
 
@@ -998,3 +1044,295 @@ def _shard(out: _Out, root: Path) -> None:
     out.add("The known failed ids of the record:")
     _derived(out, "KNOWN_FAILED_IDS", SUITE_45_PATH, "json", "known_failed_ids", root)
     out.add(SHARD_POSTDATE_STATEMENT)
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-06 Task 1: the forks ruled in each of Phases 40-45, the rulings cited, the disclosures
+# ---------------------------------------------------------------------------------------------
+
+# The re-verified Phase 44 report (the WR44-06 bullet's first line predates its closure text).
+REVERIFIED_44_COMMIT: Final[str] = "49afb934c60ebc8c24b7389bd693b14de9749fbc"
+_WR44_03_START: Final[str] = (
+    "| 1 | **WR44-03.** VERIFY_PACKAGE_THEN_SEAL seals FAILED interrupted beside a package that "
+    "may be valid when today's inputs fail to rebuild it. This contradicts D44-14's literal "
+    "text, and per R44-13 every later duplicate then answers 33. R44-43 widened it to any "
+    "uncoded `Exception` on that path. Rows 84-85's finished run"
+)
+
+PHASE_DIRS: Final[dict[str, str]] = {
+    "40": f"{_PHASES}/40-six-shard-governed-suite",
+    "41": f"{_PHASES}/41-run-request-contract-pure-lifecycle-core",
+    "42": f"{_PHASES}/42-run-store-persistent-lifecycle",
+    "43": f"{_PHASES}/43-terminal-records-the-run-entry",
+    "44": f"{_PHASES}/44-idempotency-single-use-resume-crash-matrix",
+    "45": f"{_PHASES}/45-live-entry-on-recorded-responses-closing-re-measurement",
+}
+_P40, _P41, _P42, _P43, _P44, _P45 = (PHASE_DIRS[phase] for phase in PHASE_DIRS)
+_P46: Final[str] = f"{_PHASES}/46-closing-gate-review-packet-blocking-ruling"
+HEADING_LINE_PATTERN: Final[str] = r"^(###? .*)$"
+
+
+def decision_id_pattern(phase: str) -> str:
+    return r"\bD" + phase + r"-[0-9]{2}\b"
+
+
+def rulings_glob(phase: str) -> str:
+    return f"{PHASE_DIRS[phase]}/{phase}-RULINGS-*.md"
+
+
+def rulings_files(phase: str, root: Path) -> list[str]:
+    """The RULINGS files of a phase, as tracked at the last commit touching its directory."""
+    directory = PHASE_DIRS[phase]
+    commit = last_commit(root, directory)
+    found = locate("glob", rulings_glob(phase), directory, commit, repository_root=root)
+    return derived_items(found)
+
+
+HEADING_FORKS: Final[str] = "## Forks ruled in each phase"
+FORKS_INTRO: Final[str] = (
+    "For each phase, the decision ids of its CONTEXT file are derived by code, and so are the "
+    "headings of each of its RULINGS files. Each list names its source and its commit."
+)
+
+# (ids that introduce the citation, quote ids), in packet order (D46-06).
+RULED_CITATIONS: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
+    (("CR45R3-W1", "R45-07"), ("RULED-R45-07",)),
+    (("SHARD-05", "R45-08"), ("RULED-R45-08",)),
+    (("D45-06", "R45-03"), ("RULED-R45-03",)),
+    (
+        ("CR45-C1", "CR45-C2", "CR45-W1", "CR45-W3", "CR45-W4", "CR45-W5", "R45-05", "R45-06"),
+        ("RULED-R45-05-06", "RULED-R45-06-SCOPE"),
+    ),
+    (("R45-04",), ("RULED-R45-04",)),
+    (("WR44-03", "R44-29"), ("RULED-R44-29",)),
+    (("WR44-06", "R44-32"), ("RULED-R44-32",)),
+    (
+        (
+            "R44-13", "R44-108", "R44-120", "UR44-03", "R44-82", "R44-88", "R44-110",
+            "R44-121", "UR44-01", "UR44-02", "UR44-04", "UR44-05", "UR44-06", "R44-106",
+            "GR44-03", "GR44-04", "GR44-05", "GR44-06", "R44-49", "IN44-02", "IN44-03",
+            "GC44-02", "GC44-03", "R44-38", "R44-39", "R44-41", "R44-42", "IN44-04", "IN44-05",
+            "IN44-06", "R44-40", "R44-02", "R44-14", "D44-16",
+        ),
+        ("RULED-R44-LIST",),
+    ),
+    (("WR41-01", "WR41-02", "WR41-03", "WR41-04"), ("RULED-WR41",)),
+    (("T-42-52",), ("RULED-42-VERIFICATION", "RULED-42-VERIFICATION-Q2", "RULED-42-REVIEW-6")),
+    (("T-40-69", "CR40R3-01", "D40-02"), ("RULED-T-40-69", "RULED-40-LIMITS", "RULED-40-EMS")),
+    (("T-43-95", "GC43C-WR-01", "R43-30"), ("RULED-R43-30",)),
+)
+RULED_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "RULED-R45-07": (
+        f"{_P45}/45-RULINGS-EXECUTE.md",
+        '### R45-07, header "CR45R3-W1"',
+        '### R45-08, header "Dirty tree"',
+    ),
+    "RULED-R45-08": (f"{_P45}/45-RULINGS-EXECUTE.md", '### R45-08, header "Dirty tree"', None),
+    "RULED-R45-03": (f"{_P45}/45-RULINGS-PLAN.md", '## R45-03, header "D45-06"', None),
+    "RULED-R45-05-06": (
+        f"{_P45}/45-RULINGS-EXECUTE.md",
+        '### R45-05, header "CR45 gaps"',
+        "**Scope.** These rulings cover CR45-C1",
+    ),
+    "RULED-R45-06-SCOPE": (
+        f"{_P45}/45-RULINGS-EXECUTE.md",
+        "**Scope.** These rulings cover CR45-C1",
+        PARAGRAPH,
+    ),
+    "RULED-R45-04": (
+        f"{_P45}/45-RULINGS-EXECUTE.md",
+        '## R45-04, header "45-03 S15"',
+        through("Any other count change, or any edit to another file"),
+    ),
+    "RULED-R44-29": (
+        f"{_P44}/44-VERIFICATION.md",
+        _WR44_03_START,
+        "## Open items (unruled)",
+    ),
+    "RULED-R44-32": (
+        f"{_P44}/44-VERIFICATION.md",
+        "- **WR44-06: accepted with rationale",
+        '- **R44-13 ("DS-6 stray")',
+    ),
+    "RULED-R44-LIST": (
+        f"{_P44}/44-VERIFICATION.md",
+        '- **R44-13 ("DS-6 stray")',
+        "**Orchestrator selections under R44-95 (NOT developer rulings",
+    ),
+    "RULED-WR41": (f"{_P41}/41-RULINGS-WR.md", '## WR41-01, header "WR41-01"', None),
+    "RULED-42-VERIFICATION": (
+        f"{_P42}/42-RULINGS-VERIFICATION.md",
+        '## Q1, header "SC3 residual"',
+        through("files. The full suite isn't re-run"),
+    ),
+    "RULED-42-VERIFICATION-Q2": (
+        f"{_P42}/42-RULINGS-VERIFICATION.md",
+        '## Q2, header "42-08 scope"',
+        None,
+    ),
+    "RULED-42-REVIEW-6": (f"{_P42}/42-RULINGS-REVIEW-6.md", '## Q1, header "R6 warnings"', None),
+    "RULED-T-40-69": (
+        f"{_P40}/40-VERIFICATION.md",
+        "- Supersession residual T-40-69",
+        "- Carried review items:",
+    ),
+    "RULED-40-LIMITS": (
+        f"{_P40}/40-VERIFICATION.md",
+        "- D40-02 (stated limit)",
+        "- `under_counted_files`",
+    ),
+    "RULED-40-EMS": (
+        f"{_P40}/40-VERIFICATION.md",
+        "- For the fifth pass, EMS was detached",
+        "- The slowest shard, shard-4",
+    ),
+    "RULED-R43-30": (
+        f"{_P43}/43-VERIFICATION.md",
+        "- **T-43-95 (GC43C-WR-01, R43-30",
+        "**Deferred findings, all UNRULED.**",
+    ),
+}
+QUOTES.update(RULED_QUOTES)
+QUOTE_COMMITS["RULED-R44-32"] = REVERIFIED_44_COMMIT
+
+HEADING_RULED: Final[str] = "## Already ruled and not asked again"
+RULED_INTRO: Final[str] = (
+    "Each item below was given a disposition by the developer at the orchestrator's own "
+    "question. It is quoted from its record and is not asked again; to reopen one, type its id "
+    "under Other on DEBT_ALL."
+)
+
+# The disclosures (D46-08, D46-09, R45-03, R45-08, research A4).
+DISCLOSURE_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "DISC-D46-08": (
+        f"{_P46}/46-CONTEXT.md",
+        "- **D46-08 SC3 is checked over committed trees.**",
+        "- **D46-09 The packet quotes the committed copy.**",
+    ),
+    "DISC-R45-03": (
+        f"{_P45}/45-VERIFICATION.md",
+        "- **Scope**: the recorded corpus is synthetic (R45-03).",
+        "## Anti-patterns",
+    ),
+    "DISC-R45-08": (
+        f"{_P45}/45-VERIFICATION.md",
+        "## SHARD-05 dirty-tree disclosure",
+        "## Carried debt",
+    ),
+    "DISC-45-07-LIST": (
+        f"{_P45}/45-07-SUMMARY.md",
+        "The working tree carried pre-session uncommitted edits during the run",
+        "## Task 3: the judge",
+    ),
+    "DISC-PRESENT-SET": (
+        g.LEDGER_RELATIVE_PATH,
+        "## 46-06 Task 1 -- present tracked-modified set",
+        "End of present tracked-modified set.",
+    ),
+    "CLAUDE-SCOPE": (CLAUDE_PATH, "No live run, live evidence acquisition", "## Critical anti"),
+    "CLAUDE-HUMAN-CHECKPOINTS": (
+        CLAUDE_PATH,
+        "### Human checkpoints",
+        "### For the plan-checker",
+    ),
+}
+QUOTES.update(DISCLOSURE_QUOTES)
+CLAUDE_QUOTE_IDS: Final[tuple[str, ...]] = ("CLAUDE-SCOPE", "CLAUDE-HUMAN-CHECKPOINTS")
+QUOTE_COMMITS.update({quote_id: g.OPENING_COMMIT for quote_id in CLAUDE_QUOTE_IDS})
+
+HEADING_DISCLOSURES: Final[str] = "## Disclosures"
+DISCLOSURES_INTRO: Final[str] = (
+    "Each disclosure below is quoted from its record. Nothing is assessed."
+)
+SWAP_STATEMENT: Final[str] = (
+    "The swap removes only the entry D46-08 names; the sections quoted here are from the "
+    "committed copy."
+)
+DIRTY_LISTS_STATEMENTS: Final[dict[bool, str]] = {
+    True: "Computed by code: the two lists of paths above are equal.",
+    False: "Computed by code: the two lists of paths above are not equal.",
+}
+ASSESSMENT_WORDS: Final[tuple[str, ...]] = (
+    "critical",
+    "severe",
+    "minor",
+    "low risk",
+    "high risk",
+    "harmless",
+    "safe to",
+    "should",
+    "recommend",
+)
+_SUMMARY_PATH_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?<![\w/:.-])((?:[\w.-]+/)+[\w.-]+\.(?:py|ps1|json|md))\b"
+)
+_PORCELAIN_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^[ MADRCU?!]{2} (\S.*)$", re.MULTILINE)
+
+
+def summary_paths(text: str) -> frozenset[str]:
+    """The repository paths a prose disclosure names (a directory part and a file suffix)."""
+    return frozenset(_SUMMARY_PATH_RE.findall(text))
+
+
+def porcelain_paths(text: str) -> frozenset[str]:
+    """The paths of the `git status --porcelain` lines in `text`."""
+    return frozenset(_PORCELAIN_LINE_RE.findall(text))
+
+
+def dirty_lists_equal(summary_body: str, porcelain_body: str) -> bool:
+    """Whether the paths named in the 45-07 disclosure equal the present tracked-modified set."""
+    return summary_paths(summary_body) == porcelain_paths(porcelain_body)
+
+
+def assessment_problems(scannable: str) -> list[str]:
+    """One problem per ASSESSMENT_WORDS entry in agent-prepared text, compared without case."""
+    folded = scannable.lower()
+    return [f"assessment word: {word}" for word in ASSESSMENT_WORDS if word in folded]
+
+
+def _forks(out: _Out, root: Path) -> None:
+    out.add(HEADING_FORKS)
+    out.add(FORKS_INTRO)
+    for phase, directory in PHASE_DIRS.items():
+        out.add(f"### Phase {phase}")
+        context = f"{directory}/{phase}-CONTEXT.md"
+        out.add(f"The decision ids of `{context}`, distinct, in numeric order:")
+        _derived(out, f"FORKS-{phase}-CONTEXT", context, "regex_ids",
+                 decision_id_pattern(phase), root)
+        out.add(f"The number of RULINGS files under `{directory}`:")
+        _figs(out, root, [(f"rulings_files_phase_{phase}", "glob", rulings_glob(phase),
+                           directory)])
+        for path in rulings_files(phase, root):
+            name = path.rsplit("/", 1)[1].removesuffix(".md")
+            out.add(f"The headings of `{path}`, in order:")
+            _derived(out, f"FORKS-{name}", path, "regex", HEADING_LINE_PATTERN, root)
+
+
+def _ruled(out: _Out, root: Path) -> None:
+    out.add(HEADING_RULED)
+    out.add(RULED_INTRO)
+    for ids, quote_ids in RULED_CITATIONS:
+        out.add(", ".join(ids) + ":")
+        for quote_id in quote_ids:
+            _quote(out, quote_id, root)
+
+
+def _disclosures(out: _Out, root: Path) -> None:
+    out.add(HEADING_DISCLOSURES)
+    out.add(DISCLOSURES_INTRO)
+    out.add("The CLAUDE.md swap and its re-pin, quoted from the phase context:")
+    _quote(out, "DISC-D46-08", root)
+    out.add("The Phase 45 corpus, quoted from the Phase 45 verification report:")
+    _quote(out, "DISC-R45-03", root)
+    out.add("The dirty-tree condition of the SHARD-05 run, quoted from the same report:")
+    _quote(out, "DISC-R45-08", root)
+    out.add("The files named in the SHARD-05 disclosure of `45-07-SUMMARY.md`:")
+    summary = _quote(out, "DISC-45-07-LIST", root)
+    out.add("The present tracked-modified set, recorded in the ledger by this plan:")
+    present = _quote(out, "DISC-PRESENT-SET", root)
+    out.add(DIRTY_LISTS_STATEMENTS[dirty_lists_equal(summary, present)])
+    out.add("CLAUDE.md Section Scope, quoted from the committed copy at the v6.0 opening commit:")
+    _quote(out, "CLAUDE-SCOPE", root)
+    out.add("CLAUDE.md Section Human checkpoints, quoted from the same commit:")
+    _quote(out, "CLAUDE-HUMAN-CHECKPOINTS", root)
+    out.add(SWAP_STATEMENT)

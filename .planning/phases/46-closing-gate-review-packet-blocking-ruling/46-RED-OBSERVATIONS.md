@@ -664,3 +664,69 @@ file, run in the background:
 ```
 
 S9: `_reach_offenders` returns `{}`. The longest line is 99 columns; LF, ASCII, no tab.
+
+## 46-06 Task 1 -- present tracked-modified set
+
+The output of `git status --porcelain --untracked-files=no`, recorded at HEAD 0fdd730016 before
+any 46-06 edit, verbatim:
+
+```
+ M CLAUDE.md
+ M examples/pilot_request.json
+ M generated/wave2d/evaluator-expansion/priority2_remaining_family_plan.json
+ M generated/wave2d/evaluator-expansion/priority2_remaining_implementation_backlog.json
+ M generated/wave2d/evaluator-expansion/priority2_remaining_summary.json
+ M scripts/Build-Wave2DPriority2RemainingBacklog.ps1
+ M scripts/Protect-HayesVerifyDefaultBranch.ps1
+ M scripts/build_priority2_remaining_backlog.py
+ M tests/demo3_run_request_draft.py
+```
+
+End of present tracked-modified set.
+
+## 46-06 Task 1
+
+RED: the three new tests ran against the module with `_forks`, `_ruled` and `_disclosures`
+written but not called from `render_review_packet`. Each failed on its own first assertion, that
+its section heading is in the packet:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` with the three node ids
+`test_the_forks_ruled_are_listed_for_each_phase`, `test_the_ruled_items_are_cited_not_asked` and
+`test_the_disclosures_are_quoted_not_assessed`.
+
+```
+FAILED tests/test_v6_closing_packet.py::test_the_forks_ruled_are_listed_for_each_phase
+FAILED tests/test_v6_closing_packet.py::test_the_ruled_items_are_cited_not_asked
+FAILED tests/test_v6_closing_packet.py::test_the_disclosures_are_quoted_not_assessed
+3 failed in 2.40s
+```
+
+The sections were then wired into the renderer. Before this commit, the whole file cannot pass,
+because the present-set quote above is sliced at the earliest commit holding its start marker and
+no commit holds it yet. Unpatched, every test raised `no commit holds '## 46-06 Task 1 -- present
+tracked-modified set'`: `10 failed, 1 passed in 10.14s`.
+
+Pre-commit check, not a GREEN: a scratch plugin outside the repository made the packet module, and
+only the module, read the uncommitted ledger from its working file under a fake commit. The two
+failures are the tests' own `git log -S` route to the same uncommitted marker:
+
+```
+FAILED tests/test_v6_closing_packet.py::test_every_quote_block_equals_its_source
+FAILED tests/test_v6_closing_packet.py::test_the_disclosures_are_quoted_not_assessed
+2 failed, 9 passed in 69.10s (0:01:09)
+```
+
+The GREEN run over the committed tree is recorded under `## 46-06 Task 2`, before any Task 2 edit.
+
+Machinery added for the new quotes, all in the packet module and the same file's tests:
+- `QUOTE_COMMITS` pins a quote to a named commit. The CLAUDE.md quotes are pinned to the v6.0
+  opening commit (D46-09); `RULED-R44-32` is pinned to the re-verified Phase 44 report
+  49afb934c6, because the first line of its bullet predates the closure text it now holds.
+- End modes `ONE_LINE`, `PARAGRAPH` and `through(marker)`, for a table row, a paragraph, and a
+  section that a later commit extended.
+- Derived-only kinds `regex_ids` (distinct, numeric order) and `present` (tokens found verbatim).
+  They are not FIG kinds; `LOCATOR_KINDS` is unchanged.
+- The 46-05 test helper `_check_quote` reads a pinned commit from `QUOTE_COMMITS`, and its glob
+  recomputation walks a nested directory path. No assertion was changed.
+
+S9: `_reach_offenders` returns `{}` for both files; the longest line is 99; LF, ASCII, no tab;
+`as monkeypatch:` occurs 0 times. `ruff check` over the two files: `All checks passed!`.

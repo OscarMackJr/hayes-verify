@@ -17,6 +17,7 @@ import hashlib
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -80,7 +81,7 @@ def _rendered() -> str:
 
 
 def _check_quote(block: p.Block, path: str, start: str, end: str | None) -> None:
-    commit = _earliest(path, start)
+    commit = p.QUOTE_COMMITS.get(block.ident) or _earliest(path, start)
     assert block.commit == commit[:10], block.ident
     source = _blob_at(commit, path)
     lines = source.split("\n")
@@ -199,7 +200,9 @@ def _independent_value(fig: p.Fig) -> str:
         value = getattr(_import(module_name), attribute)
         return str(len(value) if wrapped else value)
     if fig.kind == "glob":
-        tree = _entry(reader.read_commit(commit, repository_root=ROOT)["tree"], fig.path, "40000")
+        tree = reader.read_commit(commit, repository_root=ROOT)["tree"]
+        for part in fig.path.split("/"):
+            tree = _entry(tree, part, "40000")
         listing = reader.read_tree(tree, repository_root=ROOT)
         names = [f"{fig.path}/{item.name}" for item in listing]
         return str(sum(1 for name in names if fnmatch.fnmatchcase(name, fig.locator)))
@@ -555,3 +558,169 @@ def test_the_shard_05_record_is_cited_with_its_figures() -> None:
         "The Phase 46 packet and gate files postdate this record and are not in its counts."
     )
     assert p.SHARD_POSTDATE_STATEMENT in section.split("\n")
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-06 Task 1: the forks ruled in each phase, the rulings cited, the disclosures
+# ---------------------------------------------------------------------------------------------
+
+FORK_PHASES: Final[dict[str, str]] = {
+    "40": ".planning/phases/40-six-shard-governed-suite",
+    **{phase: f".planning/phases/{name}" for phase, name in PHASE_REPORTS.items()},
+}
+
+
+def _last(path: str) -> str:
+    return _git("log", "-1", "--format=%H", "--", path).strip()
+
+
+def _sections(rendered: str, heading: str) -> str:
+    assert heading in rendered.split("\n"), heading
+    return p.packet_section(rendered, heading)
+
+
+def _headings(text: str) -> list[str]:
+    return [line for line in text.split("\n") if line.startswith(("## ", "### "))]
+
+
+def _check_forks(section: str) -> None:
+    blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+    figs = _figs(section)
+    for phase, directory in FORK_PHASES.items():
+        sub = p.packet_section(section, f"### Phase {phase}")
+        context = f"{directory}/{phase}-CONTEXT.md"
+        commit = _last(context)
+        found = re.findall(r"\bD" + phase + r"-\d{2}\b", _blob_at(commit, context))
+        ids = sorted(set(found), key=lambda item: int(item.split("-")[1]))
+        block = blocks[f"FORKS-{phase}-CONTEXT"]
+        assert ids and (block.path, block.commit) == (context, commit[:10]), phase
+        assert p.unquote(block.lines).split("\n") == ids, phase
+        listing = _git("ls-tree", "-r", "--name-only", "HEAD", "--", directory).split()
+        rulings = [name for name in listing
+                   if fnmatch.fnmatchcase(name, f"{directory}/{phase}-RULINGS-*.md")]
+        fig = figs[f"rulings_files_phase_{phase}"]
+        assert fig.value == str(len(rulings)) and fig.path == directory, phase
+        _check_fig(fig)
+        derived = [b for b in p.find_quote_blocks(sub) if b.ident != block.ident]
+        assert [b.path for b in derived] == rulings, phase
+        for item in derived:
+            assert item.kind == "derived" and item.commit == _last(item.path)[:10], item.ident
+            body = p.unquote(item.lines).split("\n")
+            assert body == _headings(_blob_at(_last(item.path), item.path)), item.ident
+
+
+def test_the_forks_ruled_are_listed_for_each_phase() -> None:
+    rendered = _rendered()
+    section = _sections(rendered, p.HEADING_FORKS)
+    _check_forks(section)
+    assert p.block_problems(section, repository_root=ROOT) == []
+    assert p.figure_problems(section, repository_root=ROOT) == []
+    assert "FORKS-45-RULINGS-EXECUTE" in {b.ident for b in p.find_quote_blocks(section)}
+    end = "**End of derived FORKS-45-RULINGS-EXECUTE.**"
+    planted = section.replace(end, "> ## R45-99, header planted\n" + end, 1)
+    assert planted != section
+    assert p.block_problems(planted, repository_root=ROOT) == [
+        "derived FORKS-45-RULINGS-EXECUTE: body differs from its recomputation"
+    ]
+    with pytest.raises(AssertionError):
+        _check_forks(planted)
+
+
+ID_TOKEN_RE: Final[re.Pattern[str]] = re.compile(r"[A-Z][A-Za-z0-9]*(?:-[A-Z0-9]+)*-[A-Z]?\d+")
+
+
+def _asked_ids() -> set[str]:
+    return {token for text in p.g.DEBT_IDS.values() for token in ID_TOKEN_RE.findall(text)}
+
+
+def test_the_ruled_items_are_cited_not_asked() -> None:
+    rendered = _rendered()
+    section = _sections(rendered, p.HEADING_RULED)
+    blocks = p.find_quote_blocks(section)
+    expected = [quote_id for _, quote_ids in p.RULED_CITATIONS for quote_id in quote_ids]
+    assert [block.ident for block in blocks] == expected
+    assert all(block.kind == "quote" for block in blocks)
+    by_id = {block.ident: block for block in blocks}
+    lines = section.split("\n")
+    for ids, quote_ids in p.RULED_CITATIONS:
+        assert ", ".join(ids) + ":" in lines, ids
+        bodies = "\n".join(p.unquote(by_id[quote_id].lines) for quote_id in quote_ids)
+        assert all(ident in bodies for ident in ids), ids
+    for block in blocks:
+        _check_quote(block, *p.QUOTES[block.ident])
+    for quote_id in ("RULED-R45-07", "RULED-R45-08"):
+        assert by_id[quote_id].commit == "1fd7dc40a7", quote_id
+    assert by_id["RULED-R44-32"].commit == p.REVERIFIED_44_COMMIT[:10]
+    cited = {ident for ids, _ in p.RULED_CITATIONS for ident in ids}
+    assert not cited & _asked_ids()
+    assert not cited & set(p.g.ITEM_IDS)
+    assert p.block_problems(section, repository_root=ROOT) == []
+    drifted = section.replace(by_id["RULED-R45-07"].lines[1], "> planted", 1)
+    assert p.block_problems(drifted, repository_root=ROOT) == [
+        "quote RULED-R45-07: body differs from its source at cited commit",
+        "quote RULED-R45-07: body differs from its source at HEAD",
+    ]
+
+
+def _summary_paths(text: str) -> set[str]:
+    words = (word.strip(".,;:()`") for word in text.split())
+    suffixes = (".py", ".ps1", ".json", ".md")
+    return {w for w in words if "/" in w and ":" not in w and w.endswith(suffixes)}
+
+
+def _porcelain_paths(text: str) -> set[str]:
+    return {line[3:] for line in text.split("\n") if re.match(r"^[ MADRCU?!]{2} \S", line)}
+
+
+def _guarded(original: Callable[..., object], name: str) -> Callable[..., object]:
+    def call(*args: object, **kwargs: object) -> object:
+        if any("CLAUDE.md" in str(arg) for arg in args):
+            raise AssertionError(f"{name} read CLAUDE.md from the working tree")
+        return original(*args, **kwargs)
+
+    return call
+
+
+def test_the_disclosures_are_quoted_not_assessed(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("read_bytes", "read_text", "open"):
+        monkeypatch.setattr(Path, name, _guarded(getattr(Path, name), name))
+    rendered = _rendered()
+    monkeypatch.undo()
+    section = _sections(rendered, p.HEADING_DISCLOSURES)
+    blocks = {block.ident: block for block in p.find_quote_blocks(section)}
+    assert list(blocks) == list(p.DISCLOSURE_QUOTES)
+    for block in blocks.values():
+        assert block.kind == "quote", block.ident
+        _check_quote(block, *p.QUOTES[block.ident])
+    opening = p.g.OPENING_COMMIT
+    claude = _blob_at(opening, "CLAUDE.md")
+    for quote_id in p.CLAUDE_QUOTE_IDS:
+        _, start, end = p.QUOTES[quote_id]
+        assert blocks[quote_id].commit == opening[:10], quote_id
+        assert p.unquote(blocks[quote_id].lines) == p.slice_quote(claude, start, end), quote_id
+    summary = p.unquote(blocks["DISC-45-07-LIST"].lines)
+    present = p.unquote(blocks["DISC-PRESENT-SET"].lines)
+    assert "tests/demo3_run_request_draft.py" in _summary_paths(summary)
+    assert " M CLAUDE.md" in present.split("\n")
+    equal = _summary_paths(summary) == _porcelain_paths(present)
+    assert p.dirty_lists_equal(summary, present) is equal
+    assert p.DIRTY_LISTS_STATEMENTS[equal] in section.split("\n")
+    assert p.DIRTY_LISTS_STATEMENTS[not equal] not in section.split("\n")
+    assert p.SWAP_STATEMENT == (
+        "The swap removes only the entry D46-08 names; the sections quoted here are from the "
+        "committed copy."
+    )
+    assert p.SWAP_STATEMENT in section.split("\n")
+    assert p.block_problems(section, repository_root=ROOT) == []
+
+    scanned = p.scannable_text(section)
+    assert p.assessment_problems(scanned) == []
+    assert p.ruling_text_problems(scanned, _claude()) == []
+    planted = scanned + "\nThis is harmless.\n"
+    assert p.assessment_problems(planted) == ["assessment word: harmless"]
+    monkeypatch.setattr(p, "ASSESSMENT_WORDS", ())
+    assert p.assessment_problems(planted) == []
+    monkeypatch.undo()
+    assert p.assessment_problems(planted) == ["assessment word: harmless"]
+    for word in p.ASSESSMENT_WORDS:
+        assert p.assessment_problems(f"It is {word.upper()} here.") != [], word

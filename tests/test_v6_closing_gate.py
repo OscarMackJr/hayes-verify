@@ -26,6 +26,7 @@ import pytest
 import test_demo2_layer_confinement as confinement
 import test_demo3_run_request_endpoints as endpoint_pins
 import v6_closing_gate as g
+import v6_closing_packet as packet
 
 from hayes_verify import demo1a_git_reader as reader
 
@@ -104,6 +105,24 @@ def _text_problems(texts: list[str]) -> list[str]:
             "DISCOVERY_TOKENS": any(token in text for token in confinement.DISCOVERY_TOKENS),
         }
         problems += [f"{sweep}: {text}" for sweep in SWEEPS if hits[sweep]]
+    return problems
+
+
+# WR46-03: the packet's assessment and ruling sweeps, run over every pinned text, because the
+# packet shows these texts as `gate` derived blocks and so never sweeps them itself.
+ASSESSING_SWEEPS: Final[tuple[str, ...]] = ("assessment_problems", "ruling_text_problems")
+
+
+def _assessing_problems(texts: list[str]) -> list[str]:
+    """One entry per sweep in ASSESSING_SWEEPS that fires on a text, as `<sweep>: <text>`."""
+    claude = packet.opening_claude_text(g.REPO_ROOT)
+    problems: list[str] = []
+    for text in texts:
+        hits = {
+            "assessment_problems": packet.assessment_problems(text) != [],
+            "ruling_text_problems": packet.ruling_text_problems(text, claude) != [],
+        }
+        problems += [f"{sweep}: {text}" for sweep in ASSESSING_SWEEPS if hits[sweep]]
     return problems
 
 
@@ -195,6 +214,7 @@ def test_questions_are_pinned_neutral_and_within_tool_limits() -> None:
     for text in _all_texts():
         assert "(Recommended)" not in text, text
     assert _text_problems(_all_texts()) == []
+    assert _assessing_problems(_all_texts()) == []
     # Planted control: the authorizing-term scan fires on a sentence carrying a term.
     assert builder.authorizing_text_problems(OLD_OWNER_SENTENCE) == [
         "term present: approval is given"
@@ -239,6 +259,24 @@ def test_each_sweep_is_load_bearing_over_pinned_text(monkeypatch) -> None:
         assert f"{sweep}: {planted}" not in _text_problems(_all_texts(descriptions)), sweep
         monkeypatch.undo()
         assert f"{sweep}: {planted}" in _text_problems(_all_texts(descriptions)), sweep
+
+
+def test_each_assessing_sweep_is_load_bearing_over_pinned_text(monkeypatch) -> None:
+    planted_texts = {
+        "assessment_problems": "This is low risk and harmless.",
+        "ruling_text_problems": "The developer accepted the service.",
+    }
+    assert _assessing_problems(_all_texts()) == []
+    for sweep, plant in planted_texts.items():
+        descriptions = {item: dict(labels) for item, labels in g.OPTION_DESCRIPTIONS.items()}
+        descriptions["DEBT_ALL"]["Let stand as listed"] += " " + plant
+        planted = descriptions["DEBT_ALL"]["Let stand as listed"]
+        assert f"{sweep}: {planted}" in _assessing_problems(_all_texts(descriptions)), sweep
+        others = tuple(name for name in ASSESSING_SWEEPS if name != sweep)
+        monkeypatch.setattr(sys.modules[__name__], "ASSESSING_SWEEPS", others)
+        assert f"{sweep}: {planted}" not in _assessing_problems(_all_texts(descriptions)), sweep
+        monkeypatch.undo()
+        assert f"{sweep}: {planted}" in _assessing_problems(_all_texts(descriptions)), sweep
 
 
 def test_no_item_collects_run_particulars() -> None:

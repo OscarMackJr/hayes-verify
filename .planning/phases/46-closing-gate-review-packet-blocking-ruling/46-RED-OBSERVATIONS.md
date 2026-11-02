@@ -992,3 +992,27 @@ problems: the opening commit (opening, packet absent, record absent; `_claude_pr
 the round-1 fixes: differs from HEAD). Load-bearing leg: `FROZEN_PATHS` set to `()` through the
 `monkeypatch` fixture parameter lets 9fcba6807a pass; `undo()` reports it again. `ruff check`:
 `All checks passed!`.
+
+## Round-1 review fix WR46-03 -- the pinned gate texts are swept for assessment and ruling claims
+
+Finding: the packet renders every question, label and description as a `gate` derived block,
+which `scannable_text` drops, and the gate test's own sweeps did not include the assessment words
+or the ruling-claim sweep.
+
+Fix: `test_questions_are_pinned_neutral_and_within_tool_limits` now also asserts
+`_assessing_problems(_all_texts()) == []`, which runs the packet's `assessment_problems` and
+`ruling_text_problems` (with CLAUDE.md as committed at the opening commit) over all 126 pinned
+texts. No pinned text was reworded; `QUESTIONS_DIGEST` is unchanged.
+
+RED: `test_each_assessing_sweep_is_load_bearing_over_pinned_text` over a draft whose
+`_assessing_problems` returned `[]`, failing on its own assertion
+(`assert 'assessment_problems: DEBT_ALL is recorded as let stand, as listed. This is low risk and harmless.' in []`):
+
+```
+1 failed in 0.68s
+```
+
+GREEN, `tests/test_v6_closing_gate.py` alone: `53 passed in 6.48s`. Load-bearing legs, in memory:
+each of the two sweeps removed from `ASSESSING_SWEEPS` through the `monkeypatch` fixture parameter
+silences its planted description (`This is low risk and harmless.`, `The developer accepted the
+service.`); `undo()` reports it again. `ruff check`: `All checks passed!`.

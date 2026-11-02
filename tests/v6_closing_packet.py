@@ -1375,6 +1375,19 @@ def porcelain_paths(text: str) -> frozenset[str]:
     return frozenset(_PORCELAIN_LINE_RE.findall(text))
 
 
+# IN46-05: a prose path is read only with a directory part, so a root-level path of the porcelain
+# set can never be matched; the packet says so whenever the set holds one.
+ROOT_LEVEL_STATEMENT: Final[str] = (
+    "A path with no directory part is matched on the porcelain side only: the paths named in the "
+    "prose disclosure are read with a directory part. The present set holds such a path."
+)
+
+
+def root_level_paths(porcelain_body: str) -> frozenset[str]:
+    """The porcelain paths with no directory part."""
+    return frozenset(path for path in porcelain_paths(porcelain_body) if "/" not in path)
+
+
 def dirty_lists_equal(summary_body: str, porcelain_body: str) -> bool:
     """Whether the paths named in the 45-07 disclosure equal the present tracked-modified set."""
     return summary_paths(summary_body) == porcelain_paths(porcelain_body)
@@ -1475,6 +1488,8 @@ def _disclosures(out: _Out, root: Path) -> None:
     out.add("The present tracked-modified set, recorded in the ledger by this plan:")
     present = _quote(out, "DISC-PRESENT-SET", root)
     out.add(DIRTY_LISTS_STATEMENTS[dirty_lists_equal(summary, present)])
+    if root_level_paths(present):
+        out.add(ROOT_LEVEL_STATEMENT)
     out.add("CLAUDE.md Section Scope, quoted from the committed copy at the v6.0 opening commit:")
     _quote(out, "CLAUDE-SCOPE", root)
     out.add("CLAUDE.md Section Human checkpoints, quoted from the same commit:")

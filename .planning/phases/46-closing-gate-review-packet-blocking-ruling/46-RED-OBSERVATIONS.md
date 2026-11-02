@@ -1186,3 +1186,35 @@ GREEN, `tests/test_v6_closing_packet.py` alone:
 ```
 22 passed in 284.74s (0:04:44)
 ```
+
+## Round-1 review fix IN46-05 -- the root-level restriction of the dirty-lists comparison is stated
+
+Finding: `summary_paths` reads only paths with a directory part, so a root-level porcelain path
+(here `CLAUDE.md`) can never be matched, and the comparison could never read "equal" for a set
+that holds one.
+
+Fix: the comparison is unchanged. `root_level_paths(porcelain_body)` computes the porcelain paths
+with no directory part, and when there is one the packet adds `ROOT_LEVEL_STATEMENT` after the
+computed statement: `A path with no directory part is matched on the porcelain side only: the
+paths named in the prose disclosure are read with a directory part. The present set holds such a
+path.` It passes the number, ruling and assessment sweeps. `write_packet()` re-run: the packet
+gains exactly that line and one blank line (`git diff --numstat`: 2 added, 0 removed).
+
+RED: `test_the_root_level_restriction_is_stated` over a draft that never renders the statement,
+failing on its own assertion (`assert 'A path with no directory part ...' in ['## Disclosures',
+...]`):
+
+```
+1 failed in 1.47s
+```
+
+Load-bearing leg: `root_level_paths` returning `frozenset()` through the `monkeypatch` fixture
+parameter drops the statement from the rendered Disclosures section; `undo()` restores it.
+
+GREEN, `tests/test_v6_closing_packet.py` alone, with the re-rendered packet on disk:
+
+```
+23 passed in 291.87s (0:04:51)
+```
+
+`ruff check`: `All checks passed!`. Widest line 100.

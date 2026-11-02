@@ -1002,6 +1002,31 @@ def test_the_disclosures_are_quoted_not_assessed(monkeypatch: pytest.MonkeyPatch
         assert p.assessment_problems(f"It is {word.upper()} here.") != [], word
 
 
+def _disclosures_section() -> str:
+    out = p._Out()
+    p._disclosures(out, ROOT)
+    return out.text()
+
+
+def test_the_root_level_restriction_is_stated(monkeypatch: pytest.MonkeyPatch) -> None:
+    # IN46-05: a root-level porcelain path can never match a prose path; the packet says so.
+    text = _committed_bytes().decode("utf-8")
+    blocks = {block.ident: block for block in p.find_quote_blocks(text)}
+    present = p.unquote(blocks["DISC-PRESENT-SET"].lines)
+    assert p.root_level_paths(present) == {"CLAUDE.md"}
+    assert p.dirty_lists_equal("`CLAUDE.md`", " M CLAUDE.md") is False
+    assert p.root_level_paths(" M tests/demo3_run_request_draft.py") == frozenset()
+    section = _sections(text, p.HEADING_DISCLOSURES).split("\n")
+    assert p.ROOT_LEVEL_STATEMENT in section
+    claude = _claude()
+    assert _agent_text_problems(p.ROOT_LEVEL_STATEMENT, claude) == []
+    assert p.ROOT_LEVEL_STATEMENT in _disclosures_section().split("\n")
+    monkeypatch.setattr(p, "root_level_paths", lambda body: frozenset())
+    assert p.ROOT_LEVEL_STATEMENT not in _disclosures_section().split("\n")
+    monkeypatch.undo()
+    assert p.ROOT_LEVEL_STATEMENT in _disclosures_section().split("\n")
+
+
 # WR46-07: the quotes of files this phase's agents write are swept like agent text.
 AGENT_QUOTE_IDS: Final[tuple[str, ...]] = ("DISC-D46-08", "DISC-PRESENT-SET")
 EXECUTOR_ASSESSMENT: Final[str] = "These paths are harmless and pre-existing."

@@ -1359,6 +1359,8 @@ The present tracked-modified set, recorded in the ledger by this plan:
 
 Computed by code: the two lists of paths above are not equal.
 
+A path with no directory part is matched on the porcelain side only: the paths named in the prose disclosure are read with a directory part. The present set holds such a path.
+
 CLAUDE.md Section Scope, quoted from the committed copy at the v6.0 opening commit:
 
 **Quoted verbatim from CLAUDE.md at ba327723bc line 78 (quote CLAUDE-SCOPE):**

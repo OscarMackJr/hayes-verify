@@ -1796,3 +1796,36 @@ GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes un
 36 passed in 182.96s (0:03:02)
 60 passed in 19.36s
 ```
+
+## Round-3 review fix IN46R3-03 -- the packet and the record on disk are their committed copies
+
+Finding: no test compared the working packet or the working record with its blob at HEAD, so an
+uncommitted packet edit made with the renderer, or an uncommitted ruled record, passed.
+
+Fix: `test_the_packet_and_record_on_disk_are_their_committed_copies`. The packet on disk must be
+its blob at HEAD always; the record on disk must be its blob at HEAD once the record at HEAD is not
+the skeleton (from R on). Before R the record is not compared with HEAD, because between writing
+the answers and R it differs by design (gate-plan trap 2); there it is held to the skeleton or a
+ruled form by `test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it`. The test is added
+to the ruled-HEAD rehearsal of CR46R3-01, so it is also run over a planted R. Correction to the
+round-2 fix record: "no call reads HEAD, the index or the working bytes of a non-code path" was
+not true of the two files the tests open; this test now names that read.
+
+RED: the test over a draft with the comparison absent (`_disk_copy_problems` returning `[]`),
+failing on its own assertion (`[] == ['...46-REVIEW-PACKET.md: the copy on disk differs from its
+blob at HEAD']`):
+
+```
+1 failed in 0.62s
+```
+
+Legs, in memory: a packet altered on disk is reported; a ruled record at HEAD with the skeleton on
+disk is reported; the same ruled record on disk is not. Load-bearing leg: `DISK_COPIES` emptied
+through the `monkeypatch` fixture parameter lets the altered packet through; after `undo()` it
+is reported.
+
+GREEN, `tests/test_v6_closing_gate.py` alone:
+
+```
+61 passed in 24.12s
+```

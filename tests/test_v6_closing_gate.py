@@ -1663,7 +1663,56 @@ class _Sequence:
         return found
 
 
+# IN46R3-03: the packet on disk is its blob at HEAD, always; the record on disk is its blob at HEAD
+# once the record at HEAD is not the skeleton (from R on). Before R the record on disk is held to
+# the skeleton or a ruled form above; comparing it with HEAD then would fail between writing the
+# answers and R (gate-plan trap 2). (path, compared only once the record at HEAD is ruled).
+DISK_COPIES: Final[tuple[tuple[str, bool], ...]] = (
+    (g.PACKET_RELATIVE_PATH, False),
+    (g.CHECKPOINT_RELATIVE_PATH, True),
+)
+DISK_COPY_PROBLEM: Final[str] = "{path}: the copy on disk differs from its blob at HEAD"
+
+
+def _disk_bytes(path: str) -> bytes:
+    files = {g.PACKET_RELATIVE_PATH: g.PACKET_PATH, g.CHECKPOINT_RELATIVE_PATH: g.CHECKPOINT_PATH}
+    return files[path].read_bytes()
+
+
+def _disk_copy_problems() -> list[str]:
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+    ruled = _blob_at(head, g.CHECKPOINT_RELATIVE_PATH) != skeleton
+    return [
+        DISK_COPY_PROBLEM.format(path=path)
+        for path, after_r in DISK_COPIES
+        if (ruled or not after_r) and _disk_bytes(path) != _blob_at(head, path)
+    ]
+
+
+def test_the_packet_and_record_on_disk_are_their_committed_copies(monkeypatch) -> None:
+    assert _disk_copy_problems() == []
+    packet_path, record_path = (path for path, _ in DISK_COPIES)
+    caught = [DISK_COPY_PROBLEM.format(path=packet_path)]
+    monkeypatch.setattr(g, "PACKET_PATH", _MemoryFile(_disk_bytes(packet_path) + b"x\n"))
+    assert _disk_copy_problems() == caught
+    monkeypatch.setattr(sys.modules[__name__], "DISK_COPIES", ())
+    assert _disk_copy_problems() == []
+    monkeypatch.undo()
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+    ruled, real = g.rehearse("all_accept").encode("utf-8"), _blob_at
+    module = sys.modules[__name__]
+    monkeypatch.setattr(g, "CHECKPOINT_PATH", _MemoryFile(skeleton))
+    if _blob_at(reader.resolve_head_commit(repository_root=g.REPO_ROOT), record_path) == skeleton:
+        assert _disk_copy_problems() == []
+    monkeypatch.setattr(module, "_blob_at", lambda c, p: ruled if p == record_path else real(c, p))
+    assert _disk_copy_problems() == [DISK_COPY_PROBLEM.format(path=record_path)]
+    monkeypatch.setattr(g, "CHECKPOINT_PATH", _MemoryFile(ruled))
+    assert _disk_copy_problems() == []
+
+
 SIM_TESTS: Final[tuple[str, ...]] = (
+    "test_the_packet_and_record_on_disk_are_their_committed_copies",
     "test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it",
     "test_claude_md_is_unchanged_over_committed_trees",
     "test_the_claude_md_pin_is_load_bearing",

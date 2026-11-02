@@ -1287,3 +1287,32 @@ GREEN, both Phase 46 files with the re-rendered packet on disk:
 ```
 80 passed in 178.97s (0:02:58)
 ```
+
+## Round-2 review fix WR46R2-01 -- a FIG command is regenerated before it runs
+
+Finding: the IN46-06 test ran the command string read from the committed packet, and the checks
+that compare it with the generator ran later in the file.
+
+Fix: the test runs only `_checked_command(fig)`, which regenerates the command with
+`fig_command(kind, locator, path, id)` and refuses, before anything runs, a FIG whose command is
+not that one. `fig_command` itself now refuses a `py` locator naming a module outside
+`PY_MODULES`, so a generated command imports only a listed src module.
+
+RED: `test_a_figure_command_is_regenerated_before_it_runs` over a draft whose `_checked_command`
+returned the packet's command unchanged, failing on its own assertion (`Failed: DID NOT RAISE
+<class 'AssertionError'>`):
+
+```
+1 failed in 0.65s
+```
+
+Load-bearing leg: `_checked_command` replaced through the `monkeypatch` fixture parameter by one
+returning the packet's command lets the planted command through (it is compared, never run);
+`undo()` refuses it again. The planted `py` locators `os.path.SEP` and `len(json.decoder.NAN)`
+raise `LocatorError`.
+
+GREEN, `tests/test_v6_closing_packet.py` alone:
+
+```
+28 passed in 173.80s (0:02:53)
+```

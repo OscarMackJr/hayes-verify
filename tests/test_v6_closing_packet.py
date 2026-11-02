@@ -317,6 +317,37 @@ def _command_output(command: str) -> str:
     return completed.stdout.decode("utf-8").strip()
 
 
+def _checked_command(fig: p.Fig) -> str:
+    """WR46R2-01: the command to run for `fig`, regenerated from its locator; a FIG carrying any
+    other command is refused here, before anything runs."""
+    command = p.fig_command(fig.kind, fig.locator, fig.path, fig.commit)
+    assert fig.command == command, fig.ident
+    return command
+
+
+# A FIG line whose command is not the one its locator generates; it is never run.
+FOREIGN_PROGRAM: Final[str] = "print(" + "41 + 1)"
+
+
+def test_a_figure_command_is_regenerated_before_it_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    line = p.fig_line("planted_json", "json", "len(known_failed_ids)", SUITE_45_PATH,
+                      repository_root=ROOT)
+    fig = p.parse_fig_line(line)
+    assert fig is not None
+    assert _checked_command(fig) == fig.command
+    planted = fig._replace(command=" ".join(COMMAND_HEAD) + f' "{FOREIGN_PROGRAM}"')
+    with pytest.raises(AssertionError):
+        _checked_command(planted)
+    monkeypatch.setattr(sys.modules[__name__], "_checked_command", lambda fig: fig.command)
+    assert _checked_command(planted) == planted.command
+    monkeypatch.undo()
+    with pytest.raises(AssertionError):
+        _checked_command(planted)
+    for locator in ("os.path.SEP", "len(json.decoder.NAN)"):
+        with pytest.raises(p.LocatorError):
+            p.fig_command("py", locator, LIFECYCLE_PATH, fig.commit)
+
+
 def test_one_figure_command_of_each_kind_reproduces_its_value() -> None:
     text = _committed_bytes().decode("utf-8")
     lines = [line for line in text.split("\n") if line.startswith("- FIG ")]
@@ -331,9 +362,9 @@ def test_one_figure_command_of_each_kind_reproduces_its_value() -> None:
         first.setdefault(fig.kind, fig)
     assert set(first) == set(p.LOCATOR_KINDS)
     for kind, fig in first.items():
-        assert _command_output(fig.command) == fig.value, (kind, fig.ident)
+        assert _command_output(_checked_command(fig)) == fig.value, (kind, fig.ident)
     drifted = first["json"]._replace(value=str(int(first["json"].value) + 1))
-    assert _command_output(drifted.command) != drifted.value
+    assert _command_output(_checked_command(drifted)) != drifted.value
 
 
 APPROVAL_SENTENCE: Final[str] = (

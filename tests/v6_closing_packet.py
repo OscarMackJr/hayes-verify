@@ -888,6 +888,9 @@ def fig_command(kind: str, locator: str, path: str, ident: str) -> str:
         match = _PY_LOCATOR_RE.match(locator)
         if match is None or bool(match.group(1)) != bool(match.group(4)):
             raise LocatorError(f"py locator does not parse: {locator!r}")
+        if match.group(2) not in PY_MODULES:
+            # WR46R2-01: a generated command imports only a listed src module.
+            raise LocatorError(f"py locator names an unlisted module: {match.group(2)}")
         attribute = f"m.{match.group(3)}"
         shown = f"len({attribute})" if match.group(1) else attribute
         return f'{_PYTHON} "import {match.group(2)} as m; print({shown})"'

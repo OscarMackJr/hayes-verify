@@ -2037,3 +2037,30 @@ GREEN, after staging and `write_packet()` (packet bytes unchanged), each file al
 41 passed in 204.22s (0:03:24)
 63 passed in 60.04s (0:01:00)
 ```
+
+## Round-4 review fix IN46R4-03 -- the frozen subprocess no longer runs with `cwd=tree`
+
+Finding: CreateProcess refuses a working directory past MAX_PATH, so `cwd=tree` failed closed
+(WinError 267) once the temp root was long.
+
+Fix: `build_frozen_report` runs the subprocess with `cwd=tree.anchor`, the drive root, which holds
+none of this repository's files (`C:\src`, `C:\tests`, `C:\schemas`, `C:\docs` and
+`C:\.planning` are absent, measured). `-I` keeps the working directory off `sys.path`, and a
+relative read at import would fail rather than read the repository. The test file's own K route
+(WR46R4-01) uses the same working directory. Behaviour is otherwise unchanged; every binding
+check still refuses. No check is added, so there is no RED; the probe below is the evidence.
+
+Probe `probe_longtemp.py` (scratchpad only; `tempfile.tempdir` set to a 298-character directory
+inside the scratchpad, removed afterwards), before and after the fix:
+
+```
+temp root 298 ERROR NotADirectoryError [WinError 267] The directory name is invalid
+temp root 298 tree 317 OK 201 modules loaded
+```
+
+GREEN, after staging and `write_packet()` (packet bytes unchanged), each file alone:
+
+```
+41 passed in 208.77s (0:03:28)
+63 passed in 59.09s
+```

@@ -357,7 +357,7 @@ def _k_report(freeze: str) -> dict[str, object]:
         completed = subprocess.run(
             [str(INTERPRETER), "-I", "-B", "-c", K_VALUES_PROGRAM, str(tree / "src"),
              json.dumps(list(SERVICE_MODULES))],
-            capture_output=True, check=True, timeout=300,
+            cwd=tree.anchor, capture_output=True, check=True, timeout=300,
         )
     report: dict[str, object] = json.loads(completed.stdout.decode("utf-8").splitlines()[-1])
     report["tree"] = str(tree)
@@ -391,7 +391,7 @@ def _k_command_output(command: str, freeze: str) -> str:
         completed = subprocess.run(
             [str(INTERPRETER), "-I", "-B", "-c", K_COMMAND_PREFIX + argv[3] + K_COMMAND_SUFFIX,
              str(tree / "src")],
-            capture_output=True, check=True, timeout=120,
+            cwd=tree.anchor, capture_output=True, check=True, timeout=120,
         )
     value, file = completed.stdout.decode("utf-8").strip().splitlines()
     assert Path(file) == _module_file(tree, imported.group(1)), file

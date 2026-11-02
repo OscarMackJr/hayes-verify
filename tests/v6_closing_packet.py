@@ -441,10 +441,13 @@ def build_frozen_report(root: Path, commit: str) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="v6-frozen-") as scratch:
         tree = Path(scratch).resolve()
         write_frozen_tree(root, commit, tree)
+        # IN46R4-03: not `cwd=tree`, which CreateProcess refuses past MAX_PATH; `-I` keeps the
+        # working directory off `sys.path`, and the drive root holds none of this repository's
+        # files, so a relative read at import fails closed rather than reading the repository.
         completed = subprocess.run(
             [str(interpreter(root)), "-I", "-B", "-c", FROZEN_PROGRAM, str(tree),
              json.dumps(sorted(PY_MODULES)), json.dumps(GATE_NAMES)],
-            cwd=tree,
+            cwd=tree.anchor,
             capture_output=True,
             check=False,
             timeout=300,

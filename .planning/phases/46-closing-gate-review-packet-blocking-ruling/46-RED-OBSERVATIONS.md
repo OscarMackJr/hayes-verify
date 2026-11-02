@@ -1615,3 +1615,23 @@ GREEN, the three nodes, then `tests/test_v6_closing_gate.py` alone:
 3 passed in 12.00s
 60 passed in 19.33s
 ```
+
+## Round-3 review fix WR46R3-01 -- 46-08 Task 1 step 2 excludes the S13 re-pin
+
+Finding: step 2's `git diff --quiet -- src tests $PH/46-REVIEW-PACKET.md $REC` exits 1 while S13
+holds, because `tests/demo3_run_request_draft.py` stays ` M`.
+
+Fix, in `46-08-PLAN.md` line 120 and the acceptance line 143, line-neutral (345 lines before and
+after): the pathspec carries `':(exclude)tests/demo3_run_request_draft.py'`, and a separate
+`git status --porcelain -- tests/demo3_run_request_draft.py` must print
+` M tests/demo3_run_request_draft.py`. No other `git diff --quiet` in the plan compares the
+working tree with HEAD over `tests`: lines 145, 175, 177 and 271 compare `"$K" HEAD`, and line
+173 compares the record alone. No check is added to a test file, so there is no RED.
+
+Measured at 82f167b841, with the plan edit uncommitted:
+
+```
+EXIT=0
+ M tests/demo3_run_request_draft.py
+OLD_EXIT=1
+```

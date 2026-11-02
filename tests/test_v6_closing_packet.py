@@ -1355,11 +1355,12 @@ def test_a_later_value_change_moves_no_independent_route(monkeypatch: pytest.Mon
         next(b for b in p.find_quote_blocks(_committed_bytes().decode("utf-8"))
              if b.ident == "STATES").lines
     ).split("\n")
+    base = _service_expected() if _freeze() is None else {}
     _later_values(monkeypatch)
     if _freeze() is None:
         moved = _service_expected()
         for ident in ("refusal_codes", "lifecycle_states", "stop_codes", "command_flags"):
-            assert moved[ident] == SERVICE_FIGURES[ident] + 1, ident
+            assert moved[ident] == base[ident] + 1, ident
         assert moved["exit_arguments_refused"] == 36
         assert any(_independent_value(fig) != fig.value for fig in _py_figs())
     freeze = _freeze() or _head()
@@ -1392,7 +1393,9 @@ def test_the_k_route_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
 
     at_k()
     monkeypatch.setattr(module, "_code_value", _imported_value)
-    assert _service_expected()["refusal_codes"] == SERVICE_FIGURES["refusal_codes"] + 1
+    # The planted module (`request`, now the shadow) is read, whatever the live count is.
+    moved = _service_expected()["refusal_codes"]
+    assert moved == len(request.REFUSAL_CODES) != SERVICE_FIGURES["refusal_codes"]
     monkeypatch.undo()
     at_k()
     assert _service_expected() == SERVICE_FIGURES

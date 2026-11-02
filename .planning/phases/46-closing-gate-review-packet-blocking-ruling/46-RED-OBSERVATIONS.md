@@ -2130,3 +2130,33 @@ GREEN, after staging and `write_packet()` (packet bytes unchanged), each file al
 43 passed in 224.97s (0:03:44)
 63 passed in 67.44s (0:01:07)
 ```
+
+## Round-4 fix-up to WR46R4-01 -- the new legs compare with the live values, not K's
+
+Found by the clone sequence, step E (a later commit V changing cited values after R, clone only):
+`test_the_k_route_is_load_bearing` asserted, under its disarm leg, that the import route reads
+`SERVICE_FIGURES["refusal_codes"] + 1`. That holds only while the live value is K's; after V the
+live count is 22 and the planted count 23. The before-K leg of
+`test_a_later_value_change_moves_no_independent_route` made the same assumption. This was the
+trap the finding names, inside the test that closes it.
+
+RED, clone step E, both Phase 46 files in one process:
+
+```
+E   assert 23 == (21 + 1)
+FAILED tests/test_v6_closing_packet.py::test_the_k_route_is_load_bearing - as...
+1 failed, 105 passed in 225.51s (0:03:45)
+```
+
+Fix: the disarm leg asserts that the planted module is read
+(`== len(request.REFUSAL_CODES) != SERVICE_FIGURES["refusal_codes"]`); the before-K leg compares
+with the values read before the plant. No other assertion changes.
+
+GREEN: the two tests at clone state E (fixed file copied in, then restored from its blob), then
+this repository, each file alone:
+
+```
+2 passed in 20.41s
+43 passed in 216.80s (0:03:36)
+63 passed in 60.66s (0:01:00)
+```

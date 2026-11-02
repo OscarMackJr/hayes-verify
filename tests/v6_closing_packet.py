@@ -2544,5 +2544,11 @@ def packet_problems(text: str, expected: str) -> list[str]:
 
 
 def write_packet() -> None:
-    """Write 46-REVIEW-PACKET.md from the renderer, LF only; the only way the file is written."""
+    """Write 46-REVIEW-PACKET.md from the renderer, LF only; the only way the file is written.
+
+    IN46R3-04, a stated limit: before K a cited directory's id is built from the index, so a new
+    file under a cited directory is in the id only once it is staged. Stage first, then run this,
+    then commit. The working tree is not read instead: this tree holds untracked files under
+    `schemas`, a cited directory, that no commit holds, and they would make the id differ from
+    HEAD's (T-1-11 forbids removing them)."""
     g.write_lf(g.PACKET_PATH, render_review_packet(repository_root=REPO_ROOT))

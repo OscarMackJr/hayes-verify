@@ -1829,3 +1829,23 @@ GREEN, `tests/test_v6_closing_gate.py` alone:
 ```
 61 passed in 24.12s
 ```
+
+## Round-3 review fix IN46R3-04 -- a stated limit: stage, then write the packet
+
+Finding: before K a cited directory's id is built from the index, so a new file under a cited
+directory that is not yet staged is left out of the id that `write_packet()` cites.
+
+Measured before choosing: `git ls-files --others --exclude-standard -- schemas` names two
+untracked files in this tree (`schemas/aa4_release_approver_authority.schema.json`,
+`schemas/ctrl018_ems_return_envelope.schema.json`), outside every commit and protected by T-1-11.
+Building the id from the working tree (tracked and untracked-not-ignored) would make the
+`schemas` id differ from HEAD's in this tree until K, and refusing to write while such files
+exist would refuse always. Neither is taken. Fix: the limit and the order (stage, then
+`write_packet()`, then commit) are stated in the `write_packet` docstring. No check is added, so
+there is no RED.
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes unchanged):
+
+```
+36 passed in 181.99s (0:03:01)
+```

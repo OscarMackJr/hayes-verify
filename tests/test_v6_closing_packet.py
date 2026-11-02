@@ -927,3 +927,49 @@ def test_the_questions_appear_exactly_as_pinned() -> None:
     assert _questions_problems(head + tail) == [
         "the pair-rule disclosure is not once before Call 1"
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-06 Task 3: the committed packet equals the renderer's output and passes every sweep
+# ---------------------------------------------------------------------------------------------
+
+
+def _committed_bytes() -> bytes:
+    assert p.g.PACKET_PATH.is_file(), "46-REVIEW-PACKET.md is not on disk"
+    return p.g.PACKET_PATH.read_bytes()
+
+
+def test_review_packet_is_the_renderers_output() -> None:
+    raw = _committed_bytes()
+    rendered = _rendered()
+    assert raw == rendered.encode("utf-8")
+    assert b"\r" not in raw
+    assert raw.endswith(b"\n") and not raw.endswith(b"\n\n")
+    text = raw.decode("utf-8")
+    assert p.packet_problems(text, rendered) == []
+    lines = text.split("\n")
+    assert lines[0] == p.TITLE and lines[2] == p.PACKET_OPENING
+    assert all(heading in lines for heading in p.SECTION_HEADINGS)
+    lines[10] += "X"
+    reported = p.packet_problems("\n".join(lines), rendered)
+    assert len(reported) == 1 and reported[0].startswith("line 11:")
+    extra = len(lines) + 1
+    assert p.packet_problems(text + "\n", rendered) == [f"line {extra}: '' != None"]
+
+
+def test_the_committed_packet_passes_every_sweep(tmp_path: Path) -> None:
+    text = _committed_bytes().decode("utf-8")
+    claude = _claude()
+    assert p.figure_problems(text, repository_root=ROOT) == []
+    assert p.block_problems(text, repository_root=ROOT) == []
+    for block in p.find_quote_blocks(text):
+        if block.kind == "quote":
+            _check_quote(block, *p.QUOTES[block.ident])
+    scanned = p.scannable_text(text)
+    assert p.unmeasured_number_problems(scanned) == []
+    assert p.ruling_text_problems(scanned, claude) == []
+    assert _word_problems(scanned, tmp_path, "committed") == []
+    assert p.RECOMMENDED_MARK not in scanned
+    for needle in ("The service has 12 modes.", "The developer accepted the service."):
+        planted = scanned + "\n" + needle + "\n"
+        assert p.unmeasured_number_problems(planted) + p.ruling_text_problems(planted, claude)

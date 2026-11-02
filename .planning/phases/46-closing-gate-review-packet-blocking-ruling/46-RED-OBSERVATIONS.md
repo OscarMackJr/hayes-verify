@@ -795,3 +795,40 @@ R44-118.
 S9: `_reach_offenders` returns `{}` for both files; the longest line is 99 in the module and
 100 in the test file; LF, ASCII, no tab; `as monkeypatch:` occurs 0 times. `ruff check`:
 `All checks passed!`.
+
+## 46-06 Task 3
+
+The Task 2 commit is de31554e56. After it, `tests/test_lint_line_length_regression.py`:
+`8 passed in 2.64s`.
+
+Pre-write run, as the plan names it (not counted as a RED: a missing file is never a RED). The two
+new tests ran before the packet existed and failed on their first assertion,
+`46-REVIEW-PACKET.md is not on disk`: `2 failed in 0.70s`.
+
+RED: a scratch script outside the repository wrote the packet as the renderer's output plus one
+agent line, `The service has 12 modes.`, a stale packet holding an unmeasured number. Both tests
+then failed on their own assertions: the byte equality, and `unmeasured_number_problems` reporting
+the planted line.
+
+```
+FAILED tests/test_v6_closing_packet.py::test_review_packet_is_the_renderers_output
+FAILED tests/test_v6_closing_packet.py::test_the_committed_packet_passes_every_sweep
+2 failed in 48.01s
+```
+
+The packet was then written only through `write_packet()`:
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v6_closing_packet as p; p.write_packet()"`.
+It is 157903 bytes and 2156 lines, holds 0 CR bytes, and its first three lines are the title, a
+blank line and `Prepared by an agent. It rules on nothing.`
+
+GREEN, both files together:
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_packet.py tests/test_v6_closing_gate.py`
+
+```
+59 passed in 187.78s (0:03:07)
+```
+
+That is 16 from the packet file and 43 from the gate file, the 46-04 count.
+
+`ruff check` over the two edited Python files: `All checks passed!`. S9 holds: the longest lines
+are 99 and 100.

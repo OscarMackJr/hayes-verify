@@ -1710,3 +1710,36 @@ def _questions(out: _Out, root: Path) -> None:
                 out.add(f"### Conditional call: {conditional}")
                 out.add(CONDITIONAL_INTRO)
                 _call_item(out, conditional, root)
+
+
+# ---------------------------------------------------------------------------------------------
+# 46-06 Task 3: the committed packet, written only by code and bound byte for byte
+# ---------------------------------------------------------------------------------------------
+
+SECTION_HEADINGS: Final[tuple[str, ...]] = (
+    HEADING_SERVICE,
+    HEADING_CRITERIA,
+    HEADING_SHARD,
+    HEADING_FORKS,
+    HEADING_RULED,
+    HEADING_DISCLOSURES,
+    HEADING_HOW,
+    *(item_heading(item) for item in g.ITEM_IDS),
+    HEADING_QUESTIONS,
+)
+
+
+def packet_problems(text: str, expected: str) -> list[str]:
+    """Empty when equal; else one entry naming the first differing line."""
+    got_lines, want_lines = text.split("\n"), expected.split("\n")
+    for number in range(1, max(len(got_lines), len(want_lines)) + 1):
+        got = got_lines[number - 1] if number <= len(got_lines) else None
+        want = want_lines[number - 1] if number <= len(want_lines) else None
+        if got != want:
+            return [f"line {number}: {got!r} != {want!r}"]
+    return []
+
+
+def write_packet() -> None:
+    """Write 46-REVIEW-PACKET.md from the renderer, LF only; the only way the file is written."""
+    g.write_lf(g.PACKET_PATH, render_review_packet(repository_root=REPO_ROOT))

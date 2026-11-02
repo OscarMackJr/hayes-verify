@@ -1915,3 +1915,13 @@ GREEN, the four rehearsal tests, then each file alone:
 63 passed in 59.47s
 37 passed in 198.47s (0:03:18)
 ```
+
+## Round-4 review fix IN46R4-05 -- 46-07's fix-commit rule states the staging order
+
+Finding: the 46-07-PLAN.md line 53 rule said a fix "re-runs `write_packet()` and commits the
+packet in the same commit", without "stage first" (IN46R3-04's order).
+
+Fix: line 53 now reads "stages its files first, then re-runs `write_packet()`, then commits the
+packet in the". Line-neutral: `git diff --numstat` gives `1 1`; the plan holds 189 lines, 0
+carriage returns and the same 10 non-ASCII bytes before and after. No check is added, so there is
+no RED.

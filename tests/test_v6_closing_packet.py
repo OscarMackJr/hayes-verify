@@ -732,6 +732,70 @@ def test_every_ruling_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) -> N
     assert all(p.ruling_text_problems(plant, claude) for plant, _ in CLAIM_FORM_PLANTS)
 
 
+# WR46R4-02: the forms R46-12 named, each with the claim it reports: a possessive, a comma
+# between subject and verb, three words between them, no article, "signed off" and "opted".
+CLAIM_FORM_PLANTS_R4: Final[tuple[tuple[str, str], ...]] = (
+    ("The developer's ruling is Accept as built.", "The developer's ruling is"),
+    ("The developer, on review, accepted the service.", "The developer, on review, accepted"),
+    (
+        "The developer has now formally accepted the service.",
+        "The developer has now formally accepted",
+    ),
+    ("Developer accepted the service.", "Developer accepted"),
+    ("Accepted, by the developer, on review.", "Accepted, by the developer"),
+    ("The developer signed off on the service.", "The developer signed off"),
+    ("The developer opted for Accept as built.", "The developer opted"),
+)
+ROUND_THREE_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
+    r"\bthe developer\b(?:\s+\w+){0,2}?\s+(?:rules|ruled|accepts|accepted|selects|selected"
+    r"|approves|approved|decides|decided|chooses|chose|chosen)\b"
+    r"|\b(?:rules|ruled|accepts|accepted|selects|selected|approves|approved|decides|decided"
+    r"|chooses|chose|chosen)\s+by\s+the\s+developer\b"
+    r"|^\*\*(?:Option selected|Options selected|Selected)",
+    re.IGNORECASE | re.MULTILINE,
+)
+ANSWER_VALUE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*(?:Option selected|Options selected|Free-text notes) \(verbatim\):\*\* (.*)$",
+    re.MULTILINE,
+)
+
+
+def _claim_sweep_texts() -> dict[str, list[str]]:
+    """Every text the ruling-claim pattern must not trip: the committed packet's agent-prepared
+    text, every pinned gate text, the whole skeleton, and, for every rehearsed answered form, its
+    agent-authored parts and each answer value."""
+    g = p.g
+    pinned: list[str] = [*g.HEADER_STATEMENTS, p.PAIR_RULE_DISCLOSURE, *p.HOW_STATEMENTS]
+    for item in g.ITEM_IDS:
+        pinned += [g.ITEM_HEADERS[item], g.ITEM_TITLES[item], g.QUESTIONS[item]]
+        pinned += [*g.OFFERED_OPTIONS[item], *g.OPTION_DESCRIPTIONS[item].values()]
+    forms = [g.rehearse(name) for name in g.REHEARSAL_FORM_NAMES]
+    return {
+        "packet": [p.scannable_text(_committed_bytes().decode("utf-8"))],
+        "pinned": pinned,
+        "skeleton": [g.render_checkpoint_skeleton()],
+        "agent-authored": [g.agent_authored_checkpoint_text(form) for form in forms],
+        "answers": [m.group(1) for form in forms for m in ANSWER_VALUE_RE.finditer(form)],
+    }
+
+
+def test_every_round_four_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
+    claude = _claude()
+    for plant, claim in CLAIM_FORM_PLANTS_R4:
+        assert p.ruling_text_problems(plant, claude) == [f"ruling claim: {claim}"], plant
+    texts = _claim_sweep_texts()
+    assert len(texts["pinned"]) == 152 and len(texts["answers"]) > 0
+    assert {
+        name: [m.group(0) for text in group for m in p.RULING_CLAIM_RE.finditer(text)]
+        for name, group in texts.items()
+    } == {name: [] for name in texts}
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", ROUND_THREE_CLAIM_RE)
+    for plant, _claim in CLAIM_FORM_PLANTS_R4:
+        assert p.ruling_text_problems(plant, claude) == [], plant
+    monkeypatch.undo()
+    assert all(p.ruling_text_problems(plant, claude) for plant, _ in CLAIM_FORM_PLANTS_R4)
+
+
 # WR46-05: the four routes a planted figure took around the number sweep, each now caught.
 SPAN_PLANT: Final[str] = "The gate holds `13/14` answers and `9 of 14 items.md`."
 REFERENCE_SPANS: Final[str] = (

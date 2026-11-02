@@ -1368,15 +1368,24 @@ def unmeasured_number_problems(scannable: str, known: References | None = None) 
 # The no-ruling sweeps (D46-10, SC1, T-1-07)
 # ---------------------------------------------------------------------------------------------
 
-# WR46R3-04: up to two words may stand between "the developer" and the verb ("has accepted"), the
-# passive form is caught ("accepted by the developer"), and "chose" is a verb of its own.
-RULING_VERBS: Final[str] = (
-    r"(?:rules|ruled|accepts|accepted|selects|selected|approves|approved|decides|decided"
-    r"|chooses|chose|chosen)"
+# WR46R4-02: sentence-scoped, not word-counted. "developer" (with or without "the", or as
+# "developer's") and a ruling verb anywhere later in the same sentence, up to 60 characters on;
+# the passive, a verb then "by" and "developer" within the sentence; "the developer's ruling is".
+# The verbs are matched in lower or initial-capital case only, so the record's status token
+# `NOT YET RULED` is not a verb. "opted" and "signed off" join the verbs; "pick" and "agree" do
+# not (R46-12 named the forms it covers).
+RULING_VERB_WORDS: Final[tuple[str, ...]] = (
+    "rules", "ruled", "accepts", "accepted", "selects", "selected", "approves", "approved",
+    "decides", "decided", "chooses", "chose", "chosen", "opts", "opted", "signed off",
 )
+RULING_VERBS: Final[str] = "(?-i:" + "|".join(
+    f"[{word[0]}{word[0].upper()}]{word[1:]}" for word in RULING_VERB_WORDS
+) + ")"
+_SENTENCE_GAP: Final[str] = r"[^.;\n]"
 RULING_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
-    rf"\bthe developer\b(?:\s+\w+){{0,2}}?\s+{RULING_VERBS}\b"
-    rf"|\b{RULING_VERBS}\s+by\s+the\s+developer\b"
+    r"\b(?:the\s+)?developer's\s+ruling\s+(?:is|was)\b"
+    rf"|\b(?:the\s+)?developer(?:'s)?\b{_SENTENCE_GAP}{{0,60}}?\b{RULING_VERBS}\b"
+    rf"|\b{RULING_VERBS}\b{_SENTENCE_GAP}{{0,20}}?\bby\b{_SENTENCE_GAP}{{0,10}}?\bdeveloper\b"
     r"|^\*\*(?:Option selected|Options selected|Selected)",
     re.IGNORECASE | re.MULTILINE,
 )

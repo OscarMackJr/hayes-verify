@@ -1971,3 +1971,42 @@ GREEN, the two new tests, then each file alone:
 39 passed in 206.62s (0:03:26)
 63 passed in 59.97s
 ```
+
+## Round-4 review fix WR46R4-02 -- the ruling-claim sweep is sentence-scoped
+
+Finding: `RULING_CLAIM_RE` allowed at most two bare words between "the developer" and the verb,
+so a comma, three words, a possessive, a missing "the", "signed off" and "opted for" passed.
+
+Fix: the review's sentence-scoped pattern, adapted. "developer" (with or without "the", or as
+"developer's") and a ruling verb later in the same sentence, up to 60 characters on; the passive
+(a verb, then "by", then "developer", within the sentence); and "the developer's ruling is|was".
+Verbs gain `opts`, `opted` and `signed off`. Adaptations, each measured: `pick` and `agree` are
+left out (R46-12 named the forms it covers); bare "ruling" is not a verb, only the named form
+"developer's ruling is"; verbs match in lower or initial-capital case only. With the review's
+pattern as written the whole skeleton gave 4 matches (`developer's ruling`, `developer ruling`,
+`Developer Ruling`, and `developer does not answer stays ... NOT YET RULED`); with the adapted
+one it gives 0.
+
+RED per form (`probe_claim.py`, in memory): each of the seven forms gives no match under the
+round-3 pattern (`current: False`) and one claim under the new one. RED of the new test
+`test_every_round_four_claim_form_is_caught` over the module before the fix, failing on its own
+assertion at the first form:
+
+```
+C:\temp\standars\hayes-verify\tests\test_v6_closing_packet.py:785: AssertionError: The developer's ruling is Accept as built.
+1 failed in 0.66s
+```
+
+Self-trip proof, in the same test and in the probe: 0 matches over the committed packet's
+agent-prepared text, the 152 pinned gate texts, the whole skeleton, and, for each of the 13
+rehearsed answered forms (`g.REHEARSAL_FORM_NAMES`), its agent-authored parts and its 322 answer
+values. Load-bearing leg: `RULING_CLAIM_RE` set to the round-3 pattern through the `monkeypatch`
+fixture parameter lets every form through; after `undo()` each is reported.
+
+GREEN, after staging and `write_packet()` (packet bytes unchanged, sha256 `963a3155...1c4b`),
+each file alone:
+
+```
+40 passed in 206.48s (0:03:26)
+63 passed in 60.48s (0:01:00)
+```

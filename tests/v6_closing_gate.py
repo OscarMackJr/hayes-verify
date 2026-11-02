@@ -787,6 +787,7 @@ def record_problems(text: str) -> list[str]:
             problems.append(f"{item}: unruled item differs from the skeleton's block")
         if ruled and item in found:
             problems.extend(_ruled_head_problems(item, found[item]))
+            problems.extend(_ruled_shape_problems(item, found[item]))
     problems.extend(_conditional_problems(text))
     return problems
 
@@ -823,6 +824,28 @@ def _ruled_head_problems(item: str, block: list[str]) -> list[str]:
     """One problem when a ruled item's block, before its ruling heading, is not `asked_head`."""
     if _head(block) != asked_head(item):
         return [ASKED_HEAD_PROBLEM.format(item=item)]
+    return []
+
+
+# Round-2 review fix IN46R2-02: from its ruling heading on, a ruled item's block is the skeleton's
+# heading line, one blank line, its non-blank body lines and one blank line, as `apply_answers`
+# writes it; a changed heading level, a trailing tab or a whitespace-only line does not pass.
+RULED_SHAPE_PROBLEM: Final[str] = (
+    "{item}: ruled item's block is not its ruling heading, a blank line and its body lines"
+)
+_RULING_HEADING_LINE: Final[str] = "### Developer Ruling"
+
+
+def _ruled_shape_problems(item: str, block: list[str]) -> list[str]:
+    """One problem when a ruled item's block, from its ruling heading on, differs from the shape
+    rebuilt from its own non-blank body lines."""
+    head = _head(block)
+    if head is None:
+        return []
+    rest = block[len(head):]
+    body = [line for line in rest[1:] if line.strip()]
+    if rest != [_RULING_HEADING_LINE, "", *body, ""]:
+        return [RULED_SHAPE_PROBLEM.format(item=item)]
     return []
 
 

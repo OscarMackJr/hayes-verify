@@ -1414,13 +1414,13 @@ Next steps after v6.0.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[NEXT] (derived ITEM-QUESTION-NEXT):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[NEXT] (derived ITEM-QUESTION-NEXT):**
 > Which next steps after v6.0 do you select? Each selection is recorded verbatim. None of them starts, prepares or appends anything in v6.0. The option 'None now -- close v6.0 only' is the separate item NEXT_NONE, because one question holds at most four options. Select any number of the four. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-NEXT.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[NEXT] (derived ITEM-OPTIONS-NEXT):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[NEXT] (derived ITEM-OPTIONS-NEXT):**
 > request a new run authorization in a later milestone -- Recorded verbatim as a next step. Nothing is prepared in v6.0.
 > take up the Scope amendment in a later milestone -- Recorded verbatim as a next step. Nothing is prepared in v6.0.
 > open DEMO-5 next -- Recorded verbatim as a next step. Nothing is prepared in v6.0.
@@ -1433,13 +1433,13 @@ None now, close v6.0 only.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[NEXT_NONE] (derived ITEM-QUESTION-NEXT_NONE):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[NEXT_NONE] (derived ITEM-QUESTION-NEXT_NONE):**
 > Do you select 'None now -- close v6.0 only'? If it is selected together with any step under NEXT, both answers are recorded verbatim and both items stay NOT YET RULED; nothing is inferred from either. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-NEXT_NONE.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[NEXT_NONE] (derived ITEM-OPTIONS-NEXT_NONE):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[NEXT_NONE] (derived ITEM-OPTIONS-NEXT_NONE):**
 > None now -- close v6.0 only -- Recorded verbatim as the next-step answer. Nothing is prepared in v6.0.
 > Not ruling now -- NEXT_NONE is recorded as NOT_RULED and listed open.
 **End of derived ITEM-OPTIONS-NEXT_NONE.**
@@ -1450,13 +1450,13 @@ The run service as built.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[ACCEPT] (derived ITEM-QUESTION-ACCEPT):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[ACCEPT] (derived ITEM-QUESTION-ACCEPT):**
 > How do you rule on the run service as built, as the review packet shows it? A non-acceptance is recorded and spawns no gap plan in v6.0. If you select 'Do not accept', one follow-up item, ACCEPT_WHY, is asked next so that a reason can be typed. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-ACCEPT.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[ACCEPT] (derived ITEM-OPTIONS-ACCEPT):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[ACCEPT] (derived ITEM-OPTIONS-ACCEPT):**
 > Accept as built -- Recorded verbatim as the ruling on the service as built.
 > Accept with the carried debt stated -- Recorded verbatim, with the debt carried as the packet lists it.
 > Do not accept -- Recorded verbatim. It spawns no gap plan in v6.0; ACCEPT_WHY follows.
@@ -1469,13 +1469,13 @@ The reason for Do not accept.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[ACCEPT_WHY] (derived ITEM-QUESTION-ACCEPT_WHY):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[ACCEPT_WHY] (derived ITEM-QUESTION-ACCEPT_WHY):**
 > You selected 'Do not accept' on ACCEPT. To state why, type it under Other; the text is recorded verbatim as the reason. Otherwise select one option. No option carries a preference.
 **End of derived ITEM-QUESTION-ACCEPT_WHY.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[ACCEPT_WHY] (derived ITEM-OPTIONS-ACCEPT_WHY):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[ACCEPT_WHY] (derived ITEM-OPTIONS-ACCEPT_WHY):**
 > No reason given -- Recorded verbatim; ACCEPT stays as selected.
 > Not ruling now -- ACCEPT_WHY is recorded as NOT_RULED and listed open.
 **End of derived ITEM-OPTIONS-ACCEPT_WHY.**
@@ -1486,13 +1486,13 @@ Debt item CR45-W2 (T-45-31, T-45-61).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_CR45_W2] (derived ITEM-QUESTION-DEBT_CR45_W2):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_CR45_W2] (derived ITEM-QUESTION-DEBT_CR45_W2):**
 > How do you rule on debt item CR45-W2 (T-45-31, T-45-61), quoted from its source record in the review packet section § DEBT_CR45_W2? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_CR45_W2.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_CR45_W2] (derived ITEM-OPTIONS-DEBT_CR45_W2):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_CR45_W2] (derived ITEM-OPTIONS-DEBT_CR45_W2):**
 > Let stand -- DEBT_CR45_W2 is recorded as let stand.
 > Fix in the next milestone -- DEBT_CR45_W2 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_CR45_W2 is recorded as NOT_RULED and listed open.
@@ -1546,13 +1546,13 @@ Debt item T-45-62.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T45_62] (derived ITEM-QUESTION-DEBT_T45_62):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T45_62] (derived ITEM-QUESTION-DEBT_T45_62):**
 > How do you rule on debt item T-45-62, quoted from its source record in the review packet section § DEBT_T45_62? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T45_62.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T45_62] (derived ITEM-OPTIONS-DEBT_T45_62):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T45_62] (derived ITEM-OPTIONS-DEBT_T45_62):**
 > Let stand -- DEBT_T45_62 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T45_62 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T45_62 is recorded as NOT_RULED and listed open.
@@ -1578,13 +1578,13 @@ Debt item T-43-63 (GC43-IN-06).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T43_63] (derived ITEM-QUESTION-DEBT_T43_63):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T43_63] (derived ITEM-QUESTION-DEBT_T43_63):**
 > How do you rule on debt item T-43-63 (GC43-IN-06), quoted from its source record in the review packet section § DEBT_T43_63? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T43_63.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T43_63] (derived ITEM-OPTIONS-DEBT_T43_63):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T43_63] (derived ITEM-OPTIONS-DEBT_T43_63):**
 > Let stand -- DEBT_T43_63 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T43_63 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T43_63 is recorded as NOT_RULED and listed open.
@@ -1618,13 +1618,13 @@ Debt item T-43-64.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T43_64] (derived ITEM-QUESTION-DEBT_T43_64):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T43_64] (derived ITEM-QUESTION-DEBT_T43_64):**
 > How do you rule on debt item T-43-64, quoted from its source record in the review packet section § DEBT_T43_64? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T43_64.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T43_64] (derived ITEM-OPTIONS-DEBT_T43_64):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T43_64] (derived ITEM-OPTIONS-DEBT_T43_64):**
 > Let stand -- DEBT_T43_64 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T43_64 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T43_64 is recorded as NOT_RULED and listed open.
@@ -1642,13 +1642,13 @@ Debt item CR43-07.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_CR43_07] (derived ITEM-QUESTION-DEBT_CR43_07):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_CR43_07] (derived ITEM-QUESTION-DEBT_CR43_07):**
 > How do you rule on debt item CR43-07, quoted from its source record in the review packet section § DEBT_CR43_07? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_CR43_07.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_CR43_07] (derived ITEM-OPTIONS-DEBT_CR43_07):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_CR43_07] (derived ITEM-OPTIONS-DEBT_CR43_07):**
 > Let stand -- DEBT_CR43_07 is recorded as let stand.
 > Fix in the next milestone -- DEBT_CR43_07 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_CR43_07 is recorded as NOT_RULED and listed open.
@@ -1692,13 +1692,13 @@ Debt item T-44-119 (R44-102, R44-104).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_119] (derived ITEM-QUESTION-DEBT_T44_119):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T44_119] (derived ITEM-QUESTION-DEBT_T44_119):**
 > How do you rule on debt item T-44-119 (R44-102, R44-104), quoted from its source record in the review packet section § DEBT_T44_119? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_119.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_119] (derived ITEM-OPTIONS-DEBT_T44_119):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T44_119] (derived ITEM-OPTIONS-DEBT_T44_119):**
 > Let stand -- DEBT_T44_119 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_119 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_119 is recorded as NOT_RULED and listed open.
@@ -1733,13 +1733,13 @@ Debt item T-44-120 (R44-101).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_120] (derived ITEM-QUESTION-DEBT_T44_120):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T44_120] (derived ITEM-QUESTION-DEBT_T44_120):**
 > How do you rule on debt item T-44-120 (R44-101), quoted from its source record in the review packet section § DEBT_T44_120? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_120.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_120] (derived ITEM-OPTIONS-DEBT_T44_120):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T44_120] (derived ITEM-OPTIONS-DEBT_T44_120):**
 > Let stand -- DEBT_T44_120 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_120 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_120 is recorded as NOT_RULED and listed open.
@@ -1766,13 +1766,13 @@ Debt item T-44-118 (R44-98).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_118] (derived ITEM-QUESTION-DEBT_T44_118):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T44_118] (derived ITEM-QUESTION-DEBT_T44_118):**
 > How do you rule on debt item T-44-118 (R44-98), quoted from its source record in the review packet section § DEBT_T44_118? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_118.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_118] (derived ITEM-OPTIONS-DEBT_T44_118):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T44_118] (derived ITEM-OPTIONS-DEBT_T44_118):**
 > Let stand -- DEBT_T44_118 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_118 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_118 is recorded as NOT_RULED and listed open.
@@ -1800,13 +1800,13 @@ Debt item T-44-136 (R44-118).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_136] (derived ITEM-QUESTION-DEBT_T44_136):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_T44_136] (derived ITEM-QUESTION-DEBT_T44_136):**
 > How do you rule on debt item T-44-136 (R44-118), quoted from its source record in the review packet section § DEBT_T44_136? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_136.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_136] (derived ITEM-OPTIONS-DEBT_T44_136):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_T44_136] (derived ITEM-OPTIONS-DEBT_T44_136):**
 > Let stand -- DEBT_T44_136 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_136 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_136 is recorded as NOT_RULED and listed open.
@@ -1837,13 +1837,13 @@ The debt as listed.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_ALL] (derived ITEM-QUESTION-DEBT_ALL):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:QUESTION[DEBT_ALL] (derived ITEM-QUESTION-DEBT_ALL):**
 > How do you rule on the debt listed in the review packet section § DEBT_ALL, taken as listed? Items ruled before are cited there and are not asked again; to reopen one, type its id and your words under Other. A ruling covers only the debt that section lists. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_ALL.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_ALL] (derived ITEM-OPTIONS-DEBT_ALL):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:OPTIONS[DEBT_ALL] (derived ITEM-OPTIONS-DEBT_ALL):**
 > Let stand as listed -- DEBT_ALL is recorded as let stand, as listed.
 > Fix in the next milestone -- DEBT_ALL is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_ALL is recorded as NOT_RULED and listed open.
@@ -1995,7 +1995,7 @@ Each entry below is derived by code from the gate module: the header, the multiS
 
 #### NEXT
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[NEXT] (derived ASK-NEXT):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[NEXT] (derived ASK-NEXT):**
 > header: Next steps
 > multiSelect: true
 > question: Which next steps after v6.0 do you select? Each selection is recorded verbatim. None of them starts, prepares or appends anything in v6.0. The option 'None now -- close v6.0 only' is the separate item NEXT_NONE, because one question holds at most four options. Select any number of the four. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2007,7 +2007,7 @@ Each entry below is derived by code from the gate module: the header, the multiS
 
 #### NEXT_NONE
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[NEXT_NONE] (derived ASK-NEXT_NONE):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[NEXT_NONE] (derived ASK-NEXT_NONE):**
 > header: Close only
 > multiSelect: false
 > question: Do you select 'None now -- close v6.0 only'? If it is selected together with any step under NEXT, both answers are recorded verbatim and both items stay NOT YET RULED; nothing is inferred from either. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2017,7 +2017,7 @@ Each entry below is derived by code from the gate module: the header, the multiS
 
 #### ACCEPT
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[ACCEPT] (derived ASK-ACCEPT):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[ACCEPT] (derived ASK-ACCEPT):**
 > header: As built
 > multiSelect: false
 > question: How do you rule on the run service as built, as the review packet shows it? A non-acceptance is recorded and spawns no gap plan in v6.0. If you select 'Do not accept', one follow-up item, ACCEPT_WHY, is asked next so that a reason can be typed. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2033,7 +2033,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### ACCEPT_WHY
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[ACCEPT_WHY] (derived ASK-ACCEPT_WHY):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[ACCEPT_WHY] (derived ASK-ACCEPT_WHY):**
 > header: Why not
 > multiSelect: false
 > question: You selected 'Do not accept' on ACCEPT. To state why, type it under Other; the text is recorded verbatim as the reason. Otherwise select one option. No option carries a preference.
@@ -2045,7 +2045,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_CR45_W2
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_CR45_W2] (derived ASK-DEBT_CR45_W2):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_CR45_W2] (derived ASK-DEBT_CR45_W2):**
 > header: CR45-W2
 > multiSelect: false
 > question: How do you rule on debt item CR45-W2 (T-45-31, T-45-61), quoted from its source record in the review packet section § DEBT_CR45_W2? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2056,7 +2056,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T45_62
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T45_62] (derived ASK-DEBT_T45_62):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T45_62] (derived ASK-DEBT_T45_62):**
 > header: T-45-62
 > multiSelect: false
 > question: How do you rule on debt item T-45-62, quoted from its source record in the review packet section § DEBT_T45_62? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2067,7 +2067,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T43_63
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T43_63] (derived ASK-DEBT_T43_63):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T43_63] (derived ASK-DEBT_T43_63):**
 > header: T-43-63
 > multiSelect: false
 > question: How do you rule on debt item T-43-63 (GC43-IN-06), quoted from its source record in the review packet section § DEBT_T43_63? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2078,7 +2078,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T43_64
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T43_64] (derived ASK-DEBT_T43_64):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T43_64] (derived ASK-DEBT_T43_64):**
 > header: T-43-64
 > multiSelect: false
 > question: How do you rule on debt item T-43-64, quoted from its source record in the review packet section § DEBT_T43_64? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2091,7 +2091,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_CR43_07
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_CR43_07] (derived ASK-DEBT_CR43_07):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_CR43_07] (derived ASK-DEBT_CR43_07):**
 > header: CR43-07
 > multiSelect: false
 > question: How do you rule on debt item CR43-07, quoted from its source record in the review packet section § DEBT_CR43_07? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2102,7 +2102,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_119
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_119] (derived ASK-DEBT_T44_119):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T44_119] (derived ASK-DEBT_T44_119):**
 > header: T-44-119
 > multiSelect: false
 > question: How do you rule on debt item T-44-119 (R44-102, R44-104), quoted from its source record in the review packet section § DEBT_T44_119? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2113,7 +2113,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_120
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_120] (derived ASK-DEBT_T44_120):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T44_120] (derived ASK-DEBT_T44_120):**
 > header: T-44-120
 > multiSelect: false
 > question: How do you rule on debt item T-44-120 (R44-101), quoted from its source record in the review packet section § DEBT_T44_120? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2124,7 +2124,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_118
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_118] (derived ASK-DEBT_T44_118):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T44_118] (derived ASK-DEBT_T44_118):**
 > header: T-44-118
 > multiSelect: false
 > question: How do you rule on debt item T-44-118 (R44-98), quoted from its source record in the review packet section § DEBT_T44_118? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2137,7 +2137,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_136
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_136] (derived ASK-DEBT_T44_136):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_T44_136] (derived ASK-DEBT_T44_136):**
 > header: T-44-136
 > multiSelect: false
 > question: How do you rule on debt item T-44-136 (R44-118), quoted from its source record in the review packet section § DEBT_T44_136? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2148,7 +2148,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_ALL
 
-**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_ALL] (derived ASK-DEBT_ALL):**
+**Derived from tests/v6_closing_gate.py at fbc75f9c5c by gate:ASK[DEBT_ALL] (derived ASK-DEBT_ALL):**
 > header: Other debt
 > multiSelect: false
 > question: How do you rule on the debt listed in the review packet section § DEBT_ALL, taken as listed? Items ruled before are cited there and are not asked again; to reopen one, type its id and your words under Other. A ruling covers only the debt that section lists. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.

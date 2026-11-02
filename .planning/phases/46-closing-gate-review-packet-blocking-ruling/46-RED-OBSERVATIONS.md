@@ -1460,3 +1460,37 @@ GREEN, `tests/test_v6_closing_gate.py` alone (the packet module and the packet a
 ```
 56 passed in 11.03s
 ```
+
+## Round-2 review fix IN46R2-02 -- a ruled item's heading line and body are compared
+
+Finding: a ruled item's `### Developer Ruling` line could be written at another heading level or
+with a trailing tab, and a whitespace-only line could be added to its body, with
+`record_problems` empty.
+
+Fix, in `tests/v6_closing_gate.py`: `_ruled_shape_problems(item, block)` rebuilds a ruled item's
+block from its ruling heading on as `apply_answers` writes it, from its own non-blank body lines:
+`["### Developer Ruling", "", *body_lines, ""]`, and reports any difference
+(`RULED_SHAPE_PROBLEM`). `record_problems` runs it beside `_ruled_head_problems`. Every rehearsed
+form still gives no problem.
+
+RED: `test_a_ruled_block_has_the_shape_apply_answers_writes` over the code before the fix,
+failing on its own assertion (`AssertionError: level two`, `assert [] != []`):
+
+```
+1 failed in 0.47s
+```
+
+Load-bearing leg: `_ruled_shape_problems` returning [] through the `monkeypatch` fixture
+parameter lets all four plants through; `undo()` reports each again.
+
+This commit edits the gate module, which the packet cites, and carries the packet's re-render
+(`write_packet()`: 42 lines changed, the gate blocks' cited blob id, nothing else). Before the
+commit the packet tests that bind the cited content to HEAD are red by construction (the working
+gate module is not HEAD's blob); the GREEN that counts is the run at this commit, recorded with
+the next fix.
+
+GREEN, `tests/test_v6_closing_gate.py` alone, before the commit:
+
+```
+57 passed in 10.40s
+```

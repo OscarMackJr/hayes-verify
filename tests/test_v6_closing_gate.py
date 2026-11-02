@@ -1075,6 +1075,47 @@ def test_the_asked_lines_check_is_load_bearing(monkeypatch) -> None:
     assert g.record_problems(planted) == [problem]
 
 
+# IN46R2-02: the ruling heading line and the body of a ruled item are compared too. Each plant is
+# a synthetic test input on an in-memory rehearsed form.
+RULED_SHAPE_PLANTS: Final[dict[str, tuple[str, str]]] = {
+    "level two": ("### Developer Ruling", "## Developer Ruling"),
+    "level four": ("### Developer Ruling", "#### Developer Ruling"),
+    "trailing tab": ("### Developer Ruling", "### Developer Ruling\t"),
+    "blank-looking line": (
+        "**Free-text notes (verbatim):** none",
+        " \t \n**Free-text notes (verbatim):** none",
+    ),
+}
+
+
+def _in_ruled_block(text: str, item: str, old: str, new: str) -> str:
+    start = text.index(g._heading_line(item) + "\n")
+    end = text.index("\n## ", start + 1)
+    block = text[start:end]
+    assert block.count(old) == 1, (item, old)
+    return text[:start] + block.replace(old, new) + text[end:]
+
+
+def test_a_ruled_block_has_the_shape_apply_answers_writes(monkeypatch) -> None:
+    form = g.rehearse("all_accept")
+    assert g.record_problems(form) == []
+    planted = {
+        name: _in_ruled_block(form, "ACCEPT", old, new)
+        for name, (old, new) in RULED_SHAPE_PLANTS.items()
+    }
+    for name, text in planted.items():
+        assert g.record_problems(text) != [], name
+    shape = [g.RULED_SHAPE_PROBLEM.format(item="ACCEPT")]
+    for name, text in planted.items():
+        assert g.record_problems(text) == shape, name
+    for name in g.REHEARSAL_FORM_NAMES:
+        assert g.record_problems(g.rehearse(name)) == [], name
+    monkeypatch.setattr(g, "_ruled_shape_problems", lambda item, block: [])
+    assert [g.record_problems(text) for text in planted.values()] == [[]] * len(planted)
+    monkeypatch.undo()
+    assert [g.record_problems(text) for text in planted.values()] == [shape] * len(planted)
+
+
 def _redated(text: str, date: str) -> str:
     """Every rehearsal provenance date in `text` replaced by `date`, in memory."""
     assert f"on {ASKED_ON};" in text

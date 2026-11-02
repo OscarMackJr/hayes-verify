@@ -4,7 +4,7 @@ Prepared by an agent. It rules on nothing.
 
 No answer starts or prepares a run, edits CLAUDE.md or changes the transport allowlist.
 
-Every figure sits on a FIG line naming its source, its commit and the command that reproduces it.
+Every figure sits on a FIG line naming its source, the git object id of that source's content and the command that reproduces it.
 
 Text between quote or derived markers is quoted or derived by code from its source; every other line is agent-prepared.
 
@@ -33,7 +33,7 @@ The optional input flag, quoted from the same docstring:
 
 The flags of the closed parser, derived from its two flag tables:
 
-**Derived from src/hayes_verify/run_service_entry.py at c89ef03c78 by regex:\x22(--[a-z-]+)\x22: \x22 (derived FLAGS):**
+**Derived from src/hayes_verify/run_service_entry.py at 280b7e233a by regex:\x22(--[a-z-]+)\x22: \x22 (derived FLAGS):**
 > --request
 > --authorization
 > --fixture-dir
@@ -44,11 +44,11 @@ The flags of the closed parser, derived from its two flag tables:
 > --retained-set
 **End of derived FLAGS.**
 
-- FIG command_flags: 8 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: regex:\x22--[a-z-]+\x22: \x22 | command: ./.venv/Scripts/python.exe -I -c "import re, subprocess; t = subprocess.run(['git', 'show', 'c89ef03c78:src/hayes_verify/run_service_entry.py'], capture_output=True, check=True).stdout.decode(); print(len(re.findall(r'\x22--[a-z-]+\x22: \x22', t, re.M)))"
+- FIG command_flags: 8 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: regex:\x22--[a-z-]+\x22: \x22 | command: ./.venv/Scripts/python.exe -I -c "import re, subprocess; t = subprocess.run(['git', 'cat-file', 'blob', '280b7e233a'], capture_output=True, check=True).stdout.decode(); print(len(re.findall(r'\x22--[a-z-]+\x22: \x22', t, re.M)))"
 
 The lifecycle states:
 
-**Derived from src/hayes_verify/run_service_lifecycle.py at 1309144b78 by py:hayes_verify.run_service_lifecycle.STATES (derived STATES):**
+**Derived from src/hayes_verify/run_service_lifecycle.py at 3781b246ce by py:hayes_verify.run_service_lifecycle.STATES (derived STATES):**
 > RECEIVED
 > VALIDATED
 > AUTHORIZED
@@ -60,11 +60,11 @@ The lifecycle states:
 > FAILED
 **End of derived STATES.**
 
-- FIG lifecycle_states: 9 | source: src/hayes_verify/run_service_lifecycle.py@1309144b78 | locate: py:len(hayes_verify.run_service_lifecycle.STATES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_lifecycle as m; print(len(m.STATES))"
+- FIG lifecycle_states: 9 | source: src/hayes_verify/run_service_lifecycle.py@3781b246ce | locate: py:len(hayes_verify.run_service_lifecycle.STATES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_lifecycle as m; print(len(m.STATES))"
 
 The terminal codes and the finding codes of the terminal record:
 
-**Derived from src/hayes_verify/run_service_terminal.py at dbe1f9895f by py:hayes_verify.run_service_terminal.BLOCKED_CODES (derived BLOCKED_CODES):**
+**Derived from src/hayes_verify/run_service_terminal.py at d15d6ab2a9 by py:hayes_verify.run_service_terminal.BLOCKED_CODES (derived BLOCKED_CODES):**
 > SVC_APPLICABILITY_NOT_BOUND
 > SVC_FIXTURE_MANIFEST_UNREADABLE
 > SVC_FIXTURE_CORPUS_MISMATCH
@@ -73,7 +73,7 @@ The terminal codes and the finding codes of the terminal record:
 > SVC_RESUME_AUTHORIZATION_REFUSED
 **End of derived BLOCKED_CODES.**
 
-**Derived from src/hayes_verify/run_service_terminal.py at dbe1f9895f by py:hayes_verify.run_service_terminal.FAILED_CODES (derived FAILED_CODES):**
+**Derived from src/hayes_verify/run_service_terminal.py at d15d6ab2a9 by py:hayes_verify.run_service_terminal.FAILED_CODES (derived FAILED_CODES):**
 > SVC_FIXTURE_ASSEMBLY_REFUSED
 > SVC_PACKAGE_PUBLISH_REFUSED
 > SVC_RUN_RAISED_UNEXPECTEDLY
@@ -81,7 +81,7 @@ The terminal codes and the finding codes of the terminal record:
 > SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION
 **End of derived FAILED_CODES.**
 
-**Derived from src/hayes_verify/run_service_terminal.py at dbe1f9895f by py:hayes_verify.run_service_terminal.STOP_CODES (derived STOP_CODES):**
+**Derived from src/hayes_verify/run_service_terminal.py at d15d6ab2a9 by py:hayes_verify.run_service_terminal.STOP_CODES (derived STOP_CODES):**
 > SVC_APPLICABILITY_NOT_BOUND
 > SVC_FIXTURE_MANIFEST_UNREADABLE
 > SVC_FIXTURE_CORPUS_MISMATCH
@@ -95,7 +95,7 @@ The terminal codes and the finding codes of the terminal record:
 > SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION
 **End of derived STOP_CODES.**
 
-**Derived from src/hayes_verify/run_service_terminal.py at dbe1f9895f by py:hayes_verify.run_service_terminal.VALIDATOR_FINDING_CODES (derived VALIDATOR_FINDING_CODES):**
+**Derived from src/hayes_verify/run_service_terminal.py at d15d6ab2a9 by py:hayes_verify.run_service_terminal.VALIDATOR_FINDING_CODES (derived VALIDATOR_FINDING_CODES):**
 > TERMINAL_FIELDS_MISMATCH
 > TERMINAL_VALUE_MALFORMED
 > TERMINAL_ROWS_MISMATCH
@@ -104,7 +104,7 @@ The terminal codes and the finding codes of the terminal record:
 > TERMINAL_CAUSE_PAIRING_MISMATCH
 **End of derived VALIDATOR_FINDING_CODES.**
 
-**Derived from src/hayes_verify/run_service_terminal.py at dbe1f9895f by py:hayes_verify.run_service_terminal.SEAL_FINDING_CODES (derived SEAL_FINDING_CODES):**
+**Derived from src/hayes_verify/run_service_terminal.py at d15d6ab2a9 by py:hayes_verify.run_service_terminal.SEAL_FINDING_CODES (derived SEAL_FINDING_CODES):**
 > TERMINAL_CHAIN_NOT_INTACT
 > TERMINAL_RUN_UNSEALED
 > TERMINAL_RECORD_MISSING
@@ -120,15 +120,15 @@ The terminal codes and the finding codes of the terminal record:
 > TERMINAL_PACKAGE_PRESENCE_MISMATCH
 **End of derived SEAL_FINDING_CODES.**
 
-- FIG blocked_codes: 6 | source: src/hayes_verify/run_service_terminal.py@dbe1f9895f | locate: py:len(hayes_verify.run_service_terminal.BLOCKED_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.BLOCKED_CODES))"
-- FIG failed_codes: 5 | source: src/hayes_verify/run_service_terminal.py@dbe1f9895f | locate: py:len(hayes_verify.run_service_terminal.FAILED_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.FAILED_CODES))"
-- FIG stop_codes: 11 | source: src/hayes_verify/run_service_terminal.py@dbe1f9895f | locate: py:len(hayes_verify.run_service_terminal.STOP_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.STOP_CODES))"
-- FIG validator_finding_codes: 6 | source: src/hayes_verify/run_service_terminal.py@dbe1f9895f | locate: py:len(hayes_verify.run_service_terminal.VALIDATOR_FINDING_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.VALIDATOR_FINDING_CODES))"
-- FIG seal_finding_codes: 13 | source: src/hayes_verify/run_service_terminal.py@dbe1f9895f | locate: py:len(hayes_verify.run_service_terminal.SEAL_FINDING_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.SEAL_FINDING_CODES))"
+- FIG blocked_codes: 6 | source: src/hayes_verify/run_service_terminal.py@d15d6ab2a9 | locate: py:len(hayes_verify.run_service_terminal.BLOCKED_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.BLOCKED_CODES))"
+- FIG failed_codes: 5 | source: src/hayes_verify/run_service_terminal.py@d15d6ab2a9 | locate: py:len(hayes_verify.run_service_terminal.FAILED_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.FAILED_CODES))"
+- FIG stop_codes: 11 | source: src/hayes_verify/run_service_terminal.py@d15d6ab2a9 | locate: py:len(hayes_verify.run_service_terminal.STOP_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.STOP_CODES))"
+- FIG validator_finding_codes: 6 | source: src/hayes_verify/run_service_terminal.py@d15d6ab2a9 | locate: py:len(hayes_verify.run_service_terminal.VALIDATOR_FINDING_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.VALIDATOR_FINDING_CODES))"
+- FIG seal_finding_codes: 13 | source: src/hayes_verify/run_service_terminal.py@d15d6ab2a9 | locate: py:len(hayes_verify.run_service_terminal.SEAL_FINDING_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_terminal as m; print(len(m.SEAL_FINDING_CODES))"
 
 The replay finding codes and the applicability-file codes of the entry:
 
-**Derived from src/hayes_verify/run_service_entry.py at c89ef03c78 by py:hayes_verify.run_service_entry.REPLAY_FINDING_CODES (derived REPLAY_FINDING_CODES):**
+**Derived from src/hayes_verify/run_service_entry.py at 280b7e233a by py:hayes_verify.run_service_entry.REPLAY_FINDING_CODES (derived REPLAY_FINDING_CODES):**
 > REPLAY_RECORDS_UNREADABLE
 > REPLAY_SEAL_INCONSISTENT
 > REPLAY_REQUEST_MISMATCH
@@ -144,18 +144,18 @@ The replay finding codes and the applicability-file codes of the entry:
 > REPLAY_TERMINAL_DIFFERS
 **End of derived REPLAY_FINDING_CODES.**
 
-**Derived from src/hayes_verify/run_service_entry.py at c89ef03c78 by py:hayes_verify.run_service_entry.APPLICABILITY_FILE_CODES (derived APPLICABILITY_FILE_CODES):**
+**Derived from src/hayes_verify/run_service_entry.py at 280b7e233a by py:hayes_verify.run_service_entry.APPLICABILITY_FILE_CODES (derived APPLICABILITY_FILE_CODES):**
 > SVC_APPLICABILITY_FILE_UNREADABLE
 > SVC_APPLICABILITY_FILE_DIGEST_MISMATCH
 > SVC_APPLICABILITY_FILE_NOT_BOUND
 **End of derived APPLICABILITY_FILE_CODES.**
 
-- FIG replay_finding_codes: 13 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:len(hayes_verify.run_service_entry.REPLAY_FINDING_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(len(m.REPLAY_FINDING_CODES))"
-- FIG applicability_file_codes: 3 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:len(hayes_verify.run_service_entry.APPLICABILITY_FILE_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(len(m.APPLICABILITY_FILE_CODES))"
+- FIG replay_finding_codes: 13 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:len(hayes_verify.run_service_entry.REPLAY_FINDING_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(len(m.REPLAY_FINDING_CODES))"
+- FIG applicability_file_codes: 3 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:len(hayes_verify.run_service_entry.APPLICABILITY_FILE_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(len(m.APPLICABILITY_FILE_CODES))"
 
 The request-side refusal codes, in their three groups, and their total:
 
-**Derived from src/hayes_verify/run_service_request.py at c295c2396f by py:hayes_verify.run_service_request.REQUEST_REFUSAL_CODES (derived REQUEST_REFUSAL_CODES):**
+**Derived from src/hayes_verify/run_service_request.py at 11eaa653b4 by py:hayes_verify.run_service_request.REQUEST_REFUSAL_CODES (derived REQUEST_REFUSAL_CODES):**
 > SVC_REQUEST_NOT_AN_OBJECT
 > SVC_REQUEST_UNKNOWN_FIELD
 > SVC_TARGET_REPOSITORY_INVALID
@@ -170,13 +170,13 @@ The request-side refusal codes, in their three groups, and their total:
 > SVC_RUN_AUTHORIZATION_ID_INVALID
 **End of derived REQUEST_REFUSAL_CODES.**
 
-**Derived from src/hayes_verify/run_service_request.py at c295c2396f by py:hayes_verify.run_service_request.PROFILE_REFUSAL_CODES (derived PROFILE_REFUSAL_CODES):**
+**Derived from src/hayes_verify/run_service_request.py at 11eaa653b4 by py:hayes_verify.run_service_request.PROFILE_REFUSAL_CODES (derived PROFILE_REFUSAL_CODES):**
 > SVC_PROFILE_DIGEST_MISMATCH
 > SVC_CONTROL_SET_MISMATCH
 > SVC_EMS_PIN_MISMATCH
 **End of derived PROFILE_REFUSAL_CODES.**
 
-**Derived from src/hayes_verify/run_service_request.py at c295c2396f by py:hayes_verify.run_service_request.AUTHORIZATION_REFUSAL_CODES (derived AUTHORIZATION_REFUSAL_CODES):**
+**Derived from src/hayes_verify/run_service_request.py at 11eaa653b4 by py:hayes_verify.run_service_request.AUTHORIZATION_REFUSAL_CODES (derived AUTHORIZATION_REFUSAL_CODES):**
 > SVC_CLOCK_INSTANT_INVALID
 > SVC_AUTHORIZATION_ABSENT
 > SVC_AUTHORIZATION_MALFORMED
@@ -185,14 +185,14 @@ The request-side refusal codes, in their three groups, and their total:
 > SVC_AUTHORIZATION_ALREADY_CONSUMED
 **End of derived AUTHORIZATION_REFUSAL_CODES.**
 
-- FIG request_refusal_codes: 12 | source: src/hayes_verify/run_service_request.py@c295c2396f | locate: py:len(hayes_verify.run_service_request.REQUEST_REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.REQUEST_REFUSAL_CODES))"
-- FIG profile_refusal_codes: 3 | source: src/hayes_verify/run_service_request.py@c295c2396f | locate: py:len(hayes_verify.run_service_request.PROFILE_REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.PROFILE_REFUSAL_CODES))"
-- FIG authorization_refusal_codes: 6 | source: src/hayes_verify/run_service_request.py@c295c2396f | locate: py:len(hayes_verify.run_service_request.AUTHORIZATION_REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.AUTHORIZATION_REFUSAL_CODES))"
-- FIG refusal_codes: 21 | source: src/hayes_verify/run_service_request.py@c295c2396f | locate: py:len(hayes_verify.run_service_request.REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.REFUSAL_CODES))"
+- FIG request_refusal_codes: 12 | source: src/hayes_verify/run_service_request.py@11eaa653b4 | locate: py:len(hayes_verify.run_service_request.REQUEST_REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.REQUEST_REFUSAL_CODES))"
+- FIG profile_refusal_codes: 3 | source: src/hayes_verify/run_service_request.py@11eaa653b4 | locate: py:len(hayes_verify.run_service_request.PROFILE_REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.PROFILE_REFUSAL_CODES))"
+- FIG authorization_refusal_codes: 6 | source: src/hayes_verify/run_service_request.py@11eaa653b4 | locate: py:len(hayes_verify.run_service_request.AUTHORIZATION_REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.AUTHORIZATION_REFUSAL_CODES))"
+- FIG refusal_codes: 21 | source: src/hayes_verify/run_service_request.py@11eaa653b4 | locate: py:len(hayes_verify.run_service_request.REFUSAL_CODES) | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_request as m; print(len(m.REFUSAL_CODES))"
 
 The exit codes of the command, by name:
 
-**Derived from src/hayes_verify/run_service_entry.py at c89ef03c78 by regex:^(EXIT_[A-Z_]+): Final\[int\] = [0-9]+$ (derived EXIT_NAMES):**
+**Derived from src/hayes_verify/run_service_entry.py at 280b7e233a by regex:^(EXIT_[A-Z_]+): Final\[int\] = [0-9]+$ (derived EXIT_NAMES):**
 > EXIT_RUN_SEALED
 > EXIT_RUN_BLOCKED
 > EXIT_RUN_FAILED
@@ -202,17 +202,17 @@ The exit codes of the command, by name:
 > EXIT_ARGUMENTS_REFUSED
 **End of derived EXIT_NAMES.**
 
-- FIG exit_run_sealed: 0 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_RUN_SEALED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_RUN_SEALED)"
-- FIG exit_run_blocked: 30 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_RUN_BLOCKED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_RUN_BLOCKED)"
-- FIG exit_run_failed: 31 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_RUN_FAILED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_RUN_FAILED)"
-- FIG exit_request_journaled: 32 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_REQUEST_JOURNALED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_REQUEST_JOURNALED)"
-- FIG exit_store_refused: 33 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_STORE_REFUSED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_STORE_REFUSED)"
-- FIG exit_applicability_file_refused: 34 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_APPLICABILITY_FILE_REFUSED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_APPLICABILITY_FILE_REFUSED)"
-- FIG exit_arguments_refused: 35 | source: src/hayes_verify/run_service_entry.py@c89ef03c78 | locate: py:hayes_verify.run_service_entry.EXIT_ARGUMENTS_REFUSED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_ARGUMENTS_REFUSED)"
+- FIG exit_run_sealed: 0 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_RUN_SEALED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_RUN_SEALED)"
+- FIG exit_run_blocked: 30 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_RUN_BLOCKED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_RUN_BLOCKED)"
+- FIG exit_run_failed: 31 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_RUN_FAILED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_RUN_FAILED)"
+- FIG exit_request_journaled: 32 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_REQUEST_JOURNALED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_REQUEST_JOURNALED)"
+- FIG exit_store_refused: 33 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_STORE_REFUSED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_STORE_REFUSED)"
+- FIG exit_applicability_file_refused: 34 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_APPLICABILITY_FILE_REFUSED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_APPLICABILITY_FILE_REFUSED)"
+- FIG exit_arguments_refused: 35 | source: src/hayes_verify/run_service_entry.py@280b7e233a | locate: py:hayes_verify.run_service_entry.EXIT_ARGUMENTS_REFUSED | command: ./.venv/Scripts/python.exe -I -c "import hayes_verify.run_service_entry as m; print(m.EXIT_ARGUMENTS_REFUSED)"
 
 The run service schemas:
 
-**Derived from schemas at 4953400204 by glob:schemas/run_service_*.schema.json (derived SCHEMAS):**
+**Derived from schemas at 257026e022 by glob:schemas/run_service_*.schema.json (derived SCHEMAS):**
 > schemas/run_service_authorization.schema.json
 > schemas/run_service_consumption_record.schema.json
 > schemas/run_service_event.schema.json
@@ -222,7 +222,7 @@ The run service schemas:
 > schemas/run_service_terminal_record.schema.json
 **End of derived SCHEMAS.**
 
-- FIG schema_files: 7 | source: schemas@4953400204 | locate: glob:schemas/run_service_*.schema.json | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '4953400204', '--', 'schemas'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, 'schemas/run_service_*.schema.json') for x in n))"
+- FIG schema_files: 7 | source: schemas@257026e022 | locate: glob:schemas/run_service_*.schema.json | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '257026e022'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('schemas/' + x, 'schemas/run_service_*.schema.json') for x in n))"
 
 The retained-replay path, quoted from the docstring of the retained-set module:
 
@@ -325,14 +325,14 @@ Each block below is quoted from that phase's verification report, from the table
 
 The record is `.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json`.
 
-- FIG shard05_unsharded_collected: 8586 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@7de4ee0494 | locate: json:unsharded_collected | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'show', '7de4ee0494:.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json'], capture_output=True, check=True).stdout); print(d['unsharded_collected'])"
-- FIG shard05_known_failed_ids: 13 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@7de4ee0494 | locate: json:len(known_failed_ids) | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'show', '7de4ee0494:.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json'], capture_output=True, check=True).stdout); print(len(d['known_failed_ids']))"
-- FIG shard05_ceiling_seconds: 3600 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@7de4ee0494 | locate: json:ceiling_seconds | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'show', '7de4ee0494:.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json'], capture_output=True, check=True).stdout); print(d['ceiling_seconds'])"
-- FIG shard05_run_commit: 34b8330f96a5df1080113cbf3c800be84a617787 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@7de4ee0494 | locate: json:runs[0].run_commit | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'show', '7de4ee0494:.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json'], capture_output=True, check=True).stdout); print(d['runs'][0]['run_commit'])"
+- FIG shard05_unsharded_collected: 8586 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@1861d675a1 | locate: json:unsharded_collected | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'cat-file', 'blob', '1861d675a1'], capture_output=True, check=True).stdout); print(d['unsharded_collected'])"
+- FIG shard05_known_failed_ids: 13 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@1861d675a1 | locate: json:len(known_failed_ids) | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'cat-file', 'blob', '1861d675a1'], capture_output=True, check=True).stdout); print(len(d['known_failed_ids']))"
+- FIG shard05_ceiling_seconds: 3600 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@1861d675a1 | locate: json:ceiling_seconds | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'cat-file', 'blob', '1861d675a1'], capture_output=True, check=True).stdout); print(d['ceiling_seconds'])"
+- FIG shard05_run_commit: 34b8330f96a5df1080113cbf3c800be84a617787 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json@1861d675a1 | locate: json:runs[0].run_commit | command: ./.venv/Scripts/python.exe -I -c "import json, subprocess; d = json.loads(subprocess.run(['git', 'cat-file', 'blob', '1861d675a1'], capture_output=True, check=True).stdout); print(d['runs'][0]['run_commit'])"
 
 The known failed ids of the record:
 
-**Derived from .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json at 7de4ee0494 by json:known_failed_ids (derived KNOWN_FAILED_IDS):**
+**Derived from .planning/suite-runtime/SUITE-MEASURE-PHASE-45.json at 1861d675a1 by json:known_failed_ids (derived KNOWN_FAILED_IDS):**
 > tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected
 > tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value
 > tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
@@ -358,7 +358,7 @@ For each phase, the decision ids of its CONTEXT file are derived by code, and so
 
 The decision ids of `.planning/phases/40-six-shard-governed-suite/40-CONTEXT.md`, distinct, in numeric order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-CONTEXT.md at 18b78603a2 by regex_ids:\bD40-[0-9]{2}\b (derived FORKS-40-CONTEXT):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-CONTEXT.md at 2435858b7c by regex_ids:\bD40-[0-9]{2}\b (derived FORKS-40-CONTEXT):**
 > D40-01
 > D40-02
 > D40-03
@@ -379,11 +379,11 @@ The decision ids of `.planning/phases/40-six-shard-governed-suite/40-CONTEXT.md`
 
 The number of RULINGS files under `.planning/phases/40-six-shard-governed-suite`:
 
-- FIG rulings_files_phase_40: 6 | source: .planning/phases/40-six-shard-governed-suite@c387b12040 | locate: glob:.planning/phases/40-six-shard-governed-suite/40-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'c387b12040', '--', '.planning/phases/40-six-shard-governed-suite'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, '.planning/phases/40-six-shard-governed-suite/40-RULINGS-*.md') for x in n))"
+- FIG rulings_files_phase_40: 6 | source: .planning/phases/40-six-shard-governed-suite@5ad6b3d1e4 | locate: glob:.planning/phases/40-six-shard-governed-suite/40-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '5ad6b3d1e4'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('.planning/phases/40-six-shard-governed-suite/' + x, '.planning/phases/40-six-shard-governed-suite/40-RULINGS-*.md') for x in n))"
 
 The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md`, in order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md at 76c8e683f3 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-EXPECTED-IDS):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md at 757a02440d by regex:^(###? .*)$ (derived FORKS-40-RULINGS-EXPECTED-IDS):**
 > ## Q1, header "Ids edit" (verbatim)
 > ## Q2, header "Plan text" (verbatim)
 > ## Q3, header "Signed list" (verbatim)
@@ -394,7 +394,7 @@ The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTE
 
 The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-ACCEPT.md`, in order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-ACCEPT.md at 566b831073 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-ACCEPT):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-ACCEPT.md at 718493270f by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-ACCEPT):**
 > ## Developer statement (typed, verbatim)
 > ## Q1, header "Keep awake" (verbatim)
 > ## The run, as measured (orchestrator's record; outputs outside the repository)
@@ -411,7 +411,7 @@ The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-A
 
 The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-FIFTH.md`, in order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-FIFTH.md at f4d7f5b7e9 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-FIFTH):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-FIFTH.md at cb5d4d3171 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-FIFTH):**
 > ## The conditions (one call, three questions), asked 2026-10-16 ~23:57 local
 > ### Q "Keep awake" (verbatim)
 > ### Q "EMS state" (verbatim)
@@ -422,7 +422,7 @@ The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-F
 
 The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-VOID-3.md`, in order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-VOID-3.md at 6b75962fe6 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-VOID-3):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-VOID-3.md at 4b00c52599 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-VOID-3):**
 > ## The run, as measured (orchestrator's record; outputs outside the repository)
 > ## Orchestrator's readings (not rulings)
 > ## Q1, header "Pass 1" (verbatim)
@@ -436,7 +436,7 @@ The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-V
 
 The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-VOID.md`, in order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-VOID.md at 6f85b24298 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-VOID):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-VOID.md at baf21f3438 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-PASS1-VOID):**
 > ## The stop, as found (orchestrator's record; outputs outside the repository)
 > ## Call 1
 > ### Q1, header "UTF-8 read" (verbatim)
@@ -448,7 +448,7 @@ The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-PASS1-V
 
 The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-REVIEW-R4.md`, in order:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-REVIEW-R4.md at eca0900ebd by regex:^(###? .*)$ (derived FORKS-40-RULINGS-REVIEW-R4):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-RULINGS-REVIEW-R4.md at ddd2617d09 by regex:^(###? .*)$ (derived FORKS-40-RULINGS-REVIEW-R4):**
 > ## Call 1
 > ### Q1, header "Fix scope" (verbatim)
 > ### Q2, header "Skip hole" (verbatim)
@@ -462,7 +462,7 @@ The headings of `.planning/phases/40-six-shard-governed-suite/40-RULINGS-REVIEW-
 
 The decision ids of `.planning/phases/41-run-request-contract-pure-lifecycle-core/41-CONTEXT.md`, distinct, in numeric order:
 
-**Derived from .planning/phases/41-run-request-contract-pure-lifecycle-core/41-CONTEXT.md at 1c229f0dee by regex_ids:\bD41-[0-9]{2}\b (derived FORKS-41-CONTEXT):**
+**Derived from .planning/phases/41-run-request-contract-pure-lifecycle-core/41-CONTEXT.md at 03ebc488c1 by regex_ids:\bD41-[0-9]{2}\b (derived FORKS-41-CONTEXT):**
 > D41-01
 > D41-02
 > D41-03
@@ -482,11 +482,11 @@ The decision ids of `.planning/phases/41-run-request-contract-pure-lifecycle-cor
 
 The number of RULINGS files under `.planning/phases/41-run-request-contract-pure-lifecycle-core`:
 
-- FIG rulings_files_phase_41: 1 | source: .planning/phases/41-run-request-contract-pure-lifecycle-core@7b0f9c1592 | locate: glob:.planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '7b0f9c1592', '--', '.planning/phases/41-run-request-contract-pure-lifecycle-core'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, '.planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-*.md') for x in n))"
+- FIG rulings_files_phase_41: 1 | source: .planning/phases/41-run-request-contract-pure-lifecycle-core@d64d00c9ff | locate: glob:.planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'd64d00c9ff'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('.planning/phases/41-run-request-contract-pure-lifecycle-core/' + x, '.planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-*.md') for x in n))"
 
 The headings of `.planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-WR.md`, in order:
 
-**Derived from .planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-WR.md at c78276808f by regex:^(###? .*)$ (derived FORKS-41-RULINGS-WR):**
+**Derived from .planning/phases/41-run-request-contract-pure-lifecycle-core/41-RULINGS-WR.md at 75f4be5660 by regex:^(###? .*)$ (derived FORKS-41-RULINGS-WR):**
 > ## WR41-01, header "WR41-01" (verbatim)
 > ## WR41-02, header "WR41-02" (verbatim)
 > ## WR41-03, header "WR41-03" (verbatim)
@@ -498,7 +498,7 @@ The headings of `.planning/phases/41-run-request-contract-pure-lifecycle-core/41
 
 The decision ids of `.planning/phases/42-run-store-persistent-lifecycle/42-CONTEXT.md`, distinct, in numeric order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-CONTEXT.md at 0336d22e3b by regex_ids:\bD42-[0-9]{2}\b (derived FORKS-42-CONTEXT):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-CONTEXT.md at 832bb2c3ee by regex_ids:\bD42-[0-9]{2}\b (derived FORKS-42-CONTEXT):**
 > D42-01
 > D42-02
 > D42-03
@@ -523,11 +523,11 @@ The decision ids of `.planning/phases/42-run-store-persistent-lifecycle/42-CONTE
 
 The number of RULINGS files under `.planning/phases/42-run-store-persistent-lifecycle`:
 
-- FIG rulings_files_phase_42: 8 | source: .planning/phases/42-run-store-persistent-lifecycle@5ef0a8f03c | locate: glob:.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '5ef0a8f03c', '--', '.planning/phases/42-run-store-persistent-lifecycle'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, '.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-*.md') for x in n))"
+- FIG rulings_files_phase_42: 8 | source: .planning/phases/42-run-store-persistent-lifecycle@3f4f20d4dd | locate: glob:.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '3f4f20d4dd'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('.planning/phases/42-run-store-persistent-lifecycle/' + x, '.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-*.md') for x in n))"
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-RESEARCH.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-RESEARCH.md at 0a5f947d71 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-RESEARCH):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-RESEARCH.md at 36986a6070 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-RESEARCH):**
 > ## R42-01, header "OQ1 unlink" (verbatim)
 > ## R42-02, header "OQ2 clock" (verbatim)
 > ## R42-03, header "OQ3 auth id" (verbatim)
@@ -538,7 +538,7 @@ The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-R
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-2.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-2.md at f743bd1fe5 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-2):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-2.md at 5cf9b523f4 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-2):**
 > ## Q1, header "R2-WR42-02" (verbatim)
 > ## Q2, header "R2-WR42-01" (verbatim)
 > ## Q3, header "R2-WR42-03" (verbatim)
@@ -548,7 +548,7 @@ The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-R
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-3.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-3.md at dd7d089d28 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-3):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-3.md at c8c36fd5d2 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-3):**
 > ## Q1, header "R3 rename" (verbatim)
 > ## Q2, header "R3 lookups" (verbatim)
 > ## Q3, header "R3 public" (verbatim)
@@ -557,26 +557,26 @@ The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-R
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-4.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-4.md at a5a791d507 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-4):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-4.md at b4464ba5b2 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-4):**
 > ## Q1, header "R4 strategy" (verbatim)
 > ## Q2, header "R4 clarify" (verbatim)
 **End of derived FORKS-42-RULINGS-REVIEW-4.**
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-5.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-5.md at c3b7c9936c by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-5):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-5.md at ca3d1cc678 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-5):**
 > ## Q1, header "R5 os forms" (verbatim)
 **End of derived FORKS-42-RULINGS-REVIEW-5.**
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-6.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-6.md at fb4650e40b by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-6):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-6.md at 5435ec21d4 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW-6):**
 > ## Q1, header "R6 warnings" (verbatim)
 **End of derived FORKS-42-RULINGS-REVIEW-6.**
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW.md at fcb7d3961f by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW.md at d9477954a1 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-REVIEW):**
 > ## Q1, header "CR42-01" (verbatim)
 > ## Q2, header "CR42-02" (verbatim)
 > ## Q3, header "Warnings" (verbatim, multi-select)
@@ -585,7 +585,7 @@ The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-R
 
 The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-VERIFICATION.md`, in order:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-VERIFICATION.md at 385fcbe3b5 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-VERIFICATION):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-VERIFICATION.md at 9d56fa4811 by regex:^(###? .*)$ (derived FORKS-42-RULINGS-VERIFICATION):**
 > ## Q1, header "SC3 residual" (verbatim)
 > ## Q2, header "42-08 scope" (verbatim)
 **End of derived FORKS-42-RULINGS-VERIFICATION.**
@@ -594,7 +594,7 @@ The headings of `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-V
 
 The decision ids of `.planning/phases/43-terminal-records-the-run-entry/43-CONTEXT.md`, distinct, in numeric order:
 
-**Derived from .planning/phases/43-terminal-records-the-run-entry/43-CONTEXT.md at 58d4584a0f by regex_ids:\bD43-[0-9]{2}\b (derived FORKS-43-CONTEXT):**
+**Derived from .planning/phases/43-terminal-records-the-run-entry/43-CONTEXT.md at a026fca846 by regex_ids:\bD43-[0-9]{2}\b (derived FORKS-43-CONTEXT):**
 > D43-01
 > D43-02
 > D43-03
@@ -616,17 +616,17 @@ The decision ids of `.planning/phases/43-terminal-records-the-run-entry/43-CONTE
 
 The number of RULINGS files under `.planning/phases/43-terminal-records-the-run-entry`:
 
-- FIG rulings_files_phase_43: 3 | source: .planning/phases/43-terminal-records-the-run-entry@5d6b241984 | locate: glob:.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '5d6b241984', '--', '.planning/phases/43-terminal-records-the-run-entry'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, '.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-*.md') for x in n))"
+- FIG rulings_files_phase_43: 3 | source: .planning/phases/43-terminal-records-the-run-entry@b883e07568 | locate: glob:.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'b883e07568'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('.planning/phases/43-terminal-records-the-run-entry/' + x, '.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-*.md') for x in n))"
 
 The headings of `.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-COMMAND.md`, in order:
 
-**Derived from .planning/phases/43-terminal-records-the-run-entry/43-RULINGS-COMMAND.md at 9b9a8e6bb9 by regex:^(###? .*)$ (derived FORKS-43-RULINGS-COMMAND):**
+**Derived from .planning/phases/43-terminal-records-the-run-entry/43-RULINGS-COMMAND.md at fbcaa08192 by regex:^(###? .*)$ (derived FORKS-43-RULINGS-COMMAND):**
 > ## R43-14, header "Arg parser" (verbatim)
 **End of derived FORKS-43-RULINGS-COMMAND.**
 
 The headings of `.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-RESEARCH.md`, in order:
 
-**Derived from .planning/phases/43-terminal-records-the-run-entry/43-RULINGS-RESEARCH.md at 493462f072 by regex:^(###? .*)$ (derived FORKS-43-RULINGS-RESEARCH):**
+**Derived from .planning/phases/43-terminal-records-the-run-entry/43-RULINGS-RESEARCH.md at 0a773690c4 by regex:^(###? .*)$ (derived FORKS-43-RULINGS-RESEARCH):**
 > ## R43-01, header "OQ-1 store" (verbatim)
 > ## R43-02, header "OQ-2 TERM-03" (verbatim)
 > ## R43-03, header "OQ-4 fixture" (verbatim)
@@ -645,7 +645,7 @@ The headings of `.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-R
 
 The headings of `.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-REVIEW.md`, in order:
 
-**Derived from .planning/phases/43-terminal-records-the-run-entry/43-RULINGS-REVIEW.md at f61267fc27 by regex:^(###? .*)$ (derived FORKS-43-RULINGS-REVIEW):**
+**Derived from .planning/phases/43-terminal-records-the-run-entry/43-RULINGS-REVIEW.md at ae2b13f594 by regex:^(###? .*)$ (derived FORKS-43-RULINGS-REVIEW):**
 > ## R43-15, header "CR43-01" (verbatim)
 > ## R43-16, header "Warnings" (verbatim, multi-select)
 > ## R43-17, header "CR43-05" (verbatim)
@@ -676,7 +676,7 @@ The headings of `.planning/phases/43-terminal-records-the-run-entry/43-RULINGS-R
 
 The decision ids of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md`, distinct, in numeric order:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md at 2e34a7fa6d by regex_ids:\bD44-[0-9]{2}\b (derived FORKS-44-CONTEXT):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md at c38f07b71a by regex_ids:\bD44-[0-9]{2}\b (derived FORKS-44-CONTEXT):**
 > D44-01
 > D44-02
 > D44-03
@@ -700,11 +700,11 @@ The decision ids of `.planning/phases/44-idempotency-single-use-resume-crash-mat
 
 The number of RULINGS files under `.planning/phases/44-idempotency-single-use-resume-crash-matrix`:
 
-- FIG rulings_files_phase_44: 4 | source: .planning/phases/44-idempotency-single-use-resume-crash-matrix@49afb934c6 | locate: glob:.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '49afb934c6', '--', '.planning/phases/44-idempotency-single-use-resume-crash-matrix'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, '.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-*.md') for x in n))"
+- FIG rulings_files_phase_44: 4 | source: .planning/phases/44-idempotency-single-use-resume-crash-matrix@2d9b6d3073 | locate: glob:.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', '2d9b6d3073'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('.planning/phases/44-idempotency-single-use-resume-crash-matrix/' + x, '.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-*.md') for x in n))"
 
 The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-EXECUTE.md`, in order:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-EXECUTE.md at 1414b30e4b by regex:^(###? .*)$ (derived FORKS-44-RULINGS-EXECUTE):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-EXECUTE.md at eaaae5b524 by regex:^(###? .*)$ (derived FORKS-44-RULINGS-EXECUTE):**
 > ## R44-15, header "DS-8 grep" (verbatim)
 > ## R44-16, header "DS-9 id len" (verbatim)
 > ## R44-17, header "DS-10 guard" (verbatim)
@@ -719,7 +719,7 @@ The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/
 
 The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-PLAN.md`, in order:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-PLAN.md at 5d13e9bc3e by regex:^(###? .*)$ (derived FORKS-44-RULINGS-PLAN):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-PLAN.md at 9908a77e62 by regex:^(###? .*)$ (derived FORKS-44-RULINGS-PLAN):**
 > ## R44-11, header "DS-4 causes" (verbatim)
 > ## R44-12, header "DS-5 legacy" (verbatim)
 > ## R44-13, header "DS-6 stray" (verbatim)
@@ -728,7 +728,7 @@ The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/
 
 The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-RESEARCH.md`, in order:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-RESEARCH.md at c6a748ba95 by regex:^(###? .*)$ (derived FORKS-44-RULINGS-RESEARCH):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-RESEARCH.md at be29c1c9aa by regex:^(###? .*)$ (derived FORKS-44-RULINGS-RESEARCH):**
 > ## R44-01, header "DS-1 a-d" (verbatim)
 > ## R44-02, header "DS-1e" (verbatim)
 > ## R44-03, header "DS-2 SC3" (verbatim)
@@ -743,7 +743,7 @@ The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/
 
 The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md`, in order:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md at be19be222f by regex:^(###? .*)$ (derived FORKS-44-RULINGS-REVIEW):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md at 944f3b1394 by regex:^(###? .*)$ (derived FORKS-44-RULINGS-REVIEW):**
 > ## R44-25, header "CR44 close" (verbatim)
 > ## R44-26, header "DS-17 token" (verbatim)
 > ## R44-27, header "WR44-01" (verbatim)
@@ -845,7 +845,7 @@ The headings of `.planning/phases/44-idempotency-single-use-resume-crash-matrix/
 
 The decision ids of `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-CONTEXT.md`, distinct, in numeric order:
 
-**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-CONTEXT.md at 6fa7d355cc by regex_ids:\bD45-[0-9]{2}\b (derived FORKS-45-CONTEXT):**
+**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-CONTEXT.md at 502b71545d by regex_ids:\bD45-[0-9]{2}\b (derived FORKS-45-CONTEXT):**
 > D45-01
 > D45-02
 > D45-03
@@ -862,11 +862,11 @@ The decision ids of `.planning/phases/45-live-entry-on-recorded-responses-closin
 
 The number of RULINGS files under `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement`:
 
-- FIG rulings_files_phase_45: 2 | source: .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement@b4641af273 | locate: glob:.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'b4641af273', '--', '.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase(x, '.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-*.md') for x in n))"
+- FIG rulings_files_phase_45: 2 | source: .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement@b01ba0ea15 | locate: glob:.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-*.md | command: ./.venv/Scripts/python.exe -I -c "import fnmatch, subprocess; n = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'b01ba0ea15'], capture_output=True, check=True).stdout.decode().split(); print(sum(fnmatch.fnmatchcase('.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/' + x, '.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-*.md') for x in n))"
 
 The headings of `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md`, in order:
 
-**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md at 1fd7dc40a7 by regex:^(###? .*)$ (derived FORKS-45-RULINGS-EXECUTE):**
+**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md at 369b425c6b by regex:^(###? .*)$ (derived FORKS-45-RULINGS-EXECUTE):**
 > ## R45-04, header "45-03 S15" (verbatim)
 > ## R45-05 and R45-06 (one call, two questions), after the pre-freeze code review
 > ### R45-05, header "CR45 gaps" (verbatim)
@@ -879,7 +879,7 @@ The headings of `.planning/phases/45-live-entry-on-recorded-responses-closing-re
 
 The headings of `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-PLAN.md`, in order:
 
-**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-PLAN.md at ce9e35739c by regex:^(###? .*)$ (derived FORKS-45-RULINGS-PLAN):**
+**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-PLAN.md at 9fb73c4ac8 by regex:^(###? .*)$ (derived FORKS-45-RULINGS-PLAN):**
 > ## R45-01, header "Research" (verbatim)
 > ## R45-02, header "Autonomy" (verbatim)
 > ## R45-03, header "D45-06" (verbatim)
@@ -1414,13 +1414,13 @@ Next steps after v6.0.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[NEXT] (derived ITEM-QUESTION-NEXT):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[NEXT] (derived ITEM-QUESTION-NEXT):**
 > Which next steps after v6.0 do you select? Each selection is recorded verbatim. None of them starts, prepares or appends anything in v6.0. The option 'None now -- close v6.0 only' is the separate item NEXT_NONE, because one question holds at most four options. Select any number of the four. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-NEXT.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[NEXT] (derived ITEM-OPTIONS-NEXT):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[NEXT] (derived ITEM-OPTIONS-NEXT):**
 > request a new run authorization in a later milestone -- Recorded verbatim as a next step. Nothing is prepared in v6.0.
 > take up the Scope amendment in a later milestone -- Recorded verbatim as a next step. Nothing is prepared in v6.0.
 > open DEMO-5 next -- Recorded verbatim as a next step. Nothing is prepared in v6.0.
@@ -1433,13 +1433,13 @@ None now, close v6.0 only.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[NEXT_NONE] (derived ITEM-QUESTION-NEXT_NONE):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[NEXT_NONE] (derived ITEM-QUESTION-NEXT_NONE):**
 > Do you select 'None now -- close v6.0 only'? If it is selected together with any step under NEXT, both answers are recorded verbatim and both items stay NOT YET RULED; nothing is inferred from either. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-NEXT_NONE.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[NEXT_NONE] (derived ITEM-OPTIONS-NEXT_NONE):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[NEXT_NONE] (derived ITEM-OPTIONS-NEXT_NONE):**
 > None now -- close v6.0 only -- Recorded verbatim as the next-step answer. Nothing is prepared in v6.0.
 > Not ruling now -- NEXT_NONE is recorded as NOT_RULED and listed open.
 **End of derived ITEM-OPTIONS-NEXT_NONE.**
@@ -1450,13 +1450,13 @@ The run service as built.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[ACCEPT] (derived ITEM-QUESTION-ACCEPT):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[ACCEPT] (derived ITEM-QUESTION-ACCEPT):**
 > How do you rule on the run service as built, as the review packet shows it? A non-acceptance is recorded and spawns no gap plan in v6.0. If you select 'Do not accept', one follow-up item, ACCEPT_WHY, is asked next so that a reason can be typed. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-ACCEPT.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[ACCEPT] (derived ITEM-OPTIONS-ACCEPT):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[ACCEPT] (derived ITEM-OPTIONS-ACCEPT):**
 > Accept as built -- Recorded verbatim as the ruling on the service as built.
 > Accept with the carried debt stated -- Recorded verbatim, with the debt carried as the packet lists it.
 > Do not accept -- Recorded verbatim. It spawns no gap plan in v6.0; ACCEPT_WHY follows.
@@ -1469,13 +1469,13 @@ The reason for Do not accept.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[ACCEPT_WHY] (derived ITEM-QUESTION-ACCEPT_WHY):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[ACCEPT_WHY] (derived ITEM-QUESTION-ACCEPT_WHY):**
 > You selected 'Do not accept' on ACCEPT. To state why, type it under Other; the text is recorded verbatim as the reason. Otherwise select one option. No option carries a preference.
 **End of derived ITEM-QUESTION-ACCEPT_WHY.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[ACCEPT_WHY] (derived ITEM-OPTIONS-ACCEPT_WHY):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[ACCEPT_WHY] (derived ITEM-OPTIONS-ACCEPT_WHY):**
 > No reason given -- Recorded verbatim; ACCEPT stays as selected.
 > Not ruling now -- ACCEPT_WHY is recorded as NOT_RULED and listed open.
 **End of derived ITEM-OPTIONS-ACCEPT_WHY.**
@@ -1486,13 +1486,13 @@ Debt item CR45-W2 (T-45-31, T-45-61).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_CR45_W2] (derived ITEM-QUESTION-DEBT_CR45_W2):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_CR45_W2] (derived ITEM-QUESTION-DEBT_CR45_W2):**
 > How do you rule on debt item CR45-W2 (T-45-31, T-45-61), quoted from its source record in the review packet section § DEBT_CR45_W2? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_CR45_W2.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_CR45_W2] (derived ITEM-OPTIONS-DEBT_CR45_W2):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_CR45_W2] (derived ITEM-OPTIONS-DEBT_CR45_W2):**
 > Let stand -- DEBT_CR45_W2 is recorded as let stand.
 > Fix in the next milestone -- DEBT_CR45_W2 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_CR45_W2 is recorded as NOT_RULED and listed open.
@@ -1546,13 +1546,13 @@ Debt item T-45-62.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T45_62] (derived ITEM-QUESTION-DEBT_T45_62):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T45_62] (derived ITEM-QUESTION-DEBT_T45_62):**
 > How do you rule on debt item T-45-62, quoted from its source record in the review packet section § DEBT_T45_62? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T45_62.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T45_62] (derived ITEM-OPTIONS-DEBT_T45_62):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T45_62] (derived ITEM-OPTIONS-DEBT_T45_62):**
 > Let stand -- DEBT_T45_62 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T45_62 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T45_62 is recorded as NOT_RULED and listed open.
@@ -1578,13 +1578,13 @@ Debt item T-43-63 (GC43-IN-06).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T43_63] (derived ITEM-QUESTION-DEBT_T43_63):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T43_63] (derived ITEM-QUESTION-DEBT_T43_63):**
 > How do you rule on debt item T-43-63 (GC43-IN-06), quoted from its source record in the review packet section § DEBT_T43_63? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T43_63.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T43_63] (derived ITEM-OPTIONS-DEBT_T43_63):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T43_63] (derived ITEM-OPTIONS-DEBT_T43_63):**
 > Let stand -- DEBT_T43_63 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T43_63 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T43_63 is recorded as NOT_RULED and listed open.
@@ -1618,13 +1618,13 @@ Debt item T-43-64.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T43_64] (derived ITEM-QUESTION-DEBT_T43_64):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T43_64] (derived ITEM-QUESTION-DEBT_T43_64):**
 > How do you rule on debt item T-43-64, quoted from its source record in the review packet section § DEBT_T43_64? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T43_64.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T43_64] (derived ITEM-OPTIONS-DEBT_T43_64):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T43_64] (derived ITEM-OPTIONS-DEBT_T43_64):**
 > Let stand -- DEBT_T43_64 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T43_64 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T43_64 is recorded as NOT_RULED and listed open.
@@ -1642,13 +1642,13 @@ Debt item CR43-07.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_CR43_07] (derived ITEM-QUESTION-DEBT_CR43_07):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_CR43_07] (derived ITEM-QUESTION-DEBT_CR43_07):**
 > How do you rule on debt item CR43-07, quoted from its source record in the review packet section § DEBT_CR43_07? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_CR43_07.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_CR43_07] (derived ITEM-OPTIONS-DEBT_CR43_07):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_CR43_07] (derived ITEM-OPTIONS-DEBT_CR43_07):**
 > Let stand -- DEBT_CR43_07 is recorded as let stand.
 > Fix in the next milestone -- DEBT_CR43_07 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_CR43_07 is recorded as NOT_RULED and listed open.
@@ -1692,13 +1692,13 @@ Debt item T-44-119 (R44-102, R44-104).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T44_119] (derived ITEM-QUESTION-DEBT_T44_119):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_119] (derived ITEM-QUESTION-DEBT_T44_119):**
 > How do you rule on debt item T-44-119 (R44-102, R44-104), quoted from its source record in the review packet section § DEBT_T44_119? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_119.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T44_119] (derived ITEM-OPTIONS-DEBT_T44_119):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_119] (derived ITEM-OPTIONS-DEBT_T44_119):**
 > Let stand -- DEBT_T44_119 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_119 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_119 is recorded as NOT_RULED and listed open.
@@ -1733,13 +1733,13 @@ Debt item T-44-120 (R44-101).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T44_120] (derived ITEM-QUESTION-DEBT_T44_120):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_120] (derived ITEM-QUESTION-DEBT_T44_120):**
 > How do you rule on debt item T-44-120 (R44-101), quoted from its source record in the review packet section § DEBT_T44_120? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_120.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T44_120] (derived ITEM-OPTIONS-DEBT_T44_120):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_120] (derived ITEM-OPTIONS-DEBT_T44_120):**
 > Let stand -- DEBT_T44_120 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_120 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_120 is recorded as NOT_RULED and listed open.
@@ -1766,13 +1766,13 @@ Debt item T-44-118 (R44-98).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T44_118] (derived ITEM-QUESTION-DEBT_T44_118):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_118] (derived ITEM-QUESTION-DEBT_T44_118):**
 > How do you rule on debt item T-44-118 (R44-98), quoted from its source record in the review packet section § DEBT_T44_118? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_118.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T44_118] (derived ITEM-OPTIONS-DEBT_T44_118):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_118] (derived ITEM-OPTIONS-DEBT_T44_118):**
 > Let stand -- DEBT_T44_118 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_118 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_118 is recorded as NOT_RULED and listed open.
@@ -1800,13 +1800,13 @@ Debt item T-44-136 (R44-118).
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_T44_136] (derived ITEM-QUESTION-DEBT_T44_136):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_T44_136] (derived ITEM-QUESTION-DEBT_T44_136):**
 > How do you rule on debt item T-44-136 (R44-118), quoted from its source record in the review packet section § DEBT_T44_136? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_T44_136.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_T44_136] (derived ITEM-OPTIONS-DEBT_T44_136):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_T44_136] (derived ITEM-OPTIONS-DEBT_T44_136):**
 > Let stand -- DEBT_T44_136 is recorded as let stand.
 > Fix in the next milestone -- DEBT_T44_136 is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_T44_136 is recorded as NOT_RULED and listed open.
@@ -1837,13 +1837,13 @@ The debt as listed.
 
 **Question as it will be asked:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:QUESTION[DEBT_ALL] (derived ITEM-QUESTION-DEBT_ALL):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:QUESTION[DEBT_ALL] (derived ITEM-QUESTION-DEBT_ALL):**
 > How do you rule on the debt listed in the review packet section § DEBT_ALL, taken as listed? Items ruled before are cited there and are not asked again; to reopen one, type its id and your words under Other. A ruling covers only the debt that section lists. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 **End of derived ITEM-QUESTION-DEBT_ALL.**
 
 **Options, in order, each with its description:**
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:OPTIONS[DEBT_ALL] (derived ITEM-OPTIONS-DEBT_ALL):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:OPTIONS[DEBT_ALL] (derived ITEM-OPTIONS-DEBT_ALL):**
 > Let stand as listed -- DEBT_ALL is recorded as let stand, as listed.
 > Fix in the next milestone -- DEBT_ALL is recorded for a fix in the next milestone; nothing is fixed in v6.0.
 > Not ruling now -- DEBT_ALL is recorded as NOT_RULED and listed open.
@@ -1855,7 +1855,7 @@ The debt below is listed by id, by phase, each with its source; nothing is quote
 
 Listed from `.planning/phases/40-six-shard-governed-suite/40-VERIFICATION.md`:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-VERIFICATION.md at c387b12040 by present:CR40-04, 05, 06, 09, 14 and Info items ; CR40R4-08..17 ; CR40R7-02..04 ; CR40R8-01..04 ; The slowest shard, shard-4, ran 3586.83 s (derived DEBT-ALL-40-VERIFICATION):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-VERIFICATION.md at 3dfd04af47 by present:CR40-04, 05, 06, 09, 14 and Info items ; CR40R4-08..17 ; CR40R7-02..04 ; CR40R8-01..04 ; The slowest shard, shard-4, ran 3586.83 s (derived DEBT-ALL-40-VERIFICATION):**
 > CR40-04, 05, 06, 09, 14 and Info items
 > CR40R4-08..17
 > CR40R7-02..04
@@ -1865,7 +1865,7 @@ Listed from `.planning/phases/40-six-shard-governed-suite/40-VERIFICATION.md`:
 
 Listed from `.planning/phases/40-six-shard-governed-suite/40-REVIEW-R5.md`:
 
-**Derived from .planning/phases/40-six-shard-governed-suite/40-REVIEW-R5.md at d8f6b0d979 by present:CR40R5-03 ; CR40R5-04 ; CR40R5-06 ; CR40R5-07 ; CR40R5-08 ; CR40R5-09 ; CR40R5-10 (derived DEBT-ALL-40-REVIEW-R5):**
+**Derived from .planning/phases/40-six-shard-governed-suite/40-REVIEW-R5.md at 2ac9211851 by present:CR40R5-03 ; CR40R5-04 ; CR40R5-06 ; CR40R5-07 ; CR40R5-08 ; CR40R5-09 ; CR40R5-10 (derived DEBT-ALL-40-REVIEW-R5):**
 > CR40R5-03
 > CR40R5-04
 > CR40R5-06
@@ -1879,7 +1879,7 @@ Listed from `.planning/phases/40-six-shard-governed-suite/40-REVIEW-R5.md`:
 
 Listed from `.planning/phases/41-run-request-contract-pure-lifecycle-core/41-VERIFICATION.md`:
 
-**Derived from .planning/phases/41-run-request-contract-pure-lifecycle-core/41-VERIFICATION.md at fae96b088b by present:IN41-01..07 (derived DEBT-ALL-41-VERIFICATION):**
+**Derived from .planning/phases/41-run-request-contract-pure-lifecycle-core/41-VERIFICATION.md at 503be10238 by present:IN41-01..07 (derived DEBT-ALL-41-VERIFICATION):**
 > IN41-01..07
 **End of derived DEBT-ALL-41-VERIFICATION.**
 
@@ -1887,13 +1887,13 @@ Listed from `.planning/phases/41-run-request-contract-pure-lifecycle-core/41-VER
 
 Listed from `.planning/phases/42-run-store-persistent-lifecycle/42-VERIFICATION.md`:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-VERIFICATION.md at 5ef0a8f03c by present:R2-IN42-02 (derived DEBT-ALL-42-VERIFICATION):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-VERIFICATION.md at 13a0f9b894 by present:R2-IN42-02 (derived DEBT-ALL-42-VERIFICATION):**
 > R2-IN42-02
 **End of derived DEBT-ALL-42-VERIFICATION.**
 
 Listed from `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-5.md`:
 
-**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-5.md at c3b7c9936c by present:R5-IN42-01..03 (derived DEBT-ALL-42-RULINGS-REVIEW-5):**
+**Derived from .planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIEW-5.md at ca3d1cc678 by present:R5-IN42-01..03 (derived DEBT-ALL-42-RULINGS-REVIEW-5):**
 > R5-IN42-01..03
 **End of derived DEBT-ALL-42-RULINGS-REVIEW-5.**
 
@@ -1901,7 +1901,7 @@ Listed from `.planning/phases/42-run-store-persistent-lifecycle/42-RULINGS-REVIE
 
 Listed from `.planning/phases/43-terminal-records-the-run-entry/43-VERIFICATION.md`:
 
-**Derived from .planning/phases/43-terminal-records-the-run-entry/43-VERIFICATION.md at 5d6b241984 by present:T-43-12 ; T-43-13 ; T-43-14 ; T-43-31 ; T-43-34 ; T-43-38 ; T-43-50 ; T-43-52 ; T-43-54 ; T-43-57 ; T-43-68 ; T-43-72 ; T-43-77 ; T-43-84 ; T-43-86 ; T-43-89 ; CR43-08 ; CR43-09 ; CR43-10 ; CR43-11 ; GC43-IN-05 ; GC43-IN-07 ; GC43-IN-08 ; GC43B-IN-01 ; GC43B-IN-02 ; GC43C-IN-01 ; GC43C-IN-02 ; GC43C-IN-03 ; GC43D-IN-01 ; GC43D-IN-02 ; GC43D-IN-03 ; GC43D-IN-04 (derived DEBT-ALL-43-VERIFICATION):**
+**Derived from .planning/phases/43-terminal-records-the-run-entry/43-VERIFICATION.md at 335ba2cd72 by present:T-43-12 ; T-43-13 ; T-43-14 ; T-43-31 ; T-43-34 ; T-43-38 ; T-43-50 ; T-43-52 ; T-43-54 ; T-43-57 ; T-43-68 ; T-43-72 ; T-43-77 ; T-43-84 ; T-43-86 ; T-43-89 ; CR43-08 ; CR43-09 ; CR43-10 ; CR43-11 ; GC43-IN-05 ; GC43-IN-07 ; GC43-IN-08 ; GC43B-IN-01 ; GC43B-IN-02 ; GC43C-IN-01 ; GC43C-IN-02 ; GC43C-IN-03 ; GC43D-IN-01 ; GC43D-IN-02 ; GC43D-IN-03 ; GC43D-IN-04 (derived DEBT-ALL-43-VERIFICATION):**
 > T-43-12
 > T-43-13
 > T-43-14
@@ -1940,13 +1940,13 @@ Listed from `.planning/phases/43-terminal-records-the-run-entry/43-VERIFICATION.
 
 Listed from `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-VERIFICATION.md`:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-VERIFICATION.md at 49afb934c6 by present:UR44-07 (derived DEBT-ALL-44-VERIFICATION):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-VERIFICATION.md at 960c3dd676 by present:UR44-07 (derived DEBT-ALL-44-VERIFICATION):**
 > UR44-07
 **End of derived DEBT-ALL-44-VERIFICATION.**
 
 Listed from `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md`:
 
-**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md at be19be222f by present:R44-96 ; R44-97 ; R44-99 ; R44-100 ; R44-103 ; R44-105 ; R44-113 ; R44-114 ; R44-115 ; R44-119 (derived DEBT-ALL-44-RULINGS-REVIEW):**
+**Derived from .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md at 944f3b1394 by present:R44-96 ; R44-97 ; R44-99 ; R44-100 ; R44-103 ; R44-105 ; R44-113 ; R44-114 ; R44-115 ; R44-119 (derived DEBT-ALL-44-RULINGS-REVIEW):**
 > R44-96
 > R44-97
 > R44-99
@@ -1963,7 +1963,7 @@ Listed from `.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-R
 
 Listed from `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md`:
 
-**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md at 1fd7dc40a7 by present:CR45-I1..I5 ; CR45R2-I1..I3 ; CR45R2-W2 ; CR45R2-W3 (derived DEBT-ALL-45-RULINGS-EXECUTE):**
+**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md at 369b425c6b by present:CR45-I1..I5 ; CR45R2-I1..I3 ; CR45R2-W2 ; CR45R2-W3 (derived DEBT-ALL-45-RULINGS-EXECUTE):**
 > CR45-I1..I5
 > CR45R2-I1..I3
 > CR45R2-W2
@@ -1972,7 +1972,7 @@ Listed from `.planning/phases/45-live-entry-on-recorded-responses-closing-re-mea
 
 Listed from `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-VERIFICATION.md`:
 
-**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-VERIFICATION.md at b4641af273 by present:CR45R3-I1 ; 45-07 amended its own commit before any other commit ; The 45-07 judge waives three Phase 40 binding messages ; The 13 known failing ids are pre-existing and unchanged (derived DEBT-ALL-45-VERIFICATION):**
+**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-VERIFICATION.md at a5e979c3c7 by present:CR45R3-I1 ; 45-07 amended its own commit before any other commit ; The 45-07 judge waives three Phase 40 binding messages ; The 13 known failing ids are pre-existing and unchanged (derived DEBT-ALL-45-VERIFICATION):**
 > CR45R3-I1
 > 45-07 amended its own commit before any other commit
 > The 45-07 judge waives three Phase 40 binding messages
@@ -1981,7 +1981,7 @@ Listed from `.planning/phases/45-live-entry-on-recorded-responses-closing-re-mea
 
 Listed from `.planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-REVIEW-3.md`:
 
-**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-REVIEW-3.md at 04737e66d6 by present:CR45R3-I2 (derived DEBT-ALL-45-REVIEW-3):**
+**Derived from .planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/45-REVIEW-3.md at 457366ec5d by present:CR45R3-I2 (derived DEBT-ALL-45-REVIEW-3):**
 > CR45R3-I2
 **End of derived DEBT-ALL-45-REVIEW-3.**
 
@@ -1995,7 +1995,7 @@ Each entry below is derived by code from the gate module: the header, the multiS
 
 #### NEXT
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[NEXT] (derived ASK-NEXT):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[NEXT] (derived ASK-NEXT):**
 > header: Next steps
 > multiSelect: true
 > question: Which next steps after v6.0 do you select? Each selection is recorded verbatim. None of them starts, prepares or appends anything in v6.0. The option 'None now -- close v6.0 only' is the separate item NEXT_NONE, because one question holds at most four options. Select any number of the four. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2007,7 +2007,7 @@ Each entry below is derived by code from the gate module: the header, the multiS
 
 #### NEXT_NONE
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[NEXT_NONE] (derived ASK-NEXT_NONE):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[NEXT_NONE] (derived ASK-NEXT_NONE):**
 > header: Close only
 > multiSelect: false
 > question: Do you select 'None now -- close v6.0 only'? If it is selected together with any step under NEXT, both answers are recorded verbatim and both items stay NOT YET RULED; nothing is inferred from either. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2017,7 +2017,7 @@ Each entry below is derived by code from the gate module: the header, the multiS
 
 #### ACCEPT
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[ACCEPT] (derived ASK-ACCEPT):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[ACCEPT] (derived ASK-ACCEPT):**
 > header: As built
 > multiSelect: false
 > question: How do you rule on the run service as built, as the review packet shows it? A non-acceptance is recorded and spawns no gap plan in v6.0. If you select 'Do not accept', one follow-up item, ACCEPT_WHY, is asked next so that a reason can be typed. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2033,7 +2033,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### ACCEPT_WHY
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[ACCEPT_WHY] (derived ASK-ACCEPT_WHY):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[ACCEPT_WHY] (derived ASK-ACCEPT_WHY):**
 > header: Why not
 > multiSelect: false
 > question: You selected 'Do not accept' on ACCEPT. To state why, type it under Other; the text is recorded verbatim as the reason. Otherwise select one option. No option carries a preference.
@@ -2045,7 +2045,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_CR45_W2
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_CR45_W2] (derived ASK-DEBT_CR45_W2):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_CR45_W2] (derived ASK-DEBT_CR45_W2):**
 > header: CR45-W2
 > multiSelect: false
 > question: How do you rule on debt item CR45-W2 (T-45-31, T-45-61), quoted from its source record in the review packet section § DEBT_CR45_W2? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2056,7 +2056,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T45_62
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T45_62] (derived ASK-DEBT_T45_62):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T45_62] (derived ASK-DEBT_T45_62):**
 > header: T-45-62
 > multiSelect: false
 > question: How do you rule on debt item T-45-62, quoted from its source record in the review packet section § DEBT_T45_62? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2067,7 +2067,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T43_63
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T43_63] (derived ASK-DEBT_T43_63):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T43_63] (derived ASK-DEBT_T43_63):**
 > header: T-43-63
 > multiSelect: false
 > question: How do you rule on debt item T-43-63 (GC43-IN-06), quoted from its source record in the review packet section § DEBT_T43_63? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2078,7 +2078,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T43_64
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T43_64] (derived ASK-DEBT_T43_64):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T43_64] (derived ASK-DEBT_T43_64):**
 > header: T-43-64
 > multiSelect: false
 > question: How do you rule on debt item T-43-64, quoted from its source record in the review packet section § DEBT_T43_64? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2091,7 +2091,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_CR43_07
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_CR43_07] (derived ASK-DEBT_CR43_07):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_CR43_07] (derived ASK-DEBT_CR43_07):**
 > header: CR43-07
 > multiSelect: false
 > question: How do you rule on debt item CR43-07, quoted from its source record in the review packet section § DEBT_CR43_07? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2102,7 +2102,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_119
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T44_119] (derived ASK-DEBT_T44_119):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_119] (derived ASK-DEBT_T44_119):**
 > header: T-44-119
 > multiSelect: false
 > question: How do you rule on debt item T-44-119 (R44-102, R44-104), quoted from its source record in the review packet section § DEBT_T44_119? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2113,7 +2113,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_120
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T44_120] (derived ASK-DEBT_T44_120):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_120] (derived ASK-DEBT_T44_120):**
 > header: T-44-120
 > multiSelect: false
 > question: How do you rule on debt item T-44-120 (R44-101), quoted from its source record in the review packet section § DEBT_T44_120? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2124,7 +2124,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_118
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T44_118] (derived ASK-DEBT_T44_118):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_118] (derived ASK-DEBT_T44_118):**
 > header: T-44-118
 > multiSelect: false
 > question: How do you rule on debt item T-44-118 (R44-98), quoted from its source record in the review packet section § DEBT_T44_118? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2137,7 +2137,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_T44_136
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_T44_136] (derived ASK-DEBT_T44_136):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_T44_136] (derived ASK-DEBT_T44_136):**
 > header: T-44-136
 > multiSelect: false
 > question: How do you rule on debt item T-44-136 (R44-118), quoted from its source record in the review packet section § DEBT_T44_136? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
@@ -2148,7 +2148,7 @@ Asked alone, only when ACCEPT is recorded as `Do not accept`.
 
 #### DEBT_ALL
 
-**Derived from tests/v6_closing_gate.py at 0e301e84da by gate:ASK[DEBT_ALL] (derived ASK-DEBT_ALL):**
+**Derived from tests/v6_closing_gate.py at 693406f51e by gate:ASK[DEBT_ALL] (derived ASK-DEBT_ALL):**
 > header: Other debt
 > multiSelect: false
 > question: How do you rule on the debt listed in the review packet section § DEBT_ALL, taken as listed? Items ruled before are cited there and are not asked again; to reopen one, type its id and your words under Other. A ruling covers only the debt that section lists. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.

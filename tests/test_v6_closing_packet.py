@@ -93,7 +93,7 @@ def _check_quote(block: p.Block, path: str, start: str, end: str | None) -> None
     assert len(starts) == 1 and block.where == str(starts[0] + 1), block.ident
     body = p.unquote(block.lines)
     assert body == p.slice_quote(source, start, end), block.ident
-    assert body == p.slice_quote(_blob_at(_head(), path), start, end), block.ident
+    assert body == p.slice_quote(_blob_at(_evaluation(), path), start, end), block.ident
 
 
 def test_every_quote_block_equals_its_source() -> None:
@@ -113,7 +113,7 @@ def test_every_quote_block_equals_its_source() -> None:
     _check_quote(blocks["PLANTED-Q"], *PLANTED_QUOTE)
     derived = blocks["PLANTED-D"]
     assert derived.kind == "derived" and derived.where == f"py:{STATES_LOCATOR}"
-    assert derived.commit == _git("log", "-1", "--format=%H", "--", LIFECYCLE_PATH)[:10]
+    assert derived.commit == _object(LIFECYCLE_PATH)[:10]
     assert p.unquote(derived.lines).split("\n") == list(lifecycle.STATES)
     table = {**p.QUOTES, "PLANTED-Q": PLANTED_QUOTE}
     assert p.block_problems(text, repository_root=ROOT, quotes=table) == []
@@ -189,14 +189,20 @@ PLANTED_FIGS: Final[tuple[tuple[str, str, str, str], ...]] = (
 _JSON_STEP: Final[re.Pattern[str]] = re.compile(r"([A-Za-z_]\w*)|\[(\d+)\]")
 
 
-def _full(commit: str) -> str:
-    return _git("rev-parse", commit).strip()
+def _full(ident: str) -> str:
+    return _git("rev-parse", ident).strip()
+
+
+def _object(path: str) -> str:
+    """CR46R2-01: the full object id of `path` at the evaluation commit (K, else HEAD)."""
+    return _git("rev-parse", f"{_evaluation()}:{path}").strip()
 
 
 def _independent_value(fig: p.Fig) -> str:
-    """The FIG value recomputed here: an import for `py`, `json.loads` over the reader's blob for
-    `json`, the reader's tree walk for `glob`, the reader's bytes for the rest."""
-    commit = _full(fig.commit)
+    """The FIG value recomputed here from the object the FIG cites, by its id alone: an import
+    for `py`, `json.loads` over the reader's blob for `json`, the reader's tree for `glob`, the
+    reader's bytes for the rest."""
+    ident = _full(fig.commit)
     if fig.kind == "py":
         wrapped = fig.locator.startswith("len(")
         dotted = fig.locator[4:-1] if wrapped else fig.locator
@@ -204,13 +210,12 @@ def _independent_value(fig: p.Fig) -> str:
         value = getattr(_import(module_name), attribute)
         return str(len(value) if wrapped else value)
     if fig.kind == "glob":
-        tree = reader.read_commit(commit, repository_root=ROOT)["tree"]
-        for part in fig.path.split("/"):
-            tree = _entry(tree, part, "40000")
-        listing = reader.read_tree(tree, repository_root=ROOT)
+        listing = reader.read_tree(ident, repository_root=ROOT)
         names = [f"{fig.path}/{item.name}" for item in listing]
         return str(sum(1 for name in names if fnmatch.fnmatchcase(name, fig.locator)))
-    text = _blob_at(commit, fig.path)
+    raw = reader.read_blob_bytes(ident, repository_root=ROOT)
+    assert b"\r" not in raw, fig.ident
+    text = raw.decode("utf-8")
     if fig.kind == "blob_sha256":
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
     if fig.kind == "blob_bytes":
@@ -237,11 +242,13 @@ def _check_fig(fig: p.Fig) -> None:
     assert fig.kind in p.LOCATOR_KINDS, fig.ident
     assert fig.value == _independent_value(fig), fig.ident
     assert fig.command == p.fig_command(fig.kind, fig.locator, fig.path, fig.commit), fig.ident
-    assert fig.commit == _git("log", "-1", "--format=%H", "--", fig.path)[:10], fig.ident
-    clean = subprocess.run(
-        ["git", "-C", str(ROOT), "diff", "--quiet", "HEAD", "--", fig.path], check=False
-    )
-    assert clean.returncode == 0, fig.ident
+    assert fig.commit == _object(fig.path)[:10], fig.ident
+    if p.evaluation_commit(ROOT) is None:
+        # Before K the packet is evaluated over the working tree, held here equal to HEAD.
+        clean = subprocess.run(
+            ["git", "-C", str(ROOT), "diff", "--quiet", "HEAD", "--", fig.path], check=False
+        )
+        assert clean.returncode == 0, fig.ident
 
 
 def _drifts(line: str, fig: p.Fig) -> dict[str, str]:
@@ -614,14 +621,15 @@ def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.Mon
 
 
 def _committed_module(
-    path: str, commit: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    path: str, ident: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> types.ModuleType:
-    """A module executed afresh from the blob of `path` at `commit` (read by the repository's
-    git reader), under a name of its own; never the module object the renderer imported."""
-    full = _full(commit)
+    """A module executed afresh from the blob `ident` that `path` cites (read by the repository's
+    git reader, CR46R2-01), under a name of its own; never the module object the renderer
+    imported."""
+    full = _full(ident)
     name = f"committed_{full[:10]}_{Path(path).stem}"
     target = tmp_path / f"{name}.py"
-    target.write_bytes(_blob_at(full, path).encode("utf-8"))
+    target.write_bytes(reader.read_blob_bytes(full, repository_root=ROOT))
     spec = importlib.util.spec_from_file_location(name, target)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -816,7 +824,8 @@ PHASE_REPORTS: Final[dict[str, str]] = {
 
 
 def _defined_tests() -> set[str]:
-    out = _git("grep", "-I", "-h", "-E", r"^\s*(async\s+)?def test_", "HEAD", "--", "tests")
+    out = _git("grep", "-I", "-h", "-E", r"^\s*(async\s+)?def test_", _evaluation(), "--",
+               "tests")
     return set(re.findall(r"def (test_\w+)", out))
 
 
@@ -850,8 +859,8 @@ def test_the_shard_05_record_is_cited_with_its_figures() -> None:
     assert p.HEADING_SHARD in rendered.split("\n")
     section = p.packet_section(rendered, p.HEADING_SHARD)
     figs = _figs(section)
-    record_commit = _git("log", "-1", "--format=%H", "--", SUITE_45_PATH).strip()
-    record = json.loads(_blob_at(record_commit, SUITE_45_PATH))
+    record_id = _object(SUITE_45_PATH)
+    record = json.loads(_blob_at(_evaluation(), SUITE_45_PATH))
     expected = {
         "shard05_unsharded_collected": str(record["unsharded_collected"]),
         "shard05_known_failed_ids": str(len(record["known_failed_ids"])),
@@ -861,7 +870,7 @@ def test_the_shard_05_record_is_cited_with_its_figures() -> None:
     assert {ident: fig.value for ident, fig in figs.items()} == expected
     assert expected["shard05_known_failed_ids"] == "13"
     for fig in figs.values():
-        assert fig.path == SUITE_45_PATH and fig.commit == record_commit[:10]
+        assert fig.path == SUITE_45_PATH and fig.commit == record_id[:10]
         _check_fig(fig)
     blocks = {block.ident: block for block in p.find_quote_blocks(section)}
     assert p.unquote(blocks["KNOWN_FAILED_IDS"].lines).split("\n") == record["known_failed_ids"]
@@ -881,10 +890,6 @@ FORK_PHASES: Final[dict[str, str]] = {
 }
 
 
-def _last(path: str) -> str:
-    return _git("log", "-1", "--format=%H", "--", path).strip()
-
-
 def _sections(rendered: str, heading: str) -> str:
     assert heading in rendered.split("\n"), heading
     return p.packet_section(rendered, heading)
@@ -900,13 +905,13 @@ def _check_forks(section: str) -> None:
     for phase, directory in FORK_PHASES.items():
         sub = p.packet_section(section, f"### Phase {phase}")
         context = f"{directory}/{phase}-CONTEXT.md"
-        commit = _last(context)
-        found = re.findall(r"\bD" + phase + r"-\d{2}\b", _blob_at(commit, context))
+        at = _evaluation()
+        found = re.findall(r"\bD" + phase + r"-\d{2}\b", _blob_at(at, context))
         ids = sorted(set(found), key=lambda item: int(item.split("-")[1]))
         block = blocks[f"FORKS-{phase}-CONTEXT"]
-        assert ids and (block.path, block.commit) == (context, commit[:10]), phase
+        assert ids and (block.path, block.commit) == (context, _object(context)[:10]), phase
         assert p.unquote(block.lines).split("\n") == ids, phase
-        listing = _git("ls-tree", "-r", "--name-only", "HEAD", "--", directory).split()
+        listing = _git("ls-tree", "-r", "--name-only", at, "--", directory).split()
         rulings = [name for name in listing
                    if fnmatch.fnmatchcase(name, f"{directory}/{phase}-RULINGS-*.md")]
         fig = figs[f"rulings_files_phase_{phase}"]
@@ -915,9 +920,9 @@ def _check_forks(section: str) -> None:
         derived = [b for b in p.find_quote_blocks(sub) if b.ident != block.ident]
         assert [b.path for b in derived] == rulings, phase
         for item in derived:
-            assert item.kind == "derived" and item.commit == _last(item.path)[:10], item.ident
+            assert item.kind == "derived" and item.commit == _object(item.path)[:10], item.ident
             body = p.unquote(item.lines).split("\n")
-            assert body == _headings(_blob_at(_last(item.path), item.path)), item.ident
+            assert body == _headings(_blob_at(at, item.path)), item.ident
 
 
 def test_the_forks_ruled_are_listed_for_each_phase() -> None:
@@ -967,9 +972,10 @@ def test_the_ruled_items_are_cited_not_asked() -> None:
     assert not cited & set(p.g.ITEM_IDS)
     assert p.block_problems(section, repository_root=ROOT) == []
     drifted = section.replace(by_id["RULED-R45-07"].lines[1], "> planted", 1)
+    label = p.evaluation_label(p.evaluation_commit(ROOT))
     assert p.block_problems(drifted, repository_root=ROOT) == [
         "quote RULED-R45-07: body differs from its source at cited commit",
-        "quote RULED-R45-07: body differs from its source at HEAD",
+        f"quote RULED-R45-07: body differs from its source at {label}",
     ]
 
 
@@ -1121,7 +1127,7 @@ def _options(item: str) -> list[str]:
 def _gate_block(blocks: dict[str, p.Block], ident: str) -> list[str]:
     block = blocks[ident]
     assert block.kind == "derived" and block.path == GATE_PATH, ident
-    assert block.commit == _last(GATE_PATH)[:10], ident
+    assert block.commit == _object(GATE_PATH)[:10], ident
     return p.unquote(block.lines).split("\n")
 
 
@@ -1151,9 +1157,9 @@ def test_the_debt_section_separates_ruled_asked_and_listed(monkeypatch: pytest.M
     pairs = _listed_pairs(section)
     assert sorted(pairs) == sorted(p.LISTED_DEBT)
     assert len(pairs) == len(set(pairs)) == len({token for token, _ in pairs})
-    head = _head()
+    at = _evaluation()
     for token, path in p.LISTED_DEBT:
-        assert token in _blob_at(head, path), token
+        assert token in _blob_at(at, path), token
     assert p.listed_presence_problems(repository_root=ROOT) == []
     assert p.block_problems(section, repository_root=ROOT) == []
     assert p.assessment_problems(p.scannable_text(section)) == []
@@ -1171,8 +1177,9 @@ def test_the_debt_section_separates_ruled_asked_and_listed(monkeypatch: pytest.M
     verification = ".planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/"
     verification += "45-VERIFICATION.md"
     absent = (*p.LISTED_DEBT, ("CR45R9-W9", verification))
+    label = p.evaluation_label(p.evaluation_commit(ROOT))
     assert p.listed_presence_problems(absent, repository_root=ROOT) == [
-        f"CR45R9-W9: not in {verification} at HEAD"
+        f"CR45R9-W9: not in {verification} at {label}"
     ]
     duplicate = (*p.LISTED_DEBT, p.LISTED_DEBT[0])
     assert p.category_problems(duplicate) == [f"{p.LISTED_DEBT[0][0]}: listed 2 times"]
@@ -1323,6 +1330,147 @@ def test_the_questions_appear_exactly_as_pinned() -> None:
 def _committed_bytes() -> bytes:
     assert p.g.PACKET_PATH.is_file(), "46-REVIEW-PACKET.md is not on disk"
     return p.g.PACKET_PATH.read_bytes()
+
+
+def _evaluation() -> str:
+    """CR46R2-01: the commit the packet's citations are proven at: K once the ledger on disk
+    records it, else HEAD."""
+    recorded = p.g.freeze_commit(p.g.LEDGER_PATH.read_bytes().decode("utf-8"))
+    return recorded or _head()
+
+
+def _cited_sources(text: str) -> list[tuple[str, str, str]]:
+    """(name, path, cited id) of every derived block and every FIG line of `text`."""
+    found = [
+        (f"derived {block.ident}", block.path, block.commit)
+        for block in p.find_quote_blocks(text)
+        if block.kind == "derived"
+    ]
+    found += [(f"FIG {fig.ident}", fig.path, fig.commit) for fig in _figs(text).values()]
+    return found
+
+
+# Derived blocks 98 and FIG lines 31 in the committed packet (measured at the CR46R2-01 fix).
+CITED_SOURCES: Final[int] = 129
+
+
+def test_sources_are_cited_by_content_not_by_commit() -> None:
+    # CR46R2-01: a derived block or FIG line cites the git object id of its source's content (a
+    # blob, or a tree for a directory) at the evaluation commit, never a commit; so a commit can
+    # hold a cited file's edit and the packet's re-render together.
+    text = _committed_bytes().decode("utf-8")
+    at = _evaluation()
+    cited = _cited_sources(text)
+    assert len(cited) == CITED_SOURCES
+    for name, path, ident in cited:
+        full = _git("rev-parse", f"{at}:{path}").strip()
+        assert ident == full[:10], name
+        assert _git("cat-file", "-t", full).strip() in ("blob", "tree"), name
+
+
+PLANTED_EDIT: Final[bytes] = b"\n# TEST INPUT -- not a developer statement\n"
+# 46-06 Task 3, the packet before the round-1 fixes: a K at which the gate module differs.
+PRE_FIX_PACKET_COMMIT: Final[str] = "9fcba6807a55f35d76c3b587c7b3636b71880322"
+GATE_LOCATOR: Final[str] = "QUESTION[ACCEPT]"
+
+
+def _hash_object(data: bytes) -> str:
+    """git's own blob id of `data` (`git hash-object --stdin`, which writes no object)."""
+    completed = subprocess.run(
+        ["git", "-C", str(ROOT), "hash-object", "--stdin"], input=data, capture_output=True,
+        check=True, timeout=120,
+    )
+    return completed.stdout.decode("ascii").strip()
+
+
+def _edited_reader(paths: Callable[[str], bool]) -> Callable[[Path, str], bytes]:
+    """`p.working_bytes`, with PLANTED_EDIT appended in memory to each path `paths` accepts."""
+    original = p.working_bytes
+
+    def read(root: Path, path: str) -> bytes:
+        data = original(root, path)
+        return data + PLANTED_EDIT if paths(path) else data
+
+    return read
+
+
+def _planted_gate_block() -> str:
+    return "\n".join(
+        p.derived_block("PLANTED-G", GATE_PATH, "gate", GATE_LOCATOR, repository_root=ROOT)
+    )
+
+
+def test_a_cited_edit_and_its_re_render_can_share_one_commit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # CR46R2-01 (a): before K a cited file is read from the working tree, so a re-render made
+    # before the commit already cites the blob that commit will hold; until it is committed the
+    # edit is reported as differing from HEAD.
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    committed = _git("rev-parse", f"HEAD:{GATE_PATH}").strip()
+    assert p.find_quote_blocks(_planted_gate_block())[0].commit == committed[:10]
+    assert p.block_problems(_planted_gate_block(), repository_root=ROOT) == []
+    edited = (ROOT / GATE_PATH).read_bytes() + PLANTED_EDIT
+    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
+    planted = _planted_gate_block()
+    cited = p.find_quote_blocks(planted)[0].commit
+    assert cited == _hash_object(edited)[:10] == p.blob_id(edited)[:10] != committed[:10]
+    caught = [f"derived PLANTED-G: {GATE_PATH} differs from HEAD"]
+    assert p.block_problems(planted, repository_root=ROOT) == caught
+    monkeypatch.setattr(p, "head_binding_problem", lambda root, path, at: None)
+    assert p.block_problems(planted, repository_root=ROOT) == []
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
+    assert p.block_problems(planted, repository_root=ROOT) == caught
+
+
+def test_from_k_on_the_packet_is_evaluated_at_k_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CR46R2-01 (b): once K is recorded nothing is read at HEAD, and no working-tree edit outside
+    # the frozen code is read; before K, HEAD stands in for K here. A working edit of the gate
+    # module itself is refused from K on.
+    text = _committed_bytes().decode("utf-8")
+    freeze = _evaluation()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+    monkeypatch.setattr(p, "head_commit", lambda root: p.g.OPENING_COMMIT)
+    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path.startswith(".plan")))
+    assert p.render_review_packet(repository_root=ROOT) == text
+    assert p.block_problems(text, repository_root=ROOT) == []
+    assert p.figure_problems(text, repository_root=ROOT) == []
+    directory = p.PHASE_DIRS["45"]
+    record = p.fig_line("planted_glob", "glob", p.rulings_glob("45"), directory,
+                        repository_root=ROOT)
+    assert f"@{_object(directory)[:10]} |" in record
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    moved = p.fig_line("planted_glob", "glob", p.rulings_glob("45"), directory,
+                       repository_root=ROOT)
+    assert moved != record
+    monkeypatch.undo()
+
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+    block = _planted_gate_block()
+    assert p.block_problems(block, repository_root=ROOT) == []
+    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
+    differs = f"{GATE_PATH}: the imported module differs from its blob at {freeze[:10]}"
+    caught = [f"derived PLANTED-G: {differs}"]
+    assert p.block_problems(block, repository_root=ROOT) == caught
+    with pytest.raises(p.LocatorError):
+        _planted_gate_block()
+    monkeypatch.setattr(p, "frozen_code_problem", lambda root, path, at: None)
+    assert p.block_problems(block, repository_root=ROOT) == []
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
+    assert p.block_problems(block, repository_root=ROOT) == caught
+    stale = _full(PRE_FIX_PACKET_COMMIT)
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: stale)
+    cited = p.find_quote_blocks(block)[0].commit
+    assert p.block_problems(block, repository_root=ROOT) == [
+        f"derived PLANTED-G: {cited} is not the object id of {GATE_PATH} at K {stale[:10]}",
+        f"derived PLANTED-G: {GATE_PATH}: the imported module differs from its blob at "
+        + stale[:10],
+    ]
 
 
 def test_review_packet_is_the_renderers_output() -> None:

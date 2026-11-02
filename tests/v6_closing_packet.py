@@ -6,8 +6,9 @@ exactly once, and every list it derives is recomputed from a committed source by
 Both kinds of block are fenced by marker lines, so that the wording sweeps read only the
 agent-prepared text (`scannable_text`). Nothing here paraphrases, shortens or annotates a quote.
 
-`subprocess` is used only to run read-only `git` verbs (`show`, `log`, `diff --quiet`, `ls-tree`)
-as argument lists; it is the only process-capable import, and nothing here is network-capable.
+`subprocess` is used only to run read-only `git` verbs (`show`, `log`, `ls-tree`, `ls-files`,
+`rev-parse`, `grep`) as argument lists; it is the only process-capable import, and nothing here
+is network-capable.
 
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); \\
@@ -22,8 +23,9 @@ import hashlib
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import Final, NamedTuple, TypeVar
 
 import demo3_run_request_builder as builder
 import v6_closing_gate as g
@@ -59,8 +61,7 @@ class LocatorError(ValueError):
 # ---------------------------------------------------------------------------------------------
 
 
-@functools.cache
-def _git(root: str, *args: str) -> tuple[int, bytes]:
+def _run_git(root: str, *args: str) -> tuple[int, bytes]:
     completed = subprocess.run(
         ["git", "--no-optional-locks", "-C", root, *args],
         capture_output=True,
@@ -70,6 +71,42 @@ def _git(root: str, *args: str) -> tuple[int, bytes]:
     return completed.returncode, completed.stdout
 
 
+# IN46-04 / IN46R2-05: only calls whose answer is fixed by their arguments are cached: each names
+# a full commit or an object id, never HEAD, a branch or the working tree.
+_git: Final = functools.cache(_run_git)
+
+# IN46-04 / IN46R2-05: HEAD, the index, the ledger and working-tree bytes are read once per
+# top-level call (`snapshot`) and forgotten when it returns, so that one render or one check sees
+# one HEAD and one working tree, and no later call sees a stale one.
+_SNAPSHOTS: Final[list[dict[tuple[str, ...], object]]] = []
+_T = TypeVar("_T")
+
+
+def _live(key: tuple[str, ...], compute: Callable[[], _T]) -> _T:
+    if not _SNAPSHOTS:
+        return compute()
+    memo = _SNAPSHOTS[-1]
+    if key not in memo:
+        memo[key] = compute()
+    return memo[key]  # type: ignore[return-value]
+
+
+def snapshot(function: Callable[..., _T]) -> Callable[..., _T]:
+    """Run `function` with its live reads memoised for the length of the outermost call."""
+
+    @functools.wraps(function)
+    def wrapper(*args: object, **kwargs: object) -> _T:
+        if _SNAPSHOTS:
+            return function(*args, **kwargs)
+        _SNAPSHOTS.append({})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _SNAPSHOTS.clear()
+
+    return wrapper
+
+
 def _git_out(root: Path, *args: str) -> bytes:
     code, out = _git(str(root), *args)
     if code != 0:
@@ -77,41 +114,189 @@ def _git_out(root: Path, *args: str) -> bytes:
     return out
 
 
+def head_commit(root: Path) -> str:
+    """HEAD as a full commit, read afresh on every top-level call (never cached across calls)."""
+
+    def read() -> str:
+        code, out = _run_git(str(root), "rev-parse", "--verify", "HEAD^{commit}")
+        if code != 0:
+            raise OSError(f"git rev-parse exited {code}")
+        return out.decode("ascii").strip()
+
+    return _live(("head", str(root)), read)
+
+
+def _fixed(root: Path, commit: str) -> str:
+    """`commit` as a full commit: HEAD is resolved afresh, so that no cached call names it."""
+    return head_commit(root) if commit == "HEAD" else commit
+
+
 def blob_at(root: Path, commit: str, path: str) -> bytes:
     """The bytes of `path` as committed at `commit`."""
-    return _git_out(root, "show", f"{commit}:{path}")
+    return _git_out(root, "show", f"{_fixed(root, commit)}:{path}")
 
 
 def short(commit: str) -> str:
     return commit[:10]
 
 
-def last_commit(root: Path, path: str) -> str:
-    """The last commit touching `path`, full hex."""
-    found = _git_out(root, "log", "-1", "--format=%H", "--", path).decode("ascii").strip()
-    if not found:
-        raise OSError(f"no commit touches {path}")
-    return found
+def evaluation_commit(root: Path) -> str | None:
+    """CR46R2-01: K once the ledger on disk records it (`g.freeze_commit`), else None. Before K
+    the packet is evaluated over the working tree, which a test holds equal to HEAD; from K on
+    it is evaluated at K alone, so that no later commit or working-tree edit outside the frozen
+    surface moves it."""
+    def read() -> str | None:
+        return g.freeze_commit((root / g.LEDGER_RELATIVE_PATH).read_bytes().decode("utf-8"))
+
+    return _live(("evaluation", str(root)), read)
 
 
-def earliest_commit_holding(root: Path, path: str, marker: str) -> str:
-    """The earliest commit whose blob of `path` holds `marker` (`git log -S`), full hex."""
+def earliest_commit_holding(
+    root: Path, path: str, marker: str, at: str | None = None
+) -> str:
+    """The earliest commit reachable from `at` (HEAD when None) whose blob of `path` holds
+    `marker` (`git log -S`), full hex."""
     found = _git_out(
-        root, "log", f"-S{marker}", "--format=%H", "--reverse", "--", path
+        root, "log", f"-S{marker}", "--format=%H", "--reverse", at or head_commit(root), "--",
+        path,
     ).decode("ascii").split()
     if not found:
         raise QuoteMarkerError(f"no commit holds {marker!r} in {path}")
     return found[0]
 
 
-def is_clean(root: Path, path: str) -> bool:
-    """True when the working file equals HEAD (`git diff --quiet HEAD -- <path>` exits 0)."""
-    return _git(str(root), "diff", "--quiet", "HEAD", "--", path)[0] == 0
-
-
 def tracked_paths(root: Path, commit: str, prefix: str) -> tuple[str, ...]:
-    out = _git_out(root, "ls-tree", "-r", "--name-only", commit, "--", prefix)
+    out = _git_out(root, "ls-tree", "-r", "--name-only", _fixed(root, commit), "--", prefix)
     return tuple(out.decode("utf-8").split("\n")[:-1])
+
+
+# ---------------------------------------------------------------------------------------------
+# Content ids (CR46R2-01): a source is cited by the git object id of its content, never by the
+# commit that last touched it, so a packet can cite a file of the very commit that holds both.
+# ---------------------------------------------------------------------------------------------
+
+_TREE_MODE: Final[str] = "40000"
+_FILE_MODES: Final[tuple[str, ...]] = ("100644", "100755")
+
+
+def blob_id(data: bytes) -> str:
+    """git's blob id of `data`: the id `git add` gives these exact bytes."""
+    header = b"blob " + str(len(data)).encode("ascii") + b"\0"
+    return hashlib.sha1(header + data, usedforsecurity=False).hexdigest()
+
+
+def tree_id(entries: dict[str, tuple[str, str]]) -> str:
+    """git's tree id over `entries` (path relative to the tree -> (mode, blob id))."""
+    rows: list[tuple[str, str, str]] = []
+    nested: dict[str, dict[str, tuple[str, str]]] = {}
+    for name, (mode, ident) in entries.items():
+        head, separator, rest = name.partition("/")
+        if separator:
+            nested.setdefault(head, {})[rest] = (mode, ident)
+        else:
+            rows.append((name, mode, ident))
+    rows += [(name, _TREE_MODE, tree_id(inner)) for name, inner in nested.items()]
+    rows.sort(key=lambda row: (row[0] + ("/" if row[1] == _TREE_MODE else "")).encode("utf-8"))
+    body = b"".join(
+        f"{mode} {name}".encode() + b"\0" + bytes.fromhex(ident) for name, mode, ident in rows
+    )
+    header = b"tree " + str(len(body)).encode("ascii") + b"\0"
+    return hashlib.sha1(header + body, usedforsecurity=False).hexdigest()
+
+
+def working_bytes(root: Path, path: str) -> bytes:
+    """The working-tree bytes of the tracked file `path` (never cached across calls)."""
+    return (root / path).read_bytes()
+
+
+def _working_blob_id(root: Path, path: str) -> str:
+    return _live(("blob", str(root), path), lambda: blob_id(working_bytes(root, path)))
+
+
+def _index(root: Path) -> tuple[tuple[str, str, str], ...]:
+    """Every index entry as (path, mode, stage), in index order (`git ls-files -s`)."""
+
+    def read() -> tuple[tuple[str, str, str], ...]:
+        code, out = _run_git(str(root), "ls-files", "-s", "-z")
+        if code != 0:
+            raise OSError(f"git ls-files exited {code}")
+        entries: list[tuple[str, str, str]] = []
+        for record in out.decode("utf-8").split("\0")[:-1]:
+            meta, _, name = record.partition("\t")
+            mode, _index_id, stage = meta.split(" ")
+            entries.append((name, mode, stage))
+        return tuple(entries)
+
+    return _live(("index", str(root)), read)
+
+
+def index_modes(root: Path, path: str) -> dict[str, str]:
+    """Each tracked file at or under `path` -> its mode, in index order. A link, a submodule or
+    an unmerged entry raises."""
+    prefix = path.rstrip("/") + "/"
+    modes: dict[str, str] = {}
+    for name, mode, stage in _index(root):
+        if name != path and not name.startswith(prefix):
+            continue
+        if stage != "0" or mode not in _FILE_MODES:
+            raise LocatorError(f"{name}: mode {mode} stage {stage} is not a tracked file")
+        modes[name] = mode
+    if not modes:
+        raise LocatorError(f"{path}: nothing tracked")
+    return modes
+
+
+def content_id(root: Path, path: str, at: str | None) -> str:
+    """The object id of `path` (a blob, or a tree for a directory): at the commit `at`, or, when
+    `at` is None, of the working tree's content, computed as git computes it."""
+    if at is not None:
+        return _git_out(root, "rev-parse", f"{at}:{path}").decode("ascii").strip()
+    modes = index_modes(root, path)
+    if list(modes) == [path]:
+        return _working_blob_id(root, path)
+    prefix = path.rstrip("/") + "/"
+    under = {
+        name[len(prefix):]: (mode, _working_blob_id(root, name))
+        for name, mode in modes.items()
+        if name.startswith(prefix)
+    }
+    if len(under) != len(modes):
+        raise LocatorError(f"{path}: not a tracked file or directory")
+    return tree_id(under)
+
+
+def content_bytes(root: Path, path: str, at: str | None) -> bytes:
+    """The bytes of the tracked file `path`: its blob at `at`, or its working bytes."""
+    if at is not None:
+        return blob_at(root, at, path)
+    if list(index_modes(root, path)) != [path]:
+        raise LocatorError(f"{path}: not a tracked file")
+    return working_bytes(root, path)
+
+
+def listing(root: Path, path: str, at: str | None) -> tuple[str, ...]:
+    """The tracked paths under `path`: in the tree at `at`, or in the index."""
+    if at is not None:
+        return tracked_paths(root, at, path)
+    return tuple(index_modes(root, path))
+
+
+def head_binding_problem(root: Path, path: str, at: str | None) -> str | None:
+    """Before K: `path` differs from HEAD, so a citation of its working content would cite
+    nothing committed. From K on the citation is of K's own object, and this is None."""
+    if at is not None:
+        return None
+    if content_id(root, path, None) != content_id(root, path, head_commit(root)):
+        return f"{path} differs from HEAD"
+    return None
+
+
+def frozen_code_problem(root: Path, path: str, at: str | None) -> str | None:
+    """From K on: the imported module's file differs from its blob at K, so a value read from the
+    module would not be K's. Before K the module is the working file the citation names."""
+    if at is None or content_id(root, path, None) == content_id(root, path, at):
+        return None
+    return f"{path}: the imported module differs from its blob at {short(at)}"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -218,7 +403,15 @@ def _bound_problem(module: object, path: str, root: Path) -> str | None:
     return None
 
 
-def _py_value(locator: str, path: str, root: Path = REPO_ROOT) -> object:
+def _code_problem(module: object, path: str, root: Path, at: str | None) -> str | None:
+    """WR46-06 and CR46R2-01: the imported module is this repository's file, and from K on that
+    file is K's blob."""
+    return _bound_problem(module, path, root) or frozen_code_problem(root, path, at)
+
+
+def _py_value(
+    locator: str, path: str, root: Path = REPO_ROOT, at: str | None = None
+) -> object:
     match = _PY_LOCATOR_RE.match(locator)
     if match is None or bool(match.group(1)) != bool(match.group(4)):
         raise LocatorError(f"py locator does not parse: {locator!r}")
@@ -227,7 +420,7 @@ def _py_value(locator: str, path: str, root: Path = REPO_ROOT) -> object:
         raise LocatorError(f"py locator names an unlisted module: {module_name}")
     if path != "src/" + module_name.replace(".", "/") + ".py":
         raise LocatorError(f"py locator module {module_name} is not {path}")
-    bound = _bound_problem(PY_MODULES[module_name], path, root)
+    bound = _code_problem(PY_MODULES[module_name], path, root, at)
     if bound is not None:
         raise LocatorError(bound)
     value = getattr(PY_MODULES[module_name], name)
@@ -239,18 +432,20 @@ GATE_FIELDS: Final[tuple[str, ...]] = ("QUESTION", "OPTIONS", "ASK")
 _GATE_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(r"^([A-Z]+)\[([A-Z0-9_]+)\]$")
 
 
-def gate_value(locator: str, path: str, *, repository_root: Path = REPO_ROOT) -> list[str]:
+def gate_value(
+    locator: str, path: str, *, repository_root: Path = REPO_ROOT, at: str | None = None
+) -> list[str]:
     """The pinned texts of one gate item, read from the gate module (46-06): `QUESTION[<item>]`
     is its question; `OPTIONS[<item>]` its labels with their descriptions, in order;
     `ASK[<item>]` the header, the multiSelect flag, the question and the options of its
-    AskUserQuestion entry. The caller binds the module to its last-touch commit; the imported
-    module must be this repository's file (WR46-06)."""
+    AskUserQuestion entry. The imported module must be this repository's file (WR46-06) and,
+    from K on, K's blob (CR46R2-01)."""
     match = _GATE_LOCATOR_RE.match(locator)
     if match is None or match.group(1) not in GATE_FIELDS:
         raise LocatorError(f"gate locator does not parse: {locator!r}")
     if path != GATE_PATH:
         raise LocatorError(f"gate locator path {path} is not {GATE_PATH}")
-    bound = _bound_problem(g, GATE_PATH, repository_root)
+    bound = _code_problem(g, GATE_PATH, repository_root, at)
     if bound is not None:
         raise LocatorError(bound)
     field, item = match.groups()
@@ -280,24 +475,26 @@ def _json_value(locator: str, text: str) -> object:
     return len(value) if match.group(1) else value  # type: ignore[arg-type]
 
 
-def locate(kind: str, locator: str, path: str, commit: str, *, repository_root: Path) -> object:
-    """The value a locator names in `path` as committed at `commit`. `regex` gives every match
-    (group one when the pattern has a group), `glob` every tracked path at the commit under
-    `path`; `py` reads an attribute of a listed src module, which the caller binds to the commit
-    by requiring the path clean against HEAD and the commit its last touch."""
+def locate(
+    kind: str, locator: str, path: str, at: str | None, *, repository_root: Path
+) -> object:
+    """The value a locator names in `path`: at the commit `at`, or over the working tree when
+    `at` is None (CR46R2-01). `regex` gives every match (group one when the pattern has a group),
+    `glob` every tracked path under `path`; `py` and `gate` read an attribute of an imported
+    module, bound to this repository's file and, from K on, to K's blob."""
     if kind not in LOCATOR_KINDS and kind not in DERIVED_KINDS:
         raise LocatorError(f"unknown locator kind: {kind}")
     if kind == "py":
-        return _py_value(locator, path, repository_root)
+        return _py_value(locator, path, repository_root, at)
     if kind == "gate":
-        return gate_value(locator, path, repository_root=repository_root)
+        return gate_value(locator, path, repository_root=repository_root, at=at)
     if kind == "glob":
         return [
             name
-            for name in tracked_paths(repository_root, commit, path)
+            for name in listing(repository_root, path, at)
             if fnmatch.fnmatchcase(name, locator)
         ]
-    raw = blob_at(repository_root, commit, path)
+    raw = content_bytes(repository_root, path, at)
     if kind == "blob_bytes":
         return len(raw)
     if kind == "blob_sha256":
@@ -338,17 +535,21 @@ QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {}
 QUOTE_COMMITS: Final[dict[str, str]] = {}
 
 
-def quote_commit(quote_id: str, path: str, start: str, *, repository_root: Path) -> str:
-    """The commit a quote is sliced at: its pinned commit, else the earliest holding `start`."""
+def quote_commit(
+    quote_id: str, path: str, start: str, *, repository_root: Path, at: str | None = None
+) -> str:
+    """The commit a quote is sliced at: its pinned commit, else the earliest holding `start`
+    that is reachable from `at` (HEAD when None)."""
     pinned = QUOTE_COMMITS.get(quote_id)
     if pinned is not None:
         return pinned
-    return earliest_commit_holding(repository_root, path, start)
+    return earliest_commit_holding(repository_root, path, start, at)
 
 
 class Block(NamedTuple):
-    """One fenced block: its kind (`quote` or `derived`), id, path, commit (ten hex), the quoted
-    start line (quote) or `kind:locator` (derived), and its lines including both markers."""
+    """One fenced block: its kind (`quote` or `derived`), id, path, `commit` (ten hex: the commit
+    a quote is sliced at, or the object id a derived block cites, CR46R2-01), the quoted start
+    line (quote) or `kind:locator` (derived), and its lines including both markers."""
 
     kind: str
     ident: str
@@ -371,21 +572,23 @@ def quote_lines(quote_id: str, path: str, commit: str, line: int, text: str) -> 
 
 
 def derived_lines(
-    derived_id: str, path: str, commit: str, kind: str, locator: str, items: list[str]
+    derived_id: str, path: str, ident: str, kind: str, locator: str, items: list[str]
 ) -> list[str]:
     return [
-        f"**Derived from {path} at {short(commit)} by {kind}:{locator} (derived {derived_id}):**",
+        f"**Derived from {path} at {short(ident)} by {kind}:{locator} (derived {derived_id}):**",
         *_body("\n".join(items)),
         f"**End of derived {derived_id}.**",
     ]
 
 
+@snapshot
 def quote_block(
     quote_id: str, path: str, start: str, end: str | None, *, repository_root: Path
 ) -> list[str]:
     """The quote, sliced at the earliest commit holding `start` (or its pinned commit), its line
     computed there."""
-    commit = quote_commit(quote_id, path, start, repository_root=repository_root)
+    at = evaluation_commit(repository_root)
+    commit = quote_commit(quote_id, path, start, repository_root=repository_root, at=at)
     source = _decoded(blob_at(repository_root, commit, path))
     text = slice_quote(source, start, end)
     return quote_lines(quote_id, path, commit, start_line(source, start), text)
@@ -397,13 +600,16 @@ def derived_items(value: object) -> list[str]:
     return [str(item) for item in value]
 
 
+@snapshot
 def derived_block(
     derived_id: str, path: str, kind: str, locator: str, *, repository_root: Path
 ) -> list[str]:
-    """The list a locator names in `path` at its last-touch commit."""
-    commit = last_commit(repository_root, path)
-    value = locate(kind, locator, path, commit, repository_root=repository_root)
-    return derived_lines(derived_id, path, commit, kind, locator, derived_items(value))
+    """The list a locator names in `path` at the evaluation point, citing the object id of the
+    content it was read from (CR46R2-01)."""
+    at = evaluation_commit(repository_root)
+    ident = content_id(repository_root, path, at)
+    value = locate(kind, locator, path, at, repository_root=repository_root)
+    return derived_lines(derived_id, path, ident, kind, locator, derived_items(value))
 
 
 def _begin(line: str) -> tuple[str, re.Match[str]] | None:
@@ -507,16 +713,19 @@ def text_without_blocks(text: str) -> str:
     return _strip_blocks(text, keep_markers=False)
 
 
+@snapshot
 def block_problems(
     text: str,
     *,
     repository_root: Path,
     quotes: dict[str, tuple[str, str, str | None]] | None = None,
 ) -> list[str]:
-    """One problem per block whose body, commit or line differs from what code computes. Quote
-    ids are looked up in `quotes` (default `QUOTES`)."""
+    """One problem per block whose body, commit, cited object id or line differs from what code
+    computes at the evaluation point (CR46R2-01). Quote ids are looked up in `quotes` (default
+    `QUOTES`)."""
     root = repository_root
     table = QUOTES if quotes is None else quotes
+    at = evaluation_commit(root)
     try:
         blocks = find_quote_blocks(text)
     except QuoteMarkerError as error:
@@ -527,23 +736,33 @@ def block_problems(
         try:
             body = unquote(block.lines)
             if block.kind == "quote":
-                problems.extend(_quote_block_problems(name, block, body, root, table))
+                problems.extend(_quote_block_problems(name, block, body, root, table, at))
             else:
-                problems.extend(_derived_block_problems(name, block, body, root))
+                problems.extend(_derived_block_problems(name, block, body, root, at))
         except (QuoteMarkerError, LocatorError, OSError, KeyError, ValueError) as error:
             problems.append(f"{name}: {error}")
     return problems
 
 
+def evaluation_label(at: str | None) -> str:
+    """How a problem names the evaluation point: HEAD before K, K and its ten hex from K on."""
+    return "HEAD" if at is None else f"K {short(at)}"
+
+
 def _quote_block_problems(
-    name: str, block: Block, body: str, root: Path, quotes: dict[str, tuple[str, str, str | None]]
+    name: str,
+    block: Block,
+    body: str,
+    root: Path,
+    quotes: dict[str, tuple[str, str, str | None]],
+    at: str | None = None,
 ) -> list[str]:
     if block.ident not in quotes:
         return [f"{name}: not in the quote table"]
     path, start, end = quotes[block.ident]
     if block.path != path:
         return [f"{name}: path {block.path} is not {path}"]
-    commit = quote_commit(block.ident, path, start, repository_root=root)
+    commit = quote_commit(block.ident, path, start, repository_root=root, at=at)
     problems: list[str] = []
     if short(commit) != block.commit:
         problems.append(f"{name}: commit {block.commit} is not the earliest holding its start")
@@ -551,7 +770,7 @@ def _quote_block_problems(
     if str(start_line(at_commit, start)) != block.where:
         problems.append(f"{name}: line {block.where} is not its start marker's line")
     for label, source in (("cited commit", at_commit),
-                          ("HEAD", _decoded(blob_at(root, "HEAD", path)))):
+                          (evaluation_label(at), _decoded(blob_at(root, at or "HEAD", path)))):
         if slice_quote(source, start, end) != body:
             problems.append(f"{name}: body differs from its source at {label}")
     problems.extend(agent_quote_problems(block.ident, path, body, opening_claude_text(root)))
@@ -576,7 +795,23 @@ def _derived_empty_problem(name: str, body: str) -> str | None:
     return DERIVED_EMPTY_PROBLEM.format(name=name) if body == "" else None
 
 
-def _derived_block_problems(name: str, block: Block, body: str, root: Path) -> list[str]:
+def cited_id_problems(name: str, path: str, cited: str, root: Path, at: str | None) -> list[str]:
+    """CR46R2-01: the cited id is not the object id of `path` at the evaluation point, or, before
+    K, `path` differs from HEAD, so that its content is no committed object."""
+    problems: list[str] = []
+    if short(content_id(root, path, at)) != cited:
+        problems.append(
+            f"{name}: {cited} is not the object id of {path} at {evaluation_label(at)}"
+        )
+    unbound = head_binding_problem(root, path, at)
+    if unbound is not None:
+        problems.append(f"{name}: {unbound}")
+    return problems
+
+
+def _derived_block_problems(
+    name: str, block: Block, body: str, root: Path, at: str | None = None
+) -> list[str]:
     kind, _, locator = block.where.partition(":")
     pinned = [
         problem
@@ -586,13 +821,12 @@ def _derived_block_problems(name: str, block: Block, body: str, root: Path) -> l
         )
         if problem is not None
     ]
-    commit = last_commit(root, block.path)
     problems: list[str] = list(pinned)
-    if short(commit) != block.commit:
-        problems.append(f"{name}: commit {block.commit} is not the last touching {block.path}")
-    if not is_clean(root, block.path):
-        problems.append(f"{name}: {block.path} differs from HEAD")
-    items = derived_items(locate(kind, locator, block.path, commit, repository_root=root))
+    problems.extend(cited_id_problems(name, block.path, block.commit, root, at))
+    try:
+        items = derived_items(locate(kind, locator, block.path, at, repository_root=root))
+    except (LocatorError, OSError, KeyError, ValueError) as error:
+        return [*problems, f"{name}: {error}"]
     if body != "\n".join(items):
         problems.append(f"{name}: body differs from its recomputation")
     return problems
@@ -625,9 +859,10 @@ def parse_fig_line(line: str) -> Fig | None:
     return None if match is None else Fig(*match.groups())
 
 
-def _git_show_expression(commit: str, path: str) -> str:
+def _cat_file_expression(ident: str) -> str:
+    """CR46R2-01: the bytes of the blob `ident`, read by its object id alone."""
     return (
-        f"subprocess.run(['git', 'show', '{commit}:{path}'], capture_output=True, "
+        f"subprocess.run(['git', 'cat-file', 'blob', '{ident}'], capture_output=True, "
         f"check=True).stdout"
     )
 
@@ -642,12 +877,13 @@ def _json_expression(locator: str) -> str:
     return f"len({expression})" if match.group(1) else expression
 
 
-def fig_command(kind: str, locator: str, path: str, commit: str) -> str:
-    """The command that reproduces a FIG value from `path` at `commit` (ten hex), generated from
-    the locator. A locator or path holding a quote, a bar or a line break is refused."""
+def fig_command(kind: str, locator: str, path: str, ident: str) -> str:
+    """The command that reproduces a FIG value from the object `ident` (ten hex) that `path`
+    names, generated from the locator. A locator or path holding a quote, a bar or a line break
+    is refused."""
     if _COMMAND_UNSAFE.search(locator) or _COMMAND_UNSAFE.search(path):
         raise LocatorError("a locator or path holds a quote, a bar or a line break")
-    show = _git_show_expression(commit, path)
+    show = _cat_file_expression(ident)
     if kind == "py":
         match = _PY_LOCATOR_RE.match(locator)
         if match is None or bool(match.group(1)) != bool(match.group(4)):
@@ -666,13 +902,13 @@ def fig_command(kind: str, locator: str, path: str, commit: str) -> str:
             f"print(len(re.findall(r'{locator}', t, re.M)))\""
         )
     if kind == "glob":
-        listing = (
-            f"subprocess.run(['git', 'ls-tree', '-r', '--name-only', '{commit}', '--', "
-            f"'{path}'], capture_output=True, check=True).stdout.decode().split()"
+        names = (
+            f"subprocess.run(['git', 'ls-tree', '-r', '--name-only', '{ident}'], "
+            f"capture_output=True, check=True).stdout.decode().split()"
         )
         return (
-            f'{_PYTHON} "import fnmatch, subprocess; n = {listing}; '
-            f"print(sum(fnmatch.fnmatchcase(x, '{locator}') for x in n))\""
+            f'{_PYTHON} "import fnmatch, subprocess; n = {names}; '
+            f"print(sum(fnmatch.fnmatchcase('{path}/' + x, '{locator}') for x in n))\""
         )
     if kind == "blob_sha256":
         return f'{_PYTHON} "import hashlib, subprocess; print(hashlib.sha256({show}).hexdigest())"'
@@ -691,41 +927,45 @@ def fig_value(kind: str, value: object) -> str:
     return str(value)
 
 
+@snapshot
 def fig_line(ident: str, kind: str, locator: str, path: str, *, repository_root: Path) -> str:
-    """The FIG line for a value located in `path` at its last-touch commit."""
-    commit = short(last_commit(repository_root, path))
-    value = fig_value(kind, locate(kind, locator, path, commit, repository_root=repository_root))
+    """The FIG line for a value located in `path` at the evaluation point, citing the object id
+    of the content it was read from (CR46R2-01)."""
+    at = evaluation_commit(repository_root)
+    cited = short(content_id(repository_root, path, at))
+    value = fig_value(kind, locate(kind, locator, path, at, repository_root=repository_root))
     return (
-        f"- FIG {ident}: {value} | source: {path}@{commit} | locate: {kind}:{locator} "
-        f"| command: {fig_command(kind, locator, path, commit)}"
+        f"- FIG {ident}: {value} | source: {path}@{cited} | locate: {kind}:{locator} "
+        f"| command: {fig_command(kind, locator, path, cited)}"
     )
 
 
-def _fig_problems(fig: Fig, root: Path) -> list[str]:
+def _fig_problems(fig: Fig, root: Path, at: str | None = None) -> list[str]:
     name = f"FIG {fig.ident}"
     if fig.kind not in LOCATOR_KINDS:
         return [f"{name}: unknown locator kind {fig.kind}"]
-    problems: list[str] = []
-    last = short(last_commit(root, fig.path))
-    if fig.commit != last:
-        problems.append(f"{name}: commit {fig.commit} is not the last touching {fig.path}")
-    if not is_clean(root, fig.path):
-        problems.append(f"{name}: {fig.path} differs from HEAD")
+    problems = cited_id_problems(name, fig.path, fig.commit, root, at)
     if fig.command != fig_command(fig.kind, fig.locator, fig.path, fig.commit):
         problems.append(f"{name}: the command is not the one its locator generates")
-    value = fig_value(fig.kind, locate(fig.kind, fig.locator, fig.path, last,
-                                       repository_root=root))
+    try:
+        value = fig_value(fig.kind, locate(fig.kind, fig.locator, fig.path, at,
+                                           repository_root=root))
+    except (LocatorError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
+        return [*problems, f"{name}: {error}"]
     if fig.value != value:
         problems.append(f"{name}: value {fig.value} != {value}")
     return problems
 
 
+@snapshot
 def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
-    """One problem per FIG line that does not parse, repeats an id, names an unknown kind, cites a
-    commit other than its source's last touch, sits on a source that differs from HEAD, carries a
-    command other than the generated one, or holds a value its locator does not recompute."""
+    """One problem per FIG line that does not parse, repeats an id, names an unknown kind, cites an
+    id other than its source's object id at the evaluation point, sits before K on a source that
+    differs from HEAD, carries a command other than the generated one, or holds a value its
+    locator does not recompute there (CR46R2-01)."""
     problems: list[str] = []
     seen: set[str] = set()
+    at = evaluation_commit(repository_root)
     for line in packet_text.split("\n"):
         if not line.startswith("- FIG "):
             continue
@@ -737,7 +977,7 @@ def figure_problems(packet_text: str, *, repository_root: Path) -> list[str]:
             problems.append(f"FIG {fig.ident}: id repeated")
         seen.add(fig.ident)
         try:
-            problems.extend(_fig_problems(fig, repository_root))
+            problems.extend(_fig_problems(fig, repository_root, at))
         except (LocatorError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
             problems.append(f"FIG {fig.ident}: {error}")
     return problems
@@ -888,8 +1128,8 @@ PACKET_OPENING: Final[str] = "Prepared by an agent. It rules on nothing."
 OPENING_STATEMENTS: Final[tuple[str, ...]] = (
     "No answer starts or prepares a run, edits CLAUDE.md or changes the transport allowlist.",
     (
-        "Every figure sits on a FIG line naming its source, its commit and the command that "
-        "reproduces it."
+        "Every figure sits on a FIG line naming its source, the git object id of that source's "
+        "content and the command that reproduces it."
     ),
     (
         "Text between quote or derived markers is quoted or derived by code from its source; "
@@ -898,6 +1138,7 @@ OPENING_STATEMENTS: Final[tuple[str, ...]] = (
 )
 
 
+@snapshot
 def render_review_packet(*, repository_root: Path) -> str:
     """The packet, LF-joined with one trailing LF. Plan 46-06 adds the remaining sections."""
     out = _Out()
@@ -1043,10 +1284,12 @@ def quoted_test_names(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(_TEST_TOKEN_RE.findall(text)))
 
 
-@functools.cache
+@snapshot
 def defined_test_names(root: Path) -> frozenset[str]:
-    """Every `def test_<name>` under tests/ as committed at HEAD (`git grep`)."""
-    code, out = _git(str(root), "grep", "-h", "-o", "-E", r"def test_[A-Za-z0-9_]+", "HEAD",
+    """Every `def test_<name>` under tests/ as committed at the evaluation commit: K once
+    recorded, else HEAD (`git grep`)."""
+    at = evaluation_commit(root) or head_commit(root)
+    code, out = _git(str(root), "grep", "-h", "-o", "-E", r"def test_[A-Za-z0-9_]+", at,
                      "--", "tests")
     if code not in (0, 1):
         raise OSError(f"git grep exited {code}")
@@ -1176,11 +1419,12 @@ def rulings_glob(phase: str) -> str:
     return f"{PHASE_DIRS[phase]}/{phase}-RULINGS-*.md"
 
 
+@snapshot
 def rulings_files(phase: str, root: Path) -> list[str]:
-    """The RULINGS files of a phase, as tracked at the last commit touching its directory."""
+    """The RULINGS files of a phase, as tracked at the evaluation point (CR46R2-01)."""
     directory = PHASE_DIRS[phase]
-    commit = last_commit(root, directory)
-    found = locate("glob", rulings_glob(phase), directory, commit, repository_root=root)
+    at = evaluation_commit(root)
+    found = locate("glob", rulings_glob(phase), directory, at, repository_root=root)
     return derived_items(found)
 
 
@@ -1759,14 +2003,17 @@ def category_problems(listed: tuple[tuple[str, str], ...] = LISTED_DEBT) -> list
     return problems
 
 
+@snapshot
 def listed_presence_problems(
     listed: tuple[tuple[str, str], ...] = LISTED_DEBT, *, repository_root: Path
 ) -> list[str]:
-    """One problem per listed token that does not occur verbatim in its source at HEAD."""
+    """One problem per listed token that does not occur verbatim in its source at the evaluation
+    commit: K once recorded, else HEAD (CR46R2-01)."""
     problems: list[str] = []
+    at = evaluation_commit(repository_root)
     for token, path in listed:
-        if token not in blob_at(repository_root, "HEAD", path).decode("utf-8"):
-            problems.append(f"{token}: not in {path} at HEAD")
+        if token not in blob_at(repository_root, at or "HEAD", path).decode("utf-8"):
+            problems.append(f"{token}: not in {path} at {evaluation_label(at)}")
     return problems
 
 

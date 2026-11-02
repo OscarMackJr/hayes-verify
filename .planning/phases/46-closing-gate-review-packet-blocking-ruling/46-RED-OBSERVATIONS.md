@@ -1245,3 +1245,45 @@ Both Phase 46 files together, before this commit:
 ```
 77 passed in 314.67s (0:05:14)
 ```
+
+## Round-2 review fix CR46R2-01 -- the packet cites content ids and is evaluated at K once recorded
+
+Finding: every derived block and FIG line cited the last-touch commit of its source and required
+the working file clean against HEAD, so a commit touching a cited path could not carry its own
+re-render, and after K the packet test and the frozen-surface test could not both pass.
+
+Fix: a derived block or FIG line now cites the git object id of its source's content (a blob, or
+a tree for a directory), never a commit. The evaluation point is `evaluation_commit(root)`: K once
+the ledger on disk records it, else the working tree. Before K, content ids are computed from the
+working bytes as git computes them (`blob_id`, `tree_id` over the index's entries), and every
+check also requires the cited content to equal HEAD's (`head_binding_problem`). From K on, every
+read is of K's objects alone; a py or gate value is read from the imported module only while that
+module's file is K's blob (`frozen_code_problem`). FIG commands read the cited object by its id
+(`git cat-file blob <id>`, `git ls-tree -r --name-only <id>`). Only calls naming a full commit or
+an object id are cached; HEAD, the index, the ledger and working bytes are read once per top-level
+call (`snapshot`). Quotes are unchanged: each still cites the earliest commit holding its start
+marker, now searched from the evaluation commit, and is compared there and at its cited commit.
+
+RED: `test_sources_are_cited_by_content_not_by_commit` over the committed packet before the fix,
+failing on its own assertion (`AssertionError: derived FLAGS`, `assert 'c89ef03c78' ==
+'280b7e233a'`):
+
+```
+1 failed in 0.65s
+```
+
+Legs: `test_a_cited_edit_and_its_re_render_can_share_one_commit` plants a working-tree edit of the
+gate module in memory: the re-render cites `git hash-object --stdin` of the edited bytes, and the
+check reports `differs from HEAD` until it is committed; `head_binding_problem` disarmed through
+the `monkeypatch` fixture parameter silences it, and `undo()` restores the report.
+`test_from_k_on_the_packet_is_evaluated_at_k_alone` sets K in memory with HEAD moved and every
+`.planning` source edited in the working tree: the render equals the committed packet and both
+sweeps are empty; with K unset the same FIG line moves. A working edit of the gate module is
+refused from K on; `frozen_code_problem` disarmed silences it, `undo()` restores it. A stale K
+(9fcba6807a) reports both the id and the module difference.
+
+GREEN, both Phase 46 files with the re-rendered packet on disk:
+
+```
+80 passed in 178.97s (0:02:58)
+```

@@ -1218,3 +1218,30 @@ GREEN, `tests/test_v6_closing_packet.py` alone, with the re-rendered packet on d
 ```
 
 `ruff check`: `All checks passed!`. Widest line 100.
+
+## Round-1 review fix IN46-06 -- a FIG command of each kind is run
+
+Finding: `_check_fig` compared a FIG's `command` with the same generator that wrote it, so no test
+showed that a command reproduces anything.
+
+Fix: `test_one_figure_command_of_each_kind_reproduces_its_value` takes the first FIG line of each
+of the six locator kinds (the committed packet's lines, then the six planted FIG lines for the two
+kinds the packet does not use), splits its command with `shlex` (it must be the venv interpreter,
+`-I`, `-c` and one program), runs it without a shell from the repository root with the venv
+interpreter's full path, and requires its output to equal the FIG value; a value drifted by one is
+not reproduced. The FIG commands themselves are unchanged.
+
+RED: the test over a draft whose command runner returned `0` instead of running the command,
+failing on its own assertion (`AssertionError: ('regex', 'command_flags')`, `assert '0' == '8'`):
+
+```
+1 failed in 1.66s
+```
+
+GREEN: the node `1 passed in 3.93s`. `ruff check`: `All checks passed!`. Widest line 100.
+
+Both Phase 46 files together, before this commit:
+
+```
+77 passed in 314.67s (0:05:14)
+```

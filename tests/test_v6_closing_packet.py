@@ -17,6 +17,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shlex
 import subprocess
 import sys
 import types
@@ -292,6 +293,40 @@ def test_every_figure_traces_to_its_source() -> None:
         p.fig_line("planted_eval", "py", "len(__import__)", LIFECYCLE_PATH, repository_root=ROOT)
     with pytest.raises(p.LocatorError):
         p.fig_line("planted_os", "py", "os.environ.PATH", LIFECYCLE_PATH, repository_root=ROOT)
+
+
+# IN46-06: the generated command of one FIG line per locator kind is run, without a shell, and
+# its output is the FIG value; a drifted value is not reproduced.
+INTERPRETER: Final[Path] = ROOT / ".venv" / "Scripts" / "python.exe"
+COMMAND_HEAD: Final[list[str]] = ["./.venv/Scripts/python.exe", "-I", "-c"]
+
+
+def _command_output(command: str) -> str:
+    argv = shlex.split(command)
+    assert argv[:3] == COMMAND_HEAD and len(argv) == 4, command
+    completed = subprocess.run(
+        [str(INTERPRETER), *argv[1:]], cwd=ROOT, capture_output=True, check=True, timeout=120
+    )
+    return completed.stdout.decode("utf-8").strip()
+
+
+def test_one_figure_command_of_each_kind_reproduces_its_value() -> None:
+    text = _committed_bytes().decode("utf-8")
+    lines = [line for line in text.split("\n") if line.startswith("- FIG ")]
+    lines += [
+        p.fig_line(ident, kind, locator, source, repository_root=ROOT)
+        for ident, kind, locator, source in PLANTED_FIGS
+    ]
+    first: dict[str, p.Fig] = {}
+    for line in lines:
+        fig = p.parse_fig_line(line)
+        assert fig is not None, line
+        first.setdefault(fig.kind, fig)
+    assert set(first) == set(p.LOCATOR_KINDS)
+    for kind, fig in first.items():
+        assert _command_output(fig.command) == fig.value, (kind, fig.ident)
+    drifted = first["json"]._replace(value=str(int(first["json"].value) + 1))
+    assert _command_output(drifted.command) != drifted.value
 
 
 APPROVAL_SENTENCE: Final[str] = (

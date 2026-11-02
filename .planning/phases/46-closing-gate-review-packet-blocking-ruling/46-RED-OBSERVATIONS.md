@@ -1151,3 +1151,38 @@ Load-bearing legs, in memory through the `monkeypatch` fixture parameter: a shad
 report the binding problem; `_bound_problem` disarmed lets it pass; the gate module's `__file__`
 set to the shadow makes a planted gate block report it; each `undo()` restores the clean reading.
 `ruff check`: `All checks passed!`. Widest line 100.
+
+## Round-1 review fix WR46-07 -- quotes of this phase's own files are swept
+
+Finding: quote bodies are exempt from every sweep, but `46-RED-OBSERVATIONS.md` and
+`46-CONTEXT.md` are written by this phase's own agents, so an executor's sentence written between
+a quote's markers reached the developer as quoted and unswept.
+
+Fix: `agent_quote_problems` runs `assessment_problems` and `ruling_text_problems` over the body of
+every quote whose path lies under `AGENT_RECORDED_PREFIXES` (the Phase 46 directory: the quotes
+DISC-D46-08 and DISC-PRESENT-SET), and holds DISC-PRESENT-SET to its pinned frame: the heading,
+the blank line, the two intro lines, the blank line and the opening fence, then only porcelain
+lines, then the closing fence and nothing after (`present_set_problems`). `_quote_block_problems`
+appends it, so `block_problems` reports it. Both committed bodies pass; the packet re-rendered
+byte-identical.
+
+RED: `test_agent_recorded_quotes_are_swept` over a draft whose `agent_quote_problems` returned `[]`
+for every path, failing on its own assertion
+(`assert [] == ['quote DISC-...pinned frame']`):
+
+```
+1 failed in 0.54s
+```
+
+GREEN: the node `1 passed in 1.23s`. Planted legs, in memory: the review's executor sentence after
+the fence (assessment word and frame), a plain executor line after the fence (frame only), a
+non-porcelain line inside the fence, and a ruling claim added to DISC-D46-08 are each reported;
+the same assessing text in a Phase 45 quote is not this check's. Load-bearing leg:
+`AGENT_RECORDED_PREFIXES` set to `()` through the `monkeypatch` fixture parameter silences the
+planted body; `undo()` reports it again. `ruff check`: `All checks passed!`.
+
+GREEN, `tests/test_v6_closing_packet.py` alone:
+
+```
+22 passed in 284.74s (0:04:44)
+```

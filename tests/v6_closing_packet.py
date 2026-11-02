@@ -554,6 +554,7 @@ def _quote_block_problems(
                           ("HEAD", _decoded(blob_at(root, "HEAD", path)))):
         if slice_quote(source, start, end) != body:
             problems.append(f"{name}: body differs from its source at {label}")
+    problems.extend(agent_quote_problems(block.ident, path, body, opening_claude_text(root)))
     return problems
 
 
@@ -1383,6 +1384,54 @@ def assessment_problems(scannable: str) -> list[str]:
     """One problem per ASSESSMENT_WORDS entry in agent-prepared text, compared without case."""
     folded = scannable.lower()
     return [f"assessment word: {word}" for word in ASSESSMENT_WORDS if word in folded]
+
+
+# WR46-07: a quote of a file this phase's own agents write is no committed source an agent did
+# not author, so its body is swept like agent-prepared text; the present tracked-modified set is
+# further held to its pinned frame, with only porcelain lines inside the fence.
+AGENT_RECORDED_PREFIXES: Final[tuple[str, ...]] = (_P46 + "/",)
+PRESENT_SET_QUOTE: Final[str] = "DISC-PRESENT-SET"
+PRESENT_SET_FRAME: Final[tuple[str, ...]] = (
+    "## 46-06 Task 1 -- present tracked-modified set",
+    "",
+    (
+        "The output of `git status --porcelain --untracked-files=no`, recorded at HEAD "
+        "0fdd730016 before"
+    ),
+    "any 46-06 edit, verbatim:",
+    "",
+    "```",
+)
+PRESENT_SET_CLOSE: Final[str] = "```"
+PRESENT_SET_FRAME_PROBLEM: Final[str] = "a line outside the fence is not the pinned frame"
+
+
+def present_set_problems(body: str) -> list[str]:
+    """The pinned frame, then only porcelain lines, then the closing fence and nothing after."""
+    lines = body.split("\n")
+    frame = len(PRESENT_SET_FRAME)
+    if (
+        len(lines) <= frame
+        or tuple(lines[:frame]) != PRESENT_SET_FRAME
+        or lines[-1] != PRESENT_SET_CLOSE
+    ):
+        return [PRESENT_SET_FRAME_PROBLEM]
+    return [
+        f"fenced line is not a porcelain line: {line}"
+        for line in lines[frame:-1]
+        if _PORCELAIN_LINE_RE.fullmatch(line) is None
+    ]
+
+
+def agent_quote_problems(quote_id: str, path: str, body: str, claude_text: str) -> list[str]:
+    """The assessment and ruling sweeps over the body of a quote whose path lies under
+    AGENT_RECORDED_PREFIXES, and the frame check for the present tracked-modified set."""
+    if not path.startswith(AGENT_RECORDED_PREFIXES):
+        return []
+    found = assessment_problems(body) + ruling_text_problems(body, claude_text)
+    if quote_id == PRESENT_SET_QUOTE:
+        found += present_set_problems(body)
+    return [f"quote {quote_id}: {problem}" for problem in found]
 
 
 def _forks(out: _Out, root: Path) -> None:

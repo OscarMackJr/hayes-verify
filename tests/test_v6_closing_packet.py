@@ -1002,6 +1002,50 @@ def test_the_disclosures_are_quoted_not_assessed(monkeypatch: pytest.MonkeyPatch
         assert p.assessment_problems(f"It is {word.upper()} here.") != [], word
 
 
+# WR46-07: the quotes of files this phase's agents write are swept like agent text.
+AGENT_QUOTE_IDS: Final[tuple[str, ...]] = ("DISC-D46-08", "DISC-PRESENT-SET")
+EXECUTOR_ASSESSMENT: Final[str] = "These paths are harmless and pre-existing."
+
+
+def _agent_quote(ident: str, body: str) -> list[str]:
+    return p.agent_quote_problems(ident, p.QUOTES[ident][0], body, _claude())
+
+
+def test_agent_recorded_quotes_are_swept(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _committed_bytes().decode("utf-8")
+    blocks = {block.ident: block for block in p.find_quote_blocks(text)}
+    prefixes = p.AGENT_RECORDED_PREFIXES
+    agent = [ident for ident, (source, _, _) in p.QUOTES.items() if source.startswith(prefixes)]
+    assert tuple(agent) == AGENT_QUOTE_IDS
+    bodies = {ident: p.unquote(blocks[ident].lines) for ident in AGENT_QUOTE_IDS}
+    for ident, body in bodies.items():
+        assert _agent_quote(ident, body) == [], ident
+    present = bodies["DISC-PRESENT-SET"]
+    frame = f"quote DISC-PRESENT-SET: {p.PRESENT_SET_FRAME_PROBLEM}"
+    assessed = present + "\n\n" + EXECUTOR_ASSESSMENT
+    assert _agent_quote("DISC-PRESENT-SET", assessed) == [
+        "quote DISC-PRESENT-SET: assessment word: harmless",
+        frame,
+    ]
+    assert _agent_quote("DISC-PRESENT-SET", present + "\n\nRecorded by the executor.") == [frame]
+    inside = present.removesuffix("```") + "Recorded by the executor.\n```"
+    assert _agent_quote("DISC-PRESENT-SET", inside) == [
+        "quote DISC-PRESENT-SET: fenced line is not a porcelain line: Recorded by the executor."
+    ]
+    claimed = bodies["DISC-D46-08"] + "\n  - The developer accepted the swap."
+    assert _agent_quote("DISC-D46-08", claimed) == [
+        "quote DISC-D46-08: ruling claim: The developer accepted"
+    ]
+    # The same planted text in a quote of a Phase 45 record is not this check's to read.
+    assert p.agent_quote_problems(
+        "DISC-R45-03", p.QUOTES["DISC-R45-03"][0], assessed, _claude()
+    ) == []
+    monkeypatch.setattr(p, "AGENT_RECORDED_PREFIXES", ())
+    assert _agent_quote("DISC-PRESENT-SET", assessed) == []
+    monkeypatch.undo()
+    assert _agent_quote("DISC-PRESENT-SET", assessed) != []
+
+
 # ---------------------------------------------------------------------------------------------
 # 46-06 Task 2: the per-item sections, the debt quoted or listed, the questions as asked
 # ---------------------------------------------------------------------------------------------

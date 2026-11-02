@@ -883,3 +883,33 @@ E       Failed: DID NOT RAISE <class 'v6_closing_gate.AnswerRefusedError'>
 GREEN: the node `1 passed in 0.40s`; `tests/test_v6_closing_gate.py` alone `46 passed in 3.29s`.
 Load-bearing leg, in memory: `PHASE_OPENING_DATE` set to the planted `1900-01-01` lets that date
 through; `undo()` refuses it again. `ruff check`: `All checks passed!`.
+
+## Round-1 review fix CR46-02 -- a ruled item's asked lines are the skeleton's
+
+Finding: for a ruled item, the lines between its item heading and its ruling heading were checked
+only for the first question line, the first options line and the ruling-line labels; agent prose,
+an unpinned heading, a second question, a deleted or redirected `Presented in` line all passed.
+
+Fix: `record_problems` compares a ruled item's lines before its ruling heading with
+`asked_head(item)`, the skeleton's lines with the question and options lines in the form
+`apply_answers` writes, and reports `ASKED_HEAD_PROBLEM` on any difference.
+
+RED: the two new tests over a draft whose `_ruled_head_problems` returned `[]`, each failing on
+its own assertion, for example
+`assert "ACCEPT: ruled item's lines before its ruling heading differ from the asked skeleton's" in []`:
+
+```
+2 failed, 46 passed in 3.37s
+```
+
+GREEN, `tests/test_v6_closing_gate.py` alone:
+
+```
+48 passed in 3.36s
+```
+
+All six planted rows of the review's table are reported on `rehearse("all_accept")`, in memory.
+Every rehearsed form still passes `record_problems`. Load-bearing leg: `_ruled_head_problems`
+disarmed through the `monkeypatch` fixture parameter lets the planted prose pass both
+`record_problems` and `gate_problems(..., rehearsal=True)`; `undo()` reports it again.
+`ruff check`: `All checks passed!`.

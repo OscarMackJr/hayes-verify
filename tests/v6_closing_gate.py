@@ -785,8 +785,45 @@ def record_problems(text: str) -> list[str]:
         )
         if not ruled and item in found and found[item] != expected[item]:
             problems.append(f"{item}: unruled item differs from the skeleton's block")
+        if ruled and item in found:
+            problems.extend(_ruled_head_problems(item, found[item]))
     problems.extend(_conditional_problems(text))
     return problems
+
+
+# Round-1 review fix CR46-02: a ruled item's lines before its ruling heading are exactly the
+# skeleton's, with the question and options lines filled in their pinned asked form. Nothing an
+# agent adds there (prose, a heading, a second question, a changed `Presented in` line) passes.
+ASKED_HEAD_PROBLEM: Final[str] = (
+    "{item}: ruled item's lines before its ruling heading differ from the asked skeleton's"
+)
+
+
+def _head(block: list[str]) -> list[str] | None:
+    """The lines of an item block before its first ruling heading; None with no ruling heading."""
+    ruling = next((i for i, line in enumerate(block) if RULING_HEADING_RE.match(line)), None)
+    return None if ruling is None else block[:ruling]
+
+
+def asked_head(item: str) -> list[str]:
+    """The skeleton's lines of `item` before its ruling heading, with the question line and the
+    options line in the form `apply_answers` writes them."""
+    head = _head(_blocks_of(render_checkpoint_skeleton())[item]) or []
+    out: list[str] = []
+    for line in head:
+        if _QUESTION_LINE_RE.match(line):
+            line = f"**Question as asked:** {QUESTIONS[item]}"
+        elif _OPTIONS_LINE_RE.match(line):
+            line = f"**Options offered, in order:** {_expected_options_line(item)}"
+        out.append(line)
+    return out
+
+
+def _ruled_head_problems(item: str, block: list[str]) -> list[str]:
+    """One problem when a ruled item's block, before its ruling heading, is not `asked_head`."""
+    if _head(block) != asked_head(item):
+        return [ASKED_HEAD_PROBLEM.format(item=item)]
+    return []
 
 
 class RulingPresentError(RuntimeError):

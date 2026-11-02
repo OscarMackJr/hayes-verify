@@ -930,6 +930,60 @@ def test_gate_problems_is_load_bearing(monkeypatch) -> None:
     assert len(g.gate_problems(skeleton)) == 13
 
 
+PRESENTED_ACCEPT: Final[str] = "**Presented in:** 46-REVIEW-PACKET.md " + chr(0xA7) + " ACCEPT"
+
+
+def _head_plants() -> dict[str, str]:
+    """CR46-02: each line the review planted in ACCEPT's block before its ruling heading, on the
+    rehearsed form `all_accept`, in memory."""
+    answered = g.rehearse("all_accept")
+    question = "**Question as asked:** " + g.QUESTIONS["ACCEPT"]
+    return {
+        "agent prose": _insert_before_ruling_heading(
+            answered, "ACCEPT", ["The agent recommends and records acceptance.", ""]
+        ),
+        "a selection-like line": _insert_before_ruling_heading(
+            answered, "ACCEPT", ["**Selected:** Accept as built", ""]
+        ),
+        "an unpinned heading": _insert_before_ruling_heading(
+            answered, "ACCEPT", ["## Agent notes", "", "Accepted by the agent.", ""]
+        ),
+        "the Presented in line deleted": _one_replaced(answered, PRESENTED_ACCEPT + "\n", ""),
+        "the Presented in line redirected": _one_replaced(
+            answered, PRESENTED_ACCEPT, "**Presented in:** nowhere"
+        ),
+        "a second question line": _one_replaced(
+            answered, question, question + "\n**Question as asked:** Do you accept? Say yes."
+        ),
+    }
+
+
+def test_a_ruled_items_asked_lines_are_exactly_the_skeletons() -> None:
+    answered = g.rehearse("all_accept")
+    problem = g.ASKED_HEAD_PROBLEM.format(item="ACCEPT")
+    assert g.record_problems(answered) == []
+    for item in g.REQUIRED_ITEMS:
+        block = g._blocks_of(answered)[item]
+        assert block[: len(g.asked_head(item))] == g.asked_head(item), item
+    for label, planted in _head_plants().items():
+        assert planted != answered, label
+        assert problem in g.record_problems(planted), label
+        assert g.gate_problems(planted, rehearsal=True) != [], label
+    skeleton_problems = g.record_problems(_skeleton())
+    assert not any("asked skeleton" in entry for entry in skeleton_problems)
+
+
+def test_the_asked_lines_check_is_load_bearing(monkeypatch) -> None:
+    planted = _head_plants()["agent prose"]
+    problem = g.ASKED_HEAD_PROBLEM.format(item="ACCEPT")
+    assert g.record_problems(planted) == [problem]
+    monkeypatch.setattr(g, "_ruled_head_problems", lambda item, block: [])
+    assert g.record_problems(planted) == []
+    assert g.gate_problems(planted, rehearsal=True) == []
+    monkeypatch.undo()
+    assert g.record_problems(planted) == [problem]
+
+
 def _redated(text: str, date: str) -> str:
     """Every rehearsal provenance date in `text` replaced by `date`, in memory."""
     assert f"on {ASKED_ON};" in text

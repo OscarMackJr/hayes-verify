@@ -1044,3 +1044,57 @@ GREEN, `tests/test_v6_closing_packet.py` alone:
 Load-bearing leg (`test_the_whole_packet_assessment_sweep_is_load_bearing`): `ASSESSMENT_WORDS` set
 to `()` through the `monkeypatch` fixture parameter silences the planted sentence; `undo()`
 reports `low risk` and `harmless` again. `ruff check`: `All checks passed!`.
+
+## Round-1 review fix WR46-05 -- four routes around the number sweep closed
+
+Finding: a planted figure passed `unmeasured_number_problems` inside a code span holding `/` or a
+file suffix anywhere, on a heading, inside a fenced block, and as the free-text locator of a
+derived block's begin marker.
+
+Fix, in `tests/v6_closing_packet.py`:
+
+1. A code span is removed only when the whole span is a repository path (rooted at `.planning`,
+   `tests`, `src`, `schemas`, `scripts` or `docs`, with an optional node id) or a bare file name
+   holding a letter (`_REFERENCE_SPAN_RE`, full match). `13/14` and `9 of 14 items.md` stay.
+2. Heading lines are swept, once `HEADING_SHAPES` are removed: `Phases NN-NN`, `Call N` and an
+   item id.
+3. A fence line in agent-prepared text is a problem of its own (`FENCE_PROBLEM`), and the lines
+   after it are swept. The renderer writes no fence outside a quote body.
+4. A derived block whose kind and locator are not in `derived_table()` (built from the pinned
+   constants: the flag, exit and heading patterns, the py constants, the schema glob, the known
+   failed ids, the decision-id patterns, the gate fields per item and the listed-debt tokens per
+   source), or whose path matches none of that entry's patterns, is reported
+   (`DERIVED_TABLE_PROBLEM`); so is a derived block with an empty body
+   (`DERIVED_EMPTY_PROBLEM`).
+
+Measured before the edit, with the new rules applied in a scratch script to the committed packet:
+0 problems; 46 code spans removed, 3 kept (the labels `Do not accept`, `None now -- close v6.0
+only`, `Not ruling now`). `write_packet()` after the edit left the packet byte-identical (no
+packet change to commit). The derived table equals the set of (kind, locator) pairs of the
+committed packet's derived blocks.
+
+One 46-06 assertion was extended, not weakened: the planted present-block locator
+`... ; CR45R9-W9` in `test_the_debt_section_separates_ruled_asked_and_listed` is now also reported
+as outside the derived table, before the recomputation problem it already reported.
+
+RED: the two new tests and the extended 46-06 test over a draft with the old span rule, the old
+heading and fence skips and both derived checks returning `None`, each failing on its own
+assertion (`assert [] == ['line 1: unm...4 items.md`.']`, `assert [] == ['derived PLA...ody is
+empty']`):
+
+```
+3 failed in 41.38s
+```
+
+GREEN, `tests/test_v6_closing_packet.py` alone:
+
+```
+19 passed in 174.18s (0:02:54)
+```
+
+Load-bearing legs, in memory through the `monkeypatch` fixture parameter: each `HEADING_SHAPES`
+entry removed reports its planted heading (`## Success criteria of Phases 41-45`, `### Call 1`,
+`#### DEBT_T45_62`); `_REFERENCE_SPAN_RE` widened to any span silences the `13/14` plant;
+`_derived_table_problem` disarmed lets the real-token present block pass and leaves the free one
+reported only as empty; `_derived_empty_problem` disarmed as well lets it pass; each `undo()`
+restores the report. `ruff check`: `All checks passed!`. Widest line 100.

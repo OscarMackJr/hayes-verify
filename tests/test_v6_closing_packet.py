@@ -449,6 +449,89 @@ def test_each_packet_sweep_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
     assert p.unmeasured_number_problems(figure) == [f"line 1: unmeasured number: {figure}"]
 
 
+# WR46-05: the four routes a planted figure took around the number sweep, each now caught.
+SPAN_PLANT: Final[str] = "The gate holds `13/14` answers and `9 of 14 items.md`."
+REFERENCE_SPANS: Final[str] = (
+    "See `tests/test_v6_closing_gate.py::test_x`, `45-07-SUMMARY.md` and "
+    "`.planning/phases/40-six-shard-governed-suite`."
+)
+HEADING_PLANT: Final[str] = "### 13 of 14 debt items are closed"
+FENCE_PLANT: Final[tuple[str, ...]] = ("```", "13 of 14 items let stand", "```")
+# One planted heading per HEADING_SHAPES entry, in order: removed when armed, reported when not.
+HEADING_SHAPE_PLANTS: Final[tuple[str, ...]] = (
+    "## Success criteria of Phases 41-45",
+    "### Call 1",
+    "#### DEBT_T45_62",
+)
+LISTED_45: Final[str] = (
+    ".planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/"
+    "45-VERIFICATION.md"
+)
+FREE_LOCATOR: Final[str] = "13 of 14 items are fixed"
+REAL_TOKEN: Final[str] = "The 13 known failing ids are pre-existing and unchanged"
+
+
+def _number_problems(lines: list[str] | tuple[str, ...]) -> list[str]:
+    return p.unmeasured_number_problems("\n".join(lines))
+
+
+def test_the_number_sweep_has_no_escape_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _number_problems([SPAN_PLANT]) == [f"line 1: unmeasured number: {SPAN_PLANT}"]
+    assert _number_problems([REFERENCE_SPANS]) == []
+    assert _number_problems([HEADING_PLANT]) == [f"line 1: unmeasured number: {HEADING_PLANT}"]
+    assert _number_problems(FENCE_PLANT) == [
+        p.FENCE_PROBLEM.format(number=1, line="```"),
+        f"line 2: unmeasured number: {FENCE_PLANT[1]}",
+        p.FENCE_PROBLEM.format(number=3, line="```"),
+    ]
+    assert len(HEADING_SHAPE_PLANTS) == len(p.HEADING_SHAPES)
+    for shape, heading in zip(p.HEADING_SHAPES, HEADING_SHAPE_PLANTS, strict=True):
+        assert _number_problems([heading]) == [], heading
+        monkeypatch.setattr(p, "HEADING_SHAPES", tuple(x for x in p.HEADING_SHAPES if x != shape))
+        assert _number_problems([heading]) == [f"line 1: unmeasured number: {heading}"], heading
+        monkeypatch.undo()
+        assert _number_problems([heading]) == [], heading
+    monkeypatch.setattr(p, "_REFERENCE_SPAN_RE", re.compile(r".+"))
+    assert _number_problems([SPAN_PLANT]) == []
+    monkeypatch.undo()
+    assert _number_problems([SPAN_PLANT]) != []
+
+
+def _planted_present(ident: str, locator: str) -> str:
+    return "\n".join(p.derived_block(ident, LISTED_45, "present", locator, repository_root=ROOT))
+
+
+def test_a_derived_block_carries_only_a_pinned_locator(monkeypatch: pytest.MonkeyPatch) -> None:
+    free = _planted_present("PLANTED-FREE", FREE_LOCATOR)
+    token = _planted_present("PLANTED-TOKEN", REAL_TOKEN)
+    assert p.unquote(free.split("\n")) == ""
+    assert p.unquote(token.split("\n")) == REAL_TOKEN
+    table = p.derived_table()
+    committed = p.find_quote_blocks(_committed_bytes().decode("utf-8"))
+    pairs = {tuple(b.where.split(":", 1)) for b in committed if b.kind == "derived"}
+    assert pairs == set(table), sorted(pairs ^ set(table))
+    free_table = p.DERIVED_TABLE_PROBLEM.format(
+        name="derived PLANTED-FREE", kind="present", locator=FREE_LOCATOR, path=LISTED_45
+    )
+    token_table = p.DERIVED_TABLE_PROBLEM.format(
+        name="derived PLANTED-TOKEN", kind="present", locator=REAL_TOKEN, path=LISTED_45
+    )
+    empty = p.DERIVED_EMPTY_PROBLEM.format(name="derived PLANTED-FREE")
+    assert p.block_problems(free, repository_root=ROOT) == [free_table, empty]
+    assert p.block_problems(token, repository_root=ROOT) == [token_table]
+    for text in (free, token):
+        scanned = p.scannable_text(text)
+        assert p.unmeasured_number_problems(scanned) == []
+    monkeypatch.setattr(p, "_derived_table_problem", lambda name, block, kind, locator: None)
+    assert p.block_problems(token, repository_root=ROOT) == []
+    assert p.block_problems(free, repository_root=ROOT) == [empty]
+    monkeypatch.setattr(p, "_derived_empty_problem", lambda name, body: None)
+    assert p.block_problems(free, repository_root=ROOT) == []
+    monkeypatch.undo()
+    assert p.block_problems(free, repository_root=ROOT) == [free_table, empty]
+    assert p.block_problems(token, repository_root=ROOT) == [token_table]
+
+
 # ---------------------------------------------------------------------------------------------
 # 46-05 Task 3: the service as built, the Phase 41-45 success criteria, the SHARD-05 record
 # ---------------------------------------------------------------------------------------------
@@ -856,8 +939,14 @@ def test_the_debt_section_separates_ruled_asked_and_listed(monkeypatch: pytest.M
     planted = section.replace(block.lines[0], block.lines[0].replace(
         " (derived ", " ; CR45R9-W9 (derived ", 1), 1)
     planted = planted.replace(block.lines[-1], "> CR45R9-W9\n" + block.lines[-1], 1)
+    kind, _, locator = block.where.partition(":")
     assert p.block_problems(planted, repository_root=ROOT) == [
-        f"derived {block.ident}: body differs from its recomputation"
+        # WR46-05: the planted locator is also outside the pinned derived table.
+        p.DERIVED_TABLE_PROBLEM.format(
+            name=f"derived {block.ident}", kind=kind, locator=locator + " ; CR45R9-W9",
+            path=block.path,
+        ),
+        f"derived {block.ident}: body differs from its recomputation",
     ]
     minor = p.scannable_text(section) + "\nThis is minor.\n"
     assert p.assessment_problems(minor) == ["assessment word: minor"]

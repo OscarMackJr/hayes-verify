@@ -541,10 +541,36 @@ def _quote_block_problems(
     return problems
 
 
+DERIVED_TABLE_PROBLEM: Final[str] = "{name}: {kind}:{locator} on {path} is not in the derived table"
+DERIVED_EMPTY_PROBLEM: Final[str] = "{name}: the derived body is empty"
+
+
+def _derived_table_problem(name: str, block: Block, kind: str, locator: str) -> str | None:
+    """WR46-05: a derived block whose kind and locator are not in `derived_table()`, or whose
+    path matches none of that entry's path patterns."""
+    patterns = derived_table().get((kind, locator))
+    if patterns is None or not any(fnmatch.fnmatchcase(block.path, p) for p in patterns):
+        return DERIVED_TABLE_PROBLEM.format(name=name, kind=kind, locator=locator, path=block.path)
+    return None
+
+
+def _derived_empty_problem(name: str, body: str) -> str | None:
+    """WR46-05: a derived block whose body lists nothing."""
+    return DERIVED_EMPTY_PROBLEM.format(name=name) if body == "" else None
+
+
 def _derived_block_problems(name: str, block: Block, body: str, root: Path) -> list[str]:
     kind, _, locator = block.where.partition(":")
+    pinned = [
+        problem
+        for problem in (
+            _derived_table_problem(name, block, kind, locator),
+            _derived_empty_problem(name, body),
+        )
+        if problem is not None
+    ]
     commit = last_commit(root, block.path)
-    problems: list[str] = []
+    problems: list[str] = list(pinned)
     if short(commit) != block.commit:
         problems.append(f"{name}: commit {block.commit} is not the last touching {block.path}")
     if not is_clean(root, block.path):
@@ -720,9 +746,20 @@ ID_SHAPES: Final[tuple[str, ...]] = (
 )
 DIGIT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]")
 _CODE_SPAN_RE: Final[re.Pattern[str]] = re.compile(r"`([^`\n]+)`")
+# WR46-05: a code span is removed only when the whole span is a repository path (with an optional
+# node id) or a bare file name; any other span, `13/14` included, stays in the swept line.
 _REFERENCE_SPAN_RE: Final[re.Pattern[str]] = re.compile(
-    r"/|::|^\./|\.(?:py|json|md)\b|^-m |^git "
+    r"(?:\.planning|tests|src|schemas|scripts|docs)(?:/[\w.-]+)+(?:::\w+)?"
+    r"|[\w.-]*[A-Za-z][\w.-]*\.(?:py|json|md)"
 )
+# WR46-05: heading text is swept too, once these heading shapes are removed: the phase range of
+# the criteria heading, a call number, and an item id. Each has a planted leg in the tests.
+HEADING_SHAPES: Final[tuple[str, ...]] = (
+    r"\bPhases [0-9]{2}-[0-9]{2}\b",
+    r"\bCall [0-9]\b",
+    r"(?<![\w-])(?:" + "|".join(sorted(g.ITEM_IDS, key=len, reverse=True)) + r")(?![\w-])",
+)
+FENCE_PROBLEM: Final[str] = "line {number}: fenced block in agent-prepared text: {line}"
 
 
 def _is_marker(line: str) -> bool:
@@ -731,7 +768,8 @@ def _is_marker(line: str) -> bool:
 
 def _without_references(line: str) -> str:
     line = _CODE_SPAN_RE.sub(
-        lambda match: "" if _REFERENCE_SPAN_RE.search(match.group(1)) else match.group(0), line
+        lambda match: "" if _REFERENCE_SPAN_RE.fullmatch(match.group(1)) else match.group(0),
+        line,
     )
     for shape in ID_SHAPES:
         line = re.sub(shape, "", line)
@@ -740,17 +778,21 @@ def _without_references(line: str) -> str:
 
 def unmeasured_number_problems(scannable: str) -> list[str]:
     """One problem per line of agent-prepared text that still holds a digit once quote and derived
-    markers, FIG lines, headings, fenced command blocks, path, node and command code spans and the
-    ID_SHAPES are removed."""
+    markers, FIG lines, path and node code spans and the ID_SHAPES are removed, and, on a heading,
+    the HEADING_SHAPES (WR46-05). A fence line is a problem of its own: the renderer writes no
+    fenced block, so none hides a line from the sweep."""
     problems: list[str] = []
-    fenced = False
     for number, line in enumerate(scannable.split("\n"), 1):
         if line.startswith("```"):
-            fenced = not fenced
+            problems.append(FENCE_PROBLEM.format(number=number, line=line))
             continue
-        if fenced or line.startswith("#") or _is_marker(line) or FIG_LINE_RE.match(line):
+        if _is_marker(line) or FIG_LINE_RE.match(line):
             continue
-        if DIGIT_RE.search(_without_references(line)):
+        swept = _without_references(line)
+        if line.startswith("#"):
+            for shape in HEADING_SHAPES:
+                swept = re.sub(shape, "", swept)
+        if DIGIT_RE.search(swept):
             problems.append(f"line {number}: unmeasured number: {line}")
     return problems
 
@@ -1710,6 +1752,32 @@ def _questions(out: _Out, root: Path) -> None:
                 out.add(f"### Conditional call: {conditional}")
                 out.add(CONDITIONAL_INTRO)
                 _call_item(out, conditional, root)
+
+
+def derived_table() -> dict[tuple[str, str], tuple[str, ...]]:
+    """WR46-05: every (kind, locator) a derived block may carry, with the fnmatch patterns of the
+    paths it may read. Built from the pinned constants above, never from a packet."""
+    table: dict[tuple[str, str], tuple[str, ...]] = {
+        ("regex", FLAG_LIST_PATTERN): (ENTRY_PATH,),
+        ("regex", EXIT_NAME_PATTERN): (ENTRY_PATH,),
+        ("regex", HEADING_LINE_PATTERN): tuple(rulings_glob(phase) for phase in PHASE_DIRS),
+        ("py", _py("run_service_lifecycle", "STATES", count=False)): (LIFECYCLE_PATH,),
+        ("glob", SCHEMA_GLOB): (SCHEMAS_DIR,),
+        ("json", "known_failed_ids"): (SUITE_45_PATH,),
+    }
+    for module, path, names in (
+        ("run_service_terminal", TERMINAL_PATH, _TERMINAL_CODES),
+        ("run_service_entry", ENTRY_PATH, _ENTRY_CODES),
+        ("run_service_request", REQUEST_PATH, _REQUEST_CODES),
+    ):
+        table.update({("py", _py(module, name, count=False)): (path,) for name in names})
+    for phase, directory in PHASE_DIRS.items():
+        table[("regex_ids", decision_id_pattern(phase))] = (f"{directory}/{phase}-CONTEXT.md",)
+    for field in GATE_FIELDS:
+        table.update({("gate", f"{field}[{item}]"): (GATE_PATH,) for item in g.ITEM_IDS})
+    for path, tokens in listed_sources().items():
+        table[("present", TOKEN_SEPARATOR.join(tokens))] = (path,)
+    return table
 
 
 # ---------------------------------------------------------------------------------------------

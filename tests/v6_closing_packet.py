@@ -377,9 +377,21 @@ def _cat_blobs(root: Path, idents: list[str]) -> dict[str, bytes]:
     return found
 
 
+# IN46R4-02: the frozen tree and report take a full commit id alone, never HEAD, a branch or a
+# short id, so that no cached call names something that moves.
+FULL_COMMIT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+
+
+def _full_commit(commit: str) -> str:
+    if not FULL_COMMIT_RE.fullmatch(commit):
+        raise LocatorError(f"{commit!r} is not a full commit id")
+    return commit
+
+
 def write_frozen_tree(root: Path, commit: str, target: Path) -> int:
     """Write every file of `commit` under FROZEN_TREE_PATHS into `target`, each one's bytes
     checked against its blob id; the number written. A link or a submodule raises."""
+    commit = _full_commit(commit)
     listed = _git_out(root, "ls-tree", "-r", "-z", commit, "--", *FROZEN_TREE_PATHS)
     entries: list[tuple[str, str]] = []
     for record in listed.decode("utf-8").split("\0")[:-1]:
@@ -451,9 +463,14 @@ def build_frozen_report(root: Path, commit: str) -> dict[str, object]:
 
 
 @functools.cache
-def frozen_report(root: Path, commit: str) -> dict[str, object]:
-    """`build_frozen_report`, once per full commit (fixed by its arguments, IN46R2-05)."""
+def _frozen_report_at(root: Path, commit: str) -> dict[str, object]:
     return build_frozen_report(root, commit)
+
+
+def frozen_report(root: Path, commit: str) -> dict[str, object]:
+    """`build_frozen_report`, once per full commit (fixed by its arguments, IN46R2-05); any other
+    revision is refused before the cache is reached (IN46R4-02)."""
+    return _frozen_report_at(root, _full_commit(commit))
 
 
 def frozen_value(root: Path, at: str, module_name: str, name: str, count: bool) -> object:

@@ -2010,3 +2010,30 @@ each file alone:
 40 passed in 206.48s (0:03:26)
 63 passed in 60.48s (0:01:00)
 ```
+
+## Round-4 review fix IN46R4-02 -- the frozen tree and report take a full commit id alone
+
+Finding: `frozen_report` and `write_frozen_tree` accepted `HEAD` or a short id, and the report
+cache would then hold a stale tree once HEAD moved.
+
+Fix: `FULL_COMMIT_RE` (40 lowercase hex) is checked by `_full_commit` at the start of
+`write_frozen_tree` and in `frozen_report` before its cache (`_frozen_report_at`) is reached.
+
+RED: `test_the_frozen_tree_takes_a_full_commit_alone` over the module before the fix, failing on
+its own assertion:
+
+```
+C:\temp\standars\hayes-verify\tests\test_v6_closing_packet.py:2194: Failed: DID NOT RAISE <class 'v6_closing_packet.LocatorError'>
+1 failed in 1.45s
+```
+
+Load-bearing leg: `FULL_COMMIT_RE` set to `.+` through the `monkeypatch` fixture parameter lets
+`HEAD` write a tree; after `undo()` it is refused.
+
+GREEN, after staging and `write_packet()` (packet bytes unchanged), each file alone:
+
+```
+1 passed in 1.39s
+41 passed in 204.22s (0:03:24)
+63 passed in 60.04s (0:01:00)
+```

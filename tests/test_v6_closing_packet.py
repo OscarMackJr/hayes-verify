@@ -2184,6 +2184,24 @@ def test_the_tree_of_k_holds_ks_blobs(tmp_path: Path, monkeypatch: pytest.Monkey
         p.write_frozen_tree(ROOT, freeze, tmp_path / "again")
 
 
+def test_the_frozen_tree_takes_a_full_commit_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # IN46R4-02: a symbolic revision or a short id is refused before anything is read or cached,
+    # so no cached report can name HEAD.
+    freeze = _evaluation()
+    for revision in ("HEAD", freeze[:10]):
+        with pytest.raises(p.LocatorError, match="is not a full commit id"):
+            p.write_frozen_tree(ROOT, revision, tmp_path / "refused")
+        with pytest.raises(p.LocatorError, match="is not a full commit id"):
+            p.frozen_report(ROOT, revision)
+    monkeypatch.setattr(p, "FULL_COMMIT_RE", re.compile(r".+"))
+    assert p.write_frozen_tree(ROOT, "HEAD", tmp_path / "disarmed") > 0
+    monkeypatch.undo()
+    with pytest.raises(p.LocatorError, match="is not a full commit id"):
+        p.write_frozen_tree(ROOT, "HEAD", tmp_path / "again")
+
+
 def test_review_packet_is_the_renderers_output() -> None:
     raw = _committed_bytes()
     rendered = _rendered()

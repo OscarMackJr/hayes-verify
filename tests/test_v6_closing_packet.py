@@ -816,6 +816,15 @@ def _recomputed_problems(
 def test_py_and_gate_values_recompute_from_the_committed_blobs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """IN46R2-04, a stated limit: each blob is executed afresh, but its own imports resolve
+    through `sys.modules` to the objects the renderer shares. The gate blob reuses
+    `demo3_run_request_gate` (g38: SECTION, NOT_RULING_NOW, OTHER_LABEL and the pattern texts
+    its QUESTIONS are built from), `demo3_run_request_builder` and
+    `hayes_verify.demo1a_profile_consumption_gate`; the terminal and entry blobs reuse the other
+    `hayes_verify.run_service_*` modules they import, and the entry blob
+    `hayes_verify.demo3_fixture_run`. A value carried by such a dependency moves the renderer
+    and this recomputation together, so it is independent of the module object only, not of
+    those dependencies."""
     text = _committed_bytes().decode("utf-8")
     problems, checked, paths = _recomputed_problems(text, tmp_path, monkeypatch)
     assert problems == []

@@ -1528,3 +1528,31 @@ blocks' cited blob id). GREEN, `tests/test_v6_closing_gate.py` alone, before the
 ```
 58 passed in 11.06s
 ```
+
+## Round-2 review fix IN46R2-04 -- the shared dependencies of the re-executed blobs are stated
+
+At-commit run of the IN46R2-03 commit fade5c1ffd (it edited the gate module and carried the
+packet's re-render), both Phase 46 files:
+
+```
+88 passed in 183.57s (0:03:03)
+```
+
+Finding: the freshly executed gate blob imports `demo3_run_request_gate` from `sys.modules`, so a
+shadowed or edited dependency moves the renderer and the recomputation together.
+
+Disposition: the review's second option, a stated limit. The docstring of
+`test_py_and_gate_values_recompute_from_the_committed_blobs` names the dependencies each executed
+blob shares with the renderer: for the gate blob `demo3_run_request_gate` (g38),
+`demo3_run_request_builder` and `hayes_verify.demo1a_profile_consumption_gate`; for the terminal
+and entry blobs the other `hayes_verify.run_service_*` modules they import, and for the entry blob
+`hayes_verify.demo3_fixture_run`. Measured while stating it: the review's remark that the
+run_service modules import only the standard library holds for the lifecycle and request modules,
+not for the terminal and entry modules. No check is added, so there is no RED; no assertion
+changes.
+
+The node, alone:
+
+```
+1 passed in 1.39s
+```

@@ -25,6 +25,7 @@ import json
 import re
 import subprocess
 import tempfile
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final, NamedTuple, TypeVar
@@ -1274,6 +1275,14 @@ ID_SHAPES: Final[tuple[str, ...]] = (
     r"\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b",
 )
 DIGIT_RE: Final[re.Pattern[str]] = re.compile(r"\d")  # IN46R3-01: any Unicode decimal digit
+# IN46R4-01: and any other numeral: circled digits, superscripts, Roman numerals.
+NUMERAL_CATEGORIES: Final[tuple[str, ...]] = ("No", "Nl")
+
+
+def _holds_numeral(text: str) -> bool:
+    return bool(DIGIT_RE.search(text)) or any(
+        unicodedata.category(char) in NUMERAL_CATEGORIES for char in text
+    )
 _CODE_SPAN_RE: Final[re.Pattern[str]] = re.compile(r"`([^`\n]+)`")
 # WR46-05: a code span is removed only when the whole span is a repository path (with an optional
 # node id) or a bare file name; any other span, `13/14` included, stays in the swept line.
@@ -1379,7 +1388,7 @@ def unmeasured_number_problems(scannable: str, known: References | None = None) 
         if line.startswith("#"):
             for shape in HEADING_SHAPES:
                 swept = re.sub(shape, "", swept)
-        if DIGIT_RE.search(swept):
+        if _holds_numeral(swept):
             problems.append(f"line {number}: unmeasured number: {line}")
     return problems
 

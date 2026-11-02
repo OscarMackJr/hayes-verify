@@ -779,6 +779,24 @@ def _claim_sweep_texts() -> dict[str, list[str]]:
     }
 
 
+# IN46R4-01, in part: non-decimal numerals (Unicode No and Nl) are swept: circled digits,
+# superscripts and Roman numerals. Invented id shapes (`FIXED-13`) are a stated limit.
+NUMERAL_PLANTS: Final[tuple[str, ...]] = (
+    "Closed: \u2460\u2462 of \u2460\u2463.",
+    "Closed: \u00b9\u00b3 of \u00b9\u2074.",
+    "Closed: \u216b of \u216c.",
+)
+
+
+def test_a_non_decimal_numeral_is_swept(monkeypatch: pytest.MonkeyPatch) -> None:
+    for plant in NUMERAL_PLANTS:
+        assert p.unmeasured_number_problems(plant) == [f"line 1: unmeasured number: {plant}"]
+    monkeypatch.setattr(p, "NUMERAL_CATEGORIES", ())
+    assert all(p.unmeasured_number_problems(plant) == [] for plant in NUMERAL_PLANTS)
+    monkeypatch.undo()
+    assert all(p.unmeasured_number_problems(plant) != [] for plant in NUMERAL_PLANTS)
+
+
 def test_every_round_four_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     claude = _claude()
     for plant, claim in CLAIM_FORM_PLANTS_R4:

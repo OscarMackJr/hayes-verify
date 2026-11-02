@@ -2101,3 +2101,32 @@ GREEN, each file alone:
 42 passed in 211.08s (0:03:31)
 63 passed in 59.51s
 ```
+
+## Round-4 review fix IN46R4-01 (in part) -- non-decimal numerals are swept
+
+Finding: `\d` does not match Unicode No and Nl numerals (circled digits, superscripts, Roman
+numerals), and made-up id shapes (`FIXED-13`, `v13.14`) are removed whether or not the id exists.
+
+Fix, the cheap half only: `_holds_numeral` reports a line holding a `\d` digit or any character
+of category No or Nl (`NUMERAL_CATEGORIES`). The committed packet's agent-prepared text holds no
+such character (measured: none). Made-up id shapes are not fixed; they are a stated limit in the
+new test's comment and the fix record.
+
+RED: `test_a_non_decimal_numeral_is_swept` (plants written as `\u` escapes, so the source stays
+ASCII) over the module before the fix, failing on its own assertion:
+
+```
+C:\\temp\\standars\\hayes-verify\\tests\\test_v6_closing_packet.py:793: AssertionError: assert [] == ['line 1: unm...d: \u2460\u2462 of \u2460\u2463.']
+1 failed in 0.78s
+```
+
+Load-bearing leg: `NUMERAL_CATEGORIES` set to `()` through the `monkeypatch` fixture parameter
+lets every plant through; after `undo()` each is reported.
+
+GREEN, after staging and `write_packet()` (packet bytes unchanged), each file alone:
+
+```
+2 passed in 2.27s
+43 passed in 224.97s (0:03:44)
+63 passed in 67.44s (0:01:07)
+```

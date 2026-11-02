@@ -516,6 +516,21 @@ def test_apply_answers_refuses_what_it_cannot_store() -> None:
     assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
 
 
+OUT_OF_WINDOW_DATES: Final[tuple[str, ...]] = ("1900-01-01", "2099-12-31", "2026-10-31")
+
+
+def test_apply_answers_bounds_its_date(monkeypatch) -> None:
+    # IN46-03: outside the rehearsal's own date, asked_on lies in the ruling window.
+    answers = {"ACCEPT": (NOT_RULING_NOW, None)}
+    assert g.apply_answers(_skeleton(), answers, asked_on=g.SYNTHETIC_PROVENANCE_DATE)
+    for date in OUT_OF_WINDOW_DATES:
+        _refused(answers, asked_on=date)
+    monkeypatch.setattr(g, "PHASE_OPENING_DATE", OUT_OF_WINDOW_DATES[0])
+    assert g.apply_answers(_skeleton(), answers, asked_on=OUT_OF_WINDOW_DATES[0])
+    monkeypatch.undo()
+    _refused(answers, asked_on=OUT_OF_WINDOW_DATES[0])
+
+
 def _with_trigger(item: str, label: str, typed: str | None = None) -> dict:
     """R46-04: one answer, with ACCEPT "Do not accept" alongside when the item is ACCEPT_WHY."""
     trigger = {"ACCEPT": ("Do not accept", None)} if item == "ACCEPT_WHY" else {}

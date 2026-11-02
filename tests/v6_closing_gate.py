@@ -896,6 +896,10 @@ def _check_date(asked_on: str) -> None:
         datetime.date.fromisoformat(asked_on)
     except ValueError as error:
         raise AnswerRefusedError("asked_on is not a calendar date") from error
+    # IN46-03: the rehearsal's own date, or a date in the ruling window (gate_problems refuses the
+    # rehearsal's date on a record read as a ruling, CR46-01).
+    if asked_on != SYNTHETIC_PROVENANCE_DATE and not in_ruling_window(asked_on):
+        raise AnswerRefusedError("asked_on is before PHASE_OPENING_DATE or after today")
 
 
 def _notes_line_for(

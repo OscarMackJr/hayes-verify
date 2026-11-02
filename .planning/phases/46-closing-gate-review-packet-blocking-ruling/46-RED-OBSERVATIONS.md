@@ -866,3 +866,20 @@ turns its 13 marks into 13 window marks; `PHASE_OPENING_DATE` set to the rehears
 silences them; `REHEARSAL_TEXT` disarmed silences the tag mark on `other_text_edges`; each `undo()`
 restores the marks. No record was written; every date in a test is `2026-01-01` or a planted
 out-of-window date. `ruff check`: `All checks passed!`. Widest line 100 in both files.
+
+## Round-1 review fix IN46-03 -- apply_answers bounds its date
+
+Fix: `apply_answers` refuses an `asked_on` that is neither `SYNTHETIC_PROVENANCE_DATE` nor inside
+`[PHASE_OPENING_DATE, today]`. The rehearsal's date stays writable in memory, and CR46-01 refuses
+it on any record read as a ruling.
+
+RED: `test_apply_answers_bounds_its_date` over the module without the bound:
+
+```
+E       Failed: DID NOT RAISE <class 'v6_closing_gate.AnswerRefusedError'>
+1 failed in 0.59s
+```
+
+GREEN: the node `1 passed in 0.40s`; `tests/test_v6_closing_gate.py` alone `46 passed in 3.29s`.
+Load-bearing leg, in memory: `PHASE_OPENING_DATE` set to the planted `1900-01-01` lets that date
+through; `undo()` refuses it again. `ruff check`: `All checks passed!`.

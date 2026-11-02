@@ -209,7 +209,16 @@ _JSON_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(
 _JSON_STEP_RE: Final[re.Pattern[str]] = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)|\[([0-9]+)\]")
 
 
-def _py_value(locator: str, path: str) -> object:
+def _bound_problem(module: object, path: str, root: Path) -> str | None:
+    """WR46-06 (T-1-28): the imported module's file is `path` in this repository, so that a
+    shadowing copy of the package cannot vouch for values read from another tree."""
+    file = getattr(module, "__file__", None)
+    if not isinstance(file, str) or Path(file).resolve() != (root / path).resolve():
+        return f"{path}: the imported module's file is {file}, not this repository's"
+    return None
+
+
+def _py_value(locator: str, path: str, root: Path = REPO_ROOT) -> object:
     match = _PY_LOCATOR_RE.match(locator)
     if match is None or bool(match.group(1)) != bool(match.group(4)):
         raise LocatorError(f"py locator does not parse: {locator!r}")
@@ -218,6 +227,9 @@ def _py_value(locator: str, path: str) -> object:
         raise LocatorError(f"py locator names an unlisted module: {module_name}")
     if path != "src/" + module_name.replace(".", "/") + ".py":
         raise LocatorError(f"py locator module {module_name} is not {path}")
+    bound = _bound_problem(PY_MODULES[module_name], path, root)
+    if bound is not None:
+        raise LocatorError(bound)
     value = getattr(PY_MODULES[module_name], name)
     return len(value) if match.group(1) else value
 
@@ -227,16 +239,20 @@ GATE_FIELDS: Final[tuple[str, ...]] = ("QUESTION", "OPTIONS", "ASK")
 _GATE_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(r"^([A-Z]+)\[([A-Z0-9_]+)\]$")
 
 
-def gate_value(locator: str, path: str) -> list[str]:
+def gate_value(locator: str, path: str, *, repository_root: Path = REPO_ROOT) -> list[str]:
     """The pinned texts of one gate item, read from the gate module (46-06): `QUESTION[<item>]`
     is its question; `OPTIONS[<item>]` its labels with their descriptions, in order;
     `ASK[<item>]` the header, the multiSelect flag, the question and the options of its
-    AskUserQuestion entry. The caller binds the module to its last-touch commit."""
+    AskUserQuestion entry. The caller binds the module to its last-touch commit; the imported
+    module must be this repository's file (WR46-06)."""
     match = _GATE_LOCATOR_RE.match(locator)
     if match is None or match.group(1) not in GATE_FIELDS:
         raise LocatorError(f"gate locator does not parse: {locator!r}")
     if path != GATE_PATH:
         raise LocatorError(f"gate locator path {path} is not {GATE_PATH}")
+    bound = _bound_problem(g, GATE_PATH, repository_root)
+    if bound is not None:
+        raise LocatorError(bound)
     field, item = match.groups()
     if item not in g.ITEM_IDS:
         raise LocatorError(f"gate locator names an unknown item: {item}")
@@ -272,9 +288,9 @@ def locate(kind: str, locator: str, path: str, commit: str, *, repository_root: 
     if kind not in LOCATOR_KINDS and kind not in DERIVED_KINDS:
         raise LocatorError(f"unknown locator kind: {kind}")
     if kind == "py":
-        return _py_value(locator, path)
+        return _py_value(locator, path, repository_root)
     if kind == "gate":
-        return gate_value(locator, path)
+        return gate_value(locator, path, repository_root=repository_root)
     if kind == "glob":
         return [
             name

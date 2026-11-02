@@ -1098,3 +1098,56 @@ entry removed reports its planted heading (`## Success criteria of Phases 41-45`
 `_derived_table_problem` disarmed lets the real-token present block pass and leaves the free one
 reported only as empty; `_derived_empty_problem` disarmed as well lets it pass; each `undo()`
 restores the report. `ruff check`: `All checks passed!`. Widest line 100.
+
+## Round-1 review fix WR46-06 -- py and gate values bound to this repository and recomputed apart
+
+Finding: `block_problems` recomputed a `gate` block with the renderer's own `gate_value` on the
+same imported module, py FIGs and blocks read the same imported objects in the test, and nothing
+bound an imported module's `__file__` to the cited path (T-1-28, a shadowing worktree).
+
+Fix:
+
+1. `tests/v6_closing_packet.py`: `_bound_problem(module, path, root)` requires
+   `Path(module.__file__).resolve() == (root / path).resolve()`; `_py_value` and `gate_value`
+   raise `LocatorError` otherwise, so a shadowed module is reported by `figure_problems` and
+   `block_problems`, and the renderer refuses to render from it. `locate` passes its
+   `repository_root` through.
+2. `tests/test_v6_closing_packet.py`: `test_py_and_gate_values_recompute_from_the_committed_blobs`
+   executes each cited module afresh from its blob at the cited commit (read by the repository's
+   git reader, written under `tmp_path`, loaded under a name of its own, never the imported
+   object), and compares every py and gate derived block and every py FIG line of the committed
+   packet with it: 72 values (11 py blocks, 42 gate blocks, 19 py FIG lines), over the 4 service
+   modules and the gate module.
+
+Not changed: a py FIG `command` still imports the installed package; its binding to the cited
+commit remains the clean-against-HEAD and last-touch checks, and IN46-06 now runs it.
+
+RED (1): `test_py_and_gate_values_are_bound_to_this_repository` over a draft whose
+`_bound_problem` returned `None` (the check absent):
+
+```
+E       assert [] == ["FIG planted...repository's"]
+1 failed, 1 passed in 5.47s
+```
+
+RED (2): the recompute test with its two comparisons disarmed (`if False:`), failing on its
+planted drift (`assert [] == ['derived STA...cycle_states']`); restored from the scratch copy,
+sha256 equal (73db889a...ab83a):
+
+```
+1 failed in 5.34s
+```
+
+`write_packet()` after the edit left the packet byte-identical.
+
+GREEN, `tests/test_v6_closing_packet.py` alone:
+
+```
+21 passed in 285.97s (0:04:45)
+```
+
+Load-bearing legs, in memory through the `monkeypatch` fixture parameter: a shadow module object
+(file under a sibling `shadowing-worktree` directory) set in `PY_MODULES` makes the planted py FIG
+report the binding problem; `_bound_problem` disarmed lets it pass; the gate module's `__file__`
+set to the shadow makes a planted gate block report it; each `undo()` restores the clean reading.
+`ruff check`: `All checks passed!`. Widest line 100.

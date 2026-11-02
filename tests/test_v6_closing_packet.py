@@ -14,9 +14,12 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import re
 import subprocess
+import sys
+import types
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
@@ -530,6 +533,147 @@ def test_a_derived_block_carries_only_a_pinned_locator(monkeypatch: pytest.Monke
     monkeypatch.undo()
     assert p.block_problems(free, repository_root=ROOT) == [free_table, empty]
     assert p.block_problems(token, repository_root=ROOT) == [token_table]
+
+
+# WR46-06: py and gate values are bound to this repository's files, and recomputed from the
+# committed blobs by a module executed afresh, never the object the renderer imported.
+SHADOW_DIRECTORY: Final[str] = "shadowing-worktree"
+GATE_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(r"^(QUESTION|OPTIONS|ASK)\[([A-Z0-9_]+)\]$")
+# py derived blocks 11, gate derived blocks 42, py FIG lines 19 (measured at the fix).
+COMMITTED_RECOMPUTED: Final[int] = 72
+
+
+def _shadow_file(name: str) -> str:
+    return str(ROOT.parent / SHADOW_DIRECTORY / name)
+
+
+def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    line = p.fig_line("planted_py", "py", f"len({STATES_LOCATOR})", LIFECYCLE_PATH,
+                      repository_root=ROOT)
+    assert p.figure_problems(line, repository_root=ROOT) == []
+    shadow = types.SimpleNamespace(
+        STATES=lifecycle.STATES, __file__=_shadow_file("run_service_lifecycle.py")
+    )
+    monkeypatch.setitem(p.PY_MODULES, "hayes_verify.run_service_lifecycle", shadow)
+    bound = f"{LIFECYCLE_PATH}: the imported module's file is {shadow.__file__}, not this "
+    assert p.figure_problems(line, repository_root=ROOT) == [
+        f"FIG planted_py: {bound}repository's"
+    ]
+    monkeypatch.setattr(p, "_bound_problem", lambda module, path, root: None)
+    assert p.figure_problems(line, repository_root=ROOT) == []
+    monkeypatch.undo()
+    assert p.figure_problems(line, repository_root=ROOT) == []
+
+    block = "\n".join(
+        p.derived_block("PLANTED-G", GATE_PATH, "gate", "QUESTION[ACCEPT]", repository_root=ROOT)
+    )
+    assert p.block_problems(block, repository_root=ROOT) == []
+    monkeypatch.setattr(p.g, "__file__", _shadow_file("v6_closing_gate.py"))
+    shadowed = _shadow_file("v6_closing_gate.py")
+    assert p.block_problems(block, repository_root=ROOT) == [
+        f"derived PLANTED-G: {GATE_PATH}: the imported module's file is {shadowed}, not this "
+        + "repository's"
+    ]
+    monkeypatch.undo()
+    assert p.block_problems(block, repository_root=ROOT) == []
+
+
+def _committed_module(
+    path: str, commit: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> types.ModuleType:
+    """A module executed afresh from the blob of `path` at `commit` (read by the repository's
+    git reader), under a name of its own; never the module object the renderer imported."""
+    full = _full(commit)
+    name = f"committed_{full[:10]}_{Path(path).stem}"
+    target = tmp_path / f"{name}.py"
+    target.write_bytes(_blob_at(full, path).encode("utf-8"))
+    spec = importlib.util.spec_from_file_location(name, target)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _gate_expected(module: types.ModuleType, locator: str) -> list[str]:
+    match = GATE_LOCATOR_RE.match(locator)
+    assert match is not None, locator
+    field, item = match.groups()
+    descriptions = module.OPTION_DESCRIPTIONS[item]
+    options = [f"{label} -- {descriptions[label]}" for label in module.OFFERED_OPTIONS[item]]
+    question = module.QUESTIONS[item]
+    if field == "QUESTION":
+        return [question]
+    if field == "OPTIONS":
+        return options
+    flag = "true" if module.MULTI_SELECT[item] else "false"
+    return [
+        f"header: {module.ITEM_HEADERS[item]}",
+        f"multiSelect: {flag}",
+        f"question: {question}",
+        *(f"option: {line}" for line in options),
+    ]
+
+
+def _recomputed_problems(
+    text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[list[str], int, set[str]]:
+    """Each py or gate derived block and each py FIG line of `text` whose value differs from the
+    module executed afresh from its committed blob; the number checked; the paths executed."""
+    fresh: dict[tuple[str, str], types.ModuleType] = {}
+    imported = {*p.PY_MODULES.values(), p.g}
+
+    def module_at(path: str, commit: str) -> types.ModuleType:
+        if (path, commit) not in fresh:
+            fresh[(path, commit)] = _committed_module(path, commit, tmp_path, monkeypatch)
+        assert fresh[(path, commit)] not in imported, path
+        return fresh[(path, commit)]
+
+    problems: list[str] = []
+    checked = 0
+    for block in p.find_quote_blocks(text):
+        kind, _, locator = block.where.partition(":")
+        if block.kind != "derived" or kind not in ("py", "gate"):
+            continue
+        module = module_at(block.path, block.commit)
+        if kind == "py":
+            expected = [str(value) for value in getattr(module, locator.rpartition(".")[2])]
+        else:
+            expected = _gate_expected(module, locator)
+        if p.unquote(block.lines).split("\n") != expected:
+            problems.append(f"derived {block.ident}")
+        checked += 1
+    for line in text.split("\n"):
+        fig = p.parse_fig_line(line)
+        if fig is None or fig.kind != "py":
+            continue
+        wrapped = fig.locator.startswith("len(")
+        dotted = fig.locator[4:-1] if wrapped else fig.locator
+        value = getattr(module_at(fig.path, fig.commit), dotted.rpartition(".")[2])
+        if fig.value != str(len(value) if wrapped else value):
+            problems.append(f"FIG {fig.ident}")
+        checked += 1
+    return problems, checked, {path for path, _ in fresh}
+
+
+def test_py_and_gate_values_recompute_from_the_committed_blobs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = _committed_bytes().decode("utf-8")
+    problems, checked, paths = _recomputed_problems(text, tmp_path, monkeypatch)
+    assert problems == []
+    assert checked == COMMITTED_RECOMPUTED
+    assert paths == {*(f"src/{name.replace('.', '/')}.py" for name in p.PY_MODULES), GATE_PATH}
+    first = lifecycle.STATES[0]
+    marker = next(b for b in p.find_quote_blocks(text) if b.ident == "STATES").lines[0] + "\n"
+    head, _, tail = text.partition(marker)
+    drifted = head + marker + tail.replace(f"> {first}\n", f"> {first}X\n", 1)
+    drifted = drifted.replace("- FIG lifecycle_states: 9 |", "- FIG lifecycle_states: 8 |", 1)
+    assert drifted != text and "- FIG lifecycle_states: 8 |" in drifted
+    assert _recomputed_problems(drifted, tmp_path, monkeypatch)[0] == [
+        "derived STATES",
+        "FIG lifecycle_states",
+    ]
 
 
 # ---------------------------------------------------------------------------------------------

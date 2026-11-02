@@ -439,6 +439,28 @@ def test_the_skeleton_writer_refuses_to_overwrite_a_ruling(tmp_path: Path) -> No
         assert target.read_bytes() == form.encode("utf-8"), label
 
 
+STALE_PLAN_RE: Final[re.Pattern[str]] = re.compile(r"plan 46-0[0-9]|46-0[0-9]'s")
+
+
+def _stale_messages() -> list[str]:
+    """IN46-02: every problem or refusal message of the gate module that still names a plan as
+    the one that will handle it, or a message constant nothing uses."""
+    names = [name for name in vars(g) if name.endswith(("_PROBLEM", "_REFUSAL"))]
+    source = Path(g.__file__).read_bytes().decode("utf-8")
+    stale = [name for name in names if STALE_PLAN_RE.search(str(getattr(g, name)))]
+    unused = [name for name in names if source.count(name) < 2]
+    return sorted(stale + unused)
+
+
+def test_the_gate_messages_name_no_pending_plan(monkeypatch) -> None:
+    assert _stale_messages() == []
+    planted = "{item}: multi-select item, handled by plan 46-03"
+    monkeypatch.setattr(g, "MULTI_SELECT_BODY_PROBLEM", planted, raising=True)
+    assert _stale_messages() == ["MULTI_SELECT_BODY_PROBLEM"]
+    monkeypatch.undo()
+    assert _stale_messages() == []
+
+
 def test_the_skeleton_writers_byte_check_is_load_bearing(tmp_path: Path, monkeypatch) -> None:
     target = tmp_path / "record.md"
     prose = ["Developer said: let stand. " + TEST_INPUT, ""]

@@ -513,7 +513,7 @@ def decoded_notes(text: str, item: str) -> str | None:
 
 
 def _is_ruling_line(line: str) -> bool:
-    """True when the lower-cased line holds one of the three ruling labels, lower-cased, with no
+    """True when the lower-cased line holds one of the four ruling labels, lower-cased, with no
     letter before its first occurrence, whatever else (space, tab, marker, BOM) precedes it."""
     lowered = line.lower()
     for label in _RULING_LINE_PREFIXES:
@@ -571,9 +571,9 @@ def _notes_problems(text: str, item: str, selected: str) -> list[str]:
     return problems
 
 
-# Until plan 46-03 adds the multi-select grammar, a multi-select item accepts only the sentinel.
+# A multi-select ruling body is the sentinel or opens with its `Options selected` line (46-03).
 MULTI_SELECT_BODY_PROBLEM: Final[str] = (
-    "{item}: multi-select ruling body is not the sentinel (its grammar is plan 46-03's)"
+    "{item}: multi-select ruling body is neither the sentinel nor an Options selected line"
 )
 
 
@@ -909,7 +909,6 @@ def ruled_value(text: str, item: str) -> str:
 # ---------------------------------------------------------------------------------------------
 
 _DATE_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-MULTI_SELECT_REFUSAL: Final[str] = "{item}: multi-select item, handled by plan 46-03"
 
 
 class AnswerRefusedError(ValueError):

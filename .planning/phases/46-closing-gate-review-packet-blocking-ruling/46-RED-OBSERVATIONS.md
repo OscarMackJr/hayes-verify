@@ -933,3 +933,21 @@ GREEN, `tests/test_v6_closing_gate.py` alone: `49 passed in 3.58s`. Load-bearing
 `_is_skeleton_bytes` disarmed through the `monkeypatch` fixture parameter lets the planted file be
 overwritten; after `undo()` it is refused and its bytes are unchanged. `ruff check`:
 `All checks passed!`.
+
+## Round-1 review fix IN46-02 -- stale and dead text in the gate module
+
+Fix: the comment and `MULTI_SELECT_BODY_PROBLEM` no longer name plan 46-03 as pending (the
+message now reads `multi-select ruling body is neither the sentinel nor an Options selected
+line`); the unused `MULTI_SELECT_REFUSAL` is removed; `_is_ruling_line`'s docstring names four
+labels. No test referenced either constant's text.
+
+RED: `test_the_gate_messages_name_no_pending_plan` over the unedited module:
+
+```
+E       AssertionError: assert ['MULTI_SELEC...LECT_REFUSAL'] == []
+1 failed in 0.65s
+```
+
+GREEN, `tests/test_v6_closing_gate.py` alone: `50 passed in 3.42s`. Planted leg, in memory: a
+`MULTI_SELECT_BODY_PROBLEM` naming plan 46-03 set through the `monkeypatch` fixture parameter is
+reported; `undo()` clears it. `ruff check`: `All checks passed!`.

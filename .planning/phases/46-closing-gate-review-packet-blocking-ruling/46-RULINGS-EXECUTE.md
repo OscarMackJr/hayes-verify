@@ -29,3 +29,24 @@ orchestrator's.
 **Option selected (verbatim):** "Use that reading"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01.
+
+## R46-06 -- disposition of the round-1 Warnings (46-REVIEW.md, 2c64686256)
+
+**Question as asked:** "Code review round 1 of Phase 46 (46-REVIEW.md, committed 2c64686256) found 2 Critical, 7 Warning and 6 Info. The 2 Criticals are fixed before the freeze commit K regardless (plan rule). CR46-01: a code-built or wrongly dated record passes gate_problems. CR46-02: lines before a ruled item's ruling heading are never checked. What should happen with the 7 Warnings (WR46-01..07: skeleton overwrite, SC3 vacuous if K = opening commit, gate-block texts not swept for assessment words, no whole-packet assessment sweep, 4 ways around the number sweep, gate/py recomputation not independent, agent-written quotes exempt from sweeps)?"
+
+**Options offered, in order:** "Fix all 7 (Recommended)"; "Fix Criticals only"; "Let me pick per item"
+
+**Option selected (verbatim):** "Fix all 7 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-07 -- disposition of the round-1 Info items
+
+**Question as asked:** "What should happen with the 6 Info items (IN46-01..06)? IN46-01, the stale estimate rows, is refreshed by 46-07 in any case."
+
+**Options offered, in order:** "Fix cheap ones too"; "Leave as disclosed"
+
+**Option selected (verbatim):** "Fix cheap ones too"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01.

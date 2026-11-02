@@ -113,3 +113,24 @@ orchestrator's.
 **Option selected (verbatim):** "Fix cheap ones too"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02.
+
+## R46-14 -- disposition of the round-5 Warnings (46-REVIEW-R5.md, 41ed50b38a)
+
+**Question as asked:** "Review round 5 (46-REVIEW-R5.md, 41ed50b38a) found 0 Critical: no 46-07 or 46-08 step fails in any rehearsed state, decline included, and every bad record is still refused. It found 2 Warnings. WR46R5-01: the round-4 fix-up test still builds its value from the live code plus one, so after K a later commit that removes a refusal code turns test_the_k_route_is_load_bearing red permanently (reproduced: 1 failed). Fix: build it from K's value. WR46R5-02: the adapted ruling-claim pattern is narrower than round 3's (misses an all-capitals claim, a claim broken across a line, and a '.' inside the sentence); a candidate pattern catches all with 0 matches on the packet and 152 pinned texts. Any fix is new code, so the plan rule (last round before 46-07 has 0 Critical) means a short round 6 must follow it. What should happen with the 2 Warnings?"
+
+**Options offered, in order:** "Fix both, then round 6 (Recommended)"; "Carry both as debt, go to 46-07"; "Fix WR46R5-01 only, then round 6"
+
+**Option selected (verbatim):** "Fix both, then round 6 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-15 -- disposition of the round-5 Info items
+
+**Question as asked:** "What should happen with the 4 round-5 Info items? IN46R5-01: one K-tree route fails on a non-ASCII temp path (fix: -X utf8). IN46R5-02: a packet test is red while a cited-module edit is uncommitted; clears on commit. IN46R5-03: 46-07 Task 1 step 2's -k selects 21 of 63 tests, skipping the two K/R rehearsals; step 3 runs the whole file anyway. IN46R5-04: CJK and ASCII Roman numerals pass the number sweep, and the words and invented-id limits are stated in tests but not in the packet. This only applies if a fix round runs."
+
+**Options offered, in order:** "Fix cheap ones too"; "Leave as disclosed"
+
+**Option selected (verbatim):** "Fix cheap ones too"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02.

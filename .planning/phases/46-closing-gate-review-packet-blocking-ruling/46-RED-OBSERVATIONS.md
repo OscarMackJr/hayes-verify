@@ -1717,3 +1717,51 @@ GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes un
 35 passed in 178.63s (0:02:58)
 60 passed in 19.07s
 ```
+
+## Round-3 review fix WR46R3-04 -- the ruling-claim sweep catches an intervening word, the passive and "chose"
+
+Finding: `RULING_CLAIM_RE` needed the verb right after "the developer", had no passive form, and
+had no "chose".
+
+Fix: up to two words may stand between "the developer" and the verb; `<verb> by the developer` is
+caught; the verbs gain `chooses`, `chose` and `chosen`. The verb set is otherwise the round-1 set:
+the assessment words and the further verbs the review proposed (`pick`, `agree`) are outside the
+forms R46-10 named and are not added.
+
+RED, each form through `ruling_text_problems` over the pattern before the fix (a scratchpad probe,
+read-only), every one returning `[]`:
+
+```
+'The developer has accepted the service.' []
+'The developer would have accepted the service.' []
+'The developer already approved the debt.' []
+'Accepted by the developer on the day.' []
+'The option was chosen by the developer.' []
+'Ruled by the developer.' []
+'The developer chose Accept as built.' []
+```
+
+RED: `test_every_ruling_claim_form_is_caught` over the pattern before the fix, failing on its own
+assertion (`[] == ['ruling claim: The developer has accepted']`):
+
+```
+1 failed in 0.70s
+```
+
+Load-bearing leg: the round-1 pattern restored through the `monkeypatch` fixture parameter lets
+all seven plants through; after `undo()` each is caught. The plant after `RULED_INTRO` in the
+committed packet is caught.
+
+Self-trip check, the widened pattern over: the 126 pinned texts, the how statements and the
+pair-rule disclosure, the header statements, the skeleton and the committed packet's scannable
+text: no match in any. In quote bodies of the whole packet it matches twice ("the developer
+ruled", "ruled by the developer"), both in Phase 43 quotes, which are not agent-recorded and so
+not swept.
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes unchanged), then
+`tests/test_v6_closing_gate.py` alone:
+
+```
+36 passed in 178.38s (0:02:58)
+60 passed in 19.07s
+```

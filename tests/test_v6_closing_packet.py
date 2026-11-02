@@ -531,6 +531,41 @@ def test_each_packet_sweep_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
     assert p.unmeasured_number_problems(figure) == [f"line 1: unmeasured number: {figure}"]
 
 
+# WR46R3-04: the ruling-claim forms the round-1 pattern missed, each with the claim it reports: a
+# word or two between "the developer" and the verb, the passive, and "chose".
+CLAIM_FORM_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("The developer has accepted the service.", "The developer has accepted"),
+    ("The developer would have accepted the service.", "The developer would have accepted"),
+    ("The developer already approved the debt.", "The developer already approved"),
+    ("Accepted by the developer on the day.", "Accepted by the developer"),
+    ("The option was chosen by the developer.", "chosen by the developer"),
+    ("Ruled by the developer.", "Ruled by the developer"),
+    ("The developer chose Accept as built.", "The developer chose"),
+)
+ROUND_ONE_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
+    r"\bthe developer (?:rules|ruled|accepts|accepted|selects|selected|approves|approved"
+    r"|decides|decided)\b|^\*\*(?:Option selected|Options selected|Selected)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def test_every_ruling_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
+    claude = _claude()
+    for plant, claim in CLAIM_FORM_PLANTS:
+        assert p.ruling_text_problems(plant, claude) == [f"ruling claim: {claim}"], plant
+    text = _committed_bytes().decode("utf-8")
+    anchor = p.RULED_INTRO + "\n"
+    planted = text.replace(anchor, anchor + "\n" + CLAIM_FORM_PLANTS[3][0] + "\n", 1)
+    assert p.ruling_text_problems(p.scannable_text(planted), claude) == [
+        f"ruling claim: {CLAIM_FORM_PLANTS[3][1]}"
+    ]
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", ROUND_ONE_CLAIM_RE)
+    for plant, _claim in CLAIM_FORM_PLANTS:
+        assert p.ruling_text_problems(plant, claude) == [], plant
+    monkeypatch.undo()
+    assert all(p.ruling_text_problems(plant, claude) for plant, _ in CLAIM_FORM_PLANTS)
+
+
 # WR46-05: the four routes a planted figure took around the number sweep, each now caught.
 SPAN_PLANT: Final[str] = "The gate holds `13/14` answers and `9 of 14 items.md`."
 REFERENCE_SPANS: Final[str] = (

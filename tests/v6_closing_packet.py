@@ -1368,9 +1368,16 @@ def unmeasured_number_problems(scannable: str, known: References | None = None) 
 # The no-ruling sweeps (D46-10, SC1, T-1-07)
 # ---------------------------------------------------------------------------------------------
 
+# WR46R3-04: up to two words may stand between "the developer" and the verb ("has accepted"), the
+# passive form is caught ("accepted by the developer"), and "chose" is a verb of its own.
+RULING_VERBS: Final[str] = (
+    r"(?:rules|ruled|accepts|accepted|selects|selected|approves|approved|decides|decided"
+    r"|chooses|chose|chosen)"
+)
 RULING_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
-    r"\bthe developer (?:rules|ruled|accepts|accepted|selects|selected|approves|approved"
-    r"|decides|decided)\b|^\*\*(?:Option selected|Options selected|Selected)",
+    rf"\bthe developer\b(?:\s+\w+){{0,2}}?\s+{RULING_VERBS}\b"
+    rf"|\b{RULING_VERBS}\s+by\s+the\s+developer\b"
+    r"|^\*\*(?:Option selected|Options selected|Selected)",
     re.IGNORECASE | re.MULTILINE,
 )
 RECOMMENDED_MARK: Final[str] = "(Recommended)"

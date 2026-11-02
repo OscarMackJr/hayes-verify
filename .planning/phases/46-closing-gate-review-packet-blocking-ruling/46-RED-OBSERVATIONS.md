@@ -1684,3 +1684,36 @@ unchanged), then `tests/test_v6_closing_gate.py` alone:
 34 passed in 187.18s (0:03:07)
 60 passed in 19.27s
 ```
+
+## Round-3 review fix WR46R3-03 -- a node id after `::` must name a test defined in its file
+
+Finding: a code span `<tracked path>::<any word>` was removed whole before the digit check, so a
+figure carried in the node suffix passed every sweep.
+
+Fix: `References` also holds `nodes`, the (path, name) of every `def test_...` under tests/ at the
+evaluation commit (`git grep` at that commit). A span with a node id is removed only when its
+path is tracked and `_known_node` finds that test in that file; otherwise the whole span stays in
+the swept line. Test input changed, in a Phase 46 test: `REFERENCE_SPANS` named the node
+`test_x`, which is defined nowhere; it now names `test_the_freeze_commit_line_is_read_exactly`,
+which is defined in that file. Its assertion is unchanged.
+
+RED: `test_a_node_id_names_a_test_defined_in_its_file` over the code before the fix, failing on its
+own assertion (`[] == ['line 1: unmeasured number: Closed: ...::items_13_of_14`.']`):
+
+```
+1 failed in 0.59s
+```
+
+Legs: a real node with digits (`test_the_shard_05_record_is_cited_with_its_figures` in its own
+file) is removed; the same name under the other Phase 46 test file stays and is reported; the
+plant after `RULED_INTRO` in the committed packet is reported. Load-bearing leg: `_known_node`
+disarmed through the `monkeypatch` fixture parameter lets both plants through; after `undo()`
+both are reported.
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes unchanged), then
+`tests/test_v6_closing_gate.py` alone:
+
+```
+35 passed in 178.63s (0:02:58)
+60 passed in 19.07s
+```

@@ -1277,10 +1277,12 @@ def _is_marker(line: str) -> bool:
 
 class References(NamedTuple):
     """WR46R2-02: what a code span may name: a tracked path or directory, or the bare name of a
-    tracked file, at the evaluation commit."""
+    tracked file, at the evaluation commit; WR46R3-03: and a node id, as the (path, name) of each
+    test defined under tests/ there."""
 
     paths: frozenset[str]
     names: frozenset[str]
+    nodes: frozenset[tuple[str, str]]
 
 
 @functools.cache
@@ -1292,9 +1294,18 @@ def _references_at(root: Path, commit: str) -> References:
         for parts in (name.split("/") for name in files)
         for end in range(1, len(parts))
     }
+    code, out = _git(str(root), "grep", "-o", "-E", r"def test_[A-Za-z0-9_]+", commit, "--",
+                     "tests")
+    if code not in (0, 1):
+        raise OSError(f"git grep exited {code}")
+    nodes = set()
+    for line in out.decode("utf-8").split("\n")[:-1]:
+        path, _, found = line.removeprefix(commit + ":").partition(":")
+        nodes.add((path, found.removeprefix("def ")))
     return References(
         frozenset(files) | frozenset(directories),
         frozenset(name.rsplit("/", 1)[-1] for name in files),
+        frozenset(nodes),
     )
 
 
@@ -1304,11 +1315,17 @@ def references(root: Path = REPO_ROOT) -> References:
     return _references_at(root, evaluation_commit(root) or head_commit(root))
 
 
+def _known_node(path: str, node: str, known: References) -> bool:
+    """WR46R3-03: no node id, or one naming a test defined in `path`."""
+    return not node or (path, node) in known.nodes
+
+
 def _known_reference(span: str, known: References) -> bool:
-    """A span that names a tracked path or directory (a node id after `::` aside), or the bare
-    name of a tracked file."""
+    """A span that names a tracked path or directory, with a node id after `::` only when that
+    node is a test defined in that file, or the bare name of a tracked file."""
     if "/" in span:
-        return span.split("::", 1)[0] in known.paths
+        path, _, node = span.partition("::")
+        return path in known.paths and _known_node(path, node, known)
     return span in known.names
 
 

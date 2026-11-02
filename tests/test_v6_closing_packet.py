@@ -534,7 +534,8 @@ def test_each_packet_sweep_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
 # WR46-05: the four routes a planted figure took around the number sweep, each now caught.
 SPAN_PLANT: Final[str] = "The gate holds `13/14` answers and `9 of 14 items.md`."
 REFERENCE_SPANS: Final[str] = (
-    "See `tests/test_v6_closing_gate.py::test_x`, `45-07-SUMMARY.md` and "
+    "See `tests/test_v6_closing_gate.py::test_the_freeze_commit_line_is_read_exactly`, "
+    "`45-07-SUMMARY.md` and "
     "`.planning/phases/40-six-shard-governed-suite`."
 )
 HEADING_PLANT: Final[str] = "### 13 of 14 debt items are closed"
@@ -652,6 +653,30 @@ def test_the_round_two_routes_around_the_number_sweep_are_closed(
     assert p.block_problems(schemas(DERIVED_ID_PLANT), repository_root=ROOT) == []
     monkeypatch.undo()
     assert p.block_problems(schemas(DERIVED_ID_PLANT), repository_root=ROOT) == [derived_row]
+
+
+# WR46R3-03: a node id after `::` is removed only with its path, and only when it names a test
+# defined in that file at the evaluation commit; any other suffix stays in the swept line.
+NODE_PLANT: Final[str] = "Closed: `tests/test_v6_closing_gate.py::items_13_of_14`."
+REAL_NODE: Final[str] = (
+    "See `tests/test_v6_closing_packet.py::test_the_shard_05_record_is_cited_with_its_figures`."
+)
+OTHER_FILE_NODE: Final[str] = REAL_NODE.replace("closing_packet", "closing_gate")
+
+
+def test_a_node_id_names_a_test_defined_in_its_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    for plant in (NODE_PLANT, OTHER_FILE_NODE):
+        assert _number_problems([plant]) == [f"line 1: unmeasured number: {plant}"], plant
+    assert _number_problems([REAL_NODE]) == []
+    text = _committed_bytes().decode("utf-8")
+    anchor = p.RULED_INTRO + "\n"
+    assert text.count(anchor) == 1
+    planted = p.scannable_text(text.replace(anchor, anchor + "\n" + NODE_PLANT + "\n", 1))
+    assert [x for x in p.unmeasured_number_problems(planted) if NODE_PLANT in x]
+    monkeypatch.setattr(p, "_known_node", lambda path, node, known: True)
+    assert _number_problems([NODE_PLANT, OTHER_FILE_NODE]) == []
+    monkeypatch.undo()
+    assert len(_number_problems([NODE_PLANT, OTHER_FILE_NODE])) == 2
 
 
 def _planted_present(ident: str, locator: str) -> str:

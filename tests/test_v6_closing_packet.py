@@ -13,6 +13,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import fnmatch
+import functools
 import hashlib
 import importlib.util
 import json
@@ -20,6 +21,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import types
 from collections.abc import Callable
 from pathlib import Path
@@ -114,7 +116,7 @@ def test_every_quote_block_equals_its_source() -> None:
     derived = blocks["STATES"]
     assert derived.kind == "derived" and derived.where == f"py:{STATES_LOCATOR}"
     assert derived.commit == _object(LIFECYCLE_PATH)[:10]
-    assert p.unquote(derived.lines).split("\n") == list(lifecycle.STATES)
+    assert p.unquote(derived.lines).split("\n") == list(_states())
     table = {**p.QUOTES, "PLANTED-Q": PLANTED_QUOTE}
     assert p.block_problems(text, repository_root=ROOT, quotes=table) == []
 
@@ -123,7 +125,7 @@ def test_every_quote_block_equals_its_source() -> None:
         assert block.lines[0] in scanned and block.lines[-1] in scanned
         assert not any(line in scanned for line in block.lines[1:-1]), block.ident
 
-    head, marker, tail = text.rpartition("> " + lifecycle.STATES[0])
+    head, marker, tail = text.rpartition("> " + _states()[0])
     altered = head + marker + "X" + tail
     assert p.block_problems(altered, repository_root=ROOT, quotes=table) == [
         "derived STATES: body differs from its recomputation"
@@ -211,8 +213,7 @@ def _independent_value(fig: p.Fig) -> str:
         wrapped = fig.locator.startswith("len(")
         dotted = fig.locator[4:-1] if wrapped else fig.locator
         module_name, _, attribute = dotted.rpartition(".")
-        value = getattr(_import(module_name), attribute)
-        return str(len(value) if wrapped else value)
+        return str(_code_value(module_name, attribute, count=wrapped))
     if fig.kind == "glob":
         listing = reader.read_tree(ident, repository_root=ROOT)
         names = [f"{fig.path}/{item.name}" for item in listing]
@@ -240,6 +241,171 @@ def _import(module_name: str) -> object:
         "hayes_verify.run_service_request": request,
         "hayes_verify.run_service_terminal": terminal,
     }[module_name]
+
+
+ENTRY_MODULE: Final[str] = "hayes_verify.run_service_entry"
+SERVICE_MODULES: Final[tuple[str, ...]] = (
+    "hayes_verify.run_service_entry",
+    "hayes_verify.run_service_lifecycle",
+    "hayes_verify.run_service_request",
+    "hayes_verify.run_service_terminal",
+)
+
+
+def _code_value(module_name: str, attribute: str, *, count: bool = False) -> object:
+    """WR46R4-01: a constant of a service module (its length when `count`), read apart from the
+    renderer: before K by direct import; from K on, from K's own tree (`_k_values`)."""
+    freeze = _freeze()
+    if freeze is None:
+        value = getattr(_import(module_name), attribute)
+        return len(value) if count else value
+    entry = _k_values(freeze)[module_name][attribute]
+    if count:
+        return entry["len"]
+    return tuple(entry["items"]) if "items" in entry else entry["scalar"]
+
+
+# WR46R4-01: from K on, the independent routes read K's own tree by a route of this file alone:
+# K's `src` is written out through the repository's git reader, one tree and one blob at a time,
+# each blob's id recomputed here, and K_VALUES_PROGRAM is run by the venv interpreter in isolated
+# mode. Nothing is shared with the packet module's frozen report (FROZEN_PROGRAM,
+# write_frozen_tree, frozen_report).
+K_EXPORT_PREFIX: Final[str] = "v6t-"
+# Run as `<venv python> -I -B -c K_VALUES_PROGRAM <tree>/src <module names>`.
+K_VALUES_PROGRAM: Final[str] = r"""
+import importlib, json, sys
+sys.path.insert(0, sys.argv[1])
+found = {}
+for name in json.loads(sys.argv[2]):
+    module = importlib.import_module(name)
+    values = {}
+    for attribute, value in vars(module).items():
+        if not attribute.isupper():
+            continue
+        entry = {}
+        if isinstance(value, (int, str)) and not isinstance(value, bool):
+            entry["scalar"] = value
+        if isinstance(value, (list, tuple)):
+            entry["items"] = [str(item) for item in value]
+        try:
+            entry["len"] = len(value)
+        except TypeError:
+            pass
+        values[attribute] = entry
+    found[name] = {"file": module.__file__, "values": values}
+loaded = [getattr(module, "__file__", None) for module in list(sys.modules.values())]
+print(json.dumps({"modules": found, "loaded": sorted(file for file in loaded if file)}))
+"""
+# Prepended to a py FIG command's program, run over K's tree; the suffix prints the module's file.
+K_COMMAND_PREFIX: Final[str] = "import sys; sys.path.insert(0, sys.argv[1]); "
+K_COMMAND_SUFFIX: Final[str] = "; print(m.__file__)"
+
+
+def _write_src(freeze: str, target: Path) -> int:
+    """Every blob under `src` at `freeze`, written into `target` by the reader's tree walk, each
+    blob's id recomputed before it is written; the number written."""
+    tree = _entry(reader.read_commit(freeze, repository_root=ROOT)["tree"], "src", "40000")
+    pending, written = [(tree, "src")], 0
+    while pending:
+        tree, prefix = pending.pop()
+        for item in reader.read_tree(tree, repository_root=ROOT):
+            name = f"{prefix}/{item.name}"
+            if item.mode == "40000":
+                pending.append((item.object_id, name))
+                continue
+            assert item.mode in ("100644", "100755"), name
+            data = reader.read_blob_bytes(item.object_id, repository_root=ROOT)
+            header = b"blob " + str(len(data)).encode("ascii") + b"\0"
+            assert hashlib.sha1(header + data, usedforsecurity=False).hexdigest() == (
+                item.object_id
+            ), name
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            (target / name).write_bytes(data)
+            written += 1
+    return written
+
+
+def _module_file(tree: Path, module_name: str) -> Path:
+    return tree / "src" / (module_name.replace(".", "/") + ".py")
+
+
+def _k_binding_problems(report: dict[str, object]) -> list[str]:
+    """A service module not imported from its file in the written tree, or any module imported
+    from this repository's own `src` or `tests`."""
+    tree = Path(str(report["tree"]))
+    modules: dict[str, dict[str, object]] = report["modules"]  # type: ignore[assignment]
+    problems = [
+        f"{name}: imported from {modules[name]['file'] if name in modules else None}"
+        for name in SERVICE_MODULES
+        if name not in modules or Path(str(modules[name]["file"])) != _module_file(tree, name)
+    ]
+    own = [(ROOT / "src").resolve(), (ROOT / "tests").resolve()]
+    loaded: list[str] = report["loaded"]  # type: ignore[assignment]
+    problems += [
+        f"{file}: imported from this repository"
+        for file in loaded
+        if any(Path(file).is_relative_to(base) for base in own)
+    ]
+    return problems
+
+
+def _k_report(freeze: str) -> dict[str, object]:
+    """K_VALUES_PROGRAM's report over K's own `src`, with the tree it ran over."""
+    with tempfile.TemporaryDirectory(prefix=K_EXPORT_PREFIX) as scratch:
+        tree = Path(scratch).resolve()
+        assert _write_src(freeze, tree) > 0
+        completed = subprocess.run(
+            [str(INTERPRETER), "-I", "-B", "-c", K_VALUES_PROGRAM, str(tree / "src"),
+             json.dumps(list(SERVICE_MODULES))],
+            capture_output=True, check=True, timeout=300,
+        )
+    report: dict[str, object] = json.loads(completed.stdout.decode("utf-8").splitlines()[-1])
+    report["tree"] = str(tree)
+    return report
+
+
+@functools.cache
+def _k_values_at(freeze: str) -> dict[str, dict[str, dict[str, object]]]:
+    report = _k_report(freeze)
+    assert _k_binding_problems(report) == [], freeze
+    modules: dict[str, dict[str, object]] = report["modules"]  # type: ignore[assignment]
+    return {name: modules[name]["values"] for name in SERVICE_MODULES}  # type: ignore[misc]
+
+
+def _k_values(freeze: str) -> dict[str, dict[str, dict[str, object]]]:
+    """Every constant of the service modules in K's own tree, once per full commit."""
+    assert re.fullmatch(r"[0-9a-f]{40}", freeze), freeze
+    return _k_values_at(freeze)
+
+
+def _k_command_output(command: str, freeze: str) -> str:
+    """WR46R4-01: a py FIG command's program run over K's own `src`; its module must be imported
+    from that tree."""
+    argv = shlex.split(command)
+    assert argv[:3] == COMMAND_HEAD and len(argv) == 4, command
+    imported = re.match(r"import ([a-z_.]+) as m; ", argv[3])
+    assert imported is not None, command
+    with tempfile.TemporaryDirectory(prefix=K_EXPORT_PREFIX) as scratch:
+        tree = Path(scratch).resolve()
+        _write_src(freeze, tree)
+        completed = subprocess.run(
+            [str(INTERPRETER), "-I", "-B", "-c", K_COMMAND_PREFIX + argv[3] + K_COMMAND_SUFFIX,
+             str(tree / "src")],
+            capture_output=True, check=True, timeout=120,
+        )
+    value, file = completed.stdout.decode("utf-8").strip().splitlines()
+    assert Path(file) == _module_file(tree, imported.group(1)), file
+    return value
+
+
+def _figure_output(fig: p.Fig) -> str:
+    """The output of `fig`'s regenerated command: from K on a py command runs over K's own tree
+    (WR46R4-01); every other command reads by object id, so it runs as written."""
+    command = _checked_command(fig)
+    freeze = _freeze()
+    if fig.kind == "py" and freeze is not None:
+        return _k_command_output(command, freeze)
+    return _command_output(command)
 
 
 def _check_fig(fig: p.Fig) -> None:
@@ -368,7 +534,7 @@ def test_one_figure_command_of_each_kind_reproduces_its_value() -> None:
         first.setdefault(fig.kind, fig)
     assert set(first) == set(p.LOCATOR_KINDS)
     for kind, fig in first.items():
-        assert _command_output(_checked_command(fig)) == fig.value, (kind, fig.ident)
+        assert _figure_output(fig) == fig.value, (kind, fig.ident)
     drifted = first["json"]._replace(value=str(int(first["json"].value) + 1))
     assert _command_output(_checked_command(drifted)) != drifted.value
 
@@ -909,7 +1075,7 @@ def test_py_and_gate_values_recompute_from_the_committed_blobs(
     assert problems == []
     assert checked == COMMITTED_RECOMPUTED
     assert paths == {*(f"src/{name.replace('.', '/')}.py" for name in p.PY_MODULES), GATE_PATH}
-    first = lifecycle.STATES[0]
+    first = _states()[0]
     marker = next(b for b in p.find_quote_blocks(text) if b.ident == "STATES").lines[0] + "\n"
     head, _, tail = text.partition(marker)
     drifted = head + marker + tail.replace(f"> {first}\n", f"> {first}X\n", 1)
@@ -935,30 +1101,56 @@ def _figs(text: str) -> dict[str, p.Fig]:
     return found
 
 
+SERVICE_COUNTS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("lifecycle_states", "hayes_verify.run_service_lifecycle", "STATES"),
+    ("blocked_codes", "hayes_verify.run_service_terminal", "BLOCKED_CODES"),
+    ("failed_codes", "hayes_verify.run_service_terminal", "FAILED_CODES"),
+    ("stop_codes", "hayes_verify.run_service_terminal", "STOP_CODES"),
+    ("validator_finding_codes", "hayes_verify.run_service_terminal", "VALIDATOR_FINDING_CODES"),
+    ("seal_finding_codes", "hayes_verify.run_service_terminal", "SEAL_FINDING_CODES"),
+    ("replay_finding_codes", "hayes_verify.run_service_entry", "REPLAY_FINDING_CODES"),
+    ("applicability_file_codes", "hayes_verify.run_service_entry", "APPLICABILITY_FILE_CODES"),
+    ("refusal_codes", "hayes_verify.run_service_request", "REFUSAL_CODES"),
+    ("request_refusal_codes", "hayes_verify.run_service_request", "REQUEST_REFUSAL_CODES"),
+    ("profile_refusal_codes", "hayes_verify.run_service_request", "PROFILE_REFUSAL_CODES"),
+    ("authorization_refusal_codes", "hayes_verify.run_service_request",
+     "AUTHORIZATION_REFUSAL_CODES"),
+)
+SERVICE_EXITS: Final[tuple[str, ...]] = (
+    "EXIT_RUN_SEALED",
+    "EXIT_RUN_BLOCKED",
+    "EXIT_RUN_FAILED",
+    "EXIT_REQUEST_JOURNALED",
+    "EXIT_STORE_REFUSED",
+    "EXIT_APPLICABILITY_FILE_REFUSED",
+    "EXIT_ARGUMENTS_REFUSED",
+)
+
+
+def _states() -> tuple[str, ...]:
+    return tuple(_code_value(LIFECYCLE_MODULE, "STATES"))  # type: ignore[arg-type]
+
+
+def _entry_text() -> str:
+    """The entry module's text: its working bytes before K; its blob at K from K on."""
+    freeze = _freeze()
+    if freeze is None:
+        return (ROOT / ENTRY_PATH).read_bytes().decode("utf-8")
+    return _blob_at(freeze, ENTRY_PATH)
+
+
 def _service_expected() -> dict[str, int]:
-    """The service figures by direct import of the src constants, apart from the renderer."""
-    source = (ROOT / ENTRY_PATH).read_bytes().decode("utf-8")
+    """The service figures apart from the renderer: by direct import of the src constants before
+    K, and from K's own tree from K on (WR46R4-01)."""
+    figures: dict[str, int] = {
+        ident: _code_value(module_name, name, count=True)  # type: ignore[misc]
+        for ident, module_name, name in SERVICE_COUNTS
+    }
+    figures["command_flags"] = len(re.findall(r'"--[a-z-]+": "', _entry_text()))
+    for name in SERVICE_EXITS:
+        figures[name.lower()] = _code_value(ENTRY_MODULE, name)  # type: ignore[assignment]
     return {
-        "lifecycle_states": len(lifecycle.STATES),
-        "blocked_codes": len(terminal.BLOCKED_CODES),
-        "failed_codes": len(terminal.FAILED_CODES),
-        "stop_codes": len(terminal.STOP_CODES),
-        "validator_finding_codes": len(terminal.VALIDATOR_FINDING_CODES),
-        "seal_finding_codes": len(terminal.SEAL_FINDING_CODES),
-        "replay_finding_codes": len(service_entry.REPLAY_FINDING_CODES),
-        "applicability_file_codes": len(service_entry.APPLICABILITY_FILE_CODES),
-        "refusal_codes": len(request.REFUSAL_CODES),
-        "request_refusal_codes": len(request.REQUEST_REFUSAL_CODES),
-        "profile_refusal_codes": len(request.PROFILE_REFUSAL_CODES),
-        "authorization_refusal_codes": len(request.AUTHORIZATION_REFUSAL_CODES),
-        "command_flags": len(re.findall(r'"--[a-z-]+": "', source)),
-        "exit_run_sealed": service_entry.EXIT_RUN_SEALED,
-        "exit_run_blocked": service_entry.EXIT_RUN_BLOCKED,
-        "exit_run_failed": service_entry.EXIT_RUN_FAILED,
-        "exit_request_journaled": service_entry.EXIT_REQUEST_JOURNALED,
-        "exit_store_refused": service_entry.EXIT_STORE_REFUSED,
-        "exit_applicability_file_refused": service_entry.EXIT_APPLICABILITY_FILE_REFUSED,
-        "exit_arguments_refused": service_entry.EXIT_ARGUMENTS_REFUSED,
+        **figures,
         "schema_files": sum(
             fnmatch.fnmatchcase(name, SCHEMA_GLOB)
             for name in _git("ls-tree", "-r", "--name-only", _evaluation(), "--", "schemas").split()
@@ -1029,7 +1221,7 @@ def test_service_figures_are_derived_by_code() -> None:
     assert p.figure_problems(rendered, repository_root=ROOT) == []
     section = p.packet_section(rendered, p.HEADING_SERVICE)
     blocks = {block.ident: block for block in p.find_quote_blocks(section)}
-    assert p.unquote(blocks["STATES"].lines).split("\n") == list(lifecycle.STATES)
+    assert p.unquote(blocks["STATES"].lines).split("\n") == list(_states())
     flags = p.unquote(blocks["FLAGS"].lines).split("\n")
     assert len(flags) == SERVICE_FIGURES["command_flags"] and flags[-1] == "--retained-set"
     command = p.unquote(blocks["SVC-COMMAND"].lines)
@@ -1042,6 +1234,106 @@ def test_service_figures_are_derived_by_code() -> None:
     assert p.figure_problems(drifted, repository_root=ROOT) == [
         f"FIG stop_codes: value 12 != {line.value}"
     ]
+
+
+def _later_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR46R4-01, planted in memory: a later commit that changes cited values, as the imported
+    modules and the entry module's working bytes would show it: one more refusal code, lifecycle
+    state and stop code, another exit code, and one more flag-table match."""
+    module = sys.modules[__name__]
+    later = {
+        "request": ("REFUSAL_CODES", (*request.REFUSAL_CODES, "SVC_LATER_PLANTED")),
+        "lifecycle": ("STATES", (*lifecycle.STATES, "LATER_PLANTED")),
+        "terminal": ("STOP_CODES", (*terminal.STOP_CODES, "STOP_LATER_PLANTED")),
+        "service_entry": ("EXIT_ARGUMENTS_REFUSED", 36),
+    }
+    for alias, (name, value) in later.items():
+        real = getattr(module, alias)
+        shadow = types.SimpleNamespace(**{key: getattr(real, key) for key in dir(real)
+                                          if key.isupper()})
+        setattr(shadow, name, value)
+        monkeypatch.setattr(module, alias, shadow)
+    source = (ROOT / ENTRY_PATH).read_bytes() + b'\n# "--later-planted": "x"\n'
+    real_entry = module._entry_text
+    monkeypatch.setattr(module, "_entry_text", lambda: real_entry() if _freeze() else
+                        source.decode("utf-8"))
+
+
+def _py_figs() -> list[p.Fig]:
+    return [fig for fig in _figs(_committed_bytes().decode("utf-8")).values() if fig.kind == "py"]
+
+
+def test_a_later_value_change_moves_no_independent_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    # WR46R4-01: from K on, a later change to a cited value (planted in memory in the imported
+    # modules and the entry module's working bytes) moves none of the independent routes; they
+    # read K's own tree. Before K the same plant moves them: they are the imports, not the
+    # renderer's route. Before K, HEAD stands in for K.
+    module = sys.modules[__name__]
+    packet_states = p.unquote(
+        next(b for b in p.find_quote_blocks(_committed_bytes().decode("utf-8"))
+             if b.ident == "STATES").lines
+    ).split("\n")
+    _later_values(monkeypatch)
+    if _freeze() is None:
+        moved = _service_expected()
+        for ident in ("refusal_codes", "lifecycle_states", "stop_codes", "command_flags"):
+            assert moved[ident] == SERVICE_FIGURES[ident] + 1, ident
+        assert moved["exit_arguments_refused"] == 36
+        assert any(_independent_value(fig) != fig.value for fig in _py_figs())
+    freeze = _freeze() or _head()
+    monkeypatch.setattr(module, "_freeze", lambda: freeze)
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+    assert _service_expected() == SERVICE_FIGURES
+    assert all(_independent_value(fig) == fig.value for fig in _py_figs())
+    assert list(_states()) == packet_states
+    fig = _py_figs()[0]
+    assert _figure_output(fig) == fig.value
+
+
+def _imported_value(module_name: str, attribute: str, *, count: bool = False) -> object:
+    """The before-K route alone, at every point: the round-3 reading of the routes."""
+    value = getattr(_import(module_name), attribute)
+    return len(value) if count else value
+
+
+def test_the_k_route_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # WR46R4-01: with the routes read by import alone, the later values move them from K on;
+    # with the K route they do not. And K's tree is bound: a module imported from this repository
+    # is refused, for the values and for a py command alike.
+    module = sys.modules[__name__]
+    freeze = _freeze() or _head()
+
+    def at_k() -> None:
+        _later_values(monkeypatch)
+        monkeypatch.setattr(module, "_freeze", lambda: freeze)
+        monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+
+    at_k()
+    monkeypatch.setattr(module, "_code_value", _imported_value)
+    assert _service_expected()["refusal_codes"] == SERVICE_FIGURES["refusal_codes"] + 1
+    monkeypatch.undo()
+    at_k()
+    assert _service_expected() == SERVICE_FIGURES
+
+    report = _k_report(freeze)
+    assert _k_binding_problems(report) == []
+    modules = report["modules"]
+    assert isinstance(modules, dict)
+    live = str((ROOT / LIFECYCLE_PATH).resolve())
+    planted = {**report, "modules": {**modules, LIFECYCLE_MODULE: {"file": live}}}
+    assert _k_binding_problems(planted) == [f"{LIFECYCLE_MODULE}: imported from {live}"]
+    monkeypatch.setattr(module, "SERVICE_MODULES", ())
+    assert _k_binding_problems(planted) == []
+    monkeypatch.undo()
+    assert _k_binding_problems(planted) != []
+
+    command = _checked_command(_py_figs()[0])
+    assert _k_command_output(command, freeze) == _py_figs()[0].value
+    monkeypatch.setattr(module, "K_COMMAND_PREFIX", "")
+    with pytest.raises(AssertionError):
+        _k_command_output(command, freeze)
+    monkeypatch.undo()
+    assert _k_command_output(command, freeze) == _py_figs()[0].value
 
 
 PHASE_REPORTS: Final[dict[str, str]] = {
@@ -1611,11 +1903,15 @@ def _committed_bytes() -> bytes:
     return p.g.PACKET_PATH.read_bytes()
 
 
+def _freeze() -> str | None:
+    """K once the ledger on disk records it, else None."""
+    return p.g.freeze_commit(p.g.LEDGER_PATH.read_bytes().decode("utf-8"))
+
+
 def _evaluation() -> str:
     """CR46R2-01: the commit the packet's citations are proven at: K once the ledger on disk
     records it, else HEAD."""
-    recorded = p.g.freeze_commit(p.g.LEDGER_PATH.read_bytes().decode("utf-8"))
-    return recorded or _head()
+    return _freeze() or _head()
 
 
 def _cited_sources(text: str) -> list[tuple[str, str, str]]:

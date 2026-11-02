@@ -1925,3 +1925,49 @@ Fix: line 53 now reads "stages its files first, then re-runs `write_packet()`, t
 packet in the". Line-neutral: `git diff --numstat` gives `1 1`; the plan holds 189 lines, 0
 carriage returns and the same 10 non-ASCII bytes before and after. No check is added, so there is
 no RED.
+
+## Round-4 review fix WR46R4-01 -- from K on the independent routes read K's own tree
+
+Finding: after K, `_service_expected`, `_independent_value` (`_import`), the `STATES` legs and
+the py FIG commands read the live modules, so a later change to a cited value turned the packet
+tests red for good.
+
+Fix (`tests/test_v6_closing_packet.py` only; the packet module and the packet are unchanged):
+
+- `_code_value` reads a service-module constant by direct import before K, as before, and from K
+  on from `_k_values(K)`. `_service_expected`, `_independent_value` and the four `STATES` legs
+  (`_states()`) go through it; the entry text for `command_flags` is its blob at K from K on.
+- `_k_values` is a route of this file alone: `_write_src` writes K's `src` through the
+  repository's git reader, one tree and one blob at a time, recomputing each blob id;
+  `K_VALUES_PROGRAM` runs under `-I -B`; `_k_binding_problems` refuses a service module not
+  imported from its file in that tree, or any module from this repository's `src` or `tests`.
+  It shares nothing with `FROZEN_PROGRAM`, `write_frozen_tree` or `frozen_report`.
+- From K on, a py FIG command's own program runs over K's `src` (`_k_command_output`), with
+  its module's file checked against that tree.
+
+RED: `test_a_later_value_change_moves_no_independent_route` with `_code_value` reading the
+imports at every point, failing on its own assertion (`_service_expected() == SERVICE_FIGURES`
+at a planted K, with the later values planted in memory):
+
+```
+E     {'exit_arguments_refused': 36} != {'exit_arguments_refused': 35}
+E     {'stop_codes': 12} != {'stop_codes': 11}
+E     {'lifecycle_states': 10} != {'lifecycle_states': 9}
+E     {'refusal_codes': 22} != {'refusal_codes': 21}
+1 failed in 1.05s
+```
+
+Load-bearing legs (`test_the_k_route_is_load_bearing`, `monkeypatch` fixture parameter):
+`_code_value` set to the import route lets the later refusal code through at K, and after `undo()`
+it is not read; a planted live lifecycle file is refused by `_k_binding_problems`, passes with
+`SERVICE_MODULES` emptied, and is refused again after `undo()`; with `K_COMMAND_PREFIX` emptied
+the py command imports this repository's module and is refused, and after `undo()` it reproduces
+the FIG value. Before K the same plant moves every route, so they stay apart from the renderer.
+
+GREEN, the two new tests, then each file alone:
+
+```
+2 passed in 20.43s
+39 passed in 206.62s (0:03:26)
+63 passed in 59.97s
+```

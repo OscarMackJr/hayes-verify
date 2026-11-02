@@ -1765,3 +1765,34 @@ GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes un
 36 passed in 178.38s (0:02:58)
 60 passed in 19.07s
 ```
+
+## Round-3 review fix IN46R3-02 -- committed bytes are read with `git cat-file blob`
+
+Finding: `blob_at` ran `git show <rev>:<path>`, which stats its argument as a worktree path and
+fails under a long checkout path on Windows.
+
+Fix: `blob_at` runs `git cat-file blob <rev>:<path>`. The two `rev-parse <rev>:<path>` calls (in
+`content_id` and in `test_sources_are_cited_by_content_not_by_commit`) gain `--verify`. No check is
+added, so there is no test RED. Evidence instead, from a scratchpad probe over a `git clone
+--shared` of 62fe496ffb whose path to the Phase 45 report is 232 characters, with
+`core.longpaths false`, the code before the fix (the clone's own tests) and after it (this
+working tree):
+
+```
+== old code (clone's tests, at 62fe496ffb)
+full path length 232
+blob_at ERROR git show exited 128 | git show exit 128
+content_id OK a5e979c3c7
+== new code (repo working tests)
+full path length 232
+blob_at OK 9290
+content_id OK a5e979c3c7
+```
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes unchanged), then
+`tests/test_v6_closing_gate.py` alone:
+
+```
+36 passed in 182.96s (0:03:02)
+60 passed in 19.36s
+```

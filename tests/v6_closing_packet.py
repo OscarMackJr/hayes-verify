@@ -135,7 +135,7 @@ def _fixed(root: Path, commit: str) -> str:
 
 def blob_at(root: Path, commit: str, path: str) -> bytes:
     """The bytes of `path` as committed at `commit`."""
-    return _git_out(root, "show", f"{_fixed(root, commit)}:{path}")
+    return _git_out(root, "cat-file", "blob", f"{_fixed(root, commit)}:{path}")
 
 
 def short(commit: str) -> str:
@@ -252,7 +252,7 @@ def content_id(root: Path, path: str, at: str | None) -> str:
     """The object id of `path` (a blob, or a tree for a directory): at the commit `at`, or, when
     `at` is None, of the working tree's content, computed as git computes it."""
     if at is not None:
-        return _git_out(root, "rev-parse", f"{at}:{path}").decode("ascii").strip()
+        return _git_out(root, "rev-parse", "--verify", f"{at}:{path}").decode("ascii").strip()
     modes = index_modes(root, path)
     if list(modes) == [path]:
         return _working_blob_id(root, path)

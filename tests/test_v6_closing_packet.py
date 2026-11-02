@@ -1628,7 +1628,7 @@ def test_sources_are_cited_by_content_not_by_commit() -> None:
     cited = _cited_sources(text)
     assert len(cited) == CITED_SOURCES
     for name, path, ident in cited:
-        full = _git("rev-parse", f"{at}:{path}").strip()
+        full = _git("rev-parse", "--verify", f"{at}:{path}").strip()
         assert ident == full[:10], name
         assert _git("cat-file", "-t", full).strip() in ("blob", "tree"), name
 

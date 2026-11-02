@@ -832,3 +832,37 @@ That is 16 from the packet file and 43 from the gate file, the 46-04 count.
 
 `ruff check` over the two edited Python files: `All checks passed!`. S9 holds: the longest lines
 are 99 and 100.
+
+## Round-1 review fix CR46-01 -- a rehearsed form is no ruling
+
+Finding: `gate_problems` and the committed-record check passed `rehearse("all_accept")`, a record
+built by code alone and dated `SYNTHETIC_PROVENANCE_DATE`; any calendar date passed too.
+
+Fix: `rehearsal_problems(text)` reports an answered item dated `SYNTHETIC_PROVENANCE_DATE`, an
+answered item dated outside `[PHASE_OPENING_DATE, today]` (`PHASE_OPENING_DATE = 2026-11-01`, the
+date of the context commit 67d7f1d1e5; today is the later of the local and the UTC date), and the
+`REHEARSAL_TEXT` tag anywhere. `gate_problems(text)` appends it; `gate_problems(text,
+rehearsal=True)` is the in-memory rehearsal's reading and drops it. The committed-record check
+asserts `rehearsal_problems(text) == []` on the record on disk. The rehearsal tests now call the
+rehearsal reading explicitly. The skeleton still gives 13 problems.
+
+RED: the two new tests and the twin's new negative leg ran over a draft whose
+`rehearsal_problems` returned `[]` (the check absent). Each failed on its own assertion, for
+example `assert [] != []` in the twin:
+
+```
+15 failed, 30 passed in 3.19s
+```
+
+GREEN, `tests/test_v6_closing_gate.py` alone:
+
+```
+45 passed in 3.21s
+```
+
+Load-bearing legs, in memory through the `monkeypatch` fixture parameter: `rehearsal_problems`
+disarmed lets `rehearse("all_accept")` pass `gate_problems`; `SYNTHETIC_PROVENANCE_DATE` disarmed
+turns its 13 marks into 13 window marks; `PHASE_OPENING_DATE` set to the rehearsal date as well
+silences them; `REHEARSAL_TEXT` disarmed silences the tag mark on `other_text_edges`; each `undo()`
+restores the marks. No record was written; every date in a test is `2026-01-01` or a planted
+out-of-window date. `ruff check`: `All checks passed!`. Widest line 100 in both files.

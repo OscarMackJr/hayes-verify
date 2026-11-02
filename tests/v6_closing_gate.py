@@ -1290,20 +1290,82 @@ def _provenance_problems(text: str) -> list[str]:
     return problems
 
 
-def gate_problems(text: str) -> list[str]:
+def gate_problems(text: str, *, rehearsal: bool = False) -> list[str]:
     """The SC2 gate predicate under R46-02: the record_problems problems, then each required item
     not asked or not answered, then the ACCEPT_WHY condition, then each answered item's
-    provenance. Non-empty on the skeleton and on any partly asked record; `[]` only when every
-    required item was asked and answered with the orchestrator's provenance (ACCEPT_WHY exactly
-    when ACCEPT is `Do not accept`). A contradictory pair and `Not ruling now` answers still give
-    `[]`: they are recorded verbatim (D46-04). Pure; it reads no file, and no committed test
-    applies it to the record on disk."""
-    return (
+    provenance, then (unless `rehearsal`) every mark of a rehearsal (`rehearsal_problems`).
+    Non-empty on the skeleton and on any partly asked record; `[]` only when every required item
+    was asked and answered with the orchestrator's provenance (ACCEPT_WHY exactly when ACCEPT is
+    `Do not accept`), dated inside the ruling window and free of the rehearsal tag. A
+    contradictory pair and `Not ruling now` answers still give `[]`: they are recorded verbatim
+    (D46-04). `rehearsal=True` is the in-memory rehearsal's reading only: it drops the rehearsal
+    marks, so a form `rehearse` built can be checked; no reading of a real record passes it.
+    Pure apart from the calendar date; it reads no file, and no committed test applies it to the
+    record on disk."""
+    problems = (
         record_problems(text)
         + _unasked_problems(text)
         + _condition_gate_problems(text)
         + _provenance_problems(text)
     )
+    return problems if rehearsal else problems + rehearsal_problems(text)
+
+
+# Round-1 review fix CR46-01: a ruling and a rehearsal are told apart. A rehearsal is dated
+# SYNTHETIC_PROVENANCE_DATE and its typed text carries REHEARSAL_TEXT; a ruling is asked at this
+# gate, so its provenance date lies between the phase's opening date and today.
+PHASE_OPENING_DATE: Final[str] = "2026-11-01"
+REHEARSAL_DATE_PROBLEM: Final[str] = (
+    "{item}: provenance is dated SYNTHETIC_PROVENANCE_DATE, the rehearsal's date"
+)
+DATE_WINDOW_PROBLEM: Final[str] = (
+    "{item}: provenance date is before PHASE_OPENING_DATE or after today"
+)
+REHEARSAL_TEXT_PROBLEM: Final[str] = "record: the rehearsal tag REHEARSAL_TEXT is present"
+
+
+def _today() -> str:
+    """The later of the local and the UTC calendar date, so that neither clock reads ahead."""
+    local = datetime.datetime.now(datetime.UTC).astimezone().date()
+    utc = datetime.datetime.now(datetime.UTC).date()
+    return max(local, utc).isoformat()
+
+
+def in_ruling_window(date: str) -> bool:
+    """True when the ISO date lies from PHASE_OPENING_DATE to today, both included."""
+    return PHASE_OPENING_DATE <= date <= _today()
+
+
+def _provenance_dates(text: str) -> dict[str, str]:
+    """Each answered item whose ruling body holds exactly one orchestrator provenance sentence:
+    that sentence's date. `_provenance_problems` reports every other answered item."""
+    bodies = _item_bodies(text)
+    dates: dict[str, str] = {}
+    for item in ITEM_IDS:
+        if not _answered(text, item):
+            continue
+        found = [
+            line for line in _body_lines(bodies.get(item, "")) if line.startswith("**Provenance:**")
+        ]
+        match = _ORCHESTRATOR_PROVENANCE_RE.fullmatch(found[0]) if len(found) == 1 else None
+        if match is not None:
+            dates[item] = match.group(1)
+    return dates
+
+
+def rehearsal_problems(text: str) -> list[str]:
+    """Every mark of a rehearsal in a record: an answered item dated SYNTHETIC_PROVENANCE_DATE,
+    an answered item dated outside the ruling window, and the REHEARSAL_TEXT tag anywhere. Empty
+    on the skeleton. A record holding any of these is not a ruling."""
+    problems: list[str] = []
+    for item, date in _provenance_dates(text).items():
+        if date == SYNTHETIC_PROVENANCE_DATE:
+            problems.append(REHEARSAL_DATE_PROBLEM.format(item=item))
+        elif not in_ruling_window(date):
+            problems.append(DATE_WINDOW_PROBLEM.format(item=item))
+    if REHEARSAL_TEXT in text:
+        problems.append(REHEARSAL_TEXT_PROBLEM)
+    return problems
 
 
 # The rehearsal (D46-12). Every answer below is a synthetic test input, never a developer
@@ -1407,7 +1469,9 @@ def rehearsal_forms() -> dict[str, tuple[Answers, frozenset[str]]]:
 
 def rehearse(name: str) -> str:
     """The form `name` applied to render_checkpoint_skeleton() call by call, as the orchestrator
-    would ask: call 1, then ACCEPT_WHY in a call of its own, then calls 2 to 4. In memory only."""
+    would ask: call 1, then ACCEPT_WHY in a call of its own, then calls 2 to 4. In memory only.
+    Every form is dated SYNTHETIC_PROVENANCE_DATE, so `gate_problems` reports it unless it is read
+    with `rehearsal=True` (CR46-01)."""
     answers, flagged = rehearsal_forms()[name]
     text = render_checkpoint_skeleton()
     for call in (ASK_CALLS[0], tuple(CONDITIONAL_ITEMS), *ASK_CALLS[1:]):

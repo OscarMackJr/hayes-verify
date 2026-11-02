@@ -828,12 +828,12 @@ def test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer() -> Non
     assert len(g.gate_problems(skeleton)) == 13
     for name in EXPECTED_FORM_NAMES:
         if name not in INCOMPLETE_FORMS:
-            assert g.gate_problems(g.rehearse(name)) == [], name
-    partial = g.gate_problems(g.rehearse("partial_call_1"))
+            assert g.gate_problems(g.rehearse(name), rehearsal=True) == [], name
+    partial = g.gate_problems(g.rehearse("partial_call_1"), rehearsal=True)
     debts = [item for item in EXPECTED_ITEM_IDS if item.startswith("DEBT_")]
     assert len(debts) == 10
     assert partial == [f"{item}: not asked" for item in debts]
-    assert g.gate_problems(g.rehearse("do_not_accept_without_reason")) == [
+    assert g.gate_problems(g.rehearse("do_not_accept_without_reason"), rehearsal=True) == [
         "ACCEPT_WHY: required after Do not accept"
     ]
     answered = g.rehearse("all_accept")
@@ -857,10 +857,12 @@ def test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer() -> Non
         "ACCEPT_WHY without Do not accept": no_trigger,
     }.items():
         assert form != answered, label
-        assert g.gate_problems(form) != [], label
-    assert g.PROVENANCE_PROBLEM.format(item="NEXT") in g.gate_problems(removed)
-    assert "ACCEPT_WHY: asked without Do not accept" in g.gate_problems(no_trigger)
-    assert g.PROVENANCE_PROBLEM.format(item="NEXT") in g.gate_problems(bad_date)
+        assert g.gate_problems(form, rehearsal=True) != [], label
+    assert g.PROVENANCE_PROBLEM.format(item="NEXT") in g.gate_problems(removed, rehearsal=True)
+    assert "ACCEPT_WHY: asked without Do not accept" in g.gate_problems(
+        no_trigger, rehearsal=True
+    )
+    assert g.PROVENANCE_PROBLEM.format(item="NEXT") in g.gate_problems(bad_date, rehearsal=True)
     assert g.record_problems(bad_date) == []
 
 
@@ -898,19 +900,78 @@ def test_gate_problems_is_load_bearing(monkeypatch) -> None:
     removed = _one_replaced(answered, REHEARSAL_PROVENANCE + "\n", "")
     problem = g.PROVENANCE_PROBLEM.format(item="NEXT")
     assert g.record_problems(planted) == []
-    assert g.gate_problems(planted) == [problem]
+    assert g.gate_problems(planted, rehearsal=True) == [problem]
     monkeypatch.setattr(g, "_provenance_problems", lambda text: [])
-    assert g.gate_problems(planted) == []
+    assert g.gate_problems(planted, rehearsal=True) == []
     # The removed line also breaks the three-line grammar, so record_problems still holds it.
-    assert g.gate_problems(removed) != []
+    assert g.gate_problems(removed, rehearsal=True) != []
     monkeypatch.undo()
-    assert g.gate_problems(planted) == [problem]
+    assert g.gate_problems(planted, rehearsal=True) == [problem]
     skeleton = _skeleton()
     assert len(g.gate_problems(skeleton)) == 13
     monkeypatch.setattr(g, "_unasked_problems", lambda text: [])
     assert g.gate_problems(skeleton) == []
     monkeypatch.undo()
     assert len(g.gate_problems(skeleton)) == 13
+
+
+def _redated(text: str, date: str) -> str:
+    """Every rehearsal provenance date in `text` replaced by `date`, in memory."""
+    assert f"on {ASKED_ON};" in text
+    return text.replace(f"on {ASKED_ON};", f"on {date};")
+
+
+def test_the_gate_refuses_every_rehearsed_form_as_a_ruling() -> None:
+    # CR46-01: a record written by code alone, dated with the rehearsal's own date, is no ruling.
+    assert g.SYNTHETIC_PROVENANCE_DATE == ASKED_ON
+    assert g.rehearsal_problems(_skeleton()) == []
+    assert g.gate_problems(_skeleton()) == g.gate_problems(_skeleton(), rehearsal=True)
+    for name in EXPECTED_FORM_NAMES:
+        form = g.rehearse(name)
+        strict = g.gate_problems(form)
+        assert strict != [], name
+        assert strict == g.gate_problems(form, rehearsal=True) + g.rehearsal_problems(form), name
+        answered = [item for item in g.ITEM_IDS if item in FORMS[name][0]]
+        dated = [g.REHEARSAL_DATE_PROBLEM.format(item=item) for item in answered]
+        marks = g.rehearsal_problems(form)
+        assert [problem for problem in marks if problem in dated] == dated, name
+    edges = g.rehearse("other_text_edges")
+    assert g.REHEARSAL_TEXT_PROBLEM in g.rehearsal_problems(edges)
+    assert g.REHEARSAL_TEXT_PROBLEM not in g.rehearsal_problems(g.rehearse("all_accept"))
+    answered = g.rehearse("all_accept")
+    for date in ("1900-01-01", "2099-12-31", "2026-10-31"):
+        form = _redated(answered, date)
+        assert not g.in_ruling_window(date), date
+        assert g.record_problems(form) == [], date
+        assert g.gate_problems(form, rehearsal=True) == [], date
+        assert g.rehearsal_problems(form) == [
+            g.DATE_WINDOW_PROBLEM.format(item=item) for item in g.REQUIRED_ITEMS
+        ], date
+    assert g.in_ruling_window(g.PHASE_OPENING_DATE)
+    assert g.in_ruling_window(g._today())
+
+
+def test_the_rehearsal_marks_are_load_bearing(monkeypatch) -> None:
+    answered = g.rehearse("all_accept")
+    edges = g.rehearse("other_text_edges")
+    dated = [g.REHEARSAL_DATE_PROBLEM.format(item=item) for item in g.REQUIRED_ITEMS]
+    window = [g.DATE_WINDOW_PROBLEM.format(item=item) for item in g.REQUIRED_ITEMS]
+    assert g.rehearsal_problems(answered) == dated
+    monkeypatch.setattr(g, "rehearsal_problems", lambda text: [])
+    assert g.gate_problems(answered) == []
+    monkeypatch.undo()
+    assert g.gate_problems(answered) == dated
+    monkeypatch.setattr(g, "SYNTHETIC_PROVENANCE_DATE", "1999-01-01")
+    assert g.rehearsal_problems(answered) == window
+    monkeypatch.setattr(g, "PHASE_OPENING_DATE", ASKED_ON)
+    assert g.rehearsal_problems(answered) == []
+    assert g.gate_problems(answered) == []
+    assert g.rehearsal_problems(edges) == [g.REHEARSAL_TEXT_PROBLEM]
+    monkeypatch.setattr(g, "REHEARSAL_TEXT", "absent " + TEST_INPUT[::-1])
+    assert g.rehearsal_problems(edges) == []
+    monkeypatch.undo()
+    assert g.rehearsal_problems(answered) == dated
+    assert g.REHEARSAL_TEXT_PROBLEM in g.rehearsal_problems(edges)
 
 
 def test_rehearsal_covers_every_required_form() -> None:
@@ -947,7 +1008,9 @@ def test_rehearsal_covers_every_required_form() -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def _check_record_text(text: str) -> None:
+def _check_record_text(text: str, *, rehearsal: bool = False) -> None:
+    """The committed-record check. Read as a record (the default), it also refuses every mark of
+    a rehearsal (CR46-01); `rehearsal=True` is the in-memory twin's reading only."""
     skeleton = g.render_checkpoint_skeleton()
     assert "\r" not in text
     assert g.record_problems(text) == []
@@ -955,6 +1018,8 @@ def _check_record_text(text: str) -> None:
     assert g.checkpoint_header(text) == g.checkpoint_header(skeleton)
     if g.checkpoint_state(text) == "NOT_PERFORMED":
         assert text == skeleton
+    if not rehearsal:
+        assert g.rehearsal_problems(text) == []
 
 
 def test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it() -> None:
@@ -967,7 +1032,11 @@ def test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it() -> None:
 def test_the_committed_record_check_holds_over_a_rehearsed_form(name: str) -> None:
     form = g.rehearse(name)
     assert g.checkpoint_state(form) == "PERFORMED"
-    _check_record_text(form)
+    _check_record_text(form, rehearsal=True)
+    # CR46-01: the same form, read as the record on disk would be, is refused.
+    assert g.rehearsal_problems(form) != []
+    with pytest.raises(AssertionError):
+        _check_record_text(form)
 
 
 # ---------------------------------------------------------------------------------------------

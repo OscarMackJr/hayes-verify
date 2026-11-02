@@ -328,13 +328,62 @@ def _quoted(needle: str) -> str:
     return "\n".join(p.quote_lines("PLANTED-N", LIFECYCLE_PATH, commit, 1, needle))
 
 
+# WR46-04: a planted assessment outside every section that was already swept for one.
+ASSESSMENT_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = (
+    (
+        p.RULED_INTRO,
+        " Each of these is low risk and harmless.",
+        ("assessment word: low risk", "assessment word: harmless"),
+    ),
+    (p.SHARD_POSTDATE_STATEMENT, " The known failures are minor.", ("assessment word: minor",)),
+)
+
+
+def _agent_text_problems(scanned: str, claude: str) -> list[str]:
+    """WR46-04: every wording sweep, over the whole agent-prepared text of the packet."""
+    return (
+        p.unmeasured_number_problems(scanned)
+        + p.ruling_text_problems(scanned, claude)
+        + p.assessment_problems(scanned)
+    )
+
+
+def _assessment_plant_problems(text: str, claude: str) -> list[list[str]]:
+    """For each ASSESSMENT_PLANTS entry, the whole-packet sweep over `text` with it planted."""
+    found: list[list[str]] = []
+    for anchor, plant, _ in ASSESSMENT_PLANTS:
+        line = anchor + chr(10)
+        assert text.count(line) == 1, anchor
+        planted = text.replace(line, anchor + plant + chr(10), 1)
+        found.append(_agent_text_problems(p.scannable_text(planted), claude))
+    return found
+
+
+def test_the_whole_packet_assessment_sweep_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    claude = _claude()
+    anchor, plant, words = ASSESSMENT_PLANTS[0]
+    planted = anchor + plant
+    assert _agent_text_problems(anchor, claude) == []
+    assert _agent_text_problems(planted, claude) == list(words)
+    monkeypatch.setattr(p, "ASSESSMENT_WORDS", ())
+    assert _agent_text_problems(planted, claude) == []
+    monkeypatch.undo()
+    assert _agent_text_problems(planted, claude) == list(words)
+
+
 def test_the_packet_carries_no_ruling_and_no_unmeasured_figure(tmp_path: Path) -> None:
     claude = _claude()
     assert builder.approval_text_problems("", claude) == []
-    scanned = p.scannable_text(_rendered())
+    rendered = _rendered()
+    scanned = p.scannable_text(rendered)
     assert p.unmeasured_number_problems(scanned) == []
     assert p.ruling_text_problems(scanned, claude) == []
     assert _word_problems(scanned, tmp_path, "scanned") == []
+    assert _agent_text_problems(scanned, claude) == []
+    expected = [list(words) for _, _, words in ASSESSMENT_PLANTS]
+    assert _assessment_plant_problems(rendered, claude) == expected
 
     for needle in NUMBER_NEEDLES:
         assert p.unmeasured_number_problems(scanned + "\n" + needle + "\n") != [], needle
@@ -969,6 +1018,9 @@ def test_the_committed_packet_passes_every_sweep(tmp_path: Path) -> None:
     assert p.unmeasured_number_problems(scanned) == []
     assert p.ruling_text_problems(scanned, claude) == []
     assert _word_problems(scanned, tmp_path, "committed") == []
+    assert _agent_text_problems(scanned, claude) == []
+    expected = [list(words) for _, _, words in ASSESSMENT_PLANTS]
+    assert _assessment_plant_problems(text, claude) == expected
     assert p.RECOMMENDED_MARK not in scanned
     for needle in ("The service has 12 modes.", "The developer accepted the service."):
         planted = scanned + "\n" + needle + "\n"

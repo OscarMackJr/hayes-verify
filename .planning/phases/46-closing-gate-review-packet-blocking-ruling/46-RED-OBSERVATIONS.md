@@ -1016,3 +1016,31 @@ GREEN, `tests/test_v6_closing_gate.py` alone: `53 passed in 6.48s`. Load-bearing
 each of the two sweeps removed from `ASSESSING_SWEEPS` through the `monkeypatch` fixture parameter
 silences its planted description (`This is low risk and harmless.`, `The developer accepted the
 service.`); `undo()` reports it again. `ruff check`: `All checks passed!`.
+
+## Round-1 review fix WR46-04 -- the assessment sweep runs over the whole packet
+
+Finding: `assessment_problems` was asserted only over the Disclosures section, the ten DEBT
+sections and the How statements, so a renderer edit adding an assessment elsewhere passed.
+
+Fix: `_agent_text_problems` (number, ruling and assessment sweeps together) is asserted `[]` over
+the whole scannable text in `test_the_packet_carries_no_ruling_and_no_unmeasured_figure` (the
+rendered packet) and in `test_the_committed_packet_passes_every_sweep` (the committed bytes), each
+with the review's two plants outside the covered sections: after `RULED_INTRO` and after
+`SHARD_POSTDATE_STATEMENT`. The committed packet is unchanged by this fix.
+
+RED: both tests with `_agent_text_problems` lacking the assessment sweep, each failing on its own
+assertion (`assert [[], []] == [['assessment...word: minor']]`):
+
+```
+2 failed in 46.42s
+```
+
+GREEN, `tests/test_v6_closing_packet.py` alone:
+
+```
+17 passed in 154.36s (0:02:34)
+```
+
+Load-bearing leg (`test_the_whole_packet_assessment_sweep_is_load_bearing`): `ASSESSMENT_WORDS` set
+to `()` through the `monkeypatch` fixture parameter silences the planted sentence; `undo()`
+reports `low risk` and `harmless` again. `ruff check`: `All checks passed!`.

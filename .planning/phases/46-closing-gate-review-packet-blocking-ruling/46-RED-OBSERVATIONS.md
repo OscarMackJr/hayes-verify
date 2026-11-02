@@ -913,3 +913,23 @@ Every rehearsed form still passes `record_problems`. Load-bearing leg: `_ruled_h
 disarmed through the `monkeypatch` fixture parameter lets the planted prose pass both
 `record_problems` and `gate_problems(..., rehearsal=True)`; `undo()` reports it again.
 `ruff check`: `All checks passed!`.
+
+## Round-1 review fix WR46-01 -- the skeleton writer overwrites only the skeleton
+
+Fix: `write_skeleton` keeps its two refusals and adds a third: an existing file that is not
+`render_checkpoint_skeleton()` byte for byte (`_is_skeleton_bytes`) raises `RulingPresentError`
+and is left untouched. Exercised under `tmp_path` only; the record on disk was not written.
+
+RED: `test_the_skeleton_writer_refuses_to_overwrite_a_ruling` with the three new planted forms
+(prose before DEBT_ALL's ruling heading, a replaced header, a trailing line) over the module
+without the byte check:
+
+```
+E           Failed: DID NOT RAISE <class 'v6_closing_gate.RulingPresentError'>
+1 failed in 0.61s
+```
+
+GREEN, `tests/test_v6_closing_gate.py` alone: `49 passed in 3.58s`. Load-bearing leg:
+`_is_skeleton_bytes` disarmed through the `monkeypatch` fixture parameter lets the planted file be
+overwritten; after `undo()` it is refused and its bytes are unchanged. `ruff check`:
+`All checks passed!`.

@@ -423,6 +423,37 @@ def test_the_skeleton_writer_refuses_to_overwrite_a_ruling(tmp_path: Path) -> No
     with pytest.raises(g.RulingPresentError):
         g.write_skeleton(path=target)
     assert target.read_bytes() == b"not a record at all\n"
+    # WR46-01: an unruled-looking file that is not the skeleton byte for byte is left untouched.
+    skeleton = _skeleton()
+    header = g.checkpoint_header(skeleton)
+    prose = ["Developer said: let stand. " + TEST_INPUT, ""]
+    for label, form in {
+        "prose before a ruling heading": _insert_before_ruling_heading(skeleton, "DEBT_ALL", prose),
+        "a replaced header": skeleton.replace(header, "# " + TEST_INPUT + "\n", 1),
+        "a trailing line": skeleton + TEST_INPUT + "\n",
+    }.items():
+        assert form != skeleton, label
+        target.write_bytes(form.encode("utf-8"))
+        with pytest.raises(g.RulingPresentError):
+            g.write_skeleton(path=target)
+        assert target.read_bytes() == form.encode("utf-8"), label
+
+
+def test_the_skeleton_writers_byte_check_is_load_bearing(tmp_path: Path, monkeypatch) -> None:
+    target = tmp_path / "record.md"
+    prose = ["Developer said: let stand. " + TEST_INPUT, ""]
+    form = _insert_before_ruling_heading(_skeleton(), "DEBT_ALL", prose).encode("utf-8")
+    target.write_bytes(form)
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    monkeypatch.setattr(g, "_is_skeleton_bytes", lambda data: True)
+    g.write_skeleton(path=target)
+    assert target.read_bytes() == _skeleton().encode("utf-8")
+    monkeypatch.undo()
+    target.write_bytes(form)
+    with pytest.raises(g.RulingPresentError):
+        g.write_skeleton(path=target)
+    assert target.read_bytes() == form
 
 
 def test_the_gate_module_imports_nothing_network_capable(tmp_path: Path) -> None:

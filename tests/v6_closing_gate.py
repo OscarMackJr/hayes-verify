@@ -830,13 +830,21 @@ class RulingPresentError(RuntimeError):
     """The target file already holds a ruling, or is not the skeleton; it is left untouched."""
 
 
+def _is_skeleton_bytes(data: bytes) -> bool:
+    """True only for the skeleton's own bytes (WR46-01): nothing else is overwritten."""
+    return data == render_checkpoint_skeleton().encode("utf-8")
+
+
 def write_skeleton(path: Path = CHECKPOINT_PATH) -> None:
     """Write the skeleton, refusing to overwrite a file that holds anything but the unruled
-    record."""
+    record: an existing file is left untouched unless it is the skeleton byte for byte."""
     if path.exists():
-        existing = path.read_bytes().decode("utf-8")
+        data = path.read_bytes()
+        existing = data.decode("utf-8")
         if checkpoint_state(existing) != "NOT_PERFORMED" or asked_item_problems(existing):
             raise RulingPresentError(f"{path.name} holds a ruling or is not the skeleton")
+        if not _is_skeleton_bytes(data):
+            raise RulingPresentError(f"{path.name} is not the skeleton byte for byte")
     write_lf(path, render_checkpoint_skeleton())
 
 

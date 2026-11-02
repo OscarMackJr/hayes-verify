@@ -1556,3 +1556,32 @@ The node, alone:
 ```
 1 passed in 1.39s
 ```
+
+## Round-2 review fix CR46R2-01, follow-up -- the independent service figures are read at K too
+
+Final runs at b26330bb54 before this follow-up: `tests/test_v6_closing_packet.py` alone, `30
+passed in 181.07s (0:03:01)`; `tests/test_v6_closing_gate.py` alone, `58 passed in 11.13s`.
+
+Finding, found by auditing every test read of a path outside the frozen surface after the
+CR46R2-01 commit: `_service_expected` counted the schema files with `git ls-files`, from the
+index. A later commit adding a schema outside the frozen surface (`schemas` is not in it) would
+have turned `test_service_figures_are_derived_by_code` red after K, against property (b).
+
+Fix: the count is read from the tree at the evaluation commit (K, else HEAD).
+
+RED: `test_the_service_figures_are_read_at_k_alone`, which plants a later schema in memory in the
+index and at a moved HEAD, over the code before the fix, failing on its own assertion
+(`{'schema_files': 8} != {'schema_files': 7}`):
+
+```
+1 failed in 0.66s
+```
+
+Load-bearing leg: the evaluation commit moved to the planted HEAD through the `monkeypatch`
+fixture parameter makes the planted schema count; `undo()` restores the pinned figures.
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, unchanged):
+
+```
+31 passed in 172.92s (0:02:52)
+```

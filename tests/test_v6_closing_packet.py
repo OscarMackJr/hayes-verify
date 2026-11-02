@@ -880,7 +880,10 @@ def _service_expected() -> dict[str, int]:
         "exit_store_refused": service_entry.EXIT_STORE_REFUSED,
         "exit_applicability_file_refused": service_entry.EXIT_APPLICABILITY_FILE_REFUSED,
         "exit_arguments_refused": service_entry.EXIT_ARGUMENTS_REFUSED,
-        "schema_files": len(_git("ls-files", "--", "schemas/run_service_*.schema.json").split()),
+        "schema_files": sum(
+            fnmatch.fnmatchcase(name, SCHEMA_GLOB)
+            for name in _git("ls-tree", "-r", "--name-only", _evaluation(), "--", "schemas").split()
+        ),
     }
 
 
@@ -908,6 +911,31 @@ SERVICE_FIGURES: Final[dict[str, int]] = {
     "exit_arguments_refused": 35,
     "schema_files": 7,
 }
+
+
+PLANTED_SCHEMA: Final[str] = "schemas/run_service_planted.schema.json"
+
+
+def test_the_service_figures_are_read_at_k_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CR46R2-01 (b): a later commit adding a schema, planted in memory in the index and at a moved
+    # HEAD, does not move the independent service figures, which are read at K.
+    module = sys.modules[__name__]
+    freeze = _evaluation()
+    original = module._git
+
+    def later(*args: str) -> str:
+        out = original(*args)
+        later_head = args[:1] == ("ls-tree",) and p.g.OPENING_COMMIT in args
+        return out + PLANTED_SCHEMA + "\n" if args[:1] == ("ls-files",) or later_head else out
+
+    monkeypatch.setattr(module, "_evaluation", lambda: freeze)
+    monkeypatch.setattr(module, "_head", lambda: p.g.OPENING_COMMIT)
+    monkeypatch.setattr(module, "_git", later)
+    assert _service_expected() == SERVICE_FIGURES
+    monkeypatch.setattr(module, "_evaluation", lambda: p.g.OPENING_COMMIT)
+    assert _service_expected() != SERVICE_FIGURES
+    monkeypatch.undo()
+    assert _service_expected() == SERVICE_FIGURES
 
 
 def test_service_figures_are_derived_by_code() -> None:

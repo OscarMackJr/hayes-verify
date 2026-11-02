@@ -1877,3 +1877,41 @@ GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, bytes un
 37 passed in 184.02s (0:03:04)
 61 passed in 22.06s
 ```
+
+## Round-4 review fix CR46R4-01 -- no R is planted past L, and the decline is rehearsed
+
+Finding: `_plant_ruled_sequence` planted a ruled R whenever the record at HEAD was the skeleton,
+so once HEAD is past L with the record unruled (the decline, 46-08 step 13: the SUMMARY is
+committed after L), the planted R's parent is not L and
+`test_the_k_and_r_tests_hold_over_a_ruled_head` fails for good.
+
+Fix: the rule is a named predicate, `_r_can_follow`: R is planted only when the top of the
+sequence is L (the real ledger commit, or the planted one). The plant takes `after_l` (the
+decline commits SIM_SUMMARY_COMMIT and SIM_STATE_COMMIT, planted between L and the R decision)
+and `later` (one later commit touching tracking and appending to the ledger). The ruled-head test
+and its load-bearing leg return early on the declined state, and the ruled-head test also runs
+the ten K, R and HEAD tests over a later commit past R. New:
+`test_the_k_and_r_tests_hold_after_a_decline` and its leg
+`test_the_decline_rehearsal_is_load_bearing`.
+
+RED: `test_the_k_and_r_tests_hold_after_a_decline` with `_r_can_follow` returning True (the
+round-3 rule), failing on its own assertion (`assert _sim_failures() == {}`):
+
+```
+{'test_the_ruling_commit_follows_the_freeze_ledger_commit': 'assert '
+                                                            "['2e2e2e2e2e:... "
+1 failed in 11.11s
+```
+
+Load-bearing leg: `_r_can_follow` set to `lambda sequence, holder: True` through the `monkeypatch`
+fixture parameter puts R on the decline's last commit, and the rehearsal reports exactly
+`test_the_ruling_commit_follows_the_freeze_ledger_commit` with RULING_PARENT_PROBLEM; after
+`undo()` no R is planted and nothing fails.
+
+GREEN, the four rehearsal tests, then each file alone:
+
+```
+4 passed in 48.91s
+63 passed in 59.47s
+37 passed in 198.47s (0:03:18)
+```

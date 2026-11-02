@@ -1725,9 +1725,39 @@ SIM_TESTS: Final[tuple[str, ...]] = (
 )
 
 
-def _plant_ruled_sequence(monkeypatch, record: bytes) -> _Sequence:
+# CR46R4-01: the other compliant end of 46-08, the decline (step 13): no R; the orchestrator
+# commits 46-08-SUMMARY.md after L, then tracking by hand. And a later commit after either end,
+# touching tracking and the ledger. Each planted blob is a synthetic test input, in memory.
+SIM_SUMMARY_COMMIT: Final[str] = "3e" * 20
+SIM_STATE_COMMIT: Final[str] = "4e" * 20
+SIM_LATER_COMMIT: Final[str] = "5e" * 20
+SIM_INPUT: Final[bytes] = b"TEST INPUT -- not a developer statement\n"
+SIM_SUMMARY_PATH: Final[str] = f"{g.PHASE_DIR.relative_to(g.REPO_ROOT).as_posix()}/46-08-SUMMARY.md"
+SIM_STATE_PATH: Final[str] = ".planning/STATE.md"
+SIM_DECLINE: Final[tuple[tuple[str, str], ...]] = (
+    (SIM_SUMMARY_COMMIT, SIM_SUMMARY_PATH),
+    (SIM_STATE_COMMIT, SIM_STATE_PATH),
+)
+
+
+def _r_can_follow(sequence: _Sequence, holder: str | None) -> bool:
+    """CR46R4-01: R can still be committed only on L, the ledger commit recording K: the real one
+    when it is the top, or the planted one."""
+    return sequence.top in (holder, SIM_LEDGER_COMMIT)
+
+
+def _plant_ruled_sequence(
+    monkeypatch,
+    record: bytes,
+    *,
+    after_l: tuple[tuple[str, str], ...] = (),
+    later: bool = False,
+) -> _Sequence:
     """Plant whatever of L and R does not exist yet, with `record` as R's record, and route the
-    readers the tests use through the plant. From R on nothing is planted."""
+    readers the tests use through the plant. While the record at HEAD is the skeleton, the
+    commits of `after_l` follow L first; R is planted only where it can still follow
+    (`_r_can_follow`), so from R on, and past L with the record unruled, no R is planted.
+    `later` plants one commit after all of it."""
     module = sys.modules[__name__]
     head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
     ledger, path = g.LEDGER_RELATIVE_PATH, g.CHECKPOINT_RELATIVE_PATH
@@ -1735,12 +1765,16 @@ def _plant_ruled_sequence(monkeypatch, record: bytes) -> _Sequence:
     freeze = on_disk or head
     line = FREEZE_LABEL + freeze
     sequence = _Sequence(head)
-    if _first_holder(ledger, line) is None:
+    holder = _first_holder(ledger, line)
+    if holder is None:
         sequence.plant(SIM_LEDGER_COMMIT, {ledger: _blob_at(head, ledger) + (
             SIM_SECTION + line + "\n").encode("ascii")})
     skeleton = g.render_checkpoint_skeleton().encode("utf-8")
     if _blob_at(head, path) == skeleton:
-        sequence.plant(SIM_RULING_COMMIT, {path: record})
+        for commit, name in after_l:
+            sequence.plant(commit, {name: SIM_INPUT})
+        if _r_can_follow(sequence, holder):
+            sequence.plant(SIM_RULING_COMMIT, {path: record})
     real_blob, real_parents, real_files = _blob_at, _parents, _commit_files
     real_holder, real_touch, real_ancestor = _first_holder, _last_touch, reader.is_ancestor
 
@@ -1769,6 +1803,9 @@ def _plant_ruled_sequence(monkeypatch, record: bytes) -> _Sequence:
             return True
         return real_ancestor(older, sequence.base, repository_root=repository_root)
 
+    if later:
+        appended = blob_at(sequence.top, ledger) + SIM_INPUT
+        sequence.plant(SIM_LATER_COMMIT, {SIM_STATE_PATH: SIM_INPUT, ledger: appended})
     top = sequence.top
     monkeypatch.setattr(module, "_blob_at", blob_at)
     monkeypatch.setattr(module, "_first_holder", first_holder)
@@ -1807,10 +1844,14 @@ def test_the_k_and_r_tests_hold_over_a_ruled_head(monkeypatch) -> None:
     sequence = _plant_ruled_sequence(monkeypatch, ruled)
     head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
     path = g.CHECKPOINT_RELATIVE_PATH
-    assert _blob_at(head, path) != g.render_checkpoint_skeleton().encode("utf-8")
     assert _sim_failures() == {}
-    # The plant is live: the old K-is-HEAD leg is red over it, and R is the commit it planted.
-    assert _record_problems(head) == [f"{path}: not the unruled skeleton at {head}"]
+    if _blob_at(head, path) == g.render_checkpoint_skeleton().encode("utf-8"):
+        # CR46R4-01: HEAD is past L with the record unruled (the decline, 46-08 step 13), so no
+        # R can follow and none is planted; test_the_k_and_r_tests_hold_after_a_decline holds it.
+        assert SIM_RULING_COMMIT not in sequence.parents
+    else:
+        # The plant is live: the old K-is-HEAD leg is red over it, and R is the commit it planted.
+        assert _record_problems(head) == [f"{path}: not the unruled skeleton at {head}"]
     if SIM_RULING_COMMIT in sequence.parents:
         assert _last_touch(head, path) == SIM_RULING_COMMIT
         monkeypatch.setitem(sequence.files, SIM_RULING_COMMIT, frozenset({path, "x"}))
@@ -1818,6 +1859,11 @@ def test_the_k_and_r_tests_hold_over_a_ruled_head(monkeypatch) -> None:
         assert _ruling_commit_problems(_freeze_commit_for_test()) == crowded
         monkeypatch.setitem(sequence.files, SIM_RULING_COMMIT, frozenset({path}))
         assert _ruling_commit_problems(_freeze_commit_for_test()) == []
+    # CR46R4-01: a later commit past R (tracking and a ledger append) moves nothing either.
+    monkeypatch.undo()
+    _plant_ruled_sequence(monkeypatch, ruled, later=True)
+    assert reader.resolve_head_commit(repository_root=g.REPO_ROOT) == SIM_LATER_COMMIT
+    assert _sim_failures() == {}
 
 
 def test_the_ruled_head_rehearsal_is_load_bearing(monkeypatch) -> None:
@@ -1829,9 +1875,64 @@ def test_the_ruled_head_rehearsal_is_load_bearing(monkeypatch) -> None:
     if _blob_at(head, g.CHECKPOINT_RELATIVE_PATH) == skeleton:
         assert _record_problems(head) == []
         monkeypatch.undo()
-        _plant_ruled_sequence(monkeypatch, g.rehearse("all_accept").encode("utf-8"))
+        sequence = _plant_ruled_sequence(monkeypatch, g.rehearse("all_accept").encode("utf-8"))
         head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+        if SIM_RULING_COMMIT not in sequence.parents:
+            # CR46R4-01: past L with the record unruled no R can follow (the decline legs below).
+            assert _blob_at(head, g.CHECKPOINT_RELATIVE_PATH) == skeleton
+            return
     assert _record_problems(head) != []
+
+
+def _declined(monkeypatch) -> tuple[_Sequence, bool]:
+    """The decline planted over the real state, and whether it occurred: at or past R the record
+    at HEAD is ruled, so no decline commit is planted and only the later commit is."""
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    unruled = _blob_at(head, g.CHECKPOINT_RELATIVE_PATH) == skeleton
+    sequence = _plant_ruled_sequence(
+        monkeypatch, g.rehearse("all_accept").encode("utf-8"), after_l=SIM_DECLINE, later=True
+    )
+    return sequence, unruled
+
+
+def test_the_k_and_r_tests_hold_after_a_decline(monkeypatch) -> None:
+    # CR46R4-01: 46-08 step 13. The developer declines, so there is no R; after L the
+    # orchestrator commits 46-08-SUMMARY.md, then tracking, then later work follows. A ruled
+    # record is offered to the plant all the same: no R is planted past L, and every K, R and
+    # HEAD test holds over the declined HEAD.
+    sequence, unruled = _declined(monkeypatch)
+    assert _sim_failures() == {}
+    if not unruled:
+        # At or past R: the record at HEAD is ruled and the decline can no longer occur.
+        assert SIM_SUMMARY_COMMIT not in sequence.parents
+        return
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    assert head == SIM_LATER_COMMIT and SIM_RULING_COMMIT not in sequence.parents
+    assert sequence.parents[SIM_STATE_COMMIT] == SIM_SUMMARY_COMMIT
+    assert _last_touch(head, SIM_SUMMARY_PATH) == SIM_SUMMARY_COMMIT
+    assert _ruling_commit_problems(_freeze_commit_for_test()) == []
+    assert _freeze_line_problems(_freeze_commit_for_test()) == []
+
+
+def test_the_decline_rehearsal_is_load_bearing(monkeypatch) -> None:
+    # The round-3 rule, R planted whenever the record at HEAD is the skeleton, puts R on the
+    # decline's last commit, whose parent is not L: the decline rehearsal is red over it.
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "_r_can_follow", lambda sequence, holder: True)
+    sequence, unruled = _declined(monkeypatch)
+    if not unruled:
+        # At or past R no decline can be planted, so there is nothing for the rule to break.
+        assert SIM_SUMMARY_COMMIT not in sequence.parents and _sim_failures() == {}
+        return
+    failures = _sim_failures()
+    name = "test_the_ruling_commit_follows_the_freeze_ledger_commit"
+    assert list(failures) == [name]
+    assert RULING_PARENT_PROBLEM.format(ruling=SIM_RULING_COMMIT[:10]) in failures[name]
+    monkeypatch.undo()
+    sequence, unruled = _declined(monkeypatch)
+    assert unruled and SIM_RULING_COMMIT not in sequence.parents
+    assert _sim_failures() == {}
 
 
 # ---------------------------------------------------------------------------------------------

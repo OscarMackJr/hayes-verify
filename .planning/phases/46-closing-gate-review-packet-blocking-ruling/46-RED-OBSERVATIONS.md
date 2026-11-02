@@ -1395,3 +1395,38 @@ GREEN, both Phase 46 files (the packet re-rendered, unchanged):
 ```
 83 passed in 181.71s (0:03:01)
 ```
+
+## Round-2 review fix WR46R2-03 -- the record branch has a negative control, and K is bounded above
+
+Finding: no test made the record branch of `_freeze_surface_problems` report anything, and any K
+from ea55457627 onward was accepted.
+
+Fix, in `tests/test_v6_closing_gate.py`:
+- The record branch is `_record_problems(freeze)`. `test_the_frozen_record_branch_is_load_bearing`
+  plants a changed skeleton in memory (`render_checkpoint_skeleton` through the `monkeypatch`
+  fixture parameter): the committed record at K is reported as not the unruled skeleton.
+- `_freeze_line_problems(freeze)` bounds K above: once a commit records the K line, that commit
+  is a child of K alone and touches only the ledger; while no commit records it, K is HEAD. It
+  holds at every later commit, since both commits are fixed history.
+  `test_the_freeze_commit_is_the_one_before_its_ledger_commit` runs it over the real state and
+  over planted cases built from real commits of this phase: cb088f279a, which added
+  46-REVIEW-R2.md alone on 3c4940438e (holds); the same line with K 96171947e8 (parent problem);
+  the CR46R2-01 ledger heading, added by 916f675306 with three other files (files problem); an
+  unrecorded K that is not HEAD.
+
+RED: both tests over a draft whose `_record_problems` and `_freeze_line_problems` returned [],
+each failing on its own assertion (`assert [] == ['.planning/p...b0187fe1eb26']` and `assert [] ==
+['cb088f279a:...1947e8 alone']`, the second from a draft wording since shortened):
+
+```
+2 failed in 1.44s
+```
+
+Load-bearing legs: `_record_problems` returning [] silences the planted skeleton; `_parents`
+returning the planted K silences the parent problem; `undo()` restores both reports.
+
+GREEN, `tests/test_v6_closing_gate.py` alone (the packet module and the packet are unchanged):
+
+```
+55 passed in 10.40s
+```

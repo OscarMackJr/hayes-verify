@@ -1332,14 +1332,20 @@ def _freeze_surface_problems(freeze: str) -> list[str]:
             continue
         if frozen != _blob_at(head, path):
             problems.append(f"{path}: differs between {freeze} and HEAD")
+    return [*problems, *_record_problems(freeze)]
+
+
+def _record_problems(freeze: str) -> list[str]:
+    """WR46R2-03: the record branch of the frozen surface: the record at K is absent or is not
+    the unruled skeleton byte for byte."""
     record = g.CHECKPOINT_RELATIVE_PATH
     try:
         recorded = _blob_at(freeze, record)
     except KeyError:
-        return [*problems, f"{record}: absent at {freeze}"]
+        return [f"{record}: absent at {freeze}"]
     if recorded != g.render_checkpoint_skeleton().encode("utf-8"):
-        problems.append(f"{record}: not the unruled skeleton at {freeze}")
-    return problems
+        return [f"{record}: not the unruled skeleton at {freeze}"]
+    return []
 
 
 def _planted_freeze(commit: str) -> str:
@@ -1376,6 +1382,96 @@ def test_the_frozen_surface_check_is_load_bearing(monkeypatch) -> None:
     assert _freeze_surface_problems(stale) == []
     monkeypatch.undo()
     assert _freeze_surface_problems(stale) == caught
+
+
+def test_the_frozen_record_branch_is_load_bearing(monkeypatch) -> None:
+    # WR46R2-03: the record half of the frozen surface has a negative control of its own.
+    freeze = _planted_freeze(reader.resolve_head_commit(repository_root=g.REPO_ROOT))
+    assert _freeze_surface_problems(freeze) == []
+    caught = [f"{g.CHECKPOINT_RELATIVE_PATH}: not the unruled skeleton at {freeze}"]
+    monkeypatch.setattr(g, "render_checkpoint_skeleton", lambda: "planted\n")
+    assert _freeze_surface_problems(freeze) == caught
+    monkeypatch.setattr(sys.modules[__name__], "_record_problems", lambda freeze: [])
+    assert _freeze_surface_problems(freeze) == []
+    monkeypatch.undo()
+    assert _freeze_surface_problems(freeze) == []
+    monkeypatch.setattr(g, "render_checkpoint_skeleton", lambda: "planted\n")
+    assert _freeze_surface_problems(freeze) == caught
+
+
+# WR46R2-03: K is bounded above. Once a commit records the K line, that commit's only parent is K
+# and it touches only the ledger; while no commit records it, K is HEAD. The planted cases are
+# real single-purpose commits of this phase (measured): cb088f279a added 46-REVIEW-R2.md alone
+# on 3c4940438e; 916f675306 added a ledger section together with three other files.
+FREEZE_UNRECORDED_PROBLEM: Final[str] = "K {freeze} is not HEAD, and no commit records it"
+FREEZE_PARENT_PROBLEM: Final[str] = "{holder}: the commit recording K is not a child of {freeze}"
+FREEZE_FILES_PROBLEM: Final[str] = "{holder}: the commit recording K touches more than the ledger"
+PLANTED_LEDGER: Final[str] = f"{g.PHASE_DIR.relative_to(g.REPO_ROOT).as_posix()}/46-REVIEW-R2.md"
+PLANTED_LINE: Final[str] = "# Phase 46: Code Review Report, round 2"
+PLANTED_K: Final[str] = "3c4940438e8cbcaa5c6b1a33ad9eb36934fdcf39"
+OTHER_K: Final[str] = "96171947e8abe90931031bb0e7670008220cb55e"
+CROWDED_PARENT: Final[str] = "c635466962aaede2ed0af3a41ba0387cf5bd2cea"
+CROWDED_LINE: Final[str] = (
+    "## Round-2 review fix CR46R2-01 -- the packet cites content ids and is evaluated at K once "
+    "recorded"
+)
+
+
+def _commit_files(commit: str) -> frozenset[str]:
+    out = packet._git_out(g.REPO_ROOT, "show", "--no-renames", "--name-only", "--format=", commit)
+    return frozenset(name for name in out.decode("utf-8").split("\n") if name)
+
+
+def _parents(commit: str) -> list[str]:
+    return packet._git_out(g.REPO_ROOT, "rev-list", "--parents", "-n", "1", commit).decode(
+        "ascii"
+    ).split()[1:]
+
+
+def _first_holder(path: str, line: str) -> str | None:
+    """The earliest commit reachable from HEAD whose blob of `path` holds `line`, or None."""
+    try:
+        return packet.earliest_commit_holding(g.REPO_ROOT, path, line)
+    except packet.QuoteMarkerError:
+        return None
+
+
+def _freeze_line_problems(
+    freeze: str, *, ledger: str = g.LEDGER_RELATIVE_PATH, line: str | None = None
+) -> list[str]:
+    """K is the commit right before the ledger commit that records it, and that commit holds
+    nothing but the ledger."""
+    line = FREEZE_LABEL + freeze if line is None else line
+    holder = _first_holder(ledger, line)
+    if holder is None:
+        head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+        return [] if freeze == head else [FREEZE_UNRECORDED_PROBLEM.format(freeze=freeze)]
+    problems: list[str] = []
+    if _parents(holder) != [freeze]:
+        problems.append(FREEZE_PARENT_PROBLEM.format(holder=holder[:10], freeze=freeze[:10]))
+    if _commit_files(holder) != {ledger}:
+        problems.append(FREEZE_FILES_PROBLEM.format(holder=holder[:10]))
+    return problems
+
+
+def test_the_freeze_commit_is_the_one_before_its_ledger_commit(monkeypatch) -> None:
+    assert _freeze_line_problems(_freeze_commit_for_test()) == []
+    assert _freeze_line_problems(PLANTED_K, ledger=PLANTED_LEDGER, line=PLANTED_LINE) == []
+    holder = _first_holder(PLANTED_LEDGER, PLANTED_LINE)
+    assert holder is not None and _parents(holder) == [PLANTED_K]
+    parent = [FREEZE_PARENT_PROBLEM.format(holder=holder[:10], freeze=OTHER_K[:10])]
+    assert _freeze_line_problems(OTHER_K, ledger=PLANTED_LEDGER, line=PLANTED_LINE) == parent
+    crowded = _first_holder(g.LEDGER_RELATIVE_PATH, CROWDED_LINE)
+    assert crowded is not None and len(_commit_files(crowded)) > 1
+    assert _freeze_line_problems(CROWDED_PARENT, line=CROWDED_LINE) == [
+        FREEZE_FILES_PROBLEM.format(holder=crowded[:10])
+    ]
+    unrecorded = [FREEZE_UNRECORDED_PROBLEM.format(freeze=FREEZE_HEX)]
+    assert _freeze_line_problems(FREEZE_HEX) == unrecorded
+    monkeypatch.setattr(sys.modules[__name__], "_parents", lambda commit: [OTHER_K])
+    assert _freeze_line_problems(OTHER_K, ledger=PLANTED_LEDGER, line=PLANTED_LINE) == []
+    monkeypatch.undo()
+    assert _freeze_line_problems(OTHER_K, ledger=PLANTED_LEDGER, line=PLANTED_LINE) == parent
 
 
 def test_the_transport_allowlist_is_unchanged_over_committed_trees() -> None:

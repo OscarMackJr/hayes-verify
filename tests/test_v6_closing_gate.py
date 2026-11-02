@@ -14,6 +14,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
 import sys
@@ -1448,8 +1449,9 @@ def test_the_frozen_surface_check_is_load_bearing(monkeypatch) -> None:
 
 
 def test_the_frozen_record_branch_is_load_bearing(monkeypatch) -> None:
-    # WR46R2-03: the record half of the frozen surface has a negative control of its own.
-    freeze = _planted_freeze(reader.resolve_head_commit(repository_root=g.REPO_ROOT))
+    # WR46R2-03: the record half of the frozen surface has a negative control of its own. K is
+    # read as the other K tests read it (CR46R3-01): at K the record is the skeleton, after R too.
+    freeze = _planted_freeze(_freeze_commit_for_test())
     assert _freeze_surface_problems(freeze) == []
     caught = [f"{g.CHECKPOINT_RELATIVE_PATH}: not the unruled skeleton at {freeze}"]
     monkeypatch.setattr(g, "render_checkpoint_skeleton", lambda: "planted\n")
@@ -1550,6 +1552,13 @@ PLANTED_R: Final[str] = "c635466962aaede2ed0af3a41ba0387cf5bd2cea"
 NOT_R: Final[str] = "cb088f279a23dfabb12578e8c6a53d6964c5d439"
 
 
+def _last_touch(commit: str, path: str) -> str:
+    """The last commit reachable from `commit` that touches `path`."""
+    return packet._git_out(g.REPO_ROOT, "log", "-1", "--format=%H", commit, "--", path).decode(
+        "ascii"
+    ).strip()
+
+
 def _ruling_commit_problems(
     freeze: str,
     *,
@@ -1565,9 +1574,7 @@ def _ruling_commit_problems(
         head = reader.resolve_head_commit(repository_root=root)
         if _blob_at(head, record) == g.render_checkpoint_skeleton().encode("utf-8"):
             return []
-        ruling = packet._git_out(root, "log", "-1", "--format=%H", head, "--", record).decode(
-            "ascii"
-        ).strip()
+        ruling = _last_touch(head, record)
     line = FREEZE_LABEL + freeze if line is None else line
     holder = _first_holder(ledger, line)
     problems: list[str] = []
@@ -1605,6 +1612,177 @@ def test_the_transport_allowlist_is_unchanged_over_committed_trees() -> None:
     assert g.TRANSPORT_SHA256 == endpoint_pins.TRANSPORT_SHA256
     absent = _pin_problems(PLANTED_COMMIT, g.TRANSPORT_PATH, g.TRANSPORT_SHA256)
     assert absent == [f"{g.TRANSPORT_PATH}: absent at {PLANTED_COMMIT}"]
+
+
+# CR46R3-01: every test that reads K, R, HEAD or the record on disk is rehearsed, in memory,
+# over the sequence 46-08 makes: K, the ledger commit L recording K alone on K, and R holding a
+# ruled record alone on L. While a commit of the sequence does not exist yet it is planted: its
+# id below, its parent, its files and its blobs, all in memory; nothing is written. The ruled
+# record is the rehearsed `all_accept` form, dated SYNTHETIC_PROVENANCE_DATE (S11), read with
+# the ruling window moved onto that date, as the date legs above do.
+SIM_LEDGER_COMMIT: Final[str] = "1e" * 20
+SIM_RULING_COMMIT: Final[str] = "2e" * 20
+SIM_SECTION: Final[str] = "\n## 46-08 Task 1 -- the gate is reached and not performed\n\n"
+
+
+class _MemoryFile:
+    """A stand-in for a path that is only ever read, holding `data` in memory."""
+
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    def read_bytes(self) -> bytes:
+        return self.data
+
+    def read_text(self, encoding: str = "utf-8") -> str:
+        return self.data.decode(encoding)
+
+
+class _Sequence:
+    """The planted part of the K-L-R sequence over the real history below `base`."""
+
+    def __init__(self, base: str) -> None:
+        self.base = base
+        self.top = base
+        self.parents: dict[str, str] = {}
+        self.files: dict[str, frozenset[str]] = {}
+        self.blobs: dict[str, dict[str, bytes]] = {}
+
+    def plant(self, commit: str, blobs: dict[str, bytes]) -> None:
+        self.parents[commit] = self.top
+        self.files[commit] = frozenset(blobs)
+        self.blobs[commit] = blobs
+        self.top = commit
+
+    def chain(self, commit: str) -> list[str]:
+        """The planted commits from `commit` down, newest first."""
+        found: list[str] = []
+        while commit in self.parents:
+            found.append(commit)
+            commit = self.parents[commit]
+        return found
+
+
+SIM_TESTS: Final[tuple[str, ...]] = (
+    "test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it",
+    "test_claude_md_is_unchanged_over_committed_trees",
+    "test_the_claude_md_pin_is_load_bearing",
+    "test_the_freeze_commit_holds_the_frozen_surface",
+    "test_the_frozen_surface_check_is_load_bearing",
+    "test_the_frozen_record_branch_is_load_bearing",
+    "test_the_freeze_commit_is_the_one_before_its_ledger_commit",
+    "test_the_ruling_commit_follows_the_freeze_ledger_commit",
+    "test_the_transport_allowlist_is_unchanged_over_committed_trees",
+)
+
+
+def _plant_ruled_sequence(monkeypatch, record: bytes) -> _Sequence:
+    """Plant whatever of L and R does not exist yet, with `record` as R's record, and route the
+    readers the tests use through the plant. From R on nothing is planted."""
+    module = sys.modules[__name__]
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    ledger, path = g.LEDGER_RELATIVE_PATH, g.CHECKPOINT_RELATIVE_PATH
+    on_disk = g.freeze_commit(g.LEDGER_PATH.read_text(encoding="utf-8"))
+    freeze = on_disk or head
+    line = FREEZE_LABEL + freeze
+    sequence = _Sequence(head)
+    if _first_holder(ledger, line) is None:
+        sequence.plant(SIM_LEDGER_COMMIT, {ledger: _blob_at(head, ledger) + (
+            SIM_SECTION + line + "\n").encode("ascii")})
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+    if _blob_at(head, path) == skeleton:
+        sequence.plant(SIM_RULING_COMMIT, {path: record})
+    real_blob, real_parents, real_files = _blob_at, _parents, _commit_files
+    real_holder, real_touch, real_ancestor = _first_holder, _last_touch, reader.is_ancestor
+
+    def blob_at(commit: str, name: str) -> bytes:
+        for planted in sequence.chain(commit):
+            if name in sequence.blobs[planted]:
+                return sequence.blobs[planted][name]
+        return real_blob(sequence.base if sequence.chain(commit) else commit, name)
+
+    def first_holder(name: str, text: str) -> str | None:
+        found = real_holder(name, text)
+        for planted in reversed(sequence.chain(sequence.top)):
+            if found is None and text in sequence.blobs[planted].get(name, b"").decode("utf-8"):
+                found = planted
+        return found
+
+    def last_touch(commit: str, name: str) -> str:
+        touched = [c for c in sequence.chain(commit) if name in sequence.files[c]]
+        return touched[0] if touched else real_touch(sequence.base, name)
+
+    def is_ancestor(older: str, newer: str, *, repository_root: Path) -> bool:
+        below = sequence.chain(newer)
+        if not below:
+            return real_ancestor(older, newer, repository_root=repository_root)
+        if older in below[1:] or older == sequence.base:
+            return True
+        return real_ancestor(older, sequence.base, repository_root=repository_root)
+
+    top = sequence.top
+    monkeypatch.setattr(module, "_blob_at", blob_at)
+    monkeypatch.setattr(module, "_first_holder", first_holder)
+    monkeypatch.setattr(module, "_last_touch", last_touch)
+    monkeypatch.setattr(module, "_parents", lambda c: [sequence.parents[c]]
+                        if c in sequence.parents else real_parents(c))
+    monkeypatch.setattr(module, "_commit_files", lambda c: sequence.files.get(c)
+                        or real_files(c))
+    monkeypatch.setattr(reader, "resolve_head_commit", lambda *, repository_root: top)
+    monkeypatch.setattr(reader, "is_ancestor", is_ancestor)
+    monkeypatch.setattr(g, "LEDGER_PATH", _MemoryFile(blob_at(top, ledger)))
+    monkeypatch.setattr(g, "CHECKPOINT_PATH", _MemoryFile(blob_at(top, path)))
+    monkeypatch.setattr(g, "PHASE_OPENING_DATE", g.SYNTHETIC_PROVENANCE_DATE)
+    monkeypatch.setattr(g, "SYNTHETIC_PROVENANCE_DATE", "1999-01-01")
+    return sequence
+
+
+def _sim_failures() -> dict[str, str]:
+    """Each test of SIM_TESTS that fails, with the start of its message."""
+    module = sys.modules[__name__]
+    failures: dict[str, str] = {}
+    for name in SIM_TESTS:
+        test = getattr(module, name)
+        inner = pytest.MonkeyPatch()
+        try:
+            test(inner) if "monkeypatch" in inspect.signature(test).parameters else test()
+        except AssertionError as error:
+            failures[name] = str(error)[:200]
+        finally:
+            inner.undo()
+    return failures
+
+
+def test_the_k_and_r_tests_hold_over_a_ruled_head(monkeypatch) -> None:
+    ruled = g.rehearse("all_accept").encode("utf-8")
+    sequence = _plant_ruled_sequence(monkeypatch, ruled)
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    path = g.CHECKPOINT_RELATIVE_PATH
+    assert _blob_at(head, path) != g.render_checkpoint_skeleton().encode("utf-8")
+    assert _sim_failures() == {}
+    # The plant is live: the old K-is-HEAD leg is red over it, and R is the commit it planted.
+    assert _record_problems(head) == [f"{path}: not the unruled skeleton at {head}"]
+    if SIM_RULING_COMMIT in sequence.parents:
+        assert _last_touch(head, path) == SIM_RULING_COMMIT
+        monkeypatch.setitem(sequence.files, SIM_RULING_COMMIT, frozenset({path, "x"}))
+        crowded = [RULING_FILES_PROBLEM.format(ruling=SIM_RULING_COMMIT[:10])]
+        assert _ruling_commit_problems(_freeze_commit_for_test()) == crowded
+        monkeypatch.setitem(sequence.files, SIM_RULING_COMMIT, frozenset({path}))
+        assert _ruling_commit_problems(_freeze_commit_for_test()) == []
+
+
+def test_the_ruled_head_rehearsal_is_load_bearing(monkeypatch) -> None:
+    # Planted with the skeleton in place of a ruled record, the old K-is-HEAD leg passes; with
+    # the ruled record it is red. Only the ruled plant exposes the trap.
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+    _plant_ruled_sequence(monkeypatch, skeleton)
+    head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    if _blob_at(head, g.CHECKPOINT_RELATIVE_PATH) == skeleton:
+        assert _record_problems(head) == []
+        monkeypatch.undo()
+        _plant_ruled_sequence(monkeypatch, g.rehearse("all_accept").encode("utf-8"))
+        head = reader.resolve_head_commit(repository_root=g.REPO_ROOT)
+    assert _record_problems(head) != []
 
 
 # ---------------------------------------------------------------------------------------------

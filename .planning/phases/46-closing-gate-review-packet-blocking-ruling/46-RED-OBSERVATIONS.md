@@ -1585,3 +1585,33 @@ GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered, unchange
 ```
 31 passed in 172.92s (0:02:52)
 ```
+
+## Round-3 review fix CR46R3-01 -- the record-branch leg reads K, and the K and R tests are rehearsed over a ruled HEAD
+
+Finding: `test_the_frozen_record_branch_is_load_bearing` planted K as the live HEAD, so its first
+assertion required the record at HEAD to be the unruled skeleton. That holds before R only.
+
+Fix: the leg reads K as the other K tests do (`_freeze_commit_for_test()`). New check:
+`test_the_k_and_r_tests_hold_over_a_ruled_head` plants, in memory, whatever of the 46-08 sequence
+does not exist yet (the ledger commit L recording K alone on K; R holding a ruled record alone on
+L), routes the readers the tests use through the plant, and runs the nine tests that read K, R,
+HEAD or the record on disk. The ruled record is the rehearsed `all_accept` form, dated
+SYNTHETIC_PROVENANCE_DATE, read with the ruling window moved onto that date. `_ruling_commit_problems`
+now reads R through `_last_touch`, so the plant can route it. Nothing is written.
+
+RED: the new test over the unfixed leg, failing on its own assertion (`{'test_the_frozen_record_branch_is_load_bearing': ...} == {}`); the eight other rehearsed tests passed:
+
+```
+1 failed, 1 passed in 8.47s
+```
+
+Load-bearing leg: `test_the_ruled_head_rehearsal_is_load_bearing` plants the skeleton in place of
+the ruled record through the `monkeypatch` fixture parameter; the old K-is-HEAD leg then reads
+`[]`; after `undo()` and the ruled plant it is red again.
+
+GREEN, the three nodes, then `tests/test_v6_closing_gate.py` alone:
+
+```
+3 passed in 12.00s
+60 passed in 19.33s
+```

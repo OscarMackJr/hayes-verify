@@ -71,3 +71,24 @@ orchestrator's.
 **Option selected (verbatim):** "Fix cheap ones too"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-01.
+
+## R46-10 -- disposition of the round-3 Warnings (46-REVIEW-R3.md, 7b6a871ef7)
+
+**Question as asked:** "Review round 3 (46-REVIEW-R3.md, 7b6a871ef7) found 1 Critical, which is fixed before K regardless. CR46R3-01: test_the_frozen_record_branch_is_load_bearing uses HEAD as K, so it fails as soon as your ruling R is committed (reproduced in a scratch clone: 1 failed after R). It also found 4 Warnings. WR46R3-01: 46-08 Task 1 step 2's `git diff --quiet -- src tests ...` exits 1 today, because tests/demo3_run_request_draft.py must stay ` M` under S13. The fix is a pathspec exclusion in 46-08-PLAN.md plus a separate ` M` check. WR46R3-02: after K, any byte change to the four run_service_* modules or v6_closing_gate.py turns the packet tests red permanently, so the next milestone's first src edit forces a Phase 46 test change. The fix is to evaluate from `git archive K` in a subprocess, or record it as debt. WR46R3-03: a `::` node-id suffix carries digits past the number sweep. WR46R3-04: the ruling-claim pattern misses 'has accepted', the passive 'accepted by the developer', and 'chose'. What should happen with the 4 Warnings?"
+
+**Options offered, in order:** "Fix all 4 (Recommended)"; "Fix 3, carry WR46R3-02 as debt"; "Fix Critical only"; "Let me pick per item"
+
+**Option selected (verbatim):** "Fix all 4 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-11 -- disposition of the round-3 Info items
+
+**Question as asked:** "What should happen with the 5 round-3 Info items? IN46R3-01: the digit sweep misses fullwidth and spelled-out numbers. IN46R3-02: blob_at uses `git show rev:path` and fails under long paths; switch to cat-file. IN46R3-03: no test compares the packet and record on disk with their committed copies. IN46R3-04: before K, a directory id is built from the index, so a new unstaged file makes the commit red. IN46R3-05: an agent committing a record in the planned shape passes every test; only the blocking checkpoint controls who answered (disclosure, no code fix)."
+
+**Options offered, in order:** "Fix cheap ones too"; "Leave as disclosed"
+
+**Option selected (verbatim):** "Fix cheap ones too"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02.

@@ -2064,3 +2064,40 @@ GREEN, after staging and `write_packet()` (packet bytes unchanged), each file al
 41 passed in 208.77s (0:03:28)
 63 passed in 59.09s
 ```
+
+## Round-4 review fix IN46R4-04 -- the frozen subprocesses load no socket, ssl, http or asyncio module
+
+Finding: the frozen subprocess runs outside the netblock, and nothing tested that it loads no
+network module.
+
+Fix: `test_the_frozen_subprocesses_load_no_network_module` reads the loaded-file lists of both
+frozen subprocesses (the renderer's `frozen_report` and this file's `_k_report`) and refuses any
+`socket.py`, `ssl.py`, `_ssl` extension, or file of the `http` or `asyncio` packages
+(`NETWORK_FILE_RE`). The subprocesses stay outside the netblock: that is disclosed, not changed.
+
+Measured, differing from the review: the C extension `_socket.pyd` IS loaded, at import, by
+`typing_extensions`, through `hayes_verify.demo3_fixture_run > jsonschema > jsonschema._format >
+jsonschema.exceptions > referencing.exceptions > referencing._core > typing_extensions`
+(`probe_socket.py`, scratchpad). `socket.py`, `ssl`, `http` and `asyncio` are not loaded. The
+first draft of the pattern also matched `_socket` and failed on the real report:
+
+```
+E   AssertionError: assert (['C:\\Users\\...\_socket.pyd'] == []
+1 failed in 6.20s
+```
+
+The pattern was narrowed to the four modules the item names; the `_socket` load is stated, not
+checked.
+
+RED, in memory: the planted `socket.py` and `http/client.py` are reported while armed
+(`armed True`) and pass with the pattern disarmed (`disarmed, planted reported: []`). The test's
+load-bearing leg does the same through the `monkeypatch` fixture parameter and is caught again
+after `undo()`.
+
+GREEN, each file alone:
+
+```
+1 passed in 7.46s
+42 passed in 211.08s (0:03:31)
+63 passed in 59.51s
+```

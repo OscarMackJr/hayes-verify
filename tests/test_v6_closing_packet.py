@@ -2184,6 +2184,35 @@ def test_the_tree_of_k_holds_ks_blobs(tmp_path: Path, monkeypatch: pytest.Monkey
         p.write_frozen_tree(ROOT, freeze, tmp_path / "again")
 
 
+# IN46R4-04: the frozen subprocesses run outside `-p tests.aa4_suite_netblock`; neither loads the
+# socket, ssl, http or asyncio module (urllib.parse is not one of them). Measured and stated: the
+# C extension `_socket` is loaded, by `typing_extensions` through `jsonschema`, at import; this
+# check does not cover it.
+NETWORK_FILE_RE: Final[re.Pattern[str]] = re.compile(
+    r"[\\/](?:socket|ssl)\.py$|[\\/]_ssl(?:\.[\w-]+)?\.pyd$|[\\/](?:http|asyncio)[\\/][^\\/]+\.py$",
+    re.IGNORECASE,
+)
+
+
+def _network_files(loaded: list[str]) -> list[str]:
+    return [file for file in loaded if NETWORK_FILE_RE.search(file)]
+
+
+def test_the_frozen_subprocesses_load_no_network_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    freeze = _evaluation()
+    renderer = p.frozen_report(ROOT, freeze)["loaded"]
+    own = _k_report(freeze)["loaded"]
+    assert isinstance(renderer, list) and isinstance(own, list) and renderer and own
+    assert _network_files(renderer) == [] and _network_files(own) == []
+    lib = Path(json.__file__).resolve().parent.parent
+    planted = [str(lib / "socket.py"), str(lib / "http" / "client.py")]
+    assert _network_files([*renderer, *planted]) == planted
+    monkeypatch.setattr(sys.modules[__name__], "NETWORK_FILE_RE", NEVER)
+    assert _network_files([*renderer, *planted]) == []
+    monkeypatch.undo()
+    assert _network_files([*renderer, *planted]) == planted
+
+
 def test_the_frozen_tree_takes_a_full_commit_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

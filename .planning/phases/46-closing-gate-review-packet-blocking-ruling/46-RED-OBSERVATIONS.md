@@ -1635,3 +1635,52 @@ EXIT=0
  M tests/demo3_run_request_draft.py
 OLD_EXIT=1
 ```
+
+## Round-3 review fix WR46R3-02 -- from K on, code values are read from K's own tree
+
+Finding: from K on every `py` and `gate` value required the imported module's working bytes to
+equal its blob at K (`frozen_code_problem`), so any later byte change to a cited run_service
+module or `tests/v6_closing_gate.py`, a comment included, turned the packet tests red for good.
+
+Fix: before K nothing changes (the imported module, bound to this repository's file). From K on,
+`frozen_report(root, K)` writes every blob of K under `src`, `tests`, `schemas` and `docs` (the
+gate module reads the last two at import) to a temporary directory outside the repository, each
+file's bytes checked against its blob id (`write_frozen_tree`); one isolated run of the venv
+interpreter (`-I -B -c FROZEN_PROGRAM`) imports the four run_service modules and the gate module
+from that tree alone and reports their constants; `frozen_binding_problems` refuses the report
+when a module was not imported from its path in that tree, or when any module came from this
+repository's own `src` or `tests`. `frozen_code_problem` and `_code_problem` are removed. The
+report is cached per full commit. Test changes, all in Phase 46 tests: the second half of
+`test_from_k_on_the_packet_is_evaluated_at_k_alone` now holds that a working edit of the gate
+module moves nothing from K on (it held the refusal); `test_py_and_gate_values_are_bound_to_this_repository`
+pins the before-K path, the one it tests.
+
+RED: `test_a_later_code_edit_moves_no_k_value` over the code before the fix (the working bytes of
+every code path edited and a shadow module object planted, in memory), failing on its own
+assertion (`'FIG lifecycle_states: ... the imported module differs from its blob at d3629171a0'`):
+
+```
+1 failed in 1.49s
+```
+
+RED: `test_k_values_are_bound_to_ks_own_tree` and `test_the_tree_of_k_holds_ks_blobs` over a draft
+with both checks absent (binding problems `[]`, no blob-id comparison), failing on their own
+assertions (`assert [] == [...]`; `DID NOT RAISE`); the module was restored from its scratchpad
+copy and its sha256 compared equal (a455bbdf...0441):
+
+```
+2 failed in 4.58s
+```
+
+Load-bearing legs, through the `monkeypatch` fixture parameter: a program that puts this
+repository's own `src` and `tests` first is refused, passes with `frozen_binding_problems`
+disarmed, and is refused again after `undo()`; a blob altered in memory is refused, passes with
+`blob_id` disarmed for it, and is refused again after `undo()`.
+
+GREEN, `tests/test_v6_closing_packet.py` alone (the packet re-rendered by `write_packet()`, bytes
+unchanged), then `tests/test_v6_closing_gate.py` alone:
+
+```
+34 passed in 187.18s (0:03:07)
+60 passed in 19.27s
+```

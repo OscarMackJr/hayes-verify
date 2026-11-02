@@ -704,6 +704,9 @@ def _shadow_file(name: str) -> str:
 
 
 def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The before-K path, pinned (CR46R3-01 audit): from K on the values are read from K's own
+    # tree, and `test_k_values_are_bound_to_ks_own_tree` holds the binding (WR46R3-02).
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
     line = p.fig_line("planted_py", "py", f"len({STATES_LOCATOR})", LIFECYCLE_PATH,
                       repository_root=ROOT)
     assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
@@ -718,6 +721,7 @@ def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.Mon
     monkeypatch.setattr(p, "_bound_problem", lambda module, path, root: None)
     assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
     monkeypatch.undo()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
     assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
 
     block = "\n".join(
@@ -731,6 +735,7 @@ def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.Mon
         + "repository's"
     ]
     monkeypatch.undo()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
     assert p.block_problems(block, repository_root=ROOT) == []
 
 
@@ -1627,8 +1632,8 @@ def test_a_cited_edit_and_its_re_render_can_share_one_commit(
 
 def test_from_k_on_the_packet_is_evaluated_at_k_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     # CR46R2-01 (b): once K is recorded nothing is read at HEAD, and no working-tree edit outside
-    # the frozen code is read; before K, HEAD stands in for K here. A working edit of the gate
-    # module itself is refused from K on.
+    # the frozen code is read; before K, HEAD stands in for K here. From K on a working edit of
+    # the gate module is not read either: its texts come from K's tree (WR46R3-02).
     text = _committed_bytes().decode("utf-8")
     freeze = _evaluation()
     monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
@@ -1651,26 +1656,98 @@ def test_from_k_on_the_packet_is_evaluated_at_k_alone(monkeypatch: pytest.Monkey
     block = _planted_gate_block()
     assert p.block_problems(block, repository_root=ROOT) == []
     monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
-    differs = f"{GATE_PATH}: the imported module differs from its blob at {freeze[:10]}"
-    caught = [f"derived {GATE_ID}: {differs}"]
-    assert p.block_problems(block, repository_root=ROOT) == caught
-    with pytest.raises(p.LocatorError):
-        _planted_gate_block()
-    monkeypatch.setattr(p, "frozen_code_problem", lambda root, path, at: None)
     assert p.block_problems(block, repository_root=ROOT) == []
-    monkeypatch.undo()
-    monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
-    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path == GATE_PATH))
-    assert p.block_problems(block, repository_root=ROOT) == caught
+    assert _planted_gate_block() == block
     stale = _full(PRE_FIX_PACKET_COMMIT)
     monkeypatch.undo()
     monkeypatch.setattr(p, "evaluation_commit", lambda root: stale)
     cited = p.find_quote_blocks(block)[0].commit
     assert p.block_problems(block, repository_root=ROOT) == [
         f"derived {GATE_ID}: {cited} is not the object id of {GATE_PATH} at K {stale[:10]}",
-        f"derived {GATE_ID}: {GATE_PATH}: the imported module differs from its blob at "
-        + stale[:10],
     ]
+
+
+CODE_PATHS: Final[frozenset[str]] = frozenset(
+    {*(f"src/{name.replace('.', '/')}.py" for name in p.PY_MODULES), GATE_PATH}
+)
+
+
+def test_a_later_code_edit_moves_no_k_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    # WR46R3-02: from K on, a py or gate value is read from K's own tree, in a subprocess, so a
+    # later byte change to a cited code module moves nothing. The change is planted in memory:
+    # the working bytes of every code path, and an imported module object with other values.
+    text = _committed_bytes().decode("utf-8")
+    freeze = _evaluation()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+    monkeypatch.setattr(p, "working_bytes", _edited_reader(lambda path: path in CODE_PATHS))
+    shadow = types.SimpleNamespace(STATES=("PLANTED",), __file__=str(ROOT / LIFECYCLE_PATH))
+    monkeypatch.setitem(p.PY_MODULES, "hayes_verify.run_service_lifecycle", shadow)
+    assert p.figure_problems(text, repository_root=ROOT) == []
+    assert p.block_problems(text, repository_root=ROOT) == []
+    assert p.render_review_packet(repository_root=ROOT) == text
+    # Before K the same plants move both checks.
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    assert p.figure_problems(text, repository_root=ROOT) != []
+    assert p.block_problems(text, repository_root=ROOT) != []
+
+
+LIFECYCLE_MODULE: Final[str] = "hayes_verify.run_service_lifecycle"
+TREE_PATH_LINE: Final[str] = 'sys.path[:0] = [str(tree / "src"), str(tree / "tests")]'
+
+
+def test_k_values_are_bound_to_ks_own_tree(monkeypatch: pytest.MonkeyPatch) -> None:
+    # WR46R3-02: every K value comes from modules imported from K's tree alone, and every file
+    # of that tree holds the bytes of its blob at K.
+    freeze = _evaluation()
+    report = p.frozen_report(ROOT, freeze)
+    tree = Path(str(report["tree"]))
+    assert p.frozen_binding_problems(report, ROOT) == []
+    files = report["files"]
+    assert isinstance(files, dict) and Path(files[LIFECYCLE_MODULE]) == tree / LIFECYCLE_PATH
+    assert Path(files["v6_closing_gate"]) == tree / GATE_PATH
+    live = str((ROOT / LIFECYCLE_PATH).resolve())
+    planted = {**report, "files": {**files, LIFECYCLE_MODULE: live}}
+    assert p.frozen_binding_problems(planted, ROOT) == [
+        f"{LIFECYCLE_MODULE}: imported from {live}, not from {LIFECYCLE_PATH} in the tree of K"
+    ]
+    # A program that puts this repository's own src and tests first is refused.
+    assert p.FROZEN_PROGRAM.count(TREE_PATH_LINE) == 1
+    own = f"sys.path[:0] = [{str(ROOT / 'src')!r}, {str(ROOT / 'tests')!r}]"
+    monkeypatch.setattr(p, "FROZEN_PROGRAM", p.FROZEN_PROGRAM.replace(TREE_PATH_LINE, own))
+    with pytest.raises(p.LocatorError, match="imported from this repository"):
+        p.build_frozen_report(ROOT, freeze)
+    monkeypatch.setattr(p, "frozen_binding_problems", lambda report, root: [])
+    assert p.build_frozen_report(ROOT, freeze)["files"][LIFECYCLE_MODULE] == live
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "FROZEN_PROGRAM", p.FROZEN_PROGRAM.replace(TREE_PATH_LINE, own))
+    with pytest.raises(p.LocatorError, match="imported from this repository"):
+        p.build_frozen_report(ROOT, freeze)
+
+
+def test_the_tree_of_k_holds_ks_blobs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # WR46R3-02: a file whose bytes are not its blob at K is refused before anything imports it.
+    freeze = _evaluation()
+    assert p.write_frozen_tree(ROOT, freeze, tmp_path / "clean") == len(
+        _git("ls-tree", "-r", "--name-only", freeze, "--", *p.FROZEN_TREE_PATHS).split("\n")[:-1]
+    )
+    original, real_id = p._cat_blobs, p.blob_id
+    altered: dict[bytes, str] = {}
+
+    def cat(root: Path, idents: list[str]) -> dict[str, bytes]:
+        found = original(root, idents)
+        found[idents[0]] += PLANTED_EDIT
+        altered[found[idents[0]]] = idents[0]
+        return found
+
+    monkeypatch.setattr(p, "_cat_blobs", cat)
+    with pytest.raises(p.LocatorError, match="the bytes read are not blob"):
+        p.write_frozen_tree(ROOT, freeze, tmp_path / "planted")
+    monkeypatch.setattr(p, "blob_id", lambda data: altered.get(data) or real_id(data))
+    assert p.write_frozen_tree(ROOT, freeze, tmp_path / "disarmed") > 0
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "_cat_blobs", cat)
+    with pytest.raises(p.LocatorError, match="the bytes read are not blob"):
+        p.write_frozen_tree(ROOT, freeze, tmp_path / "again")
 
 
 def test_review_packet_is_the_renderers_output() -> None:

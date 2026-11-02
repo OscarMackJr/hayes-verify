@@ -7,8 +7,9 @@ Both kinds of block are fenced by marker lines, so that the wording sweeps read 
 agent-prepared text (`scannable_text`). Nothing here paraphrases, shortens or annotates a quote.
 
 `subprocess` is used only to run read-only `git` verbs (`show`, `log`, `ls-tree`, `ls-files`,
-`rev-parse`, `grep`) as argument lists; it is the only process-capable import, and nothing here
-is network-capable.
+`rev-parse`, `grep`, `cat-file`) as argument lists, and, from K on, one isolated (`-I`) run of the
+venv interpreter over K's own tree (WR46R3-02); it is the only process-capable import, and nothing
+here is network-capable.
 
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); \\
@@ -23,6 +24,7 @@ import hashlib
 import json
 import re
 import subprocess
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final, NamedTuple, TypeVar
@@ -291,12 +293,184 @@ def head_binding_problem(root: Path, path: str, at: str | None) -> str | None:
     return None
 
 
-def frozen_code_problem(root: Path, path: str, at: str | None) -> str | None:
-    """From K on: the imported module's file differs from its blob at K, so a value read from the
-    module would not be K's. Before K the module is the working file the citation names."""
-    if at is None or content_id(root, path, None) == content_id(root, path, at):
+# ---------------------------------------------------------------------------------------------
+# Code values at K (WR46R3-02): from K on, a `py` or `gate` value is read from K's own tree, never
+# from the imported module, so that a later edit of the code moves no value. K's blobs under
+# FROZEN_TREE_PATHS are written, each checked against its object id, to a temporary directory
+# outside the repository, and one isolated (`-I`) run of the venv interpreter imports the modules
+# from that tree alone and reports their constants.
+# ---------------------------------------------------------------------------------------------
+
+FROZEN_TREE_PATHS: Final[tuple[str, ...]] = ("src", "tests", "schemas", "docs")
+GATE_MODULE: Final[str] = "v6_closing_gate"
+GATE_NAMES: Final[tuple[str, ...]] = (
+    "ITEM_IDS",
+    "QUESTIONS",
+    "OFFERED_OPTIONS",
+    "OPTION_DESCRIPTIONS",
+    "ITEM_HEADERS",
+    "MULTI_SELECT",
+)
+FROZEN_REPORT_PREFIX: Final[str] = "FROZEN-REPORT "
+# Run as `<venv python> -I -B -c FROZEN_PROGRAM <tree> <module names> <gate names>`.
+FROZEN_PROGRAM: Final[str] = r"""
+import importlib, json, re, sys
+from pathlib import Path
+tree = Path(sys.argv[1])
+sys.path[:0] = [str(tree / "src"), str(tree / "tests")]
+def enc(value):
+    if isinstance(value, bool) or value is None:
+        return {"other": type(value).__name__}
+    if isinstance(value, (int, str)):
+        return {"scalar": value}
+    if isinstance(value, (list, tuple)):
+        return {"seq": type(value).__name__, "items": [str(item) for item in value]}
+    return {"other": type(value).__name__}
+def length(value):
+    try:
+        return len(value)
+    except TypeError:
         return None
-    return f"{path}: the imported module differs from its blob at {short(at)}"
+report = {"files": {}, "py": {}}
+for name in json.loads(sys.argv[2]):
+    module = importlib.import_module(name)
+    report["files"][name] = str(Path(module.__file__).resolve())
+    report["py"][name] = {
+        attribute: {"value": enc(getattr(module, attribute)),
+                    "len": length(getattr(module, attribute))}
+        for attribute in dir(module) if re.fullmatch(r"[A-Z][A-Z0-9_]*", attribute)
+    }
+gate = importlib.import_module("v6_closing_gate")
+report["files"]["v6_closing_gate"] = str(Path(gate.__file__).resolve())
+report["gate"] = {name: getattr(gate, name) for name in json.loads(sys.argv[3])}
+report["loaded"] = sorted({str(Path(module.__file__).resolve()) for module in
+                           list(sys.modules.values()) if getattr(module, "__file__", None)})
+print("FROZEN-REPORT " + json.dumps(report))
+"""
+
+
+def interpreter(root: Path) -> Path:
+    """The venv interpreter of `root` (T-1-28), never a bare one."""
+    return root / ".venv" / "Scripts" / "python.exe"
+
+
+def _cat_blobs(root: Path, idents: list[str]) -> dict[str, bytes]:
+    """The bytes of each blob in `idents` (`git cat-file --batch`), read by object id alone."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(root), "cat-file", "--batch"],
+        input="".join(f"{ident}\n" for ident in idents).encode("ascii"),
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    if completed.returncode != 0:
+        raise OSError(f"git cat-file exited {completed.returncode}")
+    out, offset, found = completed.stdout, 0, {}
+    for ident in idents:
+        end = out.index(b"\n", offset)
+        header = out[offset:end].decode("ascii").split(" ")
+        if len(header) != 3 or header[0] != ident or header[1] != "blob":
+            raise LocatorError(f"git cat-file did not return blob {short(ident)}")
+        start = end + 1
+        found[ident] = out[start:start + int(header[2])]
+        offset = start + int(header[2]) + 1
+    return found
+
+
+def write_frozen_tree(root: Path, commit: str, target: Path) -> int:
+    """Write every file of `commit` under FROZEN_TREE_PATHS into `target`, each one's bytes
+    checked against its blob id; the number written. A link or a submodule raises."""
+    listed = _git_out(root, "ls-tree", "-r", "-z", commit, "--", *FROZEN_TREE_PATHS)
+    entries: list[tuple[str, str]] = []
+    for record in listed.decode("utf-8").split("\0")[:-1]:
+        meta, _, name = record.partition("\t")
+        mode, kind, ident = meta.split(" ")
+        if kind != "blob" or mode not in _FILE_MODES:
+            raise LocatorError(f"{name}: mode {mode} at {short(commit)} is not a file")
+        entries.append((name, ident))
+    blobs = _cat_blobs(root, sorted({ident for _, ident in entries}))
+    for name, ident in entries:
+        data = blobs[ident]
+        if blob_id(data) != ident:
+            raise LocatorError(f"{name}: the bytes read are not blob {short(ident)}")
+        path = target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return len(entries)
+
+
+def _module_path(name: str) -> str:
+    return GATE_PATH if name == GATE_MODULE else "src/" + name.replace(".", "/") + ".py"
+
+
+def frozen_binding_problems(report: dict[str, object], root: Path) -> list[str]:
+    """WR46R3-02: a module of the report not imported from its path in the tree of K, or any
+    module imported from this repository's own `src` or `tests`."""
+    tree = Path(str(report["tree"]))
+    files: dict[str, str] = report["files"]  # type: ignore[assignment]
+    problems = [
+        f"{name}: imported from {files.get(name)}, not from {_module_path(name)} in the tree of K"
+        for name in (*sorted(PY_MODULES), GATE_MODULE)
+        if files.get(name) is None or Path(files[name]) != tree / _module_path(name)
+    ]
+    live = [(root / part).resolve() for part in FROZEN_TREE_PATHS]
+    loaded: list[str] = report["loaded"]  # type: ignore[assignment]
+    problems.extend(
+        f"{file}: imported from this repository, not from the tree of K"
+        for file in loaded
+        if any(Path(file).is_relative_to(base) for base in live)
+    )
+    return problems
+
+
+def build_frozen_report(root: Path, commit: str) -> dict[str, object]:
+    """The constants of the PY_MODULES and the GATE_NAMES of the gate module, as imported from
+    the tree of `commit` in an isolated subprocess; raises when the binding does not hold."""
+    with tempfile.TemporaryDirectory(prefix="v6-frozen-") as scratch:
+        tree = Path(scratch).resolve()
+        write_frozen_tree(root, commit, tree)
+        completed = subprocess.run(
+            [str(interpreter(root)), "-I", "-B", "-c", FROZEN_PROGRAM, str(tree),
+             json.dumps(sorted(PY_MODULES)), json.dumps(GATE_NAMES)],
+            cwd=tree,
+            capture_output=True,
+            check=False,
+            timeout=300,
+        )
+    lines = completed.stdout.decode("utf-8").splitlines()
+    found = [line for line in lines if line.startswith(FROZEN_REPORT_PREFIX)]
+    if completed.returncode != 0 or len(found) != 1:
+        tail = completed.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
+        raise LocatorError(f"the tree of {short(commit)} did not import: {tail}")
+    report: dict[str, object] = json.loads(found[0].removeprefix(FROZEN_REPORT_PREFIX))
+    report["tree"] = str(tree)
+    bound = frozen_binding_problems(report, root)
+    if bound:
+        raise LocatorError("; ".join(bound))
+    return report
+
+
+@functools.cache
+def frozen_report(root: Path, commit: str) -> dict[str, object]:
+    """`build_frozen_report`, once per full commit (fixed by its arguments, IN46R2-05)."""
+    return build_frozen_report(root, commit)
+
+
+def frozen_value(root: Path, at: str, module_name: str, name: str, count: bool) -> object:
+    """The constant `name` of `module_name` (its length when `count`) in the tree of K."""
+    entry = frozen_report(root, at)["py"][module_name].get(name)  # type: ignore[index]
+    if entry is None:
+        raise LocatorError(f"{module_name}.{name} is not a constant at {short(at)}")
+    if count:
+        if entry["len"] is None:
+            raise LocatorError(f"{module_name}.{name} has no length at {short(at)}")
+        return entry["len"]
+    value = entry["value"]
+    if "scalar" in value:
+        return value["scalar"]
+    if "seq" in value:
+        return tuple(value["items"]) if value["seq"] == "tuple" else list(value["items"])
+    raise LocatorError(f"{module_name}.{name} is a {value['other']} at {short(at)}")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -403,12 +577,6 @@ def _bound_problem(module: object, path: str, root: Path) -> str | None:
     return None
 
 
-def _code_problem(module: object, path: str, root: Path, at: str | None) -> str | None:
-    """WR46-06 and CR46R2-01: the imported module is this repository's file, and from K on that
-    file is K's blob."""
-    return _bound_problem(module, path, root) or frozen_code_problem(root, path, at)
-
-
 def _py_value(
     locator: str, path: str, root: Path = REPO_ROOT, at: str | None = None
 ) -> object:
@@ -420,7 +588,10 @@ def _py_value(
         raise LocatorError(f"py locator names an unlisted module: {module_name}")
     if path != "src/" + module_name.replace(".", "/") + ".py":
         raise LocatorError(f"py locator module {module_name} is not {path}")
-    bound = _code_problem(PY_MODULES[module_name], path, root, at)
+    if at is not None:
+        # WR46R3-02: from K on, read from K's own tree, never from the imported module.
+        return frozen_value(root, at, module_name, name, bool(match.group(1)))
+    bound = _bound_problem(PY_MODULES[module_name], path, root)
     if bound is not None:
         raise LocatorError(bound)
     value = getattr(PY_MODULES[module_name], name)
@@ -438,29 +609,36 @@ def gate_value(
     """The pinned texts of one gate item, read from the gate module (46-06): `QUESTION[<item>]`
     is its question; `OPTIONS[<item>]` its labels with their descriptions, in order;
     `ASK[<item>]` the header, the multiSelect flag, the question and the options of its
-    AskUserQuestion entry. The imported module must be this repository's file (WR46-06) and,
-    from K on, K's blob (CR46R2-01)."""
+    AskUserQuestion entry. Before K the imported module must be this repository's file
+    (WR46-06); from K on the texts are read from K's own tree (WR46R3-02)."""
     match = _GATE_LOCATOR_RE.match(locator)
     if match is None or match.group(1) not in GATE_FIELDS:
         raise LocatorError(f"gate locator does not parse: {locator!r}")
     if path != GATE_PATH:
         raise LocatorError(f"gate locator path {path} is not {GATE_PATH}")
-    bound = _code_problem(g, GATE_PATH, repository_root, at)
-    if bound is not None:
-        raise LocatorError(bound)
+    if at is None:
+        bound = _bound_problem(g, GATE_PATH, repository_root)
+        if bound is not None:
+            raise LocatorError(bound)
+        texts: dict[str, object] = {name: getattr(g, name) for name in GATE_NAMES}
+    else:
+        texts = frozen_report(repository_root, at)["gate"]  # type: ignore[assignment]
+    ids, questions = texts["ITEM_IDS"], texts["QUESTIONS"]
+    offered, descriptions = texts["OFFERED_OPTIONS"], texts["OPTION_DESCRIPTIONS"]
+    headers, multi = texts["ITEM_HEADERS"], texts["MULTI_SELECT"]
     field, item = match.groups()
-    if item not in g.ITEM_IDS:
+    if item not in ids:  # type: ignore[operator]
         raise LocatorError(f"gate locator names an unknown item: {item}")
-    options = [f"{label} -- {g.OPTION_DESCRIPTIONS[item][label]}" for label in
-               g.OFFERED_OPTIONS[item]]
+    options = [f"{label} -- {descriptions[item][label]}"  # type: ignore[index]
+               for label in offered[item]]  # type: ignore[index]
     if field == "QUESTION":
-        return [g.QUESTIONS[item]]
+        return [questions[item]]  # type: ignore[index]
     if field == "OPTIONS":
         return options
     return [
-        f"header: {g.ITEM_HEADERS[item]}",
-        f"multiSelect: {'true' if g.MULTI_SELECT[item] else 'false'}",
-        f"question: {g.QUESTIONS[item]}",
+        f"header: {headers[item]}",  # type: ignore[index]
+        f"multiSelect: {'true' if multi[item] else 'false'}",  # type: ignore[index]
+        f"question: {questions[item]}",  # type: ignore[index]
         *(f"option: {line}" for line in options),
     ]
 
@@ -481,7 +659,7 @@ def locate(
     """The value a locator names in `path`: at the commit `at`, or over the working tree when
     `at` is None (CR46R2-01). `regex` gives every match (group one when the pattern has a group),
     `glob` every tracked path under `path`; `py` and `gate` read an attribute of an imported
-    module, bound to this repository's file and, from K on, to K's blob."""
+    module bound to this repository's file before K, and of K's own tree from K on."""
     if kind not in LOCATOR_KINDS and kind not in DERIVED_KINDS:
         raise LocatorError(f"unknown locator kind: {kind}")
     if kind == "py":

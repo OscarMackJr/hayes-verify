@@ -2782,3 +2782,16 @@ the committed-packet sweep test and the sweep load-bearing test), then the packe
 5 passed in 64.04s (0:01:04)
 50 passed in 322.76s (0:05:22)
 ```
+
+## Round-7 review fix IN46R7-01 -- the binding test's reach from K on is stated
+
+As ruled in R46-19 ("State both as limits"): a docstring statement in `_bound_plant` only, no
+code change. From K on the plant hides a shadowing lifecycle module (the T-1-28 case), so the
+binding test then proves `_bound_problem`'s logic only; packet values come from K's tree, bound
+by `test_k_values_are_bound_to_ks_own_tree`. No check is added, so there is no RED.
+
+GREEN before the commit, the packet file:
+
+```
+50 passed in 331.67s (0:05:31)
+```

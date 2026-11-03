@@ -1343,7 +1343,13 @@ def _bound_plant(monkeypatch: pytest.MonkeyPatch) -> None:
     built from the value the routes check (`_states()`, K's STATES), with this repository's file
     and HEAD's bytes, so that a later rename of STATES or an uncommitted edit of the file
     (IN46R5-02) leaves this test as it was. Before K nothing more is planted: the live module
-    and the working file are read, as they were."""
+    and the working file are read, as they were.
+
+    IN46R7-01, a stated limit: from K on, the plant hides a shadowing lifecycle module (the
+    T-1-28 case), since the first and last legs then check the plant against itself. From K on
+    this test proves `_bound_problem`'s logic only; no packet value is read from the imported
+    module, because the values come from K's tree, whose binding is
+    `test_k_values_are_bound_to_ks_own_tree`'s."""
     monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
     if _freeze() is None:
         return

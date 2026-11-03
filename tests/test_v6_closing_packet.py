@@ -229,6 +229,38 @@ def test_the_number_sweep_limits_name_every_id_shape(monkeypatch: pytest.MonkeyP
     assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
 
 
+CLAIM_LIMITS_PROBLEM: Final[str] = (
+    "the ruling-claim sweep's limits are not stated before the first section"
+)
+# IN46R6-01: the forms measured in round six that the claim sweep passes, named in the statement.
+CLAIM_LIMIT_WORDS: Final[tuple[str, ...]] = (
+    "decision", "choice", "approval", "sign-off", "developers in the plural", "soft hyphen",
+    "modifier-letter apostrophe", "semicolon", "a verb outside its list",
+)
+
+
+def _claim_limits_problems(text: str) -> list[str]:
+    """IN46R6-01: CLAIM_SWEEP_LIMITS as its own line before the first section, or a problem."""
+    head = text.split("\n## ")[0].split("\n")
+    return [] if p.CLAIM_SWEEP_LIMITS in head else [CLAIM_LIMITS_PROBLEM]
+
+
+def test_the_packet_states_the_claim_sweep_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    # IN46R6-01: R46-17 states the limits only; RULING_CLAIM_RE is unchanged.
+    committed = _committed_bytes().decode("utf-8")
+    assert _claim_limits_problems(committed) == []
+    assert _claim_limits_problems(_rendered()) == []
+    for words in CLAIM_LIMIT_WORDS:
+        assert words in p.CLAIM_SWEEP_LIMITS, words
+    assert p.DIGIT_RE.search(p.CLAIM_SWEEP_LIMITS) is None
+    without = committed.replace(p.CLAIM_SWEEP_LIMITS + "\n", "", 1)
+    assert _claim_limits_problems(without) == [CLAIM_LIMITS_PROBLEM]
+    monkeypatch.setattr(p, "CLAIM_SWEEP_LIMITS", p.PACKET_OPENING)
+    assert _claim_limits_problems(without) == []
+    monkeypatch.undo()
+    assert _claim_limits_problems(without) == [CLAIM_LIMITS_PROBLEM]
+
+
 # ---------------------------------------------------------------------------------------------
 # 46-05 Task 2: FIG lines, the unmeasured-number sweep and the no-ruling sweeps
 # ---------------------------------------------------------------------------------------------

@@ -10,6 +10,8 @@ Text between quote or derived markers is quoted or derived by code from its sour
 
 The number sweep over agent-prepared lines does not catch a number spelled out in words, a number inside a token shaped like a listed id whether or not that id exists, or a Roman numeral written in ASCII letters. The listed id shapes, with N for a digit and L for a capital letter, are: a date NNNN-NN-NN; Phase N; a version vN.N; a lower-case hex token of seven to forty characters holding a letter; a threat id T-N-N; a decision or ruling id DNN-NN or RNN-NNN; DEMO-N; SHARD-NN; a word of two to eight capitals, a hyphen and two digits, such as LL-NN; and a token opening with two capitals and two digits and ending in a hyphen and a number, such as LLNN-NN, LLNN-LL-NN or the review id shape LLNNLNN-NN.
 
+The ruling-claim sweep over agent-prepared lines does not catch a claim made with a noun, such as decision, choice, approval or sign-off; a claim naming developers in the plural; a soft hyphen or a modifier-letter apostrophe inside a word; a semicolon between the developer and the verb; or a verb outside its list.
+
 ## The service as built
 
 The command, quoted from the docstring of the entry module:

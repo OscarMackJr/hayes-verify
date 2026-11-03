@@ -2614,3 +2614,53 @@ sweep test and the opening test), then the packet file:
 
 The gate file is run at the commit itself (its on-disk check compares the packet with HEAD), and
 those lines are recorded in the next section.
+
+## Round-6 review fix IN46R6-02 -- GREEN at its commit
+
+Run at 1332fdb906, the IN46R6-02 commit, the gate file, the line-length regression test, then the
+packet file:
+
+```
+63 passed in 70.03s (0:01:10)
+8 passed in 11.08s
+49 passed in 256.42s (0:04:16)
+```
+
+## Round-6 review fix IN46R6-01 -- the ruling-claim sweep's limits are stated in the packet
+
+As ruled in R46-17 ("State the limits only"): `RULING_CLAIM_RE` is unchanged. A new statement,
+`CLAIM_SWEEP_LIMITS`, is rendered as its own line after `NUMBER_SWEEP_LIMITS`, before the first
+section. It names the forms round six measured the sweep passing: a noun (decision, choice,
+approval, sign-off), developers in the plural, a soft hyphen or a modifier-letter apostrophe inside
+a word, a semicolon between the developer and the verb, and a verb outside its list. It holds 0
+decimal digits and 0 non-ASCII characters; in memory, the number, ruling and claim sweeps give `[]`
+on it, and `test_the_committed_packet_passes_every_sweep` passes on the re-rendered packet.
+
+New test `test_the_packet_states_the_claim_sweep_limits`, the shape of the round-5 limits test:
+the statement is a line before the first section of the committed and the rendered packet, holds
+each of the nine `CLAIM_LIMIT_WORDS` and no decimal digit; without the line, a problem. Load-bearing
+leg, in memory: with `CLAIM_SWEEP_LIMITS` set to `PACKET_OPENING`, the packet without the line
+passes; after `monkeypatch.undo()`, the problem is back.
+
+RED, the new test by node id, with the statement defined and not yet rendered:
+
+```
+tests\test_v6_closing_packet.py:251: in test_the_packet_states_the_claim_sweep_limits
+    assert _claim_limits_problems(committed) == []
+E   assert ['the ruling-...irst section'] == []
+1 failed in 0.79s
+```
+
+The packet was re-rendered after staging (stage, `write_packet()`, commit): two lines added (the
+statement and a blank line), sha256 `44513b7a...e3c8` to
+`417407f1458ed5f0f97f142a6c16af8827e3dfa104b7d640bbbdc232a5b3b44e`, 0 CR.
+
+GREEN before the commit, by node id (the two new limit tests, the round-5 limits test, the
+committed-packet sweep test and the opening test), then the packet file:
+
+```
+5 passed in 45.79s
+50 passed in 265.75s (0:04:25)
+```
+
+The gate file is run at the commit itself, and those lines are recorded in the round-6 fix record.

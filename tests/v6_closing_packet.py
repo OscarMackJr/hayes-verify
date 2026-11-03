@@ -1523,6 +1523,13 @@ NUMBER_SWEEP_LIMITS: Final[str] = (
     "token opening with two capitals and two digits and ending in a hyphen and a number, such "
     "as LLNN-NN, LLNN-LL-NN or the review id shape LLNNLNN-NN."
 )
+# IN46R6-01: what the ruling-claim sweep (RULING_CLAIM_RE) does not catch, stated beside it.
+CLAIM_SWEEP_LIMITS: Final[str] = (
+    "The ruling-claim sweep over agent-prepared lines does not catch a claim made with a noun, "
+    "such as decision, choice, approval or sign-off; a claim naming developers in the plural; a "
+    "soft hyphen or a modifier-letter apostrophe inside a word; a semicolon between the developer "
+    "and the verb; or a verb outside its list."
+)
 
 
 @snapshot
@@ -1534,6 +1541,7 @@ def render_review_packet(*, repository_root: Path) -> str:
     for statement in OPENING_STATEMENTS:
         out.add(statement)
     out.add(NUMBER_SWEEP_LIMITS)
+    out.add(CLAIM_SWEEP_LIMITS)
     _service(out, repository_root)
     _criteria(out, repository_root)
     _shard(out, repository_root)

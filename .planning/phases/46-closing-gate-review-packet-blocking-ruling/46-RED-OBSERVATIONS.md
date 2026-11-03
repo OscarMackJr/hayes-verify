@@ -2576,3 +2576,41 @@ GREEN in this repository, each file alone, then the line-length regression test:
 63 passed in 65.50s (0:01:05)
 8 passed in 2.68s
 ```
+
+## Round-6 review fix IN46R6-02 -- the number sweep's limits name the id shapes
+
+As ruled in R46-17 ("State the limits only"): no matching code changed. `NUMBER_SWEEP_LIMITS` keeps
+its round-5 sentence and adds one naming the shapes it skips, one per `ID_SHAPES` entry, in words
+and letters only (N for a digit, L for a capital letter): a date, `Phase N`, a version, a hex
+token, a threat id `T-N-N`, a decision or ruling id, `DEMO-N`, `SHARD-NN`, a word of capitals, a
+hyphen and two digits, and the finding and review id shapes. The statement holds 0 decimal digits and 0
+non-ASCII characters; in memory, the number, ruling and claim sweeps give `[]` on it.
+
+New test `test_the_number_sweep_limits_name_every_id_shape`: one phrase per `ID_SHAPES` entry
+(`len(ID_SHAPE_WORDS) == len(p.ID_SHAPES)`), each in the statement, and no decimal digit in it.
+Load-bearing leg, in memory: with the statement cut to its round-5 sentence, all ten phrases are
+reported missing; after `monkeypatch.undo()`, none.
+
+RED, the new test by node id, with the round-5 statement:
+
+```
+tests\test_v6_closing_packet.py:223: in test_the_number_sweep_limits_name_every_id_shape
+    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
+E   AssertionError: assert ['LLNNLNN-NN'..., 'vN.N', ...] == []
+1 failed in 0.73s
+```
+
+The packet was re-rendered after staging (stage, `write_packet()`, commit): one line changed,
+sha256 `290fa945...dc8f` to
+`44513b7a04260e1e05bb64e1d87c2fc8702f763e63d2e6fd8a92ea3d79cae3c8`, 0 CR.
+
+GREEN before the commit, by node id (the new test, the round-5 limits test, the committed-packet
+sweep test and the opening test), then the packet file:
+
+```
+4 passed in 46.75s
+49 passed in 272.16s (0:04:32)
+```
+
+The gate file is run at the commit itself (its on-disk check compares the packet with HEAD), and
+those lines are recorded in the next section.

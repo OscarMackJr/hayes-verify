@@ -197,6 +197,38 @@ def test_the_packet_states_the_number_sweep_limits(monkeypatch: pytest.MonkeyPat
     assert _limits_problems(without) == [LIMITS_PROBLEM]
 
 
+# IN46R6-02: the words naming each of the ID_SHAPES in the stated limits, in ID_SHAPES order.
+ID_SHAPE_WORDS: Final[tuple[str, ...]] = (
+    "LLNNLNN-NN",
+    "such as LL-NN",
+    "DNN-NN or RNN-NNN",
+    "T-N-N",
+    "Phase N",
+    "vN.N",
+    "DEMO-N",
+    "SHARD-NN",
+    "hex token",
+    "NNNN-NN-NN",
+)
+
+
+def _unstated_shapes(limits: str) -> list[str]:
+    return [words for words in ID_SHAPE_WORDS if words not in limits]
+
+
+def test_the_number_sweep_limits_name_every_id_shape(monkeypatch: pytest.MonkeyPatch) -> None:
+    # IN46R6-02: the statement names the shapes it skips, one phrase per ID_SHAPES entry, so a
+    # shape added later and not stated turns this red. The statement holds no decimal digit.
+    assert len(ID_SHAPE_WORDS) == len(p.ID_SHAPES)
+    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
+    assert p.DIGIT_RE.search(p.NUMBER_SWEEP_LIMITS) is None
+    first = p.NUMBER_SWEEP_LIMITS.split(". ")[0] + "."
+    monkeypatch.setattr(p, "NUMBER_SWEEP_LIMITS", first)
+    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == list(ID_SHAPE_WORDS)
+    monkeypatch.undo()
+    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
+
+
 # ---------------------------------------------------------------------------------------------
 # 46-05 Task 2: FIG lines, the unmeasured-number sweep and the no-ruling sweeps
 # ---------------------------------------------------------------------------------------------

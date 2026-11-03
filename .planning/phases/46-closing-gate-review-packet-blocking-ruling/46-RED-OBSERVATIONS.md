@@ -2795,3 +2795,17 @@ GREEN before the commit, the packet file:
 ```
 50 passed in 331.67s (0:05:31)
 ```
+
+## Round-7 review fix IN46R7-02 -- the gate file's reach from K on is stated
+
+As ruled in R46-19 ("State both as limits"): a docstring statement in `_bound_plant` only, no
+code change. The plant covers the lifecycle file only; from K on, an uncommitted edit of
+`tests/v6_closing_gate.py` still turns the binding test red until it is committed (it fails
+closed). IN46R5-02's closure by measurement holds for the four src modules row F edits, not
+for the gate file. No check is added, so there is no RED.
+
+GREEN before the commit, the packet file:
+
+```
+50 passed in 325.86s (0:05:25)
+```

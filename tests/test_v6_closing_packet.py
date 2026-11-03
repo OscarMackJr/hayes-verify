@@ -1349,7 +1349,12 @@ def _bound_plant(monkeypatch: pytest.MonkeyPatch) -> None:
     T-1-28 case), since the first and last legs then check the plant against itself. From K on
     this test proves `_bound_problem`'s logic only; no packet value is read from the imported
     module, because the values come from K's tree, whose binding is
-    `test_k_values_are_bound_to_ks_own_tree`'s."""
+    `test_k_values_are_bound_to_ks_own_tree`'s.
+
+    IN46R7-02, a stated limit: the plant covers the lifecycle file only, not
+    `tests/v6_closing_gate.py`. From K on, an uncommitted edit of that file still turns this
+    test red until the edit is committed: the gate leg reads its working bytes, and they differ
+    from HEAD. It fails closed."""
     monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
     if _freeze() is None:
         return

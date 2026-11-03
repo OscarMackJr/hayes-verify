@@ -2443,3 +2443,15 @@ The gate file, run before the commit with the re-rendered packet staged, read
 disk differs from its blob at HEAD`), directly and through the three rehearsals that run it. That
 check passes only once the packet is committed, so this finding's GREEN for both files is run at
 the commit and recorded in the next ledger section.
+
+## Round-5 review fix IN46R5-04 -- GREEN at its commit (ledger-only follow-up)
+
+Run at 103f5ead4a, the IN46R5-04 commit, each file alone, then the line-length regression test.
+This section is committed alone, after that commit, because the re-rendered packet makes the gate
+file's on-disk check red until the packet is committed (previous section):
+
+```
+63 passed in 74.60s (0:01:14)
+47 passed in 280.46s (0:04:40)
+8 passed in 2.54s
+```

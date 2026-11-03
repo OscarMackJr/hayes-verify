@@ -2361,3 +2361,27 @@ GREEN, the new test by node id, then each file alone:
 45 passed in 292.82s (0:04:52)
 63 passed in 73.74s (0:01:13)
 ```
+
+## Round-5 review fix IN46R5-03 -- 46-07's rehearsal step selects both K and R hold rehearsals
+
+Finding: 46-07 Task 1 step 2's `-k "rehears or gate_fails or record_is_the_skeleton"` deselects
+`test_the_k_and_r_tests_hold_over_a_ruled_head` and `test_the_k_and_r_tests_hold_after_a_decline`.
+T-46-61's row names the same expression.
+
+Fix (`46-07-PLAN.md` only, line-neutral): both places now read
+`-k "rehears or gate_fails or record_is_the_skeleton or k_and_r"`. No test reads the plan.
+
+Measured with `--collect-only` over `tests/test_v6_closing_gate.py`:
+
+```
+before: -k "rehears or gate_fails or record_is_the_skeleton"
+21/63 tests collected (42 deselected) in 0.43s
+after:  -k "rehears or gate_fails or record_is_the_skeleton or k_and_r"
+23/63 tests collected (40 deselected) in 0.43s
+added:
+tests/test_v6_closing_gate.py::test_the_k_and_r_tests_hold_over_a_ruled_head
+tests/test_v6_closing_gate.py::test_the_k_and_r_tests_hold_after_a_decline
+```
+
+Line shift: none. `git diff --numstat` gives `2 2`: lines 92 and 182 changed in place. The plan
+holds 189 lines before and after, with 0 carriage returns and the same 10 non-ASCII bytes.

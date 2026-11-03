@@ -2725,3 +2725,60 @@ committed-packet sweep test and the sweep load-bearing test), then the packet fi
 5 passed in 54.02s
 50 passed in 304.31s (0:05:04)
 ```
+
+## Round-7 review fix WR46R7-02 -- the ruling-claim sweep's limits cover the measured classes
+
+As ruled in R46-18 ("Reword both, then round 8 (Recommended)"): text only, no matching code.
+`RULING_CLAIM_RE` is byte-unchanged. `CLAIM_SWEEP_LIMITS` is reworded to say it lists what the
+sweep misses "among others", and adds the classes round seven measured passing, described
+abstractly, with no example claim sentence:
+
+- a claim whose subject is not the word developer (the second person, the owner, the user);
+- a long gap between the developer and the verb, or between a passive verb and by;
+- a verb placed before the developer without by;
+- a full stop as well as a semicolon between the developer and the verb;
+- any other look-alike or invisible character inside a word, beside the soft hyphen and the
+  modifier-letter apostrophe.
+
+The statement holds 0 decimal digits and 0 non-ASCII characters. In memory the number, ruling,
+claim and assessment sweeps give `[]` on it.
+
+The Phase 46 pin `CLAIM_LIMIT_WORDS` gains eight phrases. The test
+`test_the_packet_states_the_claim_sweep_limits` now also checks the statement against the sweep:
+one planted claim per stated class (`CLAIM_LIMIT_FORMS`, in the test file only, never in the
+packet, non-ASCII written as escapes), each of which `RULING_CLAIM_RE` passes while the plain
+control is caught (`_caught_limit_forms`). Load-bearing leg, in memory through the `monkeypatch`
+fixture parameter: `RULING_CLAIM_RE` set to a pattern matching any word character reports every
+class; after `monkeypatch.undo()`, none.
+
+RED, the changed test by node id, with the round-6 statement. It was measured before two
+byte-only edits of the test file: five literal non-ASCII characters the Edit tool wrote were
+rewritten as escapes, and one tuple entry was wrapped in parentheses for ruff (ISC004). Line
+numbers after line 336 moved by two:
+
+```
+tests\test_v6_closing_packet.py:375: in test_the_packet_states_the_claim_sweep_limits
+E   AssertionError: does not catch, among others:
+1 failed in 9.70s
+```
+
+RED of the stated-class assertion, in memory, by the scratch plugin `fix-r7\plug\r7fix_claim.py`
+(writes no file), which widens `RULING_CLAIM_RE` to a second-person subject before the test runs:
+
+```
+tests\test_v6_closing_packet.py:380: in test_the_packet_states_the_claim_sweep_limits
+E   AssertionError: assert ['second person'] == []
+1 failed in 9.40s
+```
+
+The packet was re-rendered after staging (stage, `write_packet()`, commit): one line changed,
+sha256 `f9c6483a...47d5` to
+`7320cc513731a6c06a9d36f0462ceb89fda585eda7efc7596fee2264d0f817c2`, 0 CR.
+
+GREEN before the commit, by node id (the two limit tests of this round, the round-5 limits test,
+the committed-packet sweep test and the sweep load-bearing test), then the packet file:
+
+```
+5 passed in 64.04s (0:01:04)
+50 passed in 322.76s (0:05:22)
+```

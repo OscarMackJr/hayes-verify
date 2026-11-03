@@ -1534,11 +1534,17 @@ NUMBER_SWEEP_LIMITS: Final[str] = (
     "one digit; and an item id."
 )
 # IN46R6-01: what the ruling-claim sweep (RULING_CLAIM_RE) does not catch, stated beside it.
+# WR46R7-02: and the classes round seven measured, described abstractly, with no claim that the
+# list is complete.
 CLAIM_SWEEP_LIMITS: Final[str] = (
-    "The ruling-claim sweep over agent-prepared lines does not catch a claim made with a noun, "
-    "such as decision, choice, approval or sign-off; a claim naming developers in the plural; a "
-    "soft hyphen or a modifier-letter apostrophe inside a word; a semicolon between the developer "
-    "and the verb; or a verb outside its list."
+    "The ruling-claim sweep over agent-prepared lines does not catch, among others: a claim made "
+    "with a noun, such as decision, choice, approval or sign-off; a claim naming developers in "
+    "the plural; a claim whose subject is not the word developer, such as one in the second "
+    "person or one naming the owner or the user; a long gap between the developer and the verb, "
+    "or between a passive verb and by; a verb placed before the developer without by; a full "
+    "stop or a semicolon between the developer and the verb; a verb outside its list; or a soft "
+    "hyphen, a modifier-letter apostrophe or any other look-alike or invisible character inside "
+    "a word."
 )
 
 

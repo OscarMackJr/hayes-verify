@@ -312,7 +312,54 @@ CLAIM_LIMITS_PROBLEM: Final[str] = (
 CLAIM_LIMIT_WORDS: Final[tuple[str, ...]] = (
     "decision", "choice", "approval", "sign-off", "developers in the plural", "soft hyphen",
     "modifier-letter apostrophe", "semicolon", "a verb outside its list",
+    # WR46R7-02: the classes round seven measured passing, and no claim that the list is complete.
+    "does not catch, among others:", "a claim whose subject is not the word developer",
+    "second person", "naming the owner or the user",
+    "a long gap between the developer and the verb, or between a passive verb and by",
+    "a verb placed before the developer without by",
+    "a full stop or a semicolon between the developer and the verb",
+    "any other look-alike or invisible character inside a word",
 )
+# WR46R7-02: one planted claim per class the statement names, in this file only (never in the
+# packet), each of which RULING_CLAIM_RE passes, so that the statement is checked against the
+# sweep it describes: a later widening of the sweep that catches a stated class turns this red.
+CLAIM_LIMIT_FORMS: Final[tuple[tuple[str, str], ...]] = (
+    ("decision", "The developer's decision was Accept as built."),
+    ("developers in the plural", "The developers accepted the service."),
+    ("soft hyphen", "The developer has accept\u00aded the service."),
+    ("modifier-letter apostrophe", "The developer\u02bcs ruling is Accept as built."),
+    ("semicolon", "The developer, on review; accepted the service."),
+    ("a verb outside its list", "The developer picked Accept as built."),
+    ("second person", "You accepted the service."),
+    ("naming the owner or the user", "The owner accepted the service."),
+    ("naming the owner or the user", "The user approved Accept as built."),
+    (
+        "a long gap between the developer and the verb",
+        (
+            "The developer, having read every section of this packet with care over several "
+            "days, accepted the service."
+        ),
+    ),
+    (
+        "between a passive verb and by",
+        "Accepted as built, after a long and careful review of every section, by the developer.",
+    ),
+    ("a verb placed before the developer without by", "Accepted as built, the developer said."),
+    ("a full stop or a semicolon", "A note from the developer. Accepted as built."),
+    ("look-alike or invisible character", "The developer\u2032s ruling is Accept as built."),
+    ("look-alike or invisible character", "The developer has acc\u200bepted the service."),
+    ("look-alike or invisible character", "The developer acc\u0435pted the service."),
+)
+CLAIM_CONTROL: Final[str] = "The developer accepted the service."
+
+
+def _caught_limit_forms() -> list[str]:
+    """WR46R7-02: each stated class whose planted claim the sweep catches, or whose phrase the
+    statement lacks."""
+    return [
+        words for words, claim in CLAIM_LIMIT_FORMS
+        if words not in p.CLAIM_SWEEP_LIMITS or p.RULING_CLAIM_RE.search(claim)
+    ]
 
 
 def _claim_limits_problems(text: str) -> list[str]:
@@ -329,6 +376,13 @@ def test_the_packet_states_the_claim_sweep_limits(monkeypatch: pytest.MonkeyPatc
     for words in CLAIM_LIMIT_WORDS:
         assert words in p.CLAIM_SWEEP_LIMITS, words
     assert p.DIGIT_RE.search(p.CLAIM_SWEEP_LIMITS) is None
+    # WR46R7-02: every stated class is one the sweep passes; the control is caught.
+    assert _caught_limit_forms() == []
+    assert p.RULING_CLAIM_RE.search(CLAIM_CONTROL) is not None
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", re.compile(r"\w"))
+    assert _caught_limit_forms() == [words for words, _ in CLAIM_LIMIT_FORMS]
+    monkeypatch.undo()
+    assert _caught_limit_forms() == []
     without = committed.replace(p.CLAIM_SWEEP_LIMITS + "\n", "", 1)
     assert _claim_limits_problems(without) == [CLAIM_LIMITS_PROBLEM]
     monkeypatch.setattr(p, "CLAIM_SWEEP_LIMITS", p.PACKET_OPENING)

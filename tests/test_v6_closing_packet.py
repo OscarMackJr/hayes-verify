@@ -17,6 +17,7 @@ import functools
 import hashlib
 import importlib.util
 import json
+import locale
 import re
 import shlex
 import subprocess
@@ -299,6 +300,9 @@ print(json.dumps({"modules": found, "loaded": sorted(file for file in loaded if 
 # Prepended to a py FIG command's program, run over K's tree; the suffix prints the module's file.
 K_COMMAND_PREFIX: Final[str] = "import sys; sys.path.insert(0, sys.argv[1]); "
 K_COMMAND_SUFFIX: Final[str] = "; print(m.__file__)"
+# IN46R5-01: the child runs in UTF-8 mode, a command-line option `-I` does not ignore, so a module
+# path outside ASCII prints as UTF-8 and decodes here.
+K_COMMAND_OPTIONS: Final[tuple[str, ...]] = ("-X", "utf8")
 
 
 def _write_src(freeze: str, target: Path) -> int:
@@ -389,8 +393,8 @@ def _k_command_output(command: str, freeze: str) -> str:
         tree = Path(scratch).resolve()
         _write_src(freeze, tree)
         completed = subprocess.run(
-            [str(INTERPRETER), "-I", "-B", "-c", K_COMMAND_PREFIX + argv[3] + K_COMMAND_SUFFIX,
-             str(tree / "src")],
+            [str(INTERPRETER), "-I", "-B", *K_COMMAND_OPTIONS, "-c",
+             K_COMMAND_PREFIX + argv[3] + K_COMMAND_SUFFIX, str(tree / "src")],
             cwd=tree.anchor, capture_output=True, check=True, timeout=120,
         )
     value, file = completed.stdout.decode("utf-8").strip().splitlines()
@@ -1534,6 +1538,47 @@ def test_the_k_route_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
         _k_command_output(command, freeze)
     monkeypatch.undo()
     assert _k_command_output(command, freeze) == _py_figs()[0].value
+
+
+# IN46R5-01: temp roots outside ASCII, as escapes: an accented letter, then CJK characters too.
+NON_ASCII_TEMP_NAMES: Final[tuple[str, ...]] = ("t\u00e9mp", "t\u00e9mp-\u65e5\u672c")
+UTF8_ENCODINGS: Final[frozenset[str]] = frozenset({"utf-8", "utf8", "cp65001"})
+
+
+def _k_command_result(command: str, freeze: str) -> str:
+    """`_k_command_output`, or the name of the error it raised on the way."""
+    try:
+        return _k_command_output(command, freeze)
+    except (UnicodeError, subprocess.CalledProcessError) as error:
+        return f"raised {type(error).__name__}"
+
+
+def test_the_k_command_route_holds_under_a_non_ascii_temp_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # IN46R5-01: with the temp root outside ASCII the py command still reproduces its value
+    # over K's tree. Without K_COMMAND_OPTIONS the child prints in the console code page; that
+    # leg runs only where the code page is not UTF-8 already, since there it changes nothing.
+    # The roots sit in a system temp directory removed at the end, never in the repository's
+    # basetemp, which whole-repository walkers read.
+    module = sys.modules[__name__]
+    freeze = _freeze() or _head()
+    fig = _py_figs()[0]
+    command = _checked_command(fig)
+    legacy = locale.getencoding().lower() not in UTF8_ENCODINGS
+    with tempfile.TemporaryDirectory(prefix=K_EXPORT_PREFIX) as base:
+        for name in NON_ASCII_TEMP_NAMES:
+            scratch = Path(base) / name
+            scratch.mkdir()
+            monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+            assert _k_command_result(command, freeze) == fig.value, ascii(name)
+            if legacy:
+                monkeypatch.setattr(module, "K_COMMAND_OPTIONS", ())
+                assert _k_command_result(command, freeze).startswith("raised "), ascii(name)
+                monkeypatch.undo()
+                monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+                assert _k_command_result(command, freeze) == fig.value, ascii(name)
+            monkeypatch.undo()
 
 
 PHASE_REPORTS: Final[dict[str, str]] = {

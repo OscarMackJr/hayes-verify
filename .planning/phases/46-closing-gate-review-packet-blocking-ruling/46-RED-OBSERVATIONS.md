@@ -2302,3 +2302,62 @@ GREEN, the four claim tests by node id, then each file alone:
 44 passed in 267.59s (0:04:27)
 63 passed in 77.14s (0:01:17)
 ```
+
+## Round-5 review fix IN46R5-01 -- the K command route holds under a non-ASCII temp path
+
+Finding: `_k_command_output` runs its child under `-I`, which ignores `PYTHONUTF8` and
+`PYTHONIOENCODING`, so the child printed the module path in the console code page and this file
+decoded it as UTF-8. Under a temp root holding an accented letter the parent raised
+`UnicodeDecodeError`; with CJK characters too the child raised `UnicodeEncodeError`.
+
+Fix (`tests/test_v6_closing_packet.py` only): the child runs with `K_COMMAND_OPTIONS`, `-X utf8`.
+That is a command-line option, which `-I` does not ignore. The two JSON routes are unchanged.
+
+Test: `test_the_k_command_route_holds_under_a_non_ascii_temp_path` sets `tempfile.tempdir` to
+each of `NON_ASCII_TEMP_NAMES` (written as escapes) under `tmp_path`, and the py FIG command
+reproduces its value. Load-bearing leg: with `K_COMMAND_OPTIONS` set to `()` through the
+`monkeypatch` fixture parameter the route raises; after `undo()` it reproduces the value again.
+The leg runs only where the code page is not already UTF-8 (`locale.getencoding()`), because
+there the option changes nothing. Here it is `cp1252`.
+
+The roots sit under a system temp directory (`K_EXPORT_PREFIX`) that the test removes, never in
+the repository's basetemp: whole-repository walkers read `.pytest-temp`. The first draft used
+`tmp_path`; it was moved before the commit, and the RED below was observed on that draft. Its
+assertion is unchanged, and the disarm leg reproduces the same failure in memory.
+
+RED, the new test with the option defined but not passed to the child, failing on its own
+assertion:
+
+```
+E   AssertionError: 't\xe9mp'
+E   assert 'raised UnicodeDecodeError' == '9'
+1 failed in 3.75s
+```
+
+Probe (`probe_nonascii_temp.py` in the session scratchpad), before and after:
+
+```
+before:
+'t\xe9mp' renderer report OK 201
+'t\xe9mp' test-file report OK 160
+'t\xe9mp' test-file command ERROR UnicodeDecodeError "'utf-8' codec can't decode byte 0xe9 in position 130: invalid continuation byte" b''
+'t\xe9mp-\u65e5\u672c' renderer report OK 201
+'t\xe9mp-\u65e5\u672c' test-file report OK 160
+'t\xe9mp-\u65e5\u672c' test-file command ERROR CalledProcessError "Command '['C:\\\\temp\\\\standars\\\\hayes-verify\\\\.venv\\\\Scripts\\\\python.exe', '-I', '
+  (child stderr: UnicodeEncodeError: 'charmap' codec can't encode characters in position 131-132: character maps to <undefined>)
+after:
+'t\xe9mp' renderer report OK 201
+'t\xe9mp' test-file report OK 160
+'t\xe9mp' test-file command OK True
+'t\xe9mp-\u65e5\u672c' renderer report OK 201
+'t\xe9mp-\u65e5\u672c' test-file report OK 160
+'t\xe9mp-\u65e5\u672c' test-file command OK True
+```
+
+GREEN, the new test by node id, then each file alone:
+
+```
+1 passed in 18.33s
+45 passed in 292.82s (0:04:52)
+63 passed in 73.74s (0:01:13)
+```

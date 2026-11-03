@@ -2538,3 +2538,41 @@ then each file alone, then the line-length regression test:
 63 passed in 72.79s (0:01:12)
 8 passed in 2.66s
 ```
+
+## Round-6 review fix WR46R6-02 -- the binding test survives a later rename of STATES
+
+`test_py_and_gate_values_are_bound_to_this_repository` sets its before-K pin through
+`_bound_plant`, at the start and again after each `monkeypatch.undo()`. From K on, the plant is a
+lifecycle module built from `_states()` (K's STATES) with this repository's file, and the lifecycle
+file's working bytes read as its blob at HEAD. Before K the plant adds nothing: the live module and
+the working file are read as before, so nothing the test proves before K changes. The shadow's
+STATES is `_states()` (the live value before K). No assertion changed.
+
+This is a test setup change, not a new check. Its RED and GREEN were measured by a scratch pytest
+plugin, in memory, that plants K as HEAD (`_freeze`) and then makes the later change in memory:
+`e4` deletes `STATES` from the imported lifecycle module; `f` reads the lifecycle file's working
+bytes as HEAD's plus one line (IN46R5-02). The `-old` modes restore the round-5 setup. The test by
+node id, at ec94e87ee6 plus this edit:
+
+```
+e4-old: C:\temp\standars\hayes-verify\tests\v6_closing_packet.py:626: v6_closing_packet.LocatorError: py locator len(hayes_verify.run_service_lifecycle.STATES): hayes_verify.run_service_lifecycle defines no STATES
+e4-old: 1 failed in 0.71s
+e4:     1 passed in 5.41s
+f-old:  C:\temp\standars\hayes-verify\tests\test_v6_closing_packet.py:1170: AssertionError: assert ['FIG planted...rs from HEAD'] == []
+f-old:  1 failed in 0.60s
+f:      1 passed in 5.46s
+```
+
+The e4-old RED is the defect's own error (`LocatorError` since WR46R6-01), not an assertion of the
+test, and is disclosed as such. The f-old RED is the test's own assertion: the planted
+`working_bytes` closes IN46R5-02's row F, because the before-K "differs from HEAD" check reads the
+working file through `p.working_bytes` (`head_binding_problem` -> `content_id` ->
+`_working_blob_id`). The scratch clone measures both rows on real commits.
+
+GREEN in this repository, each file alone, then the line-length regression test:
+
+```
+48 passed in 265.30s (0:04:25)
+63 passed in 65.50s (0:01:05)
+8 passed in 2.68s
+```

@@ -1144,15 +1144,32 @@ def _shadow_file(name: str) -> str:
     return str(ROOT.parent / SHADOW_DIRECTORY / name)
 
 
+def _bound_plant(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The before-K path, pinned. WR46R6-02: from K on, over a lifecycle module equal to HEAD and
+    built from the value the routes check (`_states()`, K's STATES), with this repository's file
+    and HEAD's bytes, so that a later rename of STATES or an uncommitted edit of the file
+    (IN46R5-02) leaves this test as it was. Before K nothing more is planted: the live module
+    and the working file are read, as they were."""
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    if _freeze() is None:
+        return
+    monkeypatch.setitem(p.PY_MODULES, LIFECYCLE_MODULE, types.SimpleNamespace(
+        STATES=_states(), __file__=str((ROOT / LIFECYCLE_PATH).resolve())))
+    head = _blob_at(_head(), LIFECYCLE_PATH).encode("utf-8")
+    real = p.working_bytes
+    monkeypatch.setattr(p, "working_bytes", lambda root, path: head
+                        if path == LIFECYCLE_PATH else real(root, path))
+
+
 def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.MonkeyPatch) -> None:
     # The before-K path, pinned (CR46R3-01 audit): from K on the values are read from K's own
     # tree, and `test_k_values_are_bound_to_ks_own_tree` holds the binding (WR46R3-02).
-    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    _bound_plant(monkeypatch)
     line = p.fig_line("planted_py", "py", f"len({STATES_LOCATOR})", LIFECYCLE_PATH,
                       repository_root=ROOT)
     assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
     shadow = types.SimpleNamespace(
-        STATES=lifecycle.STATES, __file__=_shadow_file("run_service_lifecycle.py")
+        STATES=_states(), __file__=_shadow_file("run_service_lifecycle.py")
     )
     monkeypatch.setitem(p.PY_MODULES, "hayes_verify.run_service_lifecycle", shadow)
     bound = f"{LIFECYCLE_PATH}: the imported module's file is {shadow.__file__}, not this "
@@ -1162,7 +1179,7 @@ def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.Mon
     monkeypatch.setattr(p, "_bound_problem", lambda module, path, root: None)
     assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
     monkeypatch.undo()
-    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    _bound_plant(monkeypatch)
     assert p.figure_problems(line, repository_root=ROOT, figs=PLANTED_FIG_TABLE) == []
 
     block = "\n".join(
@@ -1176,7 +1193,7 @@ def test_py_and_gate_values_are_bound_to_this_repository(monkeypatch: pytest.Mon
         + "repository's"
     ]
     monkeypatch.undo()
-    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    _bound_plant(monkeypatch)
     assert p.block_problems(block, repository_root=ROOT) == []
 
 

@@ -2664,3 +2664,64 @@ committed-packet sweep test and the opening test), then the packet file:
 ```
 
 The gate file is run at the commit itself, and those lines are recorded in the round-6 fix record.
+
+## Round-7 review fix WR46R7-01 -- the number sweep's limits state each width in words
+
+As ruled in R46-18 ("Reword both, then round 8 (Recommended)"): text only, no matching code.
+`ID_SHAPES`, `HEADING_SHAPES` and `unmeasured_number_problems` are byte-unchanged.
+`NUMBER_SWEEP_LIMITS` keeps its round-5 sentence. Its second sentence is reworded:
+
+- each width is in words, as the regex has it ("one or two digits", "one or more digits", "two or
+  three digits"), not one letter per digit;
+- this phase's review id shape is stated as measured over the `46-REVIEW*.md` finding headings
+  (two capitals, two digits, a capital, a digit, a hyphen and two digits; round one without the
+  capital and digit between);
+- the optional capital before the closing digits of the finding shape is stated;
+- the heading shapes are stated (a phase range, a call number, an item id);
+- both lists are said to be "among others", shapes observed, not a complete list.
+
+The statement holds 0 decimal digits and 0 non-ASCII characters. In memory the number, ruling,
+claim and assessment sweeps give `[]` on it.
+
+The Phase 46 pin `ID_SHAPE_WORDS` (in `tests/test_v6_closing_packet.py`) is changed before K to
+the new phrases, and joined by `HEADING_SHAPE_WORDS` and `LIMIT_SCOPE_WORDS`. The test
+`test_the_number_sweep_limits_name_every_id_shape` now also checks each stated width against its
+regex: per `ID_SHAPES` and `HEADING_SHAPES` entry, tokens at the stated widths are removed whole by
+that regex and pass the sweep, and tokens just past them are reported (`ID_SHAPE_WIDTHS`,
+`HEADING_WIDTHS`, `_width_problems`). Load-bearing legs, in memory through the `monkeypatch`
+fixture parameter: the statement cut to its round-5 sentence reports all seventeen phrases missing;
+the Phase regex widened by one digit reports the width past the statement, narrowed to one digit
+reports the stated width not skipped; after each `monkeypatch.undo()`, none.
+
+RED, the new test by node id, with the round-6 statement:
+
+```
+tests\test_v6_closing_packet.py:288: in test_the_number_sweep_limits_name_every_id_shape
+    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
+E   AssertionError: assert ['ending in a... digits', ...] == []
+1 failed in 0.75s
+```
+
+RED of the width assertion, in memory, by the scratch plugin `fix-r7\plug\r7fix_widen.py`
+(writes no file), which widens or narrows the Phase regex before the test runs:
+
+```
+tests\test_v6_closing_packet.py:290: in test_the_number_sweep_limits_name_every_id_shape
+E   AssertionError: assert ['width past ...d: Phase 123'] == []
+1 failed in 4.00s
+tests\test_v6_closing_packet.py:290: in test_the_number_sweep_limits_name_every_id_shape
+E   AssertionError: assert ['stated widt...ed: Phase 12'] == []
+1 failed in 3.40s
+```
+
+The packet was re-rendered after staging (stage, `write_packet()`, commit): one line changed,
+sha256 `417407f1...b44e` to
+`f9c6483a2dde0e981dc43514046bea02a8d0341a5f11d75a44a1712d3e2847d5`, 0 CR.
+
+GREEN before the commit, by node id (the changed test, the two other limit tests, the
+committed-packet sweep test and the sweep load-bearing test), then the packet file:
+
+```
+5 passed in 54.02s
+50 passed in 304.31s (0:05:04)
+```

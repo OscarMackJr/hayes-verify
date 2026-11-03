@@ -1516,12 +1516,22 @@ NUMBER_SWEEP_LIMITS: Final[str] = (
     "number inside a token shaped like a listed id whether or not that id exists, or a Roman "
     "numeral written in ASCII letters."
     # IN46R6-02: the shapes, named one per ID_SHAPES entry, in words and letters only.
-    " The listed id shapes, with N for a digit and L for a capital letter, are: a date "
-    "NNNN-NN-NN; Phase N; a version vN.N; a lower-case hex token of seven to forty characters "
-    "holding a letter; a threat id T-N-N; a decision or ruling id DNN-NN or RNN-NNN; DEMO-N; "
-    "SHARD-NN; a word of two to eight capitals, a hyphen and two digits, such as LL-NN; and a "
-    "token opening with two capitals and two digits and ending in a hyphen and a number, such "
-    "as LLNN-NN, LLNN-LL-NN or the review id shape LLNNLNN-NN."
+    # WR46R7-01: each width in words as its regex has it, the heading shapes, this phase's review
+    # id shape as measured, and no claim that the lists are complete.
+    " The id shapes it skips include, among others, these shapes observed in this phase's "
+    "sources, with each width in words: a date, four digits, a hyphen, two digits, a hyphen and "
+    "two digits; Phase, a space and one or two digits; a version, v, one or more digits, a dot "
+    "and one or more digits; a lower-case hex token of seven to forty characters holding a "
+    "letter; a threat id, T, a hyphen, one or two digits, a hyphen, one to three digits and an "
+    "optional small letter; a decision or ruling id, D or R, two digits, a hyphen and two or "
+    "three digits; DEMO, a hyphen, one or more digits and an optional capital; SHARD, a hyphen "
+    "and two digits; a word of two to eight capitals other than SHARD or DEMO, a hyphen and two "
+    "digits; and a token opening with two capitals and two digits, then any capitals and digits, "
+    "then optionally a hyphen and two capitals, and ending in a hyphen, an optional capital and "
+    "one or two digits, which holds this phase's review ids: two capitals, two digits, "
+    "optionally a capital and one digit, a hyphen and two digits. On a heading line it also "
+    "skips, among others, Phases, a space, two digits, a hyphen and two digits; Call, a space and "
+    "one digit; and an item id."
 )
 # IN46R6-01: what the ruling-claim sweep (RULING_CLAIM_RE) does not catch, stated beside it.
 CLAIM_SWEEP_LIMITS: Final[str] = (

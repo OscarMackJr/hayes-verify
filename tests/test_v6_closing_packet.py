@@ -198,35 +198,111 @@ def test_the_packet_states_the_number_sweep_limits(monkeypatch: pytest.MonkeyPat
 
 
 # IN46R6-02: the words naming each of the ID_SHAPES in the stated limits, in ID_SHAPES order.
+# WR46R7-01: each width is in words, as the regex has it, not one letter per digit.
 ID_SHAPE_WORDS: Final[tuple[str, ...]] = (
-    "LLNNLNN-NN",
-    "such as LL-NN",
-    "DNN-NN or RNN-NNN",
-    "T-N-N",
-    "Phase N",
-    "vN.N",
-    "DEMO-N",
-    "SHARD-NN",
-    "hex token",
-    "NNNN-NN-NN",
+    "ending in a hyphen, an optional capital and one or two digits",
+    "a word of two to eight capitals other than SHARD or DEMO, a hyphen and two digits",
+    "D or R, two digits, a hyphen and two or three digits",
+    "T, a hyphen, one or two digits, a hyphen, one to three digits and an optional small letter",
+    "Phase, a space and one or two digits",
+    "v, one or more digits, a dot and one or more digits",
+    "DEMO, a hyphen, one or more digits and an optional capital",
+    "SHARD, a hyphen and two digits",
+    "hex token of seven to forty characters holding a letter",
+    "a date, four digits, a hyphen, two digits, a hyphen and two digits",
 )
+# WR46R7-01: the HEADING_SHAPES, in order, and the words saying the lists are not exhaustive and
+# naming this phase's review id shape (measured over the 46-REVIEW*.md finding headings: two
+# capitals, two digits, a capital, a digit, a hyphen, two digits; or, in round one, no capital
+# and digit between).
+HEADING_SHAPE_WORDS: Final[tuple[str, ...]] = (
+    "Phases, a space, two digits, a hyphen and two digits",
+    "Call, a space and one digit",
+    "and an item id",
+)
+LIMIT_SCOPE_WORDS: Final[tuple[str, ...]] = (
+    "include, among others,",
+    "shapes observed in this phase's sources",
+    "review ids: two capitals, two digits, optionally a capital and one digit, a hyphen and two",
+    "On a heading line it also skips, among others,",
+)
+NUMBER_LIMIT_WORDS: Final[tuple[str, ...]] = (
+    ID_SHAPE_WORDS + HEADING_SHAPE_WORDS + LIMIT_SCOPE_WORDS
+)
+# WR46R7-01: per ID_SHAPES entry, in order, tokens at the stated widths, which its regex removes
+# whole and the sweep passes, and tokens just past them, which the sweep reports.
+HEX_FORTY: Final[str] = "0123456789abcdef" * 2 + "01234567"
+ID_SHAPE_WIDTHS: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
+    (
+        ("AB12-3", "AB12-34", "AB12-X3", "AB12-CD-34", "AB12C3D4-56", "CR46R7-01", "CR46-01"),
+        ("AB12-345", "AB1-23"),
+    ),
+    (("AB-12", "ABCDEFGH-12"), ("ABCDEFGHI-12", "AB-123", "AB-1")),
+    (("D12-34", "R12-345"), ("R12-3456", "D1-34", "R12-3")),
+    (("T-1-2", "T-12-345a"), ("T-123-4", "T-12-3456")),
+    (("Phase 1", "Phase 12"), ("Phase 123",)),
+    (("v1.2", "v123.4567"), ("v12",)),
+    (("DEMO-1", "DEMO-1234X"), ("DEMO-X1",)),
+    (("SHARD-12",), ("SHARD-1", "SHARD-123")),
+    (("abcdef1", HEX_FORTY), ("abcd12", HEX_FORTY + "8", "1234567")),
+    (("2026-11-01",), ("2026-1-01", "2026-11-1")),
+)
+# The same per HEADING_SHAPES entry, on a heading line.
+HEADING_WIDTHS: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
+    (("Phases 41-45",), ("Phases 4-45",)),
+    (("Call 1",), ("Call 12",)),
+    (("DEBT_T45_62",), ("DEBT_T45_99",)),
+)
+PHASE_SHAPE: Final[str] = r"\bPhase [0-9]{1,2}\b"
 
 
 def _unstated_shapes(limits: str) -> list[str]:
-    return [words for words in ID_SHAPE_WORDS if words not in limits]
+    return [words for words in NUMBER_LIMIT_WORDS if words not in limits]
+
+
+def _width_problems() -> list[str]:
+    """WR46R7-01: each stated width checked against the regex it names, through the sweep."""
+    problems: list[str] = []
+    pairs = list(zip(p.ID_SHAPES, ID_SHAPE_WIDTHS, strict=True))
+    lines = [(shape, widths, "See {} here.") for shape, widths in pairs]
+    pairs = list(zip(p.HEADING_SHAPES, HEADING_WIDTHS, strict=True))
+    lines += [(shape, widths, "## {}") for shape, widths in pairs]
+    for shape, (covered, outside), frame in lines:
+        for token in covered:
+            line = frame.format(token)
+            if not re.fullmatch(shape, token) or p.unmeasured_number_problems(line):
+                problems.append(f"stated width not skipped: {token}")
+        for token in outside:
+            if not p.unmeasured_number_problems(frame.format(token)):
+                problems.append(f"width past the statement skipped: {token}")
+    return problems
 
 
 def test_the_number_sweep_limits_name_every_id_shape(monkeypatch: pytest.MonkeyPatch) -> None:
     # IN46R6-02: the statement names the shapes it skips, one phrase per ID_SHAPES entry, so a
     # shape added later and not stated turns this red. The statement holds no decimal digit.
-    assert len(ID_SHAPE_WORDS) == len(p.ID_SHAPES)
+    # WR46R7-01: and the heading shapes; each width stated is checked against its regex, so a
+    # regex later widened or narrowed past its stated width turns this red too.
+    assert len(ID_SHAPE_WORDS) == len(p.ID_SHAPES) == len(ID_SHAPE_WIDTHS)
+    assert len(HEADING_SHAPE_WORDS) == len(p.HEADING_SHAPES) == len(HEADING_WIDTHS)
     assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
     assert p.DIGIT_RE.search(p.NUMBER_SWEEP_LIMITS) is None
+    assert _width_problems() == []
     first = p.NUMBER_SWEEP_LIMITS.split(". ")[0] + "."
     monkeypatch.setattr(p, "NUMBER_SWEEP_LIMITS", first)
-    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == list(ID_SHAPE_WORDS)
+    assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == list(NUMBER_LIMIT_WORDS)
     monkeypatch.undo()
     assert _unstated_shapes(p.NUMBER_SWEEP_LIMITS) == []
+    index = p.ID_SHAPES.index(PHASE_SHAPE)
+    for shape, expected in (
+        (r"\bPhase [0-9]{1,3}\b", "width past the statement skipped: Phase 123"),
+        (r"\bPhase [0-9]\b", "stated width not skipped: Phase 12"),
+    ):
+        shapes = p.ID_SHAPES[:index] + (shape,) + p.ID_SHAPES[index + 1:]
+        monkeypatch.setattr(p, "ID_SHAPES", shapes)
+        assert _width_problems() == [expected], shape
+        monkeypatch.undo()
+    assert _width_problems() == []
 
 
 CLAIM_LIMITS_PROBLEM: Final[str] = (

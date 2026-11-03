@@ -615,8 +615,16 @@ def _py_value(
     bound = _bound_problem(PY_MODULES[module_name], path, root)
     if bound is not None:
         raise LocatorError(bound)
-    value = getattr(PY_MODULES[module_name], name)
+    value = _py_attribute(PY_MODULES[module_name], module_name, name, locator)
     return len(value) if match.group(1) else value
+
+
+def _py_attribute(module: object, module_name: str, name: str, locator: str) -> object:
+    """WR46R6-01: a cited name the module does not define (a later rename or removal) is a
+    LocatorError, which every caller turns into a problem, never an AttributeError escaping them."""
+    if not hasattr(module, name):
+        raise LocatorError(f"py locator {locator}: {module_name} defines no {name}")
+    return getattr(module, name)
 
 
 GATE_PATH: Final[str] = "tests/v6_closing_gate.py"

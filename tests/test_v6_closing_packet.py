@@ -2346,6 +2346,64 @@ def test_a_later_code_edit_moves_no_k_value(monkeypatch: pytest.MonkeyPatch) -> 
     assert p.block_problems(text, repository_root=ROOT) != []
 
 
+# WR46R6-01: before K, a py FIG line or py derived block whose cited name its module no longer
+# defines (a later rename or removal) is a problem of that line or block, never an AttributeError
+# that escapes figure_problems or block_problems. Every cited name outside the lifecycle module,
+# which the before-K leg of test_a_later_code_edit_moves_no_k_value reads from the live modules.
+CITED_NAMES_OUTSIDE_LIFECYCLE: Final[int] = 18
+CITED_BLOCKS_OUTSIDE_LIFECYCLE: Final[int] = 10  # measured at the fix
+
+
+def _outcome(check: Callable[..., list[str]], text: str) -> list[str]:
+    try:
+        return check(text, repository_root=ROOT)
+    except AttributeError as error:
+        return [f"raised AttributeError: {error}"]
+
+
+def _remove_cited_names(
+    monkeypatch: pytest.MonkeyPatch, text: str
+) -> tuple[set[str], set[str]]:
+    """Deletes, in memory, every name a py FIG row outside lifecycle cites (a name already gone
+    is skipped), and gives the problem each such FIG line and derived block must then report."""
+    figs: set[str] = set()
+    for ident, (kind, locator, _path) in p.fig_table().items():
+        if kind != "py" or LIFECYCLE_MODULE in locator:
+            continue
+        module_name, _, name = locator.removeprefix("len(").removesuffix(")").rpartition(".")
+        monkeypatch.delattr(p.PY_MODULES[module_name], name, raising=False)
+        figs.add(f"FIG {ident}: py locator {locator}: {module_name} defines no {name}")
+    blocks: set[str] = set()
+    for block in p.find_quote_blocks(text):
+        kind, _, locator = block.where.partition(":")
+        if block.kind != "derived" or kind != "py" or LIFECYCLE_MODULE in locator:
+            continue
+        module_name, _, name = locator.rpartition(".")
+        blocks.add(f"derived {block.ident}: py locator {locator}: {module_name} defines no {name}")
+    return figs, blocks
+
+
+def test_a_cited_name_its_module_lacks_is_a_problem(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _committed_bytes().decode("utf-8")
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    figs, blocks = _remove_cited_names(monkeypatch, text)
+    assert len(figs) == CITED_NAMES_OUTSIDE_LIFECYCLE
+    assert len(blocks) == CITED_BLOCKS_OUTSIDE_LIFECYCLE
+    assert figs <= set(_outcome(p.figure_problems, text)), _outcome(p.figure_problems, text)
+    assert blocks <= set(_outcome(p.block_problems, text)), _outcome(p.block_problems, text)
+    # Disarmed: the name is read without the check, and the AttributeError escapes again.
+    monkeypatch.setattr(p, "_py_attribute", lambda module, module_name, name, locator: getattr(
+        module, name))
+    for check in (p.figure_problems, p.block_problems):
+        escaped = _outcome(check, text)
+        assert len(escaped) == 1 and escaped[0].startswith("raised AttributeError: "), escaped
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "evaluation_commit", lambda root: None)
+    assert _remove_cited_names(monkeypatch, text) == (figs, blocks)
+    assert figs <= set(_outcome(p.figure_problems, text))
+    assert blocks <= set(_outcome(p.block_problems, text))
+
+
 LIFECYCLE_MODULE: Final[str] = "hayes_verify.run_service_lifecycle"
 TREE_PATH_LINE: Final[str] = 'sys.path[:0] = [str(tree / "src"), str(tree / "tests")]'
 

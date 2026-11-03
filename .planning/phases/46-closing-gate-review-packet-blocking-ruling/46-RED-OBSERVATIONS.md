@@ -2504,3 +2504,37 @@ GREEN in this repository, the test by node id, then each file alone:
 47 passed in 253.87s (0:04:13)
 63 passed in 65.74s (0:01:05)
 ```
+
+## Round-6 review fix WR46R6-01 -- a cited name its module lacks is a problem, not an escape
+
+`_py_value` reads the cited name through `_py_attribute`, which raises `LocatorError` when the
+module no longer defines it. `_fig_problems`, `figure_problems` and `block_problems` already turn a
+`LocatorError` into a problem. New test `test_a_cited_name_its_module_lacks_is_a_problem` deletes,
+in memory, all 18 names the py FIG rows outside the lifecycle module cite, and asserts each of the
+18 FIG lines and each of the 10 py derived blocks outside lifecycle reports its own problem.
+
+RED, the new test by node id, with the renderer before the fix (the test failing on its own first
+assertion):
+
+```
+tests\test_v6_closing_packet.py:2392: in test_a_cited_name_its_module_lacks_is_a_problem
+    assert figs <= set(_outcome(p.figure_problems, text)), _outcome(p.figure_problems, text)
+E   AssertionError: ["raised AttributeError: module 'hayes_verify.run_service_terminal' has no attribute 'BLOCKED_CODES'"]
+1 failed in 1.01s
+```
+
+Load-bearing leg, in memory, in the same test: with `_py_attribute` set to a bare `getattr`, both
+checks raise `AttributeError` again; after `monkeypatch.undo()` both report every problem.
+
+The packet is re-rendered after staging and its bytes are unchanged:
+`290fa945f7fbd634e6e3449169be3f3064c122a1a611642ab63ea6ec1e7edc8f`.
+
+GREEN in this repository, the new test and `test_a_later_code_edit_moves_no_k_value` by node id,
+then each file alone, then the line-length regression test:
+
+```
+2 passed in 17.46s
+48 passed in 252.14s (0:04:12)
+63 passed in 72.79s (0:01:12)
+8 passed in 2.66s
+```

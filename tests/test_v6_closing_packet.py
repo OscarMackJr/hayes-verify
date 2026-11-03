@@ -814,6 +814,81 @@ def test_every_round_four_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) 
     assert all(p.ruling_text_problems(plant, claude) for plant, _ in CLAIM_FORM_PLANTS_R4)
 
 
+# WR46R5-02: the forms the round-4 pattern missed, each with the claim it reports: all capitals,
+# a claim broken across a line, a "." inside the sentence, and a typographic apostrophe.
+CLAIM_FORM_PLANTS_R5: Final[tuple[tuple[str, str], ...]] = (
+    ("THE DEVELOPER ACCEPTED THE SERVICE.", "THE DEVELOPER ACCEPTED"),
+    ("The developer ACCEPTED the service.", "The developer ACCEPTED"),
+    ("ACCEPTED BY THE DEVELOPER.", "ACCEPTED BY THE DEVELOPER"),
+    ("The developer\naccepted the service as built.", "The developer\naccepted"),
+    ("The developer has\naccepted the service.", "The developer has\naccepted"),
+    ("Accepted by\nthe developer on review.", "Accepted by\nthe developer"),
+    ("The developer, for v6.0, accepted the service.", "The developer, for v6.0, accepted"),
+    (
+        "The developer, per 46-RULINGS-EXECUTE.md, accepted the service.",
+        "The developer, per 46-RULINGS-EXECUTE.md, accepted",
+    ),
+    ("Accepted (v6.0) by the developer.", "Accepted (v6.0) by the developer"),
+    ("The developer\u2019s ruling is Accept as built.", "The developer\u2019s ruling is"),
+)
+# WR46R5-02: the lookbehind that keeps the record's status token `NOT YET RULED` out.
+NOT_YET_GUARD: Final[str] = "(?<!`NOT YET )"
+# WR46R5-02: a blank line, a full stop before a space, and a semicolon each end the sentence.
+CLAIM_STOP_PLANTS: Final[tuple[str, ...]] = (
+    "The developer\n\naccepted the service.",
+    "The developer. Accepted later.",
+    "The developer; accepted.",
+)
+# The round-4 pattern, kept for the load-bearing leg: verbs in lower or initial-capital case
+# only, and a sentence gap without a line break or any ".".
+_ROUND_FOUR_VERBS: Final[str] = "(?-i:" + "|".join(
+    f"[{word[0]}{word[0].upper()}]{word[1:]}" for word in p.RULING_VERB_WORDS
+) + ")"
+ROUND_FOUR_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
+    r"\b(?:the\s+)?developer's\s+ruling\s+(?:is|was)\b"
+    rf"|\b(?:the\s+)?developer(?:'s)?\b[^.;\n]{{0,60}}?\b{_ROUND_FOUR_VERBS}\b"
+    rf"|\b{_ROUND_FOUR_VERBS}\b[^.;\n]{{0,20}}?\bby\b[^.;\n]{{0,10}}?\bdeveloper\b"
+    r"|^\*\*(?:Option selected|Options selected|Selected)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _narrowed_plants() -> list[str]:
+    """WR46R5-02: every planted claim the round-3 pattern catches and the module's pattern
+    misses, so that a later narrowing of the pattern goes red."""
+    plants = [plant for group in (CLAIM_FORM_PLANTS, CLAIM_FORM_PLANTS_R4, CLAIM_FORM_PLANTS_R5)
+              for plant, _ in group]
+    return [plant for plant in plants
+            if ROUND_THREE_CLAIM_RE.search(plant) and not p.RULING_CLAIM_RE.search(plant)]
+
+
+def test_every_round_five_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The sweep over every text the pattern must not trip is
+    # `test_every_round_four_claim_form_is_caught`, which reads the module's pattern.
+    claude = _claude()
+    for plant, claim in CLAIM_FORM_PLANTS_R5:
+        assert p.ruling_text_problems(plant, claude) == [f"ruling claim: {claim}"], plant
+    for plant in CLAIM_STOP_PLANTS:
+        assert p.ruling_text_problems(plant, claude) == [], plant
+    assert _narrowed_plants() == []
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", ROUND_FOUR_CLAIM_RE)
+    for plant, _claim in CLAIM_FORM_PLANTS_R5:
+        assert p.ruling_text_problems(plant, claude) == [], plant
+    assert len(_narrowed_plants()) == 6
+    monkeypatch.undo()
+    assert all(p.ruling_text_problems(plant, claude) for plant, _ in CLAIM_FORM_PLANTS_R5)
+    assert _narrowed_plants() == []
+    # The lookbehind keeps the skeleton's status token out: without it the skeleton trips.
+    skeleton = p.g.render_checkpoint_skeleton()
+    assert NOT_YET_GUARD in p.RULING_CLAIM_RE.pattern
+    assert list(p.RULING_CLAIM_RE.finditer(skeleton)) == []
+    unguarded = p.RULING_CLAIM_RE.pattern.replace(NOT_YET_GUARD, "")
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", re.compile(unguarded, p.RULING_CLAIM_RE.flags))
+    assert len(list(p.RULING_CLAIM_RE.finditer(skeleton))) == 1
+    monkeypatch.undo()
+    assert list(p.RULING_CLAIM_RE.finditer(skeleton)) == []
+
+
 # WR46-05: the four routes a planted figure took around the number sweep, each now caught.
 SPAN_PLANT: Final[str] = "The gate holds `13/14` answers and `9 of 14 items.md`."
 REFERENCE_SPANS: Final[str] = (

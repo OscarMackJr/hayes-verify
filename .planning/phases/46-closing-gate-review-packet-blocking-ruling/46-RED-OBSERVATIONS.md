@@ -2221,3 +2221,84 @@ GREEN, the two tests by node id, then the same with the in-memory removal, then 
 43 passed in 236.53s (0:03:56)
 63 passed in 68.60s (0:01:08)
 ```
+
+## Round-5 review fix WR46R5-02 -- the ruling-claim pattern is no narrower than round 3's
+
+Finding: two round-4 adaptations made `RULING_CLAIM_RE` narrower than the round-3 pattern. Verbs
+matched in lower or initial-capital case only, so an all-capitals claim passed. The sentence gap
+excluded `\n`, so a claim broken across a line passed. The gap also excluded every ".", so a
+claim with `v6.0` or a `.md` name inside the sentence passed.
+
+Fix (`tests/v6_closing_packet.py`, the review's candidate pattern, measured):
+
+- `RULING_VERBS` matches in any case. `signed off` takes `\s+` between its words.
+- The record's status token `NOT YET RULED` is kept out by the lookbehind ``(?<!`NOT YET )``
+  instead of by case.
+- `_SENTENCE_GAP` is `(?:[^.;\n]|\.(?=\w)|\n(?!\s*\n))`: a "." followed by a word character and
+  one line break (not a blank line) stay inside the sentence.
+- `_POSSESSIVE` takes a typographic apostrophe (`\u2019`, written as an escape) as well as `'`.
+
+Test (`tests/test_v6_closing_packet.py`): `test_every_round_five_claim_form_is_caught`.
+
+- `CLAIM_FORM_PLANTS_R5`: ten forms, each reporting exactly its claim. Three are all capitals,
+  three are broken across a line, three hold a "." inside the sentence, and one has a
+  typographic apostrophe.
+- `CLAIM_STOP_PLANTS`: a blank line, a full stop before a space and a semicolon each end the
+  sentence (no claim).
+- `_narrowed_plants()`: every plant the round-3 pattern catches is caught by the module's
+  pattern, so a later narrowing goes red.
+- The lookbehind is load-bearing: without it the skeleton gives one match.
+- The sweep over every text the pattern must not trip stays in
+  `test_every_round_four_claim_form_is_caught`, which reads the module's pattern.
+
+RED, the new test against the module before the fix, failing on its own assertion:
+
+```
+E   AssertionError: THE DEVELOPER ACCEPTED THE SERVICE.
+E   assert [] == ['ruling clai...PER ACCEPTED']
+1 failed in 0.71s
+```
+
+RED for each new form, in memory, `p.ruling_text_problems(plant, claude)` over the module before
+the fix, and the narrowed plants:
+
+```
+RED 'THE DEVELOPER ACCEPTED THE SERVICE.' []
+RED 'The developer ACCEPTED the service.' []
+RED 'ACCEPTED BY THE DEVELOPER.' []
+RED 'The developer\naccepted the service as built.' []
+RED 'The developer has\naccepted the service.' []
+RED 'Accepted by\nthe developer on review.' []
+RED 'The developer, for v6.0, accepted the service.' []
+RED 'The developer, per 46-RULINGS-EXECUTE.md, accepted the service.' []
+RED 'Accepted (v6.0) by the developer.' []
+RED 'The developer\u2019s ruling is Accept as built.' []
+narrowed ["'THE DEVELOPER ACCEPTED THE SERVICE.'", "'The developer ACCEPTED the service.'", "'ACCEPTED BY THE DEVELOPER.'", "'The developer\\naccepted the service as built.'", "'The developer has\\naccepted the service.'", "'Accepted by\\nthe developer on review.'"]
+```
+
+Load-bearing legs (`monkeypatch` fixture parameter): with `RULING_CLAIM_RE` set to the round-4
+pattern (`ROUND_FOUR_CLAIM_RE`) every round-5 form gives `[]` and six plants are narrowed; after
+`undo()` every form is caught and none is narrowed. With the lookbehind removed the skeleton
+gives one match; after `undo()` it gives none.
+
+Measured in memory with the fixed module (0 matches in every set; the skeleton holds `NOT YET
+RULED` 17 times):
+
+```
+packet texts 1 matches 0
+pinned texts 152 matches 0
+skeleton texts 1 matches 0
+agent-authored texts 13 matches 0
+answers texts 322 matches 0
+agent-quote-bodies texts 2 matches 0
+gate-all-texts texts 126 matches 0
+skeleton holds NOT YET RULED: 17
+```
+
+GREEN, the four claim tests by node id, then each file alone:
+
+```
+4 passed in 2.21s
+44 passed in 267.59s (0:04:27)
+63 passed in 77.14s (0:01:17)
+```

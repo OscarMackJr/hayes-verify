@@ -1400,20 +1400,24 @@ def unmeasured_number_problems(scannable: str, known: References | None = None) 
 # WR46R4-02: sentence-scoped, not word-counted. "developer" (with or without "the", or as
 # "developer's") and a ruling verb anywhere later in the same sentence, up to 60 characters on;
 # the passive, a verb then "by" and "developer" within the sentence; "the developer's ruling is".
-# The verbs are matched in lower or initial-capital case only, so the record's status token
-# `NOT YET RULED` is not a verb. "opted" and "signed off" join the verbs; "pick" and "agree" do
-# not (R46-12 named the forms it covers).
+# "opted" and "signed off" join the verbs; "pick" and "agree" do not (R46-12 named the forms it
+# covers). WR46R5-02: the verbs match in any case again, as in round 3 (`THE DEVELOPER
+# ACCEPTED`), and the record's status token `NOT YET RULED` is kept out by a lookbehind instead.
+# A sentence runs on across one line break (not a blank line) and past a "." followed by a word
+# character (`v6.0`, `.md`). A typographic apostrophe makes a possessive too.
 RULING_VERB_WORDS: Final[tuple[str, ...]] = (
     "rules", "ruled", "accepts", "accepted", "selects", "selected", "approves", "approved",
     "decides", "decided", "chooses", "chose", "chosen", "opts", "opted", "signed off",
 )
-RULING_VERBS: Final[str] = "(?-i:" + "|".join(
-    f"[{word[0]}{word[0].upper()}]{word[1:]}" for word in RULING_VERB_WORDS
+RULING_VERBS: Final[str] = "(?:" + "|".join(
+    word.replace(" ", r"\s+") for word in RULING_VERB_WORDS
 ) + ")"
-_SENTENCE_GAP: Final[str] = r"[^.;\n]"
+_SENTENCE_GAP: Final[str] = r"(?:[^.;\n]|\.(?=\w)|\n(?!\s*\n))"
+_POSSESSIVE: Final[str] = r"['\u2019]s"
 RULING_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
-    r"\b(?:the\s+)?developer's\s+ruling\s+(?:is|was)\b"
-    rf"|\b(?:the\s+)?developer(?:'s)?\b{_SENTENCE_GAP}{{0,60}}?\b{RULING_VERBS}\b"
+    rf"\b(?:the\s+)?developer{_POSSESSIVE}\s+ruling\s+(?:is|was)\b"
+    rf"|\b(?:the\s+)?developer(?:{_POSSESSIVE})?\b{_SENTENCE_GAP}{{0,60}}?"
+    rf"(?<!`NOT YET )\b{RULING_VERBS}\b"
     rf"|\b{RULING_VERBS}\b{_SENTENCE_GAP}{{0,20}}?\bby\b{_SENTENCE_GAP}{{0,10}}?\bdeveloper\b"
     r"|^\*\*(?:Option selected|Options selected|Selected)",
     re.IGNORECASE | re.MULTILINE,

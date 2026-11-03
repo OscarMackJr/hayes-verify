@@ -2455,3 +2455,52 @@ file's on-disk check red until the packet is committed (previous section):
 47 passed in 280.46s (0:04:40)
 8 passed in 2.54s
 ```
+
+## Round-5 fix-up to WR46R5-01 -- the rename leg tolerates a real later rename
+
+Found by the clone sequence, pass 1, row E3 (clone only): after R and the later commits of row D, a
+commit V3 renames `STOP_CODES` in `run_service_terminal.py` (`HALT_CODES = STOP_CODES`, then
+`del STOP_CODES`). The new rename leg of `test_the_k_route_is_load_bearing` called
+`monkeypatch.delattr(terminal, "STOP_CODES")`, which raises when the name is already gone. So the
+leg written to prove that a later rename is harmless was itself red after a real one. This is
+the round's own trap, in the leg that closes it.
+
+RED, clone pass 1, row E3, both Phase 46 files in one process:
+
+```
+tests\test_v6_closing_packet.py:1555: in test_the_k_route_is_load_bearing
+E   AttributeError: STOP_CODES
+FAILED tests/test_v6_closing_packet.py::test_the_k_route_is_load_bearing - At...
+2 failed, 108 passed in 254.37s (0:04:14)
+```
+
+Fix: `monkeypatch.delattr(terminal, "STOP_CODES", raising=False)`. No assertion changes.
+
+The second E3 failure is not this round's code: `test_a_later_code_edit_moves_no_k_value`
+(WR46R3-02) pins the before-K renderer route in its last leg, and the renderer reads
+`terminal.STOP_CODES` from the live module there:
+
+```
+tests\v6_closing_packet.py:618: in _py_value
+E   AttributeError: module 'hayes_verify.run_service_terminal' has no attribute 'STOP_CODES'
+```
+
+It is stated as a limit in the round-5 fix record, not fixed.
+
+Check in the clone at E3, the fixed file copied in and then written back from its blob:
+
+```
+nodes: test_the_k_route_is_load_bearing, test_a_later_code_edit_moves_no_k_value,
+       test_a_later_value_change_moves_no_independent_route
+.F.                                                                      [100%]
+FAILED tests/test_v6_closing_packet.py::test_a_later_code_edit_moves_no_k_value
+1 failed, 2 passed in 33.49s
+```
+
+GREEN in this repository, the test by node id, then each file alone:
+
+```
+1 passed in 18.29s
+47 passed in 253.87s (0:04:13)
+63 passed in 65.74s (0:01:05)
+```

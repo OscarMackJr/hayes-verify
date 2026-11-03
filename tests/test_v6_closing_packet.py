@@ -1550,9 +1550,9 @@ def test_the_k_route_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
     at_k()
     assert _service_expected() == SERVICE_FIGURES
     # WR46R5-01: a later rename of a cited name, planted in memory, reaches neither the plant
-    # nor the K route.
+    # nor the K route. `raising=False`: after a real later rename the name is already gone.
     monkeypatch.undo()
-    monkeypatch.delattr(terminal, "STOP_CODES")
+    monkeypatch.delattr(terminal, "STOP_CODES", raising=False)
     at_k()
     assert _service_expected() == SERVICE_FIGURES
     monkeypatch.setattr(module, "_code_value", _imported_value)

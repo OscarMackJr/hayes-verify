@@ -173,6 +173,30 @@ def test_the_packet_opens_as_agent_prepared() -> None:
     ]
 
 
+LIMITS_PROBLEM: Final[str] = "the number sweep's limits are not stated before the first section"
+
+
+def _limits_problems(text: str) -> list[str]:
+    """IN46R5-04: NUMBER_SWEEP_LIMITS as its own line before the first section, or a problem."""
+    head = text.split("\n## ")[0].split("\n")
+    return [] if p.NUMBER_SWEEP_LIMITS in head else [LIMITS_PROBLEM]
+
+
+def test_the_packet_states_the_number_sweep_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    # IN46R5-04: the limits are stated in the packet the developer reads, not only in tests.
+    committed = _committed_bytes().decode("utf-8")
+    assert _limits_problems(committed) == []
+    assert _limits_problems(_rendered()) == []
+    for words in ("spelled out in words", "shaped like a listed id", "Roman numeral"):
+        assert words in p.NUMBER_SWEEP_LIMITS, words
+    without = committed.replace(p.NUMBER_SWEEP_LIMITS + "\n", "", 1)
+    assert _limits_problems(without) == [LIMITS_PROBLEM]
+    monkeypatch.setattr(p, "NUMBER_SWEEP_LIMITS", p.PACKET_OPENING)
+    assert _limits_problems(without) == []
+    monkeypatch.undo()
+    assert _limits_problems(without) == [LIMITS_PROBLEM]
+
+
 # ---------------------------------------------------------------------------------------------
 # 46-05 Task 2: FIG lines, the unmeasured-number sweep and the no-ruling sweeps
 # ---------------------------------------------------------------------------------------------
@@ -799,6 +823,22 @@ def test_a_non_decimal_numeral_is_swept(monkeypatch: pytest.MonkeyPatch) -> None
     assert all(p.unmeasured_number_problems(plant) == [] for plant in NUMERAL_PLANTS)
     monkeypatch.undo()
     assert all(p.unmeasured_number_problems(plant) != [] for plant in NUMERAL_PLANTS)
+
+
+# IN46R5-04: CJK numerals (category Lo, with a numeric value), as escapes.
+CJK_NUMERAL_PLANTS: Final[tuple[str, ...]] = (
+    "Closed: \u4e09 of \u5341\u56db.",
+    "Closed: \u4e03.",
+)
+
+
+def test_a_cjk_numeral_is_swept(monkeypatch: pytest.MonkeyPatch) -> None:
+    for plant in CJK_NUMERAL_PLANTS:
+        assert p.unmeasured_number_problems(plant) == [f"line 1: unmeasured number: {plant}"]
+    monkeypatch.setattr(p, "_has_numeric_value", lambda char: False)
+    assert all(p.unmeasured_number_problems(plant) == [] for plant in CJK_NUMERAL_PLANTS)
+    monkeypatch.undo()
+    assert all(p.unmeasured_number_problems(plant) != [] for plant in CJK_NUMERAL_PLANTS)
 
 
 def test_every_round_four_claim_form_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:

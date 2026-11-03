@@ -2385,3 +2385,61 @@ tests/test_v6_closing_gate.py::test_the_k_and_r_tests_hold_after_a_decline
 
 Line shift: none. `git diff --numstat` gives `2 2`: lines 92 and 182 changed in place. The plan
 holds 189 lines before and after, with 0 carriage returns and the same 10 non-ASCII bytes.
+
+## Round-5 review fix IN46R5-04 -- the number sweep's limits are stated in the packet; CJK numerals are swept
+
+Finding: CJK numerals (category Lo) and Roman numerals written in ASCII letters pass the number
+sweep, and the words and invented-id limits were stated only in a test comment and the fix
+records, not in the packet the developer reads.
+
+Fix (`tests/v6_closing_packet.py`, with the packet re-rendered in the same commit):
+
+- `NUMBER_SWEEP_LIMITS` is rendered right after the opening statements, before the first
+  section:
+
+  > The number sweep over agent-prepared lines does not catch a number spelled out in words, a
+  > number inside a token shaped like a listed id whether or not that id exists, or a Roman
+  > numeral written in ASCII letters.
+
+- `_holds_numeral` also reports a letter of category Lo that has a numeric value
+  (`_has_numeric_value`), which is how the CJK numerals are coded. The check is limited to Lo, so
+  `NUMERAL_CATEGORIES` stays the only rule for No and Nl and its existing disarm leg is unchanged.
+- Measured: the packet's characters outside ASCII are U+00A7, U+00D7, U+0430 and U+2026, none of
+  category Lo.
+
+Tests:
+
+- `test_the_packet_states_the_number_sweep_limits`: the statement is in the committed and the
+  rendered packet's head, and names the three limits. Load-bearing leg: with the statement
+  removed the head check reports it; with `NUMBER_SWEEP_LIMITS` set to `PACKET_OPENING` through
+  the `monkeypatch` fixture parameter the same text passes; after `undo()` it is reported again.
+- `test_a_cjk_numeral_is_swept`: `CJK_NUMERAL_PLANTS` (escapes) are each reported. Load-bearing
+  leg: with `_has_numeric_value` returning False they pass; after `undo()` they are reported.
+
+RED, each test over the module before the change (the statement defined but not rendered; the
+plants with no Lo rule), failing on its own assertion:
+
+```
+tests\test_v6_closing_packet.py:188: in test_the_packet_states_the_number_sweep_limits
+E   assert ['the number ...irst section'] == []
+tests\test_v6_closing_packet.py:837: in test_a_cjk_numeral_is_swept
+E   AssertionError: assert [] == ['line 1: unm...ed: \u4e09 of \u5341\u56db.']
+2 failed in 0.94s
+```
+
+GREEN, after staging and `write_packet()`, with the re-rendered packet staged in the same commit
+(sha256 `290fa945...dc8f`, was `963a3155...1c4b`; one line and one blank line added after the
+opening statements). The two new tests, the numeral, opening and byte-binding tests by node id,
+then the packet file alone:
+
+```
+5 passed in 9.95s
+47 passed in 272.68s (0:04:32)
+```
+
+The gate file, run before the commit with the re-rendered packet staged, read
+`4 failed, 59 passed in 46.51s`. Every failure is the IN46R3-03 check
+`test_the_packet_and_record_on_disk_are_their_committed_copies` (`46-REVIEW-PACKET.md: the copy on
+disk differs from its blob at HEAD`), directly and through the three rehearsals that run it. That
+check passes only once the packet is committed, so this finding's GREEN for both files is run at
+the commit and recorded in the next ledger section.

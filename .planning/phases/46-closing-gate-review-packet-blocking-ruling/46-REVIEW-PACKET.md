@@ -8,6 +8,8 @@ Every figure sits on a FIG line naming its source, the git object id of that sou
 
 Text between quote or derived markers is quoted or derived by code from its source; every other line is agent-prepared.
 
+The number sweep over agent-prepared lines does not catch a number spelled out in words, a number inside a token shaped like a listed id whether or not that id exists, or a Roman numeral written in ASCII letters.
+
 ## The service as built
 
 The command, quoted from the docstring of the entry module:

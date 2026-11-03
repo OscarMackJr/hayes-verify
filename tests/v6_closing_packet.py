@@ -1279,9 +1279,16 @@ DIGIT_RE: Final[re.Pattern[str]] = re.compile(r"\d")  # IN46R3-01: any Unicode d
 NUMERAL_CATEGORIES: Final[tuple[str, ...]] = ("No", "Nl")
 
 
+def _has_numeric_value(char: str) -> bool:
+    """IN46R5-04: a letter of category Lo with a numeric value, which is how the CJK numerals are
+    coded. No and Nl stay with NUMERAL_CATEGORIES alone."""
+    return unicodedata.category(char) == "Lo" and unicodedata.numeric(char, None) is not None
+
+
 def _holds_numeral(text: str) -> bool:
     return bool(DIGIT_RE.search(text)) or any(
-        unicodedata.category(char) in NUMERAL_CATEGORIES for char in text
+        unicodedata.category(char) in NUMERAL_CATEGORIES or _has_numeric_value(char)
+        for char in text
     )
 _CODE_SPAN_RE: Final[re.Pattern[str]] = re.compile(r"`([^`\n]+)`")
 # WR46-05: a code span is removed only when the whole span is a repository path (with an optional
@@ -1495,6 +1502,12 @@ OPENING_STATEMENTS: Final[tuple[str, ...]] = (
         "every other line is agent-prepared."
     ),
 )
+# IN46R5-04: what the number sweep does not catch, stated where the developer reads the packet.
+NUMBER_SWEEP_LIMITS: Final[str] = (
+    "The number sweep over agent-prepared lines does not catch a number spelled out in words, a "
+    "number inside a token shaped like a listed id whether or not that id exists, or a Roman "
+    "numeral written in ASCII letters."
+)
 
 
 @snapshot
@@ -1505,6 +1518,7 @@ def render_review_packet(*, repository_root: Path) -> str:
     out.add(PACKET_OPENING)
     for statement in OPENING_STATEMENTS:
         out.add(statement)
+    out.add(NUMBER_SWEEP_LIMITS)
     _service(out, repository_root)
     _criteria(out, repository_root)
     _shard(out, repository_root)

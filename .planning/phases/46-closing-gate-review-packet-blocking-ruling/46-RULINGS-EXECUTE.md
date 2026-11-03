@@ -155,3 +155,24 @@ orchestrator's.
 **Option selected (verbatim):** "State the limits only"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03.
+
+## R46-18 -- disposition of the round-7 Warnings (46-REVIEW-R7.md, 728a5bc78f)
+
+**Question as asked:** "Review round 7 (46-REVIEW-R7.md, 728a5bc78f) found 0 Critical for the third round in a row: every 46-07 and 46-08 state passes in a scratch clone (renames and decline included), and every bad record is still refused. Its 2 Warnings are only about the accuracy of the two limit statements added to the packet in round 6, not about any value, record or ruling. WR46R7-01: NUMBER_SWEEP_LIMITS uses 'N for a digit', which understates multi-digit shapes (Phase 13, v13.145, R13-14 ...); its review-id shape is wrong; and the heading shapes are not mentioned. WR46R7-02: CLAIM_SWEEP_LIMITS omits measured misses: another subject ('You accepted'), long gaps, the verb before the developer, a full stop between them, and other look-alike or invisible characters. Fixing means rewording two packet sentences (no matching code), which needs a fix round plus review round 8 (about 3-4 h). The alternative is to proceed and let the packet carry the limits as now worded, with R7 listing what they omit. What should happen with the 2 Warnings?"
+
+**Options offered, in order:** "Reword both, then round 8 (Recommended)"; "Proceed to 46-07 now"
+
+**Option selected (verbatim):** "Reword both, then round 8 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-19 -- disposition of the round-7 Info items
+
+**Question as asked:** "What should happen with the 2 round-7 Info items? IN46R7-01: from K on, _bound_plant hides a shadowing lifecycle module (the T-1-28 case); no packet value is affected because values come from K's tree; the fix is a docstring statement. IN46R7-02: from K on, an uncommitted edit of tests/v6_closing_gate.py still turns the binding test red until committed (fails closed). Only applies if a fix round runs."
+
+**Options offered, in order:** "State both as limits"; "Leave as disclosed"
+
+**Option selected (verbatim):** "State both as limits"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03.

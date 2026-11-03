@@ -134,3 +134,24 @@ orchestrator's.
 **Option selected (verbatim):** "Fix cheap ones too"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-02.
+
+## R46-16 -- disposition of the round-6 Warnings (46-REVIEW-R6.md, 20018684a0)
+
+**Question as asked:** "Review round 6 (46-REVIEW-R6.md, 20018684a0) found 0 Critical again: every 46-07 and 46-08 state passes in a scratch clone (decline included), and every bad record is still refused. It found 2 Warnings, both the same class as WR46R5-01: after K, an ordinary later code change leaves one Phase 46 test red for good until that test is edited. WR46R6-01: renaming or removing any of 18 cited names (not just STOP_CODES) breaks test_a_later_code_edit_moves_no_k_value. The fix is a 3-line missing-name check in _py_value; measured in memory, 110 passed and the packet bytes are unchanged. WR46R6-02: renaming STATES breaks test_py_and_gate_values_are_bound_to_this_repository. The fix is a test-only plant. Neither affects the gate itself; they affect the next milestone's first rename. Fixing means another fix round plus review round 7 (about 3-4 h). What should happen with the 2 Warnings?"
+
+**Options offered, in order:** "Fix both, then round 7 (Recommended)"; "Carry both as debt, go to 46-07"
+
+**Option selected (verbatim):** "Fix both, then round 7 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-17 -- disposition of the round-6 Info items
+
+**Question as asked:** "What should happen with the 2 round-6 Info items? IN46R6-01: the ruling-claim sweep still misses noun forms ('decision', 'choice', 'approval', 'sign-off'), the plural 'developers', a soft hyphen or U+02BC apostrophe, and a semicolon break, and the packet states no limits for this sweep. IN46R6-02: NUMBER_SWEEP_LIMITS mentions 'a token shaped like a listed id' but the packet lists no shapes; 7 shapes pass (a date, 'Phase 13', v13.14, hex, T-13-14, AB13-14, CR13R14-01). Only applies if a fix round runs."
+
+**Options offered, in order:** "State the limits only"; "Fix cheap ones too"; "Leave as disclosed"
+
+**Option selected (verbatim):** "State the limits only"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03.

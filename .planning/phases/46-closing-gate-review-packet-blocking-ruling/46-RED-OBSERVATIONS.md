@@ -2160,3 +2160,64 @@ this repository, each file alone:
 43 passed in 216.80s (0:03:36)
 63 passed in 60.66s (0:01:00)
 ```
+
+## Round-5 review fix WR46R5-01 -- the later-value plant is K's value and one more
+
+Finding: `_later_values` built its plant from the live modules (`request.REFUSAL_CODES` and the
+others) plus one item, and `test_the_k_route_is_load_bearing` compared it with the live count.
+A later commit that removes one refusal code leaves the plant equal to K's count, so the test
+went red for good (review row E2: `assert 21 != 21`). A later rename of a planted name raised
+`AttributeError` in both tests that call `_later_values`.
+
+Fix (`tests/test_v6_closing_packet.py` only; the packet module and the packet are unchanged):
+
+- `_later_shadow(alias)` builds each planted module from the values the routes check. Every
+  name the service figures read (`SERVICE_COUNTS`, `SERVICE_EXITS`) and each planted name
+  (`LATER_ITEMS`) comes through `_code_value`: K's value from K on, the import before K. The
+  live module adds only its other upper-case names, read with `dir()`, which never raises.
+- `test_the_k_route_is_load_bearing` sets K before it plants, so the plant is K's value and one
+  more, and its disarm leg asserts `moved == SERVICE_FIGURES["refusal_codes"] + 1`.
+- A new leg in the same test deletes `terminal.STOP_CODES` in memory (`monkeypatch.delattr`), as
+  a later rename would leave it. The K route still gives `SERVICE_FIGURES`, and the import route
+  reads the plant, K's stop codes and one more.
+- Phase 46 assertion changed (none older): the disarm leg's
+  `moved == len(request.REFUSAL_CODES) != SERVICE_FIGURES["refusal_codes"]`.
+
+RED 1, the round-4 code, with one refusal code removed in memory from the imported module (scratch
+plugin `r5_live_removal`, no file written), the two tests by node id:
+
+```
+E   AssertionError: assert 21 != 21
+FAILED tests/test_v6_closing_packet.py::test_the_k_route_is_load_bearing - As...
+1 failed, 1 passed in 8.37s
+```
+
+RED 2, the new disarm assertion with the round-4 helper rebound in memory (scratch plugin
+`r5_old_later`) and the same removal:
+
+```
+E   assert 21 == (21 + 1)
+1 failed in 0.77s
+```
+
+RED 3, the new rename leg with the round-4 helper rebound in memory. This RED is the defect's own
+exception, raised in the round-4 helper, not an assertion of the leg:
+
+```
+E   AttributeError: module 'hayes_verify.run_service_terminal' has no attribute 'STOP_CODES'
+FAILED tests/test_v6_closing_packet.py::test_the_k_route_is_load_bearing - At...
+1 failed in 4.48s
+```
+
+Load-bearing leg: the existing disarm (`_code_value` set to `_imported_value` through the
+`monkeypatch` fixture parameter) reads the plant at K, and after `undo()` the K route reads
+`SERVICE_FIGURES`. The rename leg runs under the same disarm.
+
+GREEN, the two tests by node id, then the same with the in-memory removal, then each file alone:
+
+```
+2 passed in 21.78s
+2 passed in 21.59s
+43 passed in 236.53s (0:03:56)
+63 passed in 68.60s (0:01:08)
+```

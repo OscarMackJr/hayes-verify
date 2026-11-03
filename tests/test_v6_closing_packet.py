@@ -1318,22 +1318,51 @@ def test_service_figures_are_derived_by_code() -> None:
     ]
 
 
+LATER_ALIASES: Final[dict[str, str]] = {
+    "request": "hayes_verify.run_service_request",
+    "lifecycle": "hayes_verify.run_service_lifecycle",
+    "terminal": "hayes_verify.run_service_terminal",
+    "service_entry": ENTRY_MODULE,
+}
+# WR46R5-01: the name planted with one item more in each module, and the item.
+LATER_ITEMS: Final[dict[str, tuple[str, str]]] = {
+    "request": ("REFUSAL_CODES", "SVC_LATER_PLANTED"),
+    "lifecycle": ("STATES", "LATER_PLANTED"),
+    "terminal": ("STOP_CODES", "STOP_LATER_PLANTED"),
+}
+
+
+def _later_shadow(alias: str) -> types.SimpleNamespace:
+    """WR46R5-01: the module behind `alias` as a later commit would leave it. Every name the
+    service figures read, and each planted name, comes through `_code_value`: K's value from K
+    on, the import before K. So a later removal or rename never reaches the plant, and the plant
+    is always K's value and one more. The live module gives only its other upper-case names."""
+    module_name = LATER_ALIASES[alias]
+    real = getattr(sys.modules[__name__], alias)
+    shadow = types.SimpleNamespace(**{key: getattr(real, key) for key in dir(real)
+                                      if key.isupper()})
+    for _, owner, name in SERVICE_COUNTS:
+        if owner == module_name:
+            count = _code_value(owner, name, count=True)
+            setattr(shadow, name, range(count))  # type: ignore[call-overload]
+    for name in SERVICE_EXITS if module_name == ENTRY_MODULE else ():
+        setattr(shadow, name, _code_value(ENTRY_MODULE, name))
+    if alias in LATER_ITEMS:
+        name, item = LATER_ITEMS[alias]
+        setattr(shadow, name, (*_code_value(module_name, name), item))  # type: ignore[misc]
+    else:
+        shadow.EXIT_ARGUMENTS_REFUSED = 36
+    return shadow
+
+
 def _later_values(monkeypatch: pytest.MonkeyPatch) -> None:
     """WR46R4-01, planted in memory: a later commit that changes cited values, as the imported
     modules and the entry module's working bytes would show it: one more refusal code, lifecycle
-    state and stop code, another exit code, and one more flag-table match."""
+    state and stop code, another exit code, and one more flag-table match. WR46R5-01: each is
+    built from the value the routes check (`_later_shadow`), never from the live module alone."""
     module = sys.modules[__name__]
-    later = {
-        "request": ("REFUSAL_CODES", (*request.REFUSAL_CODES, "SVC_LATER_PLANTED")),
-        "lifecycle": ("STATES", (*lifecycle.STATES, "LATER_PLANTED")),
-        "terminal": ("STOP_CODES", (*terminal.STOP_CODES, "STOP_LATER_PLANTED")),
-        "service_entry": ("EXIT_ARGUMENTS_REFUSED", 36),
-    }
-    for alias, (name, value) in later.items():
-        real = getattr(module, alias)
-        shadow = types.SimpleNamespace(**{key: getattr(real, key) for key in dir(real)
-                                          if key.isupper()})
-        setattr(shadow, name, value)
+    shadows = {alias: _later_shadow(alias) for alias in LATER_ALIASES}
+    for alias, shadow in shadows.items():
         monkeypatch.setattr(module, alias, shadow)
     source = (ROOT / ENTRY_PATH).read_bytes() + b'\n# "--later-planted": "x"\n'
     real_entry = module._entry_text
@@ -1387,18 +1416,29 @@ def test_the_k_route_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
     freeze = _freeze() or _head()
 
     def at_k() -> None:
-        _later_values(monkeypatch)
+        # WR46R5-01: K first, so that the plant is K's value and one more, whatever the live
+        # value is.
         monkeypatch.setattr(module, "_freeze", lambda: freeze)
         monkeypatch.setattr(p, "evaluation_commit", lambda root: freeze)
+        _later_values(monkeypatch)
 
     at_k()
     monkeypatch.setattr(module, "_code_value", _imported_value)
-    # The planted module (`request`, now the shadow) is read, whatever the live count is.
+    # The planted module (`request`, now the shadow) is read: K's count and one more.
     moved = _service_expected()["refusal_codes"]
-    assert moved == len(request.REFUSAL_CODES) != SERVICE_FIGURES["refusal_codes"]
+    assert moved == SERVICE_FIGURES["refusal_codes"] + 1
     monkeypatch.undo()
     at_k()
     assert _service_expected() == SERVICE_FIGURES
+    # WR46R5-01: a later rename of a cited name, planted in memory, reaches neither the plant
+    # nor the K route.
+    monkeypatch.undo()
+    monkeypatch.delattr(terminal, "STOP_CODES")
+    at_k()
+    assert _service_expected() == SERVICE_FIGURES
+    monkeypatch.setattr(module, "_code_value", _imported_value)
+    assert _service_expected()["stop_codes"] == SERVICE_FIGURES["stop_codes"] + 1
+    monkeypatch.undo()
 
     report = _k_report(freeze)
     assert _k_binding_problems(report) == []

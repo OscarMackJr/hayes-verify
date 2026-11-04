@@ -229,6 +229,121 @@ OUTCOMES: Final[tuple[tuple, ...]] = (
 )
 
 
+# D48-03 half 2 (CR43-07): the two ways a failure escapes `run()` into `main`.
+ESCAPE_CASES: Final[tuple[str, ...]] = (
+    "second_failure_in_the_handler",
+    "failure_in_the_sealed_seal",
+)
+ESCAPE_TARGETS: Final[dict[str, tuple[str, str | None]]] = {
+    "second_failure_in_the_handler": ("FAILED", "SVC_RUN_RAISED_UNEXPECTEDLY"),
+    "failure_in_the_sealed_seal": ("SEALED", None),
+}
+
+
+def _plant_escaping_failure(case_name: str, monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
+    """The case's plants; returns the list each failing seal call is recorded in. For the
+    handler case an uncoded acquisition error reaches the broad handler, whose RAISED seal then
+    fails; otherwise the SEALED seal fails after the package publish. The caller undoes it."""
+    target = ESCAPE_TARGETS[case_name]
+    recorded: list[tuple] = []
+    original = entry._seal
+    if case_name == "second_failure_in_the_handler":
+
+        def acquiring(**_arguments: object) -> object:
+            raise RuntimeError("planted uncoded error")
+
+        monkeypatch.setattr(entry, "_acquire_document", acquiring)
+
+    def sealing(**keywords: object) -> dict:
+        key = (keywords["terminal_state"], keywords["reason_code"])
+        if key == target:
+            recorded.append(key)
+            raise KeyError("planted second failure")
+        return original(**keywords)
+
+    monkeypatch.setattr(entry, "_seal", sealing)
+    return recorded
+
+
+def _assert_one_raised_envelope(status: int, out: str, err: str) -> None:
+    assert status == 36, (status, out)
+    assert err == "", err
+    assert out.count("\n") == 1, out
+    envelope = _envelope_of(out)
+    assert envelope["reason_code"] == "SVC_COMMAND_RAISED_UNEXPECTEDLY", envelope
+    assert envelope["record_kind"] == "RUN_SERVICE_RESULT_ENVELOPE", envelope
+    for key in (
+        "submission",
+        "run_id",
+        "terminal_state",
+        "terminal_record_sha256",
+        "package_sha256",
+        "journal_entry",
+    ):
+        assert envelope[key] is None, (key, envelope)
+    assert tuple(sorted(envelope)) == entry.ENVELOPE_KEYS
+
+
+def _main_without_its_guard() -> object:
+    """An exact copy of `main` from the entry module's source file with its one `except
+    Exception` `try` replaced by its body, compiled into a copy of the module's namespace
+    (the R44-113 pattern). Read from the file, so no rebinding can change the copy."""
+    tree = ast.parse(ENTRY_PATH.read_text(encoding="utf-8"))
+    [function] = [
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main"
+    ]
+    removed: list[int] = []
+
+    class Unguarded(ast.NodeTransformer):
+        def visit_Try(self, node: ast.Try) -> object:
+            self.generic_visit(node)
+            caught = [handler.type for handler in node.handlers]
+            if any(isinstance(name, ast.Name) and name.id == "Exception" for name in caught):
+                removed.append(node.lineno)
+                return node.body
+            return node
+
+    copied = Unguarded().visit(function)
+    assert len(removed) == 1, removed
+    module = ast.fix_missing_locations(ast.Module(body=[copied], type_ignores=[]))
+    namespace = dict(vars(entry))
+    exec(compile(module, "<d48-03 copy>", "exec"), namespace)  # noqa: S102 -- R44-113 copy
+    return namespace["main"]
+
+
+@pytest.mark.parametrize("case", ESCAPE_CASES)
+def test_a_failure_escaping_run_prints_one_envelope(
+    case: str,
+    capsys: pytest.CaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """HSEAL-03 half 2 (D48-03, CR43-07): when `run()` raises, `main` prints exactly one
+    envelope, SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36, and nothing on stderr (D43-17)."""
+    command = _command_case(tmp_path)
+    recorded = _plant_escaping_failure(case, monkeypatch)
+    status, out, err = _main(capsys, _argv(command))
+    monkeypatch.undo()
+    assert recorded == [ESCAPE_TARGETS[case]], recorded
+    _assert_one_raised_envelope(status, out, err)
+
+
+def test_the_command_guard_is_load_bearing(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """In memory: `main` without its guard lets the second failure propagate; the real `main`,
+    with the same plants, answers one envelope at exit 36 again."""
+    unguarded = _main_without_its_guard()
+    recorded = _plant_escaping_failure("second_failure_in_the_handler", monkeypatch)
+    with pytest.raises(KeyError):
+        unguarded(_argv(_command_case(tmp_path)))
+    assert len(recorded) == 1, recorded
+    status, out, err = _main(capsys, _argv(_command_case(tmp_path)))
+    monkeypatch.undo()
+    assert len(recorded) == 2, recorded
+    _assert_one_raised_envelope(status, out, err)
+
+
 def _main_guard_count(path: Path) -> int:
     """The number of top-level `if __name__ == "__main__":` blocks, by AST."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

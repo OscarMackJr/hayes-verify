@@ -150,7 +150,7 @@ _WRITE_CALLS: Final[frozenset[str]] = BANNED_CALLS | frozenset(
     {"op" + "en", "mk" + "dir", "write_" + "bytes", "write_" + "text"}
 )
 MEASURED_OTHER_EXIT_VALUES: Final[frozenset[int]] = frozenset({0, *range(2, 15), *range(20, 28)})
-ENTRY_EXIT_VALUES: Final[tuple[int, ...]] = (0, 30, 31, 32, 33, 34, 35)
+ENTRY_EXIT_VALUES: Final[tuple[int, ...]] = (0, 30, 31, 32, 33, 34, 35, 36)
 _EXCEPTION: Final[str] = "Exception"
 _BASE_EXCEPTION: Final[str] = "Base" + "Exception"
 
@@ -310,6 +310,55 @@ def handler_profile(path: Path) -> dict[str, int]:
         profile["exception"] += names.count(_EXCEPTION)
         profile["base"] += names.count(_BASE_EXCEPTION)
     return profile
+
+
+_RAISED_REASON: Final[str] = "terminal.SVC_RUN_RAISED_UNEXPECTEDLY"
+
+
+def _is_seal_call(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Subscript)
+        and isinstance(node.func.value, ast.Call)
+        and isinstance(node.func.value.func, ast.Name)
+        and node.func.value.func.id == "globals"
+        and isinstance(node.func.slice, ast.Constant)
+        and node.func.slice.value == "_seal"
+    )
+
+
+def _seal_reason(call: ast.Call) -> str | None:
+    reason = None
+    for keyword in call.keywords:
+        if keyword.arg == "reason_code":
+            reason = ast.unparse(keyword.value)
+    return reason
+
+
+def coded_seals_in_exception_try_bodies(tree: ast.Module) -> list[str]:
+    """D48-03 half 1 (CR43-07): every `globals()["_seal"]` call whose `reason_code` is not
+    `terminal.SVC_RUN_RAISED_UNEXPECTEDLY` and which lies anywhere in the body of a `try` with a
+    handler catching `Exception`, as `function:ordinal`. The ordinal is the call's index among
+    its function's `_seal` calls sorted by `(lineno, col_offset)`."""
+    found: set[tuple[str, int]] = set()
+    for function in tree.body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        calls = sorted(
+            (node for node in ast.walk(function) if _is_seal_call(node)),
+            key=lambda call: (call.lineno, call.col_offset),
+        )
+        ordinals = {id(call): index for index, call in enumerate(calls)}
+        for node in ast.walk(function):
+            if not isinstance(node, ast.Try):
+                continue
+            if not any(_EXCEPTION in _caught_names(handler) for handler in node.handlers):
+                continue
+            for statement in node.body:
+                for inner in ast.walk(statement):
+                    if _is_seal_call(inner) and _seal_reason(inner) != _RAISED_REASON:
+                        found.add((function.name, ordinals[id(inner)]))
+    return [f"{name}:{ordinal}" for name, ordinal in sorted(found)]
 
 
 def stop_code_references(path: Path) -> set[str]:
@@ -536,7 +585,7 @@ def test_the_entry_exit_codes_are_disjoint_from_every_other_module(tmp_path: Pat
     others = [path for path in sorted(SRC.glob("*.py")) if path.name != ENTRY.name]
     values = {value for path in others for _name, value in exit_bindings(path)}
     assert values == set(MEASURED_OTHER_EXIT_VALUES), sorted(values)
-    assert values.isdisjoint({30, 31, 32, 33, 34, 35})
+    assert values.isdisjoint({30, 31, 32, 33, 34, 35, 36})
     assert exit_collisions(others, ENTRY_EXIT_VALUES[1:]) == []
     assert tuple(value for _name, value in exit_bindings(ENTRY)) == ENTRY_EXIT_VALUES
     planted = _write(tmp_path, "exit_plant.py", "EXIT_X = 31\n")
@@ -544,7 +593,7 @@ def test_the_entry_exit_codes_are_disjoint_from_every_other_module(tmp_path: Pat
 
 
 def test_the_entry_catches_exception_once_and_never_base_exception(tmp_path: Path) -> None:
-    assert handler_profile(ENTRY) == {"exception": 2, "base": 0, "bare": 0}
+    assert handler_profile(ENTRY) == {"exception": 3, "base": 0, "bare": 0}
     planted = _write(
         tmp_path,
         "handler_plant.py",
@@ -552,6 +601,42 @@ def test_the_entry_catches_exception_once_and_never_base_exception(tmp_path: Pat
         "try:\n    pass\nexc" + "ept:\n    pass\n",
     )
     assert handler_profile(planted) == {"exception": 0, "base": 1, "bare": 1}
+
+
+def test_no_coded_seal_sits_in_a_try_body_that_catches_exception() -> None:
+    """HSEAL-03 (D48-03 half 1, R48-04 Design B): no coded seal can be re-coded RAISED."""
+    tree = ast.parse(ENTRY.read_text(encoding="utf-8"), filename=str(ENTRY))
+    assert coded_seals_in_exception_try_bodies(tree) == []
+
+
+def test_the_coded_seal_placement_rule_is_load_bearing() -> None:
+    """In memory: fold the `else:` of `_run_opened`'s broad `try` back into its body (the
+    pre-Design-B shape) and the rule reports exactly the three `else:` seals."""
+    tree = ast.parse(ENTRY.read_text(encoding="utf-8"), filename=str(ENTRY))
+    [function] = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_run_opened"
+    ]
+    [broad] = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Try)
+        and any(_EXCEPTION in _caught_names(handler) for handler in node.handlers)
+    ]
+    assert broad.orelse != []
+    broad.body = broad.body + broad.orelse
+    broad.orelse = []
+    assert coded_seals_in_exception_try_bodies(tree) == [
+        "_run_opened:5",
+        "_run_opened:6",
+        "_run_opened:7",
+    ]
+    snippet = (
+        "def planted():\n    try:\n        globals()[\"_seal\"](reason_code=terminal.X)\n"
+        "    except " + _EXCEPTION + ":\n        pass\n"
+    )
+    assert coded_seals_in_exception_try_bodies(ast.parse(snippet)) == ["planted:0"]
 
 
 def test_every_stop_code_the_entry_seals_is_in_the_table(tmp_path: Path) -> None:

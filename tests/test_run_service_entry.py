@@ -680,15 +680,97 @@ def test_a_sealed_builder_refusal_leaves_no_package_beside_a_failed_record(
     assert state["package"] is None
     assert _checker(state) == ()
     monkeypatch.setattr(entry, "_sealed_record_for", lambda **_arguments: None)
-    state = failed_state()
-    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
-    assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+    # D48-03 half 1: the SEALED builder refusal now escapes `run()`, never sealed RAISED.
+    store_root, repository_root = _case(tmp_path)
+    with pytest.raises(ValueError):
+        _run(store_root, repository_root)
+    names = {path.name: path for path in _files_under(store_root)}
+    assert names["package.json"].read_bytes() == PACKAGE_GOLDEN_PATH.read_bytes()
+    assert "terminal.json" not in names
+    events = sorted(name for name in names if name[:4].isdigit() and name[4] == "-")
+    assert events[-1] == "0006-EVALUATING.json", events
     monkeypatch.undo()
     monkeypatch.setattr(terminal, "terminal_record_for", refusing)
     state = failed_state()
     assert state["package"] is None
     assert _checker(state) == ()
     monkeypatch.undo()
+
+
+# D48-03 half 1 (CR43-07, R48-04 Design B): each coded `_run_opened` seal, by its
+# `(terminal_state, reason_code)`.
+CODED_SEAL_TARGETS: Final[dict[str, tuple[str, str | None]]] = {
+    "assembly_changed": ("FAILED", "SVC_BOUND_FILES_CHANGED_DURING_RUN"),
+    "assembly_refused": ("FAILED", "SVC_FIXTURE_ASSEMBLY_REFUSED"),
+    "bound_changed": ("FAILED", "SVC_BOUND_FILES_CHANGED_DURING_RUN"),
+    "package_refused": ("FAILED", "SVC_PACKAGE_PUBLISH_REFUSED"),
+    "sealed": ("SEALED", None),
+}
+
+
+def _coded_seal_condition(seal: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict:
+    """The condition that reaches `seal`, as the crash matrix's fresh-failed faults set it up;
+    returns the run's overrides. The caller undoes the rebinding."""
+    original_build = fixture_run.build_document
+
+    def criteria(arguments: dict) -> Path:
+        return Path(arguments["repository_root"]) / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+
+    if seal == "assembly_changed":
+
+        def building_over_a_changed_tree(**arguments: object) -> object:
+            criteria(arguments).write_bytes(b"{}")
+            return original_build(**arguments)
+
+        monkeypatch.setattr(fixture_run, "build_document", building_over_a_changed_tree)
+    elif seal == "assembly_refused":
+        return {"fixture_directory": _planted_unusable_corpus(tmp_path)}
+    elif seal == "bound_changed":
+
+        def building_then_changed(**arguments: object) -> object:
+            criteria(arguments).write_bytes(criteria(arguments).read_bytes() + b"\n")
+            return original_build(**arguments)
+
+        monkeypatch.setattr(fixture_run, "build_document", building_then_changed)
+    elif seal == "package_refused":
+
+        def refusing(*_arguments: object, **_keywords: object) -> str:
+            raise store.StoreRefusedError("STORE_WRITE_FAILED")
+
+        monkeypatch.setattr(store, "publish_package", refusing)
+    return {}
+
+
+@pytest.mark.parametrize("seal", tuple(CODED_SEAL_TARGETS))
+def test_a_failure_in_each_coded_seal_is_never_recoded_raised(
+    seal: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HSEAL-03 half 1: a failure planted in a coded seal, before it writes, escapes `run()`;
+    no seal carries SVC_RUN_RAISED_UNEXPECTEDLY and no terminal record is written."""
+    store_root, repository_root = _case(tmp_path)
+    overrides = _coded_seal_condition(seal, monkeypatch, tmp_path)
+    target = CODED_SEAL_TARGETS[seal]
+    original = entry._seal
+    calls: list[tuple] = []
+
+    def sealing(**keywords: object) -> dict:
+        key = (keywords["terminal_state"], keywords["reason_code"])
+        calls.append(key)
+        if key == target:
+            raise KeyError("planted seal failure")
+        return original(**keywords)
+
+    monkeypatch.setattr(entry, "_seal", sealing)
+    with pytest.raises(KeyError):
+        _run(store_root, repository_root, **overrides)
+    monkeypatch.undo()
+    assert calls.count(target) == 1, calls
+    assert all(reason != "SVC_RUN_RAISED_UNEXPECTEDLY" for _state, reason in calls), calls
+    names = [path.name for path in _files_under(store_root)]
+    assert "terminal.json" not in names, names
+    events = sorted(name for name in names if name[:4].isdigit() and name[4] == "-")
+    assert events[-1] == "0006-EVALUATING.json", events
+    assert ("package.json" in names) == (seal == "sealed"), names
 
 
 def test_a_second_seal_is_refused(tmp_path: Path) -> None:
@@ -1338,6 +1420,7 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         (synthetic(reason_code="SVC_BOUND_FILE_DIGEST_MISMATCH"), 34),
         (synthetic(reason_code="SVC_APPLICABILITY_NOT_BOUND"), 34),
         (synthetic(reason_code="SVC_ARGUMENTS_REFUSED"), 35),
+        (synthetic(reason_code="SVC_COMMAND_RAISED_UNEXPECTEDLY"), 36),
     )
     assert [entry.exit_code_of(envelope) for envelope, _exit in cases] == [
         exit_code for _envelope, exit_code in cases
@@ -1350,7 +1433,8 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         entry.EXIT_STORE_REFUSED,
         entry.EXIT_APPLICABILITY_FILE_REFUSED,
         entry.EXIT_ARGUMENTS_REFUSED,
-    ] == [0, 30, 31, 32, 33, 34, 35]
+        entry.EXIT_COMMAND_RAISED,
+    ] == [0, 30, 31, 32, 33, 34, 35, 36]
     with pytest.raises(ValueError):
         entry.exit_code_of(synthetic(reason_code="SVC_NOT_A_KNOWN_CODE"))
     entry_codes = {
@@ -1359,6 +1443,7 @@ def test_the_exit_code_table_is_the_ruled_one() -> None:
         "SVC_APPLICABILITY_FILE_NOT_BOUND": entry.SVC_APPLICABILITY_FILE_NOT_BOUND,
         "SVC_ARGUMENTS_REFUSED": entry.SVC_ARGUMENTS_REFUSED,
         "SVC_BOUND_FILE_DIGEST_MISMATCH": entry.SVC_BOUND_FILE_DIGEST_MISMATCH,
+        "SVC_COMMAND_RAISED_UNEXPECTEDLY": entry.SVC_COMMAND_RAISED_UNEXPECTEDLY,
     }
     for name, value in entry_codes.items():
         assert value == name

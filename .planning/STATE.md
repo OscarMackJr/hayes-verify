@@ -7,13 +7,13 @@ stopped_at: PHASE 44 COMPLETE 2026-10-31 (24/24 plans: 44-01..44-09 plus 15 gap 
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-01
-last_activity_desc: Phase 46 executing, 46-07 complete (7/8).
+last_activity_desc: Phase 46 executing, 46-08 complete (8/8).
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 77
-  completed_plans: 76
+  completed_plans: 77
   percent: 86
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -59,6 +59,7 @@ progress:
 # 2026-11-01: 46-05 executed (SUMMARY committed; ROADMAP 5/8 In Progress) -> plans 74/77; percent unchanged (phases). packet machinery, FIG lines, sweeps, service as built; one guard denial (unneeded probe), resumed by orchestrator decision.
 # 2026-11-01: 46-06 executed (SUMMARY committed; ROADMAP 6/8 In Progress) -> plans 75/77; percent unchanged (phases). forks ruled, ruled items cited, debt quoted and listed, disclosures, questions; 46-REVIEW-PACKET.md bound.
 # 2026-11-03: 46-07 executed (SUMMARY committed; ROADMAP 7/8 In Progress) -> plans 76/77; percent unchanged (phases). Ready to freeze: review closed at R9 (0 Critical), phase-gate pass 4 known failures only (UNEXPECTED [] ERRORS []); this commit is the freeze commit K of 46-08.
+# 2026-11-03: 46-08 executed (SUMMARY committed; ROADMAP 8/8 In Progress) -> plans 77/77; percent unchanged (phases). Closing gate performed by the developer; record committed alone at R c89791251b; SUMMARY 9e8cf4509f; SGATE-01/02 ticked by hand.
 # The v5.0 derivation below is history (shipped 7/7, 75/75).
 # v5.0 opened 2026-10-03: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-03: v5.0 roadmap drafted, phases 33-38 (6), plans TBD -> total_phases 6, plans 0/0, percent 0.

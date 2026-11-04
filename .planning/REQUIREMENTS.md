@@ -127,10 +127,10 @@ stands in for the other.
 
 ### Closing gate — start ruling Q6
 
-- [ ] **SGATE-01**: A review packet is prepared for the developer: the service as built, every measured
+- [x] **SGATE-01**: A review packet is prepared for the developer: the service as built, every measured
       figure with the command that measured it, the forks ruled in each phase, and the debt carried. It is
       labelled as agent-prepared and holds no ruling.
-- [ ] **SGATE-02**: The blocking checkpoint is performed by the developer and its record is committed
+- [x] **SGATE-02**: The blocking checkpoint is performed by the developer and its record is committed
       alone. No answer starts a run, edits CLAUDE.md or changes the transport allowlist.
 
 ## Future Requirements
@@ -193,8 +193,8 @@ stands in for the other.
 | LIVE-02 | Phase 45 | Complete (2026-11-01, by hand: SC2: `test_retained_body_digest_equals_stored_bytes`-class equalities, planted record refused, FAILED retained replay over another set `REPLAY_CORPUS_MISMATCH` (CR45-C2, CR45R2-C1 closed); 45-VERIFICATION.md passed 5/5) |
 | LIVE-03 | Phase 45 | Complete (2026-11-01, by hand: SC3: thirteenth manifest field `retained_set_sha256`, `_seal` outer-record refusal, fixture-only run over retained aliases refused (CR45-C1 closed; CR45R3-W1 carried under R45-07); 45-VERIFICATION.md passed 5/5) |
 | LIVE-04 | Phase 45 | Complete (2026-11-01, by hand: SC4: `tests/test_run_service_retained_gates.py` 12 tests (no network, closed 8-flag set, no mode, transport importers pinned, four classes FIXTURE_SUPPLIED); 45-VERIFICATION.md passed 5/5) |
-| SGATE-01 | Phase 46 | Pending |
-| SGATE-02 | Phase 46 | Pending |
+| SGATE-01 | Phase 46 | Complete (2026-11-03, by hand: SC1: `46-REVIEW-PACKET.md` (sha256 df0901b3...52a4) labelled agent-prepared, every figure with its command, forks, rulings and debt; no-ruling and unmeasured-number sweeps in `tests/test_v6_closing_packet.py` (`test_the_committed_packet_passes_every_sweep`); unchanged K..R; review closed at round 9, 0 Critical) |
+| SGATE-02 | Phase 46 | Complete (2026-11-03, by hand: SC2/SC3: checkpoint performed by the developer through the orchestrator's own AskUserQuestion; record committed alone at R c89791251b (K 06438fc021, L 58f4ac8268 the only commit between); gate_problems [], pair_state CONTRADICTORY (NEXT/NEXT_NONE stay NOT YET RULED); `git diff --quiet ba327723bc HEAD -- CLAUDE.md` EXIT=0, transport pins pass, 115 passed after R; no answer starts a run) |
 
 **Coverage:** 31/31 requirements mapped, none orphaned, none duplicated. Per phase: Phase 40 = 4,
 Phase 41 = 5, Phase 42 = 4, Phase 43 = 5, Phase 44 = 6, Phase 45 = 5, Phase 46 = 2 (total 31).

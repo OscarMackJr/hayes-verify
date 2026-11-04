@@ -1517,7 +1517,8 @@ NUMBER_SWEEP_LIMITS: Final[str] = (
     "numeral written in ASCII letters."
     # IN46R6-02: the shapes, named one per ID_SHAPES entry, in words and letters only.
     # WR46R7-01: each width in words as its regex has it, the heading shapes, this phase's review
-    # id shape as measured, and no claim that the lists are complete.
+    # id shape as measured, and no claim that the lists are complete. IN46R8-02: the review id's
+    # round number as one or more digits, so that the clause holds for any round.
     " The id shapes it skips include, among others, these shapes observed in this phase's "
     "sources, with each width in words: a date, four digits, a hyphen, two digits, a hyphen and "
     "two digits; Phase, a space and one or two digits; a version, v, one or more digits, a dot "
@@ -1529,9 +1530,9 @@ NUMBER_SWEEP_LIMITS: Final[str] = (
     "digits; and a token opening with two capitals and two digits, then any capitals and digits, "
     "then optionally a hyphen and two capitals, and ending in a hyphen, an optional capital and "
     "one or two digits, which holds this phase's review ids: two capitals, two digits, "
-    "optionally a capital and one digit, a hyphen and two digits. On a heading line it also "
-    "skips, among others, Phases, a space, two digits, a hyphen and two digits; Call, a space and "
-    "one digit; and an item id."
+    "optionally a capital and one or more digits, a hyphen and two digits. On a heading line it "
+    "also skips, among others, Phases, a space, two digits, a hyphen and two digits; Call, a "
+    "space and one digit; and an item id."
 )
 # IN46R6-01: what the ruling-claim sweep (RULING_CLAIM_RE) does not catch, stated beside it.
 # WR46R7-02: and the classes round seven measured, described abstractly, with no claim that the

@@ -2876,3 +2876,35 @@ the packet file:
 2 passed in 34.22s
 50 passed in 296.85s (0:04:56)
 ```
+
+## Round-8 review fix IN46R8-02 -- the review-id clause holds for any round number
+
+As ruled in R46-21 ("Fix all three"), by the reword the brief prefers: `NUMBER_SWEEP_LIMITS`
+states this phase's review ids as "two capitals, two digits, optionally a capital and one or more
+digits, a hyphen and two digits", as the finding shape's run of capitals and digits has it, so
+that the clause stays true from round ten on. `ID_SHAPES` is byte-unchanged. The
+`LIMIT_SCOPE_WORDS` pin (a Phase 46 pin) follows, split into two phrases to stay within the line
+length, and `CR46R10-01` joins the finding shape's covered tokens. Over the `46-REVIEW*.md` files,
+62 distinct `### ID:` finding headings were read, and 0 fall outside the reworded form.
+
+RED, the changed test by node id, with the round-7 statement:
+
+```
+tests\test_v6_closing_packet.py:307: in test_the_number_sweep_limits_name_every_id_shape
+E   AssertionError: assert ['optionally ... two digits.'] == []
+1 failed in 0.87s
+```
+
+The packet was re-rendered after staging (stage, `write_packet()`, commit): one line changed,
+sha256 `5806d698...83eb` to
+`df0901b366c4b9cccc2ef44d3e9aa49bcf2e0bf336ba1942aa969a1517a852a4`, 0 CR. The changed line holds
+0 digits and 0 non-ASCII characters.
+
+GREEN before the commit, by node id (the claim limits test, the number limits test, the id-shape
+width test, the committed-packet sweep test and the sweep load-bearing test), then the packet
+file:
+
+```
+5 passed in 74.55s (0:01:14)
+50 passed in 299.57s (0:04:59)
+```

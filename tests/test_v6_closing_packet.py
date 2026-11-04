@@ -214,7 +214,8 @@ ID_SHAPE_WORDS: Final[tuple[str, ...]] = (
 # WR46R7-01: the HEADING_SHAPES, in order, and the words saying the lists are not exhaustive and
 # naming this phase's review id shape (measured over the 46-REVIEW*.md finding headings: two
 # capitals, two digits, a capital, a digit, a hyphen, two digits; or, in round one, no capital
-# and digit between).
+# and digit between). IN46R8-02: the round number is stated as one or more digits, as the regex's
+# run of capitals and digits has it, so that the clause holds from round ten on.
 HEADING_SHAPE_WORDS: Final[tuple[str, ...]] = (
     "Phases, a space, two digits, a hyphen and two digits",
     "Call, a space and one digit",
@@ -223,7 +224,8 @@ HEADING_SHAPE_WORDS: Final[tuple[str, ...]] = (
 LIMIT_SCOPE_WORDS: Final[tuple[str, ...]] = (
     "include, among others,",
     "shapes observed in this phase's sources",
-    "review ids: two capitals, two digits, optionally a capital and one digit, a hyphen and two",
+    "review ids: two capitals, two digits,",
+    "optionally a capital and one or more digits, a hyphen and two digits.",
     "On a heading line it also skips, among others,",
 )
 NUMBER_LIMIT_WORDS: Final[tuple[str, ...]] = (
@@ -235,7 +237,8 @@ NUMBER_LIMIT_WORDS: Final[tuple[str, ...]] = (
 HEX_FORTY: Final[str] = "0123456789abcdef" * 2 + "01234567"
 ID_SHAPE_WIDTHS: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     (
-        ("AB12-3", "AB12-34", "AB12-X3", "AB12-CD-34", "AB12C3D4-56", "CR46R7-01", "CR46-01"),
+        ("AB12-3", "AB12-34", "AB12-X3", "AB12-CD-34", "AB12C3D4-56", "CR46R7-01", "CR46-01",
+         "CR46R10-01"),
         ("AB12-345", "AB1-23", "AB12-XY3"),
     ),
     (("AB-12", "ABCDEFGH-12"), ("ABCDEFGHI-12", "AB-123", "AB-1", "A-12")),

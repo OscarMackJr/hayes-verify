@@ -7,18 +7,19 @@ stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start ruli
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-04
-last_activity_desc: 47-01 executed (dispatch rule, DEBT_ALL disposition; R47-01); 47-02 next.
+last_activity_desc: 47-02 executed (R47-02); Phase 47 plans 2/2, verification next.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-11-04: Phase 47 planned, 2 plans (47-01..02) -> plans 0/2; percent unchanged (phases).
 # 2026-11-04: 47-01 executed (SUMMARY committed; ROADMAP 1/2 In Progress) -> plans 1/2; percent unchanged (phases).
+# 2026-11-04: 47-02 executed (SUMMARY committed; ROADMAP 2/2 In Progress) -> plans 2/2; phase not yet verified, percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -182,7 +183,7 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 ## Current Position
 
 Phase: 47 of 47-51 (Governance Records & Debt Closed by Record) — not started
-Plan: 1 of 2 executed (47-01 done; 47-02 next)
+Plan: 2 of 2 executed (47-01, 47-02); phase not yet verified
 Status: Phase 47 planned (47-01, 47-02); ready to execute
 Last activity: 2026-11-04 — v6.1 roadmap approved (Q13)
 

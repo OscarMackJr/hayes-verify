@@ -2125,7 +2125,9 @@ corrected by hand. No `src/`, `schemas/` or `tests/` file changes in this phase.
   4. Each of the 27 v6.0 requirement ids missing from `requirements-completed` appears in the frontmatter
      of the SUMMARY that completed it, edited by hand with no `requirements.mark-complete` call, and
      `git diff --quiet <phase-start commit> HEAD -- src schemas tests pyproject.toml .gitignore` exits 0.
-**Plans**: TBD
+**Plans**: 2 plans, waves 1-2 strictly sequential
+- [ ] 47-01-PLAN.md -- the v6.1 dispatch rule, B11 re-verified, the DEBT_ALL disposition and its check (HGOV-01, HGOV-02)
+- [ ] 47-02-PLAN.md -- requirements-completed metadata, the 43-VALIDATION.md name fix, phase gates (HGOV-03)
 
 ### Phase 48: Entry Seal Path
 **Goal**: The run entry's fresh-run and existing-run seal path is sound against its carried debt, in one
@@ -2300,7 +2302,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
-| 47. Governance Records & Debt Closed by Record | v6.1 | 0/TBD | Not started | - |
+| 47. Governance Records & Debt Closed by Record | v6.1 | 0/2 | Planned | - |
 | 48. Entry Seal Path | v6.1 | 0/TBD | Not started | - |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 0/TBD | Not started | - |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |

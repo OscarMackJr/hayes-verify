@@ -9,7 +9,7 @@
 - ✅ **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (shipped 2026-09-27)
 - ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
 - ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
-- 🚧 **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (in progress)
+- ✅ **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (shipped 2026-11-04)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -210,7 +210,7 @@ end-to-end package; and finally the closing gate with the run request (Q4). AA4/
 - [x] **Phase 39: Address Tech Debt 33-38** - The debt the v5.0 milestone audit carried from Phases
   33 to 38 is closed or explicitly accepted before the milestone closes, fixtures only
 
-### 🚧 v6.0 — DEMO-4: Generalized Assessment Run Service (Phases 40–46, in progress)
+### ✅ v6.0 — DEMO-4: Generalized Assessment Run Service (Phases 40–46, shipped 2026-11-04)
 
 **Milestone Goal:** On fixtures only, turn the existing acquisition, collector, evaluator and package
 primitives into one run-service transaction with a persistent, auditable run lifecycle, and end at a

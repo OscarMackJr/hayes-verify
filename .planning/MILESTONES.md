@@ -1,5 +1,43 @@
 # Milestones
 
+## v6.0 DEMO-4 — Generalized Assessment Run Service (Shipped: 2026-11-04)
+
+**Phases completed:** 7 phases (40-46), 77 plans
+**Requirements:** 31/31 ticked (SHARD, SVC, LIFE, TERM, IDEM, LIVE, SGATE)
+**Timeline:** 2026-10-13 → 2026-11-04, 609 commits from `v5.0` to 5268b84527 (the close commits not counted; the figure includes the two re-sharding commits f798092f00 and a7772ea9a8, made before the opening commit ba327723bc)
+**Audit:** `v6.0-MILESTONE-AUDIT.md` (0a821c60ea) — status `tech_debt`, no blockers; phases 7/7; requirements 31/31 SATISFIED in VERIFICATION and hand-ticked (strict 3-source matrix 4/31, 27 partial on SUMMARY metadata only); integration 14/14; flows 9/9; Nyquist 7 partial; warnings W1-W4. The close rests on it (C2 "Audit first"); it is not edited or moved
+
+**Delivered:** on fixtures only, the acquisition, collector, evaluator and package primitives turned
+into one run-service transaction with a persistent, auditable lifecycle: a six-shard governed suite;
+the closed run-request contract and a pure lifecycle table; a persistent run store with a write-once
+manifest, a hash-chained event log and a rejected-request journal; terminal records that account for
+all 21 controls, and the one `-m` run entry with JSON output and no listener; idempotency, single use,
+resume and the crash matrix; the live entry proven on recorded responses (the Phase 30 synthetic
+corpus, R45-03), with the closing six-shard re-measurement at 34b8330f96 (13 failed, 8572 passed, 1
+skipped of 8586; slowest shard 1901.88 s); and the closing gate. No run was prepared or started.
+CLAUDE.md § Scope is unamended, and CLAUDE.md is byte-unchanged in HEAD since the opening commit
+(`git diff --quiet ba327723bc HEAD -- CLAUDE.md` exits 0); the developer's uncommitted CLAUDE.md swap
+and draft re-pin stay uncommitted. No network or target contact was made and no credential was used.
+
+**Closing gate:** performed by the developer (R c89791251b, 2026-11-03): ACCEPT "Accept as built"; the
+nine debt items and DEBT_ALL each "Fix in the next milestone"; NEXT and NEXT_NONE both selected,
+`pair_state` CONTRADICTORY, so both stay NOT YET RULED (the orchestrator's interpretation of R46-01,
+labelled as such in `46-08-SUMMARY.md`). ACCEPT_WHY was not asked. Close rulings (064b01f908,
+5268b84527): C1 "close v6.0"; C2 "Audit first"; C3 "Local annotated v6.0 tag"; C4 "Close, carry them";
+C5 "Close, carry it".
+
+**Known gaps at close:** carried by developer ruling, not fixed. The gate's nine debt items and
+DEBT_ALL ("Fix in the next milestone"). The seven C4 items: WR41-02 (deferred to Phase 44, never picked
+up there), WR44-03 (deferred under R44-29, still needing a design ruling on D44-14/R44-13), CR45R3-W1
+(carried under R45-07), and integration warnings W1-W4 as the audit states them. Nyquist 7 partial (C5).
+The 13 `EXPECTED_FAILED_IDS` in every governed full suite. The four known failures in the 46-07 phase
+gate (4 failed, 2567 passed). The `(h:mm:ss)` suffix on two estimate rows (not ruled). IN46R9-01..03
+(R46-22). QR44-01..04, accepted by orchestrator selection only (R44-104 under R44-95), not by a
+developer ruling. NEXT and NEXT_NONE NOT YET RULED. The full suite was not run in Phase 46 (D46-13).
+The full list is in the audit and the archive.
+
+**Archive:** `milestones/v6.0-ROADMAP.md`, `milestones/v6.0-REQUIREMENTS.md`; close rulings `v6.0-CLOSE-RULINGS.md`; audit `v6.0-MILESTONE-AUDIT.md`. Next milestone: not defined.
+
 ## v5.0 DEMO-2+3 — Reusable Acquisition and Supported Control Execution (Shipped: 2026-10-13)
 
 **Phases completed:** 7 phases (33-39), 75 plans

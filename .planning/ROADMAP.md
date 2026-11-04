@@ -266,7 +266,7 @@ change is a developer stop (Q8); each plan names the exact `src/`, `schemas/` an
 edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 `.planning/v6.1-MILESTONE-START-RULINGS.md` (Q1-Q11).
 
-- [ ] **Phase 47: Governance Records & Debt Closed by Record** - The v6.1 dispatch rule is recorded,
+- [x] **Phase 47: Governance Records & Debt Closed by Record** - The v6.1 dispatch rule is recorded,
   stale and already-fixed DEBT_ALL ids are closed by cited record, and the W3 and SUMMARY metadata
   records are corrected by hand, with no code changed
 - [ ] **Phase 48: Entry Seal Path** - The run entry's pre-publish and seal path is made sound against
@@ -2302,7 +2302,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
-| 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | In Progress | - |
+| 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
 | 48. Entry Seal Path | v6.1 | 0/TBD | Not started | - |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 0/TBD | Not started | - |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |

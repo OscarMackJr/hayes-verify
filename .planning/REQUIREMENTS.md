@@ -28,12 +28,12 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 ### HGOV — Governance records (no code)
 
-- [ ] **HGOV-01**: Every v6.1 executor dispatch carries the plan's named list of permitted `src/`,
+- [x] **HGOV-01**: Every v6.1 executor dispatch carries the plan's named list of permitted `src/`,
   `schemas/` and `tests/` paths, and the Phase 40 rule-4 exception (CR40R4-16) is recorded as lapsed
   for v6.1 (Q7); `pyproject.toml`, `.gitignore`, `conftest.py`, `generated/` and `../ems` stay forbidden.
-- [ ] **HGOV-02**: Each DEBT_ALL id that is already fixed or stale at HEAD is closed by a written record
+- [x] **HGOV-02**: Each DEBT_ALL id that is already fixed or stale at HEAD is closed by a written record
   citing current file:line, and no id is closed by record that still needs code.
-- [ ] **HGOV-03**: The stale test name in `43-VALIDATION.md` (W3 / GC43-IN-08) and the missing
+- [x] **HGOV-03**: The stale test name in `43-VALIDATION.md` (W3 / GC43-IN-08) and the missing
   `requirements-completed` SUMMARY metadata for the 27 v6.0 requirement ids are corrected by hand,
   without the `requirements.mark-complete` helper.
 
@@ -128,9 +128,9 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 | Requirement | Phase | Status |
 |---|---|---|
-| HGOV-01 | Phase 47 | Pending |
-| HGOV-02 | Phase 47 | Pending |
-| HGOV-03 | Phase 47 | Pending |
+| HGOV-01 | Phase 47 | Complete (2026-11-04, by hand: `.planning/v6.1-DISPATCH-RULE.md` (209ef83c27) records the rule-4 lapse under Q7 and the per-plan path rule; template blob 6de48d7211 unchanged; 47-VERIFICATION.md criterion 1) |
+| HGOV-02 | Phase 47 | Complete (2026-11-04, by hand: `47-DEBT-DISPOSITION.md` 107/107 ids, `47-DEBT-ALL-CHECK.py.txt` PROBLEMS 0, SELF-TEST 5/5; B11 4 of 5 closed by record, CR43-09 OPEN owner 48; B6/B12 to the 51 gate; 47-VERIFICATION.md criterion 2) |
+| HGOV-03 | Phase 47 | Complete (2026-11-04, by hand: 27 ids in 12 SUMMARY files, `47-METADATA-CHECK.py.txt` covered=31 PROBLEMS 0; 43-VALIDATION.md:65 renamed test; 47-VERIFICATION.md criteria 3-4) |
 | HSEAL-01 | Phase 48 | Pending |
 | HSEAL-02 | Phase 48 | Pending |
 | HSEAL-03 | Phase 48 | Pending |

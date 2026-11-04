@@ -3010,3 +3010,61 @@ after the estimate edit, final line:
 ```
 37 passed in 12.86s
 ```
+
+## 46-07 Task 2 -- phase-gate targeted pass
+
+Per D46-13: no full suite; Phase 45's SHARD-05 record stands. Before each launch
+`ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0`.
+
+Standalone first,
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock -rfE tests/test_demo0_summary.py`
+(backgrounded), final lines:
+
+```
+FAILED tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value
+FAILED tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected
+2 failed, 42 passed in 1088.92s (0:18:08)
+```
+
+Both are the two EMS-HEAD provenance tests and are members of `known_failed_ids` (T-46-66).
+
+Phase-gate pass. File count: 72 (39 `tests/test_run_service_*.py`, 31 `tests/test_demo0_*.py`,
+`tests/test_v6_closing_gate.py`, `tests/test_v6_closing_packet.py`). One backgrounded process,
+one attempt (the output file grew from launch; no relaunch), exact command:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock -rfE tests/test_run_service_*.py tests/test_demo0_*.py tests/test_v6_closing_gate.py tests/test_v6_closing_packet.py > $SP/46-phase-gate.txt 2>&1
+```
+
+Failed lines and pytest's own final summary line, verbatim:
+
+```
+FAILED tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value
+FAILED tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected
+FAILED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+4 failed, 2567 passed in 5875.87s (1:37:55)
+```
+
+No `tests/test_v6_closing_*.py` node failed. Checker
+`./.venv/Scripts/python.exe "$SP/46_phase_gate_check.py" "$SP/46-phase-gate.txt"` (reads
+`known_failed_ids` from `.planning/suite-runtime/SUITE-MEASURE-PHASE-45.json` with `json.loads`;
+exit 0 only when both lists are empty and a pytest final line is present), output, exit 0:
+
+```
+UNEXPECTED []
+ERRORS []
+```
+
+Checker negative controls, in the scratchpad: a planted unknown `FAILED` and `ERROR` printed both
+ids and exited 1; a file with no final summary line printed `NO_FINAL_LINE` and exited 1.
+
+T-46-64:
+
+```
+$ git diff --quiet 068b5237e1 HEAD -- .planning/suite-runtime; echo EXIT=$?
+EXIT=0
+$ git status --porcelain -- .planning/suite-runtime
+```
+
+The second command printed nothing. Process count after the run: `0`.

@@ -162,6 +162,21 @@ def _next(store_root: Path, repository_root: Path, **overrides) -> dict:
     return _run(store_root, repository_root, **{"now": LATER, **overrides})
 
 
+def _stale_read(**_keywords: object) -> frozenset:
+    """F5 (D48-06): a ledger read made before the other run's ledger publish."""
+    return frozenset()
+
+
+def _stale_run(store_root: Path, repository_root: Path, **overrides: object) -> dict:
+    """`_run` with the stale-read stand-in for this one call (F5), undone in `finally`."""
+    stale = pytest.MonkeyPatch()
+    try:
+        stale.setattr(store, "read_consumed_ids", _stale_read)
+        return _run(store_root, repository_root, **overrides)
+    finally:
+        stale.undo()
+
+
 def _count(monkeypatch: pytest.MonkeyPatch, name: str) -> list[int]:
     """Rebind one entry seam to a counter that delegates to the original."""
     counted = [0]
@@ -880,7 +895,7 @@ def test_the_ledger_race_loser_seals_blocked_at_once_and_consumes_nothing(
 ) -> None:
     store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
     acquired = _count(monkeypatch, "_acquire_document")
-    envelope = _run(store_root, repository_root, consumed_ids=frozenset())
+    envelope = _stale_run(store_root, repository_root, consumed_ids=frozenset())
     monkeypatch.undo()
     state = _sealed_state(store_root, repository_root, RUN_ID)
     _assert_resume_blocked(
@@ -896,13 +911,13 @@ def test_the_race_loser_seal_is_load_bearing(
 ) -> None:
     # Refused (sealed BLOCKED at once).
     store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
-    refused = _run(store_root, repository_root, consumed_ids=frozenset())
+    refused = _stale_run(store_root, repository_root, consumed_ids=frozenset())
     assert refused["terminal_state"] == "BLOCKED", refused
     assert entry.exit_code_of(refused) == 30
     # Disarmed: the lost publish is answered as the tail's store refusal and the run stays open.
     monkeypatch.setattr(entry, "_spent_by_another_run", lambda **_keywords: False)
     store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
-    disarmed = _run(store_root, repository_root, consumed_ids=frozenset())
+    disarmed = _stale_run(store_root, repository_root, consumed_ids=frozenset())
     assert disarmed["terminal_state"] is None, disarmed
     assert disarmed["reason_code"] == "STORE_RECORD_EXISTS", disarmed
     assert entry.exit_code_of(disarmed) == 33
@@ -913,11 +928,60 @@ def test_the_race_loser_seal_is_load_bearing(
     # Restored.
     monkeypatch.undo()
     store_root, repository_root, ledger_before = _store_spent_by_another_run(tmp_path)
-    restored = _run(store_root, repository_root, consumed_ids=frozenset())
+    restored = _stale_run(store_root, repository_root, consumed_ids=frozenset())
     assert restored["terminal_state"] == "BLOCKED", restored
     assert restored["reason_code"] == "SVC_RESUME_AUTHORIZATION_REFUSED", restored
     assert entry.exit_code_of(restored) == 30
     assert _ledger(store_root) == ledger_before
+
+
+# HSEAL-03 for the existing-run path (W2): `_existing_run` ordinals 3, 4 and 5, by
+# `(terminal_state, reason_code)`.
+EXISTING_RUN_SEAL_TARGETS: Final[dict[str, tuple[str, str | None]]] = {
+    "verify_sealed": ("SEALED", None),
+    "verify_failed": ("FAILED", "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"),
+    "interrupted": ("FAILED", "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION"),
+}
+
+
+@pytest.mark.parametrize("seal", tuple(EXISTING_RUN_SEAL_TARGETS))
+def test_a_failure_in_each_existing_run_seal_is_never_recoded_raised(
+    seal: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HSEAL-03 (W2): a failure planted in an existing-run seal, before it writes, escapes
+    `run()`; no seal carries SVC_RUN_RAISED_UNEXPECTEDLY and no terminal record is written.
+    It asserts today's behaviour: these seals sit in a `try` that catches only
+    `StoreRefusedError`."""
+    store_root, repository_root = _case(tmp_path)
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=seal == "verify_sealed",
+        terminal_state=None,
+    )
+    if seal == "verify_failed":
+        store.publish_package(OTHER_PACKAGE_BYTES, run_id=run_id, **roots)
+    target = EXISTING_RUN_SEAL_TARGETS[seal]
+    original = entry._seal
+    calls: list[tuple] = []
+
+    def sealing(**keywords: object) -> dict:
+        key = (keywords["terminal_state"], keywords["reason_code"])
+        calls.append(key)
+        if key == target:
+            raise KeyError("planted seal failure")
+        return original(**keywords)
+
+    monkeypatch.setattr(entry, "_seal", sealing)
+    with pytest.raises(KeyError):
+        _next(store_root, repository_root)
+    monkeypatch.undo()
+    assert calls.count(target) == 1, calls
+    assert all(reason != "SVC_RUN_RAISED_UNEXPECTEDLY" for _state, reason in calls), calls
+    assert [path for path in _files_under(store_root) if path.name == "terminal.json"] == []
 
 
 def test_resume_raises_the_same_caller_errors_before_writing(tmp_path: Path) -> None:

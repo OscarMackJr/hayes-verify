@@ -52,6 +52,8 @@ BASELINE_RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea
 SIDES: Final[tuple[str, str]] = ("before", "after")
 # The real publish, taken before any test rebinds the seam.
 REAL_PUBLISH: Final[Callable[..., None]] = store._publish_exclusive
+# F5 (D48-06): the real ledger reader, taken before any test rebinds it.
+REAL_READ_CONSUMED_IDS: Final[Callable[..., frozenset]] = store.read_consumed_ids
 
 # Pre-registered at planning (44-08-PLAN.md): a clean run's eleven publishes in order, then the
 # one publish of a refused request `42`.
@@ -2375,10 +2377,14 @@ def _run_sealing(
     try:
         if table["fault"] is not None:
             table["fault"](path, roots, monkeypatch)
+        if path in table["empty_consumed"]:
+            # F5 (D48-06): a stale ledger read, as made before the other run's publish.
+            monkeypatch.setattr(store, "read_consumed_ids", lambda **_k: frozenset())
         monkeypatch.setattr(store, "_publish_exclusive", seam)
         return _run(roots["store_root"], roots["repository_root"], **arguments)
     finally:
         monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+        monkeypatch.setattr(store, "read_consumed_ids", REAL_READ_CONSUMED_IDS)
         if table["unfault"] is not None:
             table["unfault"](monkeypatch)
 
@@ -3390,9 +3396,9 @@ SEAL_PLANT_SITES: Final[dict[str, tuple[str, int, str | None] | str]] = {
     "finish": "SEALED",
     "assembly_changed": ("_run_opened", 2, None),
     "assembly_refused": ("_run_opened", 3, None),
-    "bound_changed": ("_run_opened", 4, None),
-    "package_refused": ("_run_opened", 5, None),
-    "raised": ("_run_opened", 7, None),
+    "bound_changed": ("_run_opened", 5, None),
+    "package_refused": ("_run_opened", 6, None),
+    "raised": ("_run_opened", 4, None),
 }
 # The ten 44-15 sources: `SEAL_STARTS`' keys, then `FRESH_FAILED_STARTS`' keys, in table order.
 EARLIER_SEAL_SOURCES: Final[tuple[str, ...]] = (
@@ -3918,7 +3924,7 @@ EXTRA_SEAL_PLANTS: Final[dict[str, tuple | str]] = {
 }
 EXTRA_SEAL_PLANT_SITES: Final[dict[str, tuple[str, int, str | None] | str]] = {
     "verify_failed": ("_existing_run", 4, None),
-    "resume": ("_run_opened", 6, "_existing_run"),
+    "resume": ("_run_opened", 7, "_existing_run"),
     "finish_blocked": "BLOCKED",
     "finish_failed": "FAILED",
 }
@@ -4416,10 +4422,10 @@ EXPECTED_SEAL_CALL_SITES: Final[dict[str, list[str | None]]] = {
         "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
         "terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN",
         "terminal.SVC_FIXTURE_ASSEMBLY_REFUSED",
+        "terminal.SVC_RUN_RAISED_UNEXPECTEDLY",
         "terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN",
         "terminal.SVC_PACKAGE_PUBLISH_REFUSED",
         "None",
-        "terminal.SVC_RUN_RAISED_UNEXPECTEDLY",
     ],
 }
 # `(function, ordinal)`: the sources that cover that call site.
@@ -4434,10 +4440,10 @@ SEAL_CALL_SITE_SOURCES: Final[dict[tuple[str, int], tuple[str, ...]]] = {
     ("_run_opened", 1): ("race",),
     ("_run_opened", 2): ("assembly_changed",),
     ("_run_opened", 3): ("assembly_refused",),
-    ("_run_opened", 4): ("bound_changed",),
-    ("_run_opened", 5): ("package_refused",),
-    ("_run_opened", 6): ("clean", "resume"),
-    ("_run_opened", 7): ("raised",),
+    ("_run_opened", 4): ("raised",),
+    ("_run_opened", 5): ("bound_changed",),
+    ("_run_opened", 6): ("package_refused",),
+    ("_run_opened", 7): ("clean", "resume"),
 }
 
 
@@ -9402,14 +9408,10 @@ def test_no_row_is_exempted_from_the_final_event_check_under_r44_106(
 # R44-112 ("Reword the 4, keep dead code (Recommended)", a developer ruling):
 # `SC5_UNRULED_EXCEPTION_PROBLEMS` and its branch stay, unused, and are pinned so.
 
-R44_110_RAISED: Final[str] = "SVC_RUN_RAISED_UNEXPECTEDLY"
-# (publish index, side) of the two crashes: after `terminal.json`, before `0007-FAILED.json`.
-R44_110_CRASHES: Final[tuple[tuple[int, str], ...]] = ((10, "after"), (11, "before"))
-R44_110_PUBLISHES: Final[list[str]] = [
-    *EXPECTED_BOUNDARIES[:9],
-    "terminal.json",
-    "0007-FAILED.json",
-]
+# D48-04: the next invocation's publishes after the escape, and its two crashes (publish
+# index, side): after `terminal.json`, before `0007-SEALED.json`.
+D48_04_NEXT_PUBLISHES: Final[list[str]] = ["terminal.json", "0007-SEALED.json"]
+D48_04_NEXT_CRASHES: Final[tuple[tuple[int, str], ...]] = ((1, "after"), (2, "before"))
 R44_113_LAST_STATE_CHECK: Final[str] = 'decision["last_state"] != lifecycle.EVALUATING\n        or '
 R44_113_STOPPED_AT_CHECK: Final[str] = (
     '\n        and record.get("stopped_at") == lifecycle.EVALUATING'
@@ -9465,61 +9467,143 @@ def _r44_110_sealed_seal_raising(fired: list[str]) -> Callable[..., dict]:
     return sealing
 
 
-def test_a_raised_seal_beside_its_package_finishes_under_r44_110(
+def test_a_fault_after_the_package_publish_never_seals_raised(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """R44-110 end to end: a fresh run whose SEALED seal raises an uncoded error after
-    `package.json` is published is sealed FAILED SVC_RUN_RAISED_UNEXPECTEDLY beside the package
-    (exit 31). Crashed after that record's `terminal.json`, or before its `0007-FAILED.json`,
-    the next invocation appends the final event citing the durable record: FAILED, exit 31, no
-    package digest, one publish. The store then equals, byte for byte, the store the uncrashed
-    run leaves, and a further duplicate is exit 33 with nothing written, as row 86's is."""
+    """D48-04 (T-44-136, HSEAL-05), the regression guard that replaces R44-110's test: a fresh
+    run whose SEALED seal raises an uncoded error after `package.json` is published is never
+    sealed RAISED. The error escapes `run()` (through `main` it is one envelope, exit 36), with no
+    terminal record, the last event `0006-EVALUATING.json` and the package on disk. The next
+    invocation VERIFYs the package and seals it SEALED, exit 0, publishing `terminal.json` and
+    `0007-SEALED.json` with the package bytes unchanged; a further duplicate is SEALED, exit 0,
+    with nothing written. Crashed after that `terminal.json`, or before its `0007-SEALED.json`,
+    one more invocation appends exactly `0007-SEALED.json` and the store then equals, byte for
+    byte, the uncrashed one."""
     fault: list[str] = []
     store_root, repository_root = _case(tmp_path)
     monkeypatch.setattr(entry, "_seal", _r44_110_sealed_seal_raising(fault))
-    sealed = _run(store_root, repository_root)
+    with pytest.raises(KeyError):
+        _run(store_root, repository_root)
     monkeypatch.undo()
     assert fault == ["raised"], fault
-    assert sealed["terminal_state"] == lifecycle.FAILED, sealed
-    assert sealed["reason_code"] == R44_110_RAISED, sealed
-    assert entry.exit_code_of(sealed) == 31, sealed
+    residue = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    assert residue["terminal"] is None, residue["names"]
+    assert residue["names"][-1] == "0006-EVALUATING.json", residue["names"]
+    assert residue["package"] is not None
+    package_bytes = residue["package"]
+    published: list[str] = []
+    monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
+    sealed = _run(store_root, repository_root, now=NEXT_NOW)
+    monkeypatch.undo()
+    assert sealed["terminal_state"] == lifecycle.SEALED, sealed
+    assert entry.exit_code_of(sealed) == 0, sealed
+    assert published == D48_04_NEXT_PUBLISHES, published
+    state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
+    assert state["package"] == package_bytes
+    assert _checker(state) == ()
     expected_tree = _r44_106_records(store_root)
-    for index, side in R44_110_CRASHES:
+    before = _target_snapshot(store_root)
+    again = _run(store_root, repository_root, now=NEXT_NOW)
+    assert again["submission"] == "RUN_EXISTS", again
+    assert again["terminal_state"] == lifecycle.SEALED, again
+    assert entry.exit_code_of(again) == 0, again
+    assert _target_snapshot(store_root) == before
+    for index, side in D48_04_NEXT_CRASHES:
         crashed: list[str] = []
-        log: list[str] = []
         store_root, repository_root = _case(tmp_path)
         monkeypatch.setattr(entry, "_seal", _r44_110_sealed_seal_raising(crashed))
-        monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, log))
-        with pytest.raises(SimulatedCrash):
+        with pytest.raises(KeyError):
             _run(store_root, repository_root)
         monkeypatch.undo()
         assert crashed == ["raised"], (index, crashed)
-        assert log == R44_110_PUBLISHES[:index], (index, log)
-        residue = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
-        assert residue["names"][-1] == "0006-EVALUATING.json", (index, residue["names"])
-        assert residue["package"] is not None, index
-        assert residue["record"]["reason_code"] == R44_110_RAISED, (index, residue["record"])
-        published: list[str] = []
+        log: list[str] = []
+        monkeypatch.setattr(store, "_publish_exclusive", crashing_seam(index, side, log))
+        with pytest.raises(SimulatedCrash):
+            _run(store_root, repository_root, now=NEXT_NOW)
+        monkeypatch.undo()
+        assert log == D48_04_NEXT_PUBLISHES[:index], (index, log)
+        published = []
         monkeypatch.setattr(store, "_publish_exclusive", recording_seam(published))
         envelope = _run(store_root, repository_root, now=NEXT_NOW)
         monkeypatch.undo()
-        assert envelope["submission"] == store.SUBMISSION_RUN_OPENED, (index, envelope)
-        assert envelope["terminal_state"] == lifecycle.FAILED, (index, envelope)
-        assert envelope["reason_code"] == R44_110_RAISED, (index, envelope)
+        assert envelope["terminal_state"] == lifecycle.SEALED, (index, envelope)
+        assert entry.exit_code_of(envelope) == 0, (index, envelope)
         assert envelope["terminal_record_sha256"] == sealed["terminal_record_sha256"], index
-        assert envelope["package_sha256"] is None, (index, envelope)
-        assert entry.exit_code_of(envelope) == 31, (index, envelope)
-        assert published == ["0007-FAILED.json"], (index, published)
-        state = _sealed_state(store_root, repository_root, BASELINE_RUN_ID)
-        assert chain.current_state(state["events"]) == lifecycle.FAILED, index
-        assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",), index
+        assert published == ["0007-SEALED.json"], (index, published)
         assert _r44_106_records(store_root) == expected_tree, index
-        before = _target_snapshot(store_root)
-        again = _run(store_root, repository_root, now=NEXT_NOW)
-        assert again["submission"] == "RUN_EXISTS", (index, again)
-        assert again["reason_code"] == "STORE_LOG_NOT_INTACT", (index, again)
-        assert entry.exit_code_of(again) == 33, (index, again)
-        assert _target_snapshot(store_root) == before, index
+
+
+# HSEAL-07 (R48-04): the four `_run_opened` seal sites Design B moved, by source: the 44-15 table
+# whose driver reaches each one.
+MOVED_RUN_OPENED_SOURCES: Final[dict[str, str]] = {
+    "raised": "fresh_failed",
+    "bound_changed": "fresh_failed",
+    "package_refused": "fresh_failed",
+    "resume": "extra",
+}
+
+
+def _disarm_run_opened_site(ordinal: int, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """`entry._seal` that, called from `_run_opened` inside the AST span of that function's
+    `ordinal`-th seal call site, returns a bare RUN_OPENED envelope without writing anything; it
+    delegates otherwise. Returns the list of caller lines it skipped."""
+    first, last, _reason = _seal_call_sites()["_run_opened"][ordinal]
+    original = entry._seal
+    skipped: list[int] = []
+
+    def sealing(**keywords: object) -> dict:
+        caller = sys._getframe(1)
+        if caller.f_code.co_name == "_run_opened" and first <= caller.f_lineno <= last:
+            skipped.append(caller.f_lineno)
+            return entry._envelope(
+                submission=store.SUBMISSION_RUN_OPENED, run_id=keywords["run_id"]
+            )
+        return original(**keywords)
+
+    monkeypatch.setattr(entry, "_seal", sealing)
+    return skipped
+
+
+@pytest.mark.parametrize("path", list(MOVED_RUN_OPENED_SOURCES), ids=list(MOVED_RUN_OPENED_SOURCES))
+def test_each_moved_run_opened_seal_site_is_load_bearing(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """HSEAL-07: each `_run_opened` site Design B moved, disarmed in memory at its pinned ordinal,
+    leaves its source's rows reporting the seal publishes that never happened; restored, the same
+    driver reads no problem. For `resume` (ordinal 7, shared with `clean`) the clean run's
+    publishes stop before `terminal.json` too. Every rebinding is undone (T-44-75)."""
+    site = {**SEAL_PLANT_SITES, **EXTRA_SEAL_PLANT_SITES}[path]
+    assert isinstance(site, tuple) and site[0] == "_run_opened", site
+    ordinal = site[1]
+    assert path in SEAL_CALL_SITE_SOURCES[("_run_opened", ordinal)]
+    if MOVED_RUN_OPENED_SOURCES[path] == "fresh_failed":
+        table, rows = FRESH_FAILED_TABLE, _rows_of(FRESH_FAILED_ROWS, (path,))
+    else:
+        table, rows = EXTRA_SEAL_TABLE, _rows_of(EXTRA_SEAL_ROWS, (path,))
+    roots, overrides = _seal_case(table, path, tmp_path, monkeypatch)
+    real_seal = entry._seal
+    skipped = _disarm_run_opened_site(ordinal, monkeypatch)
+    log: list[str] = []
+    _run_sealing(table, path, roots, overrides, recording_seam(log), monkeypatch)
+    observed = {path: log[table["prefix"][path] :]}
+    clean: list[str] = []
+    if path == "resume":
+        monkeypatch.setattr(store, "_publish_exclusive", recording_seam(clean))
+        store_root, repository_root = _case(tmp_path)
+        _run(store_root, repository_root)
+        monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
+    monkeypatch.undo()
+    assert entry._seal is real_seal
+    assert skipped != [], path
+    problems = seal_matrix_problems(table, rows, observed)
+    assert problems != [], (path, observed)
+    assert any("terminal.json" in problem for problem in problems), problems
+    if path == "resume":
+        assert clean != EXPECTED_BOUNDARIES, clean
+        assert clean == EXPECTED_BOUNDARIES[:9], clean
+    restored = observed_seal_boundaries(table, tmp_path, monkeypatch, paths=[path])
+    monkeypatch.undo()
+    assert seal_matrix_problems(table, rows, restored) == [], restored
 
 
 def _r44_113_helper_without(*checks: str) -> Callable[..., bool]:

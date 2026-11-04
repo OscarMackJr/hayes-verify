@@ -116,6 +116,11 @@ def _journal_names(store_root: Path, repository_root: Path) -> list[str]:
     return [name for name, _data in store.read_journal(**_roots(store_root, repository_root))]
 
 
+def _stale_read(**_keywords: object) -> frozenset:
+    """F5 (D48-06): a ledger read made before the other run's ledger publish."""
+    return frozenset()
+
+
 def _assert_journaled(envelope: dict, code: str) -> None:
     assert envelope["submission"] == "REQUEST_JOURNALED"
     assert envelope["reason_code"] == code
@@ -198,13 +203,19 @@ def test_sc3_a_second_consumption_attempt_leaves_the_ledger_byte_identical(
     _plant_spent_second(store_root, repository_root)
     ledger_before = _target_snapshot(store_root / "consumed")
     # An injected empty consumed set: stage 3 passes and the run opens, then loses the race.
-    envelope = _run(
-        store_root,
-        repository_root,
-        request=_second_request(),
-        authorization=_second_authorization(),
-        consumed_ids=frozenset(),
-    )
+    # F5 (D48-06): the race is simulated by a stale ledger read for this invocation only.
+    stale = pytest.MonkeyPatch()
+    try:
+        stale.setattr(store, "read_consumed_ids", _stale_read)
+        envelope = _run(
+            store_root,
+            repository_root,
+            request=_second_request(),
+            authorization=_second_authorization(),
+            consumed_ids=frozenset(),
+        )
+    finally:
+        stale.undo()
     assert envelope["submission"] == "RUN_OPENED"
     assert envelope["terminal_state"] == "BLOCKED"
     assert envelope["reason_code"] == "SVC_RESUME_AUTHORIZATION_REFUSED"
@@ -224,6 +235,82 @@ def test_sc3_a_second_consumption_attempt_leaves_the_ledger_byte_identical(
         )
     assert raised.value.code == "STORE_RECORD_EXISTS"
     assert _target_snapshot(store_root / "consumed") == ledger_before
+
+
+def _spent_second_run(store_root: Path, repository_root: Path) -> dict:
+    return _run(
+        store_root,
+        repository_root,
+        request=_second_request(),
+        authorization=_second_authorization(),
+        consumed_ids=frozenset(),
+    )
+
+
+def test_a_stale_consumed_set_journals_a_spent_authorization(tmp_path: Path) -> None:
+    """HSEAL-06 (D48-06, W1): `run()` unions a stale frozenset with a fresh ledger read, so a
+    spent authorization is journaled (exit 32) and no run opens."""
+    store_root, repository_root = _case(tmp_path)
+    _plant_spent_second(store_root, repository_root)
+    ledger_before = _target_snapshot(store_root / "consumed")
+    envelope = _spent_second_run(store_root, repository_root)
+    assert envelope["submission"] == "REQUEST_JOURNALED", envelope
+    assert envelope["reason_code"] == "SVC_AUTHORIZATION_ALREADY_CONSUMED", envelope
+    assert entry.exit_code_of(envelope) == 32
+    run_id = request_contract.run_id_for(_second_request())
+    assert not (store_root / "runs" / run_id).exists()
+    assert _target_snapshot(store_root / "consumed") == ledger_before
+
+
+def test_the_ledger_union_is_load_bearing(tmp_path: Path) -> None:
+    """Armed: journaled, exit 32. Disarmed in memory (a stale ledger read): the run opens and
+    loses the race, BLOCKED SVC_RESUME_AUTHORIZATION_REFUSED, exit 30, as before D48-06.
+    Restored: journaled, exit 32."""
+    outcomes = []
+    for disarmed in (False, True, False):
+        store_root, repository_root = _case(tmp_path)
+        _plant_spent_second(store_root, repository_root)
+        patch = pytest.MonkeyPatch()
+        try:
+            if disarmed:
+                patch.setattr(store, "read_consumed_ids", _stale_read)
+            envelope = _spent_second_run(store_root, repository_root)
+        finally:
+            patch.undo()
+        if disarmed:
+            state = _sealed_state(store_root, repository_root, envelope["run_id"])
+            cause = state["record"]["cause_code"]
+        else:
+            cause = None
+        outcomes.append(
+            (envelope["submission"], envelope["reason_code"], cause, entry.exit_code_of(envelope))
+        )
+    journaled = ("REQUEST_JOURNALED", "SVC_AUTHORIZATION_ALREADY_CONSUMED", None, 32)
+    assert outcomes == [
+        journaled,
+        (
+            "RUN_OPENED",
+            "SVC_RESUME_AUTHORIZATION_REFUSED",
+            "SVC_AUTHORIZATION_ALREADY_CONSUMED",
+            30,
+        ),
+        journaled,
+    ], outcomes
+
+
+def test_a_ledger_refusal_in_run_answers_33_and_writes_nothing(tmp_path: Path) -> None:
+    """D48-06: a ledger that is not intact refuses `run()` as it refuses `main`: exit 33,
+    STORE_LEDGER_NOT_INTACT, no run id and nothing written."""
+    store_root, repository_root = _case(tmp_path)
+    consumed = store_root / "consumed"
+    consumed.mkdir()
+    (consumed / "RSA-PHASE41-TEST-01.json").write_bytes(b"{}\n")
+    before = _target_snapshot(store_root)
+    envelope = _run(store_root, repository_root)
+    assert envelope["reason_code"] == "STORE_LEDGER_NOT_INTACT", envelope
+    assert envelope["run_id"] is None, envelope
+    assert entry.exit_code_of(envelope) == 33
+    assert _target_snapshot(store_root) == before
 
 
 def test_a_run_blocked_before_consumption_consumes_nothing(

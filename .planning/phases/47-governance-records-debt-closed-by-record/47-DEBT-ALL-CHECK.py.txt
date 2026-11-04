@@ -1,0 +1,304 @@
+"""47-01 Task 3: DEBT_ALL id-equality and disposition-rule check (HGOV-02, D47-02..04, D47-06).
+
+Run as: ./.venv/Scripts/python.exe <this file> [--self-test]
+Standard library only. Named .py.txt so that no tracked-*.py governance sweep sees it (S9).
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH = ROOT / ".planning" / "phases" / "47-governance-records-debt-closed-by-record"
+PACKET = (
+    ROOT / ".planning" / "phases" / "46-closing-gate-review-packet-blocking-ruling"
+    / "46-REVIEW-PACKET.md"
+)
+REVIEW40 = ROOT / ".planning" / "phases" / "40-six-shard-governed-suite" / "40-REVIEW.md"
+RECORD = PH / "47-DEBT-DISPOSITION.md"
+VALIDATION43 = (
+    ROOT / ".planning" / "phases" / "43-terminal-records-the-run-entry" / "43-VALIDATION.md"
+)
+
+INFO_ENTRY = "CR40-04, 05, 06, 09, 14 and Info items"
+RANGE = re.compile(r"^(?P<p>.+?)(?P<a>\d+)\.\.(?P<q>[A-Z]*)(?P<b>\d+)$")
+TOKEN = re.compile(r"[\w./-]+\.(?:py|md|json):\d+")
+
+CLOSED = "CLOSED BY RECORD"
+FIXED = "FIXED IN 47 (D47-06)"
+OPEN = "OPEN"
+DISPOSITIONS = {CLOSED, FIXED, OPEN}
+B11 = {"T-43-12", "T-43-14", "T-43-52", "R5-IN42-01", "CR43-09"}
+OPEN_OWNERS = {"48", "49", "50", "51 gate", "51 gate (no clear owner)"}
+B6_B12 = (
+    "CR40-21", "CR40-22", "CR40R5-07", "CR40R5-08", "CR40R5-10", "CR40R8-01", "CR40R8-03",
+    "CR40R8-04", "The slowest shard, shard-4, ran 3586.83 s",
+    "T-43-13", "T-43-31", "T-43-34", "T-43-38", "T-43-50", "T-43-54", "T-43-57", "T-43-68",
+    "T-43-72", "T-43-77", "T-43-84", "T-43-86", "T-43-89", "R44-99", "R44-105",
+)
+STATUS_PHRASE = "rules on nothing"
+HEADING = "## Owner readings (agent reading, not a ruling)"
+OLD_NAME = b"test_a_missing_source_through_the_run_is_a_named_condition_never_pass_or_fail"
+NEW_NAME = b"test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate"
+
+
+def packet_entries(text: str) -> list[str]:
+    lines = text.split("\n")
+    start = next(i for i, line in enumerate(lines) if line.startswith("## § DEBT_ALL"))
+    end = next(
+        i for i in range(start + 1, len(lines))
+        if lines[i].startswith("## Questions as they will be asked")
+    )
+    entries: list[str] = []
+    inside = False
+    for line in lines[start:end]:
+        if line.startswith("**Derived from") and "(derived DEBT-ALL-" in line:
+            inside = True
+        elif line.startswith("**End of derived DEBT-ALL-"):
+            inside = False
+        elif inside and line.startswith("> "):
+            entries.append(line[2:].rstrip())
+    return entries
+
+
+def info_ids(text: str) -> list[str]:
+    ids: list[str] = []
+    inside = False
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            inside = line.rstrip() == "## Info"
+            continue
+        match = re.match(r"^### (CR40-\d+):", line)
+        if inside and match:
+            ids.append(match.group(1))
+    return ids
+
+
+def expand(entry: str, info: list[str]) -> list[str]:
+    if entry == INFO_ENTRY:
+        return ["CR40-04", "CR40-05", "CR40-06", "CR40-09", "CR40-14", *info]
+    match = RANGE.match(entry)
+    if match and (match["q"] == "" or match["p"].endswith(match["q"])):
+        width = len(match["a"])
+        return [
+            match["p"] + str(n).zfill(width)
+            for n in range(int(match["a"]), int(match["b"]) + 1)
+        ]
+    return [entry]
+
+
+def cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def table_rows(text: str, begin: str, end: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    inside = False
+    for line in text.split("\n"):
+        if line.strip() == begin:
+            inside = True
+            continue
+        if line.strip() == end:
+            inside = False
+            continue
+        if not inside or not line.startswith("| ") or line.startswith("|---"):
+            continue
+        row = cells(line)
+        if row[0] in {"#", "Id"}:
+            continue
+        rows.append(row)
+    return rows
+
+
+def post_state(validation: bytes) -> bool:
+    lines = validation.split(b"\n")
+    return (
+        validation.count(b"\n") == 109 and validation.endswith(b"\n")
+        and b"\r" not in validation
+        and validation.count(OLD_NAME) == 0 and validation.count(NEW_NAME) == 1
+        and NEW_NAME in lines[64]
+    )
+
+
+def evidence_problems(ident: str, evidence: str) -> list[str]:
+    tokens = TOKEN.findall(evidence)
+    if not tokens:
+        return [f"D47-02: {ident} is CLOSED BY RECORD with no path:line evidence"]
+    problems = []
+    for token in tokens:
+        path, _, number = token.rpartition(":")
+        target = ROOT / path
+        if not target.is_file():
+            problems.append(f"D47-02: {ident} cites a missing path: {path}")
+            continue
+        count = len(target.read_bytes().split(b"\n"))
+        if int(number) < 1 or int(number) > count:
+            problems.append(f"D47-02: {ident} cites a line beyond the file: {token}")
+    return problems
+
+
+def run(record: str, packet: str, review40: str, validation: bytes):
+    problems: list[str] = []
+    entries = packet_entries(packet)
+    info = info_ids(review40)
+    expanded = [i for e in entries for i in expand(e, info)]
+    rec_entries = [r[1].strip("`") for r in table_rows(
+        record, "<!-- PACKET-ENTRIES:BEGIN -->", "<!-- PACKET-ENTRIES:END -->") if len(r) > 1]
+    want, have = Counter(entries), Counter(rec_entries)
+    e_missing = sorted((want - have).elements())
+    e_extra = sorted((have - want).elements())
+    for e in e_missing:
+        problems.append(f"entry missing: {e}")
+    for e in e_extra:
+        problems.append(f"entry extra: {e}")
+    rows = table_rows(record, "<!-- DEBT-IDS:BEGIN -->", "<!-- DEBT-IDS:END -->")
+    by_id: dict[str, list[str]] = {}
+    for row in rows:
+        row = row + [""] * (5 - len(row))
+        row[0] = row[0].strip("`")
+        by_id.setdefault(row[0], row)
+    ids = Counter(r[0].strip("`") for r in rows)
+    dups = sorted(i for i, n in ids.items() if n > 1)
+    i_missing = [i for i in dict.fromkeys(expanded) if i not in ids]
+    i_extra = [i for i in ids if i not in set(expanded)]
+    for i in i_missing:
+        problems.append(f"id missing: {i}")
+    for i in i_extra:
+        problems.append(f"id extra: {i}")
+    for i in dups:
+        problems.append(f"id duplicated: {i}")
+    for ident, row in by_id.items():
+        disp, owner, evidence = row[2], row[3], row[4]
+        if disp not in DISPOSITIONS:
+            problems.append(f"bad disposition: {ident}: {disp}")
+        if disp == CLOSED:
+            if ident not in B11 or owner != "47":
+                problems.append(f"D47-02: {ident} is CLOSED BY RECORD outside B11 or owner 47")
+            problems.extend(evidence_problems(ident, evidence))
+        if disp == FIXED:
+            if ident != "GC43-IN-08":
+                problems.append(f"D47-06: {ident} is FIXED IN 47 but is not GC43-IN-08")
+            if not post_state(validation):
+                problems.append(
+                    f"D47-06: {ident} is FIXED IN 47 but 43-VALIDATION.md is not in its post-state"
+                )
+        if ident == "GC43-IN-08":
+            if disp not in {OPEN, FIXED} or owner != "47":
+                problems.append("D47-06: GC43-IN-08 is not OPEN or FIXED IN 47 with Owner 47")
+        elif disp == OPEN and owner == "47":
+            problems.append(f"D47-04: {ident} is OPEN with Owner 47")
+        elif disp == OPEN and owner not in OPEN_OWNERS:
+            problems.append(f"D47-04: {ident} is OPEN with an unknown owner: {owner}")
+    for ident in B6_B12:
+        row = by_id.get(ident)
+        if row is None or row[2] != OPEN or row[3] != "51 gate":
+            problems.append(f"D47-03: {ident} is not OPEN with Owner 51 gate")
+    if STATUS_PHRASE not in record:
+        problems.append(f"missing status phrase: {STATUS_PHRASE}")
+    if HEADING not in record.split("\n"):
+        problems.append(f"missing heading: {HEADING}")
+    owners: Counter = Counter()
+    for row in by_id.values():
+        key = row[3]
+        if key == "47":
+            key = "47 " + {CLOSED: "closed", OPEN: "open", FIXED: "fixed"}.get(row[2], row[2])
+        owners[key] += 1
+    counts = {
+        "entries": (len(entries), len(rec_entries), len(e_missing), len(e_extra)),
+        "ids": (len(set(expanded)), len(rows), len(i_missing), len(i_extra), len(dups)),
+        "owners": owners,
+    }
+    return problems, counts
+
+
+ORDER = ("47 closed", "47 fixed", "47 open", "48", "49", "50", "51 gate",
+         "51 gate (no clear owner)")
+
+
+def report(problems: list[str], counts: dict) -> None:
+    p, r, m, x = counts["entries"]
+    print(f"ENTRIES packet={p} record={r} missing={m} extra={x}")
+    e, r, m, x, d = counts["ids"]
+    print(f"IDS expanded={e} record={r} missing={m} extra={x} duplicates={d}")
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    owners = counts["owners"]
+    keys = [k for k in ORDER if owners.get(k)] + sorted(k for k in owners if k not in ORDER)
+    parts = "; ".join(f"{k}: {owners[k]}" for k in keys)
+    print(f"OWNERS {parts}; total {sum(owners.values())}")
+    print(f"PROBLEMS {len(problems)}")
+
+
+def pre_state_validation() -> bytes:
+    lines = [f"line {n}" for n in range(1, 110)]
+    lines[64] = "| row | `" + OLD_NAME.decode("ascii") + "` |"
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
+def replace_row(record: str, ident: str, new_disp: str, new_owner: str) -> str:
+    out = []
+    for line in record.split("\n"):
+        if line.startswith("| ") and cells(line)[0].strip("`") == ident:
+            row = cells(line)
+            row[2], row[3] = new_disp, new_owner
+            line = "| " + " | ".join(row) + " |"
+        out.append(line)
+    return "\n".join(out)
+
+
+def self_test(record: str, packet: str, review40: str, validation: bytes) -> int:
+    lines = record.split("\n")
+    begin = lines.index("<!-- DEBT-IDS:BEGIN -->")
+    end = lines.index("<!-- DEBT-IDS:END -->")
+    first = next(
+        i for i in range(begin + 1, end)
+        if lines[i].startswith("| ") and cells(lines[i])[0] not in {"Id", "#"}
+        and not lines[i].startswith("|---")
+    )
+    removed = cells(lines[first])[0].strip("`")
+    m1 = "\n".join(lines[:first] + lines[first + 1:])
+    m2 = "\n".join(lines[:end] + ["| `ZZ-00` | - | OPEN | 48 | test input |"] + lines[end:])
+    m3 = replace_row(record, "T-43-13", "OPEN", "48")
+    m4 = "\n".join(line for line in lines if line != HEADING)
+    m5 = replace_row(record, "GC43-IN-08", FIXED, "47")
+    pre = pre_state_validation()
+    legs = [
+        ("m1", m1, validation, f"id missing: {removed}", None),
+        ("m2", m2, validation, "id extra: ZZ-00", None),
+        ("m3", m3, validation, "D47-03: T-43-13 is not OPEN with Owner 51 gate", "T-43-13"),
+        ("m4", m4, validation, f"missing heading: {HEADING}", None),
+        ("m5", m5, pre,
+         "D47-06: GC43-IN-08 is FIXED IN 47 but 43-VALIDATION.md is not in its post-state",
+         "GC43-IN-08"),
+    ]
+    caught = 0
+    for name, text, vbytes, expected, ident in legs:
+        base, _ = run(record, packet, review40, vbytes)
+        got, _ = run(text, packet, review40, vbytes)
+        ok = expected in got and expected not in base
+        if ident is not None:
+            others = [p for p in got if ident in p and p != expected]
+            ok = ok and not others
+        caught += ok
+        print(f"{name} {'caught' if ok else 'MISSED'}: {expected}")
+    print(f"SELF-TEST {caught}/5")
+    return 0 if caught == 5 else 1
+
+
+def main(argv: list[str]) -> int:
+    record = RECORD.read_text(encoding="utf-8")
+    packet = PACKET.read_text(encoding="utf-8")
+    review40 = REVIEW40.read_text(encoding="utf-8")
+    validation = VALIDATION43.read_bytes()
+    if "--self-test" in argv:
+        return self_test(record, packet, review40, validation)
+    problems, counts = run(record, packet, review40, validation)
+    report(problems, counts)
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -264,6 +264,7 @@ def self_test(record: str, packet: str, review40: str, validation: bytes) -> int
     m3 = replace_row(record, "T-43-13", "OPEN", "48")
     m4 = "\n".join(line for line in lines if line != HEADING)
     m5 = replace_row(record, "GC43-IN-08", FIXED, "47")
+    m5_base = replace_row(record, "GC43-IN-08", OPEN, "47")
     pre = pre_state_validation()
     legs = [
         ("m1", m1, validation, f"id missing: {removed}", None),
@@ -276,7 +277,7 @@ def self_test(record: str, packet: str, review40: str, validation: bytes) -> int
     ]
     caught = 0
     for name, text, vbytes, expected, ident in legs:
-        base, _ = run(record, packet, review40, vbytes)
+        base, _ = run(m5_base if name == "m5" else record, packet, review40, vbytes)
         got, _ = run(text, packet, review40, vbytes)
         ok = expected in got and expected not in base
         if ident is not None:

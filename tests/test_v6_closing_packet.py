@@ -231,20 +231,21 @@ NUMBER_LIMIT_WORDS: Final[tuple[str, ...]] = (
 )
 # WR46R7-01: per ID_SHAPES entry, in order, tokens at the stated widths, which its regex removes
 # whole and the sweep passes, and tokens just past them, which the sweep reports.
+# IN46R8-01: and a token just past each stated letter class, case and lower bound.
 HEX_FORTY: Final[str] = "0123456789abcdef" * 2 + "01234567"
 ID_SHAPE_WIDTHS: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     (
         ("AB12-3", "AB12-34", "AB12-X3", "AB12-CD-34", "AB12C3D4-56", "CR46R7-01", "CR46-01"),
-        ("AB12-345", "AB1-23"),
+        ("AB12-345", "AB1-23", "AB12-XY3"),
     ),
-    (("AB-12", "ABCDEFGH-12"), ("ABCDEFGHI-12", "AB-123", "AB-1")),
-    (("D12-34", "R12-345"), ("R12-3456", "D1-34", "R12-3")),
-    (("T-1-2", "T-12-345a"), ("T-123-4", "T-12-3456")),
-    (("Phase 1", "Phase 12"), ("Phase 123",)),
+    (("AB-12", "ABCDEFGH-12"), ("ABCDEFGHI-12", "AB-123", "AB-1", "A-12")),
+    (("D12-34", "R12-345"), ("R12-3456", "D1-34", "R12-3", "X12-34")),
+    (("T-1-2", "T-12-345a"), ("T-123-4", "T-12-3456", "T-1-2Z")),
+    (("Phase 1", "Phase 12"), ("Phase 123", "phase 12")),
     (("v1.2", "v123.4567"), ("v12",)),
     (("DEMO-1", "DEMO-1234X"), ("DEMO-X1",)),
     (("SHARD-12",), ("SHARD-1", "SHARD-123")),
-    (("abcdef1", HEX_FORTY), ("abcd12", HEX_FORTY + "8", "1234567")),
+    (("abcdef1", HEX_FORTY), ("abcd12", HEX_FORTY + "8", "1234567", "ABCDEF1")),
     (("2026-11-01",), ("2026-1-01", "2026-11-1")),
 )
 # The same per HEADING_SHAPES entry, on a heading line.
@@ -254,6 +255,21 @@ HEADING_WIDTHS: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     (("DEBT_T45_62",), ("DEBT_T45_99",)),
 )
 PHASE_SHAPE: Final[str] = r"\bPhase [0-9]{1,2}\b"
+# IN46R8-01: (ID_SHAPES index, text replaced, its widening or a prefix, the problems expected).
+# Each widening makes a clause of NUMBER_SWEEP_LIMITS false, and a token past it reports it. The
+# lower bound widened also takes T-12 out of a stated threat id first.
+_PAST: Final[str] = "width past the statement skipped: "
+WIDENINGS: Final[tuple[tuple[int, str, str, tuple[str, ...]], ...]] = (
+    (0, "-[A-Z]?[0-9]", "-[A-Z]{0,2}[0-9]", (_PAST + "AB12-XY3",)),
+    (
+        1, "[A-Z]{2,8}", "[A-Z]{1,8}",
+        (_PAST + "A-12", "stated width not skipped: T-12-345a"),
+    ),
+    (2, "[DR]", "[A-Z]", (_PAST + "X12-34",)),
+    (3, "[a-z]?", "[a-zA-Z]?", (_PAST + "T-1-2Z",)),
+    (4, "", "(?i)", (_PAST + "phase 12",)),
+    (8, "", "(?i)", (_PAST + "ABCDEF1",)),
+)
 
 
 def _unstated_shapes(limits: str) -> list[str]:
@@ -301,6 +317,15 @@ def test_the_number_sweep_limits_name_every_id_shape(monkeypatch: pytest.MonkeyP
         shapes = p.ID_SHAPES[:index] + (shape,) + p.ID_SHAPES[index + 1:]
         monkeypatch.setattr(p, "ID_SHAPES", shapes)
         assert _width_problems() == [expected], shape
+        monkeypatch.undo()
+    assert _width_problems() == []
+    # IN46R8-01: a letter class, a case or a lower bound widened past its statement, in memory.
+    for index, old, new, expected in WIDENINGS:
+        shape = p.ID_SHAPES[index].replace(old, new, 1) if old else new + p.ID_SHAPES[index]
+        assert shape != p.ID_SHAPES[index], shape
+        shapes = p.ID_SHAPES[:index] + (shape,) + p.ID_SHAPES[index + 1:]
+        monkeypatch.setattr(p, "ID_SHAPES", shapes)
+        assert _width_problems() == list(expected), shape
         monkeypatch.undo()
     assert _width_problems() == []
 

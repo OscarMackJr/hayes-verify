@@ -2846,3 +2846,33 @@ file:
 5 passed in 60.92s (0:01:00)
 50 passed in 280.38s (0:04:40)
 ```
+
+## Round-8 review fix IN46R8-01 -- a token past each letter class, case and lower bound
+
+As ruled in R46-21 ("Fix all three"): `ID_SHAPE_WIDTHS` gains one "outside" token past each
+stated letter class, case and lower bound: `AB12-XY3` (the finding shape's optional capital),
+`A-12` (two to eight capitals), `X12-34` (D or R), `T-1-2Z` (an optional small letter),
+`phase 12` (Phase) and `ABCDEF1` (a lower-case hex token). Each is reported by the sweep today.
+`ID_SHAPES` is byte-unchanged. In-memory legs (`WIDENINGS`, through the `monkeypatch` fixture
+parameter, no on-disk disarm) apply the five widenings review round 8 measured green, plus the
+lower bound widened to one capital; each turns `_width_problems()` red with exactly its token
+(the lower bound also with `stated width not skipped: T-12-345a`), and after each
+`monkeypatch.undo()`, nothing is reported. No packet text changed.
+
+RED, the changed test by node id, in memory, by the scratch plug-in `fix-r8\plug\r8fix_tokens.py`
+(writes no file), which drops the six new tokens from `ID_SHAPE_WIDTHS` before the test runs, so
+that the new widening legs meet the round-7 token set:
+
+```
+tests\test_v6_closing_packet.py:328: in test_the_number_sweep_limits_name_every_id_shape
+E   AssertionError: \b[A-Z]{2}[0-9]{2}[A-Z0-9]*(?:-[A-Z]{2})?-[A-Z]{0,2}[0-9]{1,2}\b
+1 failed in 11.37s
+```
+
+GREEN before the commit, by node id (the id-shape width test and the number limits test), then
+the packet file:
+
+```
+2 passed in 34.22s
+50 passed in 296.85s (0:04:56)
+```

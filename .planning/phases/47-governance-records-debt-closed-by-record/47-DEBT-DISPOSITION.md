@@ -257,7 +257,7 @@ No measured figure differed from the plan's pre-registration.
 | `CR43-11` | B16 | OPEN | 50 | scoping B16; HTST-04 |
 | `GC43-IN-05` | B15 | OPEN | 49 | scoping B15; HTRM-02 (owner reading, see below) |
 | `GC43-IN-07` | B15 | OPEN | 49 | scoping B15; HTRM-02 (owner reading, see below) |
-| `GC43-IN-08` | W3 | OPEN | 47 | fixed by 47-02 Task 2 (D47-06) |
+| `GC43-IN-08` | W3 | FIXED IN 47 (D47-06) | 47 | `.planning/phases/43-terminal-records-the-run-entry/43-VALIDATION.md:65` |
 | `GC43B-IN-01` | B16/B17 | OPEN | 49 | scoping B16/B17; HTRM-02 and Phase 49 criterion 3 "each GC43 item" (owner reading, see below) |
 | `GC43B-IN-02` | B16/B17 | OPEN | 49 | scoping B16/B17; HTRM-02 and Phase 49 criterion 3 "each GC43 item" (owner reading, see below) |
 | `GC43C-IN-01` | B16/B17 | OPEN | 49 | scoping B16/B17; HTRM-02 and Phase 49 criterion 3 "each GC43 item" (owner reading, see below) |

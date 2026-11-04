@@ -25,6 +25,7 @@ decisions:
 metrics:
   duration: about 2 h 45 min (most of it the backgrounded phase-gate pass)
   completed: 2026-11-03
+requirements-completed: [SGATE-01]
 ---
 
 # Phase 46 Plan 07: Ready to freeze -- review closed at 0 Critical, rehearsal and gate pass green Summary

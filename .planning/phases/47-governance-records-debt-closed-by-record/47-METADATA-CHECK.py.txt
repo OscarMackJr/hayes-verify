@@ -1,0 +1,207 @@
+# 47-METADATA-CHECK -- requirements-completed coverage and mapping check (HGOV-03, D47-05).
+#
+# Run: ./.venv/Scripts/python.exe <this file> [--self-test]
+# Standard library only. Reads the 31 v6.0 traceability rows, the 77 SUMMARY files of phases
+# 40-46 and the requirements tables of the phase VERIFICATION files. Writes nothing.
+# Agent-written (plan 47-02 Task 1). It rules on nothing.
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+REQS = ROOT / ".planning" / "milestones" / "v6.0-REQUIREMENTS.md"
+PHASES = ROOT / ".planning" / "phases"
+ROW = re.compile(r"^\| ((?:SHARD|SVC|LIFE|TERM|IDEM|LIVE|SGATE)-\d\d) \| Phase (\d\d) \|")
+PLAN_REF = re.compile(r"\b4[0-6]-\d\d\b")
+KEY = b"requirements-completed:"
+
+# The pinned mapping of 47-02-PLAN.md section "Pinned mapping" (27 ids -> 12 files).
+PINNED = {
+    "40-08": ["SHARD-01", "SHARD-02", "SHARD-03", "SHARD-04"],
+    "41-02": ["LIFE-01"],
+    "41-03": ["SVC-01", "SVC-03", "SVC-05"],
+    "41-04": ["SVC-04"],
+    "42-02": ["LIFE-04"],
+    "42-03": ["LIFE-03", "LIFE-05"],
+    "42-04": ["LIFE-02"],
+    "43-14": ["SVC-02", "TERM-01", "TERM-02", "TERM-03", "TERM-04"],
+    "44-24": ["IDEM-01", "IDEM-02", "IDEM-03", "IDEM-04", "IDEM-05", "IDEM-06"],
+    "45-07": ["SHARD-05"],
+    "46-07": ["SGATE-01"],
+    "46-08": ["SGATE-02"],
+}
+# Lists that already existed at 829a95ebb3 and must stay unchanged.
+PRIOR = {
+    "45-01": ["LIVE-03"],
+    "45-05": ["LIVE-01", "LIVE-04"],
+    "45-08": ["LIVE-02", "LIVE-03", "LIVE-04"],
+    "45-09": ["LIVE-02", "LIVE-03"],
+    "44-06": [],
+    "45-02": [],
+    "45-03": [],
+    "45-04": [],
+}
+
+
+def plan_key(plan: str) -> tuple[int, int]:
+    a, b = plan.split("-")
+    return int(a), int(b)
+
+
+def frontmatter(data: bytes) -> list[bytes] | None:
+    lines = data.split(b"\n")
+    if not lines or lines[0] != b"---":
+        return None
+    for i in range(1, len(lines)):
+        if lines[i] == b"---":
+            return lines[1:i]
+    return None
+
+
+def parse_list(fm: list[bytes], name: str, problems: list[str]) -> list[str] | None:
+    keys = [line for line in fm if line.startswith(KEY)]
+    if not keys:
+        return None
+    if len(keys) > 1:
+        problems.append(f"{name}: {len(keys)} requirements-completed keys")
+    rest = keys[0][len(KEY):].strip().decode("utf-8", "replace")
+    if not (rest.startswith("[") and rest.endswith("]")):
+        problems.append(f"{name}: requirements-completed is not a flow list: {rest!r}")
+        return []
+    inner = rest[1:-1].strip()
+    return [x.strip() for x in inner.split(",")] if inner else []
+
+
+def load() -> tuple[str, dict[str, bytes], dict[str, str]]:
+    summaries = {}
+    for path in sorted(PHASES.glob("4[0-6]-*/4[0-6]-[0-9][0-9]-SUMMARY.md")):
+        summaries[path.name[:5]] = path.read_bytes()
+    verifs = {}
+    for ph in ("41", "42", "45", "46"):
+        found = sorted(PHASES.glob(f"{ph}-*/{ph}-VERIFICATION.md"))
+        verifs[ph] = found[0].read_text(encoding="utf-8") if len(found) == 1 else ""
+    return REQS.read_text(encoding="utf-8"), summaries, verifs
+
+
+def check(reqs: str, summaries: dict[str, bytes], verifs: dict[str, str]):
+    problems: list[str] = []
+    ids: dict[str, str] = {}
+    for line in reqs.split("\n"):
+        m = ROW.match(line)
+        if m:
+            ids[m.group(1)] = m.group(2)
+    if len(ids) != 31:
+        problems.append(f"v6.0 traceability ids: {len(ids)}, expected 31")
+    if len(summaries) != 77:
+        problems.append(f"SUMMARY files: {len(summaries)}, expected 77")
+    lists: dict[str, list[str]] = {}
+    for name, data in sorted(summaries.items()):
+        if b"\r" in data:
+            problems.append(f"{name}: holds a CR byte")
+        fm = frontmatter(data)
+        if fm is None:
+            continue
+        got = parse_list(fm, name, problems)
+        if got is not None:
+            lists[name] = got
+    for plan, want in PINNED.items():
+        have = lists.get(plan, [])
+        for rid in want:
+            if rid not in have:
+                problems.append(f"{rid} absent from {plan}")
+    for name, have in sorted(lists.items()):
+        for rid in have:
+            owners = [p for p, w in PINNED.items() if rid in w]
+            if owners and name not in owners:
+                problems.append(f"{rid} present in {name}, pinned to {owners[0]}")
+        if name not in PINNED and name not in PRIOR:
+            problems.append(f"{name}: key on a file neither pinned nor prior")
+    for name, want in PRIOR.items():
+        if lists.get(name) != want:
+            problems.append(f"{name}: prior list {lists.get(name)} differs from {want}")
+    union = {rid for have in lists.values() for rid in have}
+    if union != set(ids):
+        problems.append(f"union of lists differs from the {len(ids)} ids")
+    # Re-derive the rule (R1 / R2).
+    for plan, want in PINNED.items():
+        for rid in want:
+            ph = ids.get(rid)
+            if ph != plan[:2]:
+                problems.append(f"{rid}: traceability phase {ph} is not {plan}'s phase")
+                continue
+            if ph in verifs:
+                rows = [r for r in verifs[ph].split("\n") if r.startswith(f"| {rid} |")]
+                cells = rows[0].split("|") if rows else []
+                refs = PLAN_REF.findall(cells[2]) if len(cells) > 2 else []
+                top = max(refs, key=plan_key) if refs else None
+                if top != plan:
+                    problems.append(f"R1: {rid} VERIFICATION highest plan {top}, pinned {plan}")
+            elif ph in ("43", "44"):
+                top = max((n for n in summaries if n[:2] == ph), key=plan_key)
+                if top != plan:
+                    problems.append(f"R2: {rid} highest SUMMARY {top}, pinned {plan}")
+            elif ph == "40":
+                fm = frontmatter(summaries.get("40-08", b"")) or []
+                req = [line for line in fm if line.startswith(b"requires:")]
+                if plan != "40-08" or not req or b'"40-09"' not in req[0]:
+                    problems.append(f"R2: {rid} pinned {plan}; 40-08 requires no \"40-09\"")
+            else:
+                problems.append(f"{rid}: phase {ph} has no rule")
+    covered = sorted(rid for rid in ids if rid in union)
+    missing = sorted(rid for rid in ids if rid not in union)
+    return ids, covered, missing, problems
+
+
+def set_list(data: bytes, ids: list[str]) -> bytes:
+    lines = data.split(b"\n")
+    close = next(i for i in range(1, len(lines)) if lines[i] == b"---")
+    new = KEY + b" [" + ", ".join(ids).encode("ascii") + b"]"
+    for i in range(1, close):
+        if lines[i].startswith(KEY):
+            lines[i] = new
+            return b"\n".join(lines)
+    return b"\n".join(lines[:close] + [new] + lines[close:])
+
+
+def self_test() -> int:
+    reqs, summaries, verifs = load()
+    ideal = dict(summaries)
+    for plan, want in PINNED.items():
+        ideal[plan] = set_list(ideal[plan], want)
+    base = set(check(reqs, ideal, verifs)[3])
+    m1 = dict(ideal)
+    m1["40-08"] = set_list(m1["40-08"], ["SHARD-02", "SHARD-03", "SHARD-04"])
+    m2 = dict(ideal)
+    m2["43-13"] = set_list(m2["43-13"], ["TERM-01"])
+    cases = [
+        ("m1", m1, "SHARD-01 absent from 40-08"),
+        ("m2", m2, "TERM-01 present in 43-13, pinned to 43-14"),
+    ]
+    caught = 0
+    for label, texts, needle in cases:
+        got = check(reqs, texts, verifs)[3]
+        if needle in got and needle not in base:
+            caught += 1
+            print(f"{label} caught: {needle}")
+        else:
+            print(f"{label} MISSED: {needle}")
+    print(f"SELF-TEST {caught}/{len(cases)}")
+    return 0 if caught == len(cases) else 1
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    ids, covered, missing, problems = check(*load())
+    print(f"IDS v6.0={len(ids)} covered={len(covered)}")
+    print("MISSING " + " ".join(missing))
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

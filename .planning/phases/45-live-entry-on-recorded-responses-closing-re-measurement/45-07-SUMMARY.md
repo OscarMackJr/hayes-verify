@@ -16,6 +16,7 @@ key-files:
     - tests/suite_estimates.json
 metrics:
   completed: 2026-11-01
+requirements-completed: [SHARD-05]
 ---
 
 # Phase 45 Plan 07: SHARD-05 six-shard record and its judge Summary

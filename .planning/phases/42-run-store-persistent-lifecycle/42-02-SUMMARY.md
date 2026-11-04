@@ -36,6 +36,7 @@ metrics:
   duration: "about 2 h 00 min, including the 1 h 28 min DEMO-0 sweep"
   tasks: 3
   files: 6
+requirements-completed: [LIFE-04]
 ---
 
 # Phase 42 Plan 02: Run store impure half (root refusals, exclusive publish, gates) Summary

@@ -30,6 +30,7 @@ metrics:
   duration: "about 2 h 20 min, including the 1 h 48 min phase-gate sweep"
   tasks: 3
   files: 4
+requirements-completed: [LIFE-03, LIFE-05]
 ---
 
 # Phase 42 Plan 03: Run-store write paths and the rejected-request journal Summary

@@ -22,6 +22,7 @@ decisions:
 metrics:
   completed: 2026-10-17
   tasks: 3
+requirements-completed: [SHARD-01, SHARD-02, SHARD-03, SHARD-04]
 ---
 
 # Phase 40 Plan 08: Six-shard measurement record, measured manifest and closing records Summary

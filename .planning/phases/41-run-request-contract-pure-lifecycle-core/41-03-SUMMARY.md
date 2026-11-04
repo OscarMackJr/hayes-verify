@@ -34,6 +34,7 @@ metrics:
   completed: 2026-10-18
   tasks: 2
   files: 7
+requirements-completed: [SVC-01, SVC-03, SVC-05]
 ---
 
 # Phase 41 Plan 03: Run-service request contract Summary

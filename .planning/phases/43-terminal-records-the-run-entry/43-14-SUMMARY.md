@@ -9,6 +9,7 @@ key-files:
   modified:
     - tests/test_run_service_replay.py (commit A)
 completed: 2026-10-23
+requirements-completed: [SVC-02, TERM-01, TERM-02, TERM-03, TERM-04]
 ---
 
 # Phase 43 Plan 14: pin the GC43C-WR-01 residual (R43-30, T-43-95)

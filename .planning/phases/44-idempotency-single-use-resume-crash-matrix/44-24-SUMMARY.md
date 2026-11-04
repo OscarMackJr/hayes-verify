@@ -22,6 +22,7 @@ decisions: []
 metrics:
   tasks: 3
   completed: 2026-10-31
+requirements-completed: [IDEM-01, IDEM-02, IDEM-03, IDEM-04, IDEM-05, IDEM-06]
 ---
 
 # Phase 44 Plan 24: the RAISED residue beside its package finishes under R44-110 (summary)

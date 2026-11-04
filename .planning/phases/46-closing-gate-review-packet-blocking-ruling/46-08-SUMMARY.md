@@ -23,6 +23,7 @@ decisions:
   - "The developer's answers are the record's; this SUMMARY quotes them and rules on nothing."
 metrics:
   completed: 2026-11-03
+requirements-completed: [SGATE-02]
 ---
 
 # Phase 46 Plan 08: K recorded, the blocking checkpoint performed by the developer, record committed alone

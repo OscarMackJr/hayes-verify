@@ -2926,3 +2926,87 @@ GREEN before the commit, the id-shape width test by node id, then the packet fil
 1 passed in 0.69s
 50 passed in 275.65s (0:04:35)
 ```
+
+## 46-07 Task 1 -- ready to freeze
+
+N0 (`git status --porcelain | wc -l`, before any edit): `268`. HEAD at start: `2e78fd1d53`.
+
+(1) Review rounds. `ls $PH/46-REVIEW*.md`:
+
+```
+46-REVIEW-FIX-R2.md
+46-REVIEW-FIX-R3.md
+46-REVIEW-FIX-R4.md
+46-REVIEW-FIX-R5.md
+46-REVIEW-FIX-R6.md
+46-REVIEW-FIX-R7.md
+46-REVIEW-FIX-R8.md
+46-REVIEW-FIX.md
+46-REVIEW-PACKET.md
+46-REVIEW-R2.md
+46-REVIEW-R3.md
+46-REVIEW-R4.md
+46-REVIEW-R5.md
+46-REVIEW-R6.md
+46-REVIEW-R7.md
+46-REVIEW-R8.md
+46-REVIEW-R9.md
+46-REVIEW.md
+```
+
+Review rounds: `46-REVIEW.md` and `46-REVIEW-R2.md` .. `46-REVIEW-R9.md` (nine rounds).
+`NEWEST=$(ls $PH/46-REVIEW-R*.md | sort -V | tail -1)` names
+`.planning/phases/46-closing-gate-review-packet-blocking-ruling/46-REVIEW-R9.md`.
+
+```
+$ grep -c '^  critical: ' "$NEWEST"
+1
+$ grep -cx '  critical: 0' "$NEWEST"
+1
+```
+
+Critical counts per round (`grep '^  critical: '`): round 1 `2`, R2 `1`, R3 `1`, R4 `1`, R5 to R9 `0`.
+Each earlier Critical and its fix commit, from the `46-REVIEW-FIX*.md` tables; every commit is an
+ancestor of HEAD (`git rev-list HEAD | grep -c <full sha>` printed `1` for each):
+
+| Critical | Fix file | Fix commit(s) |
+|----------|----------|---------------|
+| CR46-01 | 46-REVIEW-FIX.md | 88df23502f |
+| CR46-02 | 46-REVIEW-FIX.md | b985fb9887 |
+| CR46R2-01 | 46-REVIEW-FIX-R2.md | 916f675306, cbb70f7c26 (follow-up) |
+| CR46R3-01 | 46-REVIEW-FIX-R3.md | 82f167b841 |
+| CR46R4-01 | 46-REVIEW-FIX-R4.md | 075d3f62ac |
+
+(2) Rehearsal,
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py -k "rehears or gate_fails or record_is_the_skeleton or k_and_r"`
+(backgrounded), final line:
+
+```
+23 passed, 40 deselected in 62.29s (0:01:02)
+```
+
+(3) Wave-merge set of 46-VALIDATION.md Sampling Rate, one backgrounded process over the ten
+named targets, final line:
+
+```
+226 passed in 376.40s (0:06:16)
+```
+
+(4) Single-file runs, each backgrounded and alone:
+
+```
+tests/test_v6_closing_gate.py: 63 passed in 72.36s (0:01:12)
+tests/test_v6_closing_packet.py: 50 passed in 270.05s (0:04:30)
+```
+
+Both differed from their estimate rows (`5 passed in 0.41s`, `8 passed in 17.48s`; IN46-01,
+IN46R2-06), so the two rows of `tests/suite_estimates.json` were updated, `seconds` and
+`summary_line` only: gate `0.41` to `72.36`, packet `17.48` to `270.05`.
+
+Task verify,
+`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_suite_shard_six_tools.py tests/test_suite_shard_partition.py`,
+after the estimate edit, final line:
+
+```
+37 passed in 12.86s
+```

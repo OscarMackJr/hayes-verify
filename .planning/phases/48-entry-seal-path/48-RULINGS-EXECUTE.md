@@ -72,3 +72,29 @@ script-file form to every remaining v6.1 plan and to the two named literals only
 that runs a bare interpreter or touches the EMS tree. R48-09 authorizes one further src change in
 `src/hayes_verify/run_service_entry.py` (an uncoded error in the pre-check falls through to the
 existing rebuild) and one new test pinning it; no existing assertion changes and no new code.
+
+## R48-10, header "R48-09 redo" (2026-11-04)
+
+**Context.** Resuming under R48-09, the 48-02 executor rehearsed the fall-through in memory before any
+edit (`exec4802-r4809-rehearse.txt`): it needs a fourth `except Exception` handler, so
+`handler_profile` and the module count move from 3 to 4, which R48-09's option text ("no existing
+assertion change") ruled out. The orchestrator's R48-09 option text was wrong on that point; the
+executor stopped under template rule 14 with nothing edited.
+
+**Question as asked:** R48-09 'Fall through to rebuild' can't be built as I described it. My option text wrongly said it needed no existing assertion change. The executor's rehearsal shows the fall-through needs a fourth except-Exception handler, so two pinned counts move from 3 to 4: tests/test_run_service_entry_gates.py:596 (handler_profile) and tests/test_run_service_ledger.py:635 (outside 48-02's permitted paths). Nothing was edited. How should it proceed?
+
+**Options offered, in order:**
+
+- `Fall through, pins 3 to 4 (Recommended)` -- "Keep the ruled behaviour: an uncoded pre-check error falls through to the rebuild and seals FAILED interrupted. Authorize both handler-count pins going from 3 to 4, and add test_run_service_ledger.py to 48-02's permitted paths for that one line. One new test pins the outcome."
+- `Reuse _verified_rebuild's handler` -- "Route the pre-check through _verified_rebuild's existing handler: no new handler and no pin change, but its return contract changes, and stand-ins in the crash matrix (:1784) and resume (:1502) rebind it, so more tests are likely to go red, each a stop to rule on."
+- `Keep exit 36, pin it` -- "Keep the committed behaviour (a planted pre-check error escapes to main's guard). One new test pins one envelope, SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36. No pin change."
+
+**Option selected (verbatim):** "Fall through, pins 3 to 4 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Scope as read by the orchestrator, stated so it can be corrected:** R48-10 supersedes R48-09's
+"no existing assertion change" clause only: it authorizes exactly two assertion changes,
+`tests/test_run_service_entry_gates.py:596` (`handler_profile` exception 3 -> 4) and
+`tests/test_run_service_ledger.py:635` (`== 3` -> `== 4`), and adds `tests/test_run_service_ledger.py` to
+48-02's permitted paths for that one line. Everything else in R48-09 stands.

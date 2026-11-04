@@ -3068,3 +3068,77 @@ $ git status --porcelain -- .planning/suite-runtime
 ```
 
 The second command printed nothing. Process count after the run: `0`.
+
+## 46-08 Task 1 -- the gate is reached and not performed
+
+**Freeze commit K:** 06438fc02185ee76e77ce4476b0fd15030d7c3d7
+
+N0 (`git status --porcelain | wc -l`, recorded first): `268`. K is `git rev-parse HEAD` at the
+start of this task.
+
+Step 2, each command and its output verbatim (`$PH` and `$REC` as defined in 46-08-PLAN.md):
+
+```
+$ git ls-files --error-unmatch $PH/46-07-SUMMARY.md; echo EXIT=$?
+.planning/phases/46-closing-gate-review-packet-blocking-ruling/46-07-SUMMARY.md
+EXIT=0
+$ git diff --quiet -- src tests ':(exclude)tests/demo3_run_request_draft.py' $PH/46-REVIEW-PACKET.md $REC; echo EXIT=$?
+EXIT=0
+$ git status --porcelain -- tests/demo3_run_request_draft.py
+ M tests/demo3_run_request_draft.py
+```
+
+S13:
+
+```
+$ sha256sum CLAUDE.md
+0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2 *CLAUDE.md
+$ git status --porcelain -- CLAUDE.md tests/demo3_run_request_draft.py
+ M CLAUDE.md
+ M tests/demo3_run_request_draft.py
+$ git diff --quiet ba327723bc HEAD -- CLAUDE.md; echo EXIT=$?
+EXIT=0
+```
+
+Step 3, launched in the background after `ps -W | grep -i venv | grep -ic "pytho[n]"` printed `0`,
+output redirected to `$SP/46-08-step3.txt`, with this section's freeze line already on disk:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_v6_closing_gate.py tests/test_v6_closing_packet.py tests/test_run_service_retained_gates.py::test_the_transport_is_byte_unchanged tests/test_demo3_run_request_endpoints.py::test_the_transport_digest_is_bound
+```
+
+pytest's own final line, verbatim:
+
+```
+115 passed in 337.00s (0:05:37)
+```
+
+Process count after the run: `0`.
+
+Step 4, this task's verify command and its output (exit 0):
+
+```
+$ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v6_closing_gate as g; t = g.CHECKPOINT_PATH.read_bytes().decode('utf-8'); led = g.LEDGER_PATH.read_bytes().decode('utf-8'); row = (g.record_problems(t), g.checkpoint_state(t), t == g.render_checkpoint_skeleton(), len(g.gate_problems(t)), g.freeze_commit(led) is not None); print(row); raise SystemExit(0 if row == ([], 'NOT_PERFORMED', True, 13, True) else 1)"
+([], 'NOT_PERFORMED', True, 13, True)
+```
+
+`g.freeze_commit(led)` printed `06438fc02185ee76e77ce4476b0fd15030d7c3d7`, equal to K.
+
+Step 5, tracking:
+
+```
+$ T=$(git log -1 --format=%H -- .planning/STATE.md .planning/ROADMAP.md .planning/REQUIREMENTS.md)
+T=06438fc02185ee76e77ce4476b0fd15030d7c3d7
+$ git rev-list --count "$K..$T"
+0
+```
+
+Step 6, the asks printed from code:
+
+```
+$ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v6_closing_gate as g, test_v6_closing_gate as t; print(g.ASK_CALLS, g.CONDITIONAL_ITEMS, t.QUESTIONS_DIGEST)"
+(('NEXT', 'NEXT_NONE', 'ACCEPT'), ('DEBT_CR45_W2', 'DEBT_T45_62', 'DEBT_T43_63', 'DEBT_T43_64'), ('DEBT_CR43_07', 'DEBT_T44_119', 'DEBT_T44_120', 'DEBT_T44_118'), ('DEBT_T44_136', 'DEBT_ALL')) {'ACCEPT_WHY': ('ACCEPT', 'Do not accept')} df1f70d67d8d9b74561d2b930837ca7769959ad8826e21d89494c0cba8aeb68b
+```
+
+The record is the unruled skeleton. The checkpoint has not been performed. This section records
+no answer, and no ruling.

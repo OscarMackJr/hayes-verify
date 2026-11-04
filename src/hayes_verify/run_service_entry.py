@@ -4,8 +4,10 @@ D43-01 and D43-15. `run(...)` drives the run store and the certified demo3 `buil
 publishes the package, the terminal record and the final event. Every write goes through the store
 (D43-01); this module creates no directory and imports no `os`, `io`, `shutil` or `tempfile`
 module. The only files it reads itself are the command's request and authorization files, the
-pinned applicability file and the five bound files of `PINNED_BOUND_FILE_SHA256S`; the fixture is
-read through demo3.
+pinned applicability file, the five bound files of `PINNED_BOUND_FILE_SHA256S`, and the retained
+set's index file (`retained.INDEX_NAME`), read to learn the corpus digest a retained package
+must bind (D48-07). The fixture and the retained set's responses are read through demo3 and
+`run_service_retained`.
 
 Write order (43-RESEARCH.md Pattern 2, "intent before action"): the ledger record is published
 immediately before CONSUMED (D44-02); CONSUMED, ACQUIRING and EVALUATING are appended before
@@ -53,9 +55,12 @@ of `run_service_recovery.decide`. A sealed, intact run is a duplicate: its store
 `RUN_EXISTS`, with the original outcome's exit 0, 30 or 31 (D44-07). A run that is not intact is
 `STORE_LOG_NOT_INTACT`, exit 33, and nothing is written (D44-08). A consumed, unsealed run is
 sealed or finished there (D44-13, D44-14; see below), and an unconsumed, unsealed run is resumed
-there (see Resume). A store refusal raised by the probe is exit 33. Because the probe reads the
-store root first, a refused store root answers 33 before an applicability (34) or fixture (35)
-refusal of the same call (R44-14, change 1).
+there (see Resume). On VERIFY_PACKAGE_THEN_SEAL, supplied inputs that do not bind to the manifest
+return a refusal envelope (34 for bound-file drift, 35 otherwise) and leave the run open; only a
+manifest-bound rebuild that differs seals FAILED interrupted (D48-05, R48-01). A store refusal
+raised by the probe is exit 33. Because the probe reads the store root first, a refused store
+root answers 33 before an applicability (34) or fixture (35) refusal of the same call (R44-14,
+change 1).
 
 Resume (D44-09..D44-12, R44-04, R44-06, R44-09). Resume is implicit: the same command with the
 same request continues an unsealed run that has no ledger record; there is no flag and no second
@@ -1127,6 +1132,42 @@ def _spent_by_another_run(
     return document is not None and document["run_id"] != run_id
 
 
+def _verify_inputs_refusal(
+    manifest: dict,
+    *,
+    fixture_directory: object,
+    repository_root: object,
+    retained_set_directory: object,
+) -> str | None:
+    """The refusal code when VERIFY_PACKAGE_THEN_SEAL's supplied inputs do not bind to the
+    manifest, else None (D48-05, R48-01, WR44-03).
+
+    D44-14 re-verifies a durable package by rebuilding it from the manifest-bound inputs, so
+    inputs that are not the bound ones are refused here instead of sealing FAILED. First match,
+    each helper looked up by name at call time: bound-file drift is
+    SVC_BOUND_FILE_DIGEST_MISMATCH (exit 34, `main`'s order); a missing or unreadable fixture
+    directory, a fixture corpus other than the manifest's `fixture_corpus_sha256`, and a
+    retained set omitted, other or mismatched (`_retained_target_problem`) are
+    SVC_FIXTURE_MANIFEST_UNREADABLE (exit 35). Each refusal leaves the consumed run unsealed
+    for a later invocation with the bound inputs. Unbound applicability records are
+    deliberately not inspected here, so they stay "a bound rebuild differs" and seal FAILED
+    (R48-01). It reads no file itself; the helpers it calls do not raise.
+    """
+    if not globals()["_bound_files_unchanged"](repository_root):
+        return SVC_BOUND_FILE_DIGEST_MISMATCH
+    digest = globals()["_acceptance_digest"](fixture_directory)
+    if digest is None:
+        return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE
+    if digest != manifest.get("fixture_corpus_sha256"):
+        return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE
+    problem = globals()["_retained_target_problem"](
+        manifest, retained_set_directory, fixture_directory
+    )
+    if problem is not None:
+        return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE
+    return None
+
+
 def _verified_rebuild(
     *,
     found: dict,
@@ -1148,6 +1189,10 @@ def _verified_rebuild(
     does before it publishes. A demo3 refusal, a difference, or any uncoded error here is None,
     so the run seals FAILED interrupted (R44-27, R44-43). A store refusal propagates, and only an
     `Exception` is caught (R43-04, D44-16).
+
+    D48-05: `_existing_run` first checks that the supplied inputs bind to the manifest
+    (`_verify_inputs_refusal`), so a None here means a manifest-bound rebuild differs; the
+    retained re-check below stays as the backstop.
     """
     try:
         try:
@@ -1211,10 +1256,13 @@ def _existing_run(
 
     Post-consumption recovery (D44-13, D44-14, R44-05, R44-08, R44-12), under `RUN_OPENED`:
     SEAL_FAILED_INTERRUPTED appends CONSUMED when the run stopped at AUTHORIZED, then seals FAILED
-    SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION with a null cause; VERIFY_PACKAGE_THEN_SEAL rebuilds
-    through the uncounted seam `_rebuild_document` and seals SEALED when the bytes and the run's
-    post-build checks match, else FAILED interrupted, never publishing a package, as is an
-    uncoded error in `_verified_rebuild` (R44-27); FINISH_SEAL
+    SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION with a null cause; VERIFY_PACKAGE_THEN_SEAL first
+    returns a refusal envelope and leaves the run open when the supplied inputs do not bind to
+    the manifest (`_verify_inputs_refusal`: 34 for bound-file drift, 35 otherwise; D48-05,
+    R48-01), then rebuilds through the uncounted seam `_rebuild_document` and seals SEALED when
+    the bytes and the run's post-build checks match; only a bound rebuild that differs seals
+    FAILED interrupted, never publishing a package, as is an uncoded error in
+    `_verified_rebuild` (R44-27); FINISH_SEAL
     appends the final event citing the stored terminal record when `_finishable`, or when
     `_finishable_beside_stray_package` holds for a FAILED record beside a package (R44-110), else
     `STORE_LOG_NOT_INTACT`. None of them acquires or writes a ledger record. A store refusal
@@ -1402,6 +1450,16 @@ def _existing_run(
             # D44-14, R44-05, R44-12: a durable package is re-verified by an uncounted rebuild
             # and the run's own post-build checks; no package and no ledger record is written.
             # R44-27: an uncoded error there seals FAILED interrupted.
+            # D48-05, R48-01: inputs that do not bind to the manifest refuse with nothing
+            # written, and the run is left open for an invocation with the bound inputs.
+            refusal = globals()["_verify_inputs_refusal"](
+                manifest,
+                fixture_directory=fixture_directory,
+                repository_root=repository_root,
+                retained_set_directory=retained_set_directory,
+            )
+            if refusal is not None:
+                return _envelope(reason_code=refusal)
             rebuilt = globals()["_verified_rebuild"](
                 found=found,
                 manifest=manifest,

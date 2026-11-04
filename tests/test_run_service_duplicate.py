@@ -388,7 +388,14 @@ def test_the_duplicate_check_is_load_bearing(
     armed = _run(store_root, repository_root)
     _assert_duplicate(armed, first["run_id"], 0)
     monkeypatch.setattr(entry, "_existing_run", lambda *_arguments, **_keywords: None)
-    disarmed = _run(store_root, repository_root)
+    # R48-07 (F5-style, D48-06): a stale ledger read for this one call, so the stale set still
+    # reaches the store's manifest refusal.
+    stale = pytest.MonkeyPatch()
+    try:
+        stale.setattr(store, "read_consumed_ids", lambda **_keywords: frozenset())
+        disarmed = _run(store_root, repository_root)
+    finally:
+        stale.undo()
     monkeypatch.undo()
     assert disarmed["reason_code"] == "STORE_RECORD_EXISTS", disarmed
     assert disarmed["submission"] is None, disarmed

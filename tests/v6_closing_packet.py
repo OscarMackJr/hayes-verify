@@ -1535,16 +1535,17 @@ NUMBER_SWEEP_LIMITS: Final[str] = (
 )
 # IN46R6-01: what the ruling-claim sweep (RULING_CLAIM_RE) does not catch, stated beside it.
 # WR46R7-02: and the classes round seven measured, described abstractly, with no claim that the
-# list is complete.
+# list is complete. WR46R8-01: the full-stop and look-alike clauses state only what is missed.
 CLAIM_SWEEP_LIMITS: Final[str] = (
     "The ruling-claim sweep over agent-prepared lines does not catch, among others: a claim made "
     "with a noun, such as decision, choice, approval or sign-off; a claim naming developers in "
     "the plural; a claim whose subject is not the word developer, such as one in the second "
     "person or one naming the owner or the user; a long gap between the developer and the verb, "
-    "or between a passive verb and by; a verb placed before the developer without by; a full "
-    "stop or a semicolon between the developer and the verb; a verb outside its list; or a soft "
-    "hyphen, a modifier-letter apostrophe or any other look-alike or invisible character inside "
-    "a word."
+    "or between a passive verb and by; a verb placed before the developer without by; a "
+    "semicolon, or a full stop followed by a space or a line end, between the developer and the "
+    "verb; a verb outside its list; or a soft hyphen, a modifier-letter apostrophe or any other "
+    "look-alike or invisible character inside the word developer or its possessive, inside the "
+    "verb, or inside ruling or by."
 )
 
 

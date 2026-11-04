@@ -317,8 +317,10 @@ CLAIM_LIMIT_WORDS: Final[tuple[str, ...]] = (
     "second person", "naming the owner or the user",
     "a long gap between the developer and the verb, or between a passive verb and by",
     "a verb placed before the developer without by",
-    "a full stop or a semicolon between the developer and the verb",
-    "any other look-alike or invisible character inside a word",
+    # WR46R8-01: both qualified, so that neither says the sweep misses a form it catches.
+    "a semicolon, or a full stop followed by a space or a line end, between the developer and",
+    "any other look-alike or invisible character inside the word developer or its possessive,",
+    "inside the verb, or inside ruling or by.",
 )
 # WR46R7-02: one planted claim per class the statement names, in this file only (never in the
 # packet), each of which RULING_CLAIM_RE passes, so that the statement is checked against the
@@ -345,12 +347,23 @@ CLAIM_LIMIT_FORMS: Final[tuple[tuple[str, str], ...]] = (
         "Accepted as built, after a long and careful review of every section, by the developer.",
     ),
     ("a verb placed before the developer without by", "Accepted as built, the developer said."),
-    ("a full stop or a semicolon", "A note from the developer. Accepted as built."),
+    ("a full stop followed by a space", "A note from the developer. Accepted as built."),
+    ("or a line end", "A note from the developer.\nAccepted as built."),
     ("look-alike or invisible character", "The developer\u2032s ruling is Accept as built."),
     ("look-alike or invisible character", "The developer has acc\u200bepted the service."),
     ("look-alike or invisible character", "The developer acc\u0435pted the service."),
+    ("inside ruling or by", "The developer\u2019s rul\u0456ng is Accept as built."),
+    ("inside ruling or by", "Accepted as built b\u0443 the developer."),
 )
 CLAIM_CONTROL: Final[str] = "The developer accepted the service."
+# WR46R8-01: beside each qualified clause, forms just outside it that the sweep catches, each
+# asserted caught, so that the qualification is checked against the sweep: a full stop followed
+# by a word character, and a look-alike character inside another word.
+CLAIM_CAUGHT_FORMS: Final[tuple[tuple[str, str], ...]] = (
+    ("a full stop followed by a space or a line end", "The developer.Accepted as built."),
+    ("inside the word developer or its possessive", "The developer accepted the s\u0435rvice."),
+    ("inside the word developer or its possessive", "The developer accepted the ser\u00advice."),
+)
 
 
 def _caught_limit_forms() -> list[str]:
@@ -359,6 +372,14 @@ def _caught_limit_forms() -> list[str]:
     return [
         words for words, claim in CLAIM_LIMIT_FORMS
         if words not in p.CLAIM_SWEEP_LIMITS or p.RULING_CLAIM_RE.search(claim)
+    ]
+
+
+def _missed_caught_forms() -> list[str]:
+    """WR46R8-01: each caught control the sweep passes, or whose clause the statement lacks."""
+    return [
+        words for words, claim in CLAIM_CAUGHT_FORMS
+        if words not in p.CLAIM_SWEEP_LIMITS or not p.RULING_CLAIM_RE.search(claim)
     ]
 
 
@@ -383,6 +404,18 @@ def test_the_packet_states_the_claim_sweep_limits(monkeypatch: pytest.MonkeyPatc
     assert _caught_limit_forms() == [words for words, _ in CLAIM_LIMIT_FORMS]
     monkeypatch.undo()
     assert _caught_limit_forms() == []
+    # WR46R8-01: each caught control is caught; a sweep that stops at every full stop, or that
+    # catches nothing, turns this red.
+    assert _missed_caught_forms() == []
+    stopping = p.RULING_CLAIM_RE.pattern.replace(r"|\.(?=\w)", "")
+    assert stopping != p.RULING_CLAIM_RE.pattern
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", re.compile(stopping, p.RULING_CLAIM_RE.flags))
+    assert _missed_caught_forms() == ["a full stop followed by a space or a line end"]
+    monkeypatch.undo()
+    monkeypatch.setattr(p, "RULING_CLAIM_RE", re.compile(r"(?!)"))
+    assert _missed_caught_forms() == [words for words, _ in CLAIM_CAUGHT_FORMS]
+    monkeypatch.undo()
+    assert _missed_caught_forms() == []
     without = committed.replace(p.CLAIM_SWEEP_LIMITS + "\n", "", 1)
     assert _claim_limits_problems(without) == [CLAIM_LIMITS_PROBLEM]
     monkeypatch.setattr(p, "CLAIM_SWEEP_LIMITS", p.PACKET_OPENING)

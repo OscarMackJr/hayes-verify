@@ -2809,3 +2809,40 @@ GREEN before the commit, the packet file:
 ```
 50 passed in 325.86s (0:05:25)
 ```
+
+## Round-8 review fix WR46R8-01 -- the full-stop and look-alike clauses state only what is missed
+
+As ruled in R46-20 ("Fix, light round 9 (Recommended)"): `CLAIM_SWEEP_LIMITS` qualifies two
+clauses. The full-stop clause now names only a full stop followed by a space or a line end (a full
+stop followed by a word character is spanned by `_SENTENCE_GAP`). The look-alike clause now names
+only a character inside the word developer or its possessive, inside the verb, or inside ruling or
+by. `RULING_CLAIM_RE` and `_SENTENCE_GAP` are byte-unchanged. The `CLAIM_LIMIT_WORDS` pin (a Phase
+46 pin) follows. `CLAIM_LIMIT_FORMS` gains three missed forms (a full stop then a line end; a
+look-alike inside ruling; one inside by). `CLAIM_CAUGHT_FORMS` holds the caught controls, each
+asserted caught: `The developer.Accepted as built.`, a Cyrillic e inside "service", and a soft
+hyphen inside "service". In-memory legs: the sweep with `|\.(?=\w)` removed from its gap reports
+the full-stop control only; a sweep that catches nothing reports all three; after each
+`monkeypatch.undo()`, none.
+
+RED, the changed test by node id, with the round-7 statement:
+
+```
+tests\test_v6_closing_packet.py:398: in test_the_packet_states_the_claim_sweep_limits
+    assert words in p.CLAIM_SWEEP_LIMITS, words
+E   AssertionError: a semicolon, or a full stop followed by a space or a line end, between the developer and
+1 failed in 8.69s
+```
+
+The packet was re-rendered after staging (stage, `write_packet()`, commit): one line changed,
+sha256 `7320cc51...17c2` to
+`5806d698486e33873fb5a84b0ce44ea94827cebf9195db831ad5a02f2b2d83eb`, 0 CR. The changed line holds
+0 digits and 0 non-ASCII characters.
+
+GREEN before the commit, by node id (the claim limits test, the number limits test, the id-shape
+width test, the committed-packet sweep test and the sweep load-bearing test), then the packet
+file:
+
+```
+5 passed in 60.92s (0:01:00)
+50 passed in 280.38s (0:04:40)
+```

@@ -245,7 +245,7 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
 - [x] **Phase 45: Live Entry on Recorded Responses & Closing Re-measurement** - The 21-control layer is
   reachable from the transport's fetch seam through retain-then-evaluate, proven on recorded responses
   with no network reachable, and all six shards are measured again at the final build commit
-- [ ] **Phase 46: Closing Gate -- Review Packet & Blocking Ruling** - An agent-prepared review packet
+- [x] **Phase 46: Closing Gate -- Review Packet & Blocking Ruling** - An agent-prepared review packet
   holds no ruling, and a blocking checkpoint records the developer's own decision on what is next
 
 ### 📋 Deferred — not yet planned
@@ -2068,7 +2068,7 @@ by agent-authored text; until performed, the correct record is that it has not b
      rehearsed in memory before the question is asked.
   3. The developer's record is committed alone, and `git diff --quiet <v6.0 opening commit> -- CLAUDE.md`
      and a pin on the transport allowlist both pass; no answer is recorded as starting a run.
-**Plans**: 8 plans, waves 1-8 strictly sequential (one pytest process at a time; 46-01 and 46-05 add shard and estimate rows); 46-08 is autonomous: false (the blocking checkpoint, asked only by the orchestrator); rulings R46-01..R46-03 (46-RULINGS-PLAN.md); no src module, no full suite (D46-13): 46-01 gate items and pinned texts (NEXT/NEXT_NONE per R46-01, ACCEPT with the conditional ACCEPT_WHY, nine debt items per R46-03, DEBT_ALL), swept and digested; 46-02 single-select record grammar, skeleton, apply_answers, record_problems; 46-03 multi-select NEXT, contradictory pair rule, gate_problems (R46-02 predicate), rehearsal over every answered form, skeleton record written; 46-04 SC3 pins over committed trees bound to K, no answer starts a run; 46-05 packet machinery (quotes, derived blocks, FIG lines, unmeasured-number and no-ruling sweeps), service as built, SHARD-05 figures; 46-06 forks ruled, ruled items cited, debt quoted and listed, disclosures, questions, 46-REVIEW-PACKET.md written; 46-07 pre-freeze (review rounds closed, rehearsal green, phase-gate targeted pass); 46-08 K, the blocking checkpoint, record committed alone (R)
+**Plans**: 8 plans, executed 01-08 strictly sequentially; review rounds 1-9 (Criticals 2, 1, 1, 1, then 0 x5), rulings R46-01..R46-22; K 06438fc021, R c89791251b (the developer performed the gate 2026-11-03); verified passed 3/3. Original plan list: 8 plans, waves 1-8 strictly sequential (one pytest process at a time; 46-01 and 46-05 add shard and estimate rows); 46-08 is autonomous: false (the blocking checkpoint, asked only by the orchestrator); rulings R46-01..R46-03 (46-RULINGS-PLAN.md); no src module, no full suite (D46-13): 46-01 gate items and pinned texts (NEXT/NEXT_NONE per R46-01, ACCEPT with the conditional ACCEPT_WHY, nine debt items per R46-03, DEBT_ALL), swept and digested; 46-02 single-select record grammar, skeleton, apply_answers, record_problems; 46-03 multi-select NEXT, contradictory pair rule, gate_problems (R46-02 predicate), rehearsal over every answered form, skeleton record written; 46-04 SC3 pins over committed trees bound to K, no answer starts a run; 46-05 packet machinery (quotes, derived blocks, FIG lines, unmeasured-number and no-ruling sweeps), service as built, SHARD-05 figures; 46-06 forks ruled, ruled items cited, debt quoted and listed, disclosures, questions, 46-REVIEW-PACKET.md written; 46-07 pre-freeze (review rounds closed, rehearsal green, phase-gate targeted pass); 46-08 K, the blocking checkpoint, record committed alone (R)
 
 ## Progress
 
@@ -2122,7 +2122,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 43. Terminal Records & the Run Entry | v6.0 | 14/14 | Complete | 2026-10-24 |
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
-| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | In Progress | - |
+| 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
@@ -2141,8 +2141,8 @@ planned — run `/gsd:plan-phase 15` to begin.
 **v4.0 in progress:** 8 phases roadmapped (20–27) · 38/38 requirements mapped, 0 verified. Not yet
 planned — run `/gsd:plan-phase 20` to begin.
 
-**v6.0 in progress:** 7 phases roadmapped (40–46) · 31/31 requirements mapped, 0 verified. Not yet
-planned — `/gsd-discuss-phase 40` or `/gsd-plan-phase 40` to begin.
+**v6.0 complete:** 7 phases (40–46) · 31/31 requirements ticked; Phase 46 closing gate performed by the developer
+2026-11-03 (record committed alone at c89791251b).
 
 ## Standing Scope Constraint
 

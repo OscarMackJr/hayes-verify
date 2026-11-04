@@ -1452,12 +1452,17 @@ def _existing_run(
             # R44-27: an uncoded error there seals FAILED interrupted.
             # D48-05, R48-01: inputs that do not bind to the manifest refuse with nothing
             # written, and the run is left open for an invocation with the bound inputs.
-            refusal = globals()["_verify_inputs_refusal"](
-                manifest,
-                fixture_directory=fixture_directory,
-                repository_root=repository_root,
-                retained_set_directory=retained_set_directory,
-            )
+            try:
+                refusal = globals()["_verify_inputs_refusal"](
+                    manifest,
+                    fixture_directory=fixture_directory,
+                    repository_root=repository_root,
+                    retained_set_directory=retained_set_directory,
+                )
+            except store.StoreRefusedError:
+                raise
+            except Exception:  # noqa: BLE001 -- R48-09: an uncoded error is no refusal
+                refusal = None
             if refusal is not None:
                 return _envelope(reason_code=refusal)
             rebuilt = globals()["_verified_rebuild"](

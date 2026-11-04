@@ -18,37 +18,43 @@
 
 **Presented in:** 46-REVIEW-PACKET.md § NEXT
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which next steps after v6.0 do you select? Each selection is recorded verbatim. None of them starts, prepares or appends anything in v6.0. The option 'None now -- close v6.0 only' is the separate item NEXT_NONE, because one question holds at most four options. Select any number of the four. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `request a new run authorization in a later milestone`; `take up the Scope amendment in a later milestone`; `open DEMO-5 next`; `fix carried debt first`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Options selected (verbatim):** "request a new run authorization in a later milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## NEXT_NONE — None now, close v6.0 only
 
 **Presented in:** 46-REVIEW-PACKET.md § NEXT_NONE
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you select 'None now -- close v6.0 only'? If it is selected together with any step under NEXT, both answers are recorded verbatim and both items stay NOT YET RULED; nothing is inferred from either. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `None now -- close v6.0 only`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "None now -- close v6.0 only"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## ACCEPT — The run service as built
 
 **Presented in:** 46-REVIEW-PACKET.md § ACCEPT
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on the run service as built, as the review packet shows it? A non-acceptance is recorded and spawns no gap plan in v6.0. If you select 'Do not accept', one follow-up item, ACCEPT_WHY, is asked next so that a reason can be typed. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Accept as built`; `Accept with the carried debt stated`; `Do not accept`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Accept as built"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## ACCEPT_WHY — The reason for Do not accept
 
@@ -66,118 +72,138 @@ NOT YET RULED
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_CR45_W2
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item CR45-W2 (T-45-31, T-45-61), quoted from its source record in the review packet section § DEBT_CR45_W2? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T45_62 — Debt item T-45-62
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T45_62
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-45-62, quoted from its source record in the review packet section § DEBT_T45_62? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T43_63 — Debt item T-43-63 (GC43-IN-06)
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T43_63
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-43-63 (GC43-IN-06), quoted from its source record in the review packet section § DEBT_T43_63? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T43_64 — Debt item T-43-64
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T43_64
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-43-64, quoted from its source record in the review packet section § DEBT_T43_64? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_CR43_07 — Debt item CR43-07
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_CR43_07
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item CR43-07, quoted from its source record in the review packet section § DEBT_CR43_07? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T44_119 — Debt item T-44-119 (R44-102, R44-104)
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T44_119
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-44-119 (R44-102, R44-104), quoted from its source record in the review packet section § DEBT_T44_119? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T44_120 — Debt item T-44-120 (R44-101)
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T44_120
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-44-120 (R44-101), quoted from its source record in the review packet section § DEBT_T44_120? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T44_118 — Debt item T-44-118 (R44-98)
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T44_118
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-44-118 (R44-98), quoted from its source record in the review packet section § DEBT_T44_118? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_T44_136 — Debt item T-44-136 (R44-118)
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_T44_136
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on debt item T-44-136 (R44-118), quoted from its source record in the review packet section § DEBT_T44_136? A ruling covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.
 
 ## DEBT_ALL — The debt as listed
 
 **Presented in:** 46-REVIEW-PACKET.md § DEBT_ALL
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on the debt listed in the review packet section § DEBT_ALL, taken as listed? Items ruled before are cited there and are not asked again; to reopen one, type its id and your words under Other. A ruling covers only the debt that section lists. Text typed under Other is recorded verbatim and never mapped onto an option. No option carries a preference.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Let stand as listed`; `Fix in the next milestone`; `Not ruling now`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Fix in the next milestone"
+**Free-text notes (verbatim):** none
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-03; not relayed through any subagent.

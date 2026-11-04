@@ -176,3 +176,24 @@ orchestrator's.
 **Option selected (verbatim):** "State both as limits"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03.
+
+## R46-20 -- disposition of the round-8 Warning (46-REVIEW-R8.md, c4cf89e50a)
+
+**Question as asked:** "Review round 8 (46-REVIEW-R8.md, c4cf89e50a) found 0 Critical, the fourth round in a row. Its full clone test ran all 22 rows with no host failures: every 46-07 and 46-08 state passes, and all 6 bad records are refused. It found 1 Warning. WR46R8-01: two clauses of the packet's ruling-claim limit sentence say the sweep misses things it actually catches: a full stop directly followed by a word, and a look-alike character in a word other than developer, the verb, ruling or by. So the packet understates the sweep; nothing it says is weaker than the code. The fix is to qualify both clauses and add a 'caught' control test beside each, all text and test changes. That needs a fix round plus a round 9. A text-only round 9 with no clone run takes about 1-2 h; a full one with the clone run takes about 5 h. What should happen with WR46R8-01?"
+
+**Options offered, in order:** "Fix, light round 9 (Recommended)"; "Fix, full round 9"; "Proceed to 46-07 now"
+
+**Option selected (verbatim):** "Fix, light round 9 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03. The "(Recommended)" mark was the
+orchestrator's.
+
+## R46-21 -- disposition of the round-8 Info items
+
+**Question as asked:** "What should happen with the 3 round-8 Info items? IN46R8-01: the width tests check numeric widths but not letter classes or case; 5 in-memory widenings of ID_SHAPES stay green (fix: add 6 past-the-bound probe tokens). IN46R8-02: the review-id clause holds only up to round nine; CR46R10-01 is already skipped by the regex, so the clause becomes false from round ten, and no test re-checks it. IN46R8-03: _width_problems runs git about 60 times per run for no reason, an extra way for host memory pressure to turn the test red (fix: pass an empty References). These apply only if a fix round runs."
+
+**Options offered, in order:** "Fix all three"; "Fix IN46R8-03 only"; "Leave as disclosed"
+
+**Option selected (verbatim):** "Fix all three"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03.

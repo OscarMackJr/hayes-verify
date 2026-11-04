@@ -128,6 +128,37 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 | Requirement | Phase | Status |
 |---|---|---|
+| HGOV-01 | Phase 47 | Pending |
+| HGOV-02 | Phase 47 | Pending |
+| HGOV-03 | Phase 47 | Pending |
+| HSEAL-01 | Phase 48 | Pending |
+| HSEAL-02 | Phase 48 | Pending |
+| HSEAL-03 | Phase 48 | Pending |
+| HSEAL-04 | Phase 48 | Pending |
+| HSEAL-05 | Phase 48 | Pending |
+| HSEAL-06 | Phase 48 | Pending |
+| HSEAL-07 | Phase 48 | Pending |
+| HCON-01 | Phase 49 | Pending |
+| HCON-02 | Phase 49 | Pending |
+| HSTO-01 | Phase 49 | Pending |
+| HSTO-02 | Phase 49 | Pending |
+| HTRM-01 | Phase 49 | Pending |
+| HTRM-02 | Phase 49 | Pending |
+| HRET-01 | Phase 49 | Pending |
+| HRET-02 | Phase 49 | Pending |
+| HRET-03 | Phase 49 | Pending |
+| HTST-01 | Phase 50 | Pending |
+| HTST-02 | Phase 50 | Pending |
+| HTST-03 | Phase 50 | Pending |
+| HTST-04 | Phase 50 | Pending |
+| HTST-05 | Phase 50 | Pending |
+| HXF-01 | Phase 50 | Pending |
+| HXF-02 | Phase 50 | Pending |
+| HNYQ-01 | Phase 50 | Pending |
+| HGATE-01 | Phase 51 | Pending |
+| HGATE-02 | Phase 51 | Pending |
+| HGATE-03 | Phase 51 | Pending |
+| HGATE-04 | Phase 51 | Pending |
 
 *Filled by the roadmap.*
 

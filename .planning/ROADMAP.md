@@ -10,6 +10,7 @@
 - ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
 - ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
 - ✅ **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (shipped 2026-11-04)
+- 🚧 **v6.1 — DEMO-4 Hardening** — Phases 47–51 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -247,6 +248,39 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
   with no network reachable, and all six shards are measured again at the final build commit
 - [x] **Phase 46: Closing Gate -- Review Packet & Blocking Ruling** - An agent-prepared review packet
   holds no ruling, and a blocking checkpoint records the developer's own decision on what is next
+
+### 🚧 v6.1 — DEMO-4 Hardening (Phases 47–51, in progress)
+
+**Milestone Goal:** On fixtures only, fix the debt v6.0 carried forward and nothing else: the nine
+Phase 46 gate items and DEBT_ALL, the close C4 items WR41-02, WR44-03, CR45R3-W1 and W1-W3, Nyquist
+validation for phases 40-46, and the three Q11 items (the 13 expected failures, the estimate-row
+suffix, and ratification of the R44-95 orchestrator picks). Nothing in this milestone runs live:
+CLAUDE.md § Scope governs unamended, there is no run request, CLAUDE.md is not edited, and every success
+criterion is checkable by fixture test, code inspection, or written record. The phase shape is ruled
+(Q10): governance records first, then the entry seal path so the crash-matrix seal call-site pin moves
+once, then contract, store, terminal and retained hardening, then test governance, the expected
+failures and Nyquist after the code phases, and finally a blocking gate where the developer rules on
+each carried item's outcome (Q4). Every design fork is put to the developer in the phase that meets it
+(Q9); a ruled fork pre-authorizes only the codes, counts and assertions its option names, and any other
+change is a developer stop (Q8); each plan names the exact `src/`, `schemas/` and `tests/` paths it may
+edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
+`.planning/v6.1-MILESTONE-START-RULINGS.md` (Q1-Q11).
+
+- [ ] **Phase 47: Governance Records & Debt Closed by Record** - The v6.1 dispatch rule is recorded,
+  stale and already-fixed DEBT_ALL ids are closed by cited record, and the W3 and SUMMARY metadata
+  records are corrected by hand, with no code changed
+- [ ] **Phase 48: Entry Seal Path** - The run entry's pre-publish and seal path is made sound against
+  CR45-W2, CR43-08, CR43-07, WR44-03, T-44-136 and W1 per the developer's rulings, with the crash-matrix
+  seal call-site pin changed once
+- [ ] **Phase 49: Contract, Store, Terminal & Retained Hardening** - Request identity, store publish,
+  the seal cross-check and the retained module are hardened item by item, each fixed with a named test
+  or recorded, per the developer's rulings
+- [ ] **Phase 50: Test Governance, Expected Failures & Nyquist** - The crash-matrix governance gaps and
+  shard-tool items are closed or ruled, each of the 13 expected failures is diagnosed then fixed or
+  kept by ruling, and phases 40-46 are Nyquist-validated after the code has landed
+- [ ] **Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
+  packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit, and
+  a blocking checkpoint records the developer's own ruling on each item
 
 ### 📋 Deferred — not yet planned
 
@@ -2070,6 +2104,149 @@ by agent-authored text; until performed, the correct record is that it has not b
      and a pin on the transport allowlist both pass; no answer is recorded as starting a run.
 **Plans**: 8 plans, executed 01-08 strictly sequentially; review rounds 1-9 (Criticals 2, 1, 1, 1, then 0 x5), rulings R46-01..R46-22; K 06438fc021, R c89791251b (the developer performed the gate 2026-11-03); verified passed 3/3. Original plan list: 8 plans, waves 1-8 strictly sequential (one pytest process at a time; 46-01 and 46-05 add shard and estimate rows); 46-08 is autonomous: false (the blocking checkpoint, asked only by the orchestrator); rulings R46-01..R46-03 (46-RULINGS-PLAN.md); no src module, no full suite (D46-13): 46-01 gate items and pinned texts (NEXT/NEXT_NONE per R46-01, ACCEPT with the conditional ACCEPT_WHY, nine debt items per R46-03, DEBT_ALL), swept and digested; 46-02 single-select record grammar, skeleton, apply_answers, record_problems; 46-03 multi-select NEXT, contradictory pair rule, gate_problems (R46-02 predicate), rehearsal over every answered form, skeleton record written; 46-04 SC3 pins over committed trees bound to K, no answer starts a run; 46-05 packet machinery (quotes, derived blocks, FIG lines, unmeasured-number and no-ruling sweeps), service as built, SHARD-05 figures; 46-06 forks ruled, ruled items cited, debt quoted and listed, disclosures, questions, 46-REVIEW-PACKET.md written; 46-07 pre-freeze (review rounds closed, rehearsal green, phase-gate targeted pass); 46-08 K, the blocking checkpoint, record committed alone (R)
 
+### Phase 47: Governance Records & Debt Closed by Record
+**Goal**: Before any code phase, the records that govern v6.1 are true. The Phase 40 rule-4 exception is
+recorded as lapsed and every v6.1 dispatch carries its plan's permitted-paths list (Q7); each DEBT_ALL id
+that is already fixed or stale at HEAD is closed by a written record citing current file:line; and the
+stale test name in `43-VALIDATION.md` and the missing `requirements-completed` SUMMARY metadata are
+corrected by hand. No `src/`, `schemas/` or `tests/` file changes in this phase.
+**Depends on**: Nothing (first phase of v6.1; follows Phase 46)
+**Requirements**: HGOV-01, HGOV-02, HGOV-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A written record states that the Phase 40 rule-4 exception (CR40R4-16) has lapsed for v6.1 under
+     Q7, that each v6.1 plan names its permitted `src/`, `schemas/` and `tests/` paths and its dispatch
+     prompt carries that list, and that `pyproject.toml`, `.gitignore`, `conftest.py`, `generated/` and
+     `../ems` stay forbidden; every later v6.1 PLAN.md can be inspected for its list.
+  2. Each DEBT_ALL id closed by record cites a current file:line at HEAD that an inspection confirms is
+     fixed or stale, and every DEBT_ALL id not closed by record is listed against the v6.1 phase that
+     owns it, so no id that still needs code is closed by record.
+  3. `43-VALIDATION.md` names `test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate`
+     and no longer names the pre-43-08 test name (W3 / GC43-IN-08), by a line-neutral edit.
+  4. Each of the 27 v6.0 requirement ids missing from `requirements-completed` appears in the frontmatter
+     of the SUMMARY that completed it, edited by hand with no `requirements.mark-complete` call, and
+     `git diff --quiet <phase-start commit> HEAD -- src schemas tests pyproject.toml .gitignore` exits 0.
+**Plans**: TBD
+
+### Phase 48: Entry Seal Path
+**Goal**: The run entry's fresh-run and existing-run seal path is sound against its carried debt, in one
+change at the shared pre-publish point: a retained-binding refusal (CR45-W2), the fresh-run corpus
+binding (CR43-08), cause preservation and the single envelope (CR43-07), verify-then-seal beside a
+possibly valid package (WR44-03), the RAISED-after-publish residue (T-44-136, after CR43-07 and
+CR45-W2), and the library `run()` consumed-set contract (W1). Each fork is ruled by the developer in
+this phase's discussion (Q9), and only the codes, counts and assertions a ruled option names are
+authorized (Q8). The crash-matrix seal call-site pin changes once for the phase.
+**Depends on**: Phase 47
+**Requirements**: HSEAL-01, HSEAL-02, HSEAL-03, HSEAL-04, HSEAL-05, HSEAL-06, HSEAL-07
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Named fixture tests plant a retained-binding refusal and a fresh-run corpus binding that differs
+     from the manifest, and assert the store state the developer's CR45-W2 and CR43-08 rulings name; for
+     CR45-W2 no `package.json` sits beside the terminal record unless the ruling accepts that residue,
+     and the acceptance is then recorded verbatim.
+  2. A named test plants a failure in each coded FAILED seal and in the SEALED seal and shows the coded
+     cause is never re-coded `SVC_RUN_RAISED_UNEXPECTEDLY`, and a named test drives every outcome of
+     `main`, including a second failure inside the handler, and shows exactly one envelope each time;
+     any code, exit or handler-count change is one the ruled CR43-07 option names.
+  3. D44-14's text and VERIFY_PACKAGE_THEN_SEAL's behaviour agree under the developer's WR44-03 ruling,
+     with a named test per verify-failure cause (a missing or wrong fixture directory, a different
+     corpus, bound-file drift) asserting the ruled outcome.
+  4. The RAISED-after-publish residue (T-44-136) is shown unreachable by a named regression test,
+     exercised by a named real-fault test, or recorded as developer-accepted, as ruled; and the `run()`
+     consumed-authorization-set contract (W1) is enforced or stated as ruled, with a named test that
+     passes a stale set and asserts the ruled outcome.
+  5. `EXPECTED_SEAL_CALL_SITES` and `SEAL_CALL_SITE_SOURCES` change in a single commit of this phase,
+     each changed seal site has a named load-bearing leg that fails when the site is disarmed, and
+     `tests/test_run_service_pins.py` still proves the 45 certified files byte-unchanged.
+**Plans**: TBD
+
+### Phase 49: Contract, Store, Terminal & Retained Hardening
+**Goal**: The request contract, run store, terminal seal cross-check and retained module are hardened
+item by item: equivalent GitHub target spellings (WR41-02) and the Phase 41 contract items, a publish
+into an already-terminal run (T-43-64), a non-file manifest and the journal's read side, the SEALED
+package content binding (T-43-63) and the remaining Phase 43 terminal items, the retained provenance
+method (T-45-62), fixture-source look-alikes (CR45R3-W1) and the retained-module edge cases. Each fork is
+ruled by the developer in this phase's discussion (Q9); a ruled option authorizes only the codes, counts
+and assertions it names (Q8). The certified demo3 code and the transport stay byte-unchanged.
+**Depends on**: Phase 48
+**Requirements**: HCON-01, HCON-02, HSTO-01, HSTO-02, HTRM-01, HTRM-02, HRET-01, HRET-02, HRET-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The run id of every existing fixture is measured and recorded before any WR41-02 change and again
+     after it, and named tests drive case and `.git`-suffix variants through the request identity, the
+     authorization scope check and the target pattern of all three schemas, asserting the developer's
+     WR41-02 ruling; each of IN41-01..07 is fixed with a named test or recorded with its file:line.
+  2. A named test publishes a package into a run that already has a terminal record and shows
+     `publish_package` refuses it, and the residual race between check and publish is stated in its
+     docstring and in a threat row that names its check or carries `accept`; a planted non-file at
+     `manifest.json` and `read_journal`'s read side behave or are documented as the developer's
+     R2-IN42-02 and W2 rulings name.
+  3. A named test swaps the bytes of a SEALED run's `package.json` and asserts the outcome the developer's
+     T-43-63 ruling names for the seal cross-check; CR43-10 and each GC43 item is fixed with a named test
+     or recorded with its file:line.
+  4. Named tests plant retained provenance records whose `method` is `"POST"`, `"get"` and a non-string,
+     and each is refused, with a named load-bearing leg, while the recorded GET corpus still verifies.
+  5. Named tests drive the CR45R3-W1 look-alike spellings and assert the developer's ruling, and the
+     alias normaliser's docstring describes no more than its tests prove; each of CR45-I1..I5 and
+     CR45R3-I1/I2 is fixed with a named test or recorded; the 45-file pin test and the transport sha pin
+     still pass.
+**Plans**: TBD
+
+### Phase 50: Test Governance, Expected Failures & Nyquist
+**Goal**: The test-governance debt is closed or ruled: the crash-matrix checks that skip off CPython 3.12,
+miss introspection spellings or accept CRLF-only drift (T-44-118/119/120 with IN41-05), the remaining
+DEBT_ALL test-governance items, and the estimate-row suffix through the shard procedure. Each of the 13
+`EXPECTED_FAILED_IDS` is diagnosed before any fix is planned, then fixed or kept by ruling, with nothing
+changed in `../ems`. Last, after the code of phases 48-50 has landed, each v6.0 VALIDATION.md is brought
+to Nyquist compliance or its gaps recorded as ruled residuals. Each fork is ruled by the developer in this
+phase's discussion (Q9).
+**Depends on**: Phase 49
+**Requirements**: HTST-01, HTST-02, HTST-03, HTST-04, HTST-05, HXF-01, HXF-02, HNYQ-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named test presents a non-3.12 interpreter version to the crash-matrix enumeration label-set check
+     and shows it no longer passes by silently skipping, with the outcome the developer's T-44-118 ruling
+     names; the frame and traceback introspection class is closed or widened with a named test that fails
+     on a planted spelling, or its acceptance is recorded verbatim, as the T-44-119 ruling names.
+  2. A named test plants a CRLF-only change to an LF-blob file in a temporary copy and shows it is
+     detected or matched against an explicit allowlist, as the T-44-120 ruling names, alongside
+     IN41-05's HEAD leg; `git status --porcelain | wc -l` is unchanged apart from files the ruling
+     names; the remaining DEBT_ALL test-governance items are each fixed with a named test or recorded,
+     and each UR44-07 `mitigate` row names an in-tree check or carries `accept`.
+  3. No row of `tests/suite_estimates.json` carries a `(h:mm:ss)` suffix, the change went through the
+     shard procedure, and the shard partition test passes.
+  4. A written diagnosis names each of the 13 `EXPECTED_FAILED_IDS` with its cause, read from code and
+     measured where measurable, and is committed before any fix plan; each id is then fixed with a named
+     test or kept by recorded developer ruling, the expected-failure list changes only as ruled, and the
+     `../ems` sibling tree's HEAD and status are recorded equal before and after.
+  5. Each of `40-VALIDATION.md` to `46-VALIDATION.md` reads `nyquist_compliant: true` and
+     `wave_0_complete: true`, or records each remaining gap as a developer-ruled residual citing the
+     ruling, written after the last code commit of phases 48-50; any test added is listed in
+     `tests/suite_shards.json`.
+**Plans**: TBD
+
+### Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling
+**Goal**: The developer, not an agent, rules on each carried item's outcome. An agent-prepared review
+packet quotes every carried item with its source record and its outcome, and names the command behind
+every figure; the governed six-shard full suite runs at a frozen commit; the R44-95 orchestrator picks are
+put to the developer to ratify or reopen (Q11); and a blocking `checkpoint:human-verify` records the
+developer's own answers. This checkpoint is never auto-approvable and is never satisfied by
+agent-authored text; until performed, the correct record is that it has not been performed. No run is
+prepared or started, and CLAUDE.md is not edited.
+**Depends on**: Phase 50
+**Requirements**: HGATE-01, HGATE-02, HGATE-03, HGATE-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The review packet exists, is labelled agent-prepared, and quotes every carried item (the nine gate
+     items, DEBT_ALL, the C4 items, Nyquist and the Q11 items) with its source record and its outcome as
+     fixed, recorded or developer-accepted; a named test fails if an item is missing, a figure names no
+     command, or the packet contains a ruling.
+  2. A measurement record shows the governed six-shard full suite run serially at one frozen commit, and
+     its failed ids equal the expected-failure list as ruled under HXF-02; any shard over 3600 s is
+     reported as measured, never adjusted.
+  3. QR44-01..04 and the R44-98, R44-101, R44-102 and R44-118 picks are each put to the developer as a
+     question to ratify or reopen, and the record holds each answer verbatim.
+  4. A gate test fails while the checkpoint is unperformed and passes only when a verbatim developer
+     answer, relayed from the orchestrator's own `AskUserQuestion`, is recorded; the record is committed
+     alone, a partial ruling closes only the items it names, and `git diff --quiet 1e84ed5e89 HEAD --
+     CLAUDE.md` exits 0.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -2123,6 +2300,11 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 44. Idempotency, Single Use, Resume & Crash Matrix | v6.0 | 24/24 | Complete | 2026-10-31 |
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
+| 47. Governance Records & Debt Closed by Record | v6.1 | 0/TBD | Not started | - |
+| 48. Entry Seal Path | v6.1 | 0/TBD | Not started | - |
+| 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 0/TBD | Not started | - |
+| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

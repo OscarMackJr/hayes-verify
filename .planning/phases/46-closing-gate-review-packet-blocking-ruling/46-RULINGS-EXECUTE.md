@@ -197,3 +197,14 @@ orchestrator's.
 **Option selected (verbatim):** "Fix all three"
 
 **Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03.
+
+## R46-22 -- disposition of the round-9 Info items (46-REVIEW-R9.md, 7e7d57ffb9)
+
+**Question as asked:** "Review round 9, a light review (46-REVIEW-R9.md, 7e7d57ffb9), found 0 Critical and 0 Warning. All four round-8 findings are closed, both v6 test files pass (50 + 63), and the K/R logic is untouched. It found 3 Info items, all about how complete the test probes are, none about a packet value, record or ruling. IN46R9-01: two claim-limit clauses leave out further safe-side cases, which 'among others' already covers. IN46R9-02: the look-alike caught controls put the character in 'service', after the matched span, so a mutant that limits the sentence gap to ASCII stays green; the fix is to move it into the gap and add that disarm leg. IN46R9-03: seven more letter-class or case widenings of ID_SHAPES stay green; the fix is seven more probe tokens. Fixing means another fix round plus a light round 10 (about 2-3 h). What should happen with the 3 Info items?"
+
+**Options offered, in order:** "Leave as disclosed, go to 46-07 (Recommended)"; "Fix IN46R9-02 and -03, light round 10"; "Fix all three, light round 10"
+
+**Option selected (verbatim):** "Leave as disclosed, go to 46-07 (Recommended)"
+
+**Provenance:** the orchestrator's own AskUserQuestion, 2026-11-03. The "(Recommended)" mark was the
+orchestrator's.

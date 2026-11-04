@@ -280,8 +280,11 @@ def _unstated_shapes(limits: str) -> list[str]:
 
 
 def _width_problems() -> list[str]:
-    """WR46R7-01: each stated width checked against the regex it names, through the sweep."""
+    """WR46R7-01: each stated width checked against the regex it names, through the sweep.
+    IN46R8-03: no probe line holds a code span, so the sweep is given empty References and runs
+    no git."""
     problems: list[str] = []
+    known = p.References(frozenset(), frozenset(), frozenset())
     pairs = list(zip(p.ID_SHAPES, ID_SHAPE_WIDTHS, strict=True))
     lines = [(shape, widths, "See {} here.") for shape, widths in pairs]
     pairs = list(zip(p.HEADING_SHAPES, HEADING_WIDTHS, strict=True))
@@ -289,10 +292,10 @@ def _width_problems() -> list[str]:
     for shape, (covered, outside), frame in lines:
         for token in covered:
             line = frame.format(token)
-            if not re.fullmatch(shape, token) or p.unmeasured_number_problems(line):
+            if not re.fullmatch(shape, token) or p.unmeasured_number_problems(line, known):
                 problems.append(f"stated width not skipped: {token}")
         for token in outside:
-            if not p.unmeasured_number_problems(frame.format(token)):
+            if not p.unmeasured_number_problems(frame.format(token), known):
                 problems.append(f"width past the statement skipped: {token}")
     return problems
 

@@ -2908,3 +2908,21 @@ file:
 5 passed in 74.55s (0:01:14)
 50 passed in 299.57s (0:04:59)
 ```
+
+## Round-8 review fix IN46R8-03 -- the width probe runs no git
+
+As ruled in R46-21 ("Fix all three"): `_width_problems` passes an empty
+`p.References(frozenset(), frozenset(), frozenset())` as `known` to each
+`p.unmeasured_number_problems` call. No probe line holds a code span, so the result is the same.
+No check is added, so there is no RED. Measured in memory by the scratch probe `fix-r8\nogit.py`
+(writes no file), which counts calls to `p.references` and to `subprocess.Popen.__init__` during
+one `_width_problems()` call: with the round-8 base test file (a copy of HEAD's blob in the
+scratchpad), `{'references': 56, 'subprocess': 58}`; with this change,
+`{'references': 0, 'subprocess': 0}`. Both returned `[]`.
+
+GREEN before the commit, the id-shape width test by node id, then the packet file:
+
+```
+1 passed in 0.69s
+50 passed in 275.65s (0:04:35)
+```

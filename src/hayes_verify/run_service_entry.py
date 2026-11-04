@@ -14,7 +14,9 @@ the final event. The terminal record is always published before the final event 
 sha256 (D42-14). So in this phase BLOCKED always stops at AUTHORIZED and FAILED always at
 EVALUATING.
 The SEALED terminal record is built, purely, before the package is published, so a builder refusal
-inside SEALED seals FAILED with no package beside the record (R43-16, CR43-03).
+inside SEALED seals FAILED with no package beside the record (R43-16, CR43-03). The package's
+retained and corpus binding is checked before it is published too, so a binding refusal seals
+FAILED SVC_FIXTURE_ASSEMBLY_REFUSED with no package beside the record (D48-01, D48-02).
 
 Input checks (D43-10): three checks run as a first-match chain of `(CODE, predicate_name)` pairs,
 looked up by name at call time, after the run is opened and before CONSUMED. The R43-18 bound-file
@@ -29,7 +31,9 @@ list is closed at three (R43-10). The applicability check also runs as a pre-run
 Consumption (D44-01, superseding D43-03's "CONSUMED event only"): consumption is the write-once
 ledger record `consumed/<authorization_id>.json` of the store. It is published first, after the
 input checks, and so it is the consumption boundary (D44-02); the CONSUMED event is kept as the
-lifecycle step that follows it. `consumed_ids` stays an argument (D44-03). `LEDGER_LIMITATION` in
+lifecycle step that follows it. `consumed_ids` stays an argument (D44-03), and `run` unions a
+frozenset `consumed_ids` with a fresh ledger read, so a stale set cannot open a run for a spent
+authorization; a ledger read refusal is exit 33 (D48-06). `LEDGER_LIMITATION` in
 `run_service_terminal` is kept byte-unchanged by ruling R44-02: its words "before Phase 44" stay
 literally true, and a run from Phase 44 on is also recorded in the ledger. An identical request is
 answered by the existing-run path below, or else refused by the store's STORE_RECORD_EXISTS on its
@@ -94,9 +98,11 @@ Rulings applied:
   a demo3 refusal first re-runs the bound-file chain, so over a changed tree it is not the
   R43-08 assembly refusal. Either mismatch seals FAILED SVC_BOUND_FILES_CHANGED_DURING_RUN
   with a null cause and no package.
-* R43-04: only after CONSUMED, an uncoded `Exception` seals FAILED with SVC_RUN_RAISED_UNEXPECTEDLY
-  and a null cause. An interrupt outside `Exception` is never caught, and before CONSUMED nothing
-  is caught.
+* R43-04: only after CONSUMED, an uncoded `Exception` raised before the coded seals seals FAILED
+  with SVC_RUN_RAISED_UNEXPECTEDLY and a null cause. A failure inside a coded seal, or after the
+  package publish, escapes `run`, and `main` answers it with one envelope
+  SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36 (D48-03, D48-04). An interrupt outside `Exception` is
+  never caught, and before CONSUMED nothing is caught.
 * R43-08: a demo3 refusal from `build_document`, including its post-evaluation refusals, seals
   FAILED with SVC_FIXTURE_ASSEMBLY_REFUSED and the demo3 code as `cause_code`.
 * R43-11: SC1 is read in two classes. An accepted run ends in exactly one sealed terminal record.
@@ -183,12 +189,15 @@ EXIT_REQUEST_JOURNALED: Final[int] = 32
 EXIT_STORE_REFUSED: Final[int] = 33
 EXIT_APPLICABILITY_FILE_REFUSED: Final[int] = 34
 EXIT_ARGUMENTS_REFUSED: Final[int] = 35
+EXIT_COMMAND_RAISED: Final[int] = 36
 
 SVC_APPLICABILITY_FILE_UNREADABLE: Final[str] = "SVC_APPLICABILITY_FILE_UNREADABLE"
 SVC_APPLICABILITY_FILE_DIGEST_MISMATCH: Final[str] = "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH"
 SVC_APPLICABILITY_FILE_NOT_BOUND: Final[str] = "SVC_APPLICABILITY_FILE_NOT_BOUND"
 SVC_ARGUMENTS_REFUSED: Final[str] = "SVC_ARGUMENTS_REFUSED"
 SVC_BOUND_FILE_DIGEST_MISMATCH: Final[str] = "SVC_BOUND_FILE_DIGEST_MISMATCH"
+# D48-03 (CR43-07): the envelope code of `main`'s guard; envelope-only, never a stop code.
+SVC_COMMAND_RAISED_UNEXPECTEDLY: Final[str] = "SVC_COMMAND_RAISED_UNEXPECTEDLY"
 APPLICABILITY_FILE_CODES: Final[tuple[str, ...]] = (
     SVC_APPLICABILITY_FILE_UNREADABLE,
     SVC_APPLICABILITY_FILE_DIGEST_MISMATCH,
@@ -401,6 +410,24 @@ def _retained_package_problem(
 ) -> str | None:
     """The cause a package is not bound to the manifest's retained set, else None (D45-03)."""
     return retained.package_binding_problem(manifest, package, retained_set_directory)
+
+
+def _pre_publish_problem(
+    manifest: dict, document: object, retained_set_directory: object
+) -> str | None:
+    """The cause the package may not be published, else None (D48-01, D48-02, CR43-08).
+
+    It is called in `_run_opened` before the package is published, so a binding refusal leaves
+    no package beside its FAILED record. It is `_retained_package_problem`, looked up by name.
+    For a retained binding it checks the set digest and the index's materialised-manifest
+    digest. For a null retained binding it compares the package's
+    `bindings.fixture_corpus_sha256` with the manifest's, as `_expected_package_corpus` would.
+    Per R48-05, a fixture-only corpus difference carries the cause
+    `RETAINED_OUTER_RECORD_ABSENT`. That name is a misnomer for a run with no retained set; it
+    is kept so that the FAILED record is byte-identical to the one the `_seal` backstop wrote
+    before Phase 48.
+    """
+    return globals()["_retained_package_problem"](manifest, document, retained_set_directory)
 
 
 def _expected_package_corpus(manifest: dict, retained_set_directory: object) -> str | None:
@@ -710,9 +737,11 @@ def _seal(
 
     D45-03: a SEALED package whose retained binding differs from the manifest's is never sealed;
     it seals FAILED `SVC_FIXTURE_ASSEMBLY_REFUSED` with the binding's cause, so the inner
-    document is never sealed without its outer record. In `_run_opened` the package is already
-    published when this refusal fires, so it leaves a package beside a FAILED record; the next
-    invocation answers `STORE_LOG_NOT_INTACT`, never SEALED (the designed residue).
+    document is never sealed without its outer record. Since D48-01 `_run_opened` checks the
+    same binding before the package is published, so this check is a backstop: it fires only
+    when the retained set changes between that pre-publish check and this seal. The package is
+    then already published and stays beside the FAILED record, and the next invocation answers
+    `STORE_LOG_NOT_INTACT`, never SEALED (the race residue accepted by R48-03).
     """
     if terminal_state == lifecycle.SEALED and package is not None:
         problem = globals()["_retained_package_problem"](manifest, package, retained_set_directory)
@@ -1423,8 +1452,15 @@ def _run_opened(
 ) -> dict:
     """The shared tail of an opened run: input checks, the ledger record, CONSUMED, then
     acquisition, evaluation and the seal (D44-02). Moved verbatim from `run`; plan 44-07's
-    resume calls the same tail. An uncoded error is caught in two functions only: this tail
-    (R43-04) and `_verified_rebuild` (R44-27, R44-43)."""
+    resume calls the same tail. An uncoded error is caught in three places only: this tail's
+    pre-seal body (R43-04), `_verified_rebuild` (R44-27, R44-43) and `main`'s guard (D48-03).
+
+    Design B (D48-03 half 1, R48-04): every coded seal sits in a handler other than the broad
+    one, or in the `else:` clause, so a failure inside a coded seal, or after the package
+    publish, escapes and is never re-coded SVC_RUN_RAISED_UNEXPECTEDLY. Before the publish, the
+    package's retained and corpus binding is checked through `_pre_publish_problem`, and a
+    difference raises into the existing SVC_FIXTURE_ASSEMBLY_REFUSED seal (D48-01, D48-02).
+    The post-acquisition predicates raise no demo3 refusal, so none of them reaches that seal."""
     roots = {"store_root": store_root, "repository_root": repository_root}
     try:
         manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
@@ -1500,47 +1536,39 @@ def _run_opened(
         try:
             for state in (lifecycle.ACQUIRING, lifecycle.EVALUATING):
                 store.append_event(run_id=run_id, entered_state=state, entered_at_utc=now, **roots)
-            try:
-                problem = globals()["_retained_target_problem"](
-                    manifest, retained_set_directory, fixture_directory
+            problem = globals()["_retained_target_problem"](
+                manifest, retained_set_directory, fixture_directory
+            )
+            if problem is not None:
+                raise retained.RetainedSetRefusedError(problem, "the set and the manifest")
+            stage_two = (
+                {}
+                if retained_set_directory is None
+                else {
+                    "retained_set_directory": retained_set_directory,
+                    "retained_set_sha256": manifest["retained_set_sha256"],
+                }
+            )
+            document = globals()["_acquire_document"](
+                fixture_directory=fixture_directory,
+                applicability_records=applicability_records,
+                repository_root=repository_root,
+                **stage_two,
+            )
+            # D48-01, D48-02: the package's binding is checked before it is published.
+            problem = globals()["_pre_publish_problem"](manifest, document, retained_set_directory)
+            if problem is not None:
+                raise retained.RetainedSetRefusedError(problem, "the package and the manifest")
+            pinned = globals()["_bound_files_unchanged"](repository_root) and globals()[
+                "_document_bindings_pinned"
+            ](document)
+            if pinned:
+                globals()["_sealed_record_for"](
+                    manifest=manifest, manifest_bytes=manifest_bytes, package=document, now=now
                 )
-                if problem is not None:
-                    raise retained.RetainedSetRefusedError(problem, "the set and the manifest")
-                stage_two = (
-                    {}
-                    if retained_set_directory is None
-                    else {
-                        "retained_set_directory": retained_set_directory,
-                        "retained_set_sha256": manifest["retained_set_sha256"],
-                    }
-                )
-                document = globals()["_acquire_document"](
-                    fixture_directory=fixture_directory,
-                    applicability_records=applicability_records,
-                    repository_root=repository_root,
-                    **stage_two,
-                )
-            except fixture_run.FixtureRunRefusedError as exc:
-                # R43-26: a refusal over a changed tree is the bound-file stop, not demo3's.
-                if not globals()["_bound_files_unchanged"](repository_root):
-                    return globals()["_seal"](
-                        terminal_state=lifecycle.FAILED,
-                        reason_code=terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN,
-                        cause_code=None,
-                        package=None,
-                        **sealing,
-                    )
-                return globals()["_seal"](
-                    terminal_state=lifecycle.FAILED,
-                    reason_code=terminal.SVC_FIXTURE_ASSEMBLY_REFUSED,
-                    cause_code=exc.code,
-                    package=None,
-                    **sealing,
-                )
-            if not (
-                globals()["_bound_files_unchanged"](repository_root)
-                and globals()["_document_bindings_pinned"](document)
-            ):
+        except fixture_run.FixtureRunRefusedError as exc:
+            # R43-26: a refusal over a changed tree is the bound-file stop, not demo3's.
+            if not globals()["_bound_files_unchanged"](repository_root):
                 return globals()["_seal"](
                     terminal_state=lifecycle.FAILED,
                     reason_code=terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN,
@@ -1548,9 +1576,34 @@ def _run_opened(
                     package=None,
                     **sealing,
                 )
-            globals()["_sealed_record_for"](
-                manifest=manifest, manifest_bytes=manifest_bytes, package=document, now=now
+            return globals()["_seal"](
+                terminal_state=lifecycle.FAILED,
+                reason_code=terminal.SVC_FIXTURE_ASSEMBLY_REFUSED,
+                cause_code=exc.code,
+                package=None,
+                **sealing,
             )
+        except store.StoreRefusedError:
+            raise
+        except Exception:  # noqa: BLE001 -- R43-04: after CONSUMED, an uncoded error seals FAILED
+            return globals()["_seal"](
+                terminal_state=lifecycle.FAILED,
+                reason_code=terminal.SVC_RUN_RAISED_UNEXPECTEDLY,
+                cause_code=None,
+                package=None,
+                **sealing,
+            )
+        else:
+            # D48-03 half 1 (Design B): a failure in these coded seals, or after the publish,
+            # escapes; it is never re-coded RAISED.
+            if not pinned:
+                return globals()["_seal"](
+                    terminal_state=lifecycle.FAILED,
+                    reason_code=terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN,
+                    cause_code=None,
+                    package=None,
+                    **sealing,
+                )
             try:
                 store.publish_package(chain.record_bytes(document), run_id=run_id, **roots)
             except store.StoreRefusedError as exc:
@@ -1566,16 +1619,6 @@ def _run_opened(
                 reason_code=None,
                 cause_code=None,
                 package=document,
-                **sealing,
-            )
-        except store.StoreRefusedError:
-            raise
-        except Exception:  # noqa: BLE001 -- R43-04: after CONSUMED, an uncoded error seals FAILED
-            return globals()["_seal"](
-                terminal_state=lifecycle.FAILED,
-                reason_code=terminal.SVC_RUN_RAISED_UNEXPECTEDLY,
-                cause_code=None,
-                package=None,
                 **sealing,
             )
     except store.StoreRefusedError as exc:
@@ -1601,10 +1644,15 @@ def run(
 
     An instant that is not a calendar-valid Z instant is a caller error, raised before anything is
     read or written; ValueError and TypeError from the store's caller checks propagate (R42-02).
-    The existing-run probe `_existing_run` runs next, before the fixture is read (D44-05); a run
-    already on disk is answered from its stored files. The probe reads the store root first, so a
-    refused store root answers 33 before an applicability (34) or fixture (35) refusal of the same
-    call (R44-14, change 1).
+    The ledger read below and then the existing-run probe `_existing_run` run next, before the
+    fixture is read (D44-05); a run already on disk is answered from its stored files. Both read
+    the store root first, so a refused store root answers 33 before an applicability (34) or
+    fixture (35) refusal of the same call (R44-14, change 1).
+
+    D48-06 (W1): a frozenset `consumed_ids` is unioned with a fresh `store.read_consumed_ids`
+    read, so a stale set journals a spent authorization (exit 32) and opens no run. A ledger
+    read refusal answers its store code (exit 33) with nothing written, as `main` does. Any
+    other type passes through untouched to the store's caller checks.
 
     `retained_set_directory` (D45-01) is the supplied retained set of a retained replay, or None
     for a fixture-only run. It is verified and its target compared with the request's before a
@@ -1614,6 +1662,13 @@ def run(
     """
     if not request_contract.is_utc_instant(now):
         raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
+    if type(consumed_ids) is frozenset:
+        # D48-06 (W1): a stale set cannot open a run for a spent authorization.
+        try:
+            fresh = store.read_consumed_ids(store_root=store_root, repository_root=repository_root)
+        except store.StoreRefusedError as exc:
+            return _envelope(reason_code=exc.code)
+        consumed_ids = consumed_ids | fresh
     found = globals()["_existing_run"](
         request,
         authorization,
@@ -1714,6 +1769,8 @@ def exit_code_of(envelope: dict) -> int:
         return EXIT_APPLICABILITY_FILE_REFUSED
     if reason in (SVC_ARGUMENTS_REFUSED, terminal.SVC_FIXTURE_MANIFEST_UNREADABLE):
         return EXIT_ARGUMENTS_REFUSED
+    if reason == SVC_COMMAND_RAISED_UNEXPECTEDLY:
+        return EXIT_COMMAND_RAISED
     raise ValueError(f"no exit for reason code {reason!r}")
 
 
@@ -1898,8 +1955,9 @@ def main(argv: list[str] | None = None) -> int:
     request and authorization files, the instant and the commit (each exit 35), the pinned
     applicability file (exit 34), the five bound files (exit 34, R43-18), then `run` (0, 30-34,
     or 35: 34 for applicability records refused before a run, R43-17 and R43-19, and 35 for a
-    fixture unreadable before a run, R43-03). Every root is a `Path` of the given string, never
-    resolved.
+    fixture unreadable before a run, R43-03). An exception `run` raises is answered by one
+    envelope SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36, never a traceback (D48-03, CR43-07).
+    Every root is a `Path` of the given string, never resolved.
 
     The ledger is read with `store.read_consumed_ids` after the exit-34 checks and before `run`,
     and its set is passed as `consumed_ids` (D44-03). A duplicate whose pinned or bound files have
@@ -1944,18 +2002,22 @@ def main(argv: list[str] | None = None) -> int:
                         if "retained_set" in parsed
                         else {}
                     )
-                    envelope = run(
-                        request,
-                        authorization,
-                        applicability_records=json.loads(data.decode("utf-8")),
-                        fixture_directory=Path(parsed["fixture_dir"]),
-                        consumed_ids=consumed,
-                        now=parsed["now"],
-                        hayes_code_commit=parsed["hayes_commit"],
-                        store_root=Path(parsed["store_root"]),
-                        repository_root=Path(parsed["repository_root"]),
-                        **retained_flag,
-                    )
+                    # D48-03 (CR43-07): one envelope, never a traceback (D43-17).
+                    try:
+                        envelope = run(
+                            request,
+                            authorization,
+                            applicability_records=json.loads(data.decode("utf-8")),
+                            fixture_directory=Path(parsed["fixture_dir"]),
+                            consumed_ids=consumed,
+                            now=parsed["now"],
+                            hayes_code_commit=parsed["hayes_commit"],
+                            store_root=Path(parsed["store_root"]),
+                            repository_root=Path(parsed["repository_root"]),
+                            **retained_flag,
+                        )
+                    except Exception:  # noqa: BLE001 -- D48-03: one envelope, never a traceback
+                        envelope = _envelope(reason_code=SVC_COMMAND_RAISED_UNEXPECTEDLY)
     sys.stdout.write(json.dumps(envelope, sort_keys=True) + "\n")
     return exit_code_of(envelope)
 

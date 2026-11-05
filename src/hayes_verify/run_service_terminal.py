@@ -38,8 +38,9 @@ events before the final one, and the record is bound to its manifest. The SC1 ch
 share it. The keyless-forger limit T-42-05 still stands: the chain carries no key, so a writer who
 controls the files can recompute every digest.
 The same check binds the run's `package.json` to that final event: a package is present exactly
-when it entered SEALED, else TERMINAL_PACKAGE_PRESENCE_MISMATCH (R43-16, R43-20). Presence only;
-the package's content is replay's REPLAY_PACKAGE_DIFFERS.
+when it entered SEALED, else TERMINAL_PACKAGE_PRESENCE_MISMATCH (R43-16, R43-20). For a SEALED
+run the package must also be the bytes the record cites, else TERMINAL_PACKAGE_CONTENT_MISMATCH
+(D49-06); a package rebuilt differently from its inputs is still replay's REPLAY_PACKAGE_DIFFERS.
 
 Masking (R43-02): under real EMS authority every control stops at the applicability gate, so a
 missing source reaches the record as EVALUATOR_NOT_INVOKED on all 21 rows and is never named
@@ -209,6 +210,7 @@ TERMINAL_INSTANT_MISMATCH: Final[str] = "TERMINAL_INSTANT_MISMATCH"
 TERMINAL_STOPPED_AT_MISMATCH: Final[str] = "TERMINAL_STOPPED_AT_MISMATCH"
 TERMINAL_MANIFEST_MISMATCH: Final[str] = "TERMINAL_MANIFEST_MISMATCH"
 TERMINAL_PACKAGE_PRESENCE_MISMATCH: Final[str] = "TERMINAL_PACKAGE_PRESENCE_MISMATCH"
+TERMINAL_PACKAGE_CONTENT_MISMATCH: Final[str] = "TERMINAL_PACKAGE_CONTENT_MISMATCH"
 SEAL_FINDING_CODES: Final[tuple[str, ...]] = (
     TERMINAL_CHAIN_NOT_INTACT,
     TERMINAL_RUN_UNSEALED,
@@ -223,6 +225,7 @@ SEAL_FINDING_CODES: Final[tuple[str, ...]] = (
     TERMINAL_STOPPED_AT_MISMATCH,
     TERMINAL_MANIFEST_MISMATCH,
     TERMINAL_PACKAGE_PRESENCE_MISMATCH,
+    TERMINAL_PACKAGE_CONTENT_MISMATCH,
 )
 
 _NON_FINAL_STATES: Final[tuple[str, ...]] = BLOCKED_STOPPED_AT + FAILED_STOPPED_AT
@@ -381,6 +384,16 @@ def terminal_record_for(
     return record
 
 
+def _condition_matches_row(row: dict) -> bool:
+    """True when a row's unresolved condition is None or names the row's own control.
+
+    CR43-10, D49-07: a row may not carry another control's condition. `_row_value_ok` calls this
+    only after `_condition_ok` has proved the condition's shape, so the lookup cannot raise.
+    """
+    condition = row["unresolved_condition"]
+    return condition is None or condition["control_id"] == row["control_id"]
+
+
 def _row_value_ok(row: dict) -> bool:
     outcome = row["outcome"]
     reason = row["reason_code"]
@@ -390,6 +403,7 @@ def _row_value_ok(row: dict) -> bool:
         and row["accounting_state"] in ACCOUNTING_STATES
         and (outcome is None or _matches(OUTCOME_PATTERN, outcome))
         and _condition_ok(row["unresolved_condition"])
+        and _condition_matches_row(row)
         and (reason is None or _matches(chain.REASON_CODE_PATTERN, reason))
     )
 
@@ -574,6 +588,23 @@ def _package_presence_ok(terminal_state: object, package_bytes: object) -> bool:
     return terminal_state != lifecycle.SEALED
 
 
+def _package_content_ok(
+    entered_state: object, package_bytes: object, terminal_bytes: object
+) -> bool:
+    """False only when a SEALED run's package is not the bytes its record cites.
+
+    T-43-63, GC43-IN-06, D49-06: under SEALED, a present package's sha256 must equal the record's
+    `package_sha256`. A record that does not parse, or whose `package_sha256` is not a string, is
+    unjudgeable here and is left to `_bound_problems`. Never raises.
+    """
+    if entered_state != lifecycle.SEALED or type(package_bytes) is not bytes:
+        return True
+    record = chain._parsed_dict(terminal_bytes)
+    if type(record) is not dict or type(record.get("package_sha256")) is not str:
+        return True
+    return chain.sha256_hex(package_bytes) == record["package_sha256"]
+
+
 def seal_problems(
     *, manifest_bytes: object, events: object, terminal_bytes: object, package_bytes: object
 ) -> tuple[str, ...]:
@@ -584,8 +615,9 @@ def seal_problems(
     has no terminal record; an element that is not a canonical event counts as no event.
     `package_bytes` is the run's `package.json` bytes, or None when it has none, and is required:
     once the single final event is last and its record present, a package must be present exactly
-    when that event entered SEALED, else TERMINAL_PACKAGE_PRESENCE_MISMATCH (R43-16, R43-20). Only
-    presence is judged here, never the package's content, and an unsealed run is not judged on it.
+    when that event entered SEALED, else TERMINAL_PACKAGE_PRESENCE_MISMATCH (R43-16, R43-20). For
+    a SEALED final event the package's sha256 must equal the record's `package_sha256`, else
+    TERMINAL_PACKAGE_CONTENT_MISMATCH (D49-06); an unsealed run is not judged on the package.
     """
     found: set[str] = set()
     if chain.verify_chain(manifest_bytes, events) != ():
@@ -604,4 +636,6 @@ def seal_problems(
         entered_state = final_event.get("entered_state")
         if not globals()["_package_presence_ok"](entered_state, package_bytes):
             found.add(TERMINAL_PACKAGE_PRESENCE_MISMATCH)
+        if not globals()["_package_content_ok"](entered_state, package_bytes, terminal_bytes):
+            found.add(TERMINAL_PACKAGE_CONTENT_MISMATCH)
     return tuple(code for code in SEAL_FINDING_CODES if code in found)

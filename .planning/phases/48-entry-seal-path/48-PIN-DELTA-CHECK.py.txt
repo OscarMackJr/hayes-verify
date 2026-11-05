@@ -1,0 +1,433 @@
+"""Phase 48 pin-delta and record check (plan 48-03 Task 2; HSEAL-01, HSEAL-04, HSEAL-07).
+
+Run from anywhere with the repository's venv interpreter:
+
+    ./.venv/Scripts/python.exe .planning/phases/48-entry-seal-path/48-PIN-DELTA-CHECK.py.txt
+    ./.venv/Scripts/python.exe .planning/phases/48-entry-seal-path/48-PIN-DELTA-CHECK.py.txt \
+        --self-test
+
+The file is named `.py.txt` so the tracked-`*.py` lint pins and sweeps cannot see it.
+
+Real run:
+1. `git rev-list --reverse P0..HEAD -- <crash matrix>` lists the commits that touch the file.
+2. For each commit C, the module-level `AnnAssign` values of `EXPECTED_SEAL_CALL_SITES` and
+   `SEAL_CALL_SITE_SOURCES` in `C~1` and `C` are read with `ast.literal_eval`. C is a pin
+   commit when either value differs. Exactly one pin commit is expected, 48-01 Task 3's.
+3. HEAD's working-file values must equal the Design B target held below (R48-04), and the
+   `_existing_run` list must equal P0's.
+4. Each entry of QUOTES must match its sha256 prefix, and occur as an exact substring of its one
+   source line and of the record. No normalisation of any kind.
+5. The record must hold the agent-readings heading and the phrase `rules on nothing`.
+
+`--self-test` runs the same rule functions over in-memory inputs with five mutations (m1-m5);
+m5 alone reads a real file (44-CONTEXT.md line 150). It prints `SELF-TEST <k>/5`.
+
+Standard library only. `git` runs through argument lists with no shell, using only `rev-list`
+and `show`.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+P0 = "4fb4473fe3"
+EXPECTED_PIN_COMMIT = "aea8725498"
+CRASH_MATRIX = "tests/test_run_service_crash_matrix.py"
+PH = ".planning/phases/48-entry-seal-path"
+RECORD = PH + "/48-SEAL-PATH-RECORD.md"
+C44 = ".planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md"
+PIN_NAMES = ("EXPECTED_SEAL_CALL_SITES", "SEAL_CALL_SITE_SOURCES")
+HEADING = "## Agent readings (agent reading, not a ruling)"
+PHRASE = "rules on nothing"
+
+# Design B target (R48-04), copied from 48-01-PLAN.md § Pre-registered ground truth.
+DESIGN_B: dict[str, object] = {
+    "EXPECTED_SEAL_CALL_SITES": {
+        "_existing_run": [
+            "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
+            "terminal.SVC_RESUME_INPUT_CHANGED",
+            "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
+            "None",
+            None,
+            None,
+        ],
+        "_run_opened": [
+            "code",
+            "terminal.SVC_RESUME_AUTHORIZATION_REFUSED",
+            "terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN",
+            "terminal.SVC_FIXTURE_ASSEMBLY_REFUSED",
+            "terminal.SVC_RUN_RAISED_UNEXPECTEDLY",
+            "terminal.SVC_BOUND_FILES_CHANGED_DURING_RUN",
+            "terminal.SVC_PACKAGE_PUBLISH_REFUSED",
+            "None",
+        ],
+    },
+    "SEAL_CALL_SITE_SOURCES": {
+        ("_existing_run", 0): ("spent",),
+        ("_existing_run", 1): ("drift",),
+        ("_existing_run", 2): ("resume_auth",),
+        ("_existing_run", 3): ("verify",),
+        ("_existing_run", 4): ("verify_failed",),
+        ("_existing_run", 5): ("interrupted",),
+        ("_run_opened", 0): ("input",),
+        ("_run_opened", 1): ("race",),
+        ("_run_opened", 2): ("assembly_changed",),
+        ("_run_opened", 3): ("assembly_refused",),
+        ("_run_opened", 4): ("raised",),
+        ("_run_opened", 5): ("bound_changed",),
+        ("_run_opened", 6): ("package_refused",),
+        ("_run_opened", 7): ("clean", "resume"),
+    },
+}
+
+# (id, source path, source line number, exact text, sha256[:16] of the UTF-8 text).
+# The first nine are the plan's pre-registered QUOTES table. Added at execution: R48-07..10
+# (the 48-03 dispatch: the record quotes the execution rulings too), and R48-03's question
+# and selection lines (Task 2 (B) section 2 copies them byte for byte).
+QUOTES: list[tuple[str, str, int, str, str]] = [
+    (
+        'R48-01',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md',
+        16,
+        '`35 for fixture/corpus/set, 34 drift (Recommended)` -- "SVC_FIXTURE_MANI'
+        'FEST_UNREADABLE (35) for a missing or wrong fixture dir, a different cor'
+        'pus and a retained-set mismatch. SVC_BOUND_FILE_DIGEST_MISMATCH (34) for'
+        " bound-file drift, matching main. Unbound applicability stays 'rebuild d"
+        "iffers', sealing FAILED. No new code, and exit 34 is added to the ruling"
+        '\'s \'33 or 35\'."',
+        '47749af0f377d052',
+    ),
+    (
+        'R48-03',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md',
+        44,
+        '`Accept the race residue (Recommended)` -- "Accept it as a residual race'
+        ': the backstop keeps the outer record honest, and the package-beside-FAI'
+        'LED case needs a concurrent change to the retained set. Recorded verbati'
+        'm, with a threat row carrying accept."',
+        '19d76607a763bbdd',
+    ),
+    (
+        'R48-05',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md',
+        70,
+        '`Keep the existing cause (Recommended)` -- "Keep RETAINED_OUTER_RECORD_A'
+        "BSENT, so the FAILED record is byte-identical to HEAD's. The misnomer is"
+        ' stated in the docstring and in the Phase 51 packet."',
+        '780500790b07141f',
+    ),
+    (
+        'R48-06',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md',
+        83,
+        '`Accept and pin it (Recommended)` -- "Accept the new replay outcome as a'
+        ' consequence of D48-01 and D48-02. A test pins REPLAY_STOP_DIFFERS for t'
+        'hat case, and the change is listed in the Phase 51 packet."',
+        '4c14e774394f09c6',
+    ),
+    (
+        'D48-05',
+        '.planning/phases/48-entry-seal-path/48-CONTEXT.md',
+        60,
+        '"Unbound inputs refuse, run stays open (Recommended)"',
+        '1b378cc400ff38d6',
+    ),
+    (
+        'D44-14a',
+        '.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md',
+        150,
+        'If `package.json` exists without a terminal record, the package is re-ve'
+        'rified by rebuilding it',
+        '14970932b4569d31',
+    ),
+    (
+        'D44-14b',
+        '.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md',
+        151,
+        'from the manifest-bound inputs, as `replay` does (D43-05). If the bytes '
+        'match, the run is sealed',
+        '12479d910b2dbcc2',
+    ),
+    (
+        'D44-14c',
+        '.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md',
+        152,
+        'SEALED from that package; otherwise it is sealed FAILED with the D44-13 '
+        'interrupted code.',
+        'fc2550e033625baa',
+    ),
+    (
+        'D44-14d',
+        '.planning/phases/44-idempotency-single-use-resume-crash-matrix/44-CONTEXT.md',
+        153,
+        'No second package is ever written, and no run ends FAILED beside a valid'
+        ' package.',
+        '8e68568507f83666',
+    ),
+    (
+        'R48-07',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md',
+        22,
+        '`F5-style stand-in (Recommended)` -- "Add tests/test_run_service_duplica'
+        "te.py to 48-01's permitted paths for one change: wrap the disarmed _run "
+        '(:391) in the same stale-read stand-in for store.read_consumed_ids that '
+        'F5 uses, with every assertion unchanged. 48-01 resumes at Task 2 with th'
+        'is node added to the predicted red set."',
+        'b1d9207821f34322',
+    ),
+    (
+        'R48-08',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md',
+        48,
+        '`Script files, rest of v6.1 (Recommended)` -- "For the rest of v6.1, any'
+        ' check or search whose text names a guarded literal (the bare interprete'
+        'r name or the EMS tree path) goes in a scratchpad script file, and the c'
+        'ommand names only the file. Every guard rule still stands; a denial of a'
+        'nything else is still a stop."',
+        '8913fbd4a2b1968e',
+    ),
+    (
+        'R48-09',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md',
+        62,
+        '`Fall through to rebuild (Recommended)` -- "An uncoded error inside the '
+        "pre-check is treated as 'no refusal', so the existing VERIFY rebuild run"
+        's and seals FAILED interrupted as at HEAD. A new test plants it and pins'
+        " that. This is a src change in 48-02's permitted file, with no new code."
+        '"',
+        'bbbf7c8dd766e8d5',
+    ),
+    (
+        'R48-10',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md',
+        88,
+        '`Fall through, pins 3 to 4 (Recommended)` -- "Keep the ruled behaviour: '
+        'an uncoded pre-check error falls through to the rebuild and seals FAILED'
+        ' interrupted. Authorize both handler-count pins going from 3 to 4, and a'
+        "dd test_run_service_ledger.py to 48-02's permitted paths for that one li"
+        'ne. One new test pins the outcome."',
+        '3ef8e209a21beffa',
+    ),
+    (
+        'R48-03-question',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md',
+        40,
+        '**Question as asked:** CR45-W2 residue under concurrency: with the check'
+        ' moved before publish, a retained set that changes between the pre-check'
+        ' and _seal still leaves a package beside a FAILED record (the backstop f'
+        'ires after publish). Roadmap criterion 1 needs that residue accepted ver'
+        'batim if it stays. How should it be ruled?',
+        '22d92b9ad40f0ac9',
+    ),
+    (
+        'R48-03-selected',
+        '.planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md',
+        47,
+        '**Option selected (verbatim):** "Accept the race residue (Recommended)"',
+        '88079ead6a36d873',
+    ),
+]
+
+
+def _git(*arguments: str) -> bytes:
+    if arguments[0] not in ("rev-list", "show"):
+        raise ValueError(arguments[0])
+    done = subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, check=True)
+    return done.stdout
+
+
+def pin_values(text: str) -> dict[str, object]:
+    """The literal values of the two module-level pin `AnnAssign`s (None when absent)."""
+    found: dict[str, object] = {name: None for name in PIN_NAMES}
+    for node in ast.parse(text).body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id in PIN_NAMES
+            and node.value is not None
+        ):
+            found[node.target.id] = ast.literal_eval(node.value)
+    return found
+
+
+def pin_commits(pairs: list[tuple[str, dict, dict]]) -> list[str]:
+    """The commits whose before and after pin values differ."""
+    return [commit for commit, before, after in pairs if before != after]
+
+
+def pin_count_problems(pins: list[str]) -> list[str]:
+    problems = []
+    if len(pins) != 1:
+        problems.append(f"PIN COMMITS {len(pins)}, expected 1")
+    elif not pins[0].startswith(EXPECTED_PIN_COMMIT):
+        problems.append(f"pin commit {pins[0][:10]} is not {EXPECTED_PIN_COMMIT}")
+    return problems
+
+
+def head_problems(head: dict[str, object], p0: dict[str, object]) -> list[str]:
+    problems = []
+    for name in PIN_NAMES:
+        if head.get(name) != DESIGN_B[name]:
+            problems.append(f"HEAD pin differs from Design B: {name}")
+    head_sites = head.get("EXPECTED_SEAL_CALL_SITES")
+    p0_sites = p0.get("EXPECTED_SEAL_CALL_SITES")
+    head_existing = head_sites.get("_existing_run") if isinstance(head_sites, dict) else None
+    p0_existing = p0_sites.get("_existing_run") if isinstance(p0_sites, dict) else None
+    if head_existing is None or head_existing != p0_existing:
+        problems.append("_existing_run list differs from P0")
+    return problems
+
+
+def quote_problems(
+    quotes: list[tuple[str, str, int, str, str]],
+    sources: dict[str, list[str]],
+    record: str,
+) -> list[str]:
+    problems = []
+    for qid, path, line, text, digest in quotes:
+        if hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] != digest:
+            problems.append(f"quote digest differs: {qid}")
+        lines = sources.get(path, [])
+        source_line = lines[line - 1] if 0 < line <= len(lines) else ""
+        if text not in source_line:
+            problems.append(f"quote missing from source: {qid}")
+        if text not in record:
+            problems.append(f"quote missing from record: {qid}")
+    return problems
+
+
+def record_problems(record: str) -> list[str]:
+    problems = []
+    if HEADING not in record.split("\n"):
+        problems.append(f"missing heading: {HEADING}")
+    if PHRASE not in record:
+        problems.append(f"missing phrase: {PHRASE}")
+    return problems
+
+
+def _lines(path: str) -> list[str]:
+    return (ROOT / path).read_bytes().decode("utf-8").split("\n")
+
+
+def real_run() -> int:
+    commits = _git("rev-list", "--reverse", f"{P0}..HEAD", "--", CRASH_MATRIX).decode().split()
+    pairs = []
+    for commit in commits:
+        before = pin_values(_git("show", f"{commit}~1:{CRASH_MATRIX}").decode("utf-8"))
+        after = pin_values(_git("show", f"{commit}:{CRASH_MATRIX}").decode("utf-8"))
+        pairs.append((commit, before, after))
+    pins = pin_commits(pairs)
+    print(f"FILE COMMITS {len(commits)}")
+    for commit in pins:
+        print(f"PIN COMMIT {commit}")
+    print(f"PIN COMMITS {len(pins)}")
+    problems = pin_count_problems(pins)
+    head = pin_values((ROOT / CRASH_MATRIX).read_bytes().decode("utf-8"))
+    p0 = pin_values(_git("show", f"{P0}:{CRASH_MATRIX}").decode("utf-8"))
+    problems += head_problems(head, p0)
+    record = (ROOT / RECORD).read_bytes().decode("utf-8")
+    sources = {path: _lines(path) for path in sorted({quote[1] for quote in QUOTES})}
+    problems += quote_problems(QUOTES, sources, record)
+    problems += record_problems(record)
+    print(f"QUOTES {len(QUOTES)}")
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def self_test() -> int:
+    p0_like = {
+        "EXPECTED_SEAL_CALL_SITES": {
+            "_existing_run": list(DESIGN_B["EXPECTED_SEAL_CALL_SITES"]["_existing_run"]),
+            "_run_opened": ["code", "moved"],
+        },
+        "SEAL_CALL_SITE_SOURCES": dict(DESIGN_B["SEAL_CALL_SITE_SOURCES"]),
+    }
+    design_b = {name: DESIGN_B[name] for name in PIN_NAMES}
+    sources: dict[str, list[str]] = {}
+    for _qid, path, line, text, _digest in QUOTES:
+        lines = sources.setdefault(path, [])
+        while len(lines) < line:
+            lines.append("")
+        lines[line - 1] = "- " + text
+    record = "\n".join(
+        ["# synthetic record", PHRASE, HEADING] + [quote[3] for quote in QUOTES]
+    ) + "\n"
+
+    def everything(pairs, head, quotes, srcs, text) -> list[str]:
+        return (
+            pin_count_problems(pin_commits(pairs))
+            + head_problems(head, p0_like)
+            + quote_problems(quotes, srcs, text)
+            + record_problems(text)
+        )
+
+    one = [(EXPECTED_PIN_COMMIT + "000000", p0_like, design_b)]
+    baseline = everything(one, design_b, QUOTES, sources, record)
+    print(f"BASELINE PROBLEMS {len(baseline)}")
+    for problem in baseline:
+        print(f"  {problem}")
+    if baseline:
+        print("SELF-TEST 0/5")
+        return 1
+
+    r4803 = next(quote[3] for quote in QUOTES if quote[0] == "R48-03")
+    moved = {
+        "EXPECTED_SEAL_CALL_SITES": DESIGN_B["EXPECTED_SEAL_CALL_SITES"],
+        "SEAL_CALL_SITE_SOURCES": dict(DESIGN_B["SEAL_CALL_SITE_SOURCES"]),
+    }
+    moved["SEAL_CALL_SITE_SOURCES"][("_run_opened", 4)] = ("bound_changed",)
+    joined = "rebuilding it from the manifest-bound inputs"
+    joined_quote = (
+        "D44-14-joined",
+        C44,
+        150,
+        joined,
+        hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16],
+    )
+    real_c44 = {C44: _lines(C44)}
+    second = one + [("b" * 10, design_b, moved)]
+    cases = [
+        ("m1", everything(second, design_b, QUOTES, sources, record), "PIN COMMITS 2, expected 1"),
+        (
+            "m2",
+            everything(one, design_b, QUOTES, sources, record.replace(r4803, "")),
+            "quote missing from record: R48-03",
+        ),
+        (
+            "m3",
+            everything(one, moved, QUOTES, sources, record),
+            "HEAD pin differs from Design B: SEAL_CALL_SITE_SOURCES",
+        ),
+        (
+            "m4",
+            everything(one, design_b, QUOTES, sources, record.replace(HEADING + "\n", "")),
+            f"missing heading: {HEADING}",
+        ),
+        (
+            "m5",
+            quote_problems([joined_quote], real_c44, joined),
+            "quote missing from source: D44-14-joined",
+        ),
+    ]
+    passed = 0
+    seen: set[str] = set()
+    for name, problems, expected in cases:
+        ok = expected in problems and expected not in seen
+        seen.add(expected)
+        passed += ok
+        print(f"{name} {'MATCHED' if ok else 'NOT MATCHED'}: {expected}")
+        for problem in problems:
+            print(f"  got: {problem}")
+    print(f"SELF-TEST {passed}/5")
+    return 0 if passed == 5 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(self_test() if "--self-test" in sys.argv[1:] else real_run())

@@ -85,3 +85,9 @@ One question was asked in the main session on 2026-11-05.
 R49-06 admits exactly the two named determinism nodes, and only as `subprocess.TimeoutExpired`
 failures of the existing g49.txt output. Any other failure or error, a rerun, or any change to a
 test or src file is a new stop.
+
+**Correction (orchestrator, after the ruling).** The preamble above and the question as asked both
+say the file's "other 11 nodes" passed in the orchestrator's solo run. The run's output reads
+`2 failed, 12 passed in 380.18s (0:06:20)`: 12 other nodes passed, not 11. The 49-06 executor found
+the discrepancy. The question is kept verbatim as asked. The ruling admits only the two named nodes,
+so the count does not change what it covers.

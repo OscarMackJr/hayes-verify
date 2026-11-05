@@ -15,7 +15,10 @@ What this proves.
 * SC5, static half: the entry's first-party closure (the measured 15 modules plus the entry) names
   no environment-variable reader, and its module-location reads, including the path-resolving
   calls (R43-15), are exactly the fifteen measured `(module, name, line)` sites under eight
-  `(module, name)` pairs (GC43-WR-02).
+  `(module, name)` pairs (GC43-WR-02). The location gate sees a location name by name: as an
+  attribute, a bare name, an `ImportFrom` alias, or a constant (or `+`-folded constant) string
+  argument of `getattr` / `__import__`; a name computed any other way is not seen (GC43B-IN-01,
+  R49-02).
 * The entry writes only through the store (D43-01), reads no clock, spells no Phase 15 discovery
   token and no outcome token, catches `Exception` exactly once and never more broadly, and every
   stop code it references is in the terminal module's `STATE_OF_CODE` (D43-12).
@@ -205,9 +208,49 @@ def environment_variable_reads(paths: dict[str, Path]) -> list[tuple[str, str]]:
     return _named_reads(paths, ENVIRONMENT_VARIABLE_NAMES)
 
 
+def _folded_string(node: ast.AST) -> str | None:
+    """A str constant, or a `+` of two foldable operands; anything else is None (no eval)."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _folded_string(node.left)
+        right = _folded_string(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def _indirect_location_nodes(tree: ast.AST, names: frozenset[str]) -> list[tuple[str, int]]:
+    """`(name, line)` for an `ImportFrom` alias, or a folded `getattr` / `__import__` string.
+
+    By name (R49-02): a `getattr` second argument or an `__import__` first argument is a hit only
+    when it folds to a str in `names`; any other string argument is not.
+    """
+    hits: list[tuple[str, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            hits.extend((alias.name, node.lineno) for alias in node.names if alias.name in names)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            argument: ast.AST | None = None
+            if node.func.id == "getattr" and len(node.args) >= 2:
+                argument = node.args[1]
+            elif node.func.id == "__import__" and len(node.args) >= 1:
+                argument = node.args[0]
+            value = None if argument is None else _folded_string(argument)
+            if value is not None and value in names:
+                hits.append((value, node.lineno))
+    return hits
+
+
 def module_location_reads(paths: dict[str, Path]) -> list[tuple[str, str]]:
     """Every `(module, name)` reading the module location, the working directory or home."""
-    return _named_reads(paths, LOCATION_NAMES)
+    hits = set(_named_reads(paths, LOCATION_NAMES))
+    for module_name, path in paths.items():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        hits.update(
+            (module_name, name) for name, _line in _indirect_location_nodes(tree, LOCATION_NAMES)
+        )
+    return sorted(hits)
 
 
 def module_location_sites(paths: dict[str, Path]) -> list[tuple[str, str, int]]:
@@ -220,6 +263,10 @@ def module_location_sites(paths: dict[str, Path]) -> list[tuple[str, str, int]]:
                 sites.append((module_name, node.id, node.lineno))
             elif isinstance(node, ast.Attribute) and node.attr in LOCATION_NAMES:
                 sites.append((module_name, node.attr, node.lineno))
+        sites.extend(
+            (module_name, name, line)
+            for name, line in _indirect_location_nodes(tree, LOCATION_NAMES)
+        )
     return sorted(sites)
 
 
@@ -513,7 +560,46 @@ def test_the_location_gate_reports_each_path_resolving_call(tmp_path: Path) -> N
         assert (full, expected) not in MEASURED_LOCATION_READS, name
 
 
-def test_the_location_site_gate_is_load_bearing(monkeypatch, tmp_path: Path) -> None:
+def test_the_location_gate_reports_aliased_and_dynamic_spellings(tmp_path: Path) -> None:
+    """B-01 (GC43B-IN-01, R49-02): an `ImportFrom` alias and a folded `getattr` string, by name.
+
+    `_named_reads` is blind to both plants, so the new branch is the one that sees them. A
+    `getattr` string naming no location member gains no site.
+    """
+    name = "hayes_verify.run_service_store"
+    text = (SRC / "run_service_store.py").read_text(encoding="utf-8")
+    clean = {name: _write(tmp_path, "store_copy.py", text)}
+    planted_line = len(text.splitlines()) + 1
+    measured = [site for site in MEASURED_LOCATION_SITES if site[0] == name]
+    assert module_location_sites(clean) == measured
+    plants = {
+        "alias": (
+            "from o" + "s.path im" + "port " + "real" + "path\n",
+            "real" + "path",
+        ),
+        "folded": (
+            "_PLANT = get" + 'attr(Path("b"), "abs" + "olute")()\n',
+            "abso" + "lute",
+        ),
+    }
+    for label, (line, expected) in plants.items():
+        planted = {name: _write(tmp_path, f"store_{label}.py", text + line)}
+        assert module_location_sites(planted) == sorted(
+            measured + [(name, expected, planted_line)]
+        ), label
+        assert _named_reads(planted, LOCATION_NAMES) == _named_reads(clean, LOCATION_NAMES), label
+    unnamed_line = "_PLANT = get" + 'attr(_x, "st_reparse_tag")\n'
+    unnamed = {name: _write(tmp_path, "store_unnamed.py", text + unnamed_line)}
+    assert module_location_sites(unnamed) == measured
+    assert module_location_reads(unnamed) == module_location_reads(clean)
+
+
+def test_the_location_site_gate_is_load_bearing(tmp_path: Path) -> None:
+    """The site gate grows by exactly each planted site, over all 8 measured pairs.
+
+    The plant matrix replaces the self-referential `setitem` leg (GC43B-IN-02, D49-08): each
+    `(module, name)` of `MEASURED_LOCATION_READS` is planted once into a copy of its module.
+    """
     name = "hayes_verify.run_service_store"
     text = (SRC / "run_service_store.py").read_text(encoding="utf-8")
     clean = {name: _write(tmp_path, "store_copy.py", text)}
@@ -528,15 +614,25 @@ def test_the_location_site_gate_is_load_bearing(monkeypatch, tmp_path: Path) -> 
         measured + [(name, "abso" + "lute", planted_line)]
     )
     assert module_location_reads(planted) == module_location_reads(clean)
-
-    def collapsed(paths: dict[str, Path]) -> list[tuple[str, str, int]]:
-        return sorted({(module, found, 0) for module, found in module_location_reads(paths)})
-
-    monkeypatch.setitem(globals(), "module_location_sites", collapsed)
-    assert module_location_sites(planted) == module_location_sites(clean)
-    monkeypatch.undo()
-    assert module_location_sites(planted) != module_location_sites(clean)
     assert module_location_sites(clean) == measured
+
+    ran = 0
+    for module, read in sorted(MEASURED_LOCATION_READS):
+        stem = module.rsplit(".", 1)[-1]
+        source = (SRC / f"{stem}.py").read_text(encoding="utf-8")
+        plant_text = f"_PLANT = {read}\n" if read == _LOCATION else f"_PLANT = _x.{read}\n"
+        copy = {module: _write(tmp_path, f"{stem}_{read}_copy.py", source)}
+        plant = {module: _write(tmp_path, f"{stem}_{read}_plant.py", source + plant_text)}
+        line = len(source.splitlines()) + 1
+        expected = [site for site in MEASURED_LOCATION_SITES if site[0] == module]
+        assert module_location_sites(copy) == expected, (module, read)
+        assert module_location_sites(plant) == sorted(expected + [(module, read, line)]), (
+            module,
+            read,
+        )
+        assert module_location_reads(plant) == module_location_reads(copy), (module, read)
+        ran += 1
+    assert ran == 8
 
 
 def test_the_new_modules_discover_nothing_from_file_cwd_or_environment() -> None:

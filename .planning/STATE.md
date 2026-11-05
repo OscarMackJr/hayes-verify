@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v6.1
 milestone_name: DEMO-4 Hardening
 status: planning
-stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start rulings Q1-Q13 verbatim in .planning/v6.1-MILESTONE-START-RULINGS.md - ce9c845473, 1fa1b9a3b5, 9e06f86488 - and not restated here; 31 requirements at e88d9da985; 5 phases 47-51). Phase 47 context gathered 2026-11-04 (47-CONTEXT.md, D47-01..06, c8cbc4a60d; developer selections verbatim in 47-DISCUSSION-LOG.md). Phase 47 planned 2026-11-04 (2 plans, 2 waves; plan-checker passed after 2 revision rounds; research skipped by developer selection). PHASE 47 COMPLETE 2026-11-04: 2/2 plans, rulings R47-01/R47-02 in 47-RULINGS-EXECUTE.md, verified passed 4/4 (47-VERIFICATION.md), HGOV-01..03 ticked by hand. Phase 48 context gathered 2026-11-04 (48-CONTEXT.md, D48-01..08). Phase 48 researched and planned 2026-11-04 (R48-01..06 in 48-RULINGS-PLAN.md; 3 plans, 3 waves; plan-checker passed in round 2). PHASE 48 COMPLETE 2026-11-04: 4/4 plans (gap plan 48-04 closed review Critical CR48-01), rulings R48-01..13 (48-RULINGS-PLAN.md, 48-RULINGS-EXECUTE.md), review 48-REVIEW.md, verified passed 5/5 (48-VERIFICATION.md), HSEAL-01..07 ticked by hand; IN48-01..05 and the alias-reference residue carried to the Phase 51 gate. Phase 49 context gathered 2026-11-04 (49-CONTEXT.md, D49-01..12, 004e428393; 32 items ruled in 12 questions, verbatim in 49-DISCUSSION-LOG.md; one new code authorized, TERMINAL_PACKAGE_CONTENT_MISMATCH). Phase 49 researched and planned 2026-11-05 (R49-01..03 in 49-RULINGS-PLAN.md, 227b037dcb; 6 plans, 6 sequential waves, 220e4a7c47 + revision f770f58012; pre-registration 49-PREREGISTRATION.md; plan-checker passed in round 2, 61/61 threat rows). Next - /gsd-execute-phase 49; each phase asks its own design forks (Q9), each plan names its permitted paths (Q7). v6.0 shipped 2026-11-04 at a8089c902c (local tag v6.0). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
+stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start rulings Q1-Q13 verbatim in .planning/v6.1-MILESTONE-START-RULINGS.md - ce9c845473, 1fa1b9a3b5, 9e06f86488 - and not restated here; 31 requirements at e88d9da985; 5 phases 47-51). Phase 47 context gathered 2026-11-04 (47-CONTEXT.md, D47-01..06, c8cbc4a60d; developer selections verbatim in 47-DISCUSSION-LOG.md). Phase 47 planned 2026-11-04 (2 plans, 2 waves; plan-checker passed after 2 revision rounds; research skipped by developer selection). PHASE 47 COMPLETE 2026-11-04: 2/2 plans, rulings R47-01/R47-02 in 47-RULINGS-EXECUTE.md, verified passed 4/4 (47-VERIFICATION.md), HGOV-01..03 ticked by hand. Phase 48 context gathered 2026-11-04 (48-CONTEXT.md, D48-01..08). Phase 48 researched and planned 2026-11-04 (R48-01..06 in 48-RULINGS-PLAN.md; 3 plans, 3 waves; plan-checker passed in round 2). PHASE 48 COMPLETE 2026-11-04: 4/4 plans (gap plan 48-04 closed review Critical CR48-01), rulings R48-01..13 (48-RULINGS-PLAN.md, 48-RULINGS-EXECUTE.md), review 48-REVIEW.md, verified passed 5/5 (48-VERIFICATION.md), HSEAL-01..07 ticked by hand; IN48-01..05 and the alias-reference residue carried to the Phase 51 gate. Phase 49 context gathered 2026-11-04 (49-CONTEXT.md, D49-01..12, 004e428393; 32 items ruled in 12 questions, verbatim in 49-DISCUSSION-LOG.md; one new code authorized, TERMINAL_PACKAGE_CONTENT_MISMATCH). Phase 49 researched and planned 2026-11-05 (R49-01..03 in 49-RULINGS-PLAN.md, 227b037dcb; 6 plans, 6 sequential waves, 220e4a7c47 + revision f770f58012; pre-registration 49-PREREGISTRATION.md; plan-checker passed in round 2, 61/61 threat rows). PHASE 49 COMPLETE 2026-11-05: 6/6 plans, rulings R49-01..06 (49-RULINGS-PLAN.md, 49-RULINGS-EXECUTE.md), gate passed under R49-03 + R49-06 (4 known failures carried to the Phase 51 gate), review 49-REVIEW.md 0 critical (CR49-W1..W5, I1..I3 carried as debt, 49-REVIEW-DISPOSITION.md), verified passed 5/5 (49-VERIFICATION.md), nine requirements ticked by hand. Next - /gsd-discuss-phase 50; each phase asks its own design forks (Q9), each plan names its permitted paths (Q7). v6.0 shipped 2026-11-04 at a8089c902c (local tag v6.0). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-05
-last_activity_desc: 49-06 executed (gate 4 failed/2636 passed, passes under R49-03 + R49-06; record f8662d2902); next code review, verify, close if passed, discuss 50 (developer, unattended).
+last_activity_desc: Phase 49 complete (6/6; review 0 critical, CR49-W1..W5/I1..I3 carried; verified passed 5/5; HCON/HSTO/HTRM/HRET ticked by hand c9aea8d42a); next /gsd-discuss-phase 50.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 12
   completed_plans: 12
-  percent: 40
+  percent: 60
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-11-04: Phase 47 planned, 2 plans (47-01..02) -> plans 0/2; percent unchanged (phases).
@@ -35,6 +35,7 @@ progress:
 # 2026-11-05: 49-04 executed (SUMMARY committed; ROADMAP 4/6 In Progress) -> plans 10/12; percent unchanged (phases).
 # 2026-11-05: 49-05 executed after two stops (R49-04, R49-05 in 49-RULINGS-EXECUTE.md; SUMMARY committed; ROADMAP 5/6 In Progress) -> plans 11/12; percent unchanged (phases).
 # 2026-11-05: 49-06 executed after one stop (R49-06 in 49-RULINGS-EXECUTE.md; SUMMARY committed; ROADMAP 6/6 In Progress) -> plans 12/12; phase not yet verified, percent unchanged (phases).
+# 2026-11-05: Phase 49 Complete (6/6, ROADMAP Progress row; 49-VERIFICATION.md passed 5/5) -> completed_phases 3 of 5, plans 12/12, percent 3/5 = 60.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -197,9 +198,9 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 49 of 47-51 (Contract, Store, Terminal & Retained Hardening) — not started; Phases 47-48 complete
+Phase: 50 of 47-51 (Test Governance, Expected Failures & Nyquist) — not started; Phases 47-49 complete
 Plan: 6 of 6 executed (49-01..49-06; 6 sequential waves)
-Status: Executing Phase 49 (49-01..49-06 done 2026-11-05; rulings R49-04/R49-05/R49-06); next is the code review and verification
+Status: Phase 49 complete 2026-11-05 (verified passed 5/5; review 0 critical); next is /gsd-discuss-phase 50
 Last activity: 2026-11-04 — v6.1 roadmap approved (Q13)
 
 *Prior position (v6.0), retained as written; it predates the rest of the v6.0 execution and the

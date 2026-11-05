@@ -272,7 +272,7 @@ edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 48: Entry Seal Path** - The run entry's pre-publish and seal path is made sound against
   CR45-W2, CR43-08, CR43-07, WR44-03, T-44-136 and W1 per the developer's rulings, with the crash-matrix
   seal call-site pin changed once
-- [ ] **Phase 49: Contract, Store, Terminal & Retained Hardening** - Request identity, store publish,
+- [x] **Phase 49: Contract, Store, Terminal & Retained Hardening** - Request identity, store publish,
   the seal cross-check and the retained module are hardened item by item, each fixed with a named test
   or recorded, per the developer's rulings
 - [ ] **Phase 50: Test Governance, Expected Failures & Nyquist** - The crash-matrix governance gaps and
@@ -2314,7 +2314,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
-| 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | In Progress | - |
+| 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |
 

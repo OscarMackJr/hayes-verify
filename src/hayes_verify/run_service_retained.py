@@ -344,7 +344,7 @@ def _source_names_retained(source: object) -> bool:
     if re.fullmatch(_FIXTURE_SOURCE_ALLOWLIST, source) is None:
         return True
     for segment in source[len("fixture:") :].split("/"):
-        if segment.lower().replace(".", "").replace("_", "").replace("-", "") == "retained":
+        if re.sub("[._-]", "", segment.lower()) == "retained":
             return True
     return False
 

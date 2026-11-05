@@ -35,6 +35,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import json
+import sys
 import types
 from pathlib import Path
 from typing import Final
@@ -135,6 +136,47 @@ def _refusal_code(root: Path, base: dict) -> str | None:
     return None
 
 
+# CR45R3-W1 (45-REVIEW-3.md): the eight replacements of `fixture:retained/` that escaped the
+# lower-cased segment check. D49-10 refuses each through the allowlist or the normalised segment.
+LOOK_ALIKE_VARIANTS: Final[tuple[str, ...]] = (
+    "fixture: retained/",
+    "fixture:retained /",
+    "fixture:retained./",
+    "fixture:retained_/",
+    "fixture:re-tained/",
+    "fixture:retained\u200b/",
+    "fixture:ret\u0430ined/",
+    "fixture:retained%2F/",
+)
+ALLOWLIST_TEXT: Final[str] = "fixture:[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*"
+RUN_FIXTURE_MANIFESTS: Final[tuple[Path, ...]] = tuple(
+    Path(__file__).resolve().parent / "demo3_run_fixtures" / name / "manifest.json"
+    for name in ("clean", "mismatch")
+)
+
+
+def _look_alike_directory(tmp_path: Path, root: Path, spelling: str) -> Path:
+    """A copy of the set's materialised manifest whose `fixture:retained/` prefixes are spelled
+    `spelling`, built as `_variant_directory` builds a variant."""
+    number = len(list(tmp_path.glob("look-alike-*")))
+    directory = tmp_path / f"look-alike-{number}"
+    directory.mkdir()
+    manifest = json.loads((root / "materialised" / "manifest.json").read_bytes())
+    for record in manifest["records"]:
+        record["source"] = record["source"].replace("fixture:retained/", spelling)
+    (directory / "manifest.json").write_bytes(chain.record_bytes(manifest))
+    return directory
+
+
+def _deep_set(tmp_path: Path, name: str) -> tuple[Path, dict]:
+    """A stage-1 set whose materialised manifest nests arrays far past the recursion limit."""
+    built = stage1.build_retained_set(tmp_path / name)
+    depth = sys.getrecursionlimit() * 100
+    nested = ("[" * depth + "]" * depth).encode("ascii")
+    (built["root"] / "materialised" / "manifest.json").write_bytes(nested)
+    return built["root"], built["base_manifest"]
+
+
 # ---------------------------------------------------------------------------------------------
 # CR45R2-W1: alias spellings and the supplied list
 # ---------------------------------------------------------------------------------------------
@@ -188,6 +230,75 @@ def test_source_names_retained_is_load_bearing(tmp_path: Path) -> None:
     restored = _run(restored_store, restored_repository, fixture_directory=directory)
     assert restored["reason_code"] == REFUSED_BEFORE_A_RUN, restored
     assert _files_under(restored_store) == []
+    # D49-10 leg: the HEAD body (lower-cased segment equality only) misses a look-alike.
+    dotted = _look_alike_directory(tmp_path, root, "fixture:retained./")
+    look_alike = fixture_run.load_fixture(dotted)
+    assert retained.carries_retained_alias(look_alike) is True
+    head_body = pytest.MonkeyPatch()
+    try:
+        head_body.setattr(
+            retained,
+            "_source_names_retained",
+            lambda source: type(source) is str
+            and source.lower().startswith("fixture:")
+            and "retained" in {part.lower() for part in source[len("fixture:") :].split("/")},
+        )
+        assert retained.carries_retained_alias(look_alike) is False
+    finally:
+        head_body.undo()
+    assert retained.carries_retained_alias(look_alike) is True
+
+
+def test_fixture_source_look_alikes_are_refused(tmp_path: Path) -> None:
+    """D49-10, CR45R3-W1: each of the eight look-alike spellings is a retained alias; stage two of
+    a fixture-only call raises RETAINED_OUTER_RECORD_ABSENT, and a fresh run answers exit 35 with
+    nothing written."""
+    root = _set(tmp_path, "set")
+    driven = 0
+    for spelling in LOOK_ALIKE_VARIANTS:
+        directory = _look_alike_directory(tmp_path, root, spelling)
+        manifest = fixture_run.load_fixture(directory)
+        assert any(spelling in record["source"] for record in manifest["records"]), spelling
+        assert retained.carries_retained_alias(manifest) is True, spelling
+        with pytest.raises(retained.RetainedSetRefusedError) as raised:
+            entry._stage_two_arguments({"fixture_directory": directory})
+        assert raised.value.code == "RETAINED_OUTER_RECORD_ABSENT", spelling
+        store_root, repository_root = _case(tmp_path)
+        envelope = _run(store_root, repository_root, fixture_directory=directory)
+        assert envelope["terminal_state"] is None and envelope["run_id"] is None, spelling
+        assert envelope["reason_code"] == REFUSED_BEFORE_A_RUN, (spelling, envelope)
+        assert entry.exit_code_of(envelope) == 35, spelling
+        assert _files_under(store_root) == [], spelling
+        driven += 1
+    assert driven == 8
+
+
+def test_every_existing_fixture_source_passes_the_allowlist() -> None:
+    """D49-10: the 24 distinct `fixture:` sources of the two run-service fixture manifests are
+    not retained aliases (case kept: `README.md`, `CODEOWNERS` and `.github/...` pass)."""
+    sources = set()
+    for path in RUN_FIXTURE_MANIFESTS:
+        manifest = json.loads(path.read_bytes().decode("utf-8"))
+        for key in ("records", "supplied"):
+            for item in manifest.get(key, []):
+                source = item.get("source")
+                if type(source) is str and source.startswith("fixture:"):
+                    sources.add(source)
+    assert len(sources) == 24, sorted(sources)
+    for source in sorted(sources):
+        assert retained._source_names_retained(source) is False, source
+
+
+def test_the_alias_normaliser_docstring_states_the_allowlist() -> None:
+    """D49-10, HRET-02: both docstrings state the allowlist and the normalised-segment rule, and
+    neither claims "any spelling"."""
+    assert retained._FIXTURE_SOURCE_ALLOWLIST == ALLOWLIST_TEXT
+    for function in (retained._source_names_retained, retained.carries_retained_alias):
+        text = " ".join(function.__doc__.split())
+        assert ALLOWLIST_TEXT in text, function.__name__
+        assert "retained" in text, function.__name__
+        assert "stripped of `.`, `_` and `-`" in text, function.__name__
+        assert "any spelling" not in text, function.__name__
 
 
 # ---------------------------------------------------------------------------------------------
@@ -237,6 +348,30 @@ def test_the_verifier_read_error_conversion_is_load_bearing(tmp_path: Path) -> N
     try:
         disarm.setattr(retained, "_READ_ERRORS", ())
         with pytest.raises(TypeError):
+            retained.verify_retained_set(root, base)
+    finally:
+        disarm.undo()
+    assert _refusal_code(root, base) == "RETAINED_SET_UNREADABLE"
+
+
+def test_deeply_nested_retained_json_is_unreadable_not_a_traceback(tmp_path: Path) -> None:
+    """CR45-I4, CR45R3-I1, D49-11: JSON nested past the recursion limit is
+    RETAINED_SET_UNREADABLE."""
+    root, base = _deep_set(tmp_path, "deep")
+    assert _refusal_code(root, base) == "RETAINED_SET_UNREADABLE"
+
+
+def test_the_recursion_error_conversion_is_load_bearing(tmp_path: Path) -> None:
+    """S9: with `_READ_ERRORS` rebound to the six entries without RecursionError, the deep set
+    escapes as RecursionError; restored, it is coded again."""
+    root, base = _deep_set(tmp_path, "deep")
+    assert _refusal_code(root, base) == "RETAINED_SET_UNREADABLE"
+    six = tuple(error for error in retained._READ_ERRORS if error is not RecursionError)
+    assert len(six) == 6
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(retained, "_READ_ERRORS", six)
+        with pytest.raises(RecursionError):
             retained.verify_retained_set(root, base)
     finally:
         disarm.undo()

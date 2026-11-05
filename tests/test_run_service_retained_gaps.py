@@ -232,6 +232,61 @@ def test_provenance_reads_ok_is_load_bearing(tmp_path: Path) -> None:
     assert _cause(root, base) == "RETAINED_SET_UNREADABLE"
 
 
+# T-45-62, D49-09: the recorded retained responses of the one DEMO-1B run (12 provenance files).
+RECORDED_RETAINED_RESPONSES: Final[Path] = (
+    Path(__file__).resolve().parent.parent
+    / "evidence"
+    / "demo1a_runs"
+    / "demo1b-riskmvp-42aa362c7698"
+    / "retained_responses"
+)
+
+
+def test_a_retained_response_with_a_forged_method_is_refused(tmp_path: Path) -> None:
+    """T-45-62, D49-09: a provenance `method` other than the str "GET" is RETAINED_SET_UNREADABLE,
+    while every recorded provenance file (12 of 12) carries "GET"."""
+    plants = (("post", "POST"), ("lower_get", "get"), ("non_string", None))
+    for name, method in plants:
+        root, base = _fresh(tmp_path, "method_" + name)
+        assert _cause(root, base) is None, name
+        _plant_provenance(root, "RESP-0004", {"method": method})
+        assert _cause(root, base) == "RETAINED_SET_UNREADABLE", name
+    records = sorted(RECORDED_RETAINED_RESPONSES.glob("*.json"))
+    assert len(records) == 12, [path.name for path in records]
+    for path in records:
+        assert json.loads(path.read_bytes().decode("utf-8"))["method"] == "GET", path.name
+
+
+def test_provenance_method_check_is_load_bearing(tmp_path: Path) -> None:
+    """S9: with `_provenance_reads_ok` rebound to its status/error-only body, a "POST" plant
+    verifies; restored, it is refused again (D49-09)."""
+    root, base = _fresh(tmp_path, "set")
+    _plant_provenance(root, "RESP-0004", {"method": "POST"})
+    assert _cause(root, base) == "RETAINED_SET_UNREADABLE"
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(
+            retained,
+            "_provenance_reads_ok",
+            lambda record: type(record["status"]) is int
+            and record["status"] == 200
+            and record["error"] is None,
+        )
+        assert _cause(root, base) is None
+    finally:
+        disarm.undo()
+    assert _cause(root, base) == "RETAINED_SET_UNREADABLE"
+
+
+def test_a_none_retained_directory_is_a_binding_refusal() -> None:
+    """CR45-I3, D49-11: a None `retained_set_directory` at stage two is
+    RETAINED_SET_BINDING_DIFFERS, not the TypeError of `Path(None)`."""
+    arguments = {"retained_set_directory": None, "fixture_directory": CLEAN_DIRECTORY}
+    with pytest.raises(retained.RetainedSetRefusedError) as raised:
+        entry._stage_two_arguments(arguments)
+    assert raised.value.code == retained.RETAINED_SET_BINDING_DIFFERS
+
+
 # ---------------------------------------------------------------------------------------------
 # CR45-C1 and CR45-W6: a fixture-only run never seals the inner document
 # ---------------------------------------------------------------------------------------------

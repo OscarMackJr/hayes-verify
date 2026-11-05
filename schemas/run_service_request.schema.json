@@ -68,7 +68,7 @@
     "target_repository": {
       "description": "The target as the URL form https://github.com/<owner>/<name>.",
       "maxLength": 200,
-      "pattern": "^(?!.*\\n)https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "pattern": "^(?!.*\\n)(?!.*\\.git$)https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
       "type": "string"
     }
   },

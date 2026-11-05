@@ -61,8 +61,15 @@ LEGAL_TRANSITIONS: Final[frozenset[tuple[str, str]]] = frozenset(
 
 
 def is_legal(from_state: str, to_state: str) -> bool:
-    """True exactly when entering `to_state` from `from_state` is a ruled transition."""
-    return (from_state, to_state) in LEGAL_TRANSITIONS
+    """True exactly when entering `to_state` from `from_state` is a ruled transition.
+
+    A non-str state is never legal, so the predicate is total and never raises (IN41-03).
+    """
+    return (
+        type(from_state) is str
+        and type(to_state) is str
+        and (from_state, to_state) in LEGAL_TRANSITIONS
+    )
 
 
 def derive_state(entered: tuple[str, ...]) -> str | None:
@@ -70,6 +77,7 @@ def derive_state(entered: tuple[str, ...]) -> str | None:
 
     A list is a caller error (a store must hand over an immutable tuple) and raises TypeError.
     Unknown strings and non-strings are simply not legal steps, so they refuse the derivation.
+    RECEIVED is the implicit start and is never itself an entered state (IN41-04).
     """
     if type(entered) is not tuple:
         raise TypeError("entered states must be a tuple")

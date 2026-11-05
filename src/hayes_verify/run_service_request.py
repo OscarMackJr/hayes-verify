@@ -9,6 +9,9 @@ whose predicates are looked up by name at call time (D41-06):
   control list and the EMS authority pin equal the approved values injected below;
 * stage 3, run authorization, is added by plan 41-04.
 
+The chains look predicates up through `globals()` at call time by design, so a test can rebind one
+predicate in memory to prove it load-bearing (IN41-02).
+
 The EMS authority pin names the pinned applicability source. The run authorization id names the
 permission to run. The two are kept apart: neither stands in for the other.
 
@@ -51,7 +54,7 @@ EMS_PIN_FIELDS: Final[frozenset[str]] = frozenset(
 )
 
 TARGET_REPOSITORY_PATTERN: Final[str] = (
-    "https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
+    "(?!.*\\.git$)https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
 )
 TARGET_REPOSITORY_MAX_LENGTH: Final[int] = 200
 COMMIT_SHA_PATTERN: Final[str] = "[0-9a-f]{40}"
@@ -195,6 +198,8 @@ def _control_set_matches(request: object) -> bool:
     value = _field(request, "control_ids")
     if type(value) is not list or not all(type(item) is str for item in value):
         return False
+    # IN41-01: belt and braces, since equality with the approved tuple already implies
+    # distinctness; kept so the predicate stays correct if the approved list ever changes.
     return len(set(value)) == len(value) and sorted(value) == sorted(APPROVED_CONTROL_IDS)
 
 
@@ -275,7 +280,11 @@ def canonical_text(document: object) -> str:
 
 
 def identity_of(request: object) -> dict:
-    """The six identity members of a stage-1-valid request, control ids sorted."""
+    """The six identity members of a stage-1-valid request, control ids sorted.
+
+    It mints an identity for any request that passes stage 1, including one stage 2 then refuses
+    (IN41-07).
+    """
     code = check_request(request)
     if code is not None:
         raise ValueError(f"request refused before identity: {code}")
@@ -295,12 +304,20 @@ def identity_of(request: object) -> dict:
 
 
 def request_digest(request: object) -> str:
-    """The sha256 hex of the canonical text of the request's identity, encoded as UTF-8."""
+    """The sha256 hex of the canonical text of the request's identity, encoded as UTF-8.
+
+    It mints a digest for any request that passes stage 1, including one stage 2 then refuses
+    (IN41-07).
+    """
     return hashlib.sha256(canonical_text(identity_of(request)).encode("utf-8")).hexdigest()
 
 
 def run_id_for(request: object) -> str:
-    """`RUN_ID_PREFIX` followed by the full 64-hex request digest (D41-02)."""
+    """`RUN_ID_PREFIX` followed by the full 64-hex request digest (D41-02).
+
+    It mints an id for any request that passes stage 1, including one stage 2 then refuses
+    (IN41-07).
+    """
     return RUN_ID_PREFIX + request_digest(request)
 
 

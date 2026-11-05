@@ -106,8 +106,10 @@ Rulings applied:
 * R43-04: only after CONSUMED, an uncoded `Exception` raised before the coded seals seals FAILED
   with SVC_RUN_RAISED_UNEXPECTEDLY and a null cause. A failure inside a coded seal, or after the
   package publish, escapes `run`, and `main` answers it with one envelope
-  SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36 (D48-03, D48-04). An interrupt outside `Exception` is
-  never caught, and before CONSUMED nothing is caught.
+  SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36 (D48-03, D48-04). On VERIFY_PACKAGE_THEN_SEAL, an
+  uncoded error inside `_existing_run`'s input pre-check is answered as no refusal, so the
+  rebuild runs (R48-09, R48-10). An interrupt outside `Exception` is never caught, and before
+  CONSUMED nothing is caught.
 * R43-08: a demo3 refusal from `build_document`, including its post-evaluation refusals, seals
   FAILED with SVC_FIXTURE_ASSEMBLY_REFUSED and the demo3 code as `cause_code`.
 * R43-11: SC1 is read in two classes. An accepted run ends in exactly one sealed terminal record.
@@ -1146,12 +1148,13 @@ def _verify_inputs_refusal(
     inputs that are not the bound ones are refused here instead of sealing FAILED. First match,
     each helper looked up by name at call time: bound-file drift is
     SVC_BOUND_FILE_DIGEST_MISMATCH (exit 34, `main`'s order); a missing or unreadable fixture
-    directory, a fixture corpus other than the manifest's `fixture_corpus_sha256`, and a
-    retained set omitted, other or mismatched (`_retained_target_problem`) are
-    SVC_FIXTURE_MANIFEST_UNREADABLE (exit 35). Each refusal leaves the consumed run unsealed
-    for a later invocation with the bound inputs. Unbound applicability records are
-    deliberately not inspected here, so they stay "a bound rebuild differs" and seal FAILED
-    (R48-01). It reads no file itself; the helpers it calls do not raise.
+    directory, a fixture corpus other than the manifest's `fixture_corpus_sha256`, a retained
+    set omitted, other or mismatched (`_retained_target_problem`), and a set supplied for a run
+    that binds none (CR45R2-W3, CR48-01) are SVC_FIXTURE_MANIFEST_UNREADABLE (exit 35). Each
+    refusal leaves the consumed run unsealed for a later invocation with the bound inputs.
+    Unbound applicability records are deliberately not inspected here, so they stay "a bound
+    rebuild differs" and seal FAILED (R48-01). It reads no file itself. The helpers it calls are
+    not expected to raise; an uncoded error is answered by the caller as no refusal (R48-09).
     """
     if not globals()["_bound_files_unchanged"](repository_root):
         return SVC_BOUND_FILE_DIGEST_MISMATCH
@@ -1159,6 +1162,9 @@ def _verify_inputs_refusal(
     if digest is None:
         return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE
     if digest != manifest.get("fixture_corpus_sha256"):
+        return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE
+    if manifest.get("retained_set_sha256") is None and retained_set_directory is not None:
+        # CR45R2-W3, CR48-01: a set given for a null binding does not bind to the manifest.
         return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE
     problem = globals()["_retained_target_problem"](
         manifest, retained_set_directory, fixture_directory
@@ -1190,9 +1196,10 @@ def _verified_rebuild(
     so the run seals FAILED interrupted (R44-27, R44-43). A store refusal propagates, and only an
     `Exception` is caught (R43-04, D44-16).
 
-    D48-05: `_existing_run` first checks that the supplied inputs bind to the manifest
-    (`_verify_inputs_refusal`), so a None here means a manifest-bound rebuild differs; the
-    retained re-check below stays as the backstop.
+    D48-05: `_existing_run` first checks the supplied inputs (`_verify_inputs_refusal`), but a
+    None here means only that the rebuild from the supplied inputs differs or raised; the
+    pre-check refuses only the unbound causes it names, and the retained re-check below stays
+    as the backstop (WR48-02, WR48-03).
     """
     try:
         try:
@@ -1515,8 +1522,10 @@ def _run_opened(
 ) -> dict:
     """The shared tail of an opened run: input checks, the ledger record, CONSUMED, then
     acquisition, evaluation and the seal (D44-02). Moved verbatim from `run`; plan 44-07's
-    resume calls the same tail. An uncoded error is caught in three places only: this tail's
-    pre-seal body (R43-04), `_verified_rebuild` (R44-27, R44-43) and `main`'s guard (D48-03).
+    resume calls the same tail. An uncoded error is caught in four places only: this tail's
+    pre-seal body (R43-04), `_verified_rebuild` (R44-27, R44-43), `_existing_run`'s VERIFY
+    input pre-check, whose uncoded error is no refusal (R48-09, R48-10), and `main`'s guard
+    (D48-03).
 
     Design B (D48-03 half 1, R48-04): every coded seal sits in a handler other than the broad
     one, or in the `else:` clause, so a failure inside a coded seal, or after the package

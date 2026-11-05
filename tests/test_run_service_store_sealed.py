@@ -284,6 +284,84 @@ def test_a_sealed_file_needs_an_opened_run(tmp_path: Path) -> None:
     assert not (store_root / "runs" / run_id / "terminal.json").exists()
 
 
+def _terminal_run(tmp_path: Path) -> tuple[str, dict, Path]:
+    """An opened run that already holds `terminal.json`: `(run_id, roots, run directory)`."""
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_id = _open_run(store_root, repository_root)
+    terminal = b'{"terminal": "first"}'
+    assert store.publish_terminal_record(terminal, run_id=run_id, **roots) == "terminal.json"
+    return run_id, roots, store_root / "runs" / run_id
+
+
+def test_a_package_cannot_be_published_into_a_run_with_a_terminal_record(tmp_path: Path) -> None:
+    """T-43-64 / D49-03: once a run holds `terminal.json`, `publish_package` is refused
+    `STORE_RECORD_EXISTS` with the run id as detail and the run directory unchanged.
+
+    The check sits after the run-id, link and manifest checks, so a malformed run id still raises
+    ValueError and a run with no manifest still answers `STORE_RUN_ABSENT` even beside a planted
+    `terminal.json`. The rule is package-only: a package then a terminal record both publish. The
+    window between the check and the exclusive publish is the accepted race, threat row T-49-04.
+    """
+    run_id, roots, run_directory = _terminal_run(tmp_path)
+    before = _tree(run_directory)
+    with pytest.raises(store.StoreRefusedError) as raised:
+        store.publish_package(b'{"package": "late"}', run_id=run_id, **roots)
+    assert raised.value.code == "STORE_RECORD_EXISTS"
+    assert raised.value.detail == run_id
+    assert _tree(run_directory) == before
+    assert not (run_directory / "package.json").exists()
+
+    for malformed in (42, "RUN-" + run_id[4:]):
+        with pytest.raises(ValueError):
+            store.publish_package(b"package", run_id=malformed, **roots)  # type: ignore[arg-type]
+    absent_run = "SVC-" + "d" * 64
+    absent_directory = run_directory.parent / absent_run
+    absent_directory.mkdir()
+    (absent_directory / "terminal.json").write_bytes(b'{"terminal": "planted"}')
+
+    def absent_publish() -> str:
+        return store.publish_package(b"package", run_id=absent_run, **roots)
+
+    assert _code_of(absent_publish) == "STORE_RUN_ABSENT"
+    assert sorted(path.name for path in absent_directory.iterdir()) == ["terminal.json"]
+    assert _tree(run_directory) == before
+
+    store_root, repository_root = _store(tmp_path)
+    fresh = _roots(store_root, repository_root)
+    fresh_run = _open_run(store_root, repository_root)
+    package = b'{"package": "first"}'
+    terminal = b'{"terminal": "first"}'
+    assert store.publish_package(package, run_id=fresh_run, **fresh) == "package.json"
+    assert store.publish_terminal_record(terminal, run_id=fresh_run, **fresh) == "terminal.json"
+    assert store.read_sealed_files(run_id=fresh_run, **fresh) == (package, terminal)
+
+
+def test_the_package_into_terminal_refusal_is_load_bearing(tmp_path: Path) -> None:
+    """S9 / D49-03: with `_terminal_record_present` rebound in memory to answer False, a package
+    publishes beside the terminal record; restored, a fresh terminal run refuses it again."""
+    run_id, roots, run_directory = _terminal_run(tmp_path)
+    late = b'{"package": "late"}'
+
+    def publish(target: str, target_roots: dict) -> str:
+        return store.publish_package(late, run_id=target, **target_roots)
+
+    assert _code_of(lambda: publish(run_id, roots)) == "STORE_RECORD_EXISTS"
+    original = store._terminal_record_present
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(store, "_terminal_record_present", lambda *_arguments: False)
+        assert publish(run_id, roots) == "package.json"
+        assert (run_directory / "package.json").read_bytes() == late
+        assert (run_directory / "terminal.json").is_file()
+    finally:
+        disarm.undo()
+    assert store._terminal_record_present is original
+    fresh_run, fresh, fresh_directory = _terminal_run(tmp_path)
+    assert _code_of(lambda: publish(fresh_run, fresh)) == "STORE_RECORD_EXISTS"
+    assert not (fresh_directory / "package.json").exists()
+
+
 def test_the_sealed_file_functions_refuse_a_refused_root(tmp_path: Path) -> None:
     _store_root, repository_root = _store(tmp_path)
     under_evidence = repository_root / "evidence" / "store"

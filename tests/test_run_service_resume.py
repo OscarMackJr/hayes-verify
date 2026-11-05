@@ -1274,7 +1274,9 @@ def test_a_blocked_resume_is_final_and_its_duplicate_returns_30(tmp_path: Path) 
 
 def _unmatched(tmp_path: Path) -> tuple[Path, Path, str]:
     """A SEALED record citing the golden package's digest, a log at EVALUATING without its final
-    event, and a `package.json` holding other bytes."""
+    event, and a `package.json` holding other bytes. The package is published first and the
+    record `_residue` would write second, since a package into a terminal run is refused (D49-03,
+    R49-01 F1); the store tree is the same."""
     store_root, repository_root = _case(tmp_path)
     run_id = _residue(
         store_root,
@@ -1282,10 +1284,29 @@ def _unmatched(tmp_path: Path) -> tuple[Path, Path, str]:
         events=THROUGH["EVALUATING"],
         ledger="this",
         package=False,
-        terminal_state="SEALED",
+        terminal_state=None,
     )
     store.publish_package(
         OTHER_PACKAGE_BYTES, run_id=run_id, store_root=store_root, repository_root=repository_root
+    )
+    manifest_bytes, _events = store.read_run(
+        run_id=run_id, store_root=store_root, repository_root=repository_root
+    )
+    record = terminal.terminal_record_for(
+        manifest=json.loads(manifest_bytes),
+        manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
+        terminal_state="SEALED",
+        stopped_at=None,
+        reason_code=None,
+        cause_code=None,
+        package=json.loads(PACKAGE_GOLDEN_PATH.read_bytes()),
+        sealed_at_utc=NOW,
+    )
+    store.publish_terminal_record(
+        chain.record_bytes(record),
+        run_id=run_id,
+        store_root=store_root,
+        repository_root=repository_root,
     )
     return store_root, repository_root, run_id
 

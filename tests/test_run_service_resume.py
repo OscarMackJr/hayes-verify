@@ -406,6 +406,44 @@ def test_a_durable_package_that_does_not_rebuild_seals_failed(
         assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
 
 
+class _PlantedPreCheckError(Exception):
+    """R48-09: an uncoded error, outside `_READ_ERRORS`, raised by a planted fixture read."""
+
+
+def test_an_uncoded_error_in_the_verify_input_check_falls_through_and_seals_failed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R48-09, R48-10: an uncoded error inside the VERIFY input pre-check is no refusal, so the
+    existing rebuild runs, and the same error there seals FAILED interrupted, as before D48-05.
+    The plant raises in the pre-check (through `_acceptance_digest`) and in the rebuild."""
+    golden = PACKAGE_GOLDEN_PATH.read_bytes()
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=True,
+        terminal_state=None,
+    )
+    raised = [0]
+
+    def planted(_fixture_directory: object) -> dict:
+        raised[0] += 1
+        raise _PlantedPreCheckError("planted uncoded error")
+
+    monkeypatch.setattr(entry, "_fixture_manifest", planted)
+    rebuilt = _count(monkeypatch, "_rebuild_document")
+    envelope = _next(store_root, repository_root)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert rebuilt == [1]
+    assert raised == [2]
+    assert state["package"] == golden
+    assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+
+
 def test_a_duplicate_of_a_failed_interrupted_run_beside_an_unmatched_package_is_not_intact(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

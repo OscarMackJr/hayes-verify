@@ -15,6 +15,10 @@ What this proves.
   package is ever written. A durable terminal record without its final event is finished by the
   final event citing it, at the record's own `sealed_at_utc`, never re-sealed; an inconsistent one
   is `STORE_LOG_NOT_INTACT`, exit 33, writing nothing, and that check is load-bearing.
+* D48-05 / R48-01: VERIFY inputs that do not bind to the manifest refuse (exit 34 for
+  bound-file drift, 35 otherwise) with nothing written and leave the run open; only a bound
+  rebuild that differs seals FAILED interrupted. R48-09: an uncoded error in that check is no
+  refusal.
 * R44-13: a duplicate of a run sealed FAILED interrupted beside an unmatched package reads not
   intact: `RUN_EXISTS`, `STORE_LOG_NOT_INTACT`, exit 33, with the store byte-identical.
 * A store refusal during recovery is exit 33 with the run id, and the run is left for the next
@@ -44,6 +48,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from typing import Final
 
@@ -53,6 +58,7 @@ from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUE
 from test_run_service_entry import (
     HAYES_COMMIT,
     PACKAGE_GOLDEN_PATH,
+    PINNED_RECORDS,
     _case,
     _checker,
     _files_under,
@@ -373,7 +379,7 @@ def test_a_durable_package_is_verified_by_rebuilding_and_sealed(
             assert _ledger(store_root) == ledger_before
 
 
-def test_a_durable_package_that_does_not_rebuild_seals_failed(
+def test_a_durable_package_that_differs_seals_failed_and_unbound_inputs_refuse(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     golden = PACKAGE_GOLDEN_PATH.read_bytes()
@@ -398,12 +404,220 @@ def test_a_durable_package_that_does_not_rebuild_seals_failed(
         envelope = _next(store_root, repository_root, **overrides)
         monkeypatch.undo()
         state = _sealed_state(store_root, repository_root, run_id)
-        _assert_interrupted(envelope, state, "EVALUATING")
-        assert rebuilt == [1]
         assert state["package"] == package_bytes
         packages = [path for path in _files_under(store_root) if path.name == "package.json"]
         assert len(packages) == 1, packages
+        if overrides:
+            # D48-05, R48-01: an unbound fixture refuses, and the run is left open.
+            assert envelope["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", envelope
+            assert entry.exit_code_of(envelope) == 35
+            assert rebuilt == [0]
+            assert state["terminal"] is None
+            assert not [path for path in _files_under(store_root) if path.name == "terminal.json"]
+            continue
+        _assert_interrupted(envelope, state, "EVALUATING")
+        assert rebuilt == [1]
         assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+
+
+# ---------------------------------------------------------------------------------------------
+# VERIFY_PACKAGE_THEN_SEAL over unbound inputs (D48-05, R48-01, HSEAL-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def _verify_residue(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A VERIFY_PACKAGE_THEN_SEAL residue: the golden package at EVALUATING, this run's ledger."""
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=True,
+        terminal_state=None,
+    )
+    return store_root, repository_root, run_id
+
+
+def _assert_refused_and_left_open(
+    monkeypatch: pytest.MonkeyPatch,
+    store_root: Path,
+    repository_root: Path,
+    run_id: str,
+    *,
+    code: str,
+    exit_code: int,
+    **overrides: object,
+) -> None:
+    """D48-05, R48-01: the unbound inputs refuse; nothing is rebuilt or written; the run is open."""
+    before = _target_snapshot(store_root)
+    rebuilt = _count(monkeypatch, "_rebuild_document")
+    envelope = _next(store_root, repository_root, **overrides)
+    monkeypatch.undo()
+    assert envelope["reason_code"] == code, envelope
+    assert entry.exit_code_of(envelope) == exit_code
+    assert envelope["terminal_state"] is None, envelope
+    assert envelope["run_id"] is None, envelope
+    assert rebuilt == [0]
+    assert _target_snapshot(store_root) == before
+    assert not [path for path in _files_under(store_root) if path.name == "terminal.json"]
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )
+
+
+def _assert_sealed_by_the_bound_inputs(
+    store_root: Path, repository_root: Path, run_id: str
+) -> None:
+    """The next invocation with the bound inputs seals SEALED over the unchanged package."""
+    envelope = _next(store_root, repository_root)
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert entry.exit_code_of(envelope) == 0
+    state = _sealed_state(store_root, repository_root, run_id)
+    assert state["names"][-1] == "0007-SEALED.json"
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+    assert _checker(state) == ()
+
+
+def test_verify_over_a_missing_fixture_directory_refuses_and_leaves_the_run_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    _assert_refused_and_left_open(
+        monkeypatch,
+        store_root,
+        repository_root,
+        run_id,
+        code="SVC_FIXTURE_MANIFEST_UNREADABLE",
+        exit_code=35,
+        fixture_directory=tmp_path / "absent",
+    )
+    _assert_sealed_by_the_bound_inputs(store_root, repository_root, run_id)
+
+
+def test_verify_over_a_wrong_fixture_directory_refuses_and_leaves_the_run_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    _assert_refused_and_left_open(
+        monkeypatch,
+        store_root,
+        repository_root,
+        run_id,
+        code="SVC_FIXTURE_MANIFEST_UNREADABLE",
+        exit_code=35,
+        fixture_directory=_planted_unusable_corpus(tmp_path),
+    )
+    _assert_sealed_by_the_bound_inputs(store_root, repository_root, run_id)
+
+
+def test_verify_over_a_different_corpus_refuses_and_leaves_the_run_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    corpus = tmp_path / "different"
+    shutil.copytree(CLEAN_DIRECTORY, corpus)
+    clean = json.loads((CLEAN_DIRECTORY / "manifest.json").read_bytes().decode("utf-8"))
+    changed = copy.deepcopy(clean)
+    changed["supplied"][0]["artifact_text"] += " (changed)"
+    (corpus / "manifest.json").write_bytes(chain.record_bytes(changed))
+    assert len(changed["supplied"]) == len(clean["supplied"])
+    bound = json.loads(_sealed_state(store_root, repository_root, run_id)["manifest_bytes"])
+    assert fixture_run.fixture_corpus_sha256(changed) != bound["fixture_corpus_sha256"]
+    _assert_refused_and_left_open(
+        monkeypatch,
+        store_root,
+        repository_root,
+        run_id,
+        code="SVC_FIXTURE_MANIFEST_UNREADABLE",
+        exit_code=35,
+        fixture_directory=corpus,
+    )
+    _assert_sealed_by_the_bound_inputs(store_root, repository_root, run_id)
+
+
+def test_verify_over_bound_file_drift_refuses_at_34_and_leaves_the_run_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    bound_file = repository_root / next(iter(entry.PINNED_BOUND_FILE_SHA256S))
+    original = bound_file.read_bytes()
+    bound_file.write_bytes(original + b"\n")
+    _assert_refused_and_left_open(
+        monkeypatch,
+        store_root,
+        repository_root,
+        run_id,
+        code="SVC_BOUND_FILE_DIGEST_MISMATCH",
+        exit_code=34,
+    )
+    bound_file.write_bytes(original)
+    _assert_sealed_by_the_bound_inputs(store_root, repository_root, run_id)
+
+
+def test_verify_over_a_bound_rebuild_that_differs_still_seals_failed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_root, repository_root = _case(tmp_path)
+    run_id = _residue(
+        store_root,
+        repository_root,
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=False,
+        terminal_state=None,
+    )
+    store.publish_package(
+        OTHER_PACKAGE_BYTES, run_id=run_id, store_root=store_root, repository_root=repository_root
+    )
+    rebuilt = _count(monkeypatch, "_rebuild_document")
+    envelope = _next(store_root, repository_root)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert rebuilt == [1]
+    assert _checker(state) == ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+
+
+def test_verify_over_unbound_applicability_records_still_seals_failed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """R48-01: unbound applicability records are not inspected by the pre-check, so they stay
+    "a bound rebuild differs" and seal FAILED interrupted (library only)."""
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    records = copy.deepcopy(PINNED_RECORDS)
+    records[min(records)]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+    rebuilt = _count(monkeypatch, "_rebuild_document")
+    envelope = _next(store_root, repository_root, applicability_records=records)
+    monkeypatch.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert rebuilt == [1]
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+
+
+def test_the_verify_input_binding_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    absent = tmp_path / "absent"
+    refused = {"code": "SVC_FIXTURE_MANIFEST_UNREADABLE", "exit_code": 35}
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    _assert_refused_and_left_open(
+        monkeypatch, store_root, repository_root, run_id, fixture_directory=absent, **refused
+    )
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(entry, "_verify_inputs_refusal", lambda *_a, **_k: None)
+        disarmed = _next(store_root, repository_root, fixture_directory=absent)
+    finally:
+        disarm.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_interrupted(disarmed, state, "EVALUATING")
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    _assert_refused_and_left_open(
+        monkeypatch, store_root, repository_root, run_id, fixture_directory=absent, **refused
+    )
 
 
 class _PlantedPreCheckError(Exception):

@@ -483,11 +483,13 @@ def test_the_rebuild_target_recheck_is_load_bearing(tmp_path: Path) -> None:
 
     crashed, refused = leg(disarmed=False)
     assert crashed["reason_code"] == "STORE_WRITE_FAILED", crashed
-    assert refused["terminal_state"] == "FAILED", refused
-    assert refused["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", refused
+    assert refused["terminal_state"] is None, refused
+    assert refused["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", refused
+    assert entry.exit_code_of(refused) == 35
     _crashed, disarmed = leg(disarmed=True)
     assert disarmed["terminal_state"] == "SEALED", disarmed
     assert disarmed["package_sha256"] == RETAINED_PACKAGE_SHA256, disarmed
     _crashed, restored = leg(disarmed=False)
-    assert restored["terminal_state"] == "FAILED", restored
-    assert restored["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", restored
+    assert restored["terminal_state"] is None, restored
+    assert restored["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", restored
+    assert entry.exit_code_of(restored) == 35

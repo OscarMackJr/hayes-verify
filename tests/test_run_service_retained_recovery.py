@@ -6,7 +6,8 @@ What this proves.
   set it seals SEALED (T-45-27).
 * A retained run whose terminal publish was refused once leaves a package; the next invocation with
   the same set seals SEALED through VERIFY_PACKAGE_THEN_SEAL with one uncounted rebuild and zero
-  acquisitions, and with no set seals FAILED `SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION` (T-45-28).
+  acquisitions; with no set or another set it refuses at exit 35
+  `SVC_FIXTURE_MANIFEST_UNREADABLE` and leaves the run open (T-45-28, D48-05, R48-01).
 * `replay` of a sealed retained run needs its own set: with it the result is `()`, with no set,
   another set or a tampered set it is `("REPLAY_CORPUS_MISMATCH",)` (T-45-29). A FAILED retained
   run needs its bound set too and binds the stored cause (R45-05).
@@ -36,7 +37,7 @@ from typing import Final
 
 import pytest
 import run_service_retained_stage1 as stage1
-from test_run_service_entry import _case, _run
+from test_run_service_entry import _case, _files_under, _run
 from test_run_service_replay import _replay
 from test_run_service_resume import _next
 from test_run_service_retained_entry import (
@@ -47,6 +48,7 @@ from test_run_service_retained_entry import (
 
 import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_store as store
+from hayes_verify import run_service_retained as retained
 
 SET_SHA256: Final[str] = "97cf9d45282d0a3f96247f40dd5feead5ebb633ede0d9366f97a5ea0dfb95180"
 RETAINED_PACKAGE_SHA256: Final[str] = (
@@ -180,9 +182,35 @@ def test_a_retained_run_rebuilds_through_the_uncounted_seam(tmp_path: Path) -> N
         envelope = _next(store_root, repository_root)
     finally:
         patch.undo()
-    assert envelope["terminal_state"] == "FAILED", envelope
-    assert envelope["reason_code"] == INTERRUPTED, envelope
+    assert envelope["terminal_state"] is None, envelope
+    assert envelope["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", envelope
+    assert entry.exit_code_of(envelope) == 35
     assert counts["_acquire_document"] == 0, counts
+
+
+def test_verify_with_another_retained_set_refuses_and_leaves_the_run_open(tmp_path: Path) -> None:
+    """D48-05, R48-01: a retained run's VERIFY over another set refuses at 35 with nothing
+    rebuilt or written, and the run stays open for the bound set, which seals it."""
+    root = _set(tmp_path, "set")
+    other = _other_set(tmp_path, "other")
+    assert retained.retained_set_sha256(root) == SET_SHA256
+    assert retained.retained_set_sha256(other) != SET_SHA256
+    store_root, repository_root = _interrupted_after_package(tmp_path, root)
+    counts: dict[str, int] = {}
+    patch = pytest.MonkeyPatch()
+    try:
+        _counted(patch, counts)
+        envelope = _next(store_root, repository_root, retained_set_directory=other)
+    finally:
+        patch.undo()
+    assert envelope["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", envelope
+    assert entry.exit_code_of(envelope) == 35
+    assert envelope["terminal_state"] is None, envelope
+    assert counts == {"_acquire_document": 0, "_rebuild_document": 0}
+    assert not [path for path in _files_under(store_root) if path.name == "terminal.json"]
+    envelope = _next(store_root, repository_root, retained_set_directory=root)
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert envelope["package_sha256"] == RETAINED_PACKAGE_SHA256
 
 
 def test_replay_of_a_retained_run_needs_its_retained_set(tmp_path: Path) -> None:

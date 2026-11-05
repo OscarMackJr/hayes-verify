@@ -1348,15 +1348,16 @@ def test_the_finish_digest_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def pre_fix(state: dict, event_bytes: bytes, event_name: str) -> bool:
-        return (
-            terminal.seal_problems(
-                manifest_bytes=state["manifest_bytes"],
-                events=(*state["events"], (event_name, event_bytes)),
-                terminal_bytes=state["terminal"],
-                package_bytes=state["package"],
-            )
-            == ()
+        # The stand-in keeps the pre-D44-08 body, minus the D49-06 finding, so the leg still
+        # shows the entry's own digest check is what refuses (R49-01 F3).
+        findings = terminal.seal_problems(
+            manifest_bytes=state["manifest_bytes"],
+            events=(*state["events"], (event_name, event_bytes)),
+            terminal_bytes=state["terminal"],
+            package_bytes=state["package"],
         )
+        content = terminal.TERMINAL_PACKAGE_CONTENT_MISMATCH
+        return tuple(code for code in findings if code != content) == ()
 
     # Refused.
     store_root, repository_root, run_id = _unmatched(tmp_path)

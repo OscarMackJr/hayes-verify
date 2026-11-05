@@ -212,7 +212,8 @@ def test_replay_reports_each_planted_difference(
     planted = _stored_package(store_root, run_id)
     planted["controls"][0]["cited_records"].append("EV-9999")
     _run_file(store_root, run_id, "package.json").write_bytes(chain.record_bytes(planted))
-    assert _replay(store_root, repository_root, run_id) == ("REPLAY_PACKAGE_DIFFERS",)
+    # D49-06, R49-01 F2: replay reports the seal cross-check before any rebuild.
+    assert _replay(store_root, repository_root, run_id) == ("REPLAY_SEAL_INCONSISTENT",)
 
     # The stored package removed.
     store_root, repository_root, run_id = _sealed_run(tmp_path)

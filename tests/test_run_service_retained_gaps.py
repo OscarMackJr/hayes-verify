@@ -16,7 +16,10 @@ What this proves.
   (`RETAINED_BASE_FIXTURE_DIFFERS`).
 * CR45-W4: a retained response whose provenance `status` is not the int 200, or whose `error` is
   not null, is refused with `RETAINED_SET_UNREADABLE`.
-* Seven `test_<predicate>_is_load_bearing` tests (S10): the planted case is refused; a second
+* CR48-01 (R48-11): a VERIFY over a fixture-only run given a retained set refuses 35 and leaves
+  the run open, through `run` and `main`; WR48-03 (R48-12): with only the input pre-check
+  disarmed, `_verified_rebuild`'s target re-check still seals FAILED interrupted.
+* Nine `test_<predicate>_is_load_bearing` tests (S10): the planted case is refused; a second
   `pytest.MonkeyPatch()` rebinds the one predicate and the case is not refused; the patch is
   undone in `finally` and the case is refused again. No tracked file is edited to disarm anything.
 
@@ -35,6 +38,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import shutil
@@ -46,14 +50,24 @@ import run_service_retained_stage1 as stage1
 from demo3_fixture_run_corpus import CLEAN_DIRECTORY
 from test_run_service_authorization import VALID_AUTHORIZATION, VALID_REQUEST
 from test_run_service_command import _argv, _command_case, _envelope_of, _main
-from test_run_service_entry import _case, _files_under, _run
+from test_run_service_entry import PACKAGE_GOLDEN_PATH, _case, _files_under, _run, _sealed_state
 from test_run_service_replay import _replay
-from test_run_service_resume import _next
+from test_run_service_resume import (
+    LATER,
+    THROUGH,
+    _assert_interrupted,
+    _assert_refused_and_left_open,
+    _assert_sealed_by_the_bound_inputs,
+    _next,
+    _residue,
+    _verify_residue,
+)
 from test_run_service_retained_entry import (
     _append_byte_to_materialised,
     _stored,
     _wrapped_acquisition,
 )
+from test_run_service_store import _target_snapshot
 
 import hayes_verify.demo3_fixture_run as fixture_run
 import hayes_verify.run_service_entry as entry
@@ -490,6 +504,201 @@ def test_the_rebuild_target_recheck_is_load_bearing(tmp_path: Path) -> None:
     assert disarmed["terminal_state"] == "SEALED", disarmed
     assert disarmed["package_sha256"] == RETAINED_PACKAGE_SHA256, disarmed
     _crashed, restored = leg(disarmed=False)
+    assert restored["terminal_state"] is None, restored
+    assert restored["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", restored
+    assert entry.exit_code_of(restored) == 35
+
+
+# ---------------------------------------------------------------------------------------------
+# CR48-01 (R48-11) and WR48-03 (R48-12)
+# ---------------------------------------------------------------------------------------------
+
+CR48_01_BRANCH: Final[str] = (
+    '    if manifest.get("retained_set_sha256") is None'
+    " and retained_set_directory is not None:\n"
+    "        # CR45R2-W3, CR48-01: a set given for a null binding does not bind to the manifest.\n"
+    "        return terminal.SVC_FIXTURE_MANIFEST_UNREADABLE\n"
+)
+REBUILD_TARGET_RECHECK: Final[str] = (
+    '            problem = globals()["_retained_target_problem"](\n'
+    "                manifest, retained_set_directory, fixture_directory\n"
+    "            )\n"
+    "            if problem is not None:\n"
+    "                raise retained.RetainedSetRefusedError("
+    'problem, "the set and the manifest differ")\n'
+)
+
+
+def _entry_function_without(name: str, removed: str) -> object:
+    """An exact copy of the entry module's top-level function `name` as its source file defines
+    it, with the text `removed` (which must occur there exactly once) taken out, compiled into a
+    copy of the entry module's namespace (the R44-113 pattern). It is read from the file, so a
+    rebinding of the function cannot change the copy."""
+    text = Path(entry.__file__).read_text(encoding="utf-8")
+    [node] = [
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == name
+    ]
+    source = ast.get_source_segment(text, node)
+    assert source is not None
+    assert source.count(removed) == 1, (name, removed)
+    namespace = dict(vars(entry))
+    copied = compile(source.replace(removed, ""), f"<48-04 copy of {name}>", "exec")
+    exec(copied, namespace)  # noqa: S102 -- R44-113 copy
+    return namespace[name]
+
+
+def test_verify_with_a_set_for_a_fixture_only_run_refuses_and_leaves_the_run_open(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """CR48-01 (R48-11, D48-05, R48-01): a retained set supplied for a fixture-only run's
+    VERIFY_PACKAGE_THEN_SEAL does not bind to its null `retained_set_sha256`, so it refuses 35,
+    nothing is rebuilt or written, and the run stays open; without the set it seals SEALED over
+    the unchanged golden package. Through `run`, then through `main` with `--retained-set`."""
+    golden = PACKAGE_GOLDEN_PATH.read_bytes()
+    root = _set(tmp_path, "set")
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    manifest_bytes = _sealed_state(store_root, repository_root, run_id)["manifest_bytes"]
+    assert json.loads(manifest_bytes)["retained_set_sha256"] is None
+    _assert_refused_and_left_open(
+        monkeypatch,
+        store_root,
+        repository_root,
+        run_id,
+        code="SVC_FIXTURE_MANIFEST_UNREADABLE",
+        exit_code=35,
+        retained_set_directory=root,
+    )
+    assert _sealed_state(store_root, repository_root, run_id)["package"] == golden
+    _assert_sealed_by_the_bound_inputs(store_root, repository_root, run_id)
+    case = _command_case(tmp_path)
+    command_run_id = _residue(
+        case["store_root"],
+        case["repository_root"],
+        events=THROUGH["EVALUATING"],
+        ledger="this",
+        package=True,
+        terminal_state=None,
+    )
+    before = _target_snapshot(case["store_root"])
+    argv = _argv(case, replaced={"--now": LATER})
+    status, out, err = _main(capsys, [*argv, "--retained-set", str(root)])
+    assert (status, err) == (35, ""), (status, err)
+    refused = _envelope_of(out)
+    assert refused["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", refused
+    assert refused["terminal_state"] is None and refused["run_id"] is None, refused
+    assert _target_snapshot(case["store_root"]) == before
+    status, out, err = _main(capsys, argv)
+    assert (status, err) == (0, ""), (status, err)
+    assert _envelope_of(out)["terminal_state"] == "SEALED"
+    state = _sealed_state(case["store_root"], case["repository_root"], command_run_id)
+    assert state["names"][-1] == "0007-SEALED.json"
+    assert state["package"] == golden
+
+
+def test_the_null_binding_set_refusal_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """CR48-01 (R48-11): with `_verify_inputs_refusal` replaced by an exact copy without the
+    CR48-01 branch, the reproduction's outcome returns: FAILED interrupted, exit 31, beside the
+    golden package, then STORE_LOG_NOT_INTACT, exit 33. Restored, it refuses 35 again."""
+    root = _set(tmp_path, "set")
+    refused = {"code": "SVC_FIXTURE_MANIFEST_UNREADABLE", "exit_code": 35}
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    _assert_refused_and_left_open(
+        monkeypatch, store_root, repository_root, run_id, retained_set_directory=root, **refused
+    )
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(
+            entry,
+            "_verify_inputs_refusal",
+            _entry_function_without("_verify_inputs_refusal", CR48_01_BRANCH),
+        )
+        disarmed = _next(store_root, repository_root, retained_set_directory=root)
+    finally:
+        disarm.undo()
+    state = _sealed_state(store_root, repository_root, run_id)
+    _assert_interrupted(disarmed, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json"
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+    burned = _next(store_root, repository_root)
+    assert burned["submission"] == "RUN_EXISTS", burned
+    assert burned["reason_code"] == "STORE_LOG_NOT_INTACT", burned
+    assert entry.exit_code_of(burned) == 33
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    _assert_refused_and_left_open(
+        monkeypatch, store_root, repository_root, run_id, retained_set_directory=root, **refused
+    )
+
+
+def test_the_rebuild_target_backstop_is_load_bearing(tmp_path: Path) -> None:
+    """WR48-03 (R48-12): with only `_verify_inputs_refusal` disarmed, `_verified_rebuild`'s
+    retained target re-check still refuses a mismatched-target VERIFY, which seals FAILED
+    interrupted (exit 31, null cause). With `_verified_rebuild` also replaced by an exact copy
+    without that re-check it seals SEALED, so the re-check is the only guard. Restored, the
+    pre-check refuses 35 and the run stays open."""
+    root = _set(tmp_path, "set")
+    request, authorization = _mismatched_target()
+
+    def refusing(*_a: object, **_k: object) -> None:
+        raise store.StoreRefusedError("STORE_WRITE_FAILED", detail="planted")
+
+    def leg(*, pre_check: bool, backstop: bool) -> tuple[dict, dict, Path, Path]:
+        store_root, repository_root = _case(tmp_path)
+        plant = pytest.MonkeyPatch()
+        try:
+            # Both entry checks are skipped and the terminal publish is refused once, so the
+            # package is left behind for the next invocation to rebuild (the interrupted run).
+            plant.setattr(entry, "_retained_acceptance_problem", lambda *_a, **_k: None)
+            plant.setattr(entry, "_retained_target_problem", lambda *_a, **_k: None)
+            plant.setattr(store, "publish_terminal_record", refusing)
+            crashed = _run(
+                store_root,
+                repository_root,
+                request=request,
+                authorization=authorization,
+                retained_set_directory=root,
+            )
+        finally:
+            plant.undo()
+        disarm = pytest.MonkeyPatch()
+        try:
+            if not pre_check:
+                disarm.setattr(entry, "_verify_inputs_refusal", lambda *_a, **_k: None)
+            if not backstop:
+                disarm.setattr(
+                    entry,
+                    "_verified_rebuild",
+                    _entry_function_without("_verified_rebuild", REBUILD_TARGET_RECHECK),
+                )
+            following = _next(
+                store_root,
+                repository_root,
+                request=request,
+                authorization=authorization,
+                retained_set_directory=root,
+            )
+        finally:
+            disarm.undo()
+        return crashed, following, store_root, repository_root
+
+    crashed, interrupted, store_root, repository_root = leg(pre_check=False, backstop=True)
+    assert crashed["reason_code"] == "STORE_WRITE_FAILED", crashed
+    assert interrupted["terminal_state"] == "FAILED", interrupted
+    assert interrupted["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", interrupted
+    assert interrupted["package_sha256"] is None, interrupted
+    assert entry.exit_code_of(interrupted) == 31
+    record = _terminal_of(interrupted, store_root, repository_root)
+    assert record["cause_code"] is None, record
+    crashed, sealed, _store, _repository = leg(pre_check=False, backstop=False)
+    assert crashed["reason_code"] == "STORE_WRITE_FAILED", crashed
+    assert sealed["terminal_state"] == "SEALED", sealed
+    assert sealed["package_sha256"] == RETAINED_PACKAGE_SHA256, sealed
+    crashed, restored, _store, _repository = leg(pre_check=True, backstop=True)
+    assert crashed["reason_code"] == "STORE_WRITE_FAILED", crashed
     assert restored["terminal_state"] is None, restored
     assert restored["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", restored
     assert entry.exit_code_of(restored) == 35

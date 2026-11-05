@@ -647,7 +647,9 @@ def test_every_stop_code_the_entry_seals_is_in_the_table(tmp_path: Path) -> None
 
 
 # ---------------------------------------------------------------------------------------------
-# D48-07 (CR43-09): every file the entry reads itself is named in its module docstring
+# D48-07 (CR43-09): every file the entry reads itself is named in its module docstring;
+# WR48-04: each read call is pinned per owner, and each reference to a reader per referring
+# owner, by count and text
 # ---------------------------------------------------------------------------------------------
 
 ENTRY_READ_SITES: Final[dict[str, str]] = {
@@ -672,6 +674,34 @@ _READ_ATTRIBUTES: Final[frozenset[str]] = frozenset(
         "is_" + "dir",
     }
 )
+_READ_BYTES: Final[str] = "read_" + "bytes"
+# WR48-04 (R48-12): per owner, each read call as (attribute, `ast.unparse` of its receiver),
+# in source order.
+ENTRY_READ_CALLS: Final[dict[str, tuple[tuple[str, str], ...]]] = {
+    "_read_json_file": ((_READ_BYTES, "Path(path)"),),
+    "_read_pinned_bytes": (
+        (_READ_BYTES, "Path(repository_root) / PINNED_APPLICABILITY_RELATIVE_PATH"),
+    ),
+    "_bound_files_pinned": ((_READ_BYTES, "Path(repository_root) / relative"),),
+    "_expected_package_corpus": ((_READ_BYTES, "directory / retained.INDEX_NAME"),),
+}
+_CORPUS_CALL: Final[str] = (
+    "globals()['_expected_package_corpus'](manifest, retained_set_directory)"
+)
+# WR48-04 (R48-12): per referring owner, each reference to one of the four readers as
+# (kind, text), in source order: a bare-name call ("call"), a `globals()[...]` call
+# ("globals"), or the reader's name as a string outside a docstring or subscript ("name").
+ENTRY_READER_REFERENCES: Final[dict[str, tuple[tuple[str, str], ...]]] = {
+    "_BOUND_FILE_CHECKS": (("name", "_bound_files_pinned"),),
+    "_RUN_BOUND_FILE_CHECKS": (("name", "_bound_files_pinned"),),
+    "_verified_rebuild": (("globals", _CORPUS_CALL),),
+    "replay": (("globals", _CORPUS_CALL),),
+    "main": (
+        ("call", "_read_json_file(parsed['request'])"),
+        ("call", "_read_json_file(parsed['authorization'])"),
+        ("call", "_read_pinned_bytes(parsed['repository_root'])"),
+    ),
+}
 
 
 def entry_read_sites(tree: ast.Module) -> set[str]:
@@ -693,6 +723,92 @@ def entry_read_sites(tree: ast.Module) -> set[str]:
     return sites
 
 
+def entry_read_calls(tree: ast.Module) -> dict[str, tuple[tuple[str, str], ...]]:
+    """WR48-04 (D48-07, CR43-09): per owner, every read call in `tree` as `(attribute,
+    receiver)` in source order, with the read-call definition of `entry_read_sites`; the
+    receiver is the `ast.unparse` of the called attribute's value, and a bare `open` call is
+    `("open", "")`. Owners with no read are absent."""
+    calls: dict[str, tuple[tuple[str, str], ...]] = {}
+    for top in tree.body:
+        functions = (ast.FunctionDef, ast.AsyncFunctionDef)
+        owner = top.name if isinstance(top, functions) else "<module>"
+        found: list[tuple[int, int, str, str]] = []
+        for node in ast.walk(top):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            if isinstance(function, ast.Attribute) and function.attr in _READ_ATTRIBUTES:
+                receiver = ast.unparse(function.value)
+                found.append((node.lineno, node.col_offset, function.attr, receiver))
+            elif isinstance(function, ast.Name) and function.id == "op" + "en":
+                found.append((node.lineno, node.col_offset, "op" + "en", ""))
+        if found:
+            ordered = tuple((attribute, text) for _l, _c, attribute, text in sorted(found))
+            calls[owner] = calls.get(owner, ()) + ordered
+    return calls
+
+
+def _reference_owner(top: ast.stmt) -> str:
+    """The top-level function or class name, or the module-level assignment target."""
+    if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return top.name
+    if isinstance(top, ast.AnnAssign) and isinstance(top.target, ast.Name):
+        return top.target.id
+    if (
+        isinstance(top, ast.Assign)
+        and len(top.targets) == 1
+        and isinstance(top.targets[0], ast.Name)
+    ):
+        return top.targets[0].id
+    return "<module>"
+
+
+def entry_reader_references(tree: ast.Module) -> dict[str, tuple[tuple[str, str], ...]]:
+    """WR48-04 (D48-07, CR43-09): per referring owner, every reference in `tree` to one of the
+    four readers of `ENTRY_READ_SITES`, as `(kind, text)` in source order. A reference is a call
+    whose function is the reader's bare name ("call", the call unparsed), a call whose function
+    is a subscript by the reader's name such as `globals()[...]` ("globals", the call unparsed),
+    or the reader's name as a string constant that is neither a docstring nor a subscript's
+    slice ("name", name dispatch through a check table). An alias bound to a reader and then
+    called is not seen."""
+    readers = frozenset(ENTRY_READ_SITES)
+    skipped: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = node.body
+            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+                skipped.add(id(body[0].value))
+        if isinstance(node, ast.Subscript):
+            skipped.add(id(node.slice))
+    references: dict[str, list[tuple[int, int, str, str]]] = {}
+    for top in tree.body:
+        owner = _reference_owner(top)
+        for node in ast.walk(top):
+            found: tuple[str, str] | None = None
+            if isinstance(node, ast.Call):
+                function = node.func
+                if isinstance(function, ast.Name) and function.id in readers:
+                    found = ("call", ast.unparse(node))
+                elif (
+                    isinstance(function, ast.Subscript)
+                    and isinstance(function.slice, ast.Constant)
+                    and function.slice.value in readers
+                ):
+                    found = ("globals", ast.unparse(node))
+            elif (
+                isinstance(node, ast.Constant)
+                and node.value in readers
+                and id(node) not in skipped
+            ):
+                found = ("name", node.value)
+            if found is not None:
+                references.setdefault(owner, []).append((node.lineno, node.col_offset, *found))
+    return {
+        owner: tuple((kind, text) for _l, _c, kind, text in sorted(items))
+        for owner, items in references.items()
+    }
+
+
 def _missing_read_phrases(tree: ast.Module) -> list[str]:
     """The `ENTRY_READ_SITES` phrases absent from the module docstring of `tree`."""
     docstring = ast.get_docstring(tree) or ""
@@ -704,6 +820,15 @@ def test_the_module_docstring_names_every_file_the_entry_reads() -> None:
     assert entry_read_sites(tree) == set(ENTRY_READ_SITES)
     assert "retained.INDEX_NAME" in ENTRY_READ_SITES["_expected_package_corpus"]
     assert _missing_read_phrases(tree) == []
+    assert set(ENTRY_READ_CALLS) == set(ENTRY_READ_SITES)
+    assert {owner: len(calls) for owner, calls in entry_read_calls(tree).items()} == {
+        owner: 1 for owner in ENTRY_READ_SITES
+    }
+    assert entry_read_calls(tree) == ENTRY_READ_CALLS
+    assert {owner: len(found) for owner, found in entry_reader_references(tree).items()} == {
+        owner: len(pinned) for owner, pinned in ENTRY_READER_REFERENCES.items()
+    }
+    assert entry_reader_references(tree) == ENTRY_READER_REFERENCES
 
 
 def test_the_read_list_gate_is_load_bearing() -> None:
@@ -716,3 +841,32 @@ def test_the_read_list_gate_is_load_bearing() -> None:
     stripped = text.replace(phrase, "", 1)
     assert stripped != text
     assert _missing_read_phrases(ast.parse(stripped)) == [phrase]
+    # Plant 3 (WR48-04): a second read inside `_expected_package_corpus` passes the owner
+    # check alone, and fails the per-call pin.
+    anchor = '        digest = index["materialised_manifest_sha256"]\n'
+    assert text.count(anchor) == 1
+    second_read = (
+        '        (directory / retained.MATERIALISED_DIRNAME / "manifest.json").read_'
+        + 'bytes()\n'
+    )
+    planted3 = text.replace(anchor, second_read + anchor, 1)
+    assert planted3 != text
+    tree3 = ast.parse(planted3)
+    assert entry_read_sites(tree3) == set(ENTRY_READ_SITES)
+    assert entry_read_calls(tree3) != ENTRY_READ_CALLS
+    assert len(entry_read_calls(tree3)["_expected_package_corpus"]) == 2
+    # Plant 4 (WR48-04): a third `_read_json_file` call in `main` passes both read-site
+    # checks, and fails the per-caller pin.
+    anchor = (
+        '        authorization_read, authorization = '
+        + '_read_json_file(parsed["authorization"])\n'
+    )
+    assert text.count(anchor) == 1
+    extra_call = '        _extra = _read_json_file(parsed["now"])\n'
+    planted4 = text.replace(anchor, anchor + extra_call, 1)
+    assert planted4 != text
+    tree4 = ast.parse(planted4)
+    assert entry_read_sites(tree4) == set(ENTRY_READ_SITES)
+    assert entry_read_calls(tree4) == ENTRY_READ_CALLS
+    assert entry_reader_references(tree4) != ENTRY_READER_REFERENCES
+    assert len(entry_reader_references(tree4)["main"]) == 4

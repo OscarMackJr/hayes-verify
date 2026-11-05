@@ -34,3 +34,26 @@ That instruction rules nothing here.
 
 Every other item of 49-05 stands exactly as planned: D49-09, D49-10, D49-11 I1-I4 and R3-I2, and
 GC43-IN-07. Any further divergence is a new stop.
+
+## R49-05, header "replace gate"
+
+The resumed 49-05 executor (attempt 2) committed Task 1's src change as a1dd8bc25d. Its red-set run
+then gave `1 failed, 1395 passed`, where the plan had predicted an empty red set. It stopped, and
+its report is kept verbatim in `49-05-STOP-2.md`. The orchestrator reproduced the failure from the
+run output: the only failing node was
+`tests/test_run_service_retained_closure.py::test_the_retained_module_calls_no_writing_function`,
+with first item `run_service_retained.py:347: call replace`, and `"replace"` is a member of
+`BANNED_CALLS` in `tests/test_run_service_store_gates.py`. One question was asked in the main
+session on 2026-11-05.
+
+**Question as asked:** Plan 49-05 Task 1 (commit a1dd8bc25d) produced one red test the plan did not predict: test_run_service_retained_closure.py::test_the_retained_module_calls_no_writing_function. D49-10's alias rule is written as segment.lower().replace('.', '').replace('_', '').replace('-', '') at run_service_retained.py:347, and the gate bans any call named 'replace' because Path.replace is a write. This is the gate working correctly; the plan stated the rule but not how to spell it. How should this be handled?
+
+**Options offered, in order:**
+
+- `Respell with re.sub (Recommended)` -- "Change only line 347 to re.sub('[._-]', '', segment.lower()) == 'retained'. re is already imported, sub is not banned, and the executor's measurement gave the same verdicts on the 8 spellings and 24 sources. The gate and all tests stay unchanged. Lands as a fix(49-05) commit before Tasks 2-3, and the red-set run is repeated and must be empty."
+- `Respell with str.translate` -- "The same approach, using segment.lower().translate(str.maketrans('', '', '._-')) instead. translate is not banned either."
+- `Hold 49-05 for me` -- "HEAD stays at a1dd8bc25d with the one red test, and nothing else runs until you have looked at it."
+
+**Option selected (verbatim):** "Respell with re.sub (Recommended)"
+
+**Free-text notes (verbatim):** none

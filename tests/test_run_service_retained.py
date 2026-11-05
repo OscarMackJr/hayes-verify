@@ -42,6 +42,8 @@ import pytest
 import run_service_retained_stage1 as stage1
 
 import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as run_entry
+from hayes_verify import run_service_chain as chain
 from hayes_verify import run_service_retained as retained
 from hayes_verify.aa4_run_record_sink import serialize_record
 
@@ -302,3 +304,79 @@ def test_no_token_reaches_the_retained_set(tmp_path: Path) -> None:
         data = path.read_bytes()
         for needle in forbidden:
             assert needle not in data, (path.name, needle[:4])
+
+
+# ---------------------------------------------------------------------------------------------
+# D49-11 (HRET-03): CR45-I1, CR45-I2 and CR45R3-I2
+# ---------------------------------------------------------------------------------------------
+
+DECODE_BASE64_NEWLINE_SENTENCE = (
+    'A `\\n` is removed wherever it occurs, so `"QQ=\\n="` decodes and a text of only newlines'
+    " decodes to empty bytes (CR45-I1)."
+)
+
+
+def _rewrite_index_version(root: Path, version: object) -> None:
+    path = root / retained.INDEX_NAME
+    index = json.loads(path.read_bytes().decode("utf-8"))
+    index["schema_version"] = version
+    path.write_bytes(chain.record_bytes(index))
+
+
+def _index_cause(root: Path, base: dict) -> str | None:
+    try:
+        retained.verify_retained_set(root, base)
+    except retained.RetainedSetRefusedError as refusal:
+        return refusal.code
+    return None
+
+
+def test_decode_base64_accepts_a_newline_at_any_position() -> None:
+    """CR45-I1, D49-11: a newline is removed at any position, and the docstring says so."""
+    for text in ("QQ==", "QQ=\n=", "\nQQ==", "Q\nQ==", "QQ==\n"):
+        assert retained.decode_base64(text) == b"A", repr(text)
+    assert retained.decode_base64("\n\n\n") == b""
+    assert DECODE_BASE64_NEWLINE_SENTENCE in " ".join(retained.decode_base64.__doc__.split())
+
+
+def test_an_index_schema_version_must_be_the_int_one(tmp_path: Path) -> None:
+    """CR45-I2, D49-11: an index `schema_version` of `true` or `1.0` (each `== 1`) is
+    RETAINED_SET_UNREADABLE; the untouched set, with the int 1, verifies."""
+    for name, version in (("true", True), ("float", 1.0)):
+        built = stage1.build_retained_set(tmp_path / name)
+        root, base = built["root"], built["base_manifest"]
+        assert _index_cause(root, base) is None, name
+        _rewrite_index_version(root, version)
+        planted = json.loads((root / retained.INDEX_NAME).read_bytes().decode("utf-8"))
+        assert planted["schema_version"] == 1 and type(planted["schema_version"]) is not int, name
+        assert _index_cause(root, base) == "RETAINED_SET_UNREADABLE", name
+
+
+def test_the_index_version_type_check_is_load_bearing(tmp_path: Path) -> None:
+    """S9: with `_index_shape_ok` rebound to a wrapper that coerces a `== 1` version to the int 1
+    before the real check, the `true` index verifies; restored, it is refused again."""
+    built = stage1.build_retained_set(tmp_path / "set")
+    root, base = built["root"], built["base_manifest"]
+    _rewrite_index_version(root, True)
+    assert _index_cause(root, base) == "RETAINED_SET_UNREADABLE"
+    real = retained._index_shape_ok
+
+    def coerced(index: object) -> bool:
+        if type(index) is dict and index.get("schema_version") == 1:
+            index = {**index, "schema_version": 1}
+        return real(index)
+
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(retained, "_index_shape_ok", coerced)
+        assert _index_cause(root, base) is None
+    finally:
+        disarm.undo()
+    assert _index_cause(root, base) == "RETAINED_SET_UNREADABLE"
+
+
+def test_the_replay_docstring_limits_the_null_binding_rule() -> None:
+    """CR45R3-I2, D49-11: the `replay` docstring scopes the null-binding rule to SEALED and FAILED.
+    The BLOCKED evidence is `test_a_blocked_retained_replay_is_not_guarded`
+    (`tests/test_run_service_retained_gaps_two.py`): a BLOCKED replay is unchanged."""
+    assert "(SEALED and FAILED only)" in run_entry.replay.__doc__

@@ -236,3 +236,29 @@ def test_state_is_a_fold_over_the_entered_states() -> None:
     with pytest.raises(TypeError):
         derive_state([VALIDATED])  # type: ignore[arg-type]
     assert not [name for name in vars(lifecycle) if "status" in name.lower()]
+
+
+# D49-02 IN41-03 (HCON-02): `is_legal` is total; a non-str state, hashable or not, is never legal.
+NON_STR_STATES: Final[tuple[object, ...]] = (["RECEIVED"], {"RECEIVED": 1}, None, 7, b"RECEIVED")
+
+
+def test_is_legal_is_false_for_non_str_states() -> None:
+    for value in NON_STR_STATES:
+        assert lifecycle.is_legal(value, VALIDATED) is False, repr(value)  # type: ignore[arg-type]
+        assert lifecycle.is_legal(RECEIVED, value) is False, repr(value)  # type: ignore[arg-type]
+    for from_state, to_state in LEGAL_TRANSITIONS:
+        assert lifecycle.is_legal(from_state, to_state) is True, (from_state, to_state)
+
+
+def test_the_is_legal_type_guard_is_load_bearing() -> None:
+    def unguarded(from_state: object, to_state: object) -> bool:
+        return (from_state, to_state) in lifecycle.LEGAL_TRANSITIONS
+
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(lifecycle, "is_legal", unguarded)
+        with pytest.raises(TypeError):
+            lifecycle.is_legal(["RECEIVED"], VALIDATED)
+    finally:
+        disarm.undo()
+    assert lifecycle.is_legal(["RECEIVED"], VALIDATED) is False  # type: ignore[arg-type]

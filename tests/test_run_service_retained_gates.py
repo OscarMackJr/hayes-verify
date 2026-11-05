@@ -27,6 +27,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Final
@@ -436,6 +437,60 @@ def test_the_request_schema_is_closed_and_has_no_mode() -> None:
     assert sorted(schemas["request"]["required"]) == list(REQUEST_PROPERTIES)
     planted = {"properties": {"run_" + "mode": {}, "nested": {"properties": {"is_" + "live": {}}}}}
     assert mode_property_names(planted) == ["run_mode", "is_live"]
+
+
+def _run_service_schemas() -> dict[str, dict]:
+    return {
+        name: json.loads(
+            (REPO_ROOT / "schemas" / f"run_service_{name}.schema.json").read_text(encoding="utf-8")
+        )
+        for name in SCHEMA_NAMES
+    }
+
+
+def test_a_dot_git_target_is_refused_by_all_three_schema_patterns() -> None:
+    """D49-01 (WR41-02): each schema's target pattern refuses a trailing lowercase `.git`."""
+    base = "https://github.com/oscarmackjr-twg/"
+    refused = (base + "RiskMVP.git", base + "RiskMVP.git.git", base + "a.git")
+    kept = (
+        base + "RiskMVP",
+        base + "RiskMVP.GIT",
+        base + "RiskMVP.gitx",
+        "https://github.com/oscar.git/RiskMVP",
+        "https://github.com/OSCARMACKJR-TWG/riskmvp",
+    )
+    for name, schema in _run_service_schemas().items():
+        holder = schema["properties"]
+        if name == "authorization":
+            holder = holder["scope"]["properties"]
+        pattern = holder["target_repository"]["pattern"]
+        assert [t for t in refused if re.search(pattern, t) is not None] == [], name
+        assert [t for t in kept if re.search(pattern, t) is None] == [], name
+
+
+def required_lists(schema: object) -> list[list]:
+    """Every `required` list, at any depth."""
+    found: list[list] = []
+    if isinstance(schema, dict):
+        for key, value in schema.items():
+            if key == "required" and isinstance(value, list):
+                found.append(value)
+            else:
+                found.extend(required_lists(value))
+    elif isinstance(schema, list):
+        for value in schema:
+            found.extend(required_lists(value))
+    return found
+
+
+def test_every_schema_required_list_is_sorted() -> None:
+    """D49-11 I5 (HRET-03): every `required` list of the three schemas is in sorted order."""
+    schemas = _run_service_schemas().values()
+    lists = [found for schema in schemas for found in required_lists(schema)]
+    assert len(lists) == 6
+    assert [found for found in lists if found != sorted(found)] == []
+    planted = {"required": ["b", "a"], "x": [{"required": ["c"]}]}
+    assert required_lists(planted) == [["b", "a"], ["c"]]
 
 
 def _imports_transport(tree: ast.Module) -> bool:

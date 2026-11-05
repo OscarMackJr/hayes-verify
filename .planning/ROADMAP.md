@@ -2162,7 +2162,7 @@ authorized (Q8). The crash-matrix seal call-site pin changes once for the phase.
 - [x] 48-01-PLAN.md -- pre-publish refusal, Design B handler, main guard, ledger union, the one pin commit (HSEAL-01/02/03/05/06/07)
 - [x] 48-02-PLAN.md -- VERIFY refusal for unbound inputs, docstring read-list gate (HSEAL-04, CR43-09)
 - [x] 48-03-PLAN.md -- the D48-08 gate and the records (HSEAL-01/04/07)
-- [ ] 48-04-PLAN.md -- gap: CR48-01 refuse 35, WR48-01..04 (HSEAL-03/04; R48-11/R48-12)
+- [x] 48-04-PLAN.md -- gap: CR48-01 refuse 35, WR48-01..04 (HSEAL-03/04; R48-11/R48-12)
 
 ### Phase 49: Contract, Store, Terminal & Retained Hardening
 **Goal**: The request contract, run store, terminal seal cross-check and retained module are hardened
@@ -2307,7 +2307,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
-| 48. Entry Seal Path | v6.1 | 3/4 | In Progress | - |
+| 48. Entry Seal Path | v6.1 | 4/4 | In Progress | - |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 0/TBD | Not started | - |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |

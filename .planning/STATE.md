@@ -7,13 +7,13 @@ stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start ruli
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-04
-last_activity_desc: Phase 48 code review (1 Critical) ruled R48-11..13; gap plan 48-04 next.
+last_activity_desc: 48-04 executed (CR48-01 closed; 1490 passed); Phase 48 verification next.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 20
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -26,6 +26,7 @@ progress:
 # 2026-11-04: 48-02 executed (SUMMARY committed; ROADMAP 2/3 In Progress) -> plans 4/5; percent unchanged (phases).
 # 2026-11-04: 48-03 executed (SUMMARY committed; ROADMAP 3/3 In Progress) -> plans 5/5; phase not yet verified, percent unchanged (phases).
 # 2026-11-04: gap plan 48-04 added after the code review (R48-11/R48-12) -> plans 5/6; percent unchanged (phases).
+# 2026-11-04: 48-04 executed (SUMMARY committed; ROADMAP 4/4 In Progress) -> plans 6/6; phase not yet verified, percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -189,7 +190,7 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 ## Current Position
 
 Phase: 48 of 47-51 (Entry Seal Path) — not started; Phase 47 complete 2026-11-04
-Plan: 3 of 4 executed (gap plan 48-04 from the code review, R48-11/R48-12, next)
+Plan: 4 of 4 executed; phase not yet verified
 Status: Phase 48 planned (48-01..03); ready to execute
 Last activity: 2026-11-04 — v6.1 roadmap approved (Q13)
 

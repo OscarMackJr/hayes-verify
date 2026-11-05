@@ -852,3 +852,88 @@ def test_submit_binds_the_retained_set_digest(tmp_path: Path) -> None:
         with pytest.raises(ValueError):
             _submit(empty_root, empty_repository, _request(), retained_set_sha256=bad)
         assert list(empty_root.rglob("*.json")) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# R2-IN42-02 / D49-04: a non-file at `manifest.json` is not an absent run
+# ---------------------------------------------------------------------------------------------
+
+
+def _plant_manifest_directory(store_root: Path, run_id: str) -> Path:
+    """Replace an opened run's `manifest.json` with a directory of the same name."""
+    manifest_path = store_root / "runs" / run_id / "manifest.json"
+    manifest_path.unlink()
+    manifest_path.mkdir()
+    return manifest_path
+
+
+def _manifest_readers(store_root: Path, repository_root: Path, run_id: str) -> dict:
+    """The five store functions that read a run's manifest through `_manifest_bytes`."""
+    roots = _roots(store_root, repository_root)
+    return {
+        "append_event": lambda: _append(store_root, repository_root, run_id, "CONSUMED"),
+        "read_run": lambda: store.read_run(run_id=run_id, **roots),
+        "publish_package": lambda: store.publish_package(b"package", run_id=run_id, **roots),
+        "publish_terminal_record": lambda: store.publish_terminal_record(
+            b"terminal", run_id=run_id, **roots
+        ),
+        "read_sealed_files": lambda: store.read_sealed_files(run_id=run_id, **roots),
+    }
+
+
+def _head_manifest_bytes(manifest_path: Path, run_id: str) -> bytes:
+    """The pre-D49-04 body of `_manifest_bytes`: any non-file reads as an absent run."""
+    try:
+        if not manifest_path.is_file():
+            raise store.StoreRefusedError("STORE_RUN_ABSENT", detail=run_id)
+        return manifest_path.read_bytes()
+    except OSError as exc:
+        raise store._read_failed("STORE_LOG_NOT_INTACT", exc) from exc
+
+
+def test_a_non_file_at_manifest_json_is_not_intact(tmp_path: Path) -> None:
+    """R2-IN42-02 / D49-04: a directory planted at an opened run's `manifest.json` answers
+    `STORE_LOG_NOT_INTACT` from every reader of the manifest, never `STORE_RUN_ABSENT`, so the
+    tampering is not hidden as "no run". An absent run still answers `STORE_RUN_ABSENT`, and
+    `_write_manifest` over the plant still answers `STORE_RECORD_EXISTS`."""
+    store_root, repository_root = _store(tmp_path)
+    roots = _roots(store_root, repository_root)
+    run_id = _accept(store_root, repository_root)
+    manifest_path = _plant_manifest_directory(store_root, run_id)
+    before = _listing(store_root)
+    found = {
+        name: _refusal_of(call)
+        for name, call in _manifest_readers(store_root, repository_root, run_id).items()
+    }
+    assert found == {name: ("STORE_LOG_NOT_INTACT", run_id) for name in found}, found
+    assert len(found) == 5
+    absent = "SVC-" + "a" * 64
+    assert absent != run_id
+    found_absent = {
+        name: _refusal_of(call)
+        for name, call in _manifest_readers(store_root, repository_root, absent).items()
+    }
+    assert found_absent == {name: ("STORE_RUN_ABSENT", absent) for name in found}, found_absent
+    assert _outcome(lambda: store._write_manifest(_manifest(), **roots)) == "STORE_RECORD_EXISTS"
+    assert manifest_path.is_dir()
+    assert _listing(store_root) == before
+    assert _no_temporary_name(store_root)
+
+
+def test_the_non_file_manifest_check_is_load_bearing(tmp_path: Path) -> None:
+    """S9 / D49-04: with `_manifest_bytes` rebound in memory to its pre-D49-04 body, the planted
+    directory reads as an absent run again; restored, it is `STORE_LOG_NOT_INTACT`."""
+    store_root, repository_root = _store(tmp_path)
+    run_id = _accept(store_root, repository_root)
+    _plant_manifest_directory(store_root, run_id)
+    read = _manifest_readers(store_root, repository_root, run_id)["read_run"]
+    assert _refusal_of(read) == ("STORE_LOG_NOT_INTACT", run_id)
+    original = store._manifest_bytes
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(store, "_manifest_bytes", _head_manifest_bytes)
+        assert _refusal_of(read) == ("STORE_RUN_ABSENT", run_id)
+    finally:
+        disarm.undo()
+    assert store._manifest_bytes is original
+    assert _refusal_of(read) == ("STORE_LOG_NOT_INTACT", run_id)

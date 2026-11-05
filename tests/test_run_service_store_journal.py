@@ -485,6 +485,21 @@ def test_each_refusal_stage_appends_one_journal_entry_and_no_run(tmp_path: Path)
         assert chain.verify_journal(entries) == ()
 
 
+def test_read_journal_round_trips_a_journaled_refusal(tmp_path: Path) -> None:
+    """W2 / D49-05: `read_journal` is the operator and test read side of the journal; by design
+    no service code consumes it. A refusal journaled at submission reads back as exactly one
+    `(name, bytes)` entry holding the journal file's own bytes and the refusal's code."""
+    store_root, repository_root = _store(tmp_path)
+    name = _refuse(store_root, repository_root, 42)
+    entries = _read_journal(store_root, repository_root)
+    assert len(entries) == 1
+    assert _names(_journal_directory(store_root)) == [name]
+    entry_name, data = entries[0]
+    assert entry_name == name
+    assert data == (_journal_directory(store_root) / name).read_bytes()
+    assert json.loads(data.decode("utf-8"))["reason_code"] == "SVC_REQUEST_NOT_AN_OBJECT"
+
+
 def test_a_refusal_consumes_no_authorization(tmp_path: Path) -> None:
     store_root, repository_root = _store(tmp_path)
     ledger = frozenset({OTHER_AUTHORIZATION_ID})

@@ -1,0 +1,221 @@
+"""Plan 49-06 check: the D49-12 gate judgement (R49-03) and the hardening record rules.
+
+Run with ./.venv/Scripts/python.exe <this file> [--gate <output file> | --self-test].
+Standard library only. Named .py.txt so the tracked-*.py lint pins and sweeps cannot see it.
+It rules on nothing: it applies the R49-03 criterion as written in 49-RULINGS-PLAN.md, with the
+two nodes R49-06 (49-RULINGS-EXECUTE.md) admits.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+_DETERMINISM = "tests/test_demo0_terminal_determinism.py::"
+ALLOWED_FAILURES = (
+    # R49-03: the DEMO-0 provenance pair.
+    "tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value",
+    "tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected",
+    # R49-06: the two determinism timeout nodes, admitted for the existing gate output only.
+    _DETERMINISM
+    + "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist",
+    _DETERMINISM + "test_a_non_volatile_or_sibling_difference_between_builds_is_detected",
+)
+SUMMARY_HEADER = "short test summary info"
+FINAL_LINE = re.compile(
+    r"^(=+ )?(\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)(, )?)+"
+    r" in [0-9.]+s( \(\d+:\d{2}:\d{2}\))?( =+)?$"
+)
+
+
+def gate_problems(text: str) -> tuple[list[str], list[str]]:
+    """Return (failed node ids, problems) for one gate output text, by the R49-03 rule."""
+    problems: list[str] = []
+    failed: list[str] = []
+    lines = text.splitlines()
+    non_empty = [line for line in lines if line.strip()]
+    last = non_empty[-1].strip() if non_empty else ""
+    if not FINAL_LINE.match(last):
+        problems.append("no final summary line (cut-off run)")
+    header = None
+    for index, line in enumerate(lines):
+        if SUMMARY_HEADER in line:
+            header = index
+    if header is None:
+        if re.search(r"\d+ (failed|errors?)", last):
+            problems.append("failures without a short test summary info header")
+        return failed, problems
+    for line in lines[header + 1:]:
+        if line.startswith("ERROR "):
+            problems.append("error line: " + line.strip())
+        elif line.startswith("FAILED "):
+            node = line[len("FAILED "):].split(" ", 1)[0]
+            failed.append(node)
+            if node not in ALLOWED_FAILURES:
+                problems.append("failure outside R49-03 and R49-06: " + node)
+    return failed, problems
+
+
+def run_gate(path: str) -> int:
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        text = handle.read()
+    failed, problems = gate_problems(text)
+    for node in failed:
+        print("FAILED NODE " + node)
+    for problem in problems:
+        print("PROBLEM " + problem)
+    print("GATE PASS" if not problems else "GATE FAIL")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+HEADER_LINE = "=========================== " + SUMMARY_HEADER + " ==========================="
+PASS_A = "PASSED tests/test_run_service_pins.py::test_a"
+G1 = "\n".join([
+    "....", HEADER_LINE, PASS_A,
+    "FAILED " + ALLOWED_FAILURES[0] + " - AssertionError: x",
+    "FAILED " + ALLOWED_FAILURES[1] + " - AssertionError: y",
+    "2 failed, 10 passed in 12.50s",
+])
+G2 = "\n".join([
+    "....", HEADER_LINE, PASS_A,
+    "FAILED " + ALLOWED_FAILURES[0] + " - AssertionError: x",
+    "FAILED tests/test_run_service_entry.py::test_other - AssertionError: z",
+    "2 failed, 10 passed in 12.50s",
+])
+G3 = "\n".join(["....", HEADER_LINE, PASS_A, "tests/test_demo0_x.py ....."])
+G4 = "\n".join([
+    "....", HEADER_LINE, PASS_A,
+    "ERROR " + ALLOWED_FAILURES[0] + " - RuntimeError: setup",
+    "10 passed, 1 error in 12.50s",
+])
+G5 = "\n".join(["....", "1363 passed in 3337.48s (0:55:37)"])
+G6 = "\n".join([
+    "....", "ERROR captured log line above the header", HEADER_LINE, PASS_A,
+    "10 passed in 12.50s",
+])
+GATE_CASES = (("g1", G1, True), ("g2", G2, False), ("g3", G3, False),
+              ("g4", G4, False), ("g5", G5, True), ("g6", G6, True))
+
+
+PHASE_DIR = Path(__file__).resolve().parent
+RECORD = PHASE_DIR / "49-HARDENING-RECORD.md"
+RULINGS_PLAN = "49-RULINGS-PLAN.md"
+RULINGS_EXECUTE = "49-RULINGS-EXECUTE.md"
+CONTEXT = "49-CONTEXT.md"
+# (id, source file in this phase directory, line (information only), exact text, sha256[:16])
+QUOTES = (
+    ("R49-01", RULINGS_PLAN, 22, '"Authorize all seven as listed (Recommended)"',
+     "85c56aed79ed4e31"),
+    ("R49-02", RULINGS_PLAN, 36, '"By name, 0 hits (Recommended)"', "51e064e75d1438ec"),
+    ("R49-03", RULINGS_PLAN, 50, '"Pass if only those 2 fail (Recommended)"',
+     "356e13b6ccf13b3a"),
+    ("D49-01", CONTEXT, 32, '"Reject .git, keep case (Recommended)"', "2fa61c467cd88266"),
+    ("D49-03", CONTEXT, 56, '"STORE_RECORD_EXISTS (Recommended)"', "953e5a419dcc96d0"),
+    ("D49-06", CONTEXT, 77, '"New finding code (Recommended)"', "1a358a179909eaa7"),
+    ("D49-12", CONTEXT, 150, '"Run-service + v6 + demo0 (Recommended)"', "801ecc59191c4cd0"),
+    ("R49-06", RULINGS_EXECUTE, 79, '"Accept as known (Recommended)"', "d407608a59166978"),
+)
+ITEMS = (
+    "WR41-02", "IN41-01", "IN41-02", "IN41-03", "IN41-04", "IN41-05", "IN41-06", "IN41-07",
+    "T-43-64", "R2-IN42-02", "W2", "T-43-63", "GC43-IN-06", "CR43-10", "GC43-IN-05",
+    "GC43-IN-07", "GC43B-IN-01", "GC43B-IN-02", "GC43C-IN-01", "GC43C-IN-02", "GC43C-IN-03",
+    "GC43D-IN-01", "GC43D-IN-02", "GC43D-IN-03", "GC43D-IN-04", "T-45-62", "CR45R3-W1",
+    "CR45-I1", "CR45-I2", "CR45-I3", "CR45-I4", "CR45-I5", "CR45R3-I1", "CR45R3-I2",
+)
+PATH_LINE = re.compile(r"\.(py|json|md):\d+")
+AGENT_HEADING = "## Agent readings (agent reading, not a ruling)"
+NOTHING_PHRASE = "rules on nothing"
+
+
+def item_pattern(item: str) -> re.Pattern:
+    """The id as a whole token: `W2` does not match inside `CR45R2-W2`."""
+    return re.compile(r"(?<![A-Za-z0-9-])" + re.escape(item) + r"(?![0-9])")
+
+
+def record_problems(record: str, sources: dict) -> list:
+    """Problems of one record text against the quote sources ({file name: text})."""
+    problems = []
+    for quote_id, source, _line, text, digest in QUOTES:
+        if hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] != digest:
+            problems.append("quote digest differs: " + quote_id)
+        source_text = sources.get(source, "")
+        if "\n" in text or source_text.count(text) != 1:
+            problems.append("quote missing from source: " + quote_id)
+        if record.count(text) != 1:
+            problems.append("quote missing from record: " + quote_id)
+    lines = record.splitlines()
+    for item in ITEMS:
+        pattern = item_pattern(item)
+        if not any(pattern.search(line) and PATH_LINE.search(line) for line in lines):
+            problems.append("item without file:line: " + item)
+    if AGENT_HEADING not in lines:
+        problems.append("agent-readings heading missing")
+    if NOTHING_PHRASE not in record:
+        problems.append("phrase missing: " + NOTHING_PHRASE)
+    return problems
+
+
+def real_sources() -> dict:
+    return {name: (PHASE_DIR / name).read_bytes().decode("utf-8")
+            for name in (RULINGS_PLAN, RULINGS_EXECUTE, CONTEXT)}
+
+
+def run_record() -> int:
+    record = RECORD.read_bytes().decode("utf-8")
+    problems = record_problems(record, real_sources())
+    for problem in problems:
+        print("PROBLEM " + problem)
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def record_cases() -> list:
+    """(name, record text, sources, the problem text that must be reported)."""
+    record = RECORD.read_bytes().decode("utf-8")
+    sources = real_sources()
+    r49_03 = QUOTES[2][3]
+    m1 = record.replace(r49_03, "", 1)
+    m2 = "\n".join(line for line in record.splitlines() if "CR45-I3" not in line)
+    m3 = record.replace(AGENT_HEADING, "## Agent readings", 1)
+    joined = dict(sources)
+    joined[RULINGS_PLAN] = sources[RULINGS_PLAN].replace(r49_03, r49_03.replace(" ", "\n", 1), 1)
+    return [
+        ("m1", m1, sources, "quote missing from record: R49-03"),
+        ("m2", m2, sources, "item without file:line: CR45-I3"),
+        ("m3", m3, sources, "agent-readings heading missing"),
+        ("m4", record, joined, "quote missing from source: R49-03"),
+    ]
+
+
+def self_test() -> int:
+    matched = 0
+    total = 0
+    for name, text, should_pass in GATE_CASES:
+        total += 1
+        _failed, problems = gate_problems(text)
+        ok = (not problems) == should_pass
+        matched += ok
+        print(f"{'OK ' if ok else 'BAD'} {name} problems={problems}")
+    for name, record, sources, expected in record_cases():
+        total += 1
+        problems = record_problems(record, sources)
+        ok = expected in problems
+        matched += ok
+        print(f"{'OK ' if ok else 'BAD'} {name} problems={problems}")
+    print(f"SELF-TEST {matched}/{total}")
+    return 0 if matched == total else 1
+
+
+def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    if "--gate" in argv:
+        return run_gate(argv[argv.index("--gate") + 1])
+    return run_record()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

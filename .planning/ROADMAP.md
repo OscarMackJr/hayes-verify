@@ -2194,7 +2194,7 @@ and assertions it names (Q8). The certified demo3 code and the transport stay by
      CR45R3-I1/I2 is fixed with a named test or recorded; the 45-file pin test and the transport sha pin
      still pass.
 **Plans**: 6 plans, waves 1-6 strictly sequential (one pytest process at a time, shared worktree)
-- [ ] 49-01-PLAN.md -- request contract: `.git` refused on every target surface, total `is_legal`, IN41 text, sorted manifest `required` (HCON-01, HCON-02, HRET-03 I5)
+- [x] 49-01-PLAN.md -- request contract: `.git` refused on every target surface, total `is_legal`, IN41 text, sorted manifest `required` (HCON-01, HCON-02, HRET-03 I5)
 - [ ] 49-02-PLAN.md -- store: package into a terminal run refused, non-file manifest not intact, `read_journal` documented, F1 (HSTO-01, HSTO-02)
 - [ ] 49-03-PLAN.md -- tests only: location gate by name, 8-pair plant matrix, bindings and residual legs (HTRM-02, D49-08)
 - [ ] 49-04-PLAN.md -- terminal: TERMINAL_PACKAGE_CONTENT_MISMATCH (13 -> 14), CR43-10, F2-F7 (HTRM-01, HTRM-02)
@@ -2314,7 +2314,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
-| 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 0/TBD | Not started | - |
+| 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 1/6 | In Progress | - |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |
 

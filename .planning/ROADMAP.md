@@ -269,7 +269,7 @@ edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 47: Governance Records & Debt Closed by Record** - The v6.1 dispatch rule is recorded,
   stale and already-fixed DEBT_ALL ids are closed by cited record, and the W3 and SUMMARY metadata
   records are corrected by hand, with no code changed
-- [ ] **Phase 48: Entry Seal Path** - The run entry's pre-publish and seal path is made sound against
+- [x] **Phase 48: Entry Seal Path** - The run entry's pre-publish and seal path is made sound against
   CR45-W2, CR43-08, CR43-07, WR44-03, T-44-136 and W1 per the developer's rulings, with the crash-matrix
   seal call-site pin changed once
 - [ ] **Phase 49: Contract, Store, Terminal & Retained Hardening** - Request identity, store publish,
@@ -2158,7 +2158,7 @@ authorized (Q8). The crash-matrix seal call-site pin changes once for the phase.
   5. `EXPECTED_SEAL_CALL_SITES` and `SEAL_CALL_SITE_SOURCES` change in a single commit of this phase,
      each changed seal site has a named load-bearing leg that fails when the site is disarmed, and
      `tests/test_run_service_pins.py` still proves the 45 certified files byte-unchanged.
-**Plans**: 3 plans, waves 1-3 strictly sequential
+**Plans**: 4 plans (3 planned + gap plan 48-04 from the code review), waves 1-4 strictly sequential
 - [x] 48-01-PLAN.md -- pre-publish refusal, Design B handler, main guard, ledger union, the one pin commit (HSEAL-01/02/03/05/06/07)
 - [x] 48-02-PLAN.md -- VERIFY refusal for unbound inputs, docstring read-list gate (HSEAL-04, CR43-09)
 - [x] 48-03-PLAN.md -- the D48-08 gate and the records (HSEAL-01/04/07)
@@ -2307,7 +2307,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 45. Live Entry on Recorded Responses & Closing Re-measurement | v6.0 | 9/9 | Complete | 2026-11-01 |
 | 46. Closing Gate -- Review Packet & Blocking Ruling | v6.0 | 8/8 | Complete | 2026-11-03 |
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
-| 48. Entry Seal Path | v6.1 | 4/4 | In Progress | - |
+| 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 0/TBD | Not started | - |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |

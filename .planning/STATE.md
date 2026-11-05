@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v6.1
 milestone_name: DEMO-4 Hardening
 status: planning
-stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start rulings Q1-Q13 verbatim in .planning/v6.1-MILESTONE-START-RULINGS.md - ce9c845473, 1fa1b9a3b5, 9e06f86488 - and not restated here; 31 requirements at e88d9da985; 5 phases 47-51). Phase 47 context gathered 2026-11-04 (47-CONTEXT.md, D47-01..06, c8cbc4a60d; developer selections verbatim in 47-DISCUSSION-LOG.md). Phase 47 planned 2026-11-04 (2 plans, 2 waves; plan-checker passed after 2 revision rounds; research skipped by developer selection). PHASE 47 COMPLETE 2026-11-04: 2/2 plans, rulings R47-01/R47-02 in 47-RULINGS-EXECUTE.md, verified passed 4/4 (47-VERIFICATION.md), HGOV-01..03 ticked by hand. Phase 48 context gathered 2026-11-04 (48-CONTEXT.md, D48-01..08). Phase 48 researched and planned 2026-11-04 (R48-01..06 in 48-RULINGS-PLAN.md; 3 plans, 3 waves; plan-checker passed in round 2). Next - /gsd-execute-phase 48; each phase asks its own design forks (Q9), each plan names its permitted paths (Q7). v6.0 shipped 2026-11-04 at a8089c902c (local tag v6.0). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
+stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start rulings Q1-Q13 verbatim in .planning/v6.1-MILESTONE-START-RULINGS.md - ce9c845473, 1fa1b9a3b5, 9e06f86488 - and not restated here; 31 requirements at e88d9da985; 5 phases 47-51). Phase 47 context gathered 2026-11-04 (47-CONTEXT.md, D47-01..06, c8cbc4a60d; developer selections verbatim in 47-DISCUSSION-LOG.md). Phase 47 planned 2026-11-04 (2 plans, 2 waves; plan-checker passed after 2 revision rounds; research skipped by developer selection). PHASE 47 COMPLETE 2026-11-04: 2/2 plans, rulings R47-01/R47-02 in 47-RULINGS-EXECUTE.md, verified passed 4/4 (47-VERIFICATION.md), HGOV-01..03 ticked by hand. Phase 48 context gathered 2026-11-04 (48-CONTEXT.md, D48-01..08). Phase 48 researched and planned 2026-11-04 (R48-01..06 in 48-RULINGS-PLAN.md; 3 plans, 3 waves; plan-checker passed in round 2). PHASE 48 COMPLETE 2026-11-04: 4/4 plans (gap plan 48-04 closed review Critical CR48-01), rulings R48-01..13 (48-RULINGS-PLAN.md, 48-RULINGS-EXECUTE.md), review 48-REVIEW.md, verified passed 5/5 (48-VERIFICATION.md), HSEAL-01..07 ticked by hand; IN48-01..05 and the alias-reference residue carried to the Phase 51 gate. Next - /gsd-discuss-phase 49; each phase asks its own design forks (Q9), each plan names its permitted paths (Q7). v6.0 shipped 2026-11-04 at a8089c902c (local tag v6.0). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-04
-last_activity_desc: 48-04 executed (CR48-01 closed; 1490 passed); Phase 48 verification next.
+last_activity_desc: Phase 48 complete (4/4 incl. gap plan 48-04, verified passed 5/5; R48-01..13; HSEAL-01..07 ticked by hand); Phase 49 next.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
   completed_plans: 6
-  percent: 20
+  percent: 40
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-11-04: Phase 47 planned, 2 plans (47-01..02) -> plans 0/2; percent unchanged (phases).
@@ -27,6 +27,7 @@ progress:
 # 2026-11-04: 48-03 executed (SUMMARY committed; ROADMAP 3/3 In Progress) -> plans 5/5; phase not yet verified, percent unchanged (phases).
 # 2026-11-04: gap plan 48-04 added after the code review (R48-11/R48-12) -> plans 5/6; percent unchanged (phases).
 # 2026-11-04: 48-04 executed (SUMMARY committed; ROADMAP 4/4 In Progress) -> plans 6/6; phase not yet verified, percent unchanged (phases).
+# 2026-11-04: Phase 48 Complete (4/4, ROADMAP Progress row; 48-VERIFICATION.md passed 5/5) -> completed_phases 2 of 5, plans 6/6, percent 2/5 = 40.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -189,9 +190,9 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 48 of 47-51 (Entry Seal Path) — not started; Phase 47 complete 2026-11-04
-Plan: 4 of 4 executed; phase not yet verified
-Status: Phase 48 planned (48-01..03); ready to execute
+Phase: 49 of 47-51 (Contract, Store, Terminal & Retained Hardening) — not started; Phases 47-48 complete
+Plan: — (Phase 49 not planned)
+Status: Phase 48 complete (verified 5/5); ready to discuss Phase 49
 Last activity: 2026-11-04 — v6.1 roadmap approved (Q13)
 
 *Prior position (v6.0), retained as written; it predates the rest of the v6.0 execution and the

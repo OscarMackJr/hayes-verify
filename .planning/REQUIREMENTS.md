@@ -39,19 +39,19 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 ### HSEAL — The entry seal path
 
-- [ ] **HSEAL-01**: A retained-binding refusal leaves no `package.json` beside its terminal record
+- [x] **HSEAL-01**: A retained-binding refusal leaves no `package.json` beside its terminal record
   (CR45-W2), per the developer's ruling.
-- [ ] **HSEAL-02**: A fresh run checks the package corpus binding against the manifest before publish
+- [x] **HSEAL-02**: A fresh run checks the package corpus binding against the manifest before publish
   (CR43-08), per the developer's ruling.
-- [ ] **HSEAL-03**: A coded FAILED cause is never re-coded `SVC_RUN_RAISED_UNEXPECTEDLY`, and `main`
+- [x] **HSEAL-03**: A coded FAILED cause is never re-coded `SVC_RUN_RAISED_UNEXPECTEDLY`, and `main`
   prints exactly one envelope for every outcome (CR43-07), per the developer's ruling.
-- [ ] **HSEAL-04**: VERIFY_PACKAGE_THEN_SEAL's behaviour beside a possibly valid package and D44-14's
+- [x] **HSEAL-04**: VERIFY_PACKAGE_THEN_SEAL's behaviour beside a possibly valid package and D44-14's
   text agree (WR44-03), per the developer's design ruling.
-- [ ] **HSEAL-05**: The RAISED-after-publish residue (T-44-136) is unreachable, exercised by a real fault
+- [x] **HSEAL-05**: The RAISED-after-publish residue (T-44-136) is unreachable, exercised by a real fault
   source, or accepted by the developer, per ruling.
-- [ ] **HSEAL-06**: The library `run()` contract for the consumed-authorization set (W1) is enforced or
+- [x] **HSEAL-06**: The library `run()` contract for the consumed-authorization set (W1) is enforced or
   stated, per the developer's ruling, and a test pins it.
-- [ ] **HSEAL-07**: The crash-matrix seal call-site pin is changed once for the phase, and every changed
+- [x] **HSEAL-07**: The crash-matrix seal call-site pin is changed once for the phase, and every changed
   seal site has a load-bearing leg that fails when the site is disarmed.
 
 ### HCON / HSTO / HTRM / HRET — Contract, store, terminal and retained hardening
@@ -131,13 +131,13 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 | HGOV-01 | Phase 47 | Complete (2026-11-04, by hand: `.planning/v6.1-DISPATCH-RULE.md` (209ef83c27) records the rule-4 lapse under Q7 and the per-plan path rule; template blob 6de48d7211 unchanged; 47-VERIFICATION.md criterion 1) |
 | HGOV-02 | Phase 47 | Complete (2026-11-04, by hand: `47-DEBT-DISPOSITION.md` 107/107 ids, `47-DEBT-ALL-CHECK.py.txt` PROBLEMS 0, SELF-TEST 5/5; B11 4 of 5 closed by record, CR43-09 OPEN owner 48; B6/B12 to the 51 gate; 47-VERIFICATION.md criterion 2) |
 | HGOV-03 | Phase 47 | Complete (2026-11-04, by hand: 27 ids in 12 SUMMARY files, `47-METADATA-CHECK.py.txt` covered=31 PROBLEMS 0; 43-VALIDATION.md:65 renamed test; 47-VERIFICATION.md criteria 3-4) |
-| HSEAL-01 | Phase 48 | Pending |
-| HSEAL-02 | Phase 48 | Pending |
-| HSEAL-03 | Phase 48 | Pending |
-| HSEAL-04 | Phase 48 | Pending |
-| HSEAL-05 | Phase 48 | Pending |
-| HSEAL-06 | Phase 48 | Pending |
-| HSEAL-07 | Phase 48 | Pending |
+| HSEAL-01 | Phase 48 | Complete (2026-11-04, by hand: pre-publish refusal (3df70246c3), no package beside a binding refusal; R48-03 race residue accepted; 48-VERIFICATION.md passed 5/5) |
+| HSEAL-02 | Phase 48 | Complete (2026-11-04, by hand: fresh-run corpus check before publish with the existing code (3df70246c3); 48-VERIFICATION.md passed 5/5) |
+| HSEAL-03 | Phase 48 | Complete (2026-11-04, by hand: Design B handler + main guard SVC_COMMAND_RAISED_UNEXPECTEDLY / exit 36 (3df70246c3); handler pins 2->3->4 (D48-03, R48-10); 48-VERIFICATION.md passed 5/5) |
+| HSEAL-04 | Phase 48 | Complete (2026-11-04, by hand: unbound VERIFY inputs refuse 35/34 and leave the run open (7e9c323622, R48-01); fall-through (182b767b33, R48-09/10); CR48-01 closed (d37bf54570); 48-VERIFICATION.md passed 5/5) |
+| HSEAL-05 | Phase 48 | Complete (2026-11-04, by hand: T-44-136 residue unreachable; T5 is the regression guard (aea8725498); 48-VERIFICATION.md passed 5/5) |
+| HSEAL-06 | Phase 48 | Complete (2026-11-04, by hand: run() unions consumed_ids with a fresh ledger read (3df70246c3); stand-ins F5 and R48-07; 48-VERIFICATION.md passed 5/5) |
+| HSEAL-07 | Phase 48 | Complete (2026-11-04, by hand: crash-matrix seal pin changed in exactly one commit, aea8725498 (48-PIN-DELTA-CHECK PIN COMMITS 1); 48-VERIFICATION.md passed 5/5) |
 | HCON-01 | Phase 49 | Pending |
 | HCON-02 | Phase 49 | Pending |
 | HSTO-01 | Phase 49 | Pending |

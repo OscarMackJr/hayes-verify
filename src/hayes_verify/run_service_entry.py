@@ -90,7 +90,9 @@ Rulings applied:
   file and before submission (exit 34 SVC_BOUND_FILE_DIGEST_MISMATCH, nothing written); `run`
   checks it after the run opens and before the input checks and CONSUMED, sealing BLOCKED
   SVC_BOUND_FILES_NOT_PINNED at AUTHORIZED; replay re-derives that stop. An absent or
-  unreadable file is the same refusal as a changed one.
+  unreadable file is the same refusal as a changed one. One predicate yields two codes:
+  SVC_BOUND_FILE_DIGEST_MISMATCH from `main` (exit 34) and SVC_BOUND_FILES_NOT_PINNED from a
+  run (BLOCKED); DIGEST_MISMATCH also names an absent or unreadable file (GC43-IN-07).
 * R43-17 and R43-19 (CR43-05): for a request the pure contract accepts, `run` checks the
   applicability binding over the request's own in-memory manifest before `submit_request`; a
   refusal is exit 34 SVC_APPLICABILITY_NOT_BOUND with nothing written, so the authorization stays
@@ -383,6 +385,11 @@ def _stage_two_arguments(arguments: dict) -> dict:
             )
         return arguments
     given = dict(arguments)
+    if given["retained_set_directory"] is None:
+        # CR45-I3, D49-11: a None directory is a binding refusal, never `Path(None)`'s TypeError.
+        raise retained.RetainedSetRefusedError(
+            retained.RETAINED_SET_BINDING_DIFFERS, "no retained set directory for a bound set"
+        )
     directory = Path(given.pop("retained_set_directory"))
     bound_digest = given.pop("retained_set_sha256", None)
     base = globals()["_fixture_manifest"](given["fixture_directory"])
@@ -1863,7 +1870,8 @@ def replay(
     retained run replayed without its set, with another set or with a set that refuses is
     `REPLAY_CORPUS_MISMATCH`; a FAILED retained assembly refusal needs its bound set too, and
     binds the stored cause (CR45-C2, R45-05); so does every other FAILED class of a retained
-    run, and a set given for a null binding is `REPLAY_CORPUS_MISMATCH` (CR45R2-C1, W3).
+    run, and a set given for a null binding is `REPLAY_CORPUS_MISMATCH` (SEALED and FAILED only)
+    (CR45R2-C1, W3, CR45R3-I2).
 
     D43-05, R43-09, R43-12. Replay reads the manifest, the events and the sealed files through the
     store's readers, checks the R43-05 cross-check `seal_problems`, checks the supplied request

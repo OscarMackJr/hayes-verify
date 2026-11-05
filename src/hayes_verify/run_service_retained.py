@@ -146,6 +146,8 @@ _BASE64_ALPHABET: Final[str] = (
 _BASE64_VALUES: Final[dict[str, int]] = {
     character: value for value, character in enumerate(_BASE64_ALPHABET)
 }
+_FIXTURE_SOURCE_ALLOWLIST: Final[str] = "fixture:[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*"
+# RecursionError: JSON nested past the recursion limit is a coded refusal (CR45-I4, CR45R3-I1).
 _READ_ERRORS: Final[tuple[type[BaseException], ...]] = (
     OSError,
     ValueError,
@@ -153,6 +155,7 @@ _READ_ERRORS: Final[tuple[type[BaseException], ...]] = (
     TypeError,
     AttributeError,
     UnicodeError,
+    RecursionError,
 )
 
 
@@ -175,6 +178,8 @@ def decode_base64(text: str) -> bytes | None:
 
     Only `\\n` is removed. The length must be a multiple of 4, every character must be in the
     standard alphabet, at most two `=` may close the text, and the padding bits must be zero.
+    A `\\n` is removed wherever it occurs, so `"QQ=\\n="` decodes and a text of only newlines
+    decodes to empty bytes (CR45-I1).
     """
     if type(text) is not str:
         return None
@@ -325,20 +330,30 @@ def _target_matches(repository_name: object, commit_sha: object, target: dict) -
 
 
 def _source_names_retained(source: object) -> bool:
-    """True when a source names the retained slot in any spelling the slot check accepts (W1).
+    """True when a `fixture:` source may name the retained slot (W1, CR45R3-W1, D49-10).
 
-    The normalisation is `demo3_fixture_run.source_slot_problems`: the prefix is matched without
-    case, the remainder is split on `/` and each segment is compared lower-cased.
+    A non-str, or a source that does not start with `fixture:` once lower-cased, is False. Any
+    other source is True when it does not fullmatch `_FIXTURE_SOURCE_ALLOWLIST`
+    (`fixture:[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*`, ASCII, case kept), or when any `/` segment
+    after the `fixture:` prefix equals `retained` once lower-cased and stripped of `.`, `_` and
+    `-`. The eight CR45R3-W1 spellings and the four CR45R2-W1 spellings are True; every source of
+    the two run-service fixture manifests is False.
     """
     if type(source) is not str or not source.lower().startswith("fixture:"):
         return False
-    segments = {segment.lower() for segment in source[len("fixture:") :].split("/")}
-    return "retained" in segments
+    if re.fullmatch(_FIXTURE_SOURCE_ALLOWLIST, source) is None:
+        return True
+    for segment in source[len("fixture:") :].split("/"):
+        if segment.lower().replace(".", "").replace("_", "").replace("-", "") == "retained":
+            return True
+    return False
 
 
 def carries_retained_alias(manifest: object) -> bool:
-    """True when a record or a supplied entry names a retained source in any spelling (CR45-C1,
-    CR45R2-W1)."""
+    """True when a record or a supplied entry has a source `_source_names_retained` holds True:
+    one outside `fixture:[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*`, or one with a segment that is
+    `retained` once lower-cased and stripped of `.`, `_` and `-` (CR45-C1, CR45R2-W1, CR45R3-W1,
+    D49-10)."""
     if type(manifest) is not dict:
         return False
     for key in ("records", "supplied"):
@@ -455,7 +470,9 @@ def _is_digest(value: object) -> bool:
 def _index_shape_ok(index: object) -> bool:
     if type(index) is not dict or set(index) != _INDEX_KEYS:
         return False
-    if index["record_kind"] != INDEX_RECORD_KIND or index["schema_version"] != 1:
+    if index["record_kind"] != INDEX_RECORD_KIND:
+        return False
+    if not (type(index["schema_version"]) is int and index["schema_version"] == 1):
         return False
     target = index["target"]
     if type(target) is not dict or set(target) != {"repository_name", "commit_sha"}:
@@ -498,8 +515,15 @@ def _index_shape_ok(index: object) -> bool:
 
 
 def _provenance_reads_ok(record: dict) -> bool:
-    """The stage-1 writer records `status` 200 (an int) and `error` None for each kept read (W4)."""
-    return type(record["status"]) is int and record["status"] == 200 and record["error"] is None
+    """The stage-1 writer records `status` 200 (an int) and `error` None for each kept read (W4),
+    and `method` the str `"GET"` exactly (T-45-62, D49-09)."""
+    return (
+        type(record["status"]) is int
+        and record["status"] == 200
+        and record["error"] is None
+        and type(record["method"]) is str
+        and record["method"] == "GET"
+    )
 
 
 def _read_responses(directory: Path) -> list[dict]:

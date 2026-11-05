@@ -56,23 +56,23 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 ### HCON / HSTO / HTRM / HRET — Contract, store, terminal and retained hardening
 
-- [ ] **HCON-01**: Equivalent GitHub target spellings (case, `.git` suffix) are handled per the
+- [x] **HCON-01**: Equivalent GitHub target spellings (case, `.git` suffix) are handled per the
   developer's WR41-02 ruling, with the run ids of every existing fixture measured before and after.
-- [ ] **HCON-02**: The Phase 41 contract items in DEBT_ALL (IN41-01..07) are each fixed or recorded,
+- [x] **HCON-02**: The Phase 41 contract items in DEBT_ALL (IN41-01..07) are each fixed or recorded,
   per item.
-- [ ] **HSTO-01**: `publish_package` refuses a run that already has a terminal record (T-43-64), with the
+- [x] **HSTO-01**: `publish_package` refuses a run that already has a terminal record (T-43-64), with the
   residual race between check and publish stated in a docstring and a threat row.
-- [ ] **HSTO-02**: A non-file at `manifest.json` (R2-IN42-02) and the journal's read side
+- [x] **HSTO-02**: A non-file at `manifest.json` (R2-IN42-02) and the journal's read side
   (`read_journal`, W2) behave or are documented per the developer's rulings.
-- [ ] **HTRM-01**: The seal cross-check of a SEALED run binds the package's content, not only its
+- [x] **HTRM-01**: The seal cross-check of a SEALED run binds the package's content, not only its
   presence (T-43-63), per the developer's ruling.
-- [ ] **HTRM-02**: The remaining Phase 43 terminal items in DEBT_ALL (CR43-10 and the GC43 items) are
+- [x] **HTRM-02**: The remaining Phase 43 terminal items in DEBT_ALL (CR43-10 and the GC43 items) are
   each fixed or recorded, per item.
-- [ ] **HRET-01**: A retained provenance record whose `method` is not exactly `"GET"` is refused
+- [x] **HRET-01**: A retained provenance record whose `method` is not exactly `"GET"` is refused
   (T-45-62).
-- [ ] **HRET-02**: Fixture-source look-alike spellings are handled per the developer's CR45R3-W1
+- [x] **HRET-02**: Fixture-source look-alike spellings are handled per the developer's CR45R3-W1
   ruling, and the alias normaliser's docstring matches its behaviour.
-- [ ] **HRET-03**: The retained-module edge cases CR45-I1..I5 and CR45R3-I1/I2 are each fixed or
+- [x] **HRET-03**: The retained-module edge cases CR45-I1..I5 and CR45R3-I1/I2 are each fixed or
   recorded, per item.
 
 ### HTST — Test governance
@@ -138,15 +138,15 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 | HSEAL-05 | Phase 48 | Complete (2026-11-04, by hand: T-44-136 residue unreachable; T5 is the regression guard (aea8725498); 48-VERIFICATION.md passed 5/5) |
 | HSEAL-06 | Phase 48 | Complete (2026-11-04, by hand: run() unions consumed_ids with a fresh ledger read (3df70246c3); stand-ins F5 and R48-07; 48-VERIFICATION.md passed 5/5) |
 | HSEAL-07 | Phase 48 | Complete (2026-11-04, by hand: crash-matrix seal pin changed in exactly one commit, aea8725498 (48-PIN-DELTA-CHECK PIN COMMITS 1); 48-VERIFICATION.md passed 5/5) |
-| HCON-01 | Phase 49 | Pending |
-| HCON-02 | Phase 49 | Pending |
-| HSTO-01 | Phase 49 | Pending |
-| HSTO-02 | Phase 49 | Pending |
-| HTRM-01 | Phase 49 | Pending |
-| HTRM-02 | Phase 49 | Pending |
-| HRET-01 | Phase 49 | Pending |
-| HRET-02 | Phase 49 | Pending |
-| HRET-03 | Phase 49 | Pending |
+| HCON-01 | Phase 49 | Complete (2026-11-05, by hand: `.git` refused on every target surface (e4f54e6ec2, 735b3848e0); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HCON-02 | Phase 49 | Complete (2026-11-05, by hand: IN41 items fixed or recorded: total `is_legal`, sorted `required` (e4f54e6ec2, bc59b038ee); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HSTO-01 | Phase 49 | Complete (2026-11-05, by hand: package into a terminal run refused STORE_RECORD_EXISTS (efe8c02366, 31470e36ff); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HSTO-02 | Phase 49 | Complete (2026-11-05, by hand: non-file manifest STORE_LOG_NOT_INTACT, journal read side documented (efe8c02366, 4c0af0dcce); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HTRM-01 | Phase 49 | Complete (2026-11-05, by hand: TERMINAL_PACKAGE_CONTENT_MISMATCH binds package content (d657f8d44f, e02453ac76); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HTRM-02 | Phase 49 | Complete (2026-11-05, by hand: CR43-10/GC43 items (1892a827bb, 26977ec75d, 0557b196a8, 094eed0d83; GC43-IN-05 closed by R49-04); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HRET-01 | Phase 49 | Complete (2026-11-05, by hand: method exactly GET (a1dd8bc25d, 094eed0d83); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HRET-02 | Phase 49 | Complete (2026-11-05, by hand: fixture-source allowlist, alias rule via re.sub (a1dd8bc25d, 1f44d4219a per R49-05); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
+| HRET-03 | Phase 49 | Complete (2026-11-05, by hand: CR45-I1..I5 and CR45R3-I1/I2 fixed or recorded (bc59b038ee, a1dd8bc25d, 094eed0d83, 4e364f44a7); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
 | HTST-01 | Phase 50 | Pending |
 | HTST-02 | Phase 50 | Pending |
 | HTST-03 | Phase 50 | Pending |

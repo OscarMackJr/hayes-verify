@@ -2193,7 +2193,13 @@ and assertions it names (Q8). The certified demo3 code and the transport stay by
      alias normaliser's docstring describes no more than its tests prove; each of CR45-I1..I5 and
      CR45R3-I1/I2 is fixed with a named test or recorded; the 45-file pin test and the transport sha pin
      still pass.
-**Plans**: TBD
+**Plans**: 6 plans, waves 1-6 strictly sequential (one pytest process at a time, shared worktree)
+- [ ] 49-01-PLAN.md -- request contract: `.git` refused on every target surface, total `is_legal`, IN41 text, sorted manifest `required` (HCON-01, HCON-02, HRET-03 I5)
+- [ ] 49-02-PLAN.md -- store: package into a terminal run refused, non-file manifest not intact, `read_journal` documented, F1 (HSTO-01, HSTO-02)
+- [ ] 49-03-PLAN.md -- tests only: location gate by name, 8-pair plant matrix, bindings and residual legs (HTRM-02, D49-08)
+- [ ] 49-04-PLAN.md -- terminal: TERMINAL_PACKAGE_CONTENT_MISMATCH (13 -> 14), CR43-10, F2-F7 (HTRM-01, HTRM-02)
+- [ ] 49-05-PLAN.md -- retained: method GET, fixture-source allowlist, CR45 edge cases, GC43-IN-05/07 docstrings (HRET-01..03, HTRM-02)
+- [ ] 49-06-PLAN.md -- the D49-12 gate (R49-03) and the hardening record with its check (all nine)
 
 ### Phase 50: Test Governance, Expected Failures & Nyquist
 **Goal**: The test-governance debt is closed or ruled: the crash-matrix checks that skip off CPython 3.12,

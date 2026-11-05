@@ -449,10 +449,16 @@ def _records_in(directory: Path, *, store_root: Path, code: str) -> tuple[tuple[
 
 
 def _manifest_bytes(manifest_path: Path, run_id: str) -> bytes:
-    """The manifest's bytes; absent is `STORE_RUN_ABSENT`, unreadable `STORE_LOG_NOT_INTACT`."""
+    """The manifest's bytes.
+
+    Absent is `STORE_RUN_ABSENT`; present but not a file, or unreadable, is `STORE_LOG_NOT_INTACT`
+    (R2-IN42-02, D49-04).
+    """
     try:
-        if not manifest_path.is_file():
+        if not os.path.lexists(manifest_path):
             raise StoreRefusedError(STORE_RUN_ABSENT, detail=run_id)
+        if not manifest_path.is_file():
+            raise StoreRefusedError(STORE_LOG_NOT_INTACT, detail=run_id)
         return manifest_path.read_bytes()
     except OSError as exc:
         raise _read_failed(STORE_LOG_NOT_INTACT, exc) from exc
@@ -627,17 +633,32 @@ def read_run(
 
 
 def read_journal(*, store_root: Path, repository_root: Path) -> tuple[tuple[str, bytes], ...]:
-    """The sorted `(name, bytes)` entries of the rejected-request journal; `()` when none."""
+    """The sorted `(name, bytes)` entries of the rejected-request journal; `()` when none.
+
+    This is the operator and test read side of the journal; by design no service code consumes
+    it (W2, D49-05).
+    """
     root = _require_root(store_root, repository_root)
     return _records_in(
         root / JOURNAL_DIRECTORY_NAME, store_root=root, code=STORE_JOURNAL_NOT_INTACT
     )
 
 
+def _terminal_record_present(run_directory: Path) -> bool:
+    """True when the run already holds `terminal.json` (T-43-64, D49-03)."""
+    return os.path.lexists(run_directory / TERMINAL_FILE_NAME)
+
+
 def _publish_run_file(
     data: bytes, file_name: str, *, run_id: str, store_root: Path, repository_root: Path
 ) -> str:
-    """Publish `data` once at `runs/<run_id>/<file_name>` of an opened run (R43-01)."""
+    """Publish `data` once at `runs/<run_id>/<file_name>` of an opened run (R43-01).
+
+    A package is refused `STORE_RECORD_EXISTS` once the run holds a terminal record (T-43-64,
+    D49-03). The check and the exclusive publish are not one atomic step, so a terminal record
+    published between them is a residual race, accepted as threat row T-49-04 because one entry
+    process writes a run and `seal_problems` flags a package that wins it.
+    """
     if type(data) is not bytes:
         raise TypeError("data must be bytes, not " + type(data).__name__)
     root = _require_root(store_root, repository_root)
@@ -646,6 +667,8 @@ def _publish_run_file(
     record_path = run_directory / file_name
     _require_link_free(root, manifest_path, record_path)
     _manifest_bytes(manifest_path, run_id)
+    if file_name == PACKAGE_FILE_NAME and _terminal_record_present(run_directory):
+        raise StoreRefusedError(STORE_RECORD_EXISTS, detail=run_id)
     _publish_exclusive(data, record_path=record_path)
     return file_name
 

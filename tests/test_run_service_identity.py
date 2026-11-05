@@ -202,3 +202,17 @@ def test_the_production_identity_is_load_bearing_end_to_end(
     restored_id, restored_manifest = submit(SECOND_INSTANT)
     assert restored_id == BASELINE_RUN_ID
     assert hashlib.sha256(restored_manifest).hexdigest() == MANIFEST_SHA256
+
+
+def test_fixture_run_ids_do_not_move_under_the_target_rule() -> None:
+    """ROADMAP Phase 49 criterion 1, D49-01: the `.git` target rule moves no fixture run id.
+
+    Both literals are 49-PREREGISTRATION.md section A, measured before the rule was added.
+    """
+    second = _changed(("run_authorization_id",), "RSA-PHASE44-TEST-02")
+    assert request_contract.run_id_for(copy.deepcopy(VALID_REQUEST)) == (
+        "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+    )
+    assert request_contract.run_id_for(second) == (
+        "SVC-c4605e79ae3e44c7541e31f9aa053af6d7d39da5d08fc8cf758c122c6bf29fdb"
+    )

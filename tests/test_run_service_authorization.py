@@ -834,3 +834,33 @@ def test_each_scope_member_mismatch_is_out_of_scope(member: str) -> None:
     refused = SVC_AUTHORIZATION_OUT_OF_SCOPE
     assert check_authorization(_request(), record, frozenset(), NOW) == refused
     assert evaluate_request(_request(), record, frozenset(), NOW) == refused
+
+
+CASE_VARIANT_TARGET: Final[str] = "https://github.com/OSCARMACKJR-TWG/riskmvp"
+
+
+def test_a_case_variant_target_fails_the_authorization_scope_match() -> None:
+    """D49-01, threat row T-49-02 (accept): case stays byte-exact in the request identity.
+
+    A case-variant target passes stage 1 and mints its own run id, so the exact scope match is
+    what refuses it under the unchanged authorization. A second run under one authorization is
+    refused by `test_a_consumed_authorization_cannot_start_a_run` and
+    `test_a_stale_consumed_set_journals_a_spent_authorization` (`test_run_service_single_use.py`).
+    """
+    refused = SVC_AUTHORIZATION_OUT_OF_SCOPE
+    for target in (CASE_VARIANT_TARGET, CASE_VARIANT_TARGET + ".GIT"):
+        request = _request()
+        request["target_repository"] = target
+        assert request_module.check_request(request) is None, target
+        assert check_authorization(request, _authorization(), frozenset(), NOW) == refused
+        assert evaluate_request(request, _authorization(), frozenset(), NOW) == refused
+
+
+def test_a_dot_git_scope_target_is_malformed() -> None:
+    """D49-01: an authorization whose scope target ends in `.git` is malformed, not in scope."""
+    record = _mutated(("scope", "target_repository"), TARGET + ".git")
+    request = _request()
+    request["target_repository"] = TARGET + ".git"
+    assert check_authorization(request, record, frozenset(), NOW) == SVC_AUTHORIZATION_MALFORMED
+    assert not Draft202012Validator(SCHEMA).is_valid(record)
+    assert Draft202012Validator(SCHEMA).is_valid(_authorization())

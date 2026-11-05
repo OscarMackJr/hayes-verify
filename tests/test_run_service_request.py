@@ -327,6 +327,19 @@ def _agreement_cases() -> list[tuple[str, object]]:
     cases.append(("control_ids:one_tuple", _mutated(("control_ids",), ("EMS-CTRL-009",))))
     cases.append(("empty_pin", _mutated(("ems_authority_pin",), {})))
     cases.append(("reversed_ids", _mutated(("control_ids",), list(reversed(APPROVED_CONTROL_IDS)))))
+    # D49-01 (WR41-02): the trailing `.git` rule and the case accept row, hand check vs schema.
+    cases.extend(
+        (label, _mutated(("target_repository",), target))
+        for label, target in (
+            ("target_repository:dot_git", TARGET + ".git"),
+            ("target_repository:dot_git_twice", TARGET + ".git.git"),
+            ("target_repository:short_dot_git", "https://github.com/oscarmackjr-twg/a.git"),
+            ("target_repository:upper_dot_git", TARGET + ".GIT"),
+            ("target_repository:dot_gitx", TARGET + ".gitx"),
+            ("target_repository:dot_git_owner", "https://github.com/oscar.git/RiskMVP"),
+            ("target_repository:case_variant", "https://github.com/OSCARMACKJR-TWG/riskmvp"),
+        )
+    )
     return cases
 
 
@@ -371,6 +384,8 @@ def test_an_unknown_field_is_refused_by_the_closed_schema() -> None:
 
 
 def test_hand_checks_agree_with_the_request_schema() -> None:
+    # IN41-06: the agreement is asserted over JSON-native values only (str, int, bool, None, list,
+    # dict); tuples and other Python types are the hand check's own domain.
     assert HAND_STRICTER_THAN_SCHEMA == frozenset()
     validator = Draft202012Validator(SCHEMA)
     cases = _agreement_cases()
@@ -795,3 +810,77 @@ def test_stage_two_alone_refuses_a_wrong_authority_path() -> None:
     for wrong in ("x", "registry/other.json", AUTHORITY_PATH.upper(), AUTHORITY_PATH + "\n"):
         request = _with(("ems_authority_pin", "authority_path"), wrong)
         assert check_profile_and_control_set(request) == SVC_EMS_PIN_MISMATCH, repr(wrong)
+
+
+# D49-01 (WR41-02, HCON-01): a trailing lowercase `.git` is refused on every target surface with
+# the existing codes. Case and every other spelling stay byte-exact (threat row T-49-02, accept).
+DOT_GIT_TARGETS: Final[tuple[str, ...]] = (
+    TARGET + ".git",
+    TARGET + ".git.git",
+    "https://github.com/oscarmackjr-twg/a.git",
+)
+KEPT_TARGETS: Final[tuple[str, ...]] = (
+    TARGET + ".GIT",
+    TARGET + ".gitx",
+    "https://github.com/oscar.git/RiskMVP",
+    "https://github.com/OSCARMACKJR-TWG/riskmvp",
+)
+# The pattern at P0, before D49-01, copied literally: the disarmed form of the `.git` rule.
+HEAD_TARGET_PATTERN: Final[str] = (
+    "https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
+)
+IN_WINDOW: Final[str] = "2026-10-17T12:00:00Z"
+
+
+def _authorization_for(target: str) -> dict:
+    """A well-formed authorization for `VALID`, built as the authorization tests build theirs."""
+    return {
+        "record_kind": "RUN_SERVICE_AUTHORIZATION",
+        "authorization_id": AUTHORIZATION_ID,
+        "window_start_utc": "2026-10-01T00:00:00Z",
+        "window_end_utc": "2026-11-01T00:00:00Z",
+        "scope": {
+            "target_repository": target,
+            "commit_sha": TARGET_COMMIT,
+            "profile_digest": APPROVED_PROFILE_DIGEST,
+        },
+    }
+
+
+def test_a_dot_git_target_is_refused_by_every_target_surface() -> None:
+    """D49-01: stage 1 refuses a `.git` target, and so does the authorization scope."""
+    check_authorization = request_module.check_authorization
+    malformed = request_module.SVC_AUTHORIZATION_MALFORMED
+    assert check_request(copy.deepcopy(VALID)) is None
+    assert check_authorization(VALID, _authorization_for(TARGET), frozenset(), IN_WINDOW) is None
+    for target in DOT_GIT_TARGETS:
+        request = _with(("target_repository",), target)
+        assert check_request(request) == SVC_TARGET_REPOSITORY_INVALID, target
+        found = check_authorization(request, _authorization_for(target), frozenset(), IN_WINDOW)
+        assert found == malformed, target
+
+
+def test_the_dot_git_rule_is_load_bearing() -> None:
+    """D49-01: with the P0 pattern rebound in memory, a `.git` target passes stage 1 again."""
+    request = _with(("target_repository",), TARGET + ".git")
+    assert check_request(request) == SVC_TARGET_REPOSITORY_INVALID
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(request_module, "TARGET_REPOSITORY_PATTERN", HEAD_TARGET_PATTERN)
+        assert check_request(request) is None
+    finally:
+        disarm.undo()
+    assert check_request(request) == SVC_TARGET_REPOSITORY_INVALID
+
+
+def test_a_case_variant_target_gets_its_own_identity() -> None:
+    """D49-01 (accept, T-49-02): each kept spelling passes stage 1 and mints its own run id."""
+    baseline = run_id_for(copy.deepcopy(VALID))
+    run_ids = set()
+    for target in KEPT_TARGETS:
+        request = _with(("target_repository",), target)
+        assert check_request(request) is None, target
+        assert identity_of(request)["target_repository"] == target
+        run_ids.add(run_id_for(request))
+    assert baseline not in run_ids
+    assert len(run_ids) == len(KEPT_TARGETS)

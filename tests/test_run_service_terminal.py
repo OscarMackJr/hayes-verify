@@ -229,7 +229,8 @@ def test_the_rows_follow_the_profile_and_number_exactly_21() -> None:
     for branch in SCHEMA["oneOf"]:
         nodes = branch["properties"]["control_accounting"]["prefixItems"]
         assert [node["properties"]["control_id"]["const"] for node in nodes] == profile_order
-    extra_row = dict(rows[-1], control_id="EMS-CTRL-999")
+    extra_condition = dict(rows[-1]["unresolved_condition"], control_id="EMS-CTRL-999")
+    extra_row = dict(rows[-1], control_id="EMS-CTRL-999", unresolved_condition=extra_condition)
     planted = {
         "20_rows": _changed(record, lambda r: r["control_accounting"].pop()),
         "22_rows": _changed(record, lambda r: r["control_accounting"].append(extra_row)),
@@ -365,6 +366,13 @@ def _sealed_mutations(sealed: dict) -> list[tuple[str, dict]]:
         ("run_id:63_hex", _set(("run_id",), sealed["run_id"][:-1])),
         ("schema_version:2", _set(("schema_version",), "2")),
     ]
+    # CR43-10, D49-07: the first conditioned row's condition names another profile control.
+    rows = sealed["control_accounting"]
+    conditioned = next(i for i, row in enumerate(rows) if row["unresolved_condition"] is not None)
+    own = rows[conditioned]["control_id"]
+    other = next(control for control in CONTROL_IDS if control != own)
+    other_condition = ("control_accounting", conditioned, "unresolved_condition", "control_id")
+    changes.append(("row_condition:control_id_differs", _set(other_condition, other)))
     return [("sealed/" + label, _changed(sealed, change)) for label, change in changes]
 
 
@@ -406,6 +414,7 @@ HAND_STRICTER: Final[frozenset[str]] = frozenset(
         "cause_code:assembly_without_cause",
         "cause_code:raised_with_cause",
         "cause_code:set",
+        "row_condition:control_id_differs",
     }
 )
 
@@ -415,8 +424,8 @@ def test_the_builder_agrees_with_the_schema() -> None:
     for base in (sealed, blocked, failed):
         assert _accepted(base) == (True, True)
     mutations = _sealed_mutations(sealed) + _blocked_mutations(blocked) + _failed_mutations(failed)
-    assert len(mutations) == 46
-    assert len({label for label, _record in mutations}) == 46
+    assert len(mutations) == 47
+    assert len({label for label, _record in mutations}) == 47
     observed = {label: _accepted(mutated) for label, mutated in mutations}
     expected = {
         label: (True, False) if label.split("/", 1)[1] in HAND_STRICTER else (False, False)
@@ -448,7 +457,7 @@ def test_the_code_table_is_complete_and_shaped() -> None:
     states = collections.Counter(terminal.STATE_OF_CODE.values())
     assert states == {"BLOCKED": 6, "FAILED": 5}
     codes = terminal.STOP_CODES + terminal.VALIDATOR_FINDING_CODES + terminal.SEAL_FINDING_CODES
-    assert len(codes) == 11 + 6 + 13
+    assert len(codes) == 11 + 6 + 14
     assert len(set(codes)) == len(codes)
     for code in codes:
         assert getattr(terminal, code) == code
@@ -712,7 +721,8 @@ def test_seal_problems_binds_package_presence_to_terminal_state(
     planted = b"planted package bytes\n"
     mismatch = ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
     assert terminal.TERMINAL_PACKAGE_PRESENCE_MISMATCH == "TERMINAL_PACKAGE_PRESENCE_MISMATCH"
-    assert terminal.SEAL_FINDING_CODES[-1] == terminal.TERMINAL_PACKAGE_PRESENCE_MISMATCH
+    assert terminal.SEAL_FINDING_CODES[-2] == terminal.TERMINAL_PACKAGE_PRESENCE_MISMATCH
+    assert terminal.SEAL_FINDING_CODES[-1] == terminal.TERMINAL_PACKAGE_CONTENT_MISMATCH
 
     def problems(log: object, terminal_bytes: bytes | None, package_bytes: bytes | None) -> tuple:
         return terminal.seal_problems(
@@ -760,3 +770,109 @@ def test_seal_problems_binds_package_presence_to_terminal_state(
     assert problems(blocked_log, blocked, planted) == mismatch
     assert problems(failed_log, failed, planted) == mismatch
     assert problems(sealed_log, sealed, None) == mismatch
+
+
+def _package_logs() -> dict[str, tuple[tuple[tuple[str, bytes], ...], bytes]]:
+    """The BLOCKED, FAILED and SEALED (log, terminal bytes) pairs of the presence test."""
+    blocked = chain.record_bytes(_blocked())
+    failed = chain.record_bytes(
+        _record(
+            terminal_state=lifecycle.FAILED,
+            stopped_at=lifecycle.EVALUATING,
+            reason_code=terminal.SVC_RUN_RAISED_UNEXPECTEDLY,
+            package=None,
+        )
+    )
+    before_final = (
+        *_BEFORE_BLOCK,
+        (lifecycle.CONSUMED, NOW, None, None),
+        (lifecycle.ACQUIRING, NOW, None, None),
+        (lifecycle.EVALUATING, NOW, None, None),
+    )
+    failed_final = (
+        lifecycle.FAILED,
+        NOW,
+        chain.sha256_hex(failed),
+        terminal.SVC_RUN_RAISED_UNEXPECTEDLY,
+    )
+    sealed = chain.record_bytes(_sealed())
+    sealed_final = (lifecycle.SEALED, NOW, chain.sha256_hex(sealed), None)
+    return {
+        "blocked": (_blocked_log(chain.sha256_hex(blocked)), blocked),
+        "failed": (_log(MANIFEST_BYTES, (*before_final, failed_final)), failed),
+        "sealed": (_log(MANIFEST_BYTES, (*before_final, sealed_final)), sealed),
+    }
+
+
+def _package_problems(
+    log: object, terminal_bytes: object, package_bytes: object
+) -> tuple[str, ...]:
+    return terminal.seal_problems(
+        manifest_bytes=MANIFEST_BYTES,
+        events=log,
+        terminal_bytes=terminal_bytes,
+        package_bytes=package_bytes,
+    )
+
+
+SWAPPED_PACKAGE_BYTES: Final[bytes] = chain.record_bytes({"swapped": "other canonical bytes"})
+
+
+def test_a_swapped_sealed_package_is_a_content_mismatch() -> None:
+    """T-43-63, D49-06 (HTRM-01): a SEALED run's package must be the bytes its record cites."""
+    content = ("TERMINAL_PACKAGE_CONTENT_MISMATCH",)
+    presence = ("TERMINAL_PACKAGE_PRESENCE_MISMATCH",)
+    planted = b"planted package bytes\n"
+    assert terminal.TERMINAL_PACKAGE_CONTENT_MISMATCH == "TERMINAL_PACKAGE_CONTENT_MISMATCH"
+    assert SWAPPED_PACKAGE_BYTES != PACKAGE_BYTES
+    assert chain.sha256_hex(PACKAGE_BYTES) == PACKAGE_SHA256
+    logs = _package_logs()
+    sealed_log, sealed = logs["sealed"]
+    assert _package_problems(sealed_log, sealed, SWAPPED_PACKAGE_BYTES) == content
+    assert _package_problems(sealed_log, sealed, PACKAGE_BYTES) == ()
+    assert _package_problems(sealed_log, sealed, None) == presence
+    for state in ("blocked", "failed"):
+        log, data = logs[state]
+        assert _package_problems(log, data, planted) == presence, state
+        assert _package_problems(log, data, SWAPPED_PACKAGE_BYTES) == presence, state
+    # T-49-32: total, never raises, on an odd package or an unjudgeable record.
+    as_text = _package_problems(sealed_log, sealed, PACKAGE_BYTES.decode("utf-8"))
+    assert type(as_text) is tuple
+    unjudgeable = chain.record_bytes(dict(_sealed(), package_sha256=0))
+    final = (lifecycle.SEALED, NOW, chain.sha256_hex(unjudgeable), None)
+    unjudgeable_steps = (
+        *_BEFORE_BLOCK,
+        (lifecycle.CONSUMED, NOW, None, None),
+        (lifecycle.ACQUIRING, NOW, None, None),
+        (lifecycle.EVALUATING, NOW, None, None),
+        final,
+    )
+    unjudgeable_log = _log(MANIFEST_BYTES, unjudgeable_steps)
+    odd = _package_problems(unjudgeable_log, unjudgeable, SWAPPED_PACKAGE_BYTES)
+    assert type(odd) is tuple
+    assert terminal.TERMINAL_PACKAGE_CONTENT_MISMATCH not in odd
+
+
+def test_the_package_content_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D49-06: with `_package_content_ok` disarmed in memory, a swapped package passes."""
+    content = ("TERMINAL_PACKAGE_CONTENT_MISMATCH",)
+    sealed_log, sealed = _package_logs()["sealed"]
+    assert _package_problems(sealed_log, sealed, SWAPPED_PACKAGE_BYTES) == content
+    monkeypatch.setattr(terminal, "_package_content_ok", lambda *_arguments: True)
+    assert _package_problems(sealed_log, sealed, SWAPPED_PACKAGE_BYTES) == ()
+    monkeypatch.undo()
+    assert _package_problems(sealed_log, sealed, SWAPPED_PACKAGE_BYTES) == content
+
+
+def test_the_row_condition_control_id_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CR43-10, D49-07 (HTRM-02): a row's unresolved condition must name the row's control."""
+    malformed = ("TERMINAL_VALUE_MALFORMED",)
+    mutated = dict(_sealed_mutations(_sealed()))["sealed/row_condition:control_id_differs"]
+    assert VALIDATOR.is_valid(mutated) is True
+    assert terminal.terminal_record_problems(mutated, MANIFEST) == malformed
+    monkeypatch.setattr(terminal, "_condition_matches_row", lambda _row: True)
+    assert terminal.terminal_record_problems(mutated, MANIFEST) == ()
+    monkeypatch.undo()
+    assert terminal.terminal_record_problems(mutated, MANIFEST) == malformed

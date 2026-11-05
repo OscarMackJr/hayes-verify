@@ -98,3 +98,58 @@ executor stopped under template rule 14 with nothing edited.
 `tests/test_run_service_entry_gates.py:596` (`handler_profile` exception 3 -> 4) and
 `tests/test_run_service_ledger.py:635` (`== 3` -> `== 4`), and adds `tests/test_run_service_ledger.py` to
 48-02's permitted paths for that one line. Everything else in R48-09 stands.
+
+## R48-11, R48-12, R48-13 (2026-11-04, one call), after the code review
+
+**Context.** The code review (`48-REVIEW.md`, committed alone at d1d7214e6f; 1 Critical, 4 Warning,
+5 Info) reported CR48-01 as reproduced; the orchestrator re-ran the reviewer's reproduction script and
+observed the same outcome (FAILED `SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION`, exit 31, beside the golden
+package; the next bound call `STORE_LOG_NOT_INTACT`, exit 33).
+
+### R48-11, header "CR48-01"
+
+**Question as asked:** CR48-01 (Critical, reproduced by me): resuming a fixture-only run (no retained binding) with --retained-set supplied anyway passes the new pre-check, because _retained_target_problem returns None when the manifest's retained_set_sha256 is null. The rebuild then refuses the set, and the run seals FAILED beside a valid package (exit 31); every later call answers STORE_LOG_NOT_INTACT (33), so the run can't be recovered. This contradicts D48-05 / R48-01 and D44-14. How should it be fixed?
+
+**Options offered, in order:**
+
+- `Refuse 35 as a set mismatch (Recommended)` -- "Treat 'a set supplied for a run with no retained binding' as a retained-set mismatch under R48-01: the pre-check returns SVC_FIXTURE_MANIFEST_UNREADABLE (35) and leaves the run open (the CR45R2-W3 precedent). No new code. Add one named test, plus a load-bearing leg. Done as a gap plan, 48-04."
+- `Ignore the extra set` -- "On a fixture-only run's resume, ignore a supplied set and rebuild from the fixture alone, so the run seals SEALED. No new code, but a supplied input is silently ignored."
+- `Carry to the gate` -- "Record it as an open Critical for the Phase 51 gate; no fix in Phase 48."
+
+**Option selected (verbatim):** "Refuse 35 as a set mismatch (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R48-12, header "Warnings" (multi-select)
+
+**Question as asked:** Which of the four warnings should the gap plan fix? WR48-01: _run_opened's docstring says uncoded errors are caught in 'three places only'; since R48-10 there are four. WR48-02: two docstring claims are false: 'a None means a bound rebuild differs' and the pre-check helpers 'do not raise'. WR48-03: test_the_rebuild_target_recheck_is_load_bearing no longer proves its rule; removing _verified_rebuild's backstop leaves it green. The fix is a new leg that disarms only the pre-check. WR48-04: the D48-07 read-list gate checks only which four functions read, so a new unnamed read inside one of them still passes; the fix pins the read call sites themselves.
+
+**Options offered, in order:**
+
+- `WR48-01 docstring` -- "Correct the handler list to four places."
+- `WR48-02 docstrings` -- "Correct both false claims."
+- `WR48-03 new leg` -- "Add a load-bearing leg that disarms only _verify_inputs_refusal, so the _verified_rebuild backstop is proved. This is a new test; selecting it authorizes it by name."
+- `WR48-04 pin read sites` -- "Strengthen the read-list gate to pin each read call site (per function, by count), so a new unnamed read fails. This changes the gate's assertions; selecting it authorizes that by name."
+
+**Options selected (verbatim):** "WR48-01 docstring, WR48-02 docstrings, WR48-03 new leg, WR48-04 pin read sites"
+
+**Free-text notes (verbatim):** none
+
+### R48-13, header "Info"
+
+**Question as asked:** The five Info items (IN48-01: the R48-09 fall-through skips the whole pre-check chain; IN48-02: a document without bindings is re-coded, reachable only through a stand-in; IN48-03: one coded-seal test can't tell two sites apart; IN48-04: the placement rule sees only literal globals()["_seal"] calls; IN48-05: F6's second leg asserts less than a dedicated test does). How should they be handled?
+
+**Options offered, in order:**
+
+- `Carry to the gate (Recommended)` -- "List all five in the Phase 51 packet as disclosed; no change in Phase 48."
+- `Fix IN48-03 too` -- "Also split the shared target key so the test distinguishes the two seal sites; the rest go to the gate."
+
+**Option selected (verbatim):** "Carry to the gate (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Scope as read by the orchestrator, stated so it can be corrected:** one gap plan, 48-04, makes the
+CR48-01 fix (no new code; SVC_FIXTURE_MANIFEST_UNREADABLE / 35, run left open) with one named test and
+its load-bearing leg, the WR48-01 and WR48-02 docstring corrections, the WR48-03 new leg, and the
+WR48-04 read-site pin (the read-list gate's assertions change, authorized by name). No other assertion,
+count, code or exit change. IN48-01..05 go to the Phase 51 packet as disclosed.

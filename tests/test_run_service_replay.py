@@ -608,7 +608,9 @@ def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
     refusal; it replays `()` over the pinned tree and REPLAY_STOP_DIFFERS over the changed tree.
     With the handler's recheck disarmed in memory, the review's table reappears: FAILED
     SVC_FIXTURE_ASSEMBLY_REFUSED with demo3's cause, REPLAY_STOP_DIFFERS over the pinned tree. A
-    demo3 refusal over unchanged files is still the assembly refusal."""
+    demo3 refusal over unchanged files is still the assembly refusal. Legs 5-6 carry T-43-95, the
+    ruled residual (assembly refusal over a tree restored inside demo3's reads), and leg 6 shows
+    leg 5 would go red if the handler saw the change."""
     original_build = fixture_run.build_document
     # (file, the bytes written inside the build or None to delete it, demo3's cause today)
     variants = (
@@ -705,7 +707,7 @@ def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
     def transient(*_arguments: object) -> dict:
         raise PermissionError("a transient sharing violation")
 
-    def residual_run(name, payload, seam: str, **disarm) -> tuple:
+    def residual_run(name, payload, seam: str, counting=None, **disarm) -> tuple:
         store_root, repository_root = _case(tmp_path)
         path = None if name is None else repository_root / "docs" / "demo3" / name
         if path is None:
@@ -716,6 +718,8 @@ def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
         monkeypatch.setattr(fixture_run, seam, wrapper)
         for predicate_name, stand_in in disarm.items():
             monkeypatch.setattr(entry, predicate_name, stand_in)
+        if counting is not None:
+            monkeypatch.setattr(fixture_run, "build_document", counting)
         envelope = _run(store_root, repository_root)
         monkeypatch.undo()
         state = _sealed_state(store_root, repository_root, envelope["run_id"])
@@ -742,6 +746,7 @@ def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
         assert _checker(state) == (), (name, payload)
         # The tree reads pinned after the run, so the handler's recheck saw no change.
         assert entry._bound_files_pinned(repository_root), (name, payload)
+        assert entry._bound_files_unchanged(repository_root), (name, payload)
         run_id = envelope["run_id"]
         assert _replay(store_root, repository_root, run_id) == ("REPLAY_STOP_DIFFERS",), name
         if path is not None:
@@ -752,15 +757,23 @@ def test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run(
     # Leg 6: leg 5 tells the residual apart. With the handler made to see a change in memory
     # (`_bound_files_unchanged` rebound to False), the same runs seal the bound-file stop with a
     # null cause and replay `()` over the pinned tree, so leg 5 would go red on that behaviour.
-    for name, payload, seam, _cause in (residuals[0], residuals[3]):
+    # All five residuals (GC43D-IN-02), and `_Counting` shows demo3 refused with the residual's
+    # cause (GC43D-IN-01).
+    for name, payload, seam, cause in residuals:
+        counting = _Counting()
         envelope, state, store_root, repository_root, _path = residual_run(
-            name, payload, seam, _bound_files_unchanged=lambda *_arguments: False
+            name,
+            payload,
+            seam,
+            counting=counting,
+            _bound_files_unchanged=lambda *_arguments: False,
         )
         assert (envelope["reason_code"], state["record"]["cause_code"]) == (
             "SVC_BOUND_FILES_CHANGED_DURING_RUN",
             None,
         ), (name, payload)
         assert _replay(store_root, repository_root, envelope["run_id"]) == (), (name, payload)
+        assert counting.refusals == [cause], (name, payload)
 
 
 # ---------------------------------------------------------------------------------------------

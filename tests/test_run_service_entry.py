@@ -1032,6 +1032,8 @@ def test_the_bound_file_recheck_is_load_bearing(
         envelope, state = changed_run(name, data_of)
         assert_failed(envelope, state, name)
     # Leg 2: disarmed in memory, the criteria change seals SEALED with the defect package (PF).
+    # Leg 2 disarms both checks, so it proves the pair is load-bearing; the recheck in isolation
+    # is carried by leg 1's schema variants, which the bindings cannot see (GC43C-IN-03).
     store_root, repository_root = _case(tmp_path)
     monkeypatch.setattr(entry, "_bound_files_unchanged", lambda *_arguments: True)
     monkeypatch.setattr(entry, "_document_bindings_pinned", lambda *_arguments: True)
@@ -1155,8 +1157,20 @@ def test_the_document_bindings_check_is_load_bearing(
         assert entry._document_bindings_pinned(planted) is False, key
         planted["bindings"].pop(key)
         assert entry._document_bindings_pinned(planted) is False, key
+        # GC43C-IN-01 (D49-08 C-01): a non-dict binding and a non-str sha256 are each refused.
+        planted = copy.deepcopy(package)
+        planted["bindings"][key] = "x"
+        assert entry._document_bindings_pinned(planted) is False, key
+        planted = copy.deepcopy(package)
+        planted["bindings"][key]["sha256"] = 0
+        assert entry._document_bindings_pinned(planted) is False, key
     for shape in (None, [], {}, {"bindings": None}, {"bindings": []}):
         assert entry._document_bindings_pinned(shape) is False, shape
+    # GC43C-IN-01 (D49-08 C-01): an emptied pin table refuses the committed golden too.
+    monkeypatch.setattr(entry, "PINNED_BOUND_FILE_SHA256S", {})
+    assert entry._document_bindings_pinned(package) is False
+    monkeypatch.undo()
+    assert entry._document_bindings_pinned(package) is True
 
 
 def test_a_fixture_manifest_that_is_not_an_object_is_refused_before_a_run(

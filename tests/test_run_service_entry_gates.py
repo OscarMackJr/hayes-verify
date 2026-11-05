@@ -644,3 +644,75 @@ def test_every_stop_code_the_entry_seals_is_in_the_table(tmp_path: Path) -> None
     assert unmapped_stop_codes(ENTRY) == []
     planted = _write(tmp_path, "stop_plant.py", "X = terminal.SVC_UNMAPPED" + "_STOP\n")
     assert unmapped_stop_codes(planted) == ["SVC_UNMAPPED" + "_STOP"]
+
+
+# ---------------------------------------------------------------------------------------------
+# D48-07 (CR43-09): every file the entry reads itself is named in its module docstring
+# ---------------------------------------------------------------------------------------------
+
+ENTRY_READ_SITES: Final[dict[str, str]] = {
+    "_read_json_file": "request and authorization files",
+    "_read_pinned_bytes": "pinned applicability file",
+    "_bound_files_pinned": "five bound files",
+    "_expected_package_corpus": "index file (`retained.INDEX_NAME`)",
+}
+# Spelled in fragments, so this file's own text carries no read token for another sweep to read.
+_READ_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {
+        "read_" + "bytes",
+        "read_" + "text",
+        "op" + "en",
+        "iter" + "dir",
+        "gl" + "ob",
+        "rgl" + "ob",
+        "st" + "at",
+        "lst" + "at",
+        "ex" + "ists",
+        "is_" + "file",
+        "is_" + "dir",
+    }
+)
+
+
+def entry_read_sites(tree: ast.Module) -> set[str]:
+    """D48-07: the top-level function owning each read call in `tree`, or "<module>" at module
+    level. A read call is an attribute call named in `_READ_ATTRIBUTES` or a bare `open` call; the
+    set is broad, so the gate fails closed."""
+    sites: set[str] = set()
+    for top in tree.body:
+        functions = (ast.FunctionDef, ast.AsyncFunctionDef)
+        owner = top.name if isinstance(top, functions) else "<module>"
+        for node in ast.walk(top):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            if (isinstance(function, ast.Attribute) and function.attr in _READ_ATTRIBUTES) or (
+                isinstance(function, ast.Name) and function.id == "op" + "en"
+            ):
+                sites.add(owner)
+    return sites
+
+
+def _missing_read_phrases(tree: ast.Module) -> list[str]:
+    """The `ENTRY_READ_SITES` phrases absent from the module docstring of `tree`."""
+    docstring = ast.get_docstring(tree) or ""
+    return [phrase for phrase in ENTRY_READ_SITES.values() if phrase not in docstring]
+
+
+def test_the_module_docstring_names_every_file_the_entry_reads() -> None:
+    tree = ast.parse(ENTRY.read_text(encoding="utf-8"))
+    assert entry_read_sites(tree) == set(ENTRY_READ_SITES)
+    assert "retained.INDEX_NAME" in ENTRY_READ_SITES["_expected_package_corpus"]
+    assert _missing_read_phrases(tree) == []
+
+
+def test_the_read_list_gate_is_load_bearing() -> None:
+    text = ENTRY.read_text(encoding="utf-8")
+    planted = text + "\n\ndef _planted(p):\n    return Path(p).read_" + "text()\n"
+    sites = entry_read_sites(ast.parse(planted))
+    assert sites != set(ENTRY_READ_SITES)
+    assert sites == set(ENTRY_READ_SITES) | {"_planted"}
+    phrase = ENTRY_READ_SITES["_expected_package_corpus"]
+    stripped = text.replace(phrase, "", 1)
+    assert stripped != text
+    assert _missing_read_phrases(ast.parse(stripped)) == [phrase]

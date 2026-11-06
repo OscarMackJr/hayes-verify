@@ -26,7 +26,9 @@ import hashlib
 import inspect
 import json
 import math
+import os
 import runpy
+import subprocess
 from pathlib import Path
 from typing import Final
 
@@ -38,7 +40,8 @@ from hayes_verify import demo1a_git_reader as reader
 ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 MANIFEST_PATH: Final[Path] = ROOT / "tests" / "suite_shards.json"
 ESTIMATES_PATH: Final[Path] = ROOT / "tests" / "suite_estimates.json"
-TOOLS = runpy.run_path(str(ROOT / "scripts" / "suite_shard_tools.py"))
+TOOL_SOURCE: Final[Path] = ROOT / "scripts" / "suite_shard_tools.py"
+TOOLS = runpy.run_path(str(TOOL_SOURCE))
 EstimateError = TOOLS["EstimateError"]
 RunOutputError = TOOLS["RunOutputError"]
 
@@ -67,6 +70,45 @@ DEMO0_PROVENANCE_IDS: Final[tuple[str, ...]] = (
     (
         "tests/test_demo0_summary.py::"
         "test_every_provenance_entry_resolves_to_the_emitted_value"
+    ),
+)
+# The nine of scripts/suite_shard_tools.py `_KNOWN_FAILED_PAIRS`, in order (CR40-19).
+KNOWN_NINE: Final[tuple[str, ...]] = (
+    (
+        "tests/test_demo1a_certification_gate_record.py::"
+        "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest"
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py::"
+        "test_each_golden_replays_through_the_entry_point_and_reproduces"
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py::"
+        "test_main_exits_non_zero_under_a_shadowed_hayes_verify"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_the_layers_hold_together_and_cover_what_they_claim"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_no_reflog_identity_enters_the_record"
+    ),
+    (
+        "tests/test_demo1a_reconciliation.py::"
+        "test_the_committed_record_equals_a_fresh_build"
+    ),
+    (
+        "tests/test_governance_coverage_phase_fourteen_checkpoint.py::"
+        "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries"
+    ),
+    (
+        "tests/test_governance_gate_mutation_kills.py::"
+        "test_the_mutation_harness_is_not_vacuous_and_restores_every_module"
     ),
 )
 PINS_FILE: Final[str] = "tests/test_demo3_debt_pins.py"
@@ -162,12 +204,46 @@ def test_merged_junit_seconds_equal_the_sum_of_the_inputs() -> None:
         else:
             refused = False
         assert refused
+    # CR40-20 (test half): the stray text goes straight to the count function too.
+    try:
+        TOOLS["file_case_counts_from_xml"](stray, known)
+    except RunOutputError as exc:
+        assert "testcase maps to no known file" in str(exc), str(exc)
+    else:
+        raise AssertionError("a stray testcase was counted by file_case_counts_from_xml")
     try:
         TOOLS["file_case_counts_from_xml"]("<not xml", known)
     except RunOutputError:
         pass
     else:
         raise AssertionError("an unparseable junit text was accepted")
+
+
+def test_the_junit_helpers_refuse_two_known_files_with_one_stem() -> None:
+    """CR40-20 (tool half): two known files with one junit stem are refused, not merged."""
+    known = ["tests/test_a.py", "tests/sub/test_a.py"]
+    text = _xml(_case("test_a", "1.0"))
+    message = "two known files share the junit stem 'test_a'"
+    calls = (
+        ("file_seconds_from_xml", lambda: TOOLS["file_seconds_from_xml"](text, known)),
+        ("file_case_counts_from_xml", lambda: TOOLS["file_case_counts_from_xml"](text, known)),
+        ("merged_junit", lambda: TOOLS["merged_junit"]([text], known)),
+    )
+    for name, call in calls:
+        try:
+            call()
+        except TOOLS["RunOutputError"] as exc:
+            assert str(exc) == message, name
+        else:
+            raise AssertionError(f"{name} accepted two known files with one junit stem")
+
+
+def test_the_tool_docstring_says_it_launches_no_test_run() -> None:
+    """CR40R5-06: the tool starts git (commit_ok), so its first line no longer says nothing."""
+    doc = TOOLS["__doc__"]
+    first = "Assign test files to shards and compare run outputs. Launches no test run."
+    assert doc.startswith(first), doc.splitlines()[0]
+    assert "Launches nothing" not in doc
 
 
 def test_assign_with_six_shards_returns_six_and_every_file_exactly_once() -> None:
@@ -324,10 +400,27 @@ def test_union_check_reports_overlap_gap_failed_set_and_error_id() -> None:
     assert len(refused) == 1 and refused[0].startswith("run 3 refused: ")
 
 
+def test_union_check_reports_xfail_and_xpass_ids() -> None:
+    """CR40-09: an xfail or xpass id is reported, so such a run is never judged complete."""
+    union = TOOLS["union_problems"]
+    ids = [f"tests/test_a.py::t{k}" for k in range(1, 7)]
+    xfail, xpass = "tests/test_a.py::x1", "tests/test_a.py::x2"
+    clean = [_run(passed=[ids[k]]) for k in range(6)]
+    lines = clean[0].splitlines()
+    marked = "\n".join(lines[:-1] + [f"XFAIL {xfail}", f"XPASS {xpass}", lines[-1]]) + "\n"
+    problems = union(ids + [xfail, xpass], [marked] + clean[1:], ())
+    assert problems == [
+        f"xfail id outside the expected set: {xfail}",
+        f"xpass id outside the expected set: {xpass}",
+    ], problems
+    assert union(ids, clean, ()) == []
+
+
 def test_the_eleven_expected_failed_ids_equal_the_measurement_tests_known_ids() -> None:
     known = TOOLS["KNOWN_FAILED_IDS"]
     expected = TOOLS["EXPECTED_FAILED_IDS"]
     assert len(known) == 9
+    assert tuple(known) == KNOWN_NINE, "KNOWN_NINE: the nine known ids differ from the literal"
     assert len(expected) == 13
     assert set(expected) == set(known) | set(S13_TIMEOUT_IDS) | set(DEMO0_PROVENANCE_IDS)
     assert len(set(expected)) == 13
@@ -595,6 +688,43 @@ def test_the_union_check_command_prints_problems_and_exits_one(tmp_path, capsys)
     assert out[-1] == "PROBLEMS 1"
 
 
+def test_union_check_prints_a_duplicates_problem_only_when_the_whole_repeats_an_id(
+    tmp_path, capsys
+) -> None:
+    """CR40R4-08 under R50-01: a separate `duplicates N` problem line, the summary unchanged."""
+    plant = _record_plant(tmp_path)
+    argv = ["union-check", "--whole", plant["whole"]]
+    for path in plant["runs"]:
+        argv += ["--run", path]
+    assert TOOLS["main"](argv) == 0
+    summary = f"whole {plant['count']} runs [14, 1, 1, 1, 1, 1] failed 13"
+    assert capsys.readouterr().out.splitlines() == [summary, "PROBLEMS 0"]
+    text = Path(plant["whole"]).read_text(encoding="utf-8")
+    _write(Path(plant["whole"]), text.splitlines()[0] + "\n" + text)
+    code = TOOLS["main"](argv)
+    out = capsys.readouterr().out.splitlines()
+    repeated = f"whole {plant['count'] + 1} runs [14, 1, 1, 1, 1, 1] failed 13"
+    assert out == ["duplicates 1", repeated, "PROBLEMS 1"], out
+    assert code == 1
+
+
+def test_collect_check_reports_an_empty_whole(tmp_path, capsys) -> None:
+    """CR40R4-15: collect-check over an empty whole list is a problem, not a vacuous pass."""
+    whole = tmp_path / "whole.txt"
+    shard = tmp_path / "shard.txt"
+    _write(whole, "")
+    _write(shard, "")
+    code = TOOLS["main"](["collect-check", "--whole", str(whole), "--shard", str(shard)])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 1, out
+    assert out == ["the whole list is empty", "whole 0 shards [0]", "PROBLEMS 1"]
+    ids = "tests/test_a.py::t1\ntests/test_a.py::t2\n"
+    _write(whole, ids)
+    _write(shard, ids)
+    assert TOOLS["main"](["collect-check", "--whole", str(whole), "--shard", str(shard)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["whole 2 shards [2]", "PROBLEMS 0"]
+
+
 def test_the_measure_record_command_builds_a_canonical_record_from_the_outputs(
     tmp_path, capsys
 ) -> None:
@@ -855,6 +985,76 @@ def test_the_measure_record_command_refuses_a_bad_date_commit_order_or_pass_numb
     assert "MANIFEST measured" in capsys.readouterr().out
 
 
+_GIT_CONFIG: Final[tuple[str, ...]] = (
+    "-c",
+    "user.name=p50",
+    "-c",
+    "user.email=p50@invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "tag.gpgsign=false",
+)
+
+
+def _git(repository: Path, *args: str) -> str:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    done = subprocess.run(
+        ["git", *_GIT_CONFIG, *args], cwd=repository, env=env, capture_output=True, check=True
+    )
+    return done.stdout.decode("ascii").strip()
+
+
+def _tool_in_a_temporary_repository(tmp_path: Path, *, tag: bool) -> tuple[dict, str, str | None]:
+    """A `git init` repository under tmp_path with one empty commit (and, if `tag`, one
+    annotated tag), holding a copy of TOOL_SOURCE at scripts/suite_shard_tools.py, so the
+    loaded tool's repository root is that repository. Returns the tools, the commit id and the
+    tag object id."""
+    repository = tmp_path / "repository"
+    (repository / "scripts").mkdir(parents=True)
+    _git(repository, "init", "-q")
+    _git(repository, "commit", "-q", "--allow-empty", "-m", "p50")
+    tag_id = None
+    if tag:
+        _git(repository, "tag", "-a", "p50-tag", "-m", "p50")
+        tag_id = _git(repository, "rev-parse", "p50-tag")
+        assert _git(repository, "cat-file", "-t", tag_id) == "tag"
+        commit = _git(repository, "rev-parse", "p50-tag^{commit}")
+        assert commit != tag_id
+    else:
+        commit = _git(repository, "rev-parse", "HEAD^{commit}")
+    copy = repository / "scripts" / "suite_shard_tools.py"
+    copy.write_bytes(Path(TOOL_SOURCE).read_bytes())
+    return runpy.run_path(str(copy)), commit, tag_id
+
+
+def test_commit_ok_refuses_an_annotated_tag_and_ignores_git_dir(
+    tmp_path, capsys, monkeypatch
+) -> None:
+    """CR40R5-04: the run commit must be of type commit (a tag that peels to one is refused),
+    and an inherited GIT_DIR does not redirect the check to another repository."""
+    tools, commit, tag_id = _tool_in_a_temporary_repository(tmp_path, tag=True)
+    (tmp_path / "plant").mkdir()
+    plant = _record_plant(tmp_path / "plant")
+    out = tmp_path / "out"
+    out.mkdir()
+    argv = _record_argv(plant, out)
+    code = tools["main"](_with(argv, "--run-commit", tag_id))
+    printed = capsys.readouterr().out
+    assert code == 1, f"the annotated tag id was accepted as a run commit: exit {code}"
+    assert printed == f"REFUSED run commit is not a commit in the repository: {tag_id}\n"
+    assert sorted(p.name for p in out.iterdir()) == []
+    accepted = _with(argv, "--run-commit", commit)
+    assert tools["main"](accepted) == 0
+    capsys.readouterr()
+    elsewhere = tmp_path / "not-a-repository"
+    elsewhere.mkdir()
+    monkeypatch.setenv("GIT_DIR", str(elsewhere))
+    code = tools["main"](accepted)
+    printed = capsys.readouterr().out
+    assert code == 0, f"GIT_DIR redirected the commit check: exit {code}, {printed!r}"
+
+
 def test_the_measure_record_command_refuses_a_prior_record_that_does_not_recheck(
     tmp_path, capsys
 ) -> None:
@@ -964,8 +1164,8 @@ def test_the_measure_record_command_refuses_a_prior_record_forged_in_one_limb(
     capsys.readouterr()
     good = json.loads((out / "record-1.json").read_bytes())
     total = good["unsharded_collected"]
-    eleven = len(TOOLS["EXPECTED_FAILED_IDS"])
-    assert good["runs"][0]["shards"][0]["failed"] == eleven
+    expected = len(TOOLS["EXPECTED_FAILED_IDS"])
+    assert good["runs"][0]["shards"][0]["failed"] == expected
 
     def unshard(data: dict) -> None:
         data["unsharded_collected"] = total + 1
@@ -978,7 +1178,7 @@ def test_the_measure_record_command_refuses_a_prior_record_forged_in_one_limb(
 
     def shard_failed(data: dict) -> None:
         row = data["runs"][0]["shards"][0]
-        row["failed"], row["passed"] = 0, row["passed"] + eleven
+        row["failed"], row["passed"] = 0, row["passed"] + expected
 
     def only_sha(data: dict) -> None:
         data["runs"][0]["collect_only"]["output_sha256"] = "x"
@@ -1088,3 +1288,66 @@ def test_union_check_and_measure_record_read_a_non_utf8_byte_in_a_traceback_line
 
     assert figures(records["bad"]) == figures(records["clean"])
     assert records["bad"]["unsharded_collected"] == records["clean"]["unsharded_collected"] == 19
+
+
+def test_a_non_utf8_byte_in_a_failed_tail_parses_and_in_an_id_fails_closed(
+    tmp_path, capsys
+) -> None:
+    """CR40R7-03: a non-UTF-8 byte after `FAILED <id> - ` is read as text, and the same byte
+    inside an id fails closed. A pinning test: the behaviour already holds (40-REVIEW-R7)."""
+    plants = {}
+    for name in ("clean", "tail", "inside"):
+        (tmp_path / name).mkdir()
+        plants[name] = _record_plant(tmp_path / name)
+    node = min(TOOLS["EXPECTED_FAILED_IDS"]).encode("ascii")
+    path, test_name = node.split(b"::", 1)
+    runs = {name: Path(plant["runs"][0]) for name, plant in plants.items()}
+    raw = runs["tail"].read_bytes()
+    clean_line = b"FAILED " + node + b" - AssertionError: x"
+    assert clean_line in raw
+    runs["tail"].write_bytes(raw.replace(clean_line, clean_line[:-1] + b"\xa7", 1))
+    raw = runs["inside"].read_bytes()
+    runs["inside"].write_bytes(
+        raw.replace(clean_line, b"FAILED " + path + b"::\xa7" + test_name + b" - x", 1)
+    )
+    outputs = {}
+    for name, plant in plants.items():
+        argv = ["union-check", "--whole", plant["whole"]]
+        for run in plant["runs"]:
+            argv += ["--run", run]
+        code = TOOLS["main"](argv)
+        outputs[name] = (code, capsys.readouterr().out.splitlines())
+    summary = f"whole {plants['clean']['count']} runs [14, 1, 1, 1, 1, 1] failed 13"
+    assert outputs["clean"] == (0, [summary, "PROBLEMS 0"])
+    assert outputs["tail"] == outputs["clean"], outputs["tail"]
+    code, out = outputs["inside"]
+    assert code == 1, out
+    assert out[-1].startswith("PROBLEMS ") and int(out[-1].split()[1]) > 0, out
+
+
+def test_measure_record_reads_the_collect_only_file_once(tmp_path, capsys, monkeypatch) -> None:
+    """CR40R7-02: the collect-only file is read once, so the bytes hashed are the bytes counted."""
+    tools, commit, _ = _tool_in_a_temporary_repository(tmp_path, tag=False)
+    (tmp_path / "plant").mkdir()
+    plant = _record_plant(tmp_path / "plant")
+    out = tmp_path / "out"
+    out.mkdir()
+    whole = Path(plant["whole"])
+    reads: list[str] = []
+    original = Path.read_bytes
+
+    def counting(self: Path) -> bytes:
+        if Path(self) == whole:
+            reads.append(str(self))
+        return original(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting)
+    code = tools["main"](_with(_record_argv(plant, out), "--run-commit", commit))
+    count = len(reads)
+    monkeypatch.undo()
+    printed = capsys.readouterr().out
+    assert code == 0, f"measure-record exited {code}: {printed!r}"
+    assert count == 1, f"the collect-only file was read {count} times"
+    record = json.loads((out / "record-1.json").read_bytes())
+    sha = hashlib.sha256(whole.read_bytes()).hexdigest()
+    assert record["runs"][0]["collect_only"]["output_sha256"] == sha

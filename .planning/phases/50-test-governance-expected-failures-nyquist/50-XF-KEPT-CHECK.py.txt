@@ -1,0 +1,164 @@
+"""Phase 50 plan 07: check 50-XF-KEPT-RECORD.md against the tool and the two cited records.
+
+Standard library only. Run with no argument: prints `PROBLEM <text>` per problem, then
+`PROBLEMS <n>`, and exits 0 only at 0. Run with `--self-test`: applies four in-memory mutations
+of the real record (k1-k4), each of which must be matched by its own problem, and prints
+`SELF-TEST <passed>/4`. It writes nothing.
+"""
+
+import re
+import runpy
+import sys
+from pathlib import Path
+
+PH = Path(__file__).resolve().parent
+ROOT = PH.parents[2]
+RECORD = PH / "50-XF-KEPT-RECORD.md"
+DIAGNOSIS = PH / "50-XF-DIAGNOSIS.md"
+CHECKPOINT = PH / "50-CHECKPOINT-XF.md"
+TOOL = ROOT / "scripts" / "suite_shard_tools.py"
+
+ROW = re.compile(
+    r"^\| (?P<n>\d+) \| (?P<index>\d+) \| `(?P<node>[^`]+)` "
+    r"\| `50-XF-DIAGNOSIS\.md:(?P<diag>\d+)` \| (?P<cluster>[^|]+?) "
+    r"\| `50-CHECKPOINT-XF\.md:(?P<ruling>\d+)` (?P<selection>[^|]+?) "
+    r"\| `scripts/suite_shard_tools\.py:(?P<start>\d+)-(?P<end>\d+)` \|$"
+)
+
+
+def _lines(path):
+    return path.read_bytes().decode("utf-8").split("\n")
+
+
+def _section_of(lines, number):
+    """The `## ` heading text that the 1-based line `number` sits under, or None."""
+    heading = None
+    for k, line in enumerate(lines, start=1):
+        if k > number:
+            break
+        if line.startswith("## "):
+            heading = line[3:]
+    return heading
+
+
+def _kept_rows(text):
+    out = []
+    inside = False
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            inside = line == "## Kept ids"
+            continue
+        if inside and line.startswith("| ") and not line.startswith("| #"):
+            out.append(line)
+    return out
+
+
+def problems_for(record_text, tools, diag_lines, ckpt_lines, tool_lines):
+    problems = []
+    live = tools["V61_EXPECTED_FAILED_IDS"]
+    if tuple(live) != tuple(tools["EXPECTED_FAILED_IDS"]):
+        problems.append("V61_EXPECTED_FAILED_IDS != EXPECTED_FAILED_IDS")
+    rows = _kept_rows(record_text)
+    if len(rows) != 13:
+        problems.append(f"row count {len(rows)} is not 13")
+    for raw in rows:
+        m = ROW.match(raw)
+        if m is None:
+            problems.append(f"row does not parse: {raw[:60]}")
+            continue
+        n, index, node = int(m["n"]), int(m["index"]), m["node"]
+        if not (0 <= index < len(live)) or live[index] != node:
+            problems.append(f"#{n} index {index} does not hold {node} in V61_EXPECTED_FAILED_IDS")
+        diag = int(m["diag"])
+        want = f"### #{n} {node}"
+        if not (1 <= diag <= len(diag_lines)) or diag_lines[diag - 1] != want:
+            problems.append(f"#{n} diagnosis line {diag} is not its heading")
+        ruling = int(m["ruling"])
+        cited = ckpt_lines[ruling - 1] if 1 <= ruling <= len(ckpt_lines) else None
+        if cited is None or cited.encode("utf-8") != m["selection"].encode("utf-8"):
+            problems.append(f"#{n} checkpoint line {ruling} is not byte-equal to the selection")
+        section = _section_of(ckpt_lines, ruling)
+        if section != f"Cluster {m['cluster']}":
+            problems.append(
+                f"#{n} checkpoint line {ruling} is in section {section!r}, "
+                f"not 'Cluster {m['cluster']}'"
+            )
+        start, end = int(m["start"]), int(m["end"])
+        span = "".join(line.strip() for line in tool_lines[start - 1:end])
+        if span != '("' + node.replace("::", '::""', 1) + '"),':
+            problems.append(f"#{n} tool lines {start}-{end} do not hold its entry")
+    seen = [m["node"] for m in map(ROW.match, rows) if m is not None]
+    if len(rows) == 13 and seen != list(live):
+        problems.append("row order differs from V61_EXPECTED_FAILED_IDS")
+    return problems
+
+
+def _inputs():
+    tools = runpy.run_path(str(TOOL))
+    return (
+        RECORD.read_bytes().decode("utf-8"),
+        tools,
+        _lines(DIAGNOSIS),
+        _lines(CHECKPOINT),
+        _lines(TOOL),
+    )
+
+
+def _row_lines(text):
+    lines = text.split("\n")
+    kept = set(_kept_rows(text))
+    return lines, [k for k, line in enumerate(lines) if line in kept]
+
+
+def _mutate(text, kind):
+    lines, rows = _row_lines(text)
+    first = rows[0]
+    if kind == "k1":
+        lines[first] = lines[first].replace("| 1 | 0 |", "| 1 | 5 |", 1)
+    elif kind == "k2":
+        lines[first] = lines[first].replace('"Keep as expected', '"Keep as expectet', 1)
+    elif kind == "k3":
+        lines[first] = lines[first].replace("50-CHECKPOINT-XF.md:26", "50-CHECKPOINT-XF.md:42", 1)
+    elif kind == "k4":
+        del lines[rows[-1]]
+    return "\n".join(lines)
+
+
+EXPECT = {
+    "k1": "#1 index 5 does not hold",
+    "k2": "#1 checkpoint line 26 is not byte-equal",
+    "k3": "#1 checkpoint line 42 is in section 'Cluster reflog'",
+    "k4": "row count 12 is not 13",
+}
+
+
+def self_test():
+    text, tools, diag, ckpt, tool = _inputs()
+    passed = 0
+    if problems_for(text, tools, diag, ckpt, tool):
+        print("SELF-TEST real record is not clean")
+    for kind, prefix in EXPECT.items():
+        mutated = _mutate(text, kind)
+        found = problems_for(mutated, tools, diag, ckpt, tool)
+        hit = mutated != text and any(p.startswith(prefix) for p in found)
+        print(f"{kind} {'MATCHED' if hit else 'MISSED'} {found[:2]}")
+        passed += hit
+    print(f"SELF-TEST {passed}/4")
+    return 0 if passed == 4 else 1
+
+
+def main(argv):
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv:
+        print(f"unknown arguments: {argv}")
+        return 2
+    problems = problems_for(*_inputs())
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

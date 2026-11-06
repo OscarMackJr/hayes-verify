@@ -27,6 +27,7 @@ import inspect
 import json
 import math
 import os
+import re
 import runpy
 import subprocess
 from pathlib import Path
@@ -341,6 +342,31 @@ def test_the_estimates_file_is_closed_and_each_seconds_matches_its_summary_line(
     assert refuse(plant(entry_path=[MEASURE_FILE])) == unknown
     for text in (None, 5, b"{}", "[", "[" * 100000):
         assert _message(load, text, known) is not None, text
+
+
+CLOCK_SUFFIX: Final = re.compile(r" \(\d+:\d\d:\d\d\)$")
+
+
+def _clock_suffix_rows(entries: list) -> list[str]:
+    """The paths of the entries whose summary line ends in a ` (h:mm:ss)` clock suffix."""
+    return [entry["path"] for entry in entries if CLOCK_SUFFIX.search(entry["summary_line"])]
+
+
+def test_no_estimate_summary_line_carries_a_clock_suffix() -> None:
+    """D50-12 / HTST-05: no estimate row carries the suffix; the seconds are unchanged."""
+    entries = json.loads(ESTIMATES_PATH.read_text(encoding="utf-8"))["entries"]
+    assert entries, "vacuous: the estimates file has no entries"
+    found = _clock_suffix_rows(entries)
+    assert found == [], f"{len(found)} rows carry a clock suffix: {found}"
+    planted = {
+        "path": "tests/test_planted.py",
+        "seconds": 72.49,
+        "summary_line": "4 passed in 72.49s (0:01:12)",
+    }
+    assert _clock_suffix_rows([*entries, planted]) == ["tests/test_planted.py"]
+    for entry in entries:
+        figure = re.search(r" in ([0-9.]+)s$", entry["summary_line"])
+        assert figure is not None and float(figure.group(1)) == entry["seconds"], entry["path"]
 
 
 def test_a_new_file_goes_to_the_lightest_shard_lowest_index_on_a_tie() -> None:

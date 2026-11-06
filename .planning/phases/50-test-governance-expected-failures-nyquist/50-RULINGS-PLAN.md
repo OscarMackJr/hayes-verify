@@ -101,6 +101,15 @@ question was asked in the main session.
 
 **Free-text notes (verbatim):** none
 
+## Correction (orchestrator, after the rulings)
+
+The R50-01 question as asked, and the preamble above, cite the pinned union-check summary lines
+as `tests/test_suite_shard_six_tools.py:589` and `:1056-1057`. The plan check (round 1) measured
+them at `:590` and `:1065-1066`; `:1056-1057` is `assert strict_refuses` / `lines = {}`. The
+questions are kept verbatim as asked. R50-01's selected option keeps both pinned summary lines
+unchanged, so the correction does not change what it covers. The R50-06 question's
+`:1056-1057` citation has the same drift.
+
 ## What these rulings do not cover
 
 - **Research open question 2 (CR40R5-04 needs a tag object).** The orchestrator's reading, not a

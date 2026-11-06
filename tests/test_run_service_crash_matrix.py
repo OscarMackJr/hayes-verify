@@ -36,6 +36,7 @@ from typing import Final
 
 import pytest
 import test_run_service_entry as entry_tests
+import test_run_service_pins as pins
 from demo3_applicability_seam import seam_applicability_records
 from test_run_service_entry import _case, _run
 from test_run_service_store import _target_snapshot
@@ -8689,10 +8690,11 @@ def test_recovery_matrix_rows_with_enumeration_and_the_case_tree_checked(
 # assertions of 44-19's `test_the_tracked_src_listing_runs_only_git_ls_files`, which now admit
 # `_head_src_python_blobs` as the second `subprocess` owner; that test's docstring now reads
 # narrower than the code. `_tracked_src_python_files` and `TRACKED_SRC_LISTING_BODY` are not
-# edited. The blob test passes a file whose raw or CR-stripped bytes match its HEAD blob (R44-87,
-# R44-91; core.autocrlf=false, so git's clean conversion is the identity; seven are CRLF on disk;
-# no file has a lone CR after normalising): a CRLF-only change is invisible to it, and cannot
-# change what a sweep parses. Standing hazard: the blob test fails whenever a tracked src file
+# edited. The blob test requires a file's raw bytes to match its HEAD blob, except that the seven
+# paths of `CRLF_WORKING_TREE_ALLOWLIST` may match CR-stripped (D50-07; R44-87, R44-91;
+# core.autocrlf=false, so git's clean conversion is the identity; seven are CRLF on disk; no file
+# has a lone CR after normalising): a CRLF-only change to any other LF-blob file is reported.
+# Standing hazard: the blob test fails whenever a tracked src file
 # differs from HEAD, staged or not (an uncommitted TDD GREEN step, a Wave 2D edit), so commit src
 # before running the crash matrix or gate (a).
 
@@ -8750,30 +8752,75 @@ def test_the_head_src_listing_runs_only_git_ls_tree() -> None:
     assert body == list(HEAD_SRC_LISTING_BODY)
 
 
+def _head_blob_drift(
+    root: Path, files: list[Path], blobs: dict[str, str], allowlist: tuple[str, ...]
+) -> list[str]:
+    """D50-07 ("Allowlist the seven (Recommended)"), T-44-120: the sorted root-relative posix
+    paths of `files` whose bytes match their blob in `blobs` neither raw nor, for a path in
+    `allowlist` only, with every CRLF read as LF."""
+    import hashlib
+
+    drifted: list[str] = []
+    for path in files:
+        relative = path.relative_to(root).as_posix()
+        if blobs[relative] == _raw_blob_id(path):
+            continue
+        if relative in allowlist:
+            data = path.read_bytes().replace(b"\r\n", b"\n")
+            digest = hashlib.sha1(
+                b"blob %d\0" % len(data) + data, usedforsecurity=False
+            ).hexdigest()
+            if blobs[relative] == digest:
+                continue
+        drifted.append(relative)
+    return sorted(drifted)
+
+
 def test_every_swept_src_file_matches_its_head_blob() -> None:
     """R44-80: "Permit an edit in 44-20". The index's `src` `.py` list equals HEAD's, and every
     listed file's working-tree bytes hash to its HEAD blob, so the files every tracked-only sweep
     reads are HEAD's. HEAD rather than the index: a staged edit, a staged add or delete and an
-    unstaged edit all fail it. Raw or CR-stripped bytes matching the blob pass (R44-87, R44-91;
-    core.autocrlf=false): a CRLF-only change to an LF blob is invisible; it reads bytes both in
+    unstaged edit all fail it. Raw bytes must match the blob; only the seven paths of
+    `CRLF_WORKING_TREE_ALLOWLIST` may match CR-stripped (D50-07; R44-87, R44-91;
+    core.autocrlf=false): a CRLF-only change to another LF blob is reported; it reads bytes both in
     the comparison and in `_raw_blob_id`. Hazard: fails if a tracked src file differs from HEAD (an
     uncommitted TDD GREEN step, a Wave 2D edit); commit src before running the crash matrix or
     gate (a)."""
-    import hashlib
-
     files = _tracked_src_python_files()
     listed = sorted(path.relative_to(entry_tests.REPO_ROOT).as_posix() for path in files)
     blobs = _head_src_python_blobs()
     assert "src/hayes_verify/run_service_entry.py" in listed
     assert listed == sorted(blobs), sorted(set(listed) ^ set(blobs))
-    drifted: list[str] = []
-    for path in files:
-        relative = path.relative_to(entry_tests.REPO_ROOT).as_posix()
-        data = path.read_bytes().replace(b"\r\n", b"\n")
-        digest = hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
-        if blobs[relative] not in (digest, _raw_blob_id(path)):
-            drifted.append(relative)
+    drifted = _head_blob_drift(
+        entry_tests.REPO_ROOT, files, blobs, pins.CRLF_WORKING_TREE_ALLOWLIST
+    )
     assert drifted == [], drifted
+
+
+def test_the_head_blob_allowlist_is_load_bearing(tmp_path: Path) -> None:
+    """D50-07 ("Allowlist the seven (Recommended)"), T-44-120: under a temporary root, a
+    CRLF-only change to an allowlisted path passes `_head_blob_drift` with the real allowlist and
+    the same change to a non-allowlisted path is reported; with no allowlist both are reported,
+    and with both paths allowlisted (the rule before D50-07) neither is."""
+    allowed = "src/hayes_verify/aa4_live_runtime.py"
+    planted = "src/hayes_verify/run_service_planted.py"
+    assert allowed in pins.CRLF_WORKING_TREE_ALLOWLIST
+    assert planted not in pins.CRLF_WORKING_TREE_ALLOWLIST
+    source = (entry_tests.REPO_ROOT / allowed).read_bytes().replace(b"\r\n", b"\n")
+    files: list[Path] = []
+    blobs: dict[str, str] = {}
+    for relative in (allowed, planted):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(source)
+        blobs[relative] = _raw_blob_id(path)
+        path.write_bytes(source.replace(b"\n", b"\r\n"))
+        assert _raw_blob_id(path) != blobs[relative], relative
+        files.append(path)
+    real = pins.CRLF_WORKING_TREE_ALLOWLIST
+    assert _head_blob_drift(tmp_path, files, blobs, real) == [planted]
+    assert _head_blob_drift(tmp_path, files, blobs, ()) == sorted([allowed, planted])
+    assert _head_blob_drift(tmp_path, files, blobs, (allowed, planted)) == []
 
 
 # ---------------------------------------------------------------------------------------------
@@ -8899,12 +8946,14 @@ def test_no_other_tracked_src_module_reaches_entry_or_stores_its_globals() -> No
 #
 # R44-87 ruled "Permit the edit in 44-21" (NR44-03), and R44-91 "Permit rewording them". The
 # non-additive changes are the comparison line of `test_every_swept_src_file_matches_its_head_blob`,
-# which now passes a file whose raw bytes or CR-stripped bytes hash to its HEAD blob, and two
-# lines each of that test's docstring and 44-20's section comment, reworded to say so. This
+# which then passed a file whose raw bytes or CR-stripped bytes hashed to its HEAD blob, and two
+# lines each of that test's docstring and 44-20's section comment, reworded to say so. D50-07
+# limits the CR-stripped match to the seven allowlisted paths. This
 # repository sets `core.autocrlf=false`, so git's clean conversion here is the identity: a src
 # file committed as it sits on disk in CRLF form is stored as a CRLF blob, and only the raw form
-# matches it. CR stripping is not "git's autocrlf clean conversion" (T-44-107b). A CRLF-only
-# change to a file committed LF is still invisible. NR44-05
+# matches it. CR stripping is not "git's autocrlf clean conversion" (T-44-107b). Raw bytes must
+# match, except that the seven allowlisted paths may match CR-stripped (D50-07), so a CRLF-only
+# change to any other file committed LF is reported. NR44-05
 # (SHA-1 hard-coded) is accepted under R44-88. Standing hazard unchanged: the blob test fails
 # whenever a tracked src file differs from HEAD; R44-88's pre-flight runs it alone first.
 
@@ -9207,8 +9256,9 @@ def test_the_widened_frame_rules_are_load_bearing(monkeypatch: pytest.MonkeyPatc
 # ---------------------------------------------------------------------------------------------
 #
 # R44-97 is an orchestrator selection under R44-95 ("Fix additively in 44-22 (Recommended)"),
-# not a developer ruling. 44-21's HEAD-blob comparison accepts a file whose CR-stripped bytes
-# hash to its blob. If a src file is committed raw with CRLF and every CRLF then becomes CR CR
+# not a developer ruling. 44-21's HEAD-blob comparison accepted a file whose CR-stripped bytes
+# hashed to its blob. D50-07 limits the CR-stripped match to the seven allowlisted paths.
+# If a src file is committed raw with CRLF and every CRLF then becomes CR CR
 # LF on disk, the stripped bytes equal the raw blob and that test passes, although the file now
 # reads with twice the lines and a different AST. Such a file keeps a CR after stripping. This
 # test asserts that no tracked src file does; the blob test is unchanged (T-44-107b). A file

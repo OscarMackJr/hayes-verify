@@ -240,6 +240,63 @@ ESCAPE_TARGETS: Final[dict[str, tuple[str, str | None]]] = {
 }
 
 
+# D50-11 CR43-11 (R50-02): the five exits the `OUTCOMES` recorder test does not drive: case,
+# exit, terminal_state, reason_code, each copied from the existing test cited above its row.
+UNDRIVEN_OUTCOMES: Final[tuple[tuple, ...]] = (
+    # tests/test_run_service_command.py:1019-1026 (empty fixture directory, R43-03 pre-run 35)
+    ("pre_run_unreadable_fixture", 35, None, "SVC_FIXTURE_MANIFEST_UNREADABLE"),
+    # tests/test_run_service_entry.py:1321-1339 (append_event refused at ACQUIRING, a run id)
+    ("mid_run_store_refusal", 33, None, "STORE_WRITE_FAILED"),
+    # tests/test_run_service_command.py:238 and :252-255 (exit 31: test_run_service_entry.py:190)
+    ("raised_unexpectedly", 31, "FAILED", "SVC_RUN_RAISED_UNEXPECTEDLY"),
+    # tests/test_run_service_entry.py:706 and :735-740 (exit 31: test_run_service_entry.py:181)
+    ("publish_refused", 31, "FAILED", "SVC_PACKAGE_PUBLISH_REFUSED"),
+    # tests/test_run_service_command.py:269 and :273 (Phase 48's 36, D48-03)
+    ("command_raised", 36, None, "SVC_COMMAND_RAISED_UNEXPECTEDLY"),
+)
+
+
+def _prepare_undriven(case_name: str, tmp_path: Path) -> list:
+    """The argv of one `UNDRIVEN_OUTCOMES` row; nothing is rebound here. Every row but the
+    pre-run one starts from the SEALED case of `_prepare_outcome`."""
+    if case_name == "pre_run_unreadable_fixture":
+        case = _command_case(tmp_path)
+        empty_fixture = tmp_path / "undriven_empty_fixture"
+        empty_fixture.mkdir()
+        case["fixture_dir"] = empty_fixture
+        return _argv(case)
+    return _prepare_outcome("sealed", tmp_path)["argv"]
+
+
+def _arm_undriven(case_name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The copied plant of one `UNDRIVEN_OUTCOMES` row. The caller undoes it before the next."""
+    if case_name == "mid_run_store_refusal":
+        original = store.append_event
+
+        def append(**arguments: object) -> str:
+            if arguments["entered_state"] == "ACQUIRING":
+                raise store.StoreRefusedError("STORE_WRITE_FAILED")
+            return original(**arguments)
+
+        monkeypatch.setattr(store, "append_event", append)
+    elif case_name == "raised_unexpectedly":
+
+        def acquiring(**_arguments: object) -> object:
+            raise RuntimeError("planted uncoded error")
+
+        monkeypatch.setattr(entry, "_acquire_document", acquiring)
+    elif case_name == "publish_refused":
+
+        def refusing(*_arguments: object, **_keywords: object) -> str:
+            raise store.StoreRefusedError("STORE_WRITE_FAILED")
+
+        monkeypatch.setattr(store, "publish_package", refusing)
+    elif case_name == "command_raised":
+        _plant_escaping_failure("second_failure_in_the_handler", monkeypatch)
+    else:
+        assert case_name == "pre_run_unreadable_fixture", case_name
+
+
 def _plant_escaping_failure(case_name: str, monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
     """The case's plants; returns the list each failing seal call is recorded in. For the
     handler case an uncoded acquisition error reaches the broad handler, whose RAISED seal then
@@ -410,6 +467,15 @@ class _RecordingEnviron(dict):
     def items(self):
         self.reads.append(("items", None))
         return super().items()
+
+    # R50-02 (D50-11, CR43-11): `values` and `len` are recorded too.
+    def values(self):
+        self.reads.append(("values", None))
+        return super().values()
+
+    def __len__(self) -> int:
+        self.reads.append(("__len__", None))
+        return super().__len__()
 
     def copy(self) -> dict:
         self.reads.append(("copy", None))
@@ -823,6 +889,51 @@ def test_the_command_reads_no_environment_variable_at_run_time(
     os.environ.get("LANG")
     monkeypatch.undo()
     assert load_bearing == [("get", "LANG")]
+
+
+def test_the_five_undriven_exits_read_no_environment_variable_at_run_time(
+    capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D50-11 CR43-11 (R50-02): the five exits the test above does not drive (the pre-run 35, a
+    mid-run store 33 with a run id, the RAISED and PUBLISH_REFUSED stops, and Phase 48's 36)
+    each read no environment variable, through the recorder that also sees `values` and `len`.
+    The seven `OUTCOMES` exits are not re-driven here; the test above drives them. Each row's
+    plant is undone before the next row, while the recorder stays installed."""
+    prepared = [
+        (case_name, exit_code, state, reason, _prepare_undriven(case_name, tmp_path))
+        for case_name, exit_code, state, reason in UNDRIVEN_OUTCOMES
+    ]
+    reads: list = []
+    monkeypatch.setattr(os, "environ", _RecordingEnviron(dict(os.environ), reads))
+    observed = []
+    for case_name, exit_code, state, reason, argv in prepared:
+        plants = pytest.MonkeyPatch()
+        try:
+            _arm_undriven(case_name, plants)
+            start = len(reads)
+            status, out, err = _main(capsys, argv)
+        finally:
+            plants.undo()
+        path_reads = list(reads[start:])
+        observed.append((case_name, exit_code, state, reason, status, path_reads, out, err))
+    monkeypatch.undo()
+    assert not isinstance(os.environ, _RecordingEnviron)
+    assert [row[0] for row in observed] == [row[0] for row in UNDRIVEN_OUTCOMES]
+    for case_name, exit_code, state, reason, status, path_reads, out, err in observed:
+        assert path_reads == [], (case_name, path_reads)
+        assert (status, err) == (exit_code, ""), (case_name, status, err)
+        envelope = _envelope_of(out)
+        assert envelope["terminal_state"] == state, (case_name, envelope)
+        assert envelope["reason_code"] == reason, (case_name, envelope)
+        if case_name == "mid_run_store_refusal":
+            assert envelope["run_id"] is not None, envelope
+    assert reads == []
+    control: list = []
+    monkeypatch.setattr(os, "environ", _RecordingEnviron(dict(os.environ), control))
+    os.environ.values()
+    len(os.environ)
+    monkeypatch.undo()
+    assert control == [("values", None), ("__len__", None)]
 
 
 # ---------------------------------------------------------------------------------------------

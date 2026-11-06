@@ -243,15 +243,15 @@ ESCAPE_TARGETS: Final[dict[str, tuple[str, str | None]]] = {
 # D50-11 CR43-11 (R50-02): the five exits the `OUTCOMES` recorder test does not drive: case,
 # exit, terminal_state, reason_code, each copied from the existing test cited above its row.
 UNDRIVEN_OUTCOMES: Final[tuple[tuple, ...]] = (
-    # tests/test_run_service_command.py:1019-1026 (empty fixture directory, R43-03 pre-run 35)
+    # tests/test_run_service_command.py:1130-1137 (empty fixture directory, R43-03 pre-run 35)
     ("pre_run_unreadable_fixture", 35, None, "SVC_FIXTURE_MANIFEST_UNREADABLE"),
     # tests/test_run_service_entry.py:1321-1339 (append_event refused at ACQUIRING, a run id)
     ("mid_run_store_refusal", 33, None, "STORE_WRITE_FAILED"),
-    # tests/test_run_service_command.py:238 and :252-255 (exit 31: test_run_service_entry.py:190)
+    # tests/test_run_service_command.py:238 and :309-312 (exit 31: test_run_service_entry.py:190)
     ("raised_unexpectedly", 31, "FAILED", "SVC_RUN_RAISED_UNEXPECTEDLY"),
     # tests/test_run_service_entry.py:706 and :735-740 (exit 31: test_run_service_entry.py:181)
     ("publish_refused", 31, "FAILED", "SVC_PACKAGE_PUBLISH_REFUSED"),
-    # tests/test_run_service_command.py:269 and :273 (Phase 48's 36, D48-03)
+    # tests/test_run_service_command.py:326 and :330 (Phase 48's 36, D48-03)
     ("command_raised", 36, None, "SVC_COMMAND_RAISED_UNEXPECTEDLY"),
 )
 

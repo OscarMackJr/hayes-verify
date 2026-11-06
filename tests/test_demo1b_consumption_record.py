@@ -684,6 +684,7 @@ _FRAGMENT_HOMES: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
             "tests/test_aa4_run_record_sink.py",
             "tests/test_demo1b_consumption_record.py",
             "tests/test_demo1b_go_no_go_gate_record.py",
+            "tests/test_run_service_retained_gaps.py",
         ),
     ),
 )

@@ -72,6 +72,22 @@ main session on 2026-11-06, before the re-plan.
 
 **Free-text notes (verbatim):** none
 
+## R50-12, header "R50-07 files"
+
+The re-plan's 50-08 has a scope reading that is the planner's, not a ruling. One question was asked
+in the main session on 2026-11-06, while the plan check was running.
+
+**Question as asked:** R50-07 scope. Your ruling R50-07 is 'One extra background run (Recommended)': one run of 'exactly the test files the seven VALIDATION files name that the D50-15 gate didn't cover'. Measured by the planner: 40-46-VALIDATION.md name 21 test files outside the gate by explicit path. They also name the glob `tests/test_demo0_*.py`, which matches 29 more files outside the gate. The planner's reading, not a ruling, includes the glob's files: 50 files, an estimated 1.5-3 h, pre-registered 0 failed. With only the 21, rows citing the glob would have no fresh run evidence and would become residuals for you at the 50-12 checkpoint. Which files does the R50-07 run cover?
+
+**Options offered, in order:**
+
+- `All 50, glob included (Recommended)` -- "The run covers the 21 explicit files and the 29 files the tests/test_demo0_*.py glob matches, so every VALIDATION row the gate doesn't cover gets fresh pass evidence. One background run, about 1.5-3 h."
+- `Explicit 21 only` -- "Only the 21 explicitly named files. Rows that cite only the demo0 glob have no fresh evidence and come to you as residuals at the 50-12 checkpoint. Shorter run."
+
+**Option selected (verbatim):** "All 50, glob included (Recommended)"
+
+**Free-text notes (verbatim):** none
+
 **Not covered by R50-09:** the timed `demo0_summary` build ran 333.37 s, against prior figures of
 178.6-190.6 s and the 180 s bound. 50-PREREGISTRATION.md § A registers the seconds as a
 measurement, not a prediction. The diagnosis records the figure without claiming a cause. It goes

@@ -907,6 +907,12 @@ def note_count(note: str) -> str:
 
 
 def _valid_date(value: str) -> bool:
+    """Whether `value` matches `_DATE` and names a real calendar date.
+
+    Limit (CR40-16, 40-REVIEW.md:549): any calendar date is accepted, such as `0001-01-01`,
+    `9999-12-31` or a date earlier than the record's own commit, and the fixed provenance
+    sentence then states that date.
+    """
     if not _DATE.match(value):
         return False
     try:
@@ -979,6 +985,11 @@ def preamble_digest(text: str) -> str:
     The parser reads only the status line there, so without this pin a sentence that describes
     an answer could be added above the blocks, and the item table could be edited. The status
     line is left out because it changes when the developer rules.
+
+    Limit (CR40-15, 40-REVIEW.md:539): the status line is left out wherever it stands, so its
+    position above the first block is not pinned. Whitespace-only lines inside a block (NBSP,
+    U+3000, blank lines after GM) and a trailing space on a ruling heading also give no
+    `checkpoint_problems` message; only the skeleton test sees them. No text can be added so.
     """
     kept = [line for line in _preamble_lines(text) if not line.startswith(STATUS_LABEL)]
     return hashlib.sha256("\n".join(kept).encode("utf-8")).hexdigest()
@@ -1142,6 +1153,13 @@ def record_answer(
     typed text holding a CR byte; a block that is absent or already holds anything; or a result
     that does not parse back to exactly this answer with every other block unchanged and no
     problem.
+
+    Limits (D50-10), stated as they hold. CR40-14 (40-REVIEW.md:504): no ask order is enforced.
+    A group can be answered before D2, and GM while D2 is typed or unasked; the record carries
+    dates only. Under a typed D2 with GM unasked, `derived_status` reads PARTLY PERFORMED.
+    CR40-17 (40-REVIEW.md:557): an empty typed answer counts as asked, and a whitespace-only one
+    is stored the same way; neither approves anything. CR40-18 (40-REVIEW.md:564): typed text
+    holding a lone surrogate is returned here, and fails only when the record is encoded.
     """
     if (label is None) == (typed is None):
         raise ValueError("give exactly one of label and typed")
@@ -1248,7 +1266,13 @@ def approved_items(text: str) -> set[str]:
 
 
 def gate_plan_problems(plan_text: str) -> list[str]:
-    """Defects in the gate plan: not `autonomous: false`, or not exactly one blocking checkpoint."""
+    """Defects in the gate plan: not `autonomous: false`, or not exactly one blocking checkpoint.
+
+    Limit (CR40-04, 40-REVIEW.md:241): the frontmatter check looks for one line equal to
+    `autonomous: false`, and the task check counts tags. So a second `autonomous: true` key, a
+    human task inside an HTML comment or a code fence, or a human task whose body is emptied or
+    replaced still gives `[]`. The check is single-use, for the Phase 40 gate plan (D50-10).
+    """
     problems: list[str] = []
     lines = plan_text.split("\n")
     front: list[str] = []

@@ -65,6 +65,10 @@ def touched_paths(before: dict, after: dict) -> list[str]:
     """Paths under a watched prefix that exist in `before` and are changed or removed in `after`.
 
     A path that is new in `after` is not touched, and nor is a path outside the prefixes.
+
+    Limit (CR40-05, 40-REVIEW.md:273): so a new file under a watched prefix is never reported,
+    even one pytest loads implicitly, such as a new `tests/conftest.py` (none exists at the
+    opening commit). Root files such as `pyproject.toml` are outside the prefixes by D40-06.
     """
     touched = []
     for path, blob in before.items():
@@ -200,7 +204,13 @@ def changed_nodes(old_source: str, new_source: str, path: str | None = None) -> 
 
 
 def manifest_change(old: dict, new: dict) -> str:
-    """`none`, `rows` (only the `files` lists differ) or `content` (anything else differs)."""
+    """`none`, `rows` (only the `files` lists differ) or `content` (anything else differs).
+
+    Limit (CR40-06, 40-REVIEW.md:297): any change confined to the `files` lists is `rows`, so a
+    removed, moved, duplicated or nulled row, which item M4 alone signs, reads as `rows`. Parsed
+    JSON is compared with `==`, so `true` and `1`, or `1985` and `1985.0`, are equal, and such an
+    edit reads as `none`.
+    """
     if old == new:
         return "none"
 

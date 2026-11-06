@@ -1,0 +1,319 @@
+"""Plan 50-09 check: the D50-15 phase gate, judged by its pre-registered rule.
+
+Written by an agent (plan 50-09). It rules on nothing. Standard library only. Run it as
+`./.venv/Scripts/python.exe <this file> [--gate <file> | --nodes <file> <out> | --self-test]`.
+
+ALLOWED_FAILURES are the 13 node ids of 50-PREREGISTRATION.md section A, in order. At start the
+check loads scripts/suite_shard_tools.py with runpy and reports a problem unless its live
+V61_EXPECTED_FAILED_IDS equals ALLOWED_FAILURES.
+
+`--gate` reports a problem when (50-09-PLAN.md must_haves):
+(a) the last non-empty line is not pytest's final summary line;
+(b) a line starting `ERROR ` appears after the `short test summary info` header;
+(c) a FAILED node in that section is outside ALLOWED_FAILURES;
+(d) one of the 13 is reported PASSED (`KEPT ID PASSED`);
+(e) one of the 13 appears neither PASSED nor FAILED;
+(f) the final line's counts are not exactly `13 failed, 1970 passed`;
+and when there are failures but no `short test summary info` header.
+
+With no argument it checks the record (Task 2): each ruling quote exactly once in its source and
+in 50-GATE-RECORD.md; the record's `Final line:` a final summary line reporting 13 failed and no
+error; the FAILED set of 50-09-RUN-NODES.txt exactly ALLOWED_FAILURES, with no PASSED kept id.
+`--self-test` runs g1-g8 over in-memory gate texts and m1-m2 over altered record texts.
+"""
+
+from __future__ import annotations
+
+import re
+import runpy
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+TOOLS = ROOT / "scripts" / "suite_shard_tools.py"
+
+ALLOWED_FAILURES = (
+    "tests/test_demo1a_certification_gate_record.py::"
+    "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest",
+    "tests/test_demo1a_certification_replay.py::"
+    "test_each_golden_replays_through_the_entry_point_and_reproduces",
+    "tests/test_demo1a_certification_replay.py::"
+    "test_main_exits_non_zero_under_a_shadowed_hayes_verify",
+    "tests/test_demo1a_readonly_proof.py::"
+    "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+    "tests/test_demo1a_readonly_proof.py::"
+    "test_the_layers_hold_together_and_cover_what_they_claim",
+    "tests/test_demo1a_readonly_proof.py::"
+    "test_no_reflog_identity_enters_the_record",
+    "tests/test_demo1a_reconciliation.py::"
+    "test_the_committed_record_equals_a_fresh_build",
+    "tests/test_governance_coverage_phase_fourteen_checkpoint.py::"
+    "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries",
+    "tests/test_governance_gate_mutation_kills.py::"
+    "test_the_mutation_harness_is_not_vacuous_and_restores_every_module",
+    "tests/test_demo0_terminal_determinism.py::"
+    "test_a_non_volatile_or_sibling_difference_between_builds_is_detected",
+    "tests/test_demo0_terminal_determinism.py::"
+    "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist",
+    "tests/test_demo0_summary.py::"
+    "test_a_stale_provenance_value_is_detected",
+    "tests/test_demo0_summary.py::"
+    "test_every_provenance_entry_resolves_to_the_emitted_value",
+)
+S13 = ALLOWED_FAILURES[9:11]
+EXPECTED_COUNTS = "13 failed, 1970 passed"
+
+SUMMARY_RE = re.compile(
+    r"^(=+ )?(\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)(, )?)+"
+    r" in [0-9.]+s( \(\d+:\d{2}:\d{2}\))?( =+)?$"
+)
+TAIL_RE = re.compile(r" in [0-9.]+s( \(\d+:\d{2}:\d{2}\))?$")
+COUNT_RE = re.compile(
+    r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)"
+)
+HEADER = "short test summary info"
+
+
+def constant_problems() -> list[str]:
+    ns = runpy.run_path(str(TOOLS), run_name="suite_shard_tools_loaded")
+    live = tuple(ns["V61_EXPECTED_FAILED_IDS"])
+    if live != ALLOWED_FAILURES:
+        return ["V61_EXPECTED_FAILED_IDS differs from ALLOWED_FAILURES"]
+    return []
+
+
+def section(text: str) -> tuple[list[str], str, bool]:
+    """Lines after the last summary-info header (less the final line), the final line, header."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    nonempty = [ln for ln in lines if ln.strip()]
+    last = nonempty[-1] if nonempty else ""
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.startswith("=") and HEADER in ln:
+            start = i
+    body = [] if start is None else lines[start + 1:]
+    body = [ln for ln in body if ln.strip() and ln != last]
+    return body, last, start is not None
+
+
+def node_of(rest: str) -> str:
+    return rest.split(" ", 1)[0]
+
+
+def count_part(last: str) -> str:
+    core = last.strip().strip("=").strip()
+    return TAIL_RE.sub("", core)
+
+
+def gate_problems(text: str) -> tuple[list[str], list[str], int]:
+    """Problems, the FAILED nodes in order, and the collected count from the final line."""
+    problems: list[str] = []
+    body, last, has_header = section(text)
+    collected = -1
+    if not SUMMARY_RE.match(last):
+        problems.append(f"(a) last non-empty line is not the final summary line: {last!r}")
+    else:
+        collected = sum(int(n) for n, kind in COUNT_RE.findall(last)
+                        if not kind.startswith("warning") and kind != "deselected")
+        part = count_part(last)
+        if part != EXPECTED_COUNTS:
+            problems.append(f"(f) final line counts {part!r} != {EXPECTED_COUNTS!r}")
+    failed: list[str] = []
+    passed: set[str] = set()
+    for ln in body:
+        if ln.startswith("ERROR "):
+            problems.append(f"(b) ERROR line in the summary section: {ln}")
+        elif ln.startswith("FAILED "):
+            node = node_of(ln[len("FAILED "):])
+            failed.append(node)
+            if node not in ALLOWED_FAILURES:
+                problems.append(f"(c) FAILED node outside ALLOWED_FAILURES: {node}")
+        elif ln.startswith("PASSED "):
+            passed.add(node_of(ln[len("PASSED "):]))
+    for node in ALLOWED_FAILURES:
+        if node in passed:
+            extra = " (S13; union-check would report it absent)" if node in S13 else ""
+            problems.append(f"(d) KEPT ID PASSED {node}{extra}")
+        elif node not in failed:
+            problems.append(f"(e) kept id neither PASSED nor FAILED: {node}")
+    if not has_header and (failed or "failed" in last):
+        problems.append("failures but no short test summary info header")
+    return problems, failed, collected
+
+
+def cmd_gate(path: str) -> int:
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    problems = constant_problems()
+    more, failed, collected = gate_problems(text)
+    problems += more
+    for node in failed:
+        print(f"FAILED NODE {node}")
+    print(f"COLLECTED {collected}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print("GATE PASS" if not problems else "GATE FAIL")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def node_lines(text: str) -> list[str]:
+    body, _, _ = section(text)
+    out = []
+    for ln in body:
+        for tag in ("PASSED ", "FAILED "):
+            if ln.startswith(tag):
+                out.append(tag + node_of(ln[len(tag):]))
+    return sorted(out)
+
+
+def cmd_nodes(path: str, out: str) -> int:
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    lines = node_lines(text)
+    with open(out, "wb") as fh:
+        fh.write(("\n".join(lines) + "\n").encode("utf-8"))
+    print(f"NODES {len(lines)}")
+    return 0
+
+
+PH = ROOT / ".planning" / "phases" / "50-test-governance-expected-failures-nyquist"
+RECORD = PH / "50-GATE-RECORD.md"
+NODES = PH / "50-09-RUN-NODES.txt"
+CONTEXT = PH / "50-CONTEXT.md"
+RULINGS_EXECUTE = PH / "50-RULINGS-EXECUTE.md"
+Q_D50_15 = '"Run-service, shard, v6, touched (Recommended)"'
+Q_R50_11 = '"After the gate (Recommended)"'
+FINAL_LINE_RE = re.compile(r"^Final line: `([^`]*)`$")
+
+
+def read(path: Path) -> str:
+    return path.read_bytes().decode("utf-8")
+
+
+def quote_problems(name: str, quote: str, source: str, record: str) -> list[str]:
+    out = []
+    if source.count(quote) != 1:
+        out.append(f"{name} quote is not exactly once in its source")
+    if record.count(quote) != 1:
+        out.append(f"{name} quote is not exactly once in the record")
+    return out
+
+
+def record_problems(record: str, nodes_text: str, context: str, rulings: str) -> list[str]:
+    problems = quote_problems("D50-15", Q_D50_15, context, record)
+    problems += quote_problems("R50-11", Q_R50_11, rulings, record)
+    finals = [m.group(1) for m in map(FINAL_LINE_RE.match, record.split("\n")) if m]
+    if len(finals) != 1:
+        problems.append(f"record holds {len(finals)} 'Final line:' values, not 1")
+    else:
+        final = finals[0]
+        counts: dict[str, int] = {}
+        for n, kind in COUNT_RE.findall(final):
+            counts[kind] = counts.get(kind, 0) + int(n)
+        if not SUMMARY_RE.match(final):
+            problems.append(f"Final line is not a final summary line: {final!r}")
+        if counts.get("failed") != 13:
+            problems.append(f"Final line does not report 13 failed: {final!r}")
+        if counts.get("error") or counts.get("errors"):
+            problems.append(f"Final line reports an error: {final!r}")
+    lines = nodes_text.split("\n")
+    failed = [ln[len("FAILED "):] for ln in lines if ln.startswith("FAILED ")]
+    passed = {ln[len("PASSED "):] for ln in lines if ln.startswith("PASSED ")}
+    if sorted(failed) != sorted(ALLOWED_FAILURES):
+        problems.append(f"node list FAILED set is not ALLOWED_FAILURES ({len(failed)} lines)")
+    for node in ALLOWED_FAILURES:
+        if node in passed:
+            problems.append(f"node list holds PASSED for kept id {node}")
+    return problems
+
+
+def cmd_record() -> int:
+    problems = constant_problems()
+    problems += record_problems(read(RECORD), read(NODES), read(CONTEXT), read(RULINGS_EXECUTE))
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def record_cases() -> list[tuple[str, bool]]:
+    """m1 and m2 must each fail the record rule."""
+    record, nodes = read(RECORD), read(NODES)
+    context, rulings = read(CONTEXT), read(RULINGS_EXECUTE)
+    m1 = record.replace(Q_D50_15, "", 1)
+    m2 = nodes + "FAILED tests/test_v6_closing_gate.py::test_planted\n"
+    out = []
+    for name, rec, nod in (("m1", m1, nodes), ("m2", record, m2)):
+        out.append((name, bool(record_problems(rec, nod, context, rulings))))
+    return out
+
+
+OTHERS = tuple(f"tests/test_run_service_planted.py::test_case_{i}" for i in range(5))
+LOG_ERROR = "ERROR    hayes_verify.planted:planted.py:1 a captured log line"
+
+
+def synth(*, failed=ALLOWED_FAILURES, passed=OTHERS, extra_lines=(), above=(),
+          final: str | None = "13 failed, 1970 passed in 10.00s") -> str:
+    lines = ["." * 40, *above, "=" * 10 + f" {HEADER} " + "=" * 10]
+    lines += [f"PASSED {n}" for n in passed]
+    lines += [f"FAILED {n} - AssertionError: planted" for n in failed]
+    lines += list(extra_lines)
+    if final is not None:
+        lines.append(final)
+    return "\n".join(lines) + "\n"
+
+
+def gate_cases() -> list[tuple[str, str, str | None]]:
+    """(name, text, None if it must pass else a substring a problem must hold)."""
+    kept = ALLOWED_FAILURES
+    no10 = kept[:9] + kept[10:]
+    no4 = kept[:3] + kept[4:]
+    return [
+        ("g1", synth(), None),
+        ("g2", synth(failed=kept + ("tests/test_v6_closing_gate.py::test_planted",),
+                     final="14 failed, 1969 passed in 10.00s"), "(c) "),
+        ("g3", synth(final=None), "(a) "),
+        ("g4", synth(extra_lines=(f"ERROR {kept[0]} - RuntimeError: planted",)), "(b) "),
+        ("g5", synth(failed=no10, passed=OTHERS + (kept[9],),
+                     final="12 failed, 1971 passed in 10.00s"), "KEPT ID PASSED"),
+        ("g6", synth(above=(LOG_ERROR,)), None),
+        ("g7", synth(failed=no4, final="12 failed, 1970 passed in 10.00s"), "(e) "),
+        ("g8", synth(final="13 failed, 1970 passed, 1 skipped in 10.00s"), "(f) "),
+    ]
+
+
+def cmd_self_test() -> int:
+    results: list[tuple[str, bool]] = []
+    for name, text, needle in gate_cases():
+        problems, _, _ = gate_problems(text)
+        if needle is None:
+            good = not problems
+        else:
+            good = any(needle in p for p in problems)
+        results.append((name, good))
+    results += record_cases()
+    ok = 0
+    for name, good in results:
+        ok += good
+        print(f"{name} {'OK' if good else 'WRONG'}")
+    cp = constant_problems()
+    for p in cp:
+        print(f"PROBLEM {p}")
+    print(f"SELF-TEST {ok}/{len(results)}")
+    return 0 if ok == len(results) and not cp else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--gate"] and len(argv) == 2:
+        return cmd_gate(argv[1])
+    if argv[:1] == ["--nodes"] and len(argv) == 3:
+        return cmd_nodes(argv[1], argv[2])
+    if argv[:1] == ["--self-test"]:
+        return cmd_self_test()
+    if not argv:
+        return cmd_record()
+    print("usage: [--gate <file> | --nodes <file> <out> | --self-test]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

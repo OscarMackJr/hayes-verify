@@ -9261,9 +9261,9 @@ def test_the_widened_frame_rules_are_load_bearing(monkeypatch: pytest.MonkeyPatc
 # If a src file is committed raw with CRLF and every CRLF then becomes CR CR
 # LF on disk, the stripped bytes equal the raw blob and that test passes, although the file now
 # reads with twice the lines and a different AST. Such a file keeps a CR after stripping. This
-# test asserts that no tracked src file does; the blob test is unchanged (T-44-107b). A file
-# committed raw with CRLF and unchanged still passes both. SC5 is still not met for rows 84-85
-# (R44-56).
+# test asserts that no tracked src file does; the blob test is unchanged by 44-22 (T-44-107b);
+# D50-07 later limited its CR stripping. A file committed raw with CRLF and unchanged still
+# passes both. SC5 is still not met for rows 84-85 (R44-56).
 
 
 def test_no_swept_src_file_holds_a_cr_after_crlf_stripping() -> None:

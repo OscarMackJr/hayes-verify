@@ -28,6 +28,32 @@ HXF fix plan exists.
 
 **Free-text notes (verbatim):** none
 
+## R50-10, header "Stale line"
+
+**The stop.** The 50-03 executor made its three task commits: 33e369cce0, bd54f9159b and
+66140ce14d. It then stopped on a guard denial: a read-only grep whose pattern contained the word
+"pytest". The orchestrator did not rerun that grep. It ran the plan's remaining checks itself:
+partition plus line length gave `19 passed in 33.07s`, and the S13 floor read shard-6 `1666`, as
+registered. The executor also asked for one judgement, which goes under R50-08's stop rule: the
+comment at `tests/test_run_service_crash_matrix.py:9264`.
+
+**Question as asked:** 50-03 is otherwise complete:
+- 3 task commits;
+- crash matrix 693 passed, pins + retained_gates 22 passed, all 39 run-service files 1413 passed;
+- partition + line length 19 passed;
+- shard-6 floor 1666, as registered;
+- every RED in memory.
+The executor stopped on a guard denial: a read-only grep whose pattern contained the word 'pytest'. I ran the two remaining checks myself and did not rerun that grep. One judgement remains under R50-08 ('Any further prose found false during execution is a stop'). The Phase 44 comment at tests/test_run_service_crash_matrix.py:9264 says 'This test asserts that no tracked src file does; the blob test is unchanged (T-44-107b).' Since 50-03, the paragraph's earlier sentence (:9260) says 'D50-07 limits the CR-stripped match to the seven allowlisted paths', so 'the blob test is unchanged' now reads as false in the present tense. The executor left it as a historical statement and asked for confirmation. How should it be handled?
+
+**Options offered, in order:**
+
+- `Rewrite in a small follow-up commit (Recommended)` -- "One comment-only edit, under R50-08: ':9264' becomes 'the blob test is unchanged by 44-22 (T-44-107b); D50-07 later limited its CR stripping'. It is committed alone before 50-04, and the crash matrix runs once more in the background. No assertion changes."
+- `Leave it, historical` -- "The comment stays as written and is read as describing 44-22. The 50-03 SUMMARY records your ruling."
+
+**Option selected (verbatim):** "Rewrite in a small follow-up commit (Recommended)"
+
+**Free-text notes (verbatim):** none
+
 **Not covered by R50-09:** the timed `demo0_summary` build ran 333.37 s, against prior figures of
 178.6-190.6 s and the 180 s bound. 50-PREREGISTRATION.md § A registers the seconds as a
 measurement, not a prediction. The diagnosis records the figure without claiming a cause. It goes

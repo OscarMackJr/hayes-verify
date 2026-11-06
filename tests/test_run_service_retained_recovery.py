@@ -293,7 +293,7 @@ def test_replay_retained_matches_is_load_bearing(tmp_path: Path) -> None:
     assert restored == CORPUS_MISMATCH
 
 
-def test_replay_of_a_failed_retained_run_rederives_its_cause(tmp_path: Path) -> None:
+def test_replay_of_a_failed_retained_run_keeps_its_bound_cause(tmp_path: Path) -> None:
     root = _set(tmp_path, "set")
     store_root, repository_root = _case(tmp_path)
     patch = pytest.MonkeyPatch()

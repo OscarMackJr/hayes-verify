@@ -535,6 +535,8 @@ def test_no_src_module_outside_the_pinned_demo1b_set_imports_the_transport(
 
 
 def test_the_transport_importer_gate_is_load_bearing(tmp_path: Path) -> None:
+    """D50-11 CR45R2-I3: the disarm keeps both `from ... import` branches, so this leg proves only
+    the plain-`import` branch load-bearing; the `from ... import` branches are unproven by it."""
     # The real gate test runs over a copy of src plus one module that imports the transport with a
     # plain `import`; the disarmed predicate keeps only the `from ... import` branches (CR45-W5).
     copied = tmp_path / "src-copy"

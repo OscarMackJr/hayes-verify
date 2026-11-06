@@ -116,5 +116,5 @@ unchanged, so the correction does not change what it covers. The R50-06 question
   ruling: the new test builds its annotated tag in a temporary `git init` repository under
   `tmp_path`. It does not depend on the local `v6.0` tag, which would repeat CR49-W3's
   workstation dependency. It uses no skip.
-- **Any other code, count or assertion change outside D50-01..15 and R50-01..07** is a stop under
+- **Any other code, count or assertion change outside D50-01..15 and R50-01..08** is a stop under
   Q8.

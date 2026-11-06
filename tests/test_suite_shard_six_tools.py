@@ -490,6 +490,97 @@ def test_the_demo0_provenance_ids_rule_is_load_bearing() -> None:
     assert default == TOOLS["EXPECTED_FAILED_IDS"]
 
 
+# All five clusters were kept (50-CHECKPOINT-XF.md, D50-04): the live list is the thirteen.
+V61_KEPT_THIRTEEN: Final[tuple[str, ...]] = (
+    (
+        "tests/test_demo1a_certification_gate_record.py::"
+        "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest"
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py::"
+        "test_each_golden_replays_through_the_entry_point_and_reproduces"
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py::"
+        "test_main_exits_non_zero_under_a_shadowed_hayes_verify"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_the_layers_hold_together_and_cover_what_they_claim"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_no_reflog_identity_enters_the_record"
+    ),
+    (
+        "tests/test_demo1a_reconciliation.py::"
+        "test_the_committed_record_equals_a_fresh_build"
+    ),
+    (
+        "tests/test_governance_coverage_phase_fourteen_checkpoint.py::"
+        "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries"
+    ),
+    (
+        "tests/test_governance_gate_mutation_kills.py::"
+        "test_the_mutation_harness_is_not_vacuous_and_restores_every_module"
+    ),
+    (
+        "tests/test_demo0_terminal_determinism.py::"
+        "test_a_non_volatile_or_sibling_difference_between_builds_is_detected"
+    ),
+    (
+        "tests/test_demo0_terminal_determinism.py::"
+        "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist"
+    ),
+    (
+        "tests/test_demo0_summary.py::"
+        "test_a_stale_provenance_value_is_detected"
+    ),
+    (
+        "tests/test_demo0_summary.py::"
+        "test_every_provenance_entry_resolves_to_the_emitted_value"
+    ),
+)
+
+
+def test_the_v61_expected_ids_are_the_thirteen_kept_in_order() -> None:
+    live = TOOLS["V61_EXPECTED_FAILED_IDS"]
+    assert tuple(live) == V61_KEPT_THIRTEEN, "V61_KEPT_THIRTEEN: the live ids differ"
+    assert tuple(live) == tuple(TOOLS["EXPECTED_FAILED_IDS"])
+    default = inspect.signature(TOOLS["union_problems"]).parameters["expected_failed"].default
+    assert default is live, "the union_problems default is not the live constant"
+    assert "sorted(V61_EXPECTED_FAILED_IDS)" in inspect.getsource(TOOLS["measurement_record"])
+
+
+def test_the_v61_default_reports_a_fixed_id_that_fails_again(
+    tmp_path, capsys, monkeypatch
+) -> None:
+    live = tuple(TOOLS["V61_EXPECTED_FAILED_IDS"])
+    fixed = live[12]
+    assert fixed == DEMO0_PROVENANCE_IDS[1]
+    reduced = tuple(node for node in live if node != fixed)
+    assert len(reduced) == 12
+    plant = _record_plant(tmp_path)
+    argv = ["union-check", "--whole", plant["whole"]]
+    for path in plant["runs"]:
+        argv += ["--run", path]
+    summary = f"whole {plant['count']} runs [14, 1, 1, 1, 1, 1] failed 13"
+    monkeypatch.setattr(TOOLS["union_problems"], "__defaults__", (reduced,))
+    assert TOOLS["main"](argv) == 1, "a fixed id failing again went unreported"
+    assert capsys.readouterr().out.splitlines() == [
+        f"failed set differs: unexpected {[fixed]} absent []",
+        summary,
+        "PROBLEMS 1",
+    ]
+    monkeypatch.undo()
+    assert TOOLS["main"](argv) == 0
+    assert capsys.readouterr().out.splitlines() == [summary, "PROBLEMS 0"]
+
+
 def record_unchanged_problems(
     path: str, head_blob: str | None, pinned_blob: str, committed: bytes, on_disk: bytes
 ) -> list[str]:

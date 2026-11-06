@@ -24,3 +24,24 @@ Printed lines, exactly as printed:
 feature/ems-aa3-archive-applicability-authority
 118
 ```
+
+## Record 2
+
+- Date: 2026-11-06
+- This repository's HEAD when the record was taken: `4139816e66a8e2ac4a513f909bf0e211847185dc`
+- Taken after the D50-15 gate (50-09, 6cba95c0d3), as R50-11 orders. The developer's first attempt
+  ran; there was no Git Bash start-up crash.
+
+Command, exactly as the developer ran it:
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | wc -l
+```
+
+Printed lines, exactly as printed:
+
+```
+953901077f2a04fb3c7e335dfce392ca89950d3e
+feature/ems-aa3-archive-applicability-authority
+118
+```

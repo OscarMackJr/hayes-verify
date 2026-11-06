@@ -92,3 +92,26 @@ in the main session on 2026-11-06, while the plan check was running.
 178.6-190.6 s and the 180 s bound. 50-PREREGISTRATION.md § A registers the seconds as a
 measurement, not a prediction. The diagnosis records the figure without claiming a cause. It goes
 to the developer at the 50-02 fix-or-keep checkpoint (the S13 cluster).
+
+## R50-13, header "50-08 stop"
+
+**The stop.** The 50-08 executor ran the R50-07 extra run (50 files, R50-12) once, in the
+background, from P0 = 54805027d2. Its final summary line was `2 failed, 1460 passed in 4797.60s
+(1:19:57)` where `0 failed` was registered. It stopped under template rule 14 and committed
+nothing. The orchestrator reproduced the result by running
+`tests/test_demo1b_consumption_record.py` alone, which printed `2 failed, 23 passed in 38.18s`.
+The two failures were `test_no_test_writes_the_real_consumption_record` (`:1207`) and
+`test_the_binding_reach_sweep_fires_on_planted_sources` (`:1638`). Both flag
+`tests/test_run_service_retained_gaps.py:240`, which commit 094eed0d83 (49-05) added.
+
+**Question as asked:** Plan 50-08 stopped. The R50-07 extra run over 50 files ended '2 failed, 1460 passed in 4797.60s', where 0 failed was registered. I reproduced it by running the one file alone: '2 failed, 23 passed'. Both failures are in tests/test_demo1b_consumption_record.py, a v4.1 sweep that only allows the real run-directory name 'demo1b-riskmvp-' in three listed test files (the _FRAGMENT_HOMES tuple at :681-688). Phase 49's commit 094eed0d83 (plan 49-05, D49-09) added tests/test_run_service_retained_gaps.py:236-242. That code builds the path to evidence/demo1a_runs/demo1b-riskmvp-42aa362c7698/retained_responses and reads the 12 recorded provenance files read-only. Phase 49 closed verified without running this sweep. None of the 13 kept expected failures is involved, and the other 49 files had 0 failures. How should this be handled?
+
+**Options offered, in order:**
+
+- `Add it as a measured home (Recommended)` -- "A one-line edit to the sweep: tests/test_run_service_retained_gaps.py becomes a fourth home of the 'demo1b-riskmvp-' fragment only, not of the record or marker fragments. It is committed alone as a fix for a Phase 49 defect, disclosed in the 50-08 record and carried into Phase 49's record of debt. Then this file and retained_gaps rerun in the background, and must pass. The 50 files are not rerun. 50-08 resumes from its record task, with the run's 2 failures and this ruling stated."
+- `Rewrite the 49-05 test` -- "Leave the sweep as it is and change test_run_service_retained_gaps.py so it no longer names the real run directory. For example, it could read a copied fixture of the 12 provenance files. This is a larger change that a new small plan would carry, with its own red/green."
+- `Hold for me` -- "Nothing is committed. 50-08 stays stopped with the uncommitted check file, and nothing further runs until you look."
+
+**Option selected (verbatim):** "Add it as a measured home (Recommended)"
+
+**Free-text notes (verbatim):** none

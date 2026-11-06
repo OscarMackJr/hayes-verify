@@ -1,0 +1,499 @@
+"""Plan 50-08 check: the R50-07 extra run over the VALIDATION-named files outside the gate.
+
+Written by an agent (plan 50-08). It rules on nothing. Standard library only. Run it as
+`./.venv/Scripts/python.exe <this file> [--print-files | --run <file> | --run-r50-13 <file>
+<green> | --nodes <file> <out> | --self-test]`. With no argument it checks the record.
+
+`--run` is the plan's registered rule (0 failed). `--run-r50-13` is the rule developer ruling
+R50-13 authorizes and nothing more: 0 failed, or exactly the two R50-13 nodes of
+tests/test_demo1b_consumption_record.py, each with its assertion text, plus the cited green
+rerun. Any other failure, error or count difference is still a problem.
+
+FILES are the 50 paths of 50-PREREGISTRATION-ADDENDUM.md section C, as R50-12 rules them
+("All 50, glob included (Recommended)"): the 21 explicit files, then the 29 files of the
+`tests/test_demo0_*.py` glob that are not gate files, sorted.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+EXPLICIT = (
+    "tests/test_aa4_launcher_purity.py",
+    "tests/test_aa4_one_run_authorization_artifact.py",
+    "tests/test_aa4_run_record_sink.py",
+    "tests/test_aa4_suite_credential_sweep.py",
+    "tests/test_aa4_suite_offline.py",
+    "tests/test_d8_closure_records.py",
+    "tests/test_demo1a_profile_boundaries.py",
+    "tests/test_demo1b_consumption_record.py",
+    "tests/test_demo2_layer_confinement.py",
+    "tests/test_demo3_debt_closure_allowlist.py",
+    "tests/test_demo3_debt_pins.py",
+    "tests/test_demo3_debt_seam_and_schema.py",
+    "tests/test_demo3_fixture_run_seal.py",
+    "tests/test_demo3_run_request_endpoints.py",
+    "tests/test_demo3_run_request_gate.py",
+    "tests/test_demo3_run_request_hygiene.py",
+    "tests/test_demo3_run_request_packet.py",
+    "tests/test_demo3_seam_isolation.py",
+    "tests/test_lint_line_length_regression.py",
+    "tests/test_portfolio_purity.py",
+    "tests/test_stream_identity_authority.py",
+)
+
+GATE_DEMO0 = (
+    "tests/test_demo0_summary.py",
+    "tests/test_demo0_terminal_determinism.py",
+)
+
+FLOOR = 812
+
+SUMMARY_RE = re.compile(
+    r"^(=+ )?(\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)(, )?)+"
+    r" in [0-9.]+s( \(\d+:\d{2}:\d{2}\))?( =+)?$"
+)
+COUNT_RE = re.compile(
+    r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)"
+)
+HEADER = "short test summary info"
+
+PH = ROOT / ".planning" / "phases" / "50-test-governance-expected-failures-nyquist"
+RECORD = PH / "50-EXTRA-RUN-RECORD.md"
+NODES = PH / "50-08-RUN-NODES.txt"
+RULINGS_PLAN = PH / "50-RULINGS-PLAN.md"
+RULINGS_EXECUTE = PH / "50-RULINGS-EXECUTE.md"
+Q_R50_07 = '"One extra background run (Recommended)"'
+Q_R50_12 = '"All 50, glob included (Recommended)"'
+Q_R50_12_SHA16 = "401a443c33dcf3ce"
+Q_R50_13 = '"Add it as a measured home (Recommended)"'
+
+# The run's final summary line, read from the run file after the run ended (Task 2).
+FINAL_LINE = "2 failed, 1460 passed in 4797.60s (1:19:57)"
+
+# R50-13 authorizes exactly these two failures, each with its assertion text, and nothing more.
+R50_13_FILE = "tests/test_demo1b_consumption_record.py"
+R50_13_NODES = {
+    R50_13_FILE + "::test_no_test_writes_the_real_consumption_record": (
+        "(q) line 240: 'demo1b-riskmvp-' outside its measured homes",
+    ),
+    R50_13_FILE + "::test_the_binding_reach_sweep_fires_on_planted_sources": (
+        "AssertionError: demo1b-riskmvp-",
+        "'tests/test_run_service_retained_gaps.py'",
+    ),
+}
+R50_13_COMMITS = ("71cf3f6aaf", "eeb2c5a295")
+GREEN_LINE = "45 passed in 56.31s"
+
+
+def files() -> list[str]:
+    """The 50 paths: EXPLICIT, then the sorted demo0 glob files less GATE_DEMO0."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    out = subprocess.run(
+        ["git", "ls-files", "tests/test_demo0_*.py"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    tracked = [p for p in out.split("\n") if p]
+    for gate in GATE_DEMO0:
+        assert gate in tracked, f"gate file not tracked: {gate}"
+    glob = sorted(p for p in tracked if p not in GATE_DEMO0)
+    assert len(EXPLICIT) == 21, len(EXPLICIT)
+    assert len(glob) == 29, len(glob)
+    result = list(EXPLICIT) + glob
+    assert len(result) == 50 and len(set(result)) == 50, len(result)
+    return result
+
+
+def summary_counts(line: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for num, kind in COUNT_RE.findall(line):
+        key = kind.rstrip("s") if kind in ("errors", "warnings") else kind
+        counts[key] = counts.get(key, 0) + int(num)
+    return counts
+
+
+def section(text: str) -> tuple[list[str], str]:
+    """The lines after the last summary-info header (less the final line), and the final line."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    nonempty = [ln for ln in lines if ln.strip()]
+    last = nonempty[-1] if nonempty else ""
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.startswith("=") and HEADER in ln:
+            start = i
+    body = [] if start is None else lines[start + 1:]
+    body = [ln for ln in body if ln.strip() and ln != last]
+    return body, last
+
+
+def node_of(rest: str) -> str:
+    return rest.split(" - ", 1)[0].rstrip()
+
+
+def run_problems(text: str, fileset: list[str]) -> tuple[list[str], dict[str, list[int]]]:
+    problems: list[str] = []
+    table: dict[str, list[int]] = {f: [0, 0] for f in fileset}
+    body, last = section(text)
+    counts: dict[str, int] = {}
+    if not SUMMARY_RE.match(last):
+        problems.append(f"last non-empty line is not the final summary line: {last!r}")
+    else:
+        counts = summary_counts(last)
+        for kind in ("failed", "error", "skipped"):
+            if counts.get(kind, 0):
+                problems.append(f"final summary line reports {counts[kind]} {kind}")
+        if counts.get("passed", 0) < FLOOR:
+            problems.append(f"final summary line passed {counts.get('passed', 0)} < {FLOOR}")
+    if not any(HEADER in ln for ln in text.split("\n")):
+        problems.append("no short test summary info header")
+    passed = 0
+    for ln in body:
+        if ln.startswith(("FAILED ", "ERROR ")):
+            problems.append(f"summary section line: {ln}")
+            if ln.startswith("FAILED "):
+                f = node_of(ln[len("FAILED "):]).split("::")[0]
+                if f in table:
+                    table[f][1] += 1
+        elif ln.startswith("PASSED "):
+            passed += 1
+            f = node_of(ln[len("PASSED "):]).split("::")[0]
+            if f in table:
+                table[f][0] += 1
+            else:
+                problems.append(f"PASSED node outside the 50 files: {ln}")
+    for f in fileset:
+        if table[f][0] == 0:
+            problems.append(f"no PASSED node for {f}")
+    if passed < FLOOR:
+        problems.append(f"PASSED nodes {passed} < {FLOOR}")
+    if counts and counts.get("passed", 0) != passed:
+        problems.append(f"PASSED nodes {passed} != final line passed {counts.get('passed', 0)}")
+    return problems, table
+
+
+def failure_block(text: str, name: str) -> str:
+    """The FAILURES-section block headed by `____ <name> ____`, up to the next header."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    head = re.compile(r"^_{3,} (\S+) _{3,}$")
+    out: list[str] = []
+    inside = False
+    for ln in lines:
+        m = head.match(ln)
+        if m:
+            inside = m.group(1) == name
+            continue
+        if ln.startswith("=") and inside:
+            break
+        if inside:
+            out.append(ln)
+    return "\n".join(out)
+
+
+def green_problems(green: str) -> list[str]:
+    problems = []
+    _, last = section(green)
+    if last != GREEN_LINE:
+        problems.append(f"green rerun final line {last!r} != {GREEN_LINE!r}")
+    for ln in green.split("\n"):
+        if ln.startswith(("FAILED ", "ERROR ")):
+            problems.append(f"green rerun line: {ln}")
+    return problems
+
+
+def r50_13_problems(text: str, green: str, fileset: list[str]) -> list[str]:
+    """R50-13: 0 failed, or exactly the two R50-13 nodes with their assertions plus a green rerun.
+
+    Every other problem of the strict rule stays a problem.
+    """
+    problems, _ = run_problems(text, fileset)
+    body, last = section(text)
+    failed = {node_of(ln[len("FAILED "):]) for ln in body if ln.startswith("FAILED ")}
+    if not failed:
+        return problems
+    if failed != set(R50_13_NODES):
+        return problems + [f"failed nodes are not exactly the two R50-13 nodes: {sorted(failed)}"]
+    counts = summary_counts(last) if SUMMARY_RE.match(last) else {}
+    allowed = {f"final summary line reports {len(R50_13_NODES)} failed"}
+    allowed |= {f"summary section line: FAILED {n}" for n in R50_13_NODES}
+    rest: list[str] = []
+    for p in problems:
+        if p in allowed or (p.startswith("summary section line: FAILED ") and any(
+                p.startswith(f"summary section line: FAILED {n} ") for n in R50_13_NODES)):
+            continue
+        rest.append(p)
+    if counts.get("failed", 0) != len(R50_13_NODES):
+        rest.append(f"final summary line failed {counts.get('failed', 0)} != 2")
+    for node, needles in R50_13_NODES.items():
+        block = failure_block(text, node.split("::")[1])
+        for needle in needles:
+            if needle not in block:
+                rest.append(f"R50-13 assertion text missing for {node}: {needle!r}")
+    return rest + green_problems(green)
+
+
+def node_lines(text: str) -> list[str]:
+    body, _ = section(text)
+    out = []
+    for ln in body:
+        for tag in ("PASSED ", "FAILED "):
+            if ln.startswith(tag):
+                out.append(tag + node_of(ln[len(tag):]))
+    return sorted(out)
+
+
+def cmd_run(path: str) -> int:
+    fileset = files()
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    problems, table = run_problems(text, fileset)
+    for f in fileset:
+        print(f"{f} PASSED {table[f][0]} FAILED {table[f][1]}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print("RUN PASS" if not problems else "RUN FAIL")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def cmd_nodes(path: str, out: str) -> int:
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    lines = node_lines(text)
+    with open(out, "wb") as fh:
+        fh.write(("\n".join(lines) + "\n").encode("utf-8"))
+    print(f"NODES {len(lines)}")
+    return 0
+
+
+def synth(fileset: list[str], per: int = 17, *, extra: tuple[str, ...] = (),
+          drop: str | None = None, fail: str | None = None, final: bool = True) -> str:
+    lines = ["." * 40, "", "=" * 10 + " short test summary info " + "=" * 10]
+    passed = 0
+    for f in fileset:
+        if f == drop:
+            continue
+        for i in range(per):
+            lines.append(f"PASSED {f}::test_case_{i}")
+            passed += 1
+    for node in extra:
+        lines.append(f"PASSED {node}")
+        passed += 1
+    failed = 0
+    if fail:
+        lines.append(f"FAILED {fail} - AssertionError: planted")
+        failed = 1
+    if final:
+        parts = [f"{passed} passed"] + ([f"{failed} failed"] if failed else [])
+        lines.append(", ".join(parts) + " in 12.34s (0:00:12)")
+    return "\n".join(lines) + "\n"
+
+
+def synth_r50_13(fileset: list[str], *, third: bool = False, text: bool = True) -> str:
+    lines = ["." * 40, "", "=" * 10 + " FAILURES " + "=" * 10]
+    for node, needles in R50_13_NODES.items():
+        lines.append("_" * 8 + " " + node.split("::")[1] + " " + "_" * 8)
+        lines.append("E       planted")
+        if text:
+            lines.extend("E       " + n for n in needles)
+    lines.append("=" * 10 + " short test summary info " + "=" * 10)
+    passed = 0
+    for f in fileset:
+        n = 15 if f == R50_13_FILE else 17
+        for i in range(n):
+            lines.append(f"PASSED {f}::test_case_{i}")
+            passed += 1
+    fails = list(R50_13_NODES) + ([f"{fileset[0]}::test_planted"] if third else [])
+    lines.extend(f"FAILED {n}" for n in fails)
+    lines.append(f"{len(fails)} failed, {passed} passed in 12.34s (0:00:12)")
+    return "\n".join(lines) + "\n"
+
+
+def nodes_table(nodes_text: str) -> dict[str, list[int]]:
+    table: dict[str, list[int]] = {}
+    for ln in nodes_text.split("\n"):
+        for i, tag in enumerate(("PASSED ", "FAILED ")):
+            if ln.startswith(tag):
+                f = ln[len(tag):].split("::")[0]
+                table.setdefault(f, [0, 0])[i] += 1
+    return table
+
+
+def quote_problems(name: str, quote: str, source: str, record: str) -> list[str]:
+    out = []
+    hits = [ln for ln in source.split("\n") if quote in ln]
+    if source.count(quote) != 1 or len(hits) != 1:
+        out.append(f"{name} quote is not on one line of its rulings file exactly once")
+    if quote not in record:
+        out.append(f"{name} quote is not in the record")
+    return out
+
+
+PER_FILE_RE = re.compile(r"^- `([^`]+)` PASSED (\d+) FAILED (\d+) -- `(.*)`$")
+
+
+def record_problems(record: str, nodes_text: str, plan_text: str, exec_text: str,
+                    fileset: list[str]) -> list[str]:
+    problems: list[str] = []
+    table = nodes_table(nodes_text)
+    final = summary_counts(FINAL_LINE)
+    if sum(v[0] for v in table.values()) != final.get("passed", -1):
+        problems.append("PASSED lines of the node list differ from the final line")
+    if sum(v[1] for v in table.values()) != final.get("failed", 0):
+        problems.append("FAILED lines of the node list differ from the final line")
+    failed = {ln[len("FAILED "):] for ln in nodes_text.split("\n") if ln.startswith("FAILED ")}
+    if failed and failed != set(R50_13_NODES):
+        problems.append(f"FAILED nodes are not exactly the two R50-13 nodes: {sorted(failed)}")
+    for f in table:
+        if f not in fileset:
+            problems.append(f"node list holds a file outside the 50: {f}")
+    lines = record.split("\n")
+    try:
+        start = lines.index("## Per file")
+    except ValueError:
+        return problems + ["record has no '## Per file' section"]
+    seen: dict[str, tuple[int, int, str]] = {}
+    for ln in lines[start + 1:]:
+        if ln.startswith("## "):
+            break
+        m = PER_FILE_RE.match(ln)
+        if m:
+            seen[m.group(1)] = (int(m.group(2)), int(m.group(3)), m.group(4))
+    for f in fileset:
+        if f not in seen:
+            problems.append(f"no per-file line for {f}")
+            continue
+        p, x, line = seen[f]
+        if [p, x] != table.get(f, [0, 0]):
+            problems.append(f"per-file counts for {f} differ from the node list")
+        if line != FINAL_LINE:
+            problems.append(f"per-file line for {f} lacks the final summary line")
+    for f in seen:
+        if f not in fileset:
+            problems.append(f"per-file line for a file outside the 50: {f}")
+    if f"`{FINAL_LINE}`" not in record:
+        problems.append("record does not state the final summary line")
+    problems += quote_problems("R50-07", Q_R50_07, plan_text, record)
+    problems += quote_problems("R50-12", Q_R50_12, exec_text, record)
+    if hashlib.sha256(Q_R50_12.encode("utf-8")).hexdigest()[:16] != Q_R50_12_SHA16:
+        problems.append("R50-12 quote digest differs")
+    if failed:
+        problems += quote_problems("R50-13", Q_R50_13, exec_text, record)
+        for needle in (*R50_13_COMMITS, GREEN_LINE, "094eed0d83", *R50_13_NODES):
+            if needle not in record:
+                problems.append(f"record does not cite {needle!r}")
+        for needles in R50_13_NODES.values():
+            for needle in needles:
+                if needle not in record:
+                    problems.append(f"record lacks assertion text {needle!r}")
+    return problems
+
+
+def read(path: Path) -> str:
+    return path.read_bytes().decode("utf-8")
+
+
+def cmd_record() -> int:
+    problems = record_problems(read(RECORD), read(NODES), read(RULINGS_PLAN),
+                               read(RULINGS_EXECUTE), files())
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def cmd_run_r50_13(path: str, green: str) -> int:
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    gtext = Path(green).read_bytes().decode("utf-8", errors="replace")
+    problems = r50_13_problems(text, gtext, files())
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print("RUN PASS UNDER R50-13" if not problems else "RUN FAIL UNDER R50-13")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def run_cases(fileset: list[str]) -> list[tuple[str, bool, bool]]:
+    first = fileset[0]
+    cases = [
+        ("r1", synth(fileset), True),
+        ("r2", synth(fileset, fail=f"{first}::test_planted"), False),
+        ("r3", synth(fileset, final=False), False),
+        ("r4", synth(fileset, extra=("tests/test_outside_planted.py::test_x",)), False),
+        ("r5", synth(fileset, drop=fileset[-1]), False),
+    ]
+    out = []
+    for name, text, expect_pass in cases:
+        problems, _ = run_problems(text, fileset)
+        out.append((name, expect_pass, not problems))
+    green = "." * 45 + "\n" + GREEN_LINE + "\n"
+    r50_13 = [
+        ("r6", synth_r50_13(fileset), green, True),
+        ("r7", synth_r50_13(fileset, third=True), green, False),
+        ("r8", synth_r50_13(fileset, text=False), green, False),
+        ("r9", synth_r50_13(fileset), "1 failed, 44 passed in 56.31s\n", False),
+    ]
+    for name, text, gtext, expect_pass in r50_13:
+        out.append((name, expect_pass, not r50_13_problems(text, gtext, fileset)))
+    return out
+
+
+def record_cases(fileset: list[str]) -> list[tuple[str, bool, bool]]:
+    record, nodes = read(RECORD), read(NODES)
+    plan_text, exec_text = read(RULINGS_PLAN), read(RULINGS_EXECUTE)
+    lines = record.split("\n")
+    first = next(i for i, ln in enumerate(lines) if PER_FILE_RE.match(ln))
+    m1 = "\n".join(lines[:first] + lines[first + 1:])
+    m = PER_FILE_RE.match(lines[first])
+    assert m
+    altered = lines[first].replace(f"PASSED {m.group(2)} ", f"PASSED {int(m.group(2)) + 1} ", 1)
+    m2 = "\n".join(lines[:first] + [altered] + lines[first + 1:])
+    out = []
+    for name, text in (("m1", m1), ("m2", m2)):
+        got = not record_problems(text, nodes, plan_text, exec_text, fileset)
+        out.append((name, False, got))
+    return out
+
+
+def cmd_self_test() -> int:
+    fileset = files()
+    results = run_cases(fileset) + record_cases(fileset)
+    ok = 0
+    for name, expect_pass, got_pass in results:
+        good = expect_pass == got_pass
+        ok += good
+        print(f"{name} expect {'pass' if expect_pass else 'fail'} got "
+              f"{'pass' if got_pass else 'fail'} {'OK' if good else 'WRONG'}")
+    print(f"SELF-TEST {ok}/{len(results)}")
+    return 0 if ok == len(results) else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--print-files"]:
+        print(" ".join(files()))
+        return 0
+    if argv[:1] == ["--run"] and len(argv) == 2:
+        return cmd_run(argv[1])
+    if argv[:1] == ["--nodes"] and len(argv) == 3:
+        return cmd_nodes(argv[1], argv[2])
+    if argv[:1] == ["--run-r50-13"] and len(argv) == 3:
+        return cmd_run_r50_13(argv[1], argv[2])
+    if argv[:1] == ["--self-test"]:
+        return cmd_self_test()
+    if not argv:
+        return cmd_record()
+    print("usage: [--print-files | --run <file> | --run-r50-13 <file> <green> | "
+          "--nodes <file> <out> | --self-test]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

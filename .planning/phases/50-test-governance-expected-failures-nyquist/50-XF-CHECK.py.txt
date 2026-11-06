@@ -1,0 +1,324 @@
+"""Plan 50-01 check: the HXF run judgement and the diagnosis rules (D50-02, HXF-01).
+
+Run as `./.venv/Scripts/python.exe <this file> [--run <file> | --self-test |
+--scan-scripts <file>...]`. With no argument it checks `50-XF-DIAGNOSIS.md` (record mode).
+Standard library only. Written by an agent; it rules on nothing.
+"""
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+# The 13 node ids of `EXPECTED_FAILED_IDS`, in order (`scripts/suite_shard_tools.py:249-258`).
+THIRTEEN = (
+    "tests/test_demo1a_certification_gate_record.py::"
+    "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest",
+    "tests/test_demo1a_certification_replay.py::"
+    "test_each_golden_replays_through_the_entry_point_and_reproduces",
+    "tests/test_demo1a_certification_replay.py::"
+    "test_main_exits_non_zero_under_a_shadowed_hayes_verify",
+    "tests/test_demo1a_readonly_proof.py::"
+    "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+    "tests/test_demo1a_readonly_proof.py::"
+    "test_the_layers_hold_together_and_cover_what_they_claim",
+    "tests/test_demo1a_readonly_proof.py::"
+    "test_no_reflog_identity_enters_the_record",
+    "tests/test_demo1a_reconciliation.py::"
+    "test_the_committed_record_equals_a_fresh_build",
+    "tests/test_governance_coverage_phase_fourteen_checkpoint.py::"
+    "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries",
+    "tests/test_governance_gate_mutation_kills.py::"
+    "test_the_mutation_harness_is_not_vacuous_and_restores_every_module",
+    "tests/test_demo0_terminal_determinism.py::"
+    "test_a_non_volatile_or_sibling_difference_between_builds_is_detected",
+    "tests/test_demo0_terminal_determinism.py::"
+    "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist",
+    "tests/test_demo0_summary.py::"
+    "test_a_stale_provenance_value_is_detected",
+    "tests/test_demo0_summary.py::"
+    "test_every_provenance_entry_resolves_to_the_emitted_value",
+)
+
+SUMMARY_LINE_RE = re.compile(
+    r"^(=+ )?(\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)(, )?)+"
+    r" in [0-9.]+s( \(\d+:\d{2}:\d{2}\))?( =+)?$"
+)
+COUNT_RE = re.compile(r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed|deselected)")
+SUMMARY_HEADER = "short test summary info"
+
+PHASE_DIR = Path(__file__).resolve().parent
+DIAGNOSIS = PHASE_DIR / "50-XF-DIAGNOSIS.md"
+
+# (id, source file in this phase directory, exact text with its double quotes, sha256[:16]).
+QUOTES = (
+    ("D50-02", "50-CONTEXT.md", '"One plan, measured (Recommended)"', "16eea4266d685357"),
+    (
+        "D50-03",
+        "50-CONTEXT.md",
+        '"Checkpoint after diagnosis (Recommended)"',
+        "11e1d9720156800e",
+    ),
+    ("D50-14", "50-CONTEXT.md", '"You run a ! command (Recommended)"', "9955665f2e452931"),
+    ("R50-05", "50-RULINGS-PLAN.md", '"Before 50-01 (Recommended)"', "11b03a2a7ffa1d21"),
+)
+CLUSTERS = ("DEMO-1A certification", "reflog", "fence-mask", "S13 timeouts", "provenance")
+CLUSTER_SIZES = (3, 4, 2, 2, 2)
+REQUIRED_PHRASES = (
+    "before the bracket",
+    "rules on nothing",
+    "## Agent readings (agent reading, not a ruling)",
+)
+DEF_RE = re.compile(r"tests/\S+\.py:\d+")
+CITATION_RE = re.compile(r"\.(py|md):\d+")
+
+# The sibling tree's directory name, built so that neither this text nor a command line holds it.
+SIBLING_NAME = "e" + "ms"
+SEGMENT_SPLIT_RE = re.compile(r"[/\\'\"\s]+")
+
+
+def run_problems(text):
+    """Return (failed nodes, problems) for one `-q -rA` run output."""
+    problems = []
+    lines = text.split("\n")
+    non_empty = [line.rstrip("\r") for line in lines if line.strip()]
+    last = non_empty[-1] if non_empty else ""
+    if not SUMMARY_LINE_RE.match(last):
+        problems.append(f"last non-empty line is not a final summary line: {last!r}")
+    else:
+        counts = {}
+        for number, kind in COUNT_RE.findall(last):
+            kind = "error" if kind.startswith("error") else kind
+            counts[kind] = counts.get(kind, 0) + int(number)
+        if counts.get("failed") != 13:
+            problems.append(f"summary line does not report 13 failed: {last!r}")
+        for kind in ("passed", "error", "skipped"):
+            if counts.get(kind):
+                problems.append(f"summary line reports {kind}: {last!r}")
+    in_section = False
+    failed = []
+    for raw in lines:
+        line = raw.rstrip("\r")
+        if SUMMARY_HEADER in line and line.startswith("="):
+            in_section = True
+            continue
+        if not in_section:
+            continue
+        if line.startswith("ERROR "):
+            problems.append(f"ERROR line in summary section: {line}")
+        if line.startswith("FAILED "):
+            failed.append(line[len("FAILED "):].split(" ")[0])
+    if not in_section:
+        problems.append("no short test summary info section")
+    seen = set(failed)
+    for node in THIRTEEN:
+        if node not in seen:
+            problems.append(f"missing FAILED node: {node}")
+    for node in sorted(seen - set(THIRTEEN)):
+        problems.append(f"extra FAILED node: {node}")
+    if len(failed) != len(seen):
+        problems.append("a FAILED node is listed more than once")
+    return failed, problems
+
+
+def scan_script_problems(name, text):
+    """A problem when any segment of the text equals the sibling tree's directory name."""
+    segments = SEGMENT_SPLIT_RE.split(text)
+    if any(segment.lower() == SIBLING_NAME for segment in segments):
+        return [f"script names the sibling tree: {name}"]
+    return []
+
+
+def _sections(text):
+    """Map each section number n to the text under its `### #<n> <node>` heading."""
+    sections = {}
+    current = None
+    for line in text.split("\n"):
+        if line.startswith("## ") or line.startswith("### "):
+            current = None
+        for number, node in enumerate(THIRTEEN, start=1):
+            if line == f"### #{number} {node}":
+                current = number
+                sections[number] = []
+        if current is not None:
+            sections[current].append(line)
+    return {number: "\n".join(lines) for number, lines in sections.items()}
+
+
+def _field_line(section, field):
+    prefix = f"- **{field}:**"
+    for line in section.split("\n"):
+        if line.startswith(prefix):
+            return line[len(prefix):]
+    return None
+
+
+def record_problems(text, sources):
+    """Problems with the diagnosis text; `sources` maps a source file name to its text."""
+    problems = []
+    for quote_id, source, quote, digest in QUOTES:
+        if hashlib.sha256(quote.encode("utf-8")).hexdigest()[:16] != digest:
+            problems.append(f"quote digest differs: {quote_id}")
+        source_text = sources.get(source, "")
+        in_one_line = sum(line.count(quote) for line in source_text.split("\n"))
+        if source_text.count(quote) != 1 or in_one_line != 1:
+            problems.append(f"quote missing from source: {quote_id}")
+        if quote not in text:
+            problems.append(f"quote missing from record: {quote_id}")
+    sections = _sections(text)
+    counts = dict.fromkeys(CLUSTERS, 0)
+    for number in range(1, len(THIRTEEN) + 1):
+        if number not in sections:
+            problems.append(f"id without section: {number}")
+            continue
+        section = sections[number]
+        def_line = _field_line(section, "Def")
+        if def_line is None or not DEF_RE.search(def_line):
+            problems.append(f"section incomplete: {number} Def")
+        cause = _field_line(section, "Cause")
+        if cause is None:
+            problems.append(f"section incomplete: {number} Cause")
+        else:
+            # The Cause field runs on to the next `- **` field line.
+            body = section.split("- **Cause:**", 1)[1].split("\n- **", 1)[0]
+            if not CITATION_RE.search(body):
+                problems.append(f"section incomplete: {number} Cause")
+        cluster = _field_line(section, "Cluster")
+        named = [name for name in CLUSTERS if cluster is not None and name in cluster]
+        if len(named) != 1:
+            problems.append(f"section incomplete: {number} Cluster")
+        else:
+            counts[named[0]] += 1
+    if tuple(counts[name] for name in CLUSTERS) != CLUSTER_SIZES:
+        problems.append("cluster sizes differ")
+    for phrase in REQUIRED_PHRASES:
+        if phrase not in text:
+            problems.append(f"phrase missing: {phrase}")
+    return problems
+
+
+def _read_sources():
+    return {
+        source: (PHASE_DIR / source).read_text(encoding="utf-8")
+        for source in sorted({source for _id, source, _quote, _digest in QUOTES})
+    }
+
+
+def record_self_test_cases(text, sources):
+    """The mutation cases m1-m4 over the real diagnosis: (name, expected problem, observed)."""
+    r50_05 = next(quote for quote_id, _s, quote, _d in QUOTES if quote_id == "R50-05")
+    m1 = text.replace(r50_05, "")
+    section_seven = _sections(text).get(7, "")
+    cause_seven = "- **Cause:**" + section_seven.split("- **Cause:**", 1)[-1].split("\n- **")[0]
+    m2 = text.replace(section_seven, section_seven.replace(cause_seven + "\n", ""), 1)
+    m3 = text.replace("before the bracket", "")
+    m4 = text.replace("- **Cluster:** fence-mask", "- **Cluster:** reflog", 1)
+    cases = (
+        ("m1", "quote missing from record: R50-05", m1),
+        ("m2", "section incomplete: 7 Cause", m2),
+        ("m3", "phrase missing: before the bracket", m3),
+        ("m4", "cluster sizes differ", m4),
+    )
+    results = []
+    for name, expected, mutated in cases:
+        changed = mutated != text
+        results.append((name, expected, changed and expected in record_problems(mutated, sources)))
+    return results
+
+
+def main_record():
+    problems = record_problems(DIAGNOSIS.read_text(encoding="utf-8"), _read_sources())
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def _run_text(failed_nodes, final_line, extra_lines=()):
+    body = [f"{node} FAILED" for node in failed_nodes]
+    body.append("=" * 20 + " " + SUMMARY_HEADER + " " + "=" * 20)
+    body.extend(f"FAILED {node} - AssertionError: planted" for node in failed_nodes)
+    body.extend(extra_lines)
+    if final_line is not None:
+        body.append(final_line)
+    return "\n".join(body) + "\n"
+
+
+def run_self_test_cases():
+    """The run and scan cases r1-r6: (name, expected to pass, observed pass)."""
+    extra = "tests/test_extra.py::test_planted_extra"
+    cases = [
+        ("r1", True, _run_text(THIRTEEN, "13 failed in 1.00s")),
+        ("r2", False, _run_text(THIRTEEN[:12], "12 failed, 1 passed in 1.00s")),
+        ("r3", False, _run_text(THIRTEEN + (extra,), "14 failed in 1.00s")),
+        ("r4", False, _run_text(THIRTEEN, None)),
+        (
+            "r5",
+            False,
+            _run_text(THIRTEEN, "13 failed in 1.00s", ["ERROR tests/test_x.py - planted"]),
+        ),
+    ]
+    results = []
+    for name, expect_pass, text in cases:
+        _failed, problems = run_problems(text)
+        results.append((name, expect_pass, not problems))
+    planted = "root = r'" + "C:" + "\\temp\\standars\\" + SIBLING_NAME + "'\n"
+    results.append(("r6", False, not scan_script_problems("planted", planted)))
+    return results
+
+
+def main_run(path):
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    failed, problems = run_problems(text)
+    for node in failed:
+        print(f"FAILED NODE {node}")
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print("RUN PASS" if not problems else "RUN FAIL")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def main_scan(paths):
+    problems = []
+    for path in paths:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+        problems.extend(scan_script_problems(path, text))
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def main_self_test():
+    results = run_self_test_cases()
+    matched = 0
+    for name, expect_pass, observed_pass in results:
+        ok = expect_pass == observed_pass
+        matched += ok
+        verdict = "pass" if observed_pass else "fail"
+        print(f"{name}: {verdict} ({'as expected' if ok else 'NOT AS EXPECTED'})")
+    text = DIAGNOSIS.read_text(encoding="utf-8")
+    record_results = record_self_test_cases(text, _read_sources())
+    for name, expected, observed in record_results:
+        matched += observed
+        print(f"{name}: {'matched' if observed else 'NOT MATCHED'} ({expected})")
+    total = len(results) + len(record_results)
+    print(f"SELF-TEST {matched}/{total}")
+    return 0 if matched == total else 1
+
+
+def main(argv):
+    if not argv:
+        return main_record()
+    if argv[:1] == ["--run"] and len(argv) == 2:
+        return main_run(argv[1])
+    if argv[:1] == ["--scan-scripts"] and len(argv) >= 2:
+        return main_scan(argv[1:])
+    if argv == ["--self-test"]:
+        return main_self_test()
+    print("usage: (no argument) | --run <file> | --self-test | --scan-scripts <file>...")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

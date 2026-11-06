@@ -1,0 +1,224 @@
+"""Check 50-GOVERNANCE-RECORD.md (plan 50-06 Task 3). Standard library only.
+
+Run from anywhere with the venv interpreter:
+    ./.venv/Scripts/python.exe <this file>              -> PROBLEM lines, then PROBLEMS <n>
+    ./.venv/Scripts/python.exe <this file> --self-test  -> SELF-TEST <passed>/<cases>
+Exits 0 only when PROBLEMS is 0 (or every self-test case is matched). Reads files and runs one
+read-only `git diff --quiet`, with GIT_* dropped from the environment. Writes nothing.
+"""
+
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+RECORD = HERE / "50-GOVERNANCE-RECORD.md"
+Q0 = "2815128e8875c4dfed4a5bc1a86abd81ac801521"
+SECURITY = (
+    ".planning/phases/44-idempotency-single-use-resume-crash-matrix/44-SECURITY.md"
+)
+
+QUOTES = (
+    ("D50-01", "50-CONTEXT.md", '"Phase 50 may list the tool (Recommended)"', "90bc421ca9d15a77"),
+    ("D50-05", "50-CONTEXT.md", '"Fail closed (Recommended)"', "ba90675099da9d26"),
+    ("D50-06", "50-CONTEXT.md", '"Widen, accept the rest (Recommended)"', "aa903d03d4216f75"),
+    ("D50-07", "50-CONTEXT.md", '"Allowlist the seven (Recommended)"', "e5686a9086f70831"),
+    (
+        "D50-08",
+        "50-CONTEXT.md",
+        '"Addendum: accept 5, re-point 2 (Recommended)"',
+        "b1e3cb57e2db43ec",
+    ),
+    ("D50-09", "50-CONTEXT.md", '"Additive, exits unchanged (Recommended)"', "887c300c72d48bdd"),
+    ("D50-10", "50-CONTEXT.md", '"Record as single-use limits (Recommended)"', "64e62e8be6c7a38b"),
+    ("D50-11", "50-CONTEXT.md", '"Additive fixes + two renames (Recommended)"', "da6b1f47b77570bb"),
+    ("D50-12", "50-CONTEXT.md", '"Strip all four, text only (Recommended)"', "48fc07b1b8b29d5e"),
+    (
+        "R50-01",
+        "50-RULINGS-PLAN.md",
+        '"Print only when they differ (Recommended)"',
+        "181314928aa6412c",
+    ),
+    (
+        "R50-02",
+        "50-RULINGS-PLAN.md",
+        '"New test, extend recorder; src read is a stop (Recommended)"',
+        "d4cdac45e4997aa0",
+    ),
+    (
+        "R50-03",
+        "50-RULINGS-PLAN.md",
+        '"Scope both, keep :1826 leg (Recommended)"',
+        "13def71e18e257a8",
+    ),
+    ("R50-04", "50-RULINGS-PLAN.md", '"Rewrite to match (Recommended)"', "07bb6a246e30154a"),
+    (
+        "R50-08",
+        "50-RULINGS-PLAN.md",
+        '"Rewrite to match, as R50-04 (Recommended)"',
+        "858c39f3c5bf3840",
+    ),
+)
+
+ITEMS = (
+    "CR40-09", "CR40R4-08", "CR40R4-15", "CR40R5-04", "CR40R5-06", "CR40R7-02", "CR40-20",
+    "CR40R4-09", "CR40R4-10", "CR40R4-11", "CR40R4-12", "CR40R4-13", "CR40R4-14", "CR40R5-03",
+    "CR40R4-17",
+    "CR40-04", "CR40-05", "CR40-06", "CR40-14", "CR40-15", "CR40-16", "CR40-17", "CR40-18",
+    "CR43-11", "R5-IN42-02", "R5-IN42-03", "CR45R2-I1", "CR45R2-I3", "CR40R7-03", "CR40-19",
+    "CR40R8-02",
+    "UR44-07", "CR40R7-04", "CR40R5-09",
+    "IN41-05",
+)
+UR44_ACCEPT = ("T-44-54f", "T-44-54g", "T-44-74d", "T-44-74e", "T-44-134")
+UR44_REPOINT = ("T-44-89d", "T-44-89e")
+REPOINT_MIN = 2
+NEW_NAME = "test_replay_of_a_failed_retained_run_keeps_its_bound_cause"
+RENAME_ROWS = (("T-45-29", "45-04-PLAN.md:275"), ("T-45-51", "45-08-PLAN.md:511"))
+ADDENDUM = "## UR44-07 addendum (D50-08)"
+READINGS = "## Agent readings (agent reading, not a ruling)"
+FILE_LINE = re.compile(r"\.(py|json|md):\d+")
+TARGET = re.compile(r"tests/[\w/]+\.py::(test_\w+)")
+
+
+def _id_pattern(item: str) -> re.Pattern:
+    return re.compile(r"(?<![\w-])" + re.escape(item) + r"(?![\w-])")
+
+
+def _section(text: str, heading: str) -> str:
+    lines = text.split("\n")
+    if heading not in lines:
+        return ""
+    start = lines.index(heading) + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
+    return "\n".join(lines[start:end])
+
+
+def _def_count(name: str) -> int:
+    pattern = re.compile(r"^\s*def " + re.escape(name) + r"\(", re.MULTILINE)
+    total = 0
+    for path in sorted((ROOT / "tests").glob("*.py")):
+        total += len(pattern.findall(path.read_bytes().decode("utf-8")))
+    return total
+
+
+def _security_unchanged() -> bool:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    found = subprocess.run(
+        ["git", "diff", "--quiet", Q0, "HEAD", "--", SECURITY],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    return found.returncode == 0
+
+
+def record_problems(text: str, security_ok: bool) -> list[str]:
+    problems: list[str] = []
+    for qid, name, quote, prefix in QUOTES:
+        if hashlib.sha256(quote.encode("utf-8")).hexdigest()[:16] != prefix:
+            problems.append(f"quote digest differs: {qid}")
+        source = (HERE / name).read_bytes().decode("utf-8")
+        on_lines = [line for line in source.split("\n") if quote in line]
+        if source.count(quote) != 1 or len(on_lines) != 1 or "\n" in quote:
+            problems.append(f"quote not once in its source on one line: {qid}")
+        if quote not in text:
+            problems.append(f"quote missing from record: {qid}")
+    lines = text.split("\n")
+    for item in ITEMS:
+        pattern = _id_pattern(item)
+        if not any(pattern.search(line) and FILE_LINE.search(line) for line in lines):
+            problems.append(f"item without file:line: {item}")
+    addendum = _section(text, ADDENDUM)
+    rows = [line for line in addendum.split("\n") if line.startswith("| T-44-")]
+    for row_id in UR44_ACCEPT + UR44_REPOINT:
+        if not any(line.startswith(f"| {row_id} |") for line in rows):
+            problems.append(f"UR44-07 row missing from the addendum: {row_id}")
+    for row_id in UR44_ACCEPT:
+        own = [line for line in rows if line.startswith(f"| {row_id} |")]
+        if own and not all(re.search(r"\baccept\b", line) for line in own):
+            problems.append(f"accept missing for: {row_id}")
+    targets = sorted(set(TARGET.findall(addendum)))
+    if len(targets) < REPOINT_MIN:
+        problems.append(f"fewer than {REPOINT_MIN} re-point targets in the addendum")
+    for name in targets:
+        if _def_count(name) != 1:
+            problems.append(f"re-point target not found once: {name}")
+    if not security_ok:
+        problems.append(f"{SECURITY} differs between Q0 and HEAD")
+    if "rules on nothing" not in text:
+        problems.append("the record lacks 'rules on nothing'")
+    if READINGS not in lines:
+        problems.append("agent-readings heading missing")
+    for row_id, cite in RENAME_ROWS:
+        if not any(cite in line and NEW_NAME in line for line in lines):
+            problems.append(f"rename mapping missing: {row_id}")
+    return problems
+
+
+def _without_lines(text: str, needle: str) -> str:
+    return "\n".join(line for line in text.split("\n") if needle not in line)
+
+
+def _drop_accept(text: str, row_id: str) -> str:
+    out = []
+    for line in text.split("\n"):
+        if line.startswith(f"| {row_id} |"):
+            line = re.sub(r"\baccept\b", "", line)
+        out.append(line)
+    return "\n".join(out)
+
+
+def _one_char(text: str, name: str) -> str:
+    return text.replace(name, name[:-1] + ("x" if name[-1] != "x" else "y"))
+
+
+def self_test(text: str, security_ok: bool) -> int:
+    ceiling = "test_every_measured_shard_is_under_the_sixty_minute_ceiling"
+    d50_08 = next(quote for qid, _, quote, _ in QUOTES if qid == "D50-08")
+    cases = (
+        ("m1", text.replace(d50_08, ""), "quote missing from record: D50-08"),
+        ("m2", _without_lines(text, "| CR40-17 |"), "item without file:line: CR40-17"),
+        (
+            "m3",
+            _one_char(text, ceiling),
+            f"re-point target not found once: {ceiling[:-1]}x",
+        ),
+        ("m4", _drop_accept(text, "T-44-134"), "accept missing for: T-44-134"),
+        ("m5", text.replace(READINGS + "\n", ""), "agent-readings heading missing"),
+        ("m6", _without_lines(text, "45-08-PLAN.md:511"), "rename mapping missing: T-45-51"),
+    )
+    baseline = record_problems(text, security_ok)
+    print(f"baseline problems {len(baseline)}")
+    passed = 0
+    for name, mutated, expected in cases:
+        found = record_problems(mutated, security_ok)
+        hit = mutated != text and expected in found
+        passed += hit
+        print(f"{name} {'matched' if hit else 'NOT MATCHED'}: {expected}")
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) and not baseline else 1
+
+
+def main(argv: list[str]) -> int:
+    text = RECORD.read_bytes().decode("utf-8")
+    security_ok = _security_unchanged()
+    if argv[1:] == ["--self-test"]:
+        return self_test(text, security_ok)
+    if argv[1:]:
+        print("usage: 50-RECORD-CHECK.py.txt [--self-test]")
+        return 2
+    problems = record_problems(text, security_ok)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

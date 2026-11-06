@@ -142,6 +142,11 @@ LITERAL_LOOKUP_RULE_ARMED = True
 FROM_OS_IMPORT_RULE_ARMED = True  # (a) `from os import` only OS_ATTRIBUTE_ALLOWLIST names
 OS_REEXPORT_RULE_ARMED = True  # (b) no attribute or `from`-import named `os` or `_os`
 NAMESPACE_BINDING_RULE_ARMED = True  # (c) one direct binding, subscript use only
+# D50-11 R5-IN42-02/03, ruling R50-03 "Scope both, keep :1826 leg": rule (c) resolves each load,
+# and `_bindings_of` counts, in the binding scope, and reports a double binding once. Read by
+# `namespace_binding_problems` and `_bindings_of`. Only the namespace scope rule's load-bearing
+# test clears it, in memory, through `monkeypatch`; cleared, the P0 module-wide rule applies.
+NAMESPACE_SCOPE_RESOLUTION_ARMED: Final = True
 # R5 (ruling R5 Q1). Each flag is read by one rule; only
 # `test_the_round_five_rules_are_load_bearing` clears them, in memory, through `monkeypatch`.
 OS_LOOKUP_KEY_RULE_ARMED = True  # (b) no literal `getattr` or namespace key `os` or `_os`
@@ -642,8 +647,34 @@ def _bound_names(node: ast.AST) -> list[str]:
 
 
 def _bindings_of(name: str, scope: ast.AST) -> int:
-    """How many times `name` is bound anywhere inside `scope`, by any binding form."""
-    return sum(_bound_names(node).count(name) for node in ast.walk(scope))
+    """How many times `name` is bound in `scope`'s own body, by any binding form. The count
+    stops at a nested function or lambda, which is its own binding scope (R50-03; docstring
+    rewritten under R50-08)."""
+    if not NAMESPACE_SCOPE_RESOLUTION_ARMED:
+        return sum(_bound_names(node).count(name) for node in ast.walk(scope))
+    count = 0
+    stack: list[ast.AST] = [scope]
+    while stack:
+        node = stack.pop()
+        count += _bound_names(node).count(name)
+        stack.extend(
+            child
+            for child in ast.iter_child_nodes(node)
+            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        )
+    return count
+
+
+def _resolving_scope(name: str, node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.AST:
+    """R50-03: the scope a load of `name` at `node` resolves to: the innermost enclosing binding
+    scope that binds `name` in its own body, or the module."""
+    scope = _binding_scope(node, parents)
+    while not isinstance(scope, ast.Module) and _bindings_of(name, scope) == 0:
+        enclosing = _binding_scope(scope, parents)
+        if enclosing is scope:
+            break
+        scope = enclosing
+    return scope
 
 
 def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
@@ -655,7 +686,8 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
     `vars(x)` or `locals(x)` with an argument is another object's namespace and fails."""
     if not NAMESPACE_BINDING_RULE_ARMED:
         return []
-    bound: set[str] = set()
+    # R50-03: each name maps to the scopes where it is bound to a namespace call.
+    bound: dict[str, set[ast.AST]] = {}
     problems: list[str] = []
     for node in ast.walk(tree):
         if not _is_namespace_call(node):
@@ -676,15 +708,25 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
             and isinstance(parent.targets[0], ast.Name)
         ):
             name = parent.targets[0].id
-            bound.add(name)
-            if _bindings_of(name, _binding_scope(parent, parents)) != 1:
-                problems.append(f"namespace name bound more than once: {name}")
+            scope = _binding_scope(parent, parents)
+            bound.setdefault(name, set()).add(scope)
+            if _bindings_of(name, scope) != 1:
+                message = f"namespace name bound more than once: {name}"
+                # R5-IN42-03: reported once per name (every binding reports when disarmed).
+                if message not in problems or not NAMESPACE_SCOPE_RESOLUTION_ARMED:
+                    problems.append(message)
             continue
         problems.append(
             f"namespace call used other than as a subscript or one direct binding: {node.func.id}"
         )
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Name) and node.id in bound and isinstance(node.ctx, ast.Load)):
+            continue
+        if (
+            NAMESPACE_SCOPE_RESOLUTION_ARMED
+            and _resolving_scope(node.id, node, parents) not in bound[node.id]
+        ):
+            # R5-IN42-02: the load resolves to a scope where the name is not namespace-bound.
             continue
         parent = parents.get(node)
         if isinstance(parent, ast.Subscript) and parent.value is node:
@@ -1837,6 +1879,62 @@ def test_the_round_five_rules_are_load_bearing(
     monkeypatch.setattr(module, "namespace_binding_problems", without_fall_through)
     assert record_mutation_problems(annotated) == []
     assert twice_expected in record_mutation_problems(twice)
+
+
+# D50-11 R5-IN42-02/03 (R50-03): the plants of the scope-resolved rule (c). Research's plant
+# (50-RESEARCH.md:501-508) and the review's reproduction (42-REVIEW-5.md:210-212) each police a
+# name in a scope where it is not bound to a namespace call.
+NAMESPACE_IN_ANOTHER_SCOPE: Final[str] = (
+    "def f():\n"
+    "    namespace = globals()\n"
+    '    return namespace["x"]\n'
+    "namespace = {}\n"
+    "def g():\n"
+    '    return namespace.get("x")\n'
+)
+NAMESPACE_SHADOWED_BY_A_PARAMETER: Final[str] = (
+    "def extra():\n"
+    "    namespace = globals()\n"
+    "    def g2(namespace):\n"
+    "        return namespace.get('x')\n"
+    "    return namespace['x']\n"
+)
+NAMESPACE_ATTRIBUTE_IN_ITS_SCOPE: Final[str] = (
+    'def h():\n    namespace = globals()\n    return namespace.get("x")\n'
+)
+NAMESPACE_NAME_BOUND_TWICE: Final[str] = (
+    'def k():\n    n = globals()\n    n = globals()\n    return n["x"]\n'
+)
+
+
+def _namespace_rule_on(source: str) -> list[str]:
+    tree = ast.parse(source)
+    return namespace_binding_problems(tree, _parents(tree))
+
+
+def test_a_namespace_name_is_resolved_in_its_binding_scope() -> None:
+    """D50-11 R5-IN42-02/03 (R50-03): a load is policed only where it resolves to the scope that
+    binds the name to a namespace call, `_bindings_of` counts that scope's own body, and a name
+    bound twice is reported once. The positive control in the binding scope is still caught."""
+    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == []
+    assert _namespace_rule_on(NAMESPACE_SHADOWED_BY_A_PARAMETER) == []
+    assert _namespace_rule_on(NAMESPACE_ATTRIBUTE_IN_ITS_SCOPE) == [
+        "attribute of a namespace: get"
+    ]
+    assert _namespace_rule_on(NAMESPACE_NAME_BOUND_TWICE) == [
+        "namespace name bound more than once: n"
+    ]
+
+
+def test_the_namespace_scope_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R50-03, in memory only, through `monkeypatch`: with the scope resolution cleared, the P0
+    module-wide rule reports research's plant again; restored, it reports nothing."""
+    module = sys.modules[__name__]
+    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == []
+    monkeypatch.setattr(module, "NAMESPACE_SCOPE_RESOLUTION_ARMED", False)
+    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == ["attribute of a namespace: get"]
+    monkeypatch.undo()
+    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == []
 
 
 _MODULE_ALLOWLIST_LEGS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (

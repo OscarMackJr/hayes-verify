@@ -8478,29 +8478,56 @@ EXTRA_SEAL_ENUMERATION_CHECKED_TABLE: Final[dict] = {
 }
 
 
+# D50-05 (T-44-118): the nine enumeration labels measured on win32 CPython 3.12.
+ENUMERATION_LABELS_WIN32_312: Final[frozenset[str]] = frozenset(
+    {
+        "os.walk",
+        "pathlib.WindowsPath._make_child_relpath",
+        "pathlib.WindowsPath._scandir",
+        "pathlib.WindowsPath.glob",
+        "pathlib.WindowsPath.is_dir",
+        "pathlib.WindowsPath.iterdir",
+        "pathlib.WindowsPath.relative_to",
+        "pathlib.WindowsPath.rglob",
+        "pathlib.WindowsPath.with_segments",
+    }
+)
+
+
+def _expected_enumeration_labels(platform: str, version: tuple[int, int]) -> frozenset[str]:
+    """D50-05 ("Fail closed (Recommended)"), T-44-118: the enumeration label set measured for
+    `(platform, version)`. Only win32 CPython 3.12 is measured; any other pair raises a named
+    `AssertionError` rather than passing with no check."""
+    if platform == "win32" and tuple(version) == (3, 12):
+        return ENUMERATION_LABELS_WIN32_312
+    raise AssertionError(f"no measured enumeration label set for {platform} {tuple(version)}")
+
+
 def test_the_enumeration_pins_and_the_independent_tree_reader_hold(tmp_path: Path) -> None:
     """MR44-03, R44-75: the enumeration pins hold now, the nine enumeration functions are
-    labelled as on win32, and on a fresh case the independent listing equals
+    labelled as measured on win32 CPython 3.12 (any other platform and version fails by name,
+    D50-05), and on a fresh case the independent listing equals
     `PRISTINE_CASE_TREE` and `_case_tree_entries`."""
     assert _enumeration_problems() == []
-    if sys.platform == "win32" and sys.version_info[:2] == (3, 12):
-        assert set(ENUMERATION_CODE_AT_IMPORT) == {
-            "os.walk",
-            "pathlib.WindowsPath._make_child_relpath",
-            "pathlib.WindowsPath._scandir",
-            "pathlib.WindowsPath.glob",
-            "pathlib.WindowsPath.is_dir",
-            "pathlib.WindowsPath.iterdir",
-            "pathlib.WindowsPath.relative_to",
-            "pathlib.WindowsPath.rglob",
-            "pathlib.WindowsPath.with_segments",
-        }
+    expected = _expected_enumeration_labels(sys.platform, sys.version_info[:2])
+    assert set(ENUMERATION_CODE_AT_IMPORT) == expected
     _store_root, repository_root = _case(tmp_path)
     tree = _independent_case_tree(repository_root)
     assert tree == PRISTINE_CASE_TREE
     assert tree == _case_tree_entries(repository_root)
     assert _unpristine_case_repositories(tmp_path) == []
     assert _tree_reader_disagreements(tmp_path) == []
+
+
+def test_the_enumeration_label_set_fails_closed_off_win32_3_12() -> None:
+    """D50-05 ("Fail closed (Recommended)"), T-44-118: CPython 3.13, CPython 3.14 and a
+    non-win32 platform each get a named failure, not a skipped check; win32 3.12 gets the
+    nine. Pure calls only: `sys` is never rebound."""
+    for platform, version in (("win32", (3, 13)), ("win32", (3, 14)), ("linux", (3, 12))):
+        with pytest.raises(AssertionError, match="no measured enumeration label set"):
+            _expected_enumeration_labels(platform, version)
+    assert _expected_enumeration_labels("win32", (3, 12)) == ENUMERATION_LABELS_WIN32_312
+    assert len(ENUMERATION_LABELS_WIN32_312) == 9
 
 
 @pytest.mark.parametrize("row", VERIFY_ROWS, ids=[_recovery_row_id(row) for row in VERIFY_ROWS])
@@ -8999,9 +9026,10 @@ def test_the_enumeration_pins_resolve_what_this_interpreter_has() -> None:
 # a class pattern keyword in the list (`case T(f_locals=...)`), and a call argument (positional
 # or keyword) whose folded string has a listed name or `traceback` as a dot-separated part
 # (`"f_back.f_locals"`).
-# Docstrings, comments and other string constants are never inspected. Frame and traceback
-# introspection by any other spelling is an open-ended class accepted under R44-102, on the same
-# footing as R44-82; this sweep claims only the listed spellings. `f_globals` stays 44-18's
+# Docstrings, comments and other string constants are never inspected. The sweep also flags an
+# import of `pdb` or `bdb`, the name `breakpoint` and `traceback` as an attribute (D50-06). A
+# field string held in a variable (QR44-04, the R44-82 class) is accepted by D50-06 ("Widen,
+# accept the rest"), and any other spelling stays open. `f_globals` stays 44-18's
 # (`NAMESPACE_ATTRIBUTES`); `inspect` stays 44-20's. SC5 is still not met for rows 84-85
 # (R44-56). Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
 
@@ -9030,6 +9058,10 @@ FRAME_INTROSPECTION_NAMES: Final[tuple[str, ...]] = (
     "setprofile_all_threads",
 )
 FRAME_INTROSPECTION_MODULE: Final[str] = "traceback"
+# D50-06 (T-44-119): the debugger modules, the `breakpoint` name and `traceback` as an attribute.
+DEBUGGER_MODULES: Final[tuple[str, ...]] = ("pdb", "bdb")
+BREAKPOINT_NAME: Final[str] = "breakpoint"
+TRACEBACK_ATTRIBUTE: Final[str] = FRAME_INTROSPECTION_MODULE
 TRACKED_SRC_FRAME_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
 # PR44-01: one source per listed name and per site kind; each must give exactly one site.
 FRAME_INTROSPECTION_SAMPLES: Final[tuple[tuple[str, str], ...]] = (
@@ -9063,13 +9095,19 @@ FRAME_INTROSPECTION_SAMPLES: Final[tuple[tuple[str, str], ...]] = (
     ("dotted-string-argument", 'attrgetter("f_back." + "f_locals")'),
     ("module-string-argument", 'import_module("trace" + "back")'),
     ("keyword-string-argument", 'get_field(field_name="0.f_" + "locals")'),
+    ("pdb", "import pdb"),
+    ("breakpoint", "breakpoint()"),
+    ("traceback-attribute", "logging.traceback.walk_stack(None)"),
 )
 
 
 def _frame_introspection(tree: ast.Module) -> list[tuple[str, str, str]]:
     """PR44-01, R44-96, R44-100, R44-102: every listed frame or traceback spelling in `tree`, as
     sorted `(owner, kind, text)`. `attribute` and `name`, an attribute or a name in
-    `FRAME_INTROSPECTION_NAMES`; `import`, an import of `traceback` or of a listed name;
+    `FRAME_INTROSPECTION_NAMES`, and also (D50-06, R50-08) `traceback` as an attribute
+    (`TRACEBACK_ATTRIBUTE`) and the name `breakpoint` (`BREAKPOINT_NAME`); `import`, an import
+    of `traceback` or of a listed name, and also (D50-06, R50-08) an import of a debugger module
+    in `DEBUGGER_MODULES` (`pdb`, `bdb`) by its first dotted part;
     `pattern`, a class pattern with a listed keyword; `string-argument`, a call argument
     (positional or keyword) whose folded string has a listed name or `traceback` as a
     dot-separated part. String constants are read only as call arguments, so docstrings are
@@ -9093,6 +9131,18 @@ def _frame_introspection(tree: ast.Module) -> list[tuple[str, str, str]]:
                 or any(alias.name in listed for alias in node.names)
             ):
                 found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.Import) and any(
+                alias.name.split(".")[0] in DEBUGGER_MODULES for alias in node.names
+            ):
+                found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.ImportFrom) and (
+                (node.module or "").split(".")[0] in DEBUGGER_MODULES
+            ):
+                found.append((owner, "import", ast.unparse(node)))
+            if isinstance(node, ast.Name) and node.id == BREAKPOINT_NAME:
+                found.append((owner, "name", ast.unparse(node)))
+            if isinstance(node, ast.Attribute) and node.attr == TRACEBACK_ATTRIBUTE:
+                found.append((owner, "attribute", ast.unparse(node)))
             if isinstance(node, ast.MatchClass) and listed & set(node.kwd_attrs):
                 found.append((owner, "pattern", ast.unparse(node)))
             if isinstance(node, ast.Call) and any(
@@ -9106,7 +9156,9 @@ def _frame_introspection(tree: ast.Module) -> list[tuple[str, str, str]]:
 def test_no_other_tracked_src_module_introspects_frames() -> None:
     """PR44-01, R44-96, R44-100, R44-102 (orchestrator selections under R44-95): no tracked src
     file other than the entry module uses a listed frame or traceback spelling (the allowlist is
-    empty). Other spellings are accepted under R44-102. Each sample gives exactly one site, and
+    empty). The sweep also flags a `pdb` or `bdb` import, the name `breakpoint` and `traceback`
+    as an attribute (D50-06); a field string held in a variable is accepted by D50-06, and any
+    other spelling stays open. Each sample gives exactly one site, and
     every listed name has a sample. It reads only what `git ls-files` lists."""
     labels = {label for label, _ in FRAME_INTROSPECTION_SAMPLES}
     assert set(FRAME_INTROSPECTION_NAMES) <= labels
@@ -9126,6 +9178,28 @@ def test_no_other_tracked_src_module_introspects_frames() -> None:
         "update TRACKED_SRC_FRAME_REACH deliberately",
         found,
     )
+
+
+def test_the_widened_frame_rules_are_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D50-06 ("Widen, accept the rest (Recommended)"), T-44-119: each planted debugger-module
+    import, `breakpoint` name and `traceback` attribute gives exactly one site; with the three
+    rules' names rebound empty on the module's globals, each gives none."""
+    spellings = (
+        "import pdb",
+        "from bdb import Bdb",
+        "from pdb import set_trace",
+        "import pdb as debugger",
+        "breakpoint()",
+        "logging.traceback.walk_stack(None)",
+    )
+    for source in spellings:
+        assert len(_frame_introspection(ast.parse(source))) == 1, source
+    namespace = globals()
+    monkeypatch.setitem(namespace, "DEBUGGER_MODULES", ())
+    monkeypatch.setitem(namespace, "BREAKPOINT_NAME", "")
+    monkeypatch.setitem(namespace, "TRACEBACK_ATTRIBUTE", "")
+    for source in spellings:
+        assert _frame_introspection(ast.parse(source)) == [], source
 
 
 # ---------------------------------------------------------------------------------------------

@@ -86,6 +86,21 @@ instruction "keep going unattended" rules none of these. No free-text note was g
 
 **Option selected (verbatim):** "One extra background run (Recommended)"
 
+## R50-08, header "More prose"
+
+The plan check (round 1, 2026-11-06) found two docstrings that R50-04 does not name. One more
+question was asked in the main session.
+
+**Question as asked:** The plan check found two more prose passages that R50-04 ('Rewrite to match', which covered S5-S7) doesn't name. (1) In 50-05, scoping _bindings_of under R50-03 makes its docstring false: tests/test_run_service_store_gates.py:645 'How many times `name` is bound anywhere inside `scope`'. (2) In 50-03, the planner appends one sentence to _frame_introspection's docstring so it describes the three new D50-06 rules. Both are docstrings only, with no assertion change. How should they be handled?
+
+**Options offered, in order:**
+- `Rewrite to match, as R50-04 (Recommended)` -- "Both docstrings are rewritten in the same plan as their code change, to state the new behaviour and cite R50-03 / D50-06. Comments and docstrings only, with no assertion change. Any further prose found false during execution is a stop."
+- `Leave them; disclose only` -- "Neither docstring is edited. The 50-05 SUMMARY discloses that the _bindings_of docstring is now inaccurate, with file:line, carried as debt."
+
+**Option selected (verbatim):** "Rewrite to match, as R50-04 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
 ## What these rulings do not cover
 
 - **Research open question 2 (CR40R5-04 needs a tag object).** The orchestrator's reading, not a

@@ -1,0 +1,506 @@
+"""Plan 50-02: render and check the fix-or-keep checkpoint record (D50-03, R50-06, HXF-02).
+
+Run only as ./.venv/Scripts/python.exe <this file> [--render <answers.json> <out.md> |
+--self-test | --packet]. Standard library only. It parses 50-CHECKPOINT-XF-PACKET.md.
+
+--render  writes the record from the packet and an answers file copied from the orchestrator's
+          own AskUserQuestion result, then checks what it wrote.
+(none)    checks 50-CHECKPOINT-XF.md against the packet.
+--packet  checks the packet's own shape.
+--self-test renders nine answered forms in memory and checks each.
+
+It prints PROBLEM lines and PROBLEMS <n>, and exits 0 only at 0. It rules on nothing; the
+rulings are the developer's, recorded verbatim.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PACKET_PATH = HERE / "50-CHECKPOINT-XF-PACKET.md"
+RECORD_PATH = HERE / "50-CHECKPOINT-XF.md"
+CLUSTER_ORDER = ("DEMO-1A certification", "reflog", "fence-mask", "S13 timeouts", "provenance")
+CLUSTER_SIZES = {
+    "DEMO-1A certification": 3, "reflog": 4, "fence-mask": 2, "S13 timeouts": 2,
+    "provenance": 2,
+}
+LIST_HEADER = "XF list"
+NOT_RULED = "Not ruled."
+NOT_ASKED = "Not asked: no cluster's fix option was selected."
+NEITHER = "Neither fix nor keep: re-asked in the re-plan."
+SELECTED = "Option selected (verbatim): "
+TYPED = "Other (typed, verbatim): "
+STATUSES = ("PERFORMED", "PERFORMED (partial)", "NOT PERFORMED")
+OPTION_RE = re.compile(r"^- Option (\d) \((keep|fix|list)\) (label|description): (.*)$")
+CITE_RE = re.compile(r"50-XF-DIAGNOSIS\.md:\d+")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+# ---------------------------------------------------------------- packet
+
+
+def parse_packet(text):
+    """Return {"calls": {n: [header, ...]}, "questions": {header: {...}}, "order": [...]}."""
+    calls = {}
+    questions = {}
+    order = []
+    section = None
+    current = None
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            title = line[3:]
+            current = None
+            if title.startswith("Call "):
+                section = int(title[5:].strip())
+                calls[section] = []
+            elif title.startswith("R50-06 question"):
+                section = "R50-06"
+            else:
+                section = None
+            continue
+        if section is None:
+            continue
+        if line.startswith("- Header: "):
+            header = line[len("- Header: "):]
+            current = {"header": header, "cluster": None, "question": None, "options": [],
+                       "section": section}
+            questions[header] = current
+            order.append(header)
+            if section != "R50-06":
+                calls[section].append(header)
+            continue
+        if current is None:
+            continue
+        if line.startswith("- Cluster: "):
+            current["cluster"] = line[len("- Cluster: "):]
+        elif line.startswith("- Question: "):
+            current["question"] = line[len("- Question: "):]
+        else:
+            match = OPTION_RE.match(line)
+            if match:
+                number, kind, field, value = match.groups()
+                index = int(number) - 1
+                while len(current["options"]) <= index:
+                    current["options"].append({"kind": kind, "label": None,
+                                               "description": None})
+                current["options"][index]["kind"] = kind
+                current["options"][index][field] = value
+    return {"calls": calls, "questions": questions, "order": order}
+
+
+def packet_problems(packet):
+    problems = []
+    calls = packet["calls"]
+    questions = packet["questions"]
+    if sorted(calls) != [1, 2]:
+        problems.append(f"packet calls are {sorted(calls)}, expected [1, 2]")
+    if len(calls.get(1, [])) != 4:
+        problems.append(f"call 1 holds {len(calls.get(1, []))} questions, expected 4")
+    if len(calls.get(2, [])) != 1:
+        problems.append(f"call 2 holds {len(calls.get(2, []))} cluster questions, expected 1")
+    clusters = [questions[h]["cluster"] for n in sorted(calls) for h in calls[n]]
+    if clusters != list(CLUSTER_ORDER):
+        problems.append(f"cluster questions are {clusters}, expected {list(CLUSTER_ORDER)}")
+    if LIST_HEADER not in questions or questions[LIST_HEADER]["section"] != "R50-06":
+        problems.append("the R50-06 question is missing")
+    for header, q in questions.items():
+        if len(header) > 12:
+            problems.append(f"header over 12 characters: {header}")
+        if not q["question"]:
+            problems.append(f"{header}: no question text")
+        for option in q["options"]:
+            if not option["label"] or not option["description"]:
+                problems.append(f"{header}: an option lacks a label or a description")
+        labels = [o["label"] for o in q["options"]]
+        if len(set(labels)) != len(labels):
+            problems.append(f"{header}: option labels repeat")
+        if sum("(Recommended)" in (label or "") for label in labels) > 1:
+            problems.append(f"{header}: more than one option is labelled (Recommended)")
+        if q["section"] == "R50-06":
+            if not 2 <= len(q["options"]) <= 3:
+                problems.append(f"{header}: {len(q['options'])} options, expected 2 or 3")
+            if any(o["kind"] != "list" for o in q["options"]):
+                problems.append(f"{header}: an option is not of kind list")
+            continue
+        kinds = [o["kind"] for o in q["options"]]
+        if sorted(kinds) != ["fix", "keep"]:
+            problems.append(f"{header}: options are {kinds}, expected one keep and one fix")
+        cites = len(CITE_RE.findall(q["question"] or ""))
+        size = CLUSTER_SIZES.get(q["cluster"])
+        if size is None or cites < size:
+            problems.append(f"{header}: {cites} diagnosis citations for {size} ids")
+    return problems
+
+
+def fix_label(q):
+    return next(o["label"] for o in q["options"] if o["kind"] == "fix")
+
+
+# ---------------------------------------------------------------- render
+
+
+def _answer_lines(answer):
+    selected = answer.get("selected") if answer else None
+    typed = answer.get("typed") if answer else None
+    lines = []
+    if selected is not None:
+        lines.append(SELECTED + json.dumps(selected, ensure_ascii=False))
+    if typed is not None:
+        lines.append(TYPED + json.dumps(typed, ensure_ascii=False))
+        if selected is None:
+            lines.append(NEITHER)
+    if not lines:
+        lines.append(NOT_RULED)
+    return lines
+
+
+def _question_block(q, answer):
+    call = answer.get("call") if answer else None
+    asked_on = answer.get("asked_on") if answer else None
+    lines = [
+        f"- Header: {q['header']}",
+        f"- Call: {call if call is not None else 'not asked'}",
+        f"- Asked on: {asked_on if asked_on is not None else 'not asked'}",
+        f"- Question as asked: {q['question']}",
+        "",
+        "Options offered, in order:",
+        "",
+    ]
+    for number, option in enumerate(q["options"], start=1):
+        lines.append(f"- Option {number} label: {option['label']}")
+        lines.append(f"- Option {number} description: {option['description']}")
+    lines.append("")
+    lines.extend(_answer_lines(answer))
+    return lines
+
+
+def derive_status(cluster_answered, fix_selected, list_answered, list_present):
+    answered = sum(cluster_answered.values())
+    if answered == 0 and not list_present:
+        return "NOT PERFORMED"
+    complete = answered == len(CLUSTER_ORDER) and (list_answered or not fix_selected)
+    return "PERFORMED" if complete else "PERFORMED (partial)"
+
+
+def _answered(answer):
+    return bool(answer) and (answer.get("selected") is not None or
+                             answer.get("typed") is not None)
+
+
+def render(packet, answers):
+    questions = packet["questions"]
+    by_cluster = {q["cluster"]: q for q in questions.values() if q["section"] != "R50-06"}
+    cluster_answered = {}
+    fix_selected = False
+    for name in CLUSTER_ORDER:
+        q = by_cluster[name]
+        answer = answers.get(q["header"])
+        cluster_answered[name] = _answered(answer)
+        if answer and answer.get("selected") == fix_label(q):
+            fix_selected = True
+    list_answer = answers.get(LIST_HEADER)
+    list_present = _answered(list_answer)
+    status = derive_status(cluster_answered, fix_selected, list_present, list_present)
+    out = [
+        "# Phase 50 -- the fix-or-keep checkpoint record (D50-03, R50-06, HXF-02)",
+        "",
+        f"Status: {status}",
+        "",
+        "Rendered by `50-CHECKPOINT-XF-CHECK.py.txt --render` from the orchestrator's own",
+        "AskUserQuestion result, copied into an answers file. Questions and options are the",
+        "packet's (`50-CHECKPOINT-XF-PACKET.md`), byte for byte. A selected label or typed text is",
+        "given as a JSON string literal of the returned text. A \"(Recommended)\" label was the",
+        "agent's recommendation; selecting it is the developer's ruling. An unanswered question",
+        "reads `Not ruled.` and is closed by nothing.",
+        "",
+    ]
+    for name in CLUSTER_ORDER:
+        q = by_cluster[name]
+        out.append(f"## Cluster {name}")
+        out.append("")
+        out.extend(_question_block(q, answers.get(q["header"])))
+        out.append("")
+    out.append("## R50-06")
+    out.append("")
+    if fix_selected or list_present:
+        out.extend(_question_block(questions[LIST_HEADER], list_answer))
+    else:
+        out.append(NOT_ASKED)
+    out.append("")
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- record check
+
+
+def parse_record(text):
+    record = {"status": None, "sections": {}, "order": []}
+    name = None
+    for line in text.split("\n"):
+        if line.startswith("Status: ") and record["status"] is None:
+            record["status"] = line[len("Status: "):]
+            continue
+        if line.startswith("## "):
+            title = line[3:]
+            name = title[len("Cluster "):] if title.startswith("Cluster ") else title
+            record["sections"][name] = {"lines": [], "options": []}
+            record["order"].append(name)
+            continue
+        if name is None:
+            continue
+        section = record["sections"][name]
+        section["lines"].append(line)
+        match = re.match(r"^- Option (\d) (label|description): (.*)$", line)
+        if match:
+            index = int(match.group(1)) - 1
+            while len(section["options"]) <= index:
+                section["options"].append({"label": None, "description": None})
+            section["options"][index][match.group(2)] = match.group(3)
+    return record
+
+
+def _field(lines, prefix):
+    values = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+    return values
+
+
+def _decode(value, problems, where):
+    try:
+        decoded = json.loads(value)
+    except ValueError:
+        problems.append(f"{where}: answer is not a JSON string literal: {value}")
+        return None
+    if not isinstance(decoded, str):
+        problems.append(f"{where}: answer is not a string: {value}")
+        return None
+    return decoded
+
+
+def _check_section(q, section, where, problems):
+    """Return (answered, selected label or None, typed or None)."""
+    lines = section["lines"]
+    headers = _field(lines, "- Header: ")
+    if headers != [q["header"]]:
+        problems.append(f"{where}: header {headers} differs from the packet's {q['header']}")
+    asked = _field(lines, "- Question as asked: ")
+    if asked != [q["question"]]:
+        problems.append(f"{where}: the recorded question differs from the packet's text")
+    offered = [(o["label"], o["description"]) for o in q["options"]]
+    recorded = [(o["label"], o["description"]) for o in section["options"]]
+    if recorded != offered:
+        problems.append(f"{where}: the options differ from the packet's, in text or order")
+    selected_raw = _field(lines, SELECTED)
+    typed_raw = _field(lines, TYPED)
+    not_ruled = NOT_RULED in lines
+    neither = NEITHER in lines
+    if len(selected_raw) > 1 or len(typed_raw) > 1:
+        problems.append(f"{where}: more than one selection or typed answer")
+    selected = _decode(selected_raw[0], problems, where) if selected_raw else None
+    typed = _decode(typed_raw[0], problems, where) if typed_raw else None
+    if selected_raw and typed_raw:
+        problems.append(f"{where}: both selected and typed")
+    if not_ruled and (selected_raw or typed_raw):
+        problems.append(f"{where}: `Not ruled.` beside an answer")
+    if not (selected_raw or typed_raw or not_ruled):
+        problems.append(f"{where}: neither answered nor `Not ruled.`")
+    if selected is not None and selected not in [o["label"] for o in q["options"]]:
+        problems.append(f"{where}: selected label was not offered: {selected!r}")
+    if typed_raw and not selected_raw and not neither:
+        problems.append(f"{where}: typed answer lacks the `Neither fix nor keep` line")
+    if neither and not typed_raw:
+        problems.append(f"{where}: `Neither fix nor keep` line without a typed answer")
+    calls = _field(lines, "- Call: ")
+    dates = _field(lines, "- Asked on: ")
+    answered = bool(selected_raw or typed_raw)
+    if answered:
+        if len(calls) != 1 or not calls[0].isdigit():
+            problems.append(f"{where}: an answered question lacks its call number")
+        if len(dates) != 1 or not DATE_RE.match(dates[0]):
+            problems.append(f"{where}: an answered question lacks its YYYY-MM-DD date")
+    return answered, selected, typed, (calls[0] if calls else None)
+
+
+def record_problems(packet, text):
+    problems = []
+    record = parse_record(text)
+    questions = packet["questions"]
+    by_cluster = {q["cluster"]: q for q in questions.values() if q["section"] != "R50-06"}
+    cluster_answered = {}
+    fix_selected = False
+    per_call = {}
+    for name in CLUSTER_ORDER:
+        section = record["sections"].get(name)
+        if section is None:
+            problems.append(f"cluster missing: {name}")
+            cluster_answered[name] = False
+            continue
+        q = by_cluster[name]
+        answered, selected, _typed, call = _check_section(q, section, name, problems)
+        cluster_answered[name] = answered
+        if selected is not None and selected == fix_label(q):
+            fix_selected = True
+        if call is not None and call.isdigit():
+            per_call[call] = per_call.get(call, 0) + 1
+    extra = [n for n in record["order"] if n not in CLUSTER_ORDER and n != "R50-06"]
+    if extra:
+        problems.append(f"unexpected sections: {extra}")
+    list_section = record["sections"].get("R50-06")
+    list_answered = False
+    list_present = False
+    if list_section is None:
+        problems.append("the R50-06 section is missing")
+    elif NOT_ASKED in list_section["lines"]:
+        if fix_selected:
+            problems.append("a fix option was selected but R50-06 reads `Not asked`")
+        if any(line.startswith(("- Header: ", SELECTED, TYPED)) for line in
+               list_section["lines"]):
+            problems.append("R50-06 reads `Not asked` beside a question or an answer")
+    else:
+        answered, _sel, _typ, call = _check_section(
+            questions[LIST_HEADER], list_section, "R50-06", problems)
+        list_answered = answered
+        list_present = answered
+        if call is not None and call.isdigit():
+            per_call[call] = per_call.get(call, 0) + 1
+        if answered and not fix_selected:
+            problems.append("an R50-06 answer is present but no cluster's fix option was "
+                            "selected (a typed answer is not a fix)")
+    for call, count in sorted(per_call.items()):
+        if count > 4:
+            problems.append(f"call {call} held {count} questions, more than four")
+    derived = derive_status(cluster_answered, fix_selected, list_answered, list_present)
+    if record["status"] != derived:
+        problems.append(f"status line reads {record['status']!r}, derived {derived!r}")
+    return problems
+
+
+# ---------------------------------------------------------------- self-test
+
+
+def _answers(packet, choice, calls=None, list_answer=None):
+    """choice maps cluster -> "keep" | "fix" | ("typed", text) | ("label", text) | None."""
+    questions = packet["questions"]
+    by_cluster = {q["cluster"]: q for q in questions.values() if q["section"] != "R50-06"}
+    call_of = {h: n for n, hs in packet["calls"].items() for h in hs}
+    answers = {}
+    for name in CLUSTER_ORDER:
+        q = by_cluster[name]
+        pick = choice.get(name)
+        entry = {"call": call_of[q["header"]], "asked_on": "2026-11-06",
+                 "selected": None, "typed": None}
+        if pick in ("keep", "fix"):
+            entry["selected"] = next(o["label"] for o in q["options"] if o["kind"] == pick)
+        elif isinstance(pick, tuple) and pick[0] == "typed":
+            entry["typed"] = pick[1]
+        elif isinstance(pick, tuple) and pick[0] == "label":
+            entry["selected"] = pick[1]
+        if calls is not None and entry["call"] not in calls:
+            entry = {"call": entry["call"], "asked_on": None, "selected": None, "typed": None}
+        answers[q["header"]] = entry
+    if list_answer is not None:
+        answers[LIST_HEADER] = list_answer
+    return answers
+
+
+def self_test(packet):
+    keep_all = {name: "keep" for name in CLUSTER_ORDER}
+    fix_all = {name: "fix" for name in CLUSTER_ORDER}
+    first_list = questions_first_list_label(packet)
+    list_ok = {"call": 2, "asked_on": "2026-11-06", "selected": first_list, "typed": None}
+    partial = dict(keep_all)
+    partial["reflog"] = "fix"
+    typed_one = dict(keep_all)
+    typed_one["fence-mask"] = ("typed", "Fix the summary, \"carefully\".\nSecond line.")
+    bad_label = dict(keep_all)
+    bad_label["reflog"] = ("label", "Keep it")
+    fix_one = dict(keep_all)
+    fix_one["provenance"] = "fix"
+    cases = []
+    cases.append(("all five kept", render(packet, _answers(packet, keep_all)), True, None))
+    cases.append(("all five fixed with R50-06",
+                  render(packet, _answers(packet, fix_all, list_answer=list_ok)), True, None))
+    cases.append(("call 1 answered, call 2 not",
+                  render(packet, _answers(packet, partial, calls={1})), True, "partial"))
+    cases.append(("one typed Other, no fix, no R50-06",
+                  render(packet, _answers(packet, typed_one)), True, None))
+    cases.append(("label not offered", render(packet, _answers(packet, bad_label)), False, None))
+    no_list = render(packet, _answers(packet, fix_one, list_answer=list_ok))
+    head, _sep, _tail = no_list.partition("## R50-06")
+    cases.append(("fix with R50-06 missing", head, False, None))
+    partial_text = render(packet, _answers(packet, partial, calls={1}))
+    edited = partial_text.replace("Status: PERFORMED (partial)", "Status: PERFORMED", 1)
+    cases.append(("status edited over a partial record", edited, False, None))
+    question = packet["questions"][packet["calls"][1][0]]["question"]
+    altered_q = question[:-1] + ("," if question[-1] != "," else ";")
+    altered = render(packet, _answers(packet, keep_all)).replace(question, altered_q, 1)
+    cases.append(("question altered by one character", altered, False, None))
+    sneaky = render(packet, _answers(packet, typed_one, list_answer=list_ok))
+    cases.append(("typed Other with an R50-06 answer", sneaky, False, None))
+    passed = 0
+    for name, text, should_pass, extra in cases:
+        problems = record_problems(packet, text)
+        ok = (not problems) == should_pass
+        if extra == "partial":
+            record = parse_record(text)
+            ok = ok and record["status"] == "PERFORMED (partial)"
+            ok = ok and text.split("\n").count(NOT_RULED) == 2
+        status = "ok" if ok else "MISMATCH"
+        print(f"CASE {name}: {'pass' if not problems else 'fail'} "
+              f"(expected {'pass' if should_pass else 'fail'}) {status}")
+        for problem in problems:
+            print(f"  problem: {problem}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return passed == len(cases)
+
+
+def questions_first_list_label(packet):
+    return packet["questions"][LIST_HEADER]["options"][0]["label"]
+
+
+# ---------------------------------------------------------------- main
+
+
+def _report(problems):
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def main(argv):
+    packet_text = PACKET_PATH.read_bytes().decode("utf-8")
+    packet = parse_packet(packet_text)
+    shape = packet_problems(packet)
+    if argv[:1] == ["--packet"]:
+        return _report(shape)
+    if shape:
+        return _report(["packet: " + p for p in shape])
+    if argv[:1] == ["--self-test"]:
+        return 0 if self_test(packet) else 1
+    if argv[:1] == ["--render"]:
+        if len(argv) != 3:
+            print("usage: --render <answers.json> <out.md>")
+            return 2
+        answers = json.loads(Path(argv[1]).read_bytes().decode("utf-8"))
+        unknown = sorted(set(answers) - set(packet["questions"]))
+        if unknown:
+            return _report([f"answers name headers the packet does not hold: {unknown}"])
+        text = render(packet, answers)
+        Path(argv[2]).write_bytes(text.encode("utf-8"))
+        print(f"WROTE {argv[2]}")
+        return _report(record_problems(packet, text))
+    if argv:
+        print("usage: [--render <answers.json> <out.md> | --self-test | --packet]")
+        return 2
+    if not RECORD_PATH.exists():
+        return _report([f"record missing: {RECORD_PATH.name}"])
+    return _report(record_problems(packet, RECORD_PATH.read_bytes().decode("utf-8")))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

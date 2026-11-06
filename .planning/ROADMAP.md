@@ -2231,7 +2231,13 @@ phase's discussion (Q9).
      `wave_0_complete: true`, or records each remaining gap as a developer-ruled residual citing the
      ruling, written after the last code commit of phases 48-50; any test added is listed in
      `tests/suite_shards.json`.
-**Plans**: TBD
+**Plans**: 6 initial plans, waves 1-6 strictly sequential; HXF fixes, the D50-04 constant, EMS record #2, the R50-07 run, the D50-15 gate and Nyquist (HNYQ-01) are re-planned after the 50-02 checkpoint
+- [ ] 50-01-PLAN.md -- EMS record #1 (developer `!`), the 13-id run, the timed build, 50-XF-DIAGNOSIS.md committed alone (HXF-01)
+- [ ] 50-02-PLAN.md -- blocking fix-or-keep checkpoint per cluster, R50-06 if any id is ruled fixed (HXF-02)
+- [ ] 50-03-PLAN.md -- crash matrix and pins: fail closed off 3.12, widened introspection rules, CRLF allowlist of seven, IN41-05 HEAD leg (HTST-01..03)
+- [ ] 50-04-PLAN.md -- shard tool additive hardening, six_tools items, estimate-row suffix (HTST-04, HTST-05)
+- [ ] 50-05-PLAN.md -- run-service self-evidence: CR43-11 exits, namespace scoping, CR45R2 rename/docstring (HTST-04)
+- [ ] 50-06-PLAN.md -- records: Phase 40 checker limits, procedure stated limits, UR44-07 addendum, the HTST-04 id map (HTST-02..04)
 
 ### Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling
 **Goal**: The developer, not an agent, rules on each carried item's outcome. An agent-prepared review
@@ -2315,7 +2321,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
-| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/TBD | Not started | - |
+| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 0/6 | Planned | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

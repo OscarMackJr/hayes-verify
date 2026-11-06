@@ -1,4 +1,4 @@
-"""Assign test files to shards and compare run outputs. Launches nothing.
+"""Assign test files to shards and compare run outputs. Launches no test run.
 
 This script assigns files to shards (longest-first to the least-loaded shard,
 ties by path then lowest shard index, no hashing) and compares the captured
@@ -92,9 +92,20 @@ def assign(seconds_by_file, shard_count=3):
     return [sorted(shard) for shard in shards], loads
 
 
+def _stems_of(known_files):
+    """Map each known file's junit stem to its path; refuse two files with one stem."""
+    stems = {}
+    for path in known_files:
+        stem = Path(path).stem
+        if stem in stems:
+            raise RunOutputError(f"two known files share the junit stem {stem!r}")
+        stems[stem] = path
+    return stems
+
+
 def file_seconds_from_xml(xml_text, known_files):
     """Sum junit testcase seconds per file; every known file is seeded at 0.0."""
-    stems = {Path(path).stem: path for path in known_files}
+    stems = _stems_of(known_files)
     totals = {path: 0.0 for path in known_files}
     try:
         root = ET.fromstring(xml_text)
@@ -267,7 +278,7 @@ class EstimateError(ValueError):
 
 def file_case_counts_from_xml(xml_text, known_files):
     """Count junit testcases per file; every known file is seeded at 0."""
-    stems = {Path(path).stem: path for path in known_files}
+    stems = _stems_of(known_files)
     counts = {path: 0 for path in known_files}
     try:
         root = ET.fromstring(xml_text)
@@ -418,6 +429,10 @@ def union_problems(whole_ids, run_texts, expected_failed=EXPECTED_FAILED_IDS):
     for run in parsed:
         for node in sorted(run["skipped"] - known_skips):
             problems.append(f"skipped id outside the known set: {node}")
+    for kind in ("xfail", "xpass"):
+        for run in parsed:
+            for node in sorted(run[kind]):
+                problems.append(f"{kind} id outside the expected set: {node}")
     return problems
 
 
@@ -610,6 +625,8 @@ def _cmd_collect_check(args):
     whole = _ids(args.whole)
     shard_lists = [_ids(p) for p in args.shard]
     problems = collection_partition_problems(whole, shard_lists)
+    if not whole:
+        problems.append("the whole list is empty")
     for problem in problems:
         print(problem)
     print(f"whole {len(whole)} shards {[len(s) for s in shard_lists]}")
@@ -622,6 +639,9 @@ def _cmd_union_check(args):
     whole = [line.strip() for line in whole_text.splitlines() if "::" in line]
     texts = [Path(p).read_bytes().decode("utf-8", errors="replace") for p in args.run]
     problems = union_problems(whole, texts)
+    repeated = len(whole) - len(set(whole))
+    if repeated:
+        problems.append(f"duplicates {repeated}")
     kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
     counts = []
     failed = set()
@@ -649,6 +669,7 @@ def _cmd_measure_record(args):
     )
     kinds = ("passed", "failed", "skipped", "error", "xfail", "xpass")
     import datetime
+    import os
     import subprocess
 
     six = [f"shard-{k}" for k in range(1, 7)]
@@ -658,13 +679,15 @@ def _cmd_measure_record(args):
         """A 40 lowercase hex id that the repository resolves as a commit."""
         if type(commit) is not str or not re.fullmatch(r"[0-9a-f]{40}", commit):
             return False
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         found = subprocess.run(
-            ["git", "cat-file", "-e", commit + "^{commit}"],
+            ["git", "cat-file", "-t", commit],
             cwd=root,
             capture_output=True,
             check=False,
+            env=env,
         )
-        return found.returncode == 0
+        return found.returncode == 0 and found.stdout.strip() == b"commit"
 
     def order_ok(order):
         """A permutation of the six shard names."""
@@ -695,7 +718,8 @@ def _cmd_measure_record(args):
             datetime.date.fromisoformat(args.measured_on)
         except ValueError as exc:
             raise RunOutputError(f"measured-on is not a valid date: {args.measured_on}") from exc
-        whole_text = Path(args.whole).read_bytes().decode("utf-8", errors="replace")
+        whole_raw = Path(args.whole).read_bytes()
+        whole_text = whole_raw.decode("utf-8", errors="replace")
         whole = [line.strip() for line in whole_text.splitlines() if "::" in line]
         raws = [Path(path).read_bytes() for path in args.run]
         texts = [raw.decode("utf-8", errors="replace") for raw in raws]
@@ -738,7 +762,7 @@ def _cmd_measure_record(args):
             "collect_only": {
                 "source": "collect-only",
                 "collected": len(whole),
-                "output_sha256": hashlib.sha256(Path(args.whole).read_bytes()).hexdigest(),
+                "output_sha256": hashlib.sha256(whole_raw).hexdigest(),
             },
             "shards": rows,
             "failed_ids": sorted(failed),

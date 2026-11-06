@@ -2239,7 +2239,7 @@ phase's discussion (Q9).
 - [x] 50-05-PLAN.md -- run-service self-evidence: CR43-11 exits, namespace scoping, CR45R2 rename/docstring (HTST-04)
 - [x] 50-06-PLAN.md -- records: Phase 40 checker limits, procedure stated limits, UR44-07 addendum, the HTST-04 id map (HTST-02..04)
 - [x] 50-07-PLAN.md -- the D50-04 live constant V61_EXPECTED_FAILED_IDS (all 13 kept) and the kept-id record (HXF-02)
-- [ ] 50-08-PLAN.md -- the R50-07 extra run over the 50 VALIDATION-named files outside the gate (R50-12) (HNYQ-01)
+- [x] 50-08-PLAN.md -- the R50-07 extra run over the 50 VALIDATION-named files outside the gate (R50-12) (HNYQ-01)
 - [ ] 50-09-PLAN.md -- the D50-15 gate over 57 files: 13 failed, 1970 passed, judged by its check (HXF-02, HTST-01..05)
 - [ ] 50-10-PLAN.md -- EMS record #2, the developer's `!` command, equal to record #1 (HXF-02, SC4)
 - [ ] 50-11-PLAN.md -- the record-first, line-neutral Nyquist pass over 40-46-VALIDATION.md (HNYQ-01)
@@ -2327,7 +2327,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
-| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 7/12 | In Progress | - |
+| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 8/12 | In Progress | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

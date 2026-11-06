@@ -4,8 +4,9 @@ What this proves. The pinned set is every `src/hayes_verify/<prefix>*.py` file d
 directory for the prefixes `aa4_`, `demo1a_`, `demo1b_`, `demo2_` and `demo3_`, plus two files
 named explicitly: the AA4 sealed-record schema and the fixture package launcher. That is 45 files.
 Every one of them has, in the working tree, the git blob it had at the first v6.0 commit, and the
-set on disk equals the set at that commit. A working-tree CRLF is read as LF only where the
-committed blob holds no CR, so a checkout's line endings are not drift and a real CR change is.
+set on disk equals the set at that commit. A working-tree CRLF is read as LF only for the seven
+paths of `CRLF_WORKING_TREE_ALLOWLIST` whose committed blob holds no CR; any other pinned file must
+match its committed bytes raw, so a CRLF-only change is drift (D50-07, R50-04).
 
 What this does not prove. It pins no file outside the set; new `run_service_*` modules are
 deliberately outside it. Blobs are read through the four-verb git reader only; this file holds no
@@ -26,6 +27,8 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+import pytest
+
 from hayes_verify import demo1a_git_reader as reader
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -37,6 +40,17 @@ PIN_NAMED: Final[tuple[str, ...]] = (
     "src/hayes_verify/fixture_package_launcher.py",
 )
 PINNED_COUNT: Final[int] = 45
+# D50-07 ("Allowlist the seven (Recommended)"), T-44-120: the seven src files measured
+# `i/lf w/crlf`, sorted. Only these may match their committed blob once CRLF is read as LF.
+CRLF_WORKING_TREE_ALLOWLIST: Final[tuple[str, ...]] = (
+    "src/hayes_verify/aa4_git_object_provider.py",
+    "src/hayes_verify/aa4_github_app_launcher.py",
+    "src/hayes_verify/aa4_live_runtime.py",
+    "src/hayes_verify/aa4_real_evidence.py",
+    "src/hayes_verify/aa4_run_orchestration.py",
+    "src/hayes_verify/stream_adapter_aa4.py",
+    "src/hayes_verify/stream_adapter_cpp3.py",
+)
 
 
 def git_blob_id(data: bytes) -> str:
@@ -69,7 +83,7 @@ def pin_problems(
             problems.append(f"{path}: missing from the working tree")
             continue
         data = working[path]
-        if b"\r" not in committed[path]:
+        if b"\r" not in committed[path] and path in CRLF_WORKING_TREE_ALLOWLIST:
             data = data.replace(b"\r\n", b"\n")
         if git_blob_id(data) != pinned[path]:
             problems.append(f"{path}: blob differs from the one at {OPENING_COMMIT}")
@@ -147,7 +161,9 @@ def test_a_planted_drift_is_reported() -> None:
 
     crlf_only = dict(clean)
     crlf_only[lf_path] = b"a\r\n"
-    assert pin_problems(pinned, committed, crlf_only) == []
+    assert pin_problems(pinned, committed, crlf_only) == [
+        f"{lf_path}: blob differs from the one at {OPENING_COMMIT}"
+    ]
 
     changed_byte = dict(clean)
     changed_byte[lf_path] = b"z\n"
@@ -181,6 +197,48 @@ def test_a_planted_drift_is_reported() -> None:
 def test_the_opening_commit_is_an_ancestor_of_head() -> None:
     head = reader.resolve_head_commit(repository_root=REPO_ROOT)
     assert reader.is_ancestor(OPENING_COMMIT, head, repository_root=REPO_ROOT)
+
+
+def test_the_crlf_allowlist_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D50-07 ("Allowlist the seven (Recommended)"), T-44-120: a CRLF-only copy of a pinned
+    LF-blob file is reported unless its path is in `CRLF_WORKING_TREE_ALLOWLIST`; with the
+    allowlist rebound in memory to every pinned path (the rule before D50-07), nothing is."""
+    pinned, committed = committed_map()
+    allowed = f"{PIN_DIRECTORY}/aa4_live_runtime.py"
+    other = next(
+        path
+        for path in sorted(pinned)
+        if path not in CRLF_WORKING_TREE_ALLOWLIST and b"\r" not in committed[path]
+    )
+    assert allowed in CRLF_WORKING_TREE_ALLOWLIST and allowed in pinned
+    assert b"\r" not in committed[allowed]
+    paths = (other, allowed)
+    working: dict[str, bytes] = {}
+    for index, path in enumerate(paths):
+        copy = tmp_path / f"copy-{index}-{PurePosixPath(path).name}"
+        copy.write_bytes(committed[path].replace(b"\n", b"\r\n"))
+        working[path] = copy.read_bytes()
+        assert working[path] != committed[path], path
+    pair = {path: pinned[path] for path in paths}
+    pair_committed = {path: committed[path] for path in paths}
+    assert pin_problems(pair, pair_committed, working) == [
+        f"{other}: blob differs from the one at {OPENING_COMMIT}"
+    ]
+    monkeypatch.setitem(globals(), "CRLF_WORKING_TREE_ALLOWLIST", tuple(sorted(pinned)))
+    assert pin_problems(pair, pair_committed, working) == []
+
+
+def test_every_pinned_file_has_its_opening_blob_at_head() -> None:
+    """IN41-05 (HEAD leg, D50-07): every pinned path's blob at HEAD equals its blob at the
+    opening commit. Blobs are read through the four-verb git reader only; this test starts no
+    process of its own and holds no literal blob list."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    at_head = reader.walk_blobs(head, repository_root=REPO_ROOT)
+    pinned, _ = committed_map()
+    assert len(pinned) == PINNED_COUNT
+    assert [p for p in sorted(pinned) if at_head.get(p, (None, None))[1] != pinned[p]] == []
 
 
 def test_the_pin_file_holds_no_literal_blob_list_and_spawns_no_process() -> None:

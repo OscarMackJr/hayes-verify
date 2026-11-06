@@ -1,0 +1,755 @@
+#!/usr/bin/env python3
+"""Plan 50-11 (D50-13, R50-07, HNYQ-01): the Nyquist row map over 40..46-VALIDATION.md.
+
+Standard library only. Written by an agent; it rules on nothing.
+
+  --self-test    eleven in-memory cases n1..n11; prints SELF-TEST 11/11
+  --map          writes 50-NYQUIST-MAP.md, computed from the BASELINE_COMMIT bytes
+  --apply        makes ledger rows 1-4 in place, line by line, LF only, line-neutral
+  (no argument)  recomputes everything and prints PROBLEMS <n>; with --pending-ok the
+                 expected --apply lines not yet applied are reported as pending, not problems
+
+Every comparison against the baseline reads `git show BASELINE_COMMIT:<path>` with every GIT_*
+variable dropped from the environment, so the committed check can be re-run at a later HEAD.
+"""
+from __future__ import annotations
+
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+BASELINE_COMMIT = "8b91da181981830b4eabf397a5efb0d0221fa55f"
+ROOT = Path(__file__).resolve().parents[3]
+PH = ".planning/phases/50-test-governance-expected-failures-nyquist"
+MAP_PATH = PH + "/50-NYQUIST-MAP.md"
+EVIDENCE = (PH + "/50-08-RUN-NODES.txt", PH + "/50-09-RUN-NODES.txt")
+FILES = {
+    "40": ".planning/phases/40-six-shard-governed-suite/40-VALIDATION.md",
+    "41": ".planning/phases/41-run-request-contract-pure-lifecycle-core/41-VALIDATION.md",
+    "42": ".planning/phases/42-run-store-persistent-lifecycle/42-VALIDATION.md",
+    "43": ".planning/phases/43-terminal-records-the-run-entry/43-VALIDATION.md",
+    "44": ".planning/phases/44-idempotency-single-use-resume-crash-matrix/44-VALIDATION.md",
+    "45": ".planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/"
+    "45-VALIDATION.md",
+    "46": ".planning/phases/46-closing-gate-review-packet-blocking-ruling/46-VALIDATION.md",
+}
+# 50-PREREGISTRATION-ADDENDUM.md section F: (LF lines, map rows, rows with no test_ token).
+SECTION_F = {
+    "40": (110, 24, (57, 58, 65, 66, 67, 68, 72, 73, 75, 76)),
+    "41": (86, 7, ()),
+    "42": (86, 6, ()),
+    "43": (109, 27, (53,)),
+    "44": (112, 23, ()),
+    "45": (98, 18, (45, 59, 60, 61)),
+    "46": (90, 14, (54,)),
+}
+CITED = {"41": 24, "42": 33, "43": 27}
+OLD_NAME = b"test_a_missing_source_through_the_run_is_a_named_condition_never_pass_or_fail"
+NEW_NAME = b"test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate"
+
+R50_13_FILE = "tests/test_demo1b_consumption_record.py"
+R50_13_NODES = (
+    R50_13_FILE + "::test_no_test_writes_the_real_consumption_record",
+    R50_13_FILE + "::test_the_binding_reach_sweep_fires_on_planted_sources",
+)
+R50_13_NOTE = (
+    "the failing nodes are the two R50-13 nodes (" + ", ".join(R50_13_NODES) + "); ruling "
+    "R50-13 at 71cf3f6aaf, fix at eeb2c5a295, recorded in 50-EXTRA-RUN-RECORD.md; the later "
+    "rerun is in neither committed node list and is not used to map this row"
+)
+
+# 50-12-PLAN.md section Q8 ledger row 2: the only last-line forms the changed-line rule exempts.
+OUTCOMES = (
+    "Accept as ruled residuals",
+    "Do not accept; carry open to Phase 51",
+    "not ruled",
+    "typed answer, re-asked",
+)
+COMPLIANT_FORM = "**Approval:** Nyquist-compliant (50-NYQUIST-MAP.md)"
+RESIDUAL_PREFIX = "**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ "
+
+PENDING_MARKS = ("\u2b1c pending", "\u274c red")
+GREEN = "\u2705 green"
+TICK = "\u2705"
+W0 = "\u274c W0"
+
+TEST_PATH = r"tests/(?:\w+/)*test_\w+\.py"
+TOKEN = re.compile(
+    rf"(?P<kpath>{TEST_PATH}) -k (?P<kexpr>\"[^\"]*\"|[^\s`|]+)"
+    rf"|(?P<ppath>{TEST_PATH})::(?P<pname>test_\w+)"
+    r"|(?P<glob>tests/test_[\w*]*\*[\w*]*\.py)"
+    rf"|(?P<file>{TEST_PATH})"
+    r"|(?<![\w/.])::(?P<cname>test_\w+)"
+    r"|(?<![\w-])-k (?P<bexpr>\"[^\"]*\"|[^\s`|]+)"
+    r"|`(?P<bare>test_\w+)`"
+)
+
+
+# ---------------------------------------------------------------- git and evidence
+
+
+def git(*args: str) -> tuple[int, bytes]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    out = subprocess.run(("git", *args), cwd=ROOT, env=env, capture_output=True, check=False)
+    return out.returncode, out.stdout
+
+
+def at_commit(commit: str, path: str) -> bytes:
+    code, data = git("show", f"{commit}:{path}")
+    if code != 0:
+        raise SystemExit(f"git show {commit}:{path} failed")
+    return data
+
+
+def parse_evidence(texts: list[str]) -> dict[str, list[tuple[str, str]]]:
+    nodes: dict[str, list[tuple[str, str]]] = {}
+    for text in texts:
+        for line in text.split("\n"):
+            if not line.strip():
+                continue
+            status, _, node = line.partition(" ")
+            if status not in ("PASSED", "FAILED") or "::" not in node:
+                raise SystemExit(f"unreadable evidence line: {line!r}")
+            path, _, name = node.partition("::")
+            nodes.setdefault(path, []).append((name, status))
+    return nodes
+
+
+def def_pattern(name: str) -> re.Pattern[str]:
+    return re.compile(rf"^[ \t]*(?:async[ \t]+)?def[ \t]+{re.escape(name)}[ \t]*\(", re.MULTILINE)
+
+
+class Context:
+    """Evidence, test files and sources; the in-memory form serves the self-test."""
+
+    def __init__(self, evidence, files, sources):
+        self.evidence = evidence
+        self.files = set(files)
+        self.sources = dict(sources)
+
+    def source(self, path: str) -> str:
+        return self.sources.get(path, "")
+
+    def defines(self, path: str, name: str) -> bool:
+        return bool(def_pattern(name).search(self.source(path)))
+
+    def find_def(self, name: str) -> list[str]:
+        return sorted(p for p in self.files if self.defines(p, name))
+
+
+class BaselineContext(Context):
+    def __init__(self):
+        texts = [at_commit(BASELINE_COMMIT, p).decode("utf-8") for p in EVIDENCE]
+        _, listing = git("ls-tree", "-r", "--name-only", BASELINE_COMMIT, "--", "tests")
+        files = [p for p in listing.decode("utf-8").split("\n") if re.fullmatch(TEST_PATH, p)]
+        super().__init__(parse_evidence(texts), files, {})
+
+    def source(self, path: str) -> str:
+        if path not in self.sources:
+            self.sources[path] = at_commit(BASELINE_COMMIT, path).decode("utf-8")
+        return self.sources[path]
+
+    def find_def(self, name: str) -> list[str]:
+        pattern = rf"^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+{name}[[:space:]]*\("
+        _, out = git("grep", "-l", "-E", pattern, BASELINE_COMMIT, "--", "tests")
+        hits = []
+        for line in out.decode("utf-8").split("\n"):
+            path = line.split(":", 1)[1] if ":" in line else ""
+            if path in self.files:
+                hits.append(path)
+        return sorted(hits)
+
+
+# ---------------------------------------------------------------- rows and references
+
+
+def split_parts(line: str) -> list[str]:
+    parts = line.split("|")
+    if parts[0].strip() or parts[-1].strip():
+        raise SystemExit(f"table row does not start and end with a pipe: {line!r}")
+    return parts
+
+
+def part_index(parts: list[str], header: list[str], name: str) -> int | None:
+    """Index into split_parts(line) of a header column, counted from the row's end."""
+    if name not in header:
+        return None
+    from_end = len(header) - 1 - header.index(name)
+    return len(parts) - 2 - from_end
+
+
+def map_rows(text: str) -> list[tuple[int, str, list[str]]]:
+    rows, in_map, header = [], False, None
+    for number, line in enumerate(text.split("\n"), 1):
+        if line.startswith("#"):
+            in_map, header = "Verification Map" in line, None
+            continue
+        if not in_map or not line.startswith("|"):
+            continue
+        if header is None:
+            header = [c.strip() for c in split_parts(line)[1:-1]]
+        elif set(line) <= set("|-: "):
+            continue
+        else:
+            rows.append((number, line, header))
+    return rows
+
+
+def references(line: str, header: list[str]) -> list[tuple[str, str, str | None, str]]:
+    """(kind, token, path, argument) in row order; kinds: name, bare, file, glob, k."""
+    refs: list[tuple[str, str, str | None, str]] = []
+    last_path = None
+    file_col = None
+    parts = line.split("|")
+    if header and line.startswith("|"):
+        j = part_index(parts, header, "File")
+        if j is not None and 0 < j < len(parts):
+            found = re.findall(TEST_PATH, parts[j])
+            file_col = found[0] if found else None
+    for m in TOKEN.finditer(line):
+        if m["kpath"]:
+            refs.append(("k", f"{m['kpath']} -k {m['kexpr']}", m["kpath"], m["kexpr"]))
+            last_path = m["kpath"]
+        elif m["ppath"]:
+            refs.append(("name", f"{m['ppath']}::{m['pname']}", m["ppath"], m["pname"]))
+            last_path = m["ppath"]
+        elif m["glob"]:
+            refs.append(("glob", m["glob"], None, m["glob"]))
+        elif m["file"]:
+            refs.append(("file", m["file"], m["file"], ""))
+            last_path = m["file"]
+        elif m["cname"]:
+            refs.append(("name", f"::{m['cname']}", last_path or file_col, m["cname"]))
+        elif m["bexpr"]:
+            refs.append(("k", f"-k {m['bexpr']}", last_path or file_col, m["bexpr"]))
+        elif m["bare"]:
+            refs.append(("bare", f"`{m['bare']}`", None, m["bare"]))
+    return refs
+
+
+def resolve(ref, line: str, ctx: Context) -> tuple[list[tuple[str, str]], str | None]:
+    kind, token, path, arg = ref
+    if kind == "bare":
+        named = sorted(set(re.findall(TEST_PATH, line)))
+        hits = [p for p in named if p in ctx.files and ctx.defines(p, arg)]
+        if not hits:
+            hits = ctx.find_def(arg)
+        if len(hits) != 1:
+            return [], f"unresolved {token}"
+        kind, path = "name", hits[0]
+    if kind == "glob":
+        matched = sorted(
+            p for p in ctx.files
+            if fnmatch.fnmatchcase(p, arg) and "/" not in p[len("tests/"):]
+        )
+        if not matched:
+            return [], f"unresolved {token}"
+        selected = []
+        for p in matched:
+            if p not in ctx.evidence:
+                return [], f"no evidence for {p}"
+            selected += [(f"{p}::{n}", s) for n, s in ctx.evidence[p]]
+        return selected, None
+    if path is None or path not in ctx.files:
+        return [], f"unresolved {token}"
+    if path not in ctx.evidence:
+        return [], f"no evidence for {path}"
+    entries = ctx.evidence[path]
+    if kind == "file":
+        chosen = entries
+    elif kind == "name":
+        chosen = [(n, s) for n, s in entries if n.split("[", 1)[0] == arg]
+    else:
+        if not re.fullmatch(r"\w+", arg):
+            return [], f"unresolved {token}"
+        chosen = [(n, s) for n, s in entries if arg in n]
+    if not chosen:
+        return [], f"unresolved {token}"
+    return [(f"{path}::{n}", s) for n, s in chosen], None
+
+
+def verdict(line: str, header: list[str], ctx: Context) -> dict:
+    refs = references(line, header)
+    reasons: list[str] = []
+    failing: list[str] = []
+    nodes: set[str] = set()
+    if not refs:
+        reasons.append("no test reference")
+    for ref in refs:
+        selected, why = resolve(ref, line, ctx)
+        if why:
+            reasons.append(why)
+            continue
+        nodes.update(n for n, _ in selected)
+        failing += [n for n, s in selected if s != "PASSED" and n not in failing]
+    if failing:
+        reasons.append("failing: " + ", ".join(failing))
+    bases = {n.split("[", 1)[0] for n in failing}
+    involved = bool(bases & set(R50_13_NODES))
+    only = bool(failing) and len(reasons) == 1 and bases <= set(R50_13_NODES)
+    return {
+        "refs": [r[1] for r in refs], "nodes": len(nodes), "maps": not reasons,
+        "reasons": reasons, "r50_13": involved, "r50_13_only": only,
+    }
+
+
+def status_cell(line: str, header: list[str]) -> str:
+    parts = line.split("|")
+    j = part_index(parts, header, "Status")
+    return parts[j].strip() if j is not None else ""
+
+
+def mark_row(line: str, header: list[str]) -> str:
+    """Ledger row 1: the Status and File Exists cells of a mapped row; nothing else."""
+    parts = split_parts(line)
+    j = part_index(parts, header, "Status")
+    if j is not None and parts[j].strip() in PENDING_MARKS:
+        parts[j] = parts[j].replace(parts[j].strip(), GREEN)
+    j = part_index(parts, header, "File Exists")
+    if j is not None:
+        parts[j] = parts[j].replace(W0, TICK)
+    return "|".join(parts)
+
+
+# ---------------------------------------------------------------- per-file analysis
+
+
+def analyse(text: str, ctx: Context) -> dict:
+    lines = text.split("\n")
+    rows = []
+    for number, line, header in map_rows(text):
+        v = verdict(line, header, ctx)
+        v.update(line=number, text=line, header=header)
+        v["stale"] = (not v["maps"]) and status_cell(line, header).startswith(TICK)
+        v["token"] = "test_" in line
+        rows.append(v)
+    sets = bool(rows) and all(r["maps"] for r in rows)
+    edits: dict[int, str] = {}
+    for r in rows:
+        if r["maps"]:
+            new = mark_row(r["text"], r["header"])
+            if new != r["text"]:
+                edits[r["line"]] = new
+    flags = {}
+    fence = [i for i, ln in enumerate(lines) if ln == "---"][:2]
+    for i in range(fence[0] + 1, fence[1]) if len(fence) == 2 else ():
+        key, _, value = lines[i].partition(": ")
+        if key in ("nyquist_compliant", "wave_0_complete"):
+            flags[key] = value
+            if sets and value == "false":
+                edits[i + 1] = f"{key}: true"
+    boxes, section = [], ""
+    for number, line in enumerate(lines, 1):
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        if section not in ("Wave 0 Requirements", "Validation Sign-Off"):
+            continue
+        if not line.startswith(("- [ ]", "- [x]")):
+            continue
+        action, reason = "unchanged", ""
+        if line.startswith("- [x]"):
+            reason = "already ticked"
+        elif section == "Validation Sign-Off":
+            if "`nyquist_compliant: true`" not in line:
+                reason = "a sign-off box ledger row 3 does not name"
+            elif sets:
+                action, reason = "ticked", "ledger row 4 sets the flags in this file"
+            else:
+                reason = "ledger row 4 does not set the flags in this file"
+        else:
+            refs = references(line, [])
+            if not refs:
+                reason = "names no test file and no test"
+            else:
+                why = []
+                for ref in refs:
+                    selected, problem = resolve(ref, line, ctx)
+                    if problem:
+                        why.append(problem)
+                    bad = [n for n, s in selected if s != "PASSED"]
+                    if bad:
+                        why.append("failing: " + ", ".join(bad))
+                if why:
+                    reason = "; ".join(why)
+                else:
+                    action = "ticked"
+                    reason = "every named test file and test has PASSED nodes and no FAILED"
+        if action == "ticked":
+            edits[number] = "- [x]" + line[len("- [ ]"):]
+        boxes.append((number, line, section, action, reason))
+    return {"rows": rows, "sets": sets, "flags": flags, "boxes": boxes, "edits": edits}
+
+
+def apply_edits(text: str, edits: dict[int, str]) -> str:
+    lines = text.split("\n")
+    for number, new in edits.items():
+        lines[number - 1] = new
+    out = "\n".join(lines)
+    if out.count("\n") != text.count("\n"):
+        raise SystemExit("apply_edits changed the line count")
+    return out
+
+
+# ---------------------------------------------------------------- checks
+
+
+def post_state(validation: bytes) -> bool:
+    """A copy of 47-DEBT-ALL-CHECK.py.txt post_state (:116-123)."""
+    lines = validation.split(b"\n")
+    return (
+        validation.count(b"\n") == 109 and validation.endswith(b"\n")
+        and b"\r" not in validation
+        and validation.count(OLD_NAME) == 0 and validation.count(NEW_NAME) == 1
+        and NEW_NAME in lines[64]
+    )
+
+
+def count_problems(nn: str, data: bytes) -> list[str]:
+    lf = SECTION_F[nn][0]
+    lf_count, cr_count = data.count(b"\n"), data.count(b"\r")
+    problems = []
+    if lf_count != lf:
+        problems.append(f"{nn}: LF lines {lf_count}, section F registers {lf}")
+    if cr_count:
+        problems.append(f"{nn}: CR count {cr_count}, section F registers 0")
+    return problems
+
+
+def last_line_ok(nn: str, line: str, has_gap: bool) -> bool:
+    if line == COMPLIANT_FORM:
+        return not has_gap
+    outcome = "(?:" + "|".join(re.escape(o) for o in OUTCOMES) + ")"
+    pattern = re.escape(RESIDUAL_PREFIX) + re.escape(nn) + re.escape("): ") + outcome
+    return re.fullmatch(pattern, line) is not None
+
+
+def changed_line_problems(nn, current, baseline, expected, named, has_gap):
+    cur, base, exp = current.split("\n"), baseline.split("\n"), expected.split("\n")
+    if len(cur) != len(base):
+        return [f"{nn}: {len(cur) - 1} LF lines against {len(base) - 1} at baseline"], []
+    problems, pending = [], []
+    last = len(base) - 1
+    for number in range(1, len(base) + 1):
+        c, b, e = cur[number - 1], base[number - 1], exp[number - 1]
+        if c == b:
+            if e != b:
+                pending.append(f"{nn}:{number} pending --apply")
+            continue
+        if number == last and last_line_ok(nn, c, has_gap):
+            continue
+        if number in named and c == e:
+            continue
+        problems.append(f"{nn}:{number} changed, and not a line the map names")
+    return problems, pending
+
+
+def stale_listed(map_text: str) -> set[str]:
+    listed, inside = set(), False
+    for line in map_text.split("\n"):
+        if line.startswith("## "):
+            inside = line == "## Stale green"
+            continue
+        m = re.match(r"- (\d\d-VALIDATION\.md:\d+)$", line) if inside else None
+        if m:
+            listed.add(m[1])
+    return listed
+
+
+def stale_problems(nn: str, map_text: str, current: str, result: dict) -> list[str]:
+    listed = stale_listed(map_text)
+    lines = current.split("\n")
+    problems = []
+    for r in result["rows"]:
+        line = lines[r["line"] - 1] if r["line"] <= len(lines) else ""
+        marked = line.startswith("|") and status_cell(line, r["header"]).startswith(TICK)
+        key = f"{nn}-VALIDATION.md:{r['line']}"
+        if not r["maps"] and marked and key not in listed:
+            problems.append(f"{key}: a gap row marked green is missing from ## Stale green")
+    return problems
+
+
+def figure_problems(results: dict) -> list[str]:
+    problems = []
+    for nn, res in results.items():
+        _, count, no_token = SECTION_F[nn]
+        if len(res["rows"]) != count:
+            problems.append(f"{nn}: {len(res['rows'])} map rows, section F registers {count}")
+        measured = tuple(r["line"] for r in res["rows"] if not r["token"])
+        if measured != no_token:
+            problems.append(f"{nn}: no-token rows {measured}, section F registers {no_token}")
+        for r in res["rows"]:
+            if r["line"] in no_token and r["maps"]:
+                problems.append(f"{nn}:{r['line']} is a section F no-token row and maps")
+    return problems
+
+
+# ---------------------------------------------------------------- the map
+
+
+def render_map(results: dict) -> str:
+    rows = [r for res in results.values() for r in res["rows"]]
+    gaps = [r for r in rows if not r["maps"]]
+    out = [
+        "# Phase 50: the Nyquist row map over 40..46-VALIDATION.md (D50-13, R50-07, HNYQ-01)",
+        "",
+        ("Written by code (`50-NYQUIST-CHECK.py.txt --map`), not by hand. It rules on nothing. "
+        f"Every row and box is read from each file's bytes at BASELINE_COMMIT {BASELINE_COMMIT}. "
+        "The evidence is the two committed node lists `50-08-RUN-NODES.txt` and "
+        "`50-09-RUN-NODES.txt` (R50-07). A row maps only when it has at least one reference, "
+        "every reference resolves, and the nodes of each reference number at least one, all "
+        "PASSED and none FAILED. Every other row is a gap that plan 50-12 puts to the developer. "
+        f"Rows {len(rows)}; mapped {len(rows) - len(gaps)}; gaps {len(gaps)}; stale green "
+        f"{sum(r['stale'] for r in rows)}; gaps that exist only because of the two R50-13 "
+        f"nodes {sum(r['r50_13_only'] for r in rows)}. The orchestrator's later rerun of "
+        f"`{R50_13_FILE}` (R50-13) is in neither committed node list and maps no row here."),
+        "",
+        "## Rows",
+    ]
+    for nn, res in results.items():
+        n_gap = sum(not r["maps"] for r in res["rows"])
+        out += ["", f"### {nn}-VALIDATION.md ({len(res['rows'])} rows, {n_gap} gaps)", ""]
+        for r in res["rows"]:
+            refs = "; ".join(r["refs"]) if r["refs"] else "none"
+            state = "MAPS" if r["maps"] else "GAP: " + "; ".join(r["reasons"])
+            out.append(
+                f"- {nn}:{r['line']} -- {r['text'][:60]} -- refs: {refs} -- "
+                f"nodes {r['nodes']} -- {state}"
+            )
+    out += ["", "## Gaps"]
+    for nn, res in results.items():
+        own = [r for r in res["rows"] if not r["maps"]]
+        out += ["", f"### {nn}-VALIDATION.md ({len(own)} gaps)", ""]
+        if not own:
+            out.append("- none")
+        for r in own:
+            line = f"- {nn}-VALIDATION.md:{r['line']} -- " + "; ".join(r["reasons"])
+            if r["stale"]:
+                line += " -- stale-green"
+            if r["r50_13"]:
+                line += " -- " + R50_13_NOTE
+            out.append(line)
+    out += ["", "## Stale green", ""]
+    stale = [(nn, r) for nn, res in results.items() for r in res["rows"] if r["stale"]]
+    out += [f"- {nn}-VALIDATION.md:{r['line']}" for nn, r in stale] or ["- none"]
+    out += ["", "## Flags", ""]
+    for nn, res in results.items():
+        f = res["flags"]
+        n_gap = sum(not r["maps"] for r in res["rows"])
+        after = "set true where false" if res["sets"] else "unchanged"
+        out.append(
+            f"- {nn}-VALIDATION.md: nyquist_compliant {f.get('nyquist_compliant')}, "
+            f"wave_0_complete {f.get('wave_0_complete')}; gaps {n_gap}; ledger row 4 sets "
+            f"the flags: {'yes' if res['sets'] else 'no'}; after --apply: {after}"
+        )
+    out += ["", "## Boxes", ""]
+    for nn, res in results.items():
+        for number, line, section, action, reason in res["boxes"]:
+            out.append(
+                f"- {nn}-VALIDATION.md:{number} ({section}) {line[:5]} -- {action} -- {reason}"
+            )
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- commands
+
+
+def compute():
+    ctx = BaselineContext()
+    baselines = {nn: at_commit(BASELINE_COMMIT, p).decode("utf-8") for nn, p in FILES.items()}
+    results = {nn: analyse(text, ctx) for nn, text in baselines.items()}
+    return baselines, results
+
+
+def run_map() -> int:
+    _, results = compute()
+    problems = figure_problems(results)
+    for p in problems:
+        print("PROBLEM", p)
+    if problems:
+        print("MAP NOT WRITTEN")
+        return 1
+    data = render_map(results).encode("utf-8")
+    if b"\r" in data:
+        raise SystemExit("map holds a CR")
+    (ROOT / MAP_PATH).write_bytes(data)
+    rows = sum(len(r["rows"]) for r in results.values())
+    print(f"MAP WRITTEN {MAP_PATH} rows {rows}")
+    return 0
+
+
+def run_apply() -> int:
+    baselines, results = compute()
+    problems = figure_problems(results)
+    rendered = render_map(results).encode("utf-8")
+    code, committed = git("show", f"HEAD:{MAP_PATH}")
+    if code != 0 or committed != rendered:
+        problems.append("the map is not committed at HEAD as recomputed; commit it first")
+    outputs = {}
+    for nn, path in FILES.items():
+        current = (ROOT / path).read_bytes()
+        if current != baselines[nn].encode("utf-8"):
+            problems.append(f"{nn}: file differs from BASELINE_COMMIT before --apply")
+        new = apply_edits(baselines[nn], results[nn]["edits"]).encode("utf-8")
+        if b"\r" in new or new.count(b"\n") != current.count(b"\n"):
+            problems.append(f"{nn}: --apply output is not line-neutral LF")
+        if nn in CITED:
+            n = CITED[nn] - 1
+            if new.split(b"\n")[n] != current.split(b"\n")[n]:
+                problems.append(f"{nn}: --apply would change cited line {CITED[nn]}")
+        if nn == "43" and not post_state(new):
+            problems.append("43: --apply output fails post_state")
+        outputs[nn] = new
+    for p in problems:
+        print("PROBLEM", p)
+    if problems:
+        print("NOTHING WRITTEN")
+        return 1
+    for nn, path in FILES.items():
+        (ROOT / path).write_bytes(outputs[nn])
+        print(f"APPLIED {nn}: {len(results[nn]['edits'])} lines")
+    return 0
+
+
+def run_check(pending_ok: bool) -> int:
+    baselines, results = compute()
+    problems = figure_problems(results)
+    map_file = ROOT / MAP_PATH
+    map_text = map_file.read_bytes().decode("utf-8") if map_file.exists() else ""
+    if map_text != render_map(results):
+        problems.append("50-NYQUIST-MAP.md differs from the recomputation")
+    pending_all = []
+    for nn, path in FILES.items():
+        data = (ROOT / path).read_bytes()
+        problems += count_problems(nn, data)
+        if nn in CITED:
+            n = CITED[nn] - 1
+            if data.split(b"\n")[n] != baselines[nn].encode("utf-8").split(b"\n")[n]:
+                problems.append(f"{nn}: cited line {CITED[nn]} differs from BASELINE_COMMIT")
+        if nn == "43" and not post_state(data):
+            problems.append("43: post_state fails")
+        current = data.decode("utf-8")
+        res = results[nn]
+        expected = apply_edits(baselines[nn], res["edits"])
+        has_gap = not res["sets"]
+        found, pending = changed_line_problems(
+            nn, current, baselines[nn], expected, set(res["edits"]), has_gap
+        )
+        problems += found
+        pending_all += pending
+        problems += stale_problems(nn, map_text, current, res)
+    for p in pending_all:
+        print("PENDING", p)
+    if pending_all and not pending_ok:
+        problems += [f"{p} (no --pending-ok)" for p in pending_all]
+    for p in problems:
+        print("PROBLEM", p)
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+# ---------------------------------------------------------------- self-test
+
+SYN_HEADER = "| Task | Automated Command | File Exists | Status |"
+
+
+def synthetic(rows: list[str]) -> str:
+    return "\n".join([
+        "---", "nyquist_compliant: false", "wave_0_complete: false", "---", "",
+        "## Per-Task Verification Map", "", SYN_HEADER, "|---|---|---|---|", *rows, "",
+        "## Wave 0 Requirements", "", "- [ ] `tests/test_x.py`", "",
+        "## Validation Sign-Off", "", "- [ ] `nyquist_compliant: true` set in frontmatter", "",
+        "**Approval:** pending", "",
+    ])
+
+
+def fake(extra: list[tuple[str, str]] = ()) -> Context:
+    evidence = {"tests/test_x.py": [("test_a[1]", "PASSED"), ("test_a[2]", "PASSED"), *extra]}
+    return Context(evidence, ["tests/test_x.py"], {"tests/test_x.py": "def test_a(p):\n"})
+
+
+ROW_A = f"| t1 | `tests/test_x.py::test_a` | {W0} | \u2b1c pending |"
+
+
+def self_test() -> int:
+    cases = {}
+    res = analyse(synthetic([ROW_A]), fake())
+    cases["n1"] = res["rows"][0]["maps"] and res["sets"] and GREEN in res["edits"][10]
+
+    res = analyse(synthetic([ROW_A]), fake([("test_a[3]", "FAILED")]))
+    r = res["rows"][0]
+    cases["n2"] = not r["maps"] and r["reasons"][0].startswith("failing: ") and not res["sets"]
+
+    res = analyse(synthetic([f"| t2 | 40-03-PLAN.md Task 1 verify | {TICK} | {GREEN} |"]), fake())
+    r = res["rows"][0]
+    cases["n3"] = not r["maps"] and r["reasons"] == ["no test reference"] and r["stale"]
+
+    base = synthetic([ROW_A])
+    res = analyse(base, fake())
+    exp = apply_edits(base, res["edits"])
+    clean, _ = changed_line_problems("44", exp, base, exp, set(res["edits"]), False)
+    bad = exp.replace("## Wave 0 Requirements", "## Wave 0 Requirementz")
+    found, _ = changed_line_problems("44", bad, base, exp, set(res["edits"]), False)
+    cases["n4"] = clean == [] and len(found) == 1
+
+    real43 = at_commit(BASELINE_COMMIT, FILES["43"])
+    lines = real43.split(b"\n")
+    lines[64] = lines[64] + b" " + NEW_NAME
+    cases["n5"] = post_state(real43) and not post_state(b"\n".join(lines))
+
+    real40 = at_commit(BASELINE_COMMIT, FILES["40"])
+    lines = real40.split(b"\n")
+    del lines[19]
+    cases["n6"] = count_problems("40", real40) == [] and bool(
+        count_problems("40", b"\n".join(lines))
+    )
+
+    row = f"| t3 | `tests/test_x.py::test_a` | {TICK} | {GREEN} |"
+    text = synthetic([row])
+    res = analyse(text, fake([("test_a[3]", "FAILED")]))
+    full = render_map({"44": res})
+    cut = full.replace("- 44-VALIDATION.md:10\n", "")
+    cases["n7"] = (
+        res["rows"][0]["stale"] and "- 44-VALIDATION.md:10" in full
+        and stale_problems("44", full, text, res) == []
+        and bool(stale_problems("44", cut, text, res))
+    )
+
+    real44 = at_commit(BASELINE_COMMIT, FILES["44"]).decode("utf-8")
+
+    def last(new: str, has_gap: bool) -> list[str]:
+        lines = real44.split("\n")
+        lines[-2] = new
+        return changed_line_problems("44", "\n".join(lines), real44, real44, set(), has_gap)[0]
+
+    form = RESIDUAL_PREFIX + "44): Accept as ruled residuals"
+    cases["n8"] = last(form, True) == [] and bool(last("**Approval:** done", True))
+    cases["n9"] = bool(last(RESIDUAL_PREFIX + "44): accepted by me", True))
+    cases["n10"] = bool(last(RESIDUAL_PREFIX + "45): Accept as ruled residuals", True))
+    cases["n11"] = bool(last(COMPLIANT_FORM, True)) and last(COMPLIANT_FORM, False) == []
+
+    for name, ok in cases.items():
+        print(f"{name} {'ok' if ok else 'FAILED'}")
+    passed = sum(bool(v) for v in cases.values())
+    print(f"SELF-TEST {passed}/11")
+    return 0 if passed == 11 and len(cases) == 11 else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv == ["--map"]:
+        return run_map()
+    if argv == ["--apply"]:
+        return run_apply()
+    if argv in ([], ["--pending-ok"]):
+        return run_check(pending_ok=bool(argv))
+    print("usage: [--self-test | --map | --apply | --pending-ok]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -54,6 +54,24 @@ The executor stopped on a guard denial: a read-only grep whose pattern contained
 
 **Free-text notes (verbatim):** none
 
+## R50-11, header "EMS #2"
+
+The six initial plans are complete (50-06 at 1a0d10f762). The plan check's W10 left the ordering of
+EMS record #2 as an open item for the re-plan (`50-06-SUMMARY.md`). One question was asked in the
+main session on 2026-11-06, before the re-plan.
+
+**Question as asked:** Re-plan ordering (W10). All 13 expected failures were kept, so no HXF fix plan is needed. The remaining Phase 50 work is: the D50-04 constant (equal to EXPECTED_FAILED_IDS, in order, as R50-06 says when all are kept), your EMS record #2, the R50-07 extra run over the VALIDATION-named test files, the D50-15 gate run, and the D50-13 Nyquist pass with its end checkpoint. D50-14 places record #2 'after the last' HXF plan. R50-05 put record #1 before 50-01 precisely so the EMS-reading runs fall inside the bracket. Both the R50-07 run and the D50-15 gate run tests that read the EMS tree read-only (the 13-id files, DEMO-0). Where does EMS record #2 go?
+
+**Options offered, in order:**
+
+- `After the gate (Recommended)` -- "Order: D50-04 constant plan, then the R50-07 run, then the D50-15 gate, then your `!` EMS record #2, then Nyquist and its end checkpoint. Every EMS-reading Phase 50 run then falls between record #1 and record #2, and the two records must be equal for SC4."
+- `After the constant, as D50-14 reads` -- "Record #2 comes right after the D50-04 constant plan, the last HXF plan. The R50-07 run and the D50-15 gate fall outside the bracket, and that is disclosed in the record."
+- `Both points` -- "Record #2 after the constant, plus record #3 after the gate. All three must be equal."
+
+**Option selected (verbatim):** "After the gate (Recommended)"
+
+**Free-text notes (verbatim):** none
+
 **Not covered by R50-09:** the timed `demo0_summary` build ran 333.37 s, against prior figures of
 178.6-190.6 s and the 180 s bound. 50-PREREGISTRATION.md § A registers the seconds as a
 measurement, not a prediction. The diagnosis records the figure without claiming a cause. It goes

@@ -263,3 +263,28 @@ single file.
 - The 60-minute ceiling is judged on the last measurement recorded in the manifest, not live.
 - No test ties the manifest's recorded figures to the measurement record (D40-02).
 - Tests added after the frozen commit run in gates and in no shard run until the next measurement.
+- CR40R4-09 (`40-REVIEW-R4.md:313`): `union-check` does not tie the runs to the manifest. One
+  unsharded run of the whole tree, or two shard outputs whose file lists were swapped, still give
+  `PROBLEMS 0`; a swap is caught later, by the outside-files check of `measure-record`.
+- CR40R4-10 (`40-REVIEW-R4.md:329`): a committed record's `output_sha256` values are checked only
+  as 64 hex characters. The tool's command test compares each value with its output file's bytes
+  when a record is written, but nothing compares a committed record's values with the output files
+  or with the SHA256 lines a run's notes quote.
+- CR40R4-11 (`40-REVIEW-R4.md:341`): `CEILING` and `REFUSED` share exit 1, and only the printed
+  text tells them apart. `CEILING` keeps exit 1 (D50-09).
+- CR40R4-12 (`40-REVIEW-R4.md:351`): the record holds one `measured_on`. In a two-pass record the
+  pass-2 date replaces the pass-1 date, though the two passes can fall on different days.
+- CR40R4-13 (`40-REVIEW-R4.md:361`): `measure-record` writes the three under-counted files and its
+  statements (among them `run_order`, `demo0_pass` and `manifest`) as fixed text that the tool
+  cannot check against the run, and `--phase` defaults to `40`.
+- CR40R4-14 (`40-REVIEW-R4.md:380`): `--weights-out` without `--estimates` can write a table that
+  does not reproduce the assignment, because the table holds rounded seconds and the assignment
+  uses the raw ones. This procedure always passes `--estimates`.
+- CR40R5-03 (`40-REVIEW-R5.md:225`): a prior record from a pass that needed no second pass is
+  accepted as the prior of a pass 2. The route and order rules of the measuring plan are the
+  checks that apply.
+- CR40R4-17 (`40-REVIEW-R4.md:415`): the re-sharding rule's one re-assignment is made only through
+  a signed manifest edit for the phase, because the manifest is a pinned file.
+- CR40R4-15 (`40-REVIEW-R4.md:390`): the `PROBLEMS 0` of `collect-check` means the six shards
+  partition the whole tree only when the whole count is not zero. Since plan 50-04 the tool also
+  reports an empty whole list as a problem.

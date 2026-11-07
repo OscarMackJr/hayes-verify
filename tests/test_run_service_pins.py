@@ -230,6 +230,32 @@ def test_the_crlf_allowlist_is_load_bearing(
     assert pin_problems(pair, pair_committed, working) == []
 
 
+# CR50-W2; R50-15 ("Fix all three in the gap plan (Recommended)", whose text names "a
+# value-and-length pin"); R50-17 ("Pin only, as R50-15 named (Recommended)"). An independent
+# literal of the seven src files the 50-14 planner measured `i/lf w/crlf` with
+# `git ls-files --eol -- src`, sorted. It is written apart from the allowlist on purpose, so
+# that a widened, shortened or reordered allowlist fails the pin below.
+CRLF_ALLOWLIST_PINNED: Final[tuple[str, ...]] = (
+    "src/hayes_verify/aa4_git_object_provider.py",
+    "src/hayes_verify/aa4_github_app_launcher.py",
+    "src/hayes_verify/aa4_live_runtime.py",
+    "src/hayes_verify/aa4_real_evidence.py",
+    "src/hayes_verify/aa4_run_orchestration.py",
+    "src/hayes_verify/stream_adapter_aa4.py",
+    "src/hayes_verify/stream_adapter_cpp3.py",
+)
+
+
+def test_the_crlf_allowlist_is_the_seven_measured_paths() -> None:
+    """CR50-W2, R50-15, R50-17: `CRLF_WORKING_TREE_ALLOWLIST` equals the independent literal
+    `CRLF_ALLOWLIST_PINNED`, holds seven distinct paths, and is sorted. Whether each entry is
+    still LF at HEAD and CRLF on disk is not checked here (R50-17, carried to Phase 51)."""
+    assert CRLF_WORKING_TREE_ALLOWLIST == CRLF_ALLOWLIST_PINNED
+    assert len(CRLF_WORKING_TREE_ALLOWLIST) == 7
+    assert len(set(CRLF_WORKING_TREE_ALLOWLIST)) == 7
+    assert list(CRLF_WORKING_TREE_ALLOWLIST) == sorted(CRLF_WORKING_TREE_ALLOWLIST)
+
+
 def test_every_pinned_file_has_its_opening_blob_at_head() -> None:
     """IN41-05 (HEAD leg, D50-07): every pinned path's blob at HEAD equals its blob at the
     opening commit. Blobs are read through the four-verb git reader only; this test starts no

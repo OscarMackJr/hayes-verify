@@ -142,17 +142,13 @@ LITERAL_LOOKUP_RULE_ARMED = True
 FROM_OS_IMPORT_RULE_ARMED = True  # (a) `from os import` only OS_ATTRIBUTE_ALLOWLIST names
 OS_REEXPORT_RULE_ARMED = True  # (b) no attribute or `from`-import named `os` or `_os`
 NAMESPACE_BINDING_RULE_ARMED = True  # (c) one direct binding, subscript use only
-# D50-11 R5-IN42-02/03, ruling R50-03 "Scope both, keep :1826 leg": rule (c) resolves each load,
-# and `_bindings_of` counts, in the binding scope, and reports a double binding once. Read by
-# `namespace_binding_problems` and `_bindings_of`. Only the namespace scope rule's load-bearing
-# test clears it, in memory, through `monkeypatch`; cleared, the P0 module-wide rule applies.
-NAMESPACE_SCOPE_RESOLUTION_ARMED: Final = True
-# 50-REVIEW.md CR50-C1, ruling R50-14: under the scope resolution above, a load in a default, an
-# annotation or a decorator is judged in the enclosing scope, and a `global` or `nonlocal`
-# declaration resolves outward. Read by `_bindings_of` and `_resolving_scope`. Only
-# `test_the_namespace_evaluation_scope_rule_is_load_bearing` clears it, in memory, through
-# `monkeypatch`; cleared, the R50-03 rule applies unchanged.
-NAMESPACE_EVALUATION_SCOPE_ARMED: Final = True
+# D50-11 R5-IN42-03, kept under R50-25: a name bound more than once is reported once. Only
+# `test_the_namespace_scope_rule_is_load_bearing` clears it, in memory, through `monkeypatch`;
+# cleared, every binding reports, as at P0
+NAMESPACE_REPORT_ONCE_ARMED: Final = True
+# R50-26: a namespace call bound in a class body is reported, whatever the target. Only
+# `test_the_namespace_scope_rule_is_load_bearing` clears it, in memory, through `monkeypatch`
+NAMESPACE_CLASS_BODY_RULE_ARMED: Final = True
 # R5 (ruling R5 Q1). Each flag is read by one rule; only
 # `test_the_round_five_rules_are_load_bearing` clears them, in memory, through `monkeypatch`.
 OS_LOOKUP_KEY_RULE_ARMED = True  # (b) no literal `getattr` or namespace key `os` or `_os`
@@ -652,174 +648,28 @@ def _bound_names(node: ast.AST) -> list[str]:
     return []
 
 
-def _signature_args(
-    function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda,
-) -> list[ast.arg]:
-    """R50-14: the parameters of a def or lambda, by every parameter form."""
-    args = function.args
-    found = [*args.posonlyargs, *args.args, args.vararg, *args.kwonlyargs, args.kwarg]
-    return [arg for arg in found if arg is not None]
+def _bindings_of(name: str, scope: ast.AST) -> int:
+    """How many times `name` is bound anywhere inside `scope`, by any binding form."""
+    return sum(_bound_names(node).count(name) for node in ast.walk(scope))
 
 
-def _enclosing_parts(
-    function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda,
-) -> list[ast.AST]:
-    """R50-14: the expressions of a def or lambda that Python evaluates in the enclosing scope:
-    its decorators, its defaults, its return annotation and each parameter annotation."""
-    args = function.args
-    parts: list[ast.AST] = list(getattr(function, "decorator_list", ()))
-    parts.extend(args.defaults)
-    parts.extend(default for default in args.kw_defaults if default is not None)
-    returns = getattr(function, "returns", None)
-    if returns is not None:
-        parts.append(returns)
-    parts.extend(arg.annotation for arg in _signature_args(function) if arg.annotation is not None)
-    return parts
-
-
-def _own_nodes(scope: ast.AST) -> list[ast.AST]:
-    """R50-14: the nodes whose bindings belong to `scope`. A nested def or lambda contributes
-    only the parts evaluated in `scope`, and a parameter is not descended into."""
-    stack: list[ast.AST]
-    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-        body = scope.body
-        stack = [*_signature_args(scope), *(body if isinstance(body, list) else [body])]
-    else:
-        stack = list(ast.iter_child_nodes(scope))
-    nodes: list[ast.AST] = []
-    while stack:
-        node = stack.pop()
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            stack.extend(_enclosing_parts(node))
-            continue
-        nodes.append(node)
-        if not isinstance(node, ast.arg):
-            stack.extend(ast.iter_child_nodes(node))
-    return nodes
-
-
-def _declaration(name: str, scope: ast.AST) -> str | None:
-    """R50-14: `"global"` or `"nonlocal"` when `scope` declares `name` so, otherwise `None`."""
-    for node in _own_nodes(scope):
-        if isinstance(node, ast.Global) and name in node.names:
-            return "global"
-        if isinstance(node, ast.Nonlocal) and name in node.names:
-            return "nonlocal"
-    return None
-
-
-def _own_count(name: str, scope: ast.AST) -> int:
-    """R50-14: how many times `scope`'s own nodes bind `name`, declarations not counted."""
-    return sum(
-        _bound_names(node).count(name)
-        for node in _own_nodes(scope)
-        if not isinstance(node, (ast.Global, ast.Nonlocal))
-    )
-
-
-def _evaluated_bindings_of(name: str, scope: ast.AST) -> int:
-    """R50-14: the bindings of `name` that belong to `scope`. A scope that declares the name
-    `global` or `nonlocal` counts 0, and its stores count against the module (for `global`) or
-    against an enclosing function that binds the name (for `nonlocal`). Counting a `nonlocal`
-    store against more than one function only over-reports, which fails closed."""
-    if _declaration(name, scope) is not None:
-        return 0
-    count = _own_count(name, scope)
-    if count or isinstance(scope, ast.Module):
-        redirect = "global" if isinstance(scope, ast.Module) else "nonlocal"
-        count += sum(
-            _own_count(name, nested)
-            for nested in ast.walk(scope)
-            if nested is not scope
-            and isinstance(nested, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
-            and _declaration(name, nested) == redirect
-        )
-    return count
-
-
-def _evaluation_scope(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.AST:
-    """R50-14: the function, lambda or module that evaluates `node`. A node inside a def's or
-    lambda's arguments, decorators or return annotation is evaluated in the enclosing scope."""
-    child, current = node, parents.get(node)
+def _bound_in_class_body(call: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    """R50-26: `call` is the value of a binding whose nearest enclosing def, lambda or class is a
+    class, so the binding is a class attribute."""
+    binding = parents.get(call)
+    if not (
+        isinstance(binding, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr))
+        and binding.value is call
+    ):
+        return False
+    current = parents.get(binding)
     while current is not None:
         if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            if (
-                child is current.args
-                or any(child is entry for entry in getattr(current, "decorator_list", ()))
-                or child is getattr(current, "returns", None)
-            ):
-                child, current = current, parents.get(current)
-                continue
-            return current
-        if isinstance(current, ast.Module):
-            return current
-        child, current = current, parents.get(current)
-    return node
-
-
-def _evaluated_resolving_scope(
-    name: str, node: ast.AST, parents: dict[ast.AST, ast.AST]
-) -> ast.AST:
-    """R50-14: the scope a load of `name` at `node` resolves to, starting from the scope that
-    evaluates it. A `global` declaration resolves to the module, and a `nonlocal` one skips the
-    declaring scope, which binds nothing."""
-    scope = _evaluation_scope(node, parents)
-    while not isinstance(scope, ast.Module):
-        if _declaration(name, scope) == "global":
-            while not isinstance(scope, ast.Module):
-                enclosing = _binding_scope(scope, parents)
-                if enclosing is scope:
-                    break
-                scope = enclosing
-            return scope
-        if _bindings_of(name, scope) != 0:
-            break
-        enclosing = _binding_scope(scope, parents)
-        if enclosing is scope:
-            break
-        scope = enclosing
-    return scope
-
-
-def _bindings_of(name: str, scope: ast.AST) -> int:
-    """How many times `name` is bound in `scope`, by any binding form. With
-    `NAMESPACE_EVALUATION_SCOPE_ARMED` cleared, the R50-03 count applies: `scope`'s own body,
-    stopping at a nested function or lambda, which is its own binding scope. Under R50-14, the
-    evaluated count applies: a nested def's defaults, decorators and annotations count in the
-    enclosing scope, a scope declaring the name `global` or `nonlocal` counts 0, and its stores
-    count outward (docstring rewritten under R50-14, as R50-04 and R50-08 rewrote it)."""
-    if not NAMESPACE_SCOPE_RESOLUTION_ARMED:
-        return sum(_bound_names(node).count(name) for node in ast.walk(scope))
-    if NAMESPACE_EVALUATION_SCOPE_ARMED:
-        return _evaluated_bindings_of(name, scope)
-    count = 0
-    stack: list[ast.AST] = [scope]
-    while stack:
-        node = stack.pop()
-        count += _bound_names(node).count(name)
-        stack.extend(
-            child
-            for child in ast.iter_child_nodes(node)
-            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
-        )
-    return count
-
-
-def _resolving_scope(name: str, node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.AST:
-    """The scope a load of `name` at `node` resolves to. With `NAMESPACE_EVALUATION_SCOPE_ARMED`
-    cleared, R50-03 applies: the innermost enclosing binding scope that binds `name` in its own
-    body, or the module. Under R50-14, the load starts from the scope that evaluates it, a
-    `global` declaration resolves to the module, and a `nonlocal` one skips the declaring
-    scope."""
-    if NAMESPACE_EVALUATION_SCOPE_ARMED:
-        return _evaluated_resolving_scope(name, node, parents)
-    scope = _binding_scope(node, parents)
-    while not isinstance(scope, ast.Module) and _bindings_of(name, scope) == 0:
-        enclosing = _binding_scope(scope, parents)
-        if enclosing is scope:
-            break
-        scope = enclosing
-    return scope
+            return False
+        if isinstance(current, ast.ClassDef):
+            return True
+        current = parents.get(current)
+    return False
 
 
 def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[str]:
@@ -828,11 +678,12 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
     `name = globals()` assignment. That name is bound once in its scope and never re-bound, and
     it is loaded only as the value of a subscript, so no other name is bound to it. No attribute
     of a namespace call or a namespace-bound name is taken (`.get`, `.copy`, `.update`, ...).
-    `vars(x)` or `locals(x)` with an argument is another object's namespace and fails."""
+    `vars(x)` or `locals(x)` with an argument is another object's namespace and fails.
+    R50-26: a namespace call bound in a class body is reported as 'namespace bound in a class
+    body', whatever the target."""
     if not NAMESPACE_BINDING_RULE_ARMED:
         return []
-    # R50-03: each name maps to the scopes where it is bound to a namespace call.
-    bound: dict[str, set[ast.AST]] = {}
+    bound: set[str] = set()
     problems: list[str] = []
     for node in ast.walk(tree):
         if not _is_namespace_call(node):
@@ -841,6 +692,8 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
         if node.args or node.keywords:
             problems.append(f"namespace call with an argument: {node.func.id}")
         parent = parents.get(node)
+        if NAMESPACE_CLASS_BODY_RULE_ARMED and _bound_in_class_body(node, parents):
+            problems.append("namespace bound in a class body")
         if isinstance(parent, ast.Subscript) and parent.value is node:
             continue
         if isinstance(parent, ast.Attribute) and parent.value is node:
@@ -853,12 +706,11 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
             and isinstance(parent.targets[0], ast.Name)
         ):
             name = parent.targets[0].id
-            scope = _binding_scope(parent, parents)
-            bound.setdefault(name, set()).add(scope)
-            if _bindings_of(name, scope) != 1:
+            bound.add(name)
+            if _bindings_of(name, _binding_scope(parent, parents)) != 1:
                 message = f"namespace name bound more than once: {name}"
-                # R5-IN42-03: reported once per name (every binding reports when disarmed).
-                if message not in problems or not NAMESPACE_SCOPE_RESOLUTION_ARMED:
+                # R5-IN42-03 (D50-11), kept under R50-25: reported once per name.
+                if message not in problems or not NAMESPACE_REPORT_ONCE_ARMED:
                     problems.append(message)
             continue
         problems.append(
@@ -866,12 +718,6 @@ def namespace_binding_problems(tree: ast.AST, parents: dict[ast.AST, ast.AST]) -
         )
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Name) and node.id in bound and isinstance(node.ctx, ast.Load)):
-            continue
-        if (
-            NAMESPACE_SCOPE_RESOLUTION_ARMED
-            and _resolving_scope(node.id, node, parents) not in bound[node.id]
-        ):
-            # R5-IN42-02: the load resolves to a scope where the name is not namespace-bound.
             continue
         parent = parents.get(node)
         if isinstance(parent, ast.Subscript) and parent.value is node:
@@ -2026,9 +1872,10 @@ def test_the_round_five_rules_are_load_bearing(
     assert twice_expected in record_mutation_problems(twice)
 
 
-# D50-11 R5-IN42-02/03 (R50-03): the plants of the scope-resolved rule (c). Research's plant
-# (50-RESEARCH.md:501-508) and the review's reproduction (42-REVIEW-5.md:210-212) each police a
-# name in a scope where it is not bound to a namespace call.
+# D50-11 R5-IN42-02/03: research's plant (50-RESEARCH.md:501-508) and the review's reproduction
+# (42-REVIEW-5.md:210-212) are the R5-IN42-02 shapes, a name bound to a namespace call in one
+# scope and re-used in another. P0's rule (c), restored by ruling R50-25, reports them, which
+# fails closed; that false positive is accepted as debt under R50-25.
 NAMESPACE_IN_ANOTHER_SCOPE: Final[str] = (
     "def f():\n"
     "    namespace = globals()\n"
@@ -2050,29 +1897,41 @@ NAMESPACE_ATTRIBUTE_IN_ITS_SCOPE: Final[str] = (
 NAMESPACE_NAME_BOUND_TWICE: Final[str] = (
     'def k():\n    n = globals()\n    n = globals()\n    return n["x"]\n'
 )
-# 50-REVIEW.md CR50-C1, ruling R50-14 "Gap plan: fix in Phase 50 (Recommended)": the five plants
-# the R50-03 rule passed with `[]`. Each loads the namespace-bound name from a parameter default,
-# a lambda default, a decorator, or a scope that declares it `global` or `nonlocal`.
-NAMESPACE_CR50_C1_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = (
+# Ruling R50-25 "Revert rule (c) to P0 (Recommended)": every scope escape found in review is a
+# must-fail plant that P0's rule (c) reports: 50-REVIEW.md CR50-C1 (the `c1_` rows, copied from
+# the R50-14 plants), 50-REVIEW-R2.md CR50R2-C1/C2 (the `r2_` rows), the plan-check findings W7
+# and B1 under R50-23 (the `comp_` rows) and the class-body family under R50-25 (the `class_`
+# rows). Each reaches `os` when run. The class-attribute plants are the round-3 plan check's B1
+# under ruling R50-26 "Add one fail-closed rule in 50-15 (Recommended)": P0 and the R50-03 rule
+# both give `[]` for each, and only the class-body rule reports them.
+NAMESPACE_SCOPE_ESCAPE_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = (
     (
-        "default",
+        "c1_default",
         (
             "namespace = globals()\n"
             "def g(namespace=namespace):\n"
             '    return namespace.get("o" + "s")\n'
         ),
-        ("namespace used other than as a subscript value: namespace",),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
     ),
     (
-        "lambda",
+        "c1_lambda",
         (
             "namespace = globals()\n"
             'f = lambda namespace=namespace: namespace.get("os")\n'
         ),
-        ("namespace used other than as a subscript value: namespace",),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
     ),
     (
-        "decorator",
+        "c1_decorator",
         (
             "namespace = globals()\n"
             '@namespace.get("os").__class__\n'
@@ -2080,10 +1939,14 @@ NAMESPACE_CR50_C1_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = 
             "    namespace = 0\n"
             "    return namespace\n"
         ),
-        ("attribute of a namespace: get",),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
     ),
     (
-        "global",
+        "c1_global",
         (
             "namespace = globals()\n"
             "def g():\n"
@@ -2098,7 +1961,7 @@ NAMESPACE_CR50_C1_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = 
         ),
     ),
     (
-        "nonlocal",
+        "c1_nonlocal",
         (
             "def f():\n"
             "    namespace = globals()\n"
@@ -2114,6 +1977,279 @@ NAMESPACE_CR50_C1_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = 
             "attribute of a namespace: get",
         ),
     ),
+    (
+        "r2_lambda_default",
+        (
+            "namespace = globals()\n"
+            'def g(f=lambda: namespace.get("o" + "s")):\n'
+            "    namespace = 0\n"
+            "    return f\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "r2_lambda_decorator",
+        (
+            "namespace = globals()\n"
+            '@(lambda fn: namespace.get("o" + "s"))\n'
+            "def g():\n"
+            "    namespace = 0\n"
+            "    return namespace\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "r2_lambda_kw_default",
+        (
+            "namespace = globals()\n"
+            "def g(*, f=lambda: namespace.copy()):\n"
+            "    namespace = 0\n"
+            "    return f\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: copy",
+        ),
+    ),
+    (
+        "r2_lambda_beside_param",
+        (
+            "namespace = globals()\n"
+            'def g(namespace=None, f=lambda: namespace.get("os")):\n'
+            "    return f\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "r2_lambda_own_default",
+        (
+            "namespace = globals()\n"
+            'h = lambda namespace=0, f=lambda: namespace.get("os"): f\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "r2_type_param_bound",
+        (
+            "namespace = globals()\n"
+            'def g[T: namespace.get("os")]():\n'
+            "    namespace = 0\n"
+            "    return namespace\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "comp_in_body",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    [namespace for namespace in ()]\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "comp_in_nested_default",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    def g(x=[namespace for namespace in ()]):\n"
+            "        pass\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "comp_in_type_param_bound",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    def g[T: [namespace for namespace in ()]]():\n"
+            "        pass\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "namespace used other than as a subscript value: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "comp_reads_through_its_target",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            '    return [namespace.get("os") for namespace in (namespace,)]\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+            "namespace used other than as a subscript value: namespace",
+        ),
+    ),
+    (
+        "class_in_f_binds",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    class C:\n"
+            "        namespace = 0\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "class_in_f_method",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    class C:\n"
+            "        namespace = 0\n"
+            "        def m(self):\n"
+            '            return namespace.get("os")\n'
+            "    return C().m()\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "class_in_f_for_loop",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    class C:\n"
+            "        for namespace in ():\n"
+            "            pass\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "class_in_f_import",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    class C:\n"
+            "        import json as namespace\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "class_load_name",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    namespace = 0\n"
+            "    class C:\n"
+            '        x = namespace.get("os")\n'
+            "        namespace = 1\n"
+            "    return C.x\n"
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+    (
+        "class_with_comp_in_f",
+        (
+            "namespace = globals()\n"
+            "def f():\n"
+            "    class C:\n"
+            "        x = [0 for namespace in ()]\n"
+            '    return namespace.get("os")\n'
+        ),
+        (
+            "namespace name bound more than once: namespace",
+            "attribute of a namespace: get",
+        ),
+    ),
+)
+NAMESPACE_CLASS_BODY_PLANTS: Final[tuple[tuple[str, str, tuple[str, ...]], ...]] = (
+    (
+        "class_attr_folded",
+        (
+            "class C:\n"
+            "    namespace = globals()\n"
+            'x = C.namespace.get("o" + "s")\n'
+        ),
+        ("namespace bound in a class body",),
+    ),
+    (
+        "class_attr_literal",
+        (
+            "class C:\n"
+            "    namespace = globals()\n"
+            'x = C.namespace.get("os")\n'
+        ),
+        ("namespace bound in a class body",),
+    ),
+    (
+        "class_attr_in_function",
+        (
+            "def f():\n"
+            "    class C:\n"
+            "        namespace = globals()\n"
+            '    return C.namespace.get("o" + "s")\n'
+        ),
+        ("namespace bound in a class body",),
+    ),
+    (
+        "class_attr_via_self",
+        (
+            "class C:\n"
+            "    namespace = globals()\n"
+            "    def m(self):\n"
+            '        return self.namespace.get("o" + "s")\n'
+        ),
+        ("namespace bound in a class body",),
+    ),
+    (
+        "class_attr_values",
+        (
+            "class C:\n"
+            "    namespace = globals()\n"
+            "x = C.namespace.values()\n"
+        ),
+        ("namespace bound in a class body",),
+    ),
 )
 
 
@@ -2123,11 +2259,15 @@ def _namespace_rule_on(source: str) -> list[str]:
 
 
 def test_a_namespace_name_is_resolved_in_its_binding_scope() -> None:
-    """D50-11 R5-IN42-02/03 (R50-03): a load is policed only where it resolves to the scope that
-    binds the name to a namespace call, `_bindings_of` counts that scope's own body, and a name
-    bound twice is reported once. The positive control in the binding scope is still caught."""
-    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == []
-    assert _namespace_rule_on(NAMESPACE_SHADOWED_BY_A_PARAMETER) == []
+    """Ruling R50-25, rule (c) reverted to P0: `_bindings_of` counts a binding anywhere in its
+    binding scope, and loads are policed module-wide. The first two plants are the R5-IN42-02
+    false positive, which fails closed and is accepted as debt under R50-25. The name is kept
+    because the Nyquist baseline evidence selects it (50-15 orchestrator reading 2)."""
+    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == ["attribute of a namespace: get"]
+    assert _namespace_rule_on(NAMESPACE_SHADOWED_BY_A_PARAMETER) == [
+        "namespace name bound more than once: namespace",
+        "attribute of a namespace: get",
+    ]
     assert _namespace_rule_on(NAMESPACE_ATTRIBUTE_IN_ITS_SCOPE) == [
         "attribute of a namespace: get"
     ]
@@ -2136,55 +2276,70 @@ def test_a_namespace_name_is_resolved_in_its_binding_scope() -> None:
     ]
 
 
-def test_the_namespace_scope_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """R50-03, in memory only, through `monkeypatch`: with the scope resolution cleared, the P0
-    module-wide rule reports research's plant again; restored, it reports nothing."""
-    module = sys.modules[__name__]
-    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == []
-    monkeypatch.setattr(module, "NAMESPACE_SCOPE_RESOLUTION_ARMED", False)
-    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == ["attribute of a namespace: get"]
-    monkeypatch.undo()
-    assert _namespace_rule_on(NAMESPACE_IN_ANOTHER_SCOPE) == []
-
-
-def test_a_namespace_load_in_a_default_decorator_or_declared_scope_is_policed(
-    tmp_path: Path,
+def test_the_namespace_scope_rule_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """50-REVIEW.md CR50-C1, ruling R50-14: a load in a parameter default, a lambda default or a
-    decorator is judged in the enclosing scope, and a `global` or `nonlocal` declaration does not
-    bind the name. Each plant was `[]` under the R50-03 rule. Each now gives its expected list,
-    from rule (c) alone and from the whole record-mutation gate."""
-    for label, source, expected in NAMESPACE_CR50_C1_PLANTS:
+    """Rulings R50-25 and R50-26, S9, in memory only, through `monkeypatch`: each escape plant
+    gives its list. With `_bindings_of` forced to 1, only the bound-more-than-once message goes.
+    With `NAMESPACE_BINDING_RULE_ARMED` cleared, the whole gate gives `[]`. With
+    `NAMESPACE_REPORT_ONCE_ARMED` cleared, a name bound twice reports twice. With
+    `NAMESPACE_CLASS_BODY_RULE_ARMED` cleared, each class-attribute plant gives `[]`. Restored,
+    every plant gives its list again. The name is kept because the Nyquist baseline evidence
+    selects it (50-15 orchestrator reading 2)."""
+    module = sys.modules[__name__]
+    for label, source, expected in NAMESPACE_SCOPE_ESCAPE_PLANTS:
         assert _namespace_rule_on(source) == list(expected), label
-        path = tmp_path / f"cr50_c1_{label}.py"
+    monkeypatch.setattr(module, "_bindings_of", lambda name, scope: 1)
+    for label, source, expected in NAMESPACE_SCOPE_ESCAPE_PLANTS:
+        assert _namespace_rule_on(source) == [
+            p for p in expected if not p.startswith("namespace name bound more than once: ")
+        ], label
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "NAMESPACE_BINDING_RULE_ARMED", False)
+    for label, source, _expected in NAMESPACE_SCOPE_ESCAPE_PLANTS:
+        path = tmp_path / f"off_{label}.py"
+        path.write_text(_CLEAN_STORE + "\n\n" + source, encoding="utf-8")
+        assert record_mutation_problems(path) == [], label
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "NAMESPACE_REPORT_ONCE_ARMED", False)
+    assert _namespace_rule_on(NAMESPACE_NAME_BOUND_TWICE) == [
+        "namespace name bound more than once: n",
+        "namespace name bound more than once: n",
+    ]
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "NAMESPACE_CLASS_BODY_RULE_ARMED", False)
+    for label, source, _expected in NAMESPACE_CLASS_BODY_PLANTS:
+        assert _namespace_rule_on(source) == [], label
+    monkeypatch.undo()
+    for label, source, expected in (*NAMESPACE_SCOPE_ESCAPE_PLANTS, *NAMESPACE_CLASS_BODY_PLANTS):
+        assert _namespace_rule_on(source) == list(expected), label
+    assert _namespace_rule_on(NAMESPACE_NAME_BOUND_TWICE) == [
+        "namespace name bound more than once: n"
+    ]
+
+
+def test_every_scope_escape_found_in_review_is_reported_by_rule_c(tmp_path: Path) -> None:
+    """Ruling R50-25, rule (c) reverted to P0: every scope escape found in review is reported, by
+    rule (c) alone and by the whole record-mutation gate. The four families are 50-REVIEW.md
+    CR50-C1 (defaults, decorators, `global`, `nonlocal`), 50-REVIEW-R2.md CR50R2-C1/C2 (nested
+    lambdas, type-parameter bounds), the comprehension family (R50-23) and the class-body family
+    (R50-25)."""
+    for label, source, expected in NAMESPACE_SCOPE_ESCAPE_PLANTS:
+        assert _namespace_rule_on(source) == list(expected), label
+        path = tmp_path / f"escape_{label}.py"
         path.write_text(_CLEAN_STORE + "\n\n" + source, encoding="utf-8")
         assert record_mutation_problems(path) == list(expected), label
 
 
-def test_the_namespace_evaluation_scope_rule_is_load_bearing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """50-REVIEW.md CR50-C1, ruling R50-14, S9, in memory only, through `monkeypatch`: armed,
-    each CR50-C1 plant gives its list. With `NAMESPACE_EVALUATION_SCOPE_ARMED` cleared, the
-    R50-03 rule applies, each plant gives `[]`, and the four R50-03 plants give what they give
-    armed. Restored, each plant gives its list again."""
-    module = sys.modules[__name__]
-    kept = (
-        NAMESPACE_IN_ANOTHER_SCOPE,
-        NAMESPACE_SHADOWED_BY_A_PARAMETER,
-        NAMESPACE_ATTRIBUTE_IN_ITS_SCOPE,
-        NAMESPACE_NAME_BOUND_TWICE,
-    )
-    for label, source, expected in NAMESPACE_CR50_C1_PLANTS:
+def test_a_namespace_bound_in_a_class_body_is_reported(tmp_path: Path) -> None:
+    """Ruling R50-26, the round-3 plan check's B1: a namespace call bound in a class body is
+    reported as 'namespace bound in a class body', whatever the target, by rule (c) alone and by
+    the whole record-mutation gate. P0 and the R50-03 rule both gave `[]` for each plant."""
+    for label, source, expected in NAMESPACE_CLASS_BODY_PLANTS:
         assert _namespace_rule_on(source) == list(expected), label
-    armed = [_namespace_rule_on(source) for source in kept]
-    monkeypatch.setattr(module, "NAMESPACE_EVALUATION_SCOPE_ARMED", False)
-    for label, source, _expected in NAMESPACE_CR50_C1_PLANTS:
-        assert _namespace_rule_on(source) == [], label
-    assert [_namespace_rule_on(source) for source in kept] == armed
-    monkeypatch.undo()
-    for label, source, expected in NAMESPACE_CR50_C1_PLANTS:
-        assert _namespace_rule_on(source) == list(expected), label
+        path = tmp_path / f"class_body_{label}.py"
+        path.write_text(_CLEAN_STORE + "\n\n" + source, encoding="utf-8")
+        assert record_mutation_problems(path) == list(expected), label
 
 
 _MODULE_ALLOWLIST_LEGS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (

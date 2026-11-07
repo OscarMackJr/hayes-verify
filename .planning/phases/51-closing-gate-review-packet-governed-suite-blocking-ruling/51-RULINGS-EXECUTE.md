@@ -72,3 +72,25 @@ Asked in the same `AskUserQuestion` call as R51-07.
 **Option selected (verbatim):** "Accept as built (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-09, header "51-02 T3 devs"
+
+**The report.** The 51-02 executor completed Task 3 under R51-07 and R51-08 at 37bf9988b8 and
+reported four further departures from the plan text, numbered 8-11, all in its new files.
+
+**Orchestrator reproduction at 37bf9988b8.** `git show --name-status --format=` lists the ledger,
+`tests/test_v61_closing_gate.py` and `tests/v61_closing_gate.py` (M); `git diff --quiet bb31855066
+HEAD -- src scripts tests/v6_closing_gate.py tests/v6_closing_packet.py` gives `EXIT=0`; numstat from
+bb31855066 removes 0 lines from the ledger, `tests/suite_shards.json` and `tests/suite_estimates.json`;
+porcelain 269 (N0 268 plus the uncommitted SUMMARY).
+
+**Question as asked:** 51-02 Task 3 is committed at 37bf9988b8. Results: 10 passed in the gate file, 29 passed across the gate, line-length and partition files, and the items check prints PROBLEMS 0. All 25 questions are pinned. I checked that nothing in src/scripts or the v6 gate files changed and no line was removed. The executor reported four new departures from the plan, all in its new files. (8) The five Q11 quotes are held as literals in Q11_QUOTES, and a test checks each one byte-equal against the live slice at HEAD. Building them from git at import would make that check circular. (9) Extra assertions in the four new tests, for example exactly one QUOTE_BEGIN and one QUOTE_END per question, and set(QUESTIONS) == set(ITEM_IDS). (10) The plan did not set the question layout. The executor chose: lead sentence, QUOTE_BEGIN, the slice, QUOTE_END, then "Ratify or reopen this pick?" on its own line. This is the text you will see at the 51-11 gate. (11) The disarm record was measured by disarming each member's sweep in memory. How should these stand?
+
+**Options offered, in order:**
+
+- `Accept as built (Recommended)` -- "Keep all four. I record this as R51-09, commit the SUMMARY, track 51-02 by hand, and dispatch 51-03. You can still reword the Q11 layout at the gate."
+- `Hold for me` -- "Nothing more runs until you have looked at 37bf9988b8."
+
+**Option selected (verbatim):** "Accept as built (Recommended)"
+
+**Free-text notes (verbatim):** none

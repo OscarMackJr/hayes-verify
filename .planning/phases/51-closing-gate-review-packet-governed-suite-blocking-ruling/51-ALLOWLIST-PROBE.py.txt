@@ -1,0 +1,304 @@
+"""Phase 51 research probe: rule (c) allowlist prototype, measured in memory only.
+
+Run: ./.venv/Scripts/python.exe C:/Users/OMack/.../scratchpad/probe_allowlist.py
+Writes nothing to the repository.
+"""
+from __future__ import annotations
+
+import ast
+import importlib.util
+import sys
+from pathlib import Path
+
+REPO = Path("C:/temp/standars/hayes-verify")
+SP = Path(__file__).parent
+sys.path.insert(0, str(REPO / "tests"))
+sys.path.insert(0, str(REPO / "src"))
+sys.dont_write_bytecode = True
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+head = load("head_gates", REPO / "tests" / "test_run_service_store_gates.py")
+p0 = load("p0_gates", SP / "p0_store_gates.py")
+
+NAMESPACE_CALLS = frozenset({"globals", "vars", "locals"})
+BIND_NAME = "namespace"
+# What the real store uses today (measured by this probe, section 1 of the research):
+BINDER_FUNCTIONS = frozenset({"_identity_reaches", "_first_refusal"})
+LITERAL_KEYS = frozenset(
+    {
+        "_identity_of",
+        "_identity_walk_forms",
+        "_resolved_location_is_not_local",
+        "_identity_reaches",
+        "_is_repository_root",
+        "_first_refusal",
+    }
+)
+DYNAMIC_SITES = frozenset({("_first_refusal", "predicate_name")})
+ARMED = True
+
+
+def parents_of(tree):
+    out = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            out[child] = node
+    return out
+
+
+def enclosing_def(node, parents):
+    cur = parents.get(node)
+    while cur is not None:
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return cur
+        cur = parents.get(cur)
+    return None
+
+
+def bound_names(node):
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+        return [node.id]
+    if isinstance(node, ast.arg):
+        return [node.arg]
+    if isinstance(node, ast.alias):
+        return [node.asname or node.name]
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return [node.name] if node.name is not None else []
+    if isinstance(node, ast.MatchMapping):
+        return [node.rest] if node.rest is not None else []
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        return list(node.names)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [node.name]
+    if hasattr(ast, "TypeVar") and isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+        return [node.name]
+    return []
+
+
+def allowlist_problems(tree, parents, *, binders=None, keys=None, dynamic=None):
+    """Prototype. Scope-free: every check is on a node, its parent and its enclosing def name."""
+    binders = BINDER_FUNCTIONS if binders is None else binders
+    keys = LITERAL_KEYS if keys is None else keys
+    dynamic = DYNAMIC_SITES if dynamic is None else dynamic
+    if not ARMED:
+        return [], []
+    problems = []
+    inventory = []
+
+    def is_ns_call(n):
+        return isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in NAMESPACE_CALLS
+
+    def is_called_subscript(sub):
+        p = parents.get(sub)
+        return isinstance(p, ast.Call) and p.func is sub and isinstance(sub.ctx, ast.Load)
+
+    def key_ok(sub, fn_name):
+        sl = sub.slice
+        if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
+            return sl.value in keys
+        if isinstance(sl, ast.Name) and (fn_name, sl.id) in dynamic:
+            return True
+        return False
+
+    def key_text(sub):
+        sl = sub.slice
+        return repr(sl.value) if isinstance(sl, ast.Constant) else f"<{type(sl).__name__}:{getattr(sl, 'id', '?')}>"
+
+    binds = 0
+    for node in ast.walk(tree):
+        # R1: a namespace function name appears only as the callee of a call
+        if isinstance(node, ast.Name) and node.id in NAMESPACE_CALLS:
+            p = parents.get(node)
+            if not (isinstance(p, ast.Call) and p.func is node):
+                problems.append(f"namespace function used other than as a callee: {node.id}")
+        # R2: each namespace call has exactly one of two shapes
+        if is_ns_call(node):
+            fn = enclosing_def(node, parents)
+            fn_name = fn.name if fn is not None else None
+            if node.args or node.keywords:
+                problems.append(f"namespace call with an argument: {node.func.id}")
+                continue
+            p = parents.get(node)
+            if (
+                isinstance(p, ast.Subscript)
+                and p.value is node
+                and node.func.id == "globals"
+                and is_called_subscript(p)
+                and isinstance(p.slice, ast.Constant)
+                and key_ok(p, fn_name)
+            ):
+                inventory.append((fn_name, "call-subscript", key_text(p)))
+            elif (
+                isinstance(p, ast.Assign)
+                and p.value is node
+                and node.func.id == "globals"
+                and len(p.targets) == 1
+                and isinstance(p.targets[0], ast.Name)
+                and p.targets[0].id == BIND_NAME
+                and fn is not None
+                and fn_name in binders
+                and p in fn.body
+            ):
+                binds += 1
+                inventory.append((fn_name, "bind", BIND_NAME))
+            else:
+                problems.append("namespace call outside the allowlisted shapes")
+    # R3: the bound name is bound only by the allowlisted Assigns and loaded only as an allowlisted lookup
+    n_bindings = 0
+    for node in ast.walk(tree):
+        names = bound_names(node)
+        n_bindings += names.count(BIND_NAME)
+        if isinstance(node, ast.Attribute) and node.attr == BIND_NAME:
+            problems.append(f"attribute named {BIND_NAME}")
+        if isinstance(node, ast.Name) and node.id == BIND_NAME and isinstance(node.ctx, ast.Load):
+            p = parents.get(node)
+            fn = enclosing_def(node, parents)
+            fn_name = fn.name if fn is not None else None
+            if (
+                isinstance(p, ast.Subscript)
+                and p.value is node
+                and is_called_subscript(p)
+                and fn_name in binders
+                and key_ok(p, fn_name)
+            ):
+                inventory.append((fn_name, "name-subscript", key_text(p)))
+            else:
+                problems.append(f"namespace name used outside the allowlisted shapes: {BIND_NAME}")
+    # an allowlisted bind is one Name Store in one function; any other binding of the name is a problem
+    if n_bindings != binds:
+        problems.append(f"{BIND_NAME} bound {n_bindings} times, {binds} allowlisted")
+    # each binder function has exactly one bind
+    for name in binders:
+        count = sum(1 for i in inventory if i[0] == name and i[1] == "bind")
+        if count > 1:
+            problems.append(f"{name} binds {BIND_NAME} {count} times")
+    return sorted(set(problems)), sorted(inventory, key=lambda r: (str(r[0]), r[1], r[2]))
+
+
+STORE = (REPO / "src" / "hayes_verify" / "run_service_store.py").read_text(encoding="utf-8")
+tree = ast.parse(STORE)
+par = parents_of(tree)
+prob, inv = allowlist_problems(tree, par)
+print("== (a) real store, allowlist prototype")
+print("problems:", prob)
+for row in inv:
+    print("  ", row)
+print("HEAD rule on store:", head.namespace_binding_problems(tree, par))
+print("P0 rule on store:  ", p0.namespace_binding_problems(tree, p0._parents(tree)))
+print("HEAD whole gate on store:", head.record_mutation_problems(REPO / "src" / "hayes_verify" / "run_service_store.py"))
+
+print()
+print("== (b) what P0 / HEAD check (function bodies are in the research file); hasattr:")
+print("  P0 has class-body rule:", hasattr(p0, "_bound_in_class_body"), "| HEAD has:", hasattr(head, "_bound_in_class_body"))
+
+
+def rule_on(mod, src):
+    t = ast.parse(src)
+    return mod.namespace_binding_problems(t, mod._parents(t))
+
+
+def reaches_os(src):
+    ns = {"__name__": "plant"}
+    try:
+        exec("import os\n" + src, ns)
+    except Exception as exc:  # noqa: BLE001
+        return f"exec error {type(exc).__name__}"
+    import os as real_os
+
+    return "REACHES os" if ns.get("x") is real_os else "x is not os"
+
+
+SELF_KEY = {
+    "selfkey_globals": 'namespace = globals()\nx = globals()["namespace"].get("os")\n',
+    "selfkey_globals_folded": 'namespace = globals()\nx = globals()["namespace"].get("o" + "s")\n',
+    "selfkey_locals": 'def f():\n    namespace = locals()\n    return locals()["namespace"].get("os")\nx = f()\n',
+    "selfkey_vars": 'namespace = vars()\nx = vars()["namespace"].get("os")\n',
+    "selfkey_name": 'namespace = globals()\nx = namespace["namespace"].get("os")\n',
+    "selfkey_in_binder": (
+        "def _first_refusal(checks):\n"
+        "    namespace = globals()\n"
+        '    return namespace["namespace"].get("os")\n'
+        "x = _first_refusal(())\n"
+    ),
+    "selfkey_in_binder_os_key": (
+        "def _first_refusal(checks):\n"
+        "    namespace = globals()\n"
+        '    return namespace["os"]\n'
+        "x = _first_refusal(())\n"
+    ),
+}
+FAMILIES = {
+    "1 defaults/decorators": [k for k, *_ in head.NAMESPACE_SCOPE_ESCAPE_PLANTS if k.startswith("c1_")],
+    "2 lambdas & PEP695": [k for k, *_ in head.NAMESPACE_SCOPE_ESCAPE_PLANTS if k.startswith("r2_")],
+    "3 comprehensions": [k for k, *_ in head.NAMESPACE_SCOPE_ESCAPE_PLANTS if k.startswith("comp_")],
+    "4 class bodies": [k for k, *_ in head.NAMESPACE_SCOPE_ESCAPE_PLANTS if k.startswith("class_")],
+    "5 class attributes": [k for k, *_ in head.NAMESPACE_CLASS_BODY_PLANTS],
+    "6 self-key": list(SELF_KEY),
+}
+plants = {k: s for k, s, _ in head.NAMESPACE_SCOPE_ESCAPE_PLANTS}
+plants.update({k: s for k, s, _ in head.NAMESPACE_CLASS_BODY_PLANTS})
+plants.update(SELF_KEY)
+
+print()
+print("== (c) plants, each with 'import os' prepended")
+print(f"{'family':24} {'plant':34} {'P0':>3} {'HEAD':>4} {'ALLOW':>5} {'runtime':14}")
+fails = 0
+for fam, labels in FAMILIES.items():
+    for label in labels:
+        src = "import os\n" + plants[label]
+        t = ast.parse(src)
+        a = allowlist_problems(t, parents_of(t))[0]
+        hp = len(rule_on(head, src))
+        pp = len(rule_on(p0, src))
+        if not a:
+            fails += 1
+        print(f"{fam:24} {label:34} {pp:>3} {hp:>4} {len(a):>5} {reaches_os(plants[label])}")
+print("plants the allowlist leaves EMPTY:", fails)
+
+print()
+print("== extra shapes beyond the six families (allowlist rule alone / HEAD whole gate)")
+EXTRA = {
+    "alias_function": 'import os\ng = globals\nx = g()["os"]\n',
+    "builtins_globals": 'import os, builtins\nx = builtins.globals()["os"]\n',
+    "walrus_bind": 'import os\n(namespace := globals())\nx = namespace["os"]\n',
+    "annassign": 'import os\nnamespace: dict = globals()\nx = namespace["os"]\n',
+    "tuple_target": 'import os\nnamespace, y = globals(), 1\nx = namespace["os"]\n',
+    "bind_in_if": "def _first_refusal(c):\n    if c:\n        namespace = globals()\n    return namespace['_first_refusal']\n",
+    "second_bind_other_fn": "def _first_refusal(c):\n    namespace = globals()\n    return namespace['_first_refusal']\ndef other():\n    namespace = globals()\n    return namespace['_first_refusal']\n",
+    "star_args": "def f(*namespace):\n    return 1\n",
+    "for_target": "for namespace in ():\n    pass\n",
+    "with_target": "with open('x') as namespace:\n    pass\n",
+    "sys_modules_dict": 'import os, sys\nx = sys.modules[__name__].__dict__["os"]\n',
+}
+tmp = SP / "extra_plant.py"
+for label, src in EXTRA.items():
+    t = ast.parse(src)
+    a = allowlist_problems(t, parents_of(t))[0]
+    tmp.write_text("import os\n" + src, encoding="utf-8")
+    try:
+        whole = head.record_mutation_problems(tmp)
+    except Exception as exc:  # noqa: BLE001
+        whole = [f"error {type(exc).__name__}"]
+    print(f"{label:24} allow={len(a)} headgate={len(whole)}")
+tmp.unlink()
+
+print()
+print("== disarm legs (in memory)")
+ARMED = False
+pl = allowlist_problems(ast.parse("import os\n" + plants["selfkey_name"]), par)
+print("flag cleared -> self-key plant:", pl[0])
+ARMED = True
+# widen the key allowlist in memory: add "namespace" -> in-binder self-key plant must pass (proves the pin is load-bearing)
+t = ast.parse(SELF_KEY["selfkey_in_binder"])
+print("armed, in-binder self-key:", allowlist_problems(t, parents_of(t))[0])
+print("keys widened with 'namespace':", allowlist_problems(t, parents_of(t), keys=LITERAL_KEYS | {"namespace"})[0])
+print("binders emptied -> real store:", allowlist_problems(tree, par, binders=frozenset())[0][:2])
+print("real store armed:", allowlist_problems(tree, par)[0])

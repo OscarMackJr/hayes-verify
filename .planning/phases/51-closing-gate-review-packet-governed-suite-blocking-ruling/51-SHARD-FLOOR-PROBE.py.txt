@@ -1,0 +1,12 @@
+import json, runpy, sys
+from pathlib import Path
+sys.dont_write_bytecode=True
+root=Path("C:/temp/standars/hayes-verify")
+sys.path.insert(0,str(root/"tests"))
+import test_suite_shard_partition as p
+m=json.load(open(root/"tests/suite_shards.json"))
+for s in m["shards"]:
+    f=p.ast_floor(s["files"],root)
+    print(s["name"],"recorded",s["collected"],"floor",f,"margin",s["collected"]-f)
+fn="tests/test_run_service_store_gates.py"
+print([s["name"] for s in m["shards"] if fn in s["files"]])

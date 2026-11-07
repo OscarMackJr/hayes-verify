@@ -1,0 +1,39 @@
+"""Planner probe: run the five pinned-text sweeps and the two assessing sweeps over Q11 slices."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "src"))
+sys.dont_write_bytecode = True
+import v6_closing_gate as g  # noqa: E402
+import demo3_run_request_builder as builder  # noqa: E402
+import test_demo2_layer_confinement as confinement  # noqa: E402
+import v6_closing_packet as packet  # noqa: E402
+
+src = (ROOT / ".planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md")
+lines = src.read_bytes().decode("utf-8").split("\n")
+SLICES = {
+    "R44-98": (1779, 1788),
+    "R44-101": (1835, 1846),
+    "R44-102": (1863, 1883),
+    "R44-104": (1923, 1946),
+    "R44-118": (2213, 2216),
+}
+claude = packet.opening_claude_text(ROOT)
+for name, (a, b) in SLICES.items():
+    text = "\n".join(lines[a - 1:b])
+    stripped = text.replace("(Recommended)", "")
+    hits = {
+        "PREFERENCE_RE(raw)": bool(g.PREFERENCE_RE.search(text)),
+        "PREFERENCE_RE(no-Recommended)": [m.group(0) for m in g.PREFERENCE_RE.finditer(stripped)],
+        "AGENT_CONCLUSION": [m.group(0) for m in g.AGENT_CONCLUSION_PATTERN.finditer(text)],
+        "authorizing": builder.authorizing_text_problems(text),
+        "BARE_WORD": [m.group(0) for m in confinement.BARE_WORD.finditer(text)],
+        "DISCOVERY": [t for t in confinement.DISCOVERY_TOKENS if t in text],
+        "assessment": packet.assessment_problems(text)[:6],
+        "ruling_text": packet.ruling_text_problems(text, claude)[:6],
+    }
+    print(name, len(text))
+    for k, v in hits.items():
+        print("   ", k, v)

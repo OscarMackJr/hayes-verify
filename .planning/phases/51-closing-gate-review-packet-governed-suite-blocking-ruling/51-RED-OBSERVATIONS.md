@@ -127,3 +127,280 @@ shard-6 recorded 1735 floor 1678 margin 57
   and 1.4(d) exactly.
 - The store module gives problems `[]` and an inventory equal to the ten-row
   `STORE_NAMESPACE_SHAPES` pin (the first new test passes; no pin was widened).
+
+## 51-02 Task 1 -- inventory
+
+P0 `bb31855066`, N0 `268` (pre-registered 268). Agent-written; it rules on nothing.
+The DEBT_ALL counts reproduce the pre-registered figures (47 closed 4, 47 fixed 1, 48: 2,
+49: 26, 50: 36, 51 gate 35 = B6/B5 10 + B12 15 + B18 10, no clear owner 3; total 107); the script
+asserts each one and would print `PROBLEM` otherwise. Default mode printed `GATE ABSENT`, exit 1.
+
+`./.venv/Scripts/python.exe .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-ITEMS-CHECK.py.txt --inventory` (exit 0), verbatim:
+
+```
+G_P50 CR40-04 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-05 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-06 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-09 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-14 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-15 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-16 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-17 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-18 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-19 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40-20 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40-21 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40-22 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-08 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-09 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-10 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-11 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-12 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-13 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-14 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-15 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R4-16 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R4-17 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R7-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R7-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R7-04 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R8-01 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R8-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R8-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R8-04 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 The slowest shard, shard-4, ran 3586.83 s .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R5-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R5-04 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R5-06 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R5-07 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R5-08 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR40R5-09 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_B6 CR40R5-10 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 IN41-01 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 IN41-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 IN41-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 IN41-04 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 IN41-05 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 IN41-06 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 IN41-07 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 R2-IN42-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P47 R5-IN42-01 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 R5-IN42-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 R5-IN42-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P47 T-43-12 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-13 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P47 T-43-14 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-31 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-34 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-38 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-50 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P47 T-43-52 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-54 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-57 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-68 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-72 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-77 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-84 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-86 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 T-43-89 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P48 CR43-08 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P48 CR43-09 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR43-10 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR43-11 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43-IN-05 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43-IN-07 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P47 GC43-IN-08 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43B-IN-01 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43B-IN-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43C-IN-01 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43C-IN-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43C-IN-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43D-IN-01 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43D-IN-02 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43D-IN-03 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 GC43D-IN-04 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 UR44-07 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-96 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-97 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-99 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-100 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-103 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-105 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-113 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-114 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-115 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 R44-119 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45-I1 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45-I2 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45-I3 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45-I4 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45-I5 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR45R2-I1 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_NOOWN CR45R2-I2 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 CR45R2-I3 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 CR45R2-W2 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P4445 CR45R2-W3 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45R3-I1 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_NOOWN 45-07 amended its own commit before any other commit .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+DEBT_NOOWN The 45-07 judge waives three Phase 40 binding messages .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P50 The 13 known failing ids are pre-existing and unchanged .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_P49 CR45R3-I2 .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md
+G_V60_GATE CR45-W2 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-45-62 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-43-63 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-43-64 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE CR43-07 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-44-119 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-44-120 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-44-118 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE T-44-136 .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE ACCEPT .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_GATE DEBT_ALL .planning/phases/46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md
+G_V60_C4C5 WR41-02 .planning/v6.0-CLOSE-RULINGS.md C4
+G_V60_C4C5 WR44-03 .planning/v6.0-CLOSE-RULINGS.md C4
+G_V60_C4C5 CR45R3-W1 .planning/v6.0-CLOSE-RULINGS.md C4
+G_V60_C4C5 W1 .planning/v6.0-CLOSE-RULINGS.md C4
+G_V60_C4C5 W2 .planning/v6.0-CLOSE-RULINGS.md C4
+G_V60_C4C5 W3 .planning/v6.0-CLOSE-RULINGS.md C4
+DISCLOSURE_ONLY W4 .planning/v6.0-CLOSE-RULINGS.md C4
+G_V60_C4C5 Nyquist .planning/v6.0-CLOSE-RULINGS.md C5
+G_P47 HGOV-01 .planning/v6.1-DISPATCH-RULE.md
+IN48 IN48-01 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md R48-13
+IN48 IN48-02 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md R48-13
+IN48 IN48-03 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md R48-13
+IN48 IN48-04 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md R48-13
+IN48 IN48-05 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md R48-13
+P48_VERIF WR48-04-ALIAS .planning/phases/48-entry-seal-path/48-VERIFICATION.md:11 (agent label)
+P48_VERIF SEALPATH-1 .planning/phases/48-entry-seal-path/48-VERIFICATION.md:14 (agent label)
+P48_VERIF SEALPATH-2 .planning/phases/48-entry-seal-path/48-VERIFICATION.md:14 (agent label)
+P48_VERIF SEALPATH-3 .planning/phases/48-entry-seal-path/48-VERIFICATION.md:14 (agent label)
+G_P48 R48-01 .planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md
+G_P48 R48-02 .planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md
+G_P48 R48-03 .planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md
+G_P48 R48-04 .planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md
+G_P48 R48-05 .planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md
+G_P48 R48-06 .planning/phases/48-entry-seal-path/48-RULINGS-PLAN.md
+G_P48 R48-07 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+G_P48 R48-08 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+G_P48 R48-09 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+G_P48 R48-10 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+G_P48 R48-11 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+G_P48 R48-12 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+G_P48 R48-13 .planning/phases/48-entry-seal-path/48-RULINGS-EXECUTE.md
+CR49 CR49-W1 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-W2 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-W3 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-W4 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-W5 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-I1 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-I2 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+CR49 CR49-I3 .planning/phases/49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md Carried debt
+G_P49 R49-01 .planning/phases/49-contract-store-terminal-retained-hardening/49-RULINGS-PLAN.md
+G_P49 R49-02 .planning/phases/49-contract-store-terminal-retained-hardening/49-RULINGS-PLAN.md
+G_P49 R49-03 .planning/phases/49-contract-store-terminal-retained-hardening/49-RULINGS-PLAN.md
+G_P49 R49-04 .planning/phases/49-contract-store-terminal-retained-hardening/49-RULINGS-EXECUTE.md
+G_P49 R49-05 .planning/phases/49-contract-store-terminal-retained-hardening/49-RULINGS-EXECUTE.md
+G_P49 R49-06 .planning/phases/49-contract-store-terminal-retained-hardening/49-RULINGS-EXECUTE.md
+P50_14 CR50-I1 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_14 CR50-I2 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_14 CR50-I3 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_14 CR50-I4 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_14 CR50-I5 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_14 R50-17 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_14 R50-18 .planning/phases/50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md carry
+P50_15 R50-25 .planning/phases/50-test-governance-expected-failures-nyquist/50-15-SUMMARY.md carry R50-25-R5-IN42-02
+SELFKEY R50-27 .planning/phases/50-test-governance-expected-failures-nyquist/50-15-SUMMARY.md carry R50-27-SELF-KEY
+P50_15 CR50R2-W1 .planning/phases/50-test-governance-expected-failures-nyquist/50-15-SUMMARY.md carry CR50R2-W1
+P50_15 CR50R2-I1 .planning/phases/50-test-governance-expected-failures-nyquist/50-15-SUMMARY.md carry CR50R2-I1
+P50_15 CR50R2-I2 .planning/phases/50-test-governance-expected-failures-nyquist/50-15-SUMMARY.md carry CR50R2-I2
+P50_16 CR50R3-W1 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md carry
+P50_16 CR50R3-I1 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md carry
+P50_16 CR50R3-I2 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md carry
+P50_16 CR50R3-I3 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md carry
+R50_30 T-50-114 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md R50-30-SCRATCH-ROWS
+R50_30 T-50-115 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md R50-30-SCRATCH-ROWS
+R50_30 T-50-122 .planning/phases/50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md R50-30-SCRATCH-ROWS
+G_P50 R50-01 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-02 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-03 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-04 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-05 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-06 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-07 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-08 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md
+G_P50 R50-09 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-10 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-11 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-12 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-13 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-14 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-15 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-16 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-19 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-20 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-21 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-22 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-23 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-24 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-26 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-28 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-29 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+G_P50 R50-30 .planning/phases/50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md
+Q_R44_98 R44-98 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md
+Q_R44_101 R44-101 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md
+Q_R44_102 R44-102 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md
+Q_QR44_01 QR44-01 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md R44-104
+Q_QR44_02 QR44-02 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md R44-104
+Q_QR44_03 QR44-03 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md R44-104
+Q_QR44_04 QR44-04 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md R44-104
+Q_R44_118 R44-118 .planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md
+DEBT_ALL DEBT_B6 10
+DEBT_ALL DEBT_NOOWN 3
+DEBT_ALL G_P47 5
+DEBT_ALL G_P48 2
+DEBT_ALL G_P49 26
+DEBT_ALL G_P50 36
+DEBT_ALL G_P4445 25
+COUNT SELFKEY 1
+COUNT IN48 5
+COUNT P48_VERIF 4
+COUNT CR49 8
+COUNT P50_14 7
+COUNT P50_15 4
+COUNT P50_16 4
+COUNT R50_30 3
+COUNT DEBT_B6 10
+COUNT DEBT_NOOWN 3
+COUNT G_V60_GATE 11
+COUNT G_V60_C4C5 7
+COUNT G_P47 6
+COUNT G_P48 15
+COUNT G_P49 32
+COUNT G_P50 62
+COUNT G_P4445 25
+COUNT Q_QR44_01 1
+COUNT Q_QR44_02 1
+COUNT Q_QR44_03 1
+COUNT Q_QR44_04 1
+COUNT Q_R44_98 1
+COUNT Q_R44_101 1
+COUNT Q_R44_102 1
+COUNT Q_R44_118 1
+COUNT DISCLOSURE_ONLY 1
+TOTAL 216
+```
+
+`./.venv/Scripts/python.exe .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-ITEMS-CHECK.py.txt --self-test` (exit 0), verbatim:
+
+```
+ok clean: 0 problems
+ok id dropped: 1 problems
+ok id doubled: 2 problems
+ok id in the wrong item: 1 problems
+ok extra id: 1 problems
+ok twelve-pick moved to a single: 2 problems
+ok Q11 item covering two ids: 3 problems
+ok disclosure id dropped: 1 problems
+ok unknown item: 1 problems
+SELF-TEST 9/9
+```

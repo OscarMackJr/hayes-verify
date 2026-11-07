@@ -1,0 +1,452 @@
+"""51-02 Task 1: the carried-item inventory by code, and its coverage by the v6.1 gate module.
+
+D51-08, R51-03, R51-04, R50-30. Run as:
+    ./.venv/Scripts/python.exe <this file> [--inventory | --self-test]
+
+Standard library only. Named .py.txt so that no tracked-*.py governance sweep sees it. Every
+source is read as committed at HEAD (`git show HEAD:<path>`, GIT_* variables dropped), never from
+the working tree. Default mode loads tests/v61_closing_gate.py from the working tree and prints
+one `PROBLEM ...` line per coverage problem, then `PROBLEMS <n>`; it exits 0 only at 0.
+
+The family of each id is the assignment of 51-02-PLAN.md section "The item set". The labels
+WR48-04-ALIAS and SEALPATH-1..3 are agent labels for 48-VERIFICATION.md deferred items; they are
+not ids any source record uses.
+"""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import types
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PHASES = ".planning/phases/"
+DEBT = PHASES + "47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md"
+GATE46 = PHASES + "46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md"
+CLOSE60 = ".planning/v6.0-CLOSE-RULINGS.md"
+DISPATCH = ".planning/v6.1-DISPATCH-RULE.md"
+P48 = PHASES + "48-entry-seal-path/"
+R48P = P48 + "48-RULINGS-PLAN.md"
+R48E = P48 + "48-RULINGS-EXECUTE.md"
+V48 = P48 + "48-VERIFICATION.md"
+P49 = PHASES + "49-contract-store-terminal-retained-hardening/"
+D49 = P49 + "49-REVIEW-DISPOSITION.md"
+R49P = P49 + "49-RULINGS-PLAN.md"
+R49E = P49 + "49-RULINGS-EXECUTE.md"
+P50 = PHASES + "50-test-governance-expected-failures-nyquist/"
+R50P = P50 + "50-RULINGS-PLAN.md"
+R50E = P50 + "50-RULINGS-EXECUTE.md"
+S5014 = P50 + "50-14-SUMMARY.md"
+S5015 = P50 + "50-15-SUMMARY.md"
+S5016 = P50 + "50-16-SUMMARY.md"
+R44 = PHASES + "44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md"
+R45E = PHASES + "45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md"
+GATE_MODULE = ROOT / "tests" / "v61_closing_gate.py"
+
+EM_DASH = chr(0x2014)
+SINGLE_ITEMS = (
+    "SELFKEY", "IN48", "P48_VERIF", "CR49", "P50_14", "P50_15", "P50_16", "R50_30", "DEBT_B6",
+    "DEBT_NOOWN",
+)
+GROUP_ITEMS = ("G_V60_GATE", "G_V60_C4C5", "G_P47", "G_P48", "G_P49", "G_P50", "G_P4445")
+Q11_ITEM_ID = {
+    "Q_QR44_01": "QR44-01",
+    "Q_QR44_02": "QR44-02",
+    "Q_QR44_03": "QR44-03",
+    "Q_QR44_04": "QR44-04",
+    "Q_R44_98": "R44-98",
+    "Q_R44_101": "R44-101",
+    "Q_R44_102": "R44-102",
+    "Q_R44_118": "R44-118",
+}
+Q11_ITEMS = tuple(Q11_ITEM_ID)
+DISCLOSURE = "DISCLOSURE_ONLY"
+FAMILIES = SINGLE_ITEMS + GROUP_ITEMS + Q11_ITEMS + (DISCLOSURE,)
+R51_04_PICKS = (
+    "R44-96", "R44-97", "R44-99", "R44-100", "R44-103", "R44-105", "R44-113", "R44-114",
+    "R44-115", "R44-119", "CR45R2-W2", "CR45R2-W3",
+)
+# The R44-95 orchestrator selections that are Q11 picks (D51-12); R44-104 is QR44-01..04.
+Q11_PICKS = ("R44-98", "R44-101", "R44-102", "R44-118")
+R44_95_PICKS = (
+    "R44-96", "R44-97", "R44-98", "R44-99", "R44-100", "R44-101", "R44-102", "R44-103",
+    "R44-104", "R44-105", "R44-113", "R44-114", "R44-115", "R44-118", "R44-119",
+)
+# 50 ruling ids carried as ids of a single family (P50_14, P50_15, SELFKEY): not in G_P50.
+R50_IN_FAMILIES = ("R50-17", "R50-18", "R50-25", "R50-27")
+R50_15_LABELS = {
+    "R50-25-R5-IN42-02": ("R50-25", "P50_15"),
+    "R50-27-SELF-KEY": ("R50-27", "SELFKEY"),
+}
+# Pre-registered DEBT_ALL counts (51-02-PLAN.md section "Pre-registered ground truth").
+DEBT_COUNTS = {
+    ("47", "CLOSED BY RECORD"): 4,
+    ("47", "FIXED IN 47 (D47-06)"): 1,
+    ("48", "OPEN"): 2,
+    ("49", "OPEN"): 26,
+    ("50", "OPEN"): 36,
+    ("51 gate", "OPEN"): 35,
+    ("51 gate (no clear owner)", "OPEN"): 3,
+}
+GATE_GROUPS = {"B6": 9, "B5": 1, "B12": 15, "B18": 10}
+# A carry bullet starts with an upper-case id and a space; the notes' quoted bullets do not.
+CARRY_ID = re.compile(r"^- ([A-Z][A-Z0-9-]*[0-9A-Z]) ")
+
+
+class SourceProblem(Exception):
+    """A source anchor is missing or a pre-registered figure differs."""
+
+
+def committed(path: str) -> str:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    out = subprocess.run(
+        ["git", "show", f"HEAD:{path}"], cwd=ROOT, env=env, capture_output=True, check=False
+    )
+    if out.returncode != 0:
+        raise SourceProblem(f"cannot read {path} at HEAD")
+    return out.stdout.decode("utf-8").replace("\r\n", "\n")
+
+
+def need(condition: bool, text: str) -> None:
+    if not condition:
+        raise SourceProblem(text)
+
+
+def section(text: str, heading: str) -> list[str]:
+    """The lines after the one line equal to `heading`, up to the next `## ` heading."""
+    lines = text.split("\n")
+    starts = [index for index, line in enumerate(lines) if line == heading]
+    need(len(starts) == 1, f"heading {heading!r} occurs {len(starts)} times")
+    body: list[str] = []
+    for line in lines[starts[0] + 1:]:
+        if line.startswith("## "):
+            break
+        body.append(line)
+    return body
+
+
+def line_of(text: str, needle: str) -> int:
+    hits = [n for n, line in enumerate(text.split("\n"), 1) if needle in line]
+    need(len(hits) == 1, f"anchor {needle!r} occurs {len(hits)} times")
+    return hits[0]
+
+
+def debt_rows() -> list[tuple[str, str, str, str]]:
+    text = committed(DEBT)
+    begin, end = "<!-- DEBT-IDS:BEGIN -->", "<!-- DEBT-IDS:END -->"
+    need(text.count(begin) == 1 and text.count(end) == 1, "DEBT-IDS markers")
+    body = text.split(begin)[1].split(end)[0]
+    rows = []
+    for line in body.split("\n"):
+        match = re.match(r"^\| `(.+?)` \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \| ", line)
+        if match:
+            rows.append(tuple(part.strip() for part in match.groups()))
+    return rows
+
+
+def debt_family(group: str, disposition: str, owner: str) -> str:
+    if owner == "47":
+        return "G_P47"
+    if owner in ("48", "49", "50"):
+        return "G_P" + owner
+    if owner == "51 gate (no clear owner)":
+        return "DEBT_NOOWN"
+    if owner == "51 gate" and group in ("B6", "B5"):
+        return "DEBT_B6"
+    if owner == "51 gate" and group in ("B12", "B18"):
+        return "G_P4445"
+    raise SourceProblem(f"DEBT_ALL row with no family: {group} {disposition} {owner}")
+
+
+def inventory() -> dict[str, tuple[str, str]]:
+    """id -> (source, family), built from the committed sources."""
+    found: list[tuple[str, str, str]] = []
+
+    def add(ident: str, source: str, family: str) -> None:
+        found.append((ident, source, family))
+
+    # 47-DEBT-DISPOSITION.md, the DEBT-IDS table.
+    rows = debt_rows()
+    need(len(rows) == 107, f"DEBT-IDS rows {len(rows)}, pre-registered 107")
+    counts = Counter((owner, disposition) for _, _, disposition, owner in rows)
+    need(dict(counts) == DEBT_COUNTS, f"DEBT-IDS owner counts {dict(counts)}")
+    gate_groups = Counter(group for _, group, _, owner in rows if owner == "51 gate")
+    need(dict(gate_groups) == GATE_GROUPS, f"51 gate groups {dict(gate_groups)}")
+    for ident, group, disposition, owner in rows:
+        add(ident, DEBT, debt_family(group, disposition, owner))
+
+    # 46-CHECKPOINT-CLOSING-GATE.md: the nine debt items, ACCEPT and DEBT_ALL.
+    text = committed(GATE46)
+    debt46 = re.findall(rf"^## DEBT_(?!ALL )\w+ {EM_DASH} Debt item (\S+)", text, re.M)
+    need(len(debt46) == 9, f"Phase 46 debt items {len(debt46)}")
+    for ident in debt46:
+        add(ident, GATE46, "G_V60_GATE")
+    for key in ("ACCEPT", "DEBT_ALL"):
+        need(len(re.findall(rf"^## {key} {EM_DASH} ", text, re.M)) == 1, f"Phase 46 {key}")
+        add(key, GATE46, "G_V60_GATE")
+
+    # v6.0-CLOSE-RULINGS.md C4 (seven ids) and C5 (Nyquist).
+    text = committed(CLOSE60)
+    c4 = "\n".join(section(text, "## C4 -- Open items the closing gate does not cover"))
+    for ident in ("WR41-02", "WR44-03", "CR45R3-W1"):
+        need(re.search(rf"\b{ident}\b", c4) is not None, f"C4 names {ident}")
+        add(ident, CLOSE60 + " C4", "G_V60_C4C5")
+    need("four integration warnings W1-W4" in c4, "C4 names W1-W4")
+    for ident in ("W1", "W2", "W3"):
+        add(ident, CLOSE60 + " C4", "G_V60_C4C5")
+    add("W4", CLOSE60 + " C4", DISCLOSURE)
+    c5 = "\n".join(section(text, "## C5 -- Nyquist validation"))
+    need('"Close, carry it"' in c5, "C5 selection")
+    add("Nyquist", CLOSE60 + " C5", "G_V60_C4C5")
+
+    # Phase 47: HGOV-01 (the v6.1 dispatch rule).
+    need("HGOV-01" in committed(DISPATCH), "dispatch rule names HGOV-01")
+    add("HGOV-01", DISPATCH, "G_P47")
+
+    # Phase 48: IN48-01..05 (R48-13), the 48-VERIFICATION deferred items, R48-01..R48-13.
+    text = committed(R48E)
+    r48_13 = "\n".join(section(text, "## R48-11, R48-12, R48-13 (2026-11-04, one call), after "
+                               "the code review"))
+    in48 = sorted(set(re.findall(r"\bIN48-0\d\b", r48_13)))
+    need(in48 == [f"IN48-0{n}" for n in range(1, 6)], f"IN48 ids {in48}")
+    for ident in in48:
+        add(ident, R48E + " R48-13", "IN48")
+    text = committed(V48)
+    labels = (
+        ("WR48-04-ALIAS", "Alias-reference residue of the WR48-04 reader-reference pin"),
+        ("SEALPATH-1", "D44-14 agreement;"),
+        ("SEALPATH-2", "'once' in test_the_entry_catches_exception_once_and_never_base_exception;"),
+        ("SEALPATH-3", "main's outcomes split across two tests) await the developer"),
+    )
+    for ident, needle in labels:
+        add(ident, f"{V48}:{line_of(text, needle)} (agent label)", "P48_VERIF")
+    r48_text = committed(R48P) + committed(R48E)
+    # R48-08 has a `##` heading naming R48-09 too, and its own `###` heading: kept once.
+    r48 = list(dict.fromkeys(re.findall(r"^#{2,3} (R48-\d\d), header", r48_text, re.M)))
+    need(r48 == [f"R48-{n:02d}" for n in range(1, 14)], f"R48 ids {r48}")
+    for ident in r48:
+        add(ident, R48P if int(ident[4:]) <= 6 else R48E, "G_P48")
+
+    # Phase 49: CR49-W1..W5, CR49-I1..I3 (Carried debt), R49-01..R49-06.
+    carried = section(committed(D49), "## Carried debt")
+    cr49 = [m.group(1) for line in carried for m in [re.match(r"^\| (CR49-[WI]\d) \|", line)] if m]
+    need(len(cr49) == 8, f"CR49 ids {cr49}")
+    for ident in cr49:
+        add(ident, D49 + " Carried debt", "CR49")
+    r49 = re.findall(r"^## (R49-\d\d), header", committed(R49P) + committed(R49E), re.M)
+    need(r49 == [f"R49-{n:02d}" for n in range(1, 7)], f"R49 ids {r49}")
+    for ident in r49:
+        add(ident, R49P if int(ident[4:]) <= 3 else R49E, "G_P49")
+
+    # Phase 50: the 50-14/15/16 carry lines, R50-27, R50-30's rows, the 50 ruling ids.
+    lines = section(committed(S5014), "## Carried to the Phase 51 gate (R50-16)")
+    ids14 = list(dict.fromkeys(m.group(1) for line in lines
+                               for m in [CARRY_ID.match(line)] if m))
+    need(ids14 == [f"CR50-I{n}" for n in range(1, 6)] + ["R50-17", "R50-18"], f"50-14 {ids14}")
+    for ident in ids14:
+        add(ident, S5014 + " carry", "P50_14")
+    lines = section(committed(S5015), "## Carried to the Phase 51 gate (R50-20, R50-25, R50-27)")
+    ids15 = [m.group(1) for line in lines for m in [CARRY_ID.match(line)] if m]
+    need(ids15 == ["R50-25-R5-IN42-02", "R50-27-SELF-KEY", "CR50R2-W1", "CR50R2-I1",
+                   "CR50R2-I2"], f"50-15 {ids15}")
+    for label in ids15:
+        ident, family = R50_15_LABELS.get(label, (label, "P50_15"))
+        add(ident, f"{S5015} carry {label}", family)
+    lines = section(committed(S5016), "## Carried to the Phase 51 gate (R50-28, R50-30)")
+    ids16 = [m.group(1) for line in lines for m in [CARRY_ID.match(line)] if m]
+    need(ids16 == ["CR50R3-W1", "CR50R3-I1", "CR50R3-I2", "CR50R3-I3", "R50-30-SCRATCH-ROWS"],
+         f"50-16 {ids16}")
+    for ident in ids16[:4]:
+        add(ident, S5016 + " carry", "P50_16")
+    scratch = "\n".join(lines).split("- R50-30-SCRATCH-ROWS --")[1]
+    rows30 = re.findall(r"\bT-50-\d+\b", scratch)
+    need(rows30 == ["T-50-114", "T-50-115", "T-50-122"], f"R50-30 rows {rows30}")
+    for ident in rows30:
+        add(ident, S5016 + " R50-30-SCRATCH-ROWS", "R50_30")
+    r50_text = committed(R50P) + committed(R50E)
+    r50 = re.findall(r"^## (R50-\d\d), header", r50_text, re.M)
+    need(r50 == [f"R50-{n:02d}" for n in range(1, 31)], f"R50 ids {r50}")
+    need('## R50-27, header "Self-key"' in r50_text, "R50-27 heading")
+    for ident in r50:
+        if ident not in R50_IN_FAMILIES:
+            add(ident, R50P if int(ident[4:]) <= 8 else R50E, "G_P50")
+
+    # 44-RULINGS-REVIEW.md: the R44-95 selections; 45-RULINGS-EXECUTE.md: CR45R2-W2/W3.
+    text = committed(R44)
+    need(text.count("## R44-95, developer message (verbatim)") == 1, "R44-95 heading")
+    picks: list[str] = []
+    heading = None
+    for line in text.split("\n"):
+        match = re.match(r"^## (R44-\d+), header", line)
+        if match:
+            heading = match.group(1)
+        elif line.startswith("## "):
+            heading = None
+        if heading and line.startswith("**Selection (orchestrator under R44-95):**"):
+            picks.append(heading)
+    blocks = text.split("## Orchestrator selections under R44-95 (not developer rulings)")
+    need(len(blocks) == 3, f"R44-95 bullet sections {len(blocks) - 1}")
+    for block in blocks[1:]:
+        body = block.split("\n## ")[0]
+        picks += re.findall(r"^- (R44-\d+) \(", body, re.M)
+    need(sorted(picks, key=lambda p: int(p[4:])) == list(R44_95_PICKS), f"R44-95 picks {picks}")
+    known = {ident for ident, _, _ in found}
+    for pick in R44_95_PICKS:
+        if pick in Q11_PICKS:
+            add(pick, R44, "Q_R44_" + pick[4:])
+        elif pick == "R44-104":
+            r104 = "\n".join(section(text, '## R44-104, header "QR44 Info"'))
+            need("How should QR44-01..04 be disposed?" in r104, "R44-104 names QR44-01..04")
+            for n in range(1, 5):
+                add(f"QR44-0{n}", R44 + " R44-104", f"Q_QR44_0{n}")
+        else:
+            need(pick in known, f"R44-95 pick {pick} is not a DEBT_ALL id")
+    r45 = committed(R45E)
+    for ident in ("CR45R2-W2", "CR45R2-W3"):
+        need(re.search(rf"\b{ident}\b", r45) is not None, f"45-RULINGS-EXECUTE names {ident}")
+    family = {ident: fam for ident, _, fam in found}
+    for pick in R51_04_PICKS:
+        need(family.get(pick) == "G_P4445", f"R51-04 pick {pick} not in G_P4445")
+
+    duplicates = [ident for ident, n in Counter(i for i, _, _ in found).items() if n > 1]
+    need(not duplicates, f"ids found in more than one place: {duplicates}")
+    return {ident: (source, fam) for ident, source, fam in found}
+
+
+def coverage_problems(gate: object, inv: dict[str, tuple[str, str]] | None = None) -> list[str]:
+    """Every inventory id in exactly one COVERS[item] or in DISCLOSURE_ONLY, in its own item."""
+    inv = inventory() if inv is None else inv
+    covers = dict(getattr(gate, "COVERS", {}))
+    disclosure = tuple(getattr(gate, "DISCLOSURE_ONLY", ()))
+    problems: list[str] = []
+    for item in covers:
+        if item not in FAMILIES or item == DISCLOSURE:
+            problems.append(f"unknown item {item}")
+    placed: list[tuple[str, str]] = [(ident, item) for item, ids in covers.items() for ident in ids]
+    placed += [(ident, DISCLOSURE) for ident in disclosure]
+    count = Counter(ident for ident, _ in placed)
+    for ident in inv:
+        if count[ident] == 0:
+            problems.append(f"{ident}: covered by no item")
+        elif count[ident] > 1:
+            problems.append(f"{ident}: covered {count[ident]} times")
+    for ident, item in placed:
+        if ident not in inv:
+            problems.append(f"{ident}: in {item}, not in the inventory")
+        elif inv[ident][1] != item:
+            problems.append(f"{ident}: in {item}, assigned {inv[ident][1]}")
+    for pick in R51_04_PICKS:
+        if pick not in covers.get("G_P4445", ()):
+            problems.append(f"{pick}: R51-04 pick not in G_P4445")
+    for item, ident in Q11_ITEM_ID.items():
+        if tuple(covers.get(item, ())) != (ident,):
+            problems.append(f"{item}: covers {tuple(covers.get(item, ()))}, expected ({ident},)")
+    return problems
+
+
+def load_gate() -> types.ModuleType | None:
+    if not GATE_MODULE.exists():
+        return None
+    for extra in (ROOT / "src", ROOT / "tests"):
+        if str(extra) not in sys.path:
+            sys.path.insert(0, str(extra))
+    loader = importlib.machinery.SourceFileLoader("v61_closing_gate", str(GATE_MODULE))
+    spec = importlib.util.spec_from_loader("v61_closing_gate", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def _synthetic() -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, ...]]]:
+    inv: dict[str, tuple[str, str]] = {}
+    for pick in R51_04_PICKS:
+        inv[pick] = ("synthetic", "G_P4445")
+    inv["T-43-13"] = ("synthetic", "G_P4445")
+    for item, ident in Q11_ITEM_ID.items():
+        inv[ident] = ("synthetic", item)
+    inv["IN48-01"] = ("synthetic", "IN48")
+    inv["CR49-W1"] = ("synthetic", "CR49")
+    inv["W4"] = ("synthetic", DISCLOSURE)
+    covers: dict[str, list[str]] = {}
+    for ident, (_, fam) in inv.items():
+        if fam != DISCLOSURE:
+            covers.setdefault(fam, []).append(ident)
+    return inv, {item: tuple(ids) for item, ids in covers.items()}
+
+
+def self_test() -> int:
+    inv, clean = _synthetic()
+
+    def gate(covers: dict[str, tuple[str, ...]], disclosure: tuple[str, ...] = ("W4",)):
+        return types.SimpleNamespace(COVERS=covers, DISCLOSURE_ONLY=disclosure)
+
+    def moved(ident: str, src: str, dst: str) -> dict[str, tuple[str, ...]]:
+        out = dict(clean)
+        out[src] = tuple(i for i in out[src] if i != ident)
+        out[dst] = tuple(out.get(dst, ())) + (ident,)
+        return out
+
+    cases = [
+        ("clean", gate(clean), False),
+        ("id dropped", gate({**clean, "IN48": ()}), True),
+        ("id doubled", gate({**clean, "CR49": ("CR49-W1", "IN48-01")}), True),
+        ("id in the wrong item", gate(moved("IN48-01", "IN48", "CR49")), True),
+        ("extra id", gate({**clean, "IN48": ("IN48-01", "IN48-99")}), True),
+        ("twelve-pick moved to a single", gate(moved("R44-113", "G_P4445", "IN48")), True),
+        ("Q11 item covering two ids", gate(moved("R44-101", "Q_R44_101", "Q_R44_98")), True),
+        ("disclosure id dropped", gate(clean, ()), True),
+        ("unknown item", gate({**clean, "NEXT": ()}), True),
+    ]
+    passed = 0
+    for name, synthetic, must_fail in cases:
+        problems = coverage_problems(synthetic, inv)
+        ok = bool(problems) == must_fail
+        passed += ok
+        print(f"{'ok' if ok else 'FAILED'} {name}: {len(problems)} problems")
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) else 1
+
+
+def main(argv: list[str]) -> int:
+    sys.dont_write_bytecode = True
+    if argv[1:] == ["--self-test"]:
+        return self_test()
+    try:
+        inv = inventory()
+    except SourceProblem as error:
+        print(f"PROBLEM {error}")
+        return 1
+    if argv[1:] == ["--inventory"]:
+        for ident, (source, family) in inv.items():
+            print(f"{family} {ident} {source}")
+        debt = Counter(family for source, family in inv.values() if source == DEBT)
+        for family in FAMILIES:
+            if debt[family]:
+                print(f"DEBT_ALL {family} {debt[family]}")
+        counts = Counter(family for _, family in inv.values())
+        for family in FAMILIES:
+            print(f"COUNT {family} {counts[family]}")
+        print(f"TOTAL {len(inv)}")
+        return 0
+    if argv[1:]:
+        print("usage: [--inventory | --self-test]")
+        return 2
+    gate = load_gate()
+    if gate is None:
+        print("GATE ABSENT")
+        return 1
+    problems = coverage_problems(gate, inv)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

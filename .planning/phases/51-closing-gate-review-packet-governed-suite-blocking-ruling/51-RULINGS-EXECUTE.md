@@ -159,3 +159,41 @@ the skeleton".
 **Option selected (verbatim):** "Accept as built (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-14..R51-15, headers "EMS command", "51-04 rest"
+
+**The report.** The 51-04 executor completed all three tasks (f5c3d8e941, 4863889d0d, a6dfbe7883)
+with no stop trigger. Deviation 1: the plan has `51-EMS-RECORD.md` carry research section 4.1's
+command under "Command prepared for the developer"; the orchestrator's dispatch prompt forbade the
+executor to prepare an EMS `!` command, so the section was left empty. The dispatch wording, not the
+plan, caused it. The two questions were asked in one `AskUserQuestion` call.
+
+**Orchestrator reproduction at a6dfbe7883.** The section reads "Not written by the 51-04 executor";
+51-RESEARCH.md section 4.1 holds the one-line command (three read-only `git --no-optional-locks -C`
+queries: `rev-parse HEAD`, `rev-parse --abbrev-ref HEAD`, `status --porcelain | wc -l`).
+
+### R51-14, header "EMS command"
+
+**Question as asked:** 51-04 is committed (f5c3d8e941, 4863889d0d, a6dfbe7883). The gate file passes 28 tests and every registered figure reproduced. Deviation 1 is my fault. The plan says to write the command from research 4.1 into 51-EMS-RECORD.md, under the heading 'Command prepared for the developer'. My dispatch told the executor it must never prepare an EMS ! command, so it left that section empty. The command is three read-only git queries against C:\temp\standars\ems: rev-parse HEAD, the branch name, and the porcelain line count. Only you run it, at 51-09 and 51-10. What should happen to that section?
+
+**Options offered, in order:**
+
+- `I write it now (Recommended)` -- "I write the 4.1 line verbatim, in a fence, under that heading, and commit it alone. I run nothing against the EMS tree. Then I re-run 51-EMS-CHECK.py.txt (plain and --self-test) and the gate test file, and stop if either is not clean."
+- `Leave it empty` -- "The section stays as the executor left it. At 51-09 I give you the command in chat instead."
+
+**Option selected (verbatim):** "I write it now (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-15, header "51-04 rest"
+
+**Question as asked:** 51-04's other deviations are in its new code. (2) The no-action sweep covers 75 labels, 75 descriptions and 5 values; FREE_TEXT_RECORDED is checked on its own. (3) A record absent at HEAD counts as a problem, so the gate file was red until the skeleton was committed. (4) ruling_commit_problems is stricter than the plan: a single-parent chain from F to R, and an empty chain is a problem. (5) Extra public names, plus `import hashlib` and `import json`; the SC4 subprocess goes through the existing packet._run_git. (6) claude_md_problems checks SHA-256 and byte count at both commits. (7) In the EMS check, RECORDS DIFFER is not a problem; ABSENT and MALFORMED states; a 12-case self-test. (8) Extra assertions. (9) One heredoc and three sed -i edits on its own new lines. How should these stand?
+
+**Options offered, in order:**
+
+- `Accept as built (Recommended)` -- "Keep all of them. I record these answers as R51-14 and R51-15 and continue to 51-05."
+- `Hold for me` -- "Nothing more runs until you have looked at the commits."
+
+**Option selected (verbatim):** "Accept as built (Recommended)"
+
+**Free-text notes (verbatim):** none

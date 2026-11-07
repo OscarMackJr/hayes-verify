@@ -95,4 +95,4 @@ created: 2026-10-31
 - [ ] Task-level feedback latency is under 60 s
 - [ ] `nyquist_compliant: true` is set in the frontmatter
 
-**Approval:** pending
+**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ 45): Accept as ruled residuals

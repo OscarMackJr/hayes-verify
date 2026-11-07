@@ -83,4 +83,4 @@ All phase behaviours are verified automatically.
 - [ ] Feedback latency < 60s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** Nyquist-compliant (50-NYQUIST-MAP.md)

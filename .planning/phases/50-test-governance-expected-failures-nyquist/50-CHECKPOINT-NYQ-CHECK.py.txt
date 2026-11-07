@@ -1,14 +1,22 @@
 """Plan 50-12: render and check the Nyquist residual checkpoint record (D50-13, HNYQ-01).
 
 Run only as ./.venv/Scripts/python.exe <this file> [--render <answers.json> <out.md> |
---self-test | --packet]. Standard library only. It parses 50-CHECKPOINT-NYQ-PACKET.md and the
-`## Gaps` section of the committed 50-NYQUIST-MAP.md.
+--self-test | --packet | --approve]. Standard library only. It parses
+50-CHECKPOINT-NYQ-PACKET.md and the `## Gaps` section of the committed 50-NYQUIST-MAP.md.
 
 --render  writes the record from the packet and an answers file copied from the orchestrator's
           own AskUserQuestion result, then checks what it wrote.
-(none)    checks 50-CHECKPOINT-NYQ.md against the packet and the map.
+(none)    checks 50-CHECKPOINT-NYQ.md against the packet and the map; then checks the seven
+          VALIDATION files against BASELINE_COMMIT: no line but the last may differ, and the
+          last line must be the 50-12 ledger row 2 form the record derives.
 --packet  checks the packet's own shape, and its gap lists against the map.
---self-test renders six answered forms in memory and checks each.
+--approve (Task 3, only when `## NYQ cite` selects "Rewrite the Approval line") replaces the
+          last line `**Approval:** pending` of each VALIDATION file with its ledger row 2 form,
+          writing bytes, LF count unchanged, CR 0, every other byte unchanged.
+--self-test renders six answered forms and four Approval forms a1..a4 in memory, checks each.
+
+Every comparison against the baseline reads `git show BASELINE_COMMIT:<path>` with every GIT_*
+variable dropped from the environment.
 
 It prints PROBLEM lines and PROBLEMS <n>, and exits 0 only at 0. It rules on nothing; the
 rulings are the developer's, recorded verbatim.
@@ -18,11 +26,36 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
+# 50-12 Task 3's starting HEAD: the commit that holds the record, before any Approval edit.
+BASELINE_COMMIT = "6e198f3740b1a28e5a64aaef7230d41c565588db"
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+VALIDATION = {
+    "40": ".planning/phases/40-six-shard-governed-suite/40-VALIDATION.md",
+    "41": ".planning/phases/41-run-request-contract-pure-lifecycle-core/41-VALIDATION.md",
+    "42": ".planning/phases/42-run-store-persistent-lifecycle/42-VALIDATION.md",
+    "43": ".planning/phases/43-terminal-records-the-run-entry/43-VALIDATION.md",
+    "44": ".planning/phases/44-idempotency-single-use-resume-crash-matrix/44-VALIDATION.md",
+    "45": (".planning/phases/45-live-entry-on-recorded-responses-closing-re-measurement/"
+           "45-VALIDATION.md"),
+    "46": ".planning/phases/46-closing-gate-review-packet-blocking-ruling/46-VALIDATION.md",
+}
+PENDING = "**Approval:** pending"
+# 50-12-PLAN.md section Q8 ledger row 2; 50-NYQUIST-CHECK.py.txt exempts exactly these forms.
+COMPLIANT_FORM = "**Approval:** Nyquist-compliant (50-NYQUIST-MAP.md)"
+RESIDUAL_PREFIX = "**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ "
+OUTCOMES = (
+    "Accept as ruled residuals",
+    "Do not accept; carry open to Phase 51",
+    "not ruled",
+    "typed answer, re-asked",
+)
 PACKET_PATH = HERE / "50-CHECKPOINT-NYQ-PACKET.md"
 RECORD_PATH = HERE / "50-CHECKPOINT-NYQ.md"
 MAP_PATH = HERE / "50-NYQUIST-MAP.md"
@@ -412,6 +445,162 @@ def record_problems(packet, gaps, text):
     return problems
 
 
+# ---------------------------------------------------------------- approval lines
+
+
+def git(*args):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    out = subprocess.run(("git", *args), cwd=ROOT, env=env, capture_output=True, check=False)
+    return out.returncode, out.stdout
+
+
+def baseline_texts():
+    texts = {}
+    for nn, path in VALIDATION.items():
+        code, data = git("show", f"{BASELINE_COMMIT}:{path}")
+        if code != 0:
+            raise SystemExit(f"git show {BASELINE_COMMIT}:{path} failed")
+        texts[nn] = data.decode("utf-8")
+    return texts
+
+
+def current_texts():
+    return {nn: (ROOT / path).read_bytes().decode("utf-8") for nn, path in VALIDATION.items()}
+
+
+def record_answer(record, header):
+    """Return ("selected", label) | ("typed", text) | ("not ruled", None) | (None, None)."""
+    section = record["sections"].get(section_title(header))
+    if section is None:
+        return None, None
+    lines = section["lines"]
+    selected = _field(lines, SELECTED)
+    typed = _field(lines, TYPED)
+    if selected and not typed:
+        try:
+            return "selected", json.loads(selected[0])
+        except ValueError:
+            return None, None
+    if typed and not selected:
+        return "typed", None
+    if NOT_RULED in lines and not selected and not typed:
+        return "not ruled", None
+    return None, None
+
+
+def cite_selected(record):
+    return record_answer(record, CITE_HEADER) == ("selected", REWRITE)
+
+
+def expected_last_lines(gaps, record):
+    """Return ({nn: ledger row 2 form}, problems), derived from the map and the record."""
+    lines, problems = {}, []
+    for nn in FILES:
+        if not gaps.get(nn):
+            lines[nn] = COMPLIANT_FORM
+            continue
+        kind, value = record_answer(record, f"NYQ {nn}")
+        if kind == "selected" and value in (ACCEPT, CARRY):
+            outcome = value
+        elif kind == "typed":
+            outcome = "typed answer, re-asked"
+        elif kind == "not ruled":
+            outcome = "not ruled"
+        else:
+            problems.append(f"{nn}: the record's answer is outside the closed set: "
+                            f"{kind} {value!r}")
+            continue
+        lines[nn] = f"{RESIDUAL_PREFIX}{nn}): {outcome}"
+    return lines, problems
+
+
+def form_problem(nn, line, has_gap):
+    """The 50-NYQUIST-CHECK.py.txt closed rule, with a named reason; None when it holds."""
+    if line == COMPLIANT_FORM:
+        return f"{nn}: compliant form on a file with gaps" if has_gap else None
+    match = re.fullmatch(re.escape(RESIDUAL_PREFIX) + r"(\d\d)\): (.*)", line)
+    if match is None:
+        return f"{nn}: last line is not a ledger row 2 form: {line!r}"
+    if match.group(1) != nn:
+        return f"{nn}: last line cites NYQ {match.group(1)}, not its own number"
+    if match.group(2) not in OUTCOMES:
+        return f"{nn}: outcome outside the closed set: {match.group(2)!r}"
+    return None
+
+
+def approval_problems(current, baseline, gaps, record):
+    """Every VALIDATION change against the baseline other than the ruled last line."""
+    problems = []
+    rewrite = cite_selected(record)
+    expected, derive = expected_last_lines(gaps, record) if rewrite else ({}, [])
+    problems += derive
+    for nn in FILES:
+        cur, base = current[nn], baseline[nn]
+        if "\r" in cur:
+            problems.append(f"{nn}: CR count {cur.count(chr(13))}, expected 0")
+        if cur.count("\n") != base.count("\n"):
+            problems.append(f"{nn}: {cur.count(chr(10))} LF lines against "
+                            f"{base.count(chr(10))} at baseline")
+            continue
+        cur_lines, base_lines = cur.split("\n"), base.split("\n")
+        last = len(base_lines) - 2
+        if base_lines[last] != PENDING or base_lines[-1] != "":
+            problems.append(f"{nn}: the baseline's last line is not {PENDING!r}")
+        for index, (c, b) in enumerate(zip(cur_lines, base_lines)):
+            if c != b and index != last:
+                problems.append(f"{nn}:{index + 1} changed, and not the last line")
+        line = cur_lines[last]
+        if not rewrite:
+            if line != base_lines[last]:
+                problems.append(f"{nn}: last line changed without the NYQ cite rewrite ruling")
+            continue
+        reason = form_problem(nn, line, bool(gaps.get(nn)))
+        if reason is not None:
+            problems.append(reason)
+        elif nn in expected and line != expected[nn]:
+            problems.append(f"{nn}: last line differs from the record's outcome: {line!r}")
+    return problems
+
+
+def approve_texts(baseline, gaps, record):
+    """Return ({nn: approved text}, problems); refuses unless the record selects Rewrite."""
+    if not cite_selected(record):
+        return {}, ["the record's NYQ cite does not select " + json.dumps(REWRITE)]
+    expected, problems = expected_last_lines(gaps, record)
+    if problems:
+        return {}, problems
+    out = {}
+    for nn in FILES:
+        text = baseline[nn]
+        lines = text.split("\n")
+        if "\r" in text or lines[-1] != "" or lines[-2] != PENDING:
+            problems.append(f"{nn}: the last line is not exactly {PENDING!r}, or CR present")
+            continue
+        lines[-2] = expected[nn]
+        new = "\n".join(lines)
+        if new.count("\n") != text.count("\n") or "\r" in new:
+            problems.append(f"{nn}: LF count or CR changed")
+            continue
+        out[nn] = new
+    return out, problems
+
+
+def approve(gaps, record_text, packet):
+    problems = record_problems(packet, gaps, record_text)
+    if problems:
+        return ["record: " + p for p in problems]
+    current = current_texts()
+    approved, problems = approve_texts(current, gaps, parse_record(record_text))
+    if problems:
+        return problems
+    for nn in FILES:
+        data = approved[nn].encode("utf-8")
+        assert b"\r" not in data and data.count(b"\n") == current[nn].count("\n")
+        (ROOT / VALIDATION[nn]).write_bytes(data)
+        print(f"WROTE {VALIDATION[nn]}: {approved[nn].split(chr(10))[-2]}")
+    return []
+
+
 # ---------------------------------------------------------------- self-test
 
 
@@ -497,7 +686,42 @@ def self_test(packet, gaps):
     cases.append(("status edited to PERFORMED over a partial record", packet, edited,
                   reasons["status"], extra))
 
+    # Approval cases a1..a4 over the baseline bytes and the all-accepted Rewrite record.
+    ruled = parse_record(render(packet, _answers(packet, all_accept)))
+    base = baseline_texts()
+    approved, approve_errors = approve_texts(base, gaps, ruled)
+    good = not approve_errors and approval_problems(approved, base, gaps, ruled) == []
+    victim = files[2] if len(files) > 2 else files[0]
+    nn = victim[len("NYQ "):]
+
+    def _with(index, new):
+        lines = approved[nn].split("\n")
+        lines[index] = new
+        return dict(approved, **{nn: "\n".join(lines)})
+
+    second = approved[nn].split("\n")[1] if good else ""
+    approval_cases = [
+        ("a1 a second line changed", _with(1, second + " x") if good else {},
+         "changed, and not the last line"),
+        ("a2 a free-text outcome", _with(-2, f"{RESIDUAL_PREFIX}{nn}): accepted by me")
+         if good else {}, "outcome outside the closed set"),
+        ("a3 a wrong <nn>", _with(-2, f"{RESIDUAL_PREFIX}{int(nn) + 1}): {ACCEPT}")
+         if good else {}, "not its own number"),
+        ("a4 the compliant form on a file with gaps", _with(-2, COMPLIANT_FORM) if good else {},
+         "compliant form on a file with gaps"),
+    ]
+
     passed = 0
+    for name, current, reason in approval_cases:
+        problems = approval_problems(current, base, gaps, ruled) if good else ["no approved texts"]
+        ok = good and bool(problems) and all(reason in p for p in problems)
+        print(f"CASE {name}: {'pass' if not problems else 'fail'} (expected fail: {reason}) "
+              f"{'ok' if ok else 'MISMATCH'}")
+        for problem in problems:
+            print(f"  problem: {problem}")
+        passed += ok
+    total = len(approval_cases)
+
     for name, used_packet, text, reason, extra in cases:
         problems = record_problems(used_packet, gaps, text)
         if reason is None:
@@ -510,8 +734,9 @@ def self_test(packet, gaps):
         for problem in problems:
             print(f"  problem: {problem}")
         passed += ok
-    print(f"SELF-TEST {passed}/{len(cases)}")
-    return passed == len(cases)
+    total += len(cases)
+    print(f"SELF-TEST {passed}/{total}")
+    return passed == total
 
 
 # ---------------------------------------------------------------- main
@@ -546,12 +771,19 @@ def main(argv):
         Path(argv[2]).write_bytes(text.encode("utf-8"))
         print(f"WROTE {argv[2]}")
         return _report(record_problems(packet, gaps, text))
+    if argv[:1] == ["--approve"] and len(argv) == 1:
+        if not RECORD_PATH.exists():
+            return _report([f"record missing: {RECORD_PATH.name}"])
+        return _report(approve(gaps, RECORD_PATH.read_bytes().decode("utf-8"), packet))
     if argv:
-        print("usage: [--render <answers.json> <out.md> | --self-test | --packet]")
+        print("usage: [--render <answers.json> <out.md> | --self-test | --packet | --approve]")
         return 2
     if not RECORD_PATH.exists():
         return _report([f"record missing: {RECORD_PATH.name}"])
-    return _report(record_problems(packet, gaps, RECORD_PATH.read_bytes().decode("utf-8")))
+    text = RECORD_PATH.read_bytes().decode("utf-8")
+    problems = record_problems(packet, gaps, text)
+    problems += approval_problems(current_texts(), baseline_texts(), gaps, parse_record(text))
+    return _report(problems)
 
 
 if __name__ == "__main__":

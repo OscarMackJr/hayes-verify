@@ -87,4 +87,4 @@ Task IDs are filled in by the planner. Test names below are the contract.
 - [ ] Feedback latency < 60s
 - [ ] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ 46): Accept as ruled residuals

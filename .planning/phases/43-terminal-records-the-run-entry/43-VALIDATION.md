@@ -106,4 +106,4 @@ None. The one human decision of the phase (the argument parser, R43-14) was rule
 - [x] Feedback latency < 600s (foreground)
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ 43): Accept as ruled residuals

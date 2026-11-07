@@ -107,4 +107,4 @@ new nodes proposed) is in `40-RESEARCH.md` § Validation Architecture → Phase 
 - [ ] Feedback latency recorded once measured
 - [ ] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ 40): Accept as ruled residuals

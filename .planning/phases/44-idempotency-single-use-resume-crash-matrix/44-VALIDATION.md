@@ -109,4 +109,4 @@ decision, not a plan step.
 - [ ] Feedback latency < 60s
 - [ ] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** residual outcome in 50-CHECKPOINT-NYQ.md (NYQ 44): Accept as ruled residuals

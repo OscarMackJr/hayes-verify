@@ -225,3 +225,32 @@ a decorator, and a PEP 695 bound, while the R50-14 default plant still reports.
 **Free-text notes (verbatim):** none
 
 Both were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.
+
+## R50-21, header "SC5 order"
+
+**Question as asked:** Verification round 1 (50-VERIFICATION.md, 4c70a78cd6) marks SC5/HNYQ-01 UNCERTAIN. ROADMAP criterion 5 says the VALIDATION flags are written 'after the last code commit', but the Nyquist edits (396772f08e, 057744a2b8) came before the 50-13/50-14 code commits, and 50-15 will add more. In their favour: no test def was removed or renamed after the map's baseline, and the changed files re-ran 1039 passed. How should the ordering be closed?
+
+**Options offered, in order:**
+
+- `Record-only re-confirmation (Recommended)` -- "Recommended because it checks the claim in code, with no VALIDATION edit. After 50-15's last code commit, a small committed check confirms that every one of the 86 mapped rows still resolves, and that each of its referenced nodes is either in a file unchanged since the map's baseline, or PASSED in the 50-14/50-15 re-run node lists. Recorded in a 50-15 task; any row that fails is a stop."
+- `Accept the ordering as ruled` -- "No check. The ordering is recorded as a developer-ruled exception to criterion 5's wording, citing the 1039-passed re-run and the absence of removed or renamed test defs."
+- `Re-run the Nyquist pass` -- "After 50-15, re-run 50-11's map and apply at the new HEAD, with new run evidence for every mapped row. That needs a fresh run over every VALIDATION-named file (the 50-08 + 50-09 scope, hours)."
+
+**Option selected (verbatim):** "Record-only re-confirmation (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-22, header "Ph49 debt"
+
+**Question as asked:** R50-13's selected option said the Phase 49 defect (094eed0d83, fixed by eeb2c5a295) is 'carried into Phase 49's record of debt'. The 50-08 executor left that entry undone, since it edits no completed phase's file, and the verifier flags it. Where should the orchestrator write it?
+
+**Options offered, in order:**
+
+- `Append to 49-REVIEW-DISPOSITION.md (Recommended)` -- "Recommended because that file already carries Phase 49's debt (CR49 W1-W5/I1-I3). An append-only section in the 50-15 plan names the defect, its fix commit and R50-13, with zero removed lines, committed alone. If 47-DEBT-ALL-CHECK or any test pins that file, it is a stop."
+- `Record it in Phase 50 only` -- "No completed-phase file is edited. The entry goes into a Phase 50 record (the 50-15 SUMMARY and the Phase 51 debt list), stating that it stands in for Phase 49's record of debt."
+
+**Option selected (verbatim):** "Append to 49-REVIEW-DISPOSITION.md (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Both were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06, after verification round 1.

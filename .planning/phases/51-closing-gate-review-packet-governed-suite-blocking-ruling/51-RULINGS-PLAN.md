@@ -62,3 +62,18 @@ decisions, not developer rulings.
 - **OD51-02 (research Open Question 6).** The judge for the Phase 51 measurement record is a pure
   function, plus a state-tolerant on-disk test written BEFORE F, so the post-F records commit adds no
   test file (D51-04).
+
+## R51-05 -- Further sweeps inside the Q11 quote span (raised by the planner; extends R51-02)
+
+Asked 2026-11-07 in a second, single-question call of the orchestrator's own `AskUserQuestion`, after
+the orchestrator re-ran `51-Q11-SWEEP-PROBE.py.txt` and reproduced the planner's finding. The first
+option carried "(Recommended)", the orchestrator's recommendation. No free-text notes were given.
+
+**Question as asked:** "R51-02 exempts the delimited, byte-checked Q11 quote span only from the '(Recommended)' ban and PREFERENCE_RE. Running the phase's sweeps over the eight verbatim source slices (51-Q11-SWEEP-PROBE.py.txt, reproduced by the orchestrator) shows three more sweeps fire inside every slice: AGENT_CONCLUSION_PATTERN ('should', 'Recommend'), assessment_problems ('should', 'recommend', and 'critical' in R44-104), and ruling_text_problems. Authorizing-terms, BARE_WORD and DISCOVERY_TOKENS find nothing. How should the quote span be treated?"
+
+**Options offered, in order:**
+1. "Extend the span exemption (Recommended)": The span (byte-equal to the 44-RULINGS-REVIEW.md slice) is also skipped by AGENT_CONCLUSION_PATTERN, assessment_problems and ruling_text_problems, each with its own in-memory disarm leg. All other text, and the authorizing/BARE_WORD/DISCOVERY sweeps inside the span, stay fully swept.
+2. "Quote in the packet only": The question names the packet section holding the verbatim quote; the question text itself carries no source quote. This also supersedes R51-02's span approach.
+3. "Not ruling now": 51-02 Task 3 (the Q11 question text) stops until you rule.
+
+**Option selected (verbatim):** "Extend the span exemption (Recommended)"

@@ -2244,7 +2244,7 @@ phase's discussion (Q9).
 - [x] 50-10-PLAN.md -- EMS record #2, the developer's `!` command, equal to record #1 (HXF-02, SC4)
 - [x] 50-11-PLAN.md -- the record-first, line-neutral Nyquist pass over 40-46-VALIDATION.md (HNYQ-01)
 - [x] 50-12-PLAN.md -- the blocking end-of-phase Nyquist residual checkpoint (HNYQ-01)
-- [ ] 50-13-PLAN.md -- gap: CR50-C1, rule (c) evaluates defaults/decorators in the enclosing scope and honours global/nonlocal (R50-14) (HTST-04)
+- [x] 50-13-PLAN.md -- gap: CR50-C1, rule (c) evaluates defaults/decorators in the enclosing scope and honours global/nonlocal (R50-14) (HTST-04)
 - [ ] 50-14-PLAN.md -- gap: CR50-W1..W3 and the R50-16 re-run of the changed files (R50-15, R50-17, R50-18) (HXF-02, HTST-02..04)
 
 ### Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling
@@ -2329,7 +2329,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 47. Governance Records & Debt Closed by Record | v6.1 | 2/2 | Complete | 2026-11-04 |
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
-| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 12/14 | In Progress | - |
+| 50. Test Governance, Expected Failures & Nyquist | v6.1 | 13/14 | In Progress | - |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

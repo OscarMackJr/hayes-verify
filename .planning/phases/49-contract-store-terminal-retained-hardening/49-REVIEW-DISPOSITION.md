@@ -43,3 +43,25 @@ in Phase 49, and this record rules on nothing.
 | CR49-I1 | Info | `.git` surface test skips `manifest_is_well_formed` |
 | CR49-I2 | Info | `.git` rule applies to stored manifests without a version bump |
 | CR49-I3 | Info | `retained_set_directory=""` reads the working directory (still coded-refused) |
+
+## Phase 50 addition (R50-13, R50-22)
+
+Written by an agent under ruling R50-22 and appended below the sections above. It rules on
+nothing.
+
+- **Defect.** Commit 094eed0d83 (plan 49-05, D49-09) added code to
+  `tests/test_run_service_retained_gaps.py` that names the real run-directory name. That
+  file was not a listed home of the v4.1 consumption sweep, and Phase 49 closed without
+  running that sweep.
+- **How it was found.** Phase 50's R50-07 extra run (plan 50-08) failed
+  `test_no_test_writes_the_real_consumption_record` and
+  `test_the_binding_reach_sweep_fires_on_planted_sources` in
+  `tests/test_demo1b_consumption_record.py`.
+- **Fix.** Commit eeb2c5a295 made the file a measured home of that one fragment, under
+  ruling R50-13 (recorded at 71cf3f6aaf).
+- **R50-13**, selected option (verbatim, `50-RULINGS-EXECUTE.md`): "Add it as a measured home (Recommended)"
+- **R50-22**, selected option (verbatim, `50-RULINGS-EXECUTE.md`): "Append to 49-REVIEW-DISPOSITION.md (Recommended)"
+
+| ID | Severity | Carried as |
+|----|----------|------------|
+| R50-13-P49 | Defect (fixed in Phase 50) | fixed by eeb2c5a295; see 50-RULINGS-EXECUTE.md R50-13 |

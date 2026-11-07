@@ -1340,6 +1340,42 @@ def test_the_measure_record_command_refuses_a_prior_record_forged_in_one_limb(
     assert capsys.readouterr().out.startswith("RECORD pass 2 collected ")
 
 
+def test_measure_record_rechecks_a_prior_record_under_a_reduced_live_list(
+    tmp_path, capsys, monkeypatch
+) -> None:
+    """A ruled-fixed id does not make every pass 2 refuse (CR50-W1, R50-15).
+
+    The live expected-failure list is reduced to 12 ids in memory. Pass 1 writes a record that
+    holds those 12, and pass 2 re-checks that record against the same live list in both limbs of
+    "the failed ids", then writes its own record.
+    """
+    out = tmp_path / "out"
+    out.mkdir()
+    live = tuple(TOOLS["V61_EXPECTED_FAILED_IDS"])
+    fixed = live[12]
+    assert fixed == DEMO0_PROVENANCE_IDS[1]
+    reduced = tuple(node for node in live if node != fixed)
+    assert len(reduced) == 12
+    plant = _record_plant(tmp_path)
+    ok = Path(plant["whole"]).read_text(encoding="utf-8").splitlines()[0]
+    shard_one = _timed_run(passed=[ok, fixed], failed=sorted(reduced), seconds="10.0")
+    _write(Path(plant["runs"][0]), shard_one)
+    namespace = TOOLS["_cmd_measure_record"].__globals__
+    monkeypatch.setitem(namespace, "V61_EXPECTED_FAILED_IDS", reduced)
+    monkeypatch.setattr(TOOLS["union_problems"], "__defaults__", (reduced,))
+    assert TOOLS["main"](_record_argv(plant, out)) == 0, "pass 1 refused under the reduced list"
+    one = json.loads((out / "record-1.json").read_bytes())
+    assert one["known_failed_ids"] == sorted(reduced)
+    assert one["runs"][0]["failed_ids"] == sorted(reduced)
+    capsys.readouterr()
+    prior = str(out / "record-1.json")
+    assert TOOLS["main"](_record_argv(plant, out, number=2, prior=prior)) == 0, (
+        "pass 2 refused a prior record built under the live list"
+    )
+    assert capsys.readouterr().out.startswith("RECORD pass 2 collected ")
+    monkeypatch.undo()
+
+
 # 40-RULINGS-PASS1-VOID Q1/Q3: union-check and measure-record decode run outputs and the
 # collect-only output with errors='replace', so a cp1252 byte a failing test prints is read.
 

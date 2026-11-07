@@ -891,9 +891,9 @@ def _cmd_measure_record(args):
                     == old["unsharded_collected"]
                 ),
                 "the failed ids": (
-                    one["failed_ids"] == sorted(EXPECTED_FAILED_IDS)
+                    one["failed_ids"] == sorted(V61_EXPECTED_FAILED_IDS)
                     == old["known_failed_ids"]
-                    and sum(row["failed"] for row in old_rows) == len(EXPECTED_FAILED_IDS)
+                    and sum(row["failed"] for row in old_rows) == len(V61_EXPECTED_FAILED_IDS)
                 ),
                 "the ceiling list": one["shards_at_or_over_ceiling"]
                 == [row["name"] for row in old_rows if row["seconds"] >= 3600],

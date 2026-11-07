@@ -289,3 +289,26 @@ Asked in one AskUserQuestion call by the orchestrator in the main session, on 20
 **Free-text notes (verbatim):** none
 
 Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.
+
+## R50-25, header "Rule (c)"
+
+**Context.** The round-2 plan check of the revised 50-15 (uncommitted, HEAD e69c75637e) reported a
+class-body escape family. The orchestrator reproduced the first shape at HEAD: rule (c) gives `[]`,
+P0 gives `['namespace name bound more than once: namespace', 'attribute of a namespace: get']`, and
+the plant, run with `import os` prepended, returns the `os` module. This ruling supersedes the fix
+designs of R50-14, R50-19 and R50-23/R50-24 for rule (c). R50-21 and R50-22 stand.
+
+**Question as asked:** The round-2 plan check of 50-15 found a fourth escape family in rule (c)'s scope resolution: class bodies. `def f(): class C: namespace = 0; return namespace.get("os")` gives [] at HEAD and after the planned fix, reaches os at runtime (reproduced by the orchestrator), and P0 catches it. Five more class-body shapes behave the same way, one of which (a class-body load skipping the function scope) needs its own rule. Every escape found in rounds 1-3 (defaults/decorators, global/nonlocal, lambdas, type params, comprehensions, class bodies) was opened by R50-03's scoping or by the fixes built on it, and P0 caught all of them. R50-03's scoping exists only to clear a P0 false positive, 'bound more than once' on the R5-IN42-02 shape, which fails closed. How should rule (c) be closed?
+
+**Options offered, in order:**
+
+- `Revert rule (c) to P0 (Recommended)` -- "Recommended because P0 caught every escape found so far, and the cost is only R5-IN42-02's fail-closed false positive. 50-15 is rewritten to restore P0's any-scope binding count and load rule, and to remove the R50-03/50-13 scoping. All found shapes become must-fail plants that P0 must catch, the R5-IN42-02 false positive is recorded as accepted debt for Phase 51, and the R50-21 and R50-22 tasks stay."
+- `Extend 50-15 to class bodies` -- "Keep the scoping approach. 50-15 adds the class-body rules (ClassDef contributes only decorators, bases and keywords to the enclosing function, plus a rule for class-body lookups), with the six shapes as must-fail plants. Expect another review round, since each round so far has found a new family."
+- `Fix as planned; carry class bodies` -- "Execute 50-15 as revised (the round-2 plants and comprehensions). The six class-body shapes are carried open to the Phase 51 gate as known fail-opens."
+
+**Option selected (verbatim):** "Revert rule (c) to P0 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Asked in one AskUserQuestion call by the orchestrator in the main session, after the developer's
+"keep going unattended" (which rules nothing by itself).

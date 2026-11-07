@@ -656,3 +656,207 @@ def ems_figure_problems(
     except SuiteStateError as error:
         return [f"{EMS_HEADING}: {error}"]
     return _section_problems(packet_text, EMS_HEADING, expected)
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-06: each carried id's outcome and source (HGATE-01, SC1, D46-07). The outcome table is the
+# agent-prepared reading of the records, labelled as such; it rules on nothing. A row is
+# (id, outcome, qualifier, source path, start anchor, end anchor): the anchors slice the id's line
+# or row in its source as `slice_quote` does, the start found exactly once in the committed blob.
+# A DEBT_ALL id is quoted from its DEBT-IDS row of 47-DEBT-DISPOSITION.md.
+# ---------------------------------------------------------------------------------------------
+
+OUTCOME_WORDS: Final[tuple[str, ...]] = ("fixed", "recorded", "developer-accepted")
+# The v6.1 requirements whose box is ticked in REQUIREMENTS.md; HTST-04 and HGATE-* are open.
+FIX_REQUIREMENTS: Final[tuple[str, ...]] = (
+    "HGOV-01", "HGOV-02", "HGOV-03",
+    "HSEAL-01", "HSEAL-02", "HSEAL-03", "HSEAL-04", "HSEAL-05", "HSEAL-06", "HSEAL-07",
+    "HCON-01", "HCON-02", "HSTO-01", "HSTO-02", "HTRM-01", "HTRM-02",
+    "HRET-01", "HRET-02", "HRET-03",
+    "HTST-01", "HTST-02", "HTST-03", "HTST-05", "HXF-01", "HXF-02", "HNYQ-01",
+)
+FIXED_IN_PHASE_51: Final[str] = "fixed in Phase 51 (51-01)"
+CLOSED_BY_RECORD: Final[str] = "closed by record"
+ACCEPTED_BY_RULING: Final[str] = "accepted by developer ruling"
+CARRIED_BY_RULING: Final[str] = "carried open by developer ruling"
+OPEN_UNDER_R50_30: Final[str] = "open, carried by developer ruling R50-30"
+ORCHESTRATOR_PICK: Final[str] = "orchestrator pick, not a developer ruling"
+AGENT_READING: Final[str] = "agent reading, not confirmed by the developer"
+DEVELOPER_OWN_CHANGE: Final[str] = "developer's own uncommitted change"
+OPEN_BY_SOURCE: Final[str] = "open, carried to this gate by its source record"
+
+
+def fixed_under(requirement: str) -> str:
+    """The qualifier of an id whose fix a ticked v6.1 requirement records."""
+    return f"fixed in v6.1 under {requirement}"
+
+
+OUTCOME_QUALIFIERS: Final[tuple[str, ...]] = (
+    *(fixed_under(requirement) for requirement in FIX_REQUIREMENTS),
+    FIXED_IN_PHASE_51,
+    CLOSED_BY_RECORD,
+    ACCEPTED_BY_RULING,
+    CARRIED_BY_RULING,
+    OPEN_UNDER_R50_30,
+    ORCHESTRATOR_PICK,
+    AGENT_READING,
+    DEVELOPER_OWN_CHANGE,
+    OPEN_BY_SOURCE,
+)
+
+ONE_LINE: Final[str] = packet46.ONE_LINE
+PARAGRAPH: Final[str] = packet46.PARAGRAPH
+through = packet46.through
+
+_PH: Final[str] = ".planning/phases/"
+DEBT_PATH: Final[str] = _PH + "47-governance-records-debt-closed-by-record/47-DEBT-DISPOSITION.md"
+GATE46_PATH: Final[str] = (
+    _PH + "46-closing-gate-review-packet-blocking-ruling/46-CHECKPOINT-CLOSING-GATE.md"
+)
+CLOSE60_PATH: Final[str] = ".planning/v6.0-CLOSE-RULINGS.md"
+DISPATCH_PATH: Final[str] = ".planning/v6.1-DISPATCH-RULE.md"
+R48P_PATH: Final[str] = _PH + "48-entry-seal-path/48-RULINGS-PLAN.md"
+R48E_PATH: Final[str] = _PH + "48-entry-seal-path/48-RULINGS-EXECUTE.md"
+V48_PATH: Final[str] = _PH + "48-entry-seal-path/48-VERIFICATION.md"
+
+OutcomeRow = tuple[str, str, str, str, str, "str | None"]
+_DASH: Final[str] = chr(0x2014)
+_SELECTED: Final[str] = "**Option selected (verbatim):** "
+
+
+def _debt(ident: str, outcome: str, qualifier: str, start: str | None = None) -> OutcomeRow:
+    """A DEBT_ALL id quoted from its DEBT-IDS row, the row alone."""
+    return (ident, outcome, qualifier, DEBT_PATH, start or f"| `{ident}` |", ONE_LINE)
+
+
+def _gate46(ident: str, outcome: str, qualifier: str, question: str, end: str | None) -> OutcomeRow:
+    """A v6.0 gate item quoted from its question line up to the next item's heading."""
+    start = "**Question as asked:** How do you rule on " + question
+    return (ident, outcome, qualifier, GATE46_PATH, start, end)
+
+
+def _heading(name: str) -> str:
+    return f"## {name} {_DASH} "
+
+
+_C4: Final[tuple[str, str]] = (
+    "## C4 -- Open items the closing gate does not cover",
+    through(_SELECTED + '"Close, carry them"'),
+)
+_C5: Final[tuple[str, str]] = (
+    "## C5 -- Nyquist validation",
+    through(_SELECTED + '"Close, carry it"'),
+)
+
+
+def _ruling(
+    ident: str, outcome: str, qualifier: str, path: str, heading: str, selected: str
+) -> OutcomeRow:
+    """A ruling quoted from its heading through its selection line."""
+    return (ident, outcome, qualifier, path, heading, through(selected))
+
+
+_R48_13: Final[tuple[str, str]] = (
+    '### R48-13, header "Info"',
+    through(_SELECTED + '"Carry to the gate'),
+)
+_V48_ALIAS: Final[tuple[str, str]] = (
+    '  - truth: "Alias-reference residue of the WR48-04 reader-reference pin',
+    through('    evidence: "48-04-SUMMARY.md'),
+)
+_V48_READINGS: Final[tuple[str, str]] = (
+    '  - truth: "Agent readings in 48-SEAL-PATH-RECORD.md',
+    through('    evidence: "Phase 51 goal:'),
+)
+
+# 51-06 Task 1: the families whose sources are the v6.0 records and Phases 47-48.
+_OUTCOMES_V60_47_48: Final[tuple[OutcomeRow, ...]] = (
+    # G_V60_GATE: 46-CHECKPOINT-CLOSING-GATE.md, each answer; the fix per REQUIREMENTS.md.
+    _gate46("CR45-W2", "fixed", fixed_under("HSEAL-01"), "debt item CR45-W2",
+            _heading("DEBT_T45_62")),
+    _gate46("T-45-62", "fixed", fixed_under("HRET-01"), "debt item T-45-62",
+            _heading("DEBT_T43_63")),
+    _gate46("T-43-63", "fixed", fixed_under("HTRM-01"), "debt item T-43-63",
+            _heading("DEBT_T43_64")),
+    _gate46("T-43-64", "fixed", fixed_under("HSTO-01"), "debt item T-43-64",
+            _heading("DEBT_CR43_07")),
+    _gate46("CR43-07", "fixed", fixed_under("HSEAL-03"), "debt item CR43-07",
+            _heading("DEBT_T44_119")),
+    _gate46("T-44-119", "recorded", AGENT_READING, "debt item T-44-119",
+            _heading("DEBT_T44_120")),
+    _gate46("T-44-120", "fixed", fixed_under("HTST-03"), "debt item T-44-120",
+            _heading("DEBT_T44_118")),
+    _gate46("T-44-118", "fixed", fixed_under("HTST-01"), "debt item T-44-118",
+            _heading("DEBT_T44_136")),
+    _gate46("T-44-136", "fixed", fixed_under("HSEAL-05"), "debt item T-44-136",
+            _heading("DEBT_ALL")),
+    _gate46("ACCEPT", "developer-accepted", ACCEPTED_BY_RULING, "the run service as built",
+            _heading("ACCEPT_WHY")),
+    _gate46("DEBT_ALL", "recorded", AGENT_READING, "the debt listed in the review packet", None),
+    # G_V60_C4C5: v6.0-CLOSE-RULINGS.md C4 and C5; the fix per REQUIREMENTS.md.
+    ("WR41-02", "fixed", fixed_under("HCON-01"), CLOSE60_PATH, *_C4),
+    ("WR44-03", "fixed", fixed_under("HSEAL-04"), CLOSE60_PATH, *_C4),
+    ("CR45R3-W1", "fixed", fixed_under("HRET-02"), CLOSE60_PATH, *_C4),
+    ("W1", "fixed", fixed_under("HSEAL-06"), CLOSE60_PATH, *_C4),
+    ("W2", "fixed", fixed_under("HSTO-02"), CLOSE60_PATH, *_C4),
+    ("W3", "fixed", fixed_under("HGOV-03"), CLOSE60_PATH, *_C4),
+    ("W4", "recorded", DEVELOPER_OWN_CHANGE, CLOSE60_PATH, *_C4),
+    ("Nyquist", "recorded", AGENT_READING, CLOSE60_PATH, *_C5),
+    # G_P47: the DEBT-IDS rows Phase 47 closed by record or fixed, and the dispatch rule.
+    _debt("R5-IN42-01", "recorded", CLOSED_BY_RECORD),
+    _debt("T-43-12", "recorded", CLOSED_BY_RECORD),
+    _debt("T-43-14", "recorded", CLOSED_BY_RECORD),
+    _debt("T-43-52", "recorded", CLOSED_BY_RECORD),
+    _debt("GC43-IN-08", "fixed", fixed_under("HGOV-03"),
+          "| `GC43-IN-08` | W3 | FIXED IN 47 (D47-06) |"),
+    ("HGOV-01", "fixed", fixed_under("HGOV-01"), DISPATCH_PATH,
+     "Written 2026-11-04 by an agent (plan 47-01 Task 1, D47-01, HGOV-01)", PARAGRAPH),
+    # G_P48: the DEBT-IDS rows owned by 48, and the rulings R48-01..R48-13.
+    _debt("CR43-08", "fixed", fixed_under("HSEAL-02")),
+    _debt("CR43-09", "recorded", AGENT_READING),
+    _ruling("R48-01", "fixed", fixed_under("HSEAL-04"), R48P_PATH,
+            '## R48-01, header "WR44-03 code"', _SELECTED + '"35 for fixture/corpus/set'),
+    _ruling("R48-02", "developer-accepted", ACCEPTED_BY_RULING, R48P_PATH,
+            '## R48-02, header "F1-F9"', _SELECTED + '"Authorize all nine'),
+    _ruling("R48-03", "developer-accepted", ACCEPTED_BY_RULING, R48P_PATH,
+            '## R48-03, header "W2 residue"', _SELECTED + '"Accept the race residue'),
+    _ruling("R48-04", "fixed", fixed_under("HSEAL-03"), R48P_PATH,
+            '## R48-04, header "Handler"', _SELECTED + '"Design B'),
+    _ruling("R48-05", "developer-accepted", ACCEPTED_BY_RULING, R48P_PATH,
+            '## R48-05, header "Cause name"', _SELECTED + '"Keep the existing cause'),
+    _ruling("R48-06", "developer-accepted", ACCEPTED_BY_RULING, R48P_PATH,
+            '## R48-06, header "Replay code"', _SELECTED + '"Accept and pin it'),
+    _ruling("R48-07", "fixed", fixed_under("HSEAL-06"), R48E_PATH,
+            '## R48-07, header "Dup test"', _SELECTED + '"F5-style stand-in'),
+    _ruling("R48-08", "recorded", AGENT_READING, R48E_PATH,
+            '### R48-08, header "Guard"', _SELECTED + '"Script files, rest of v6.1'),
+    _ruling("R48-09", "fixed", fixed_under("HSEAL-04"), R48E_PATH,
+            '### R48-09, header "Pre-check"', _SELECTED + '"Fall through to rebuild'),
+    _ruling("R48-10", "fixed", fixed_under("HSEAL-04"), R48E_PATH,
+            '## R48-10, header "R48-09 redo"', _SELECTED + '"Fall through, pins 3 to 4'),
+    _ruling("R48-11", "fixed", fixed_under("HSEAL-04"), R48E_PATH,
+            '### R48-11, header "CR48-01"', _SELECTED + '"Refuse 35 as a set mismatch'),
+    _ruling("R48-12", "recorded", AGENT_READING, R48E_PATH,
+            '### R48-12, header "Warnings"', "**Options selected (verbatim):** "),
+    ("R48-13", "recorded", CARRIED_BY_RULING, R48E_PATH, *_R48_13),
+    # IN48: the five Info items, carried by R48-13.
+    *(
+        (f"IN48-0{n}", "recorded", CARRIED_BY_RULING, R48E_PATH, *_R48_13)
+        for n in range(1, 6)
+    ),
+    # P48_VERIF: the deferred items of 48-VERIFICATION.md, under agent labels.
+    ("WR48-04-ALIAS", "recorded", OPEN_BY_SOURCE, V48_PATH, *_V48_ALIAS),
+    *((f"SEALPATH-{n}", "recorded", AGENT_READING, V48_PATH, *_V48_READINGS) for n in (1, 2, 3)),
+    # DEBT_B6 and DEBT_NOOWN: the DEBT-IDS rows with owner 51 gate, open.
+    *(
+        _debt(ident, "recorded", OPEN_BY_SOURCE)
+        for ident in (
+            "CR40-21", "CR40-22", "CR40R4-16", "CR40R8-01", "CR40R8-03", "CR40R8-04",
+            "The slowest shard, shard-4, ran 3586.83 s", "CR40R5-07", "CR40R5-08", "CR40R5-10",
+            "CR45R2-I2", "45-07 amended its own commit before any other commit",
+            "The 45-07 judge waives three Phase 40 binding messages",
+        )
+    ),
+)
+
+ID_OUTCOMES: Final[tuple[OutcomeRow, ...]] = _OUTCOMES_V60_47_48

@@ -868,3 +868,68 @@ Each plant trips its own assertion:
 
 The porcelain count was 270 before and after the script, and the sha256 of both Python files was
 unchanged.
+
+## 51-06 Task 1 -- outcomes, 47/48/v6.0
+
+Written by an agent; it rules on nothing. P0 `a22606e51e`, N0 `268` (pre-registered 268,
+reproduced). `--inventory` printed `TOTAL 216`, the figure of 51-02-SUMMARY.md.
+
+`tests/v61_closing_packet.py` gains OUTCOME_WORDS, OUTCOME_QUALIFIERS and ID_OUTCOMES with 62 rows
+for G_V60_GATE (11), G_V60_C4C5 (7), W4 (1, family DISCLOSURE_ONLY, quoted from C4), G_P47 (6),
+G_P48 (15), IN48 (5), P48_VERIF (4), DEBT_B6 (10) and DEBT_NOOWN (3). Outcome counts: recorded 34,
+fixed 23, developer-accepted 5.
+
+Scoped check, `./.venv/Scripts/python.exe $PH/51-ITEMS-CHECK.py.txt --packet-table --families
+G_V60_GATE,G_V60_C4C5,G_P47,G_P48,IN48,P48_VERIF,DEBT_B6,DEBT_NOOWN` (exit 0):
+
+```
+PROBLEMS 0
+```
+
+Unscoped `--packet-table` (exit 1), the expected state before Task 2: `PROBLEMS 154`, every one
+`<id>: no ID_OUTCOMES row`, and by family CR49 8, G_P4445 25, G_P49 32, G_P50 62, P50_14 7,
+P50_15 4, P50_16 4, the eight Q11 items 1 each, R50_30 3, SELFKEY 1 (154 = 216 - 62). No other
+problem kind was printed.
+
+`--self-test` (exit 0):
+
+```
+ok clean: 0 problems
+ok id dropped: 1 problems
+ok id doubled: 2 problems
+ok id in the wrong item: 1 problems
+ok extra id: 1 problems
+ok twelve-pick moved to a single: 2 problems
+ok Q11 item covering two ids: 3 problems
+ok disclosure id dropped: 1 problems
+ok unknown item: 1 problems
+ok packet-table clean: 0 problems
+ok packet-table missing row: 1 problems
+ok packet-table wrong outcome word: 1 problems
+ok packet-table wrong qualifier: 1 problems
+ok packet-table wrong source: 1 problems
+ok packet-table anchor found twice: 1 problems
+ok packet-table duplicate row: 1 problems
+ok packet-table row outside the inventory: 2 problems
+ok packet-table end anchor absent: 1 problems
+ok packet-table scoped clean: 0 problems
+SELF-TEST 19/19
+```
+
+Default mode still prints `PROBLEMS 0` (exit 0), and `--inventory` still prints `TOTAL 216`.
+
+Rows qualified `agent reading, not confirmed by the developer` (9), each `recorded`:
+
+- T-44-119: REQUIREMENTS.md HTST-02 is ticked, but its traceability row names an accept and
+  carries as well as the widened rules.
+- DEBT_ALL: the Phase 46 answer covers the whole list; 47-DEBT-DISPOSITION.md then gives the ids
+  different dispositions.
+- Nyquist: HNYQ-01 is ticked, with gaps recorded as residuals besides the compliant files.
+- CR43-09: no Phase 48 record outside 48-02-PLAN.md names it.
+- R48-08: a procedure for later plans; no requirement names it.
+- R48-12: no requirement names WR48-01..04.
+- SEALPATH-1, SEALPATH-2, SEALPATH-3: 48-VERIFICATION.md records them as agent readings awaiting
+  the developer.
+
+Every row's quote was also rendered by `quote_block` and checked by `block_problems` in memory
+(scratch probe): 62 rows, 0 problems.

@@ -409,8 +409,175 @@ def self_test() -> int:
         ok = bool(problems) == must_fail
         passed += ok
         print(f"{'ok' if ok else 'FAILED'} {name}: {len(problems)} problems")
+    # 51-06 Task 1: the --packet-table cases, counted in the same total.
+    for name, problems, must_fail in packet_table_cases():
+        ok = bool(problems) == must_fail
+        passed += ok
+        cases.append((name, None, must_fail))
+        print(f"{'ok' if ok else 'FAILED'} {name}: {len(problems)} problems")
     print(f"SELF-TEST {passed}/{len(cases)}")
     return 0 if passed == len(cases) else 1
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-06 Task 1: --packet-table [--families A,B,...]. Every inventory id of the named families
+# (all when the option is absent) has exactly one ID_OUTCOMES row in tests/v61_closing_packet.py,
+# whose outcome and qualifier are in the module's pinned tuples, whose source path is the
+# inventory's, and whose anchors slice_quote finds exactly once in the source at HEAD.
+# ---------------------------------------------------------------------------------------------
+
+PACKET_MODULE = ROOT / "tests" / "v61_closing_packet.py"
+ONE_LINE_END = "\n"
+PARAGRAPH_END = "\n\n"
+THROUGH_PREFIX = "\n+"
+
+
+def load_packet() -> types.ModuleType:
+    for extra in (ROOT / "src", ROOT / "tests"):
+        if str(extra) not in sys.path:
+            sys.path.insert(0, str(extra))
+    loader = importlib.machinery.SourceFileLoader("v61_closing_packet", str(PACKET_MODULE))
+    spec = importlib.util.spec_from_loader("v61_closing_packet", loader)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["v61_closing_packet"] = module
+    loader.exec_module(module)
+    return module
+
+
+def source_path(source: str) -> str:
+    """The file path of an inventory source (`<path>`, `<path> <part>` or `<path>:<line> ...`)."""
+    return source.split(" ")[0].split(":")[0]
+
+
+def _starting(lines: list[str], marker: str) -> list[int]:
+    return [index for index, line in enumerate(lines) if line.startswith(marker)]
+
+
+def anchor_problems(ident: str, text: str | None, start: str, end: str | None) -> list[str]:
+    """The start anchor found exactly once, and an end marker, if any, exactly once after it."""
+    if text is None:
+        return [f"{ident}: source not readable at HEAD"]
+    lines = text.split("\n")
+    starts = _starting(lines, start)
+    if len(starts) != 1:
+        return [f"{ident}: start anchor found {len(starts)} times at HEAD"]
+    if end in (None, ONE_LINE_END, PARAGRAPH_END):
+        return []
+    marker = end.removeprefix(THROUGH_PREFIX)
+    ends = _starting(lines, marker)
+    if len(ends) != 1:
+        return [f"{ident}: end anchor found {len(ends)} times at HEAD"]
+    if ends[0] < starts[0] or (ends[0] == starts[0] and marker == end):
+        return [f"{ident}: end anchor does not follow the start anchor"]
+    return []
+
+
+def packet_table_problems(
+    module: object,
+    inv: dict[str, tuple[str, str]],
+    families: tuple[str, ...] | None,
+    read,
+) -> list[str]:
+    scope = set(FAMILIES if families is None else families)
+    problems = [f"unknown family {family}" for family in sorted(scope - set(FAMILIES))]
+    rows = tuple(getattr(module, "ID_OUTCOMES", ()))
+    words = tuple(getattr(module, "OUTCOME_WORDS", ()))
+    qualifiers = tuple(getattr(module, "OUTCOME_QUALIFIERS", ()))
+    count = Counter(row[0] for row in rows)
+    for ident, (_, family) in inv.items():
+        if family not in scope:
+            continue
+        if count[ident] == 0:
+            problems.append(f"{ident}: no ID_OUTCOMES row")
+        elif count[ident] > 1:
+            problems.append(f"{ident}: {count[ident]} ID_OUTCOMES rows")
+    texts: dict[str, str | None] = {}
+    for row in rows:
+        if len(row) != 6:
+            problems.append(f"{row!r}: not a six-field row")
+            continue
+        ident, outcome, qualifier, path, start, end = row
+        if ident not in inv:
+            problems.append(f"{ident}: row for an id outside the inventory")
+            continue
+        source, family = inv[ident]
+        if family not in scope:
+            continue
+        if outcome not in words:
+            problems.append(f"{ident}: outcome {outcome!r} is not in OUTCOME_WORDS")
+        if qualifier not in qualifiers:
+            problems.append(f"{ident}: qualifier {qualifier!r} is not in OUTCOME_QUALIFIERS")
+        if path != source_path(source):
+            problems.append(f"{ident}: source {path} is not the inventory's {source_path(source)}")
+            continue
+        if path not in texts:
+            texts[path] = read(path)
+        problems.extend(anchor_problems(ident, texts[path], start, end))
+    return problems
+
+
+def _read_head(path: str) -> str | None:
+    try:
+        return committed(path)
+    except SourceProblem:
+        return None
+
+
+def packet_table_main(args: list[str], inv: dict[str, tuple[str, str]]) -> int:
+    families: tuple[str, ...] | None = None
+    if args[:1] == ["--families"] and len(args) == 2:
+        families = tuple(name for name in args[1].split(",") if name)
+    elif args:
+        print("usage: --packet-table [--families A,B,...]")
+        return 2
+    problems = packet_table_problems(load_packet(), inv, families, _read_head)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def packet_table_cases() -> list[tuple[str, list[str], bool]]:
+    """Synthetic inventory, sources and module; each case gives the problems it produced."""
+    inv = {
+        "A-01": ("p/a.md", "IN48"),
+        "A-02": ("p/a.md R48-13", "IN48"),
+        "B-01": ("p/b.md:2 (agent label)", "CR49"),
+    }
+    texts = {"p/a.md": "| `A-01` | x |\n| `A-02` | y |\n", "p/b.md": "## B-01\ntext\n## C\n"}
+    clean = (
+        ("A-01", "fixed", "q1", "p/a.md", "| `A-01` |", ONE_LINE_END),
+        ("A-02", "recorded", "q2", "p/a.md", "| `A-02` |", ONE_LINE_END),
+        ("B-01", "developer-accepted", "q1", "p/b.md", "## B-01", "## C"),
+    )
+
+    def module(rows: tuple) -> types.SimpleNamespace:
+        return types.SimpleNamespace(
+            ID_OUTCOMES=rows,
+            OUTCOME_WORDS=("fixed", "recorded", "developer-accepted"),
+            OUTCOME_QUALIFIERS=("q1", "q2"),
+        )
+
+    def run(rows: tuple, families: tuple[str, ...] | None = None) -> list[str]:
+        return packet_table_problems(module(rows), inv, families, texts.get)
+
+    def changed(index: int, field: int, value: object) -> tuple:
+        rows = [list(row) for row in clean]
+        rows[index][field] = value
+        return tuple(tuple(row) for row in rows)
+
+    return [
+        ("packet-table clean", run(clean), False),
+        ("packet-table missing row", run(clean[1:]), True),
+        ("packet-table wrong outcome word", run(changed(0, 1, "resolved")), True),
+        ("packet-table wrong qualifier", run(changed(0, 2, "q3")), True),
+        ("packet-table wrong source", run(changed(2, 3, "p/a.md")), True),
+        ("packet-table anchor found twice", run(changed(0, 4, "| `A-0")), True),
+        ("packet-table duplicate row", run(clean + clean[:1]), True),
+        ("packet-table row outside the inventory", run(changed(0, 0, "Z-99")), True),
+        ("packet-table end anchor absent", run(changed(2, 5, "## D")), True),
+        ("packet-table scoped clean", run(clean[2:], ("CR49",)), False),
+    ]
 
 
 def main(argv: list[str]) -> int:
@@ -434,6 +601,8 @@ def main(argv: list[str]) -> int:
             print(f"COUNT {family} {counts[family]}")
         print(f"TOTAL {len(inv)}")
         return 0
+    if argv[1:2] == ["--packet-table"]:
+        return packet_table_main(argv[2:], inv)
     if argv[1:]:
         print("usage: [--inventory | --self-test]")
         return 2

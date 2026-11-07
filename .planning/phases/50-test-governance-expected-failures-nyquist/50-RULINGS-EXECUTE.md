@@ -164,3 +164,31 @@ five plants under the R50-03 scoping, and 2-3 problems each under P0.
 **Free-text notes (verbatim):** none
 
 All three were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.
+
+## R50-17, header "W2 scope"
+
+**Question as asked:** R50-15 selected 'Fix all three', whose text names only 'a value-and-length pin' for CR50-W2 (CRLF_WORKING_TREE_ALLOWLIST). The planner also added a per-entry check, test_each_crlf_allowlist_entry_is_lf_at_head_and_crlf_on_disk (the review asks for it; it catches stale entries), but it makes the test depend on the working tree: it fails on any checkout where those seven files are LF on disk, the same kind of dependency as CR49-W3. Include it?
+
+**Options offered, in order:**
+
+- `Pin only, as R50-15 named (Recommended)` -- "Recommended because it is exactly what was ruled, with no new checkout dependency. 50-14 keeps the value-and-length pin and drops the per-entry test; the counts become pins 9, rerun 1039. Stale-entry detection is carried as debt to Phase 51."
+- `Include the per-entry check` -- "50-14 adds both tests (pins 10, rerun 1040). A checkout where the seven files are LF would turn the pins file red."
+
+**Option selected (verbatim):** "Pin only, as R50-15 named (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-18, header "W3 residue"
+
+**Question as asked:** R50-15 named five debugger spellings for CR50-W3, and 50-14 catches exactly those. Three more still get through: `from sys import breakpointhook`, `from builtins import breakpoint`, and names held in variables. The planner recorded them as an `accept` threat row (T-50-106). How should they be handled?
+
+**Options offered, in order:**
+
+- `Carry to Phase 51 as debt (Recommended)` -- "Recommended because it keeps 50-14 to what was ruled. The three are listed beside CR50-I1..I5 for the Phase 51 gate, and T-50-106 stays `accept`, citing this ruling."
+- `Also catch the two from-imports` -- "50-14 adds `from sys import breakpointhook` and `from builtins import breakpoint` as two more must-fail cases. Names held in variables are carried as debt."
+
+**Option selected (verbatim):** "Carry to Phase 51 as debt (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Both were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06, before the 50-13/50-14 plan check.

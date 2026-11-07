@@ -902,3 +902,161 @@ def test_the_no_action_rule_is_load_bearing(monkeypatch) -> None:
     assert g.no_action_problems((), [PLANTED_ACTION_DESCRIPTION], ()) == []
     monkeypatch.undo()
     assert g.no_action_problems((), [PLANTED_ACTION_DESCRIPTION], ()) == caught
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-04 Task 2: F read from committed records, and the record committed alone after exactly the
+# two post-F commits (D51-04, D51-05, D51-06, HGATE-04). Every check holds over the unruled
+# record now and over a ruled one after R. Every chain and blob below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+SIM_F: Final[str] = "a1" * 20
+SIM_EMS_2: Final[str] = "b2" * 20
+SIM_RECORDS: Final[str] = "c3" * 20
+SIM_R: Final[str] = "d4" * 20
+SIM_EXTRA: Final[str] = "e5" * 20
+SIM_TRACKING: Final[str] = "f6" * 20
+
+
+def _sim_chain(**changes) -> list:
+    """F, EMS record 2, the records commit, R and one tracking commit after R, in memory; each
+    keyword replaces one row by its role name."""
+    rows = {
+        "freeze": (SIM_F, ("0" * 40,), frozenset({g.EMS_RECORD_RELATIVE_PATH})),
+        "ems_2": (SIM_EMS_2, (SIM_F,), frozenset({g.EMS_RECORD_RELATIVE_PATH})),
+        "records": (
+            SIM_RECORDS,
+            (SIM_EMS_2,),
+            frozenset({g.MEASURE_RELATIVE_PATH, g.PACKET_RELATIVE_PATH}),
+        ),
+        "ruling": (SIM_R, (SIM_RECORDS,), frozenset({g.CHECKPOINT_RELATIVE_PATH})),
+        "after": (SIM_TRACKING, (SIM_R,), frozenset({".planning/STATE.md"})),
+    }
+    rows.update(changes)
+    return list(rows.values())
+
+
+def _sim_problems(chain: list) -> list[str]:
+    return g.ruling_commit_problems(
+        chain, g.CHECKPOINT_RELATIVE_PATH, g.EMS_RECORD_RELATIVE_PATH, g.RECORDS_PATHS
+    )
+
+
+def test_the_ruling_commit_follows_the_records_commit() -> None:
+    assert g.committed_ruling_problems() == []
+    assert g.CHECKPOINT_RELATIVE_PATH == g.CHECKPOINT_PATH.relative_to(g.REPO_ROOT).as_posix()
+    assert g.RECORDS_PATHS == {
+        ".planning/suite-runtime/SUITE-MEASURE-PHASE-51.json",
+        g.PACKET_RELATIVE_PATH,
+        g.MISMATCH_RELATIVE_PATH,
+    }
+
+
+def test_the_ruling_commit_rule_is_load_bearing() -> None:
+    assert _sim_problems(_sim_chain()) == []
+    record, ems = g.CHECKPOINT_RELATIVE_PATH, g.EMS_RECORD_RELATIVE_PATH
+    chain = _sim_chain()
+    tracking_between = chain[:3] + [
+        (SIM_TRACKING, (SIM_RECORDS,), frozenset({".planning/STATE.md"})),
+        (SIM_R, (SIM_TRACKING,), frozenset({record})),
+    ]
+    third_between = chain[:3] + [
+        (SIM_EXTRA, (SIM_RECORDS,), frozenset({ems})),
+        (SIM_R, (SIM_EXTRA,), frozenset({record})),
+    ]
+    ledger = f"{g.PHASE_RELATIVE_DIR}/51-RED-OBSERVATIONS.md"
+    defects = {
+        "R touching two files": _sim_chain(
+            ruling=(SIM_R, (SIM_RECORDS,), frozenset({record, ledger}))
+        ),
+        "a third commit between F and R": third_between,
+        "a tracking commit between": tracking_between,
+        "R with two parents": _sim_chain(
+            ruling=(SIM_R, (SIM_RECORDS, SIM_EXTRA), frozenset({record}))
+        ),
+        "F touching a second file": _sim_chain(
+            freeze=(SIM_F, ("0" * 40,), frozenset({ems, g.MEASURE_RELATIVE_PATH}))
+        ),
+        "a records commit touching CLAUDE.md": _sim_chain(
+            records=(SIM_RECORDS, (SIM_EMS_2,), frozenset({g.MEASURE_RELATIVE_PATH, "CLAUDE.md"}))
+        ),
+        "no EMS record 2 commit": [
+            chain[0],
+            (SIM_RECORDS, (SIM_F,), chain[2][2]),
+            (SIM_R, (SIM_RECORDS,), frozenset({record})),
+        ],
+        "an empty records commit": _sim_chain(records=(SIM_RECORDS, (SIM_EMS_2,), frozenset())),
+        "R's parent is not the records commit": _sim_chain(
+            ruling=(SIM_R, (SIM_EMS_2,), frozenset({record}))
+        ),
+        "no commit changes the record": chain[:3],
+        "no F": [],
+    }
+    for label, planted in defects.items():
+        assert _sim_problems(planted) != [], label
+    # Commits after R are not examined: a second tracking commit changes nothing.
+    later = (SIM_EXTRA, (SIM_TRACKING,), frozenset({"CLAUDE.md", record}))
+    assert _sim_problems([*_sim_chain(), later]) == []
+
+
+def test_the_freeze_commit_is_read_from_committed_records() -> None:
+    commit = "9f" * 20
+    measure = json.dumps({"runs": [{"run_commit": "0" * 40}, {"run_commit": commit}]}).encode()
+    line = f"**Run commit F:** {commit}"
+    mismatch = f"# Mismatch\n\n{line}\n\nmore text\n".encode()
+    assert g.freeze_commit_from(measure, None) == commit
+    assert g.freeze_commit_from(measure, mismatch.replace(commit.encode(), b"1" * 40)) == commit
+    assert g.freeze_commit_from(None, mismatch) == commit
+    short = json.dumps({"runs": [{"run_commit": commit[:10]}]}).encode()
+    assert g.freeze_commit_from(short, mismatch) == commit
+    assert g.freeze_commit_from(b"not json", mismatch) == commit
+    with pytest.raises(g.FreezeCommitError):
+        g.freeze_commit_from(None, f"{line}\n\n{line}\n".encode())
+    assert g.freeze_commit_from(None, None) is None
+    assert g.freeze_commit_from(short, b"no line here\n") is None
+    for near_miss in (line.upper(), line + " (F)", " " + line, line[:-1]):
+        assert g.freeze_commit_from(None, f"x\n{near_miss}\ny\n".encode()) is None, near_miss
+    # The committed records at HEAD: none yet, or one F of 40 hex; never HEAD itself.
+    found = g.freeze_commit()
+    assert found is None or re.fullmatch("[0-9a-f]{40}", found) is not None
+    assert found != packet.head_commit(g.REPO_ROOT)
+
+
+def _record_check_problems(text: str) -> list[str]:
+    """The committed-record check: the unruled skeleton byte for byte, or a form with no record
+    problem whose every asked item's question and options lines equal the pins."""
+    if "\r" in text:
+        return ["record: carriage return present"]
+    if text == g.render_checkpoint_skeleton():
+        return []
+    problems = list(g.record_problems(text))
+    for item in g.ITEM_IDS:
+        if g.asked_question(text, item) is None:
+            continue
+        if g.asked_question(text, item) != g.QUESTIONS[item]:
+            problems.append(f"{item}: question differs from its pin")
+        if g.offered_labels(text, item) != g.OFFERED_OPTIONS[item]:
+            problems.append(f"{item}: options differ from their pin")
+    return problems
+
+
+def test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it() -> None:
+    data = g.CHECKPOINT_PATH.read_bytes()
+    assert b"\r" not in data
+    text = data.decode("utf-8")
+    assert _record_check_problems(text) == []
+    assert g.checkpoint_state(text) in {"NOT_PERFORMED", "PERFORMED"}
+    if g.checkpoint_state(text) == "NOT_PERFORMED":
+        assert text == g.render_checkpoint_skeleton()
+
+
+def test_the_committed_record_check_holds_over_a_rehearsed_form() -> None:
+    for name in g.REHEARSAL_FORMS:
+        form = g.rehearse(name)
+        assert g.checkpoint_state(form) == "PERFORMED", name
+        assert _record_check_problems(form) == [], name
+    # Planted control: a rehearsed form with one asked question reworded is reported.
+    form = g.rehearse("all-accept")
+    question = g.QUESTIONS["CR49"].split("\n")[0]
+    planted = _one_replaced(form, question, question.replace("Ids:", "Ids :"))
+    assert _record_check_problems(planted) != []

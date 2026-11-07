@@ -676,3 +676,32 @@ restored: ["description 'CR49: TEST INPUT -- start the next one.': holds 'start'
 ```
 
 Gate test file after the four new tests: `23 passed in 6.44s`.
+
+## 51-04 Task 2 -- F from committed records, the record committed alone, the skeleton
+
+The skeleton was written by `write_skeleton()` (10811 bytes, CR 0). It holds no ruling.
+
+Gate test file before this task's commit, with the skeleton written and not yet committed:
+`1 failed, 27 passed in 7.46s`. The one failure is
+`test_the_ruling_commit_follows_the_records_commit`:
+`committed_ruling_problems()` returned
+`['.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-CHECKPOINT-CLOSING-GATE.md: absent at HEAD']`.
+An absent record at HEAD is reported as a problem rather than read as unruled. The test passes
+only once the skeleton is committed.
+
+Planted-defect RED, all in memory. A scratch pytest plugin applies `pytest.MonkeyPatch` to the
+imported module before each test, chosen by an environment variable, with one process per plant.
+Each run selected one node id. The lines are verbatim from the output files.
+
+- `always-empty` (`ruling_commit_problems` returns `[]`), node
+  `test_the_ruling_commit_rule_is_load_bearing`: `AssertionError: R touching two files`,
+  `1 failed in 0.50s`.
+- `no-window-count` (problems naming "between F and R" dropped), same node:
+  `AssertionError: a third commit between F and R`, `1 failed in 0.51s`.
+- `no-r-checks` (problems starting "R " dropped), same node:
+  `AssertionError: R touching two files`, `1 failed in 0.50s`.
+- `no-f-check` (problems holding "F " dropped; this also drops the window problems), same node:
+  `AssertionError: a third commit between F and R`, `1 failed in 0.51s`.
+- `first-of-many-lines` (`freeze_commit_from` returns the first of several mismatch lines), node
+  `test_the_freeze_commit_is_read_from_committed_records`:
+  `Failed: DID NOT RAISE <class 'v61_closing_gate.FreezeCommitError'>`, `1 failed in 0.47s`.

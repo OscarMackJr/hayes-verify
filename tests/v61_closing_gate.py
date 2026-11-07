@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import json
 import re
 from pathlib import Path
 from typing import Final
@@ -1604,3 +1605,158 @@ def no_action_problems(options, descriptions, values) -> list[str]:
         f"value {value!r}: not an intent value" for value in values if value not in INTENT_VALUES
     ]
     return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-04 Task 2: F read from committed records, and the record committed alone after exactly the
+# two post-F commits (D51-04, D51-05, D51-06, HGATE-04). F is never read from a moving HEAD: it
+# is the run commit the committed measurement record names, or, on the D51-06 mismatch path,
+# the one `**Run commit F:**` line of the committed mismatch record.
+# ---------------------------------------------------------------------------------------------
+
+CHECKPOINT_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/51-CHECKPOINT-CLOSING-GATE.md"
+MEASURE_RELATIVE_PATH: Final[str] = ".planning/suite-runtime/SUITE-MEASURE-PHASE-51.json"
+MISMATCH_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/51-SUITE-MISMATCH.md"
+EMS_RECORD_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/51-EMS-RECORD.md"
+# The records commit between EMS record 2 and R touches a non-empty subset of these.
+RECORDS_PATHS: Final[frozenset[str]] = frozenset(
+    {MEASURE_RELATIVE_PATH, PACKET_RELATIVE_PATH, MISMATCH_RELATIVE_PATH}
+)
+RUN_COMMIT_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Run commit F:\*\* ([0-9a-f]{40})$", re.MULTILINE
+)
+_HEX40_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+FREEZE_UNREAD_PROBLEM: Final[str] = (
+    "record: ruled, but no freeze commit F is read from the committed records"
+)
+RECORD_ABSENT_PROBLEM: Final[str] = f"{CHECKPOINT_RELATIVE_PATH}: absent at HEAD"
+
+
+class FreezeCommitError(ValueError):
+    """The committed mismatch record names F on more than one line."""
+
+
+def _run_commit_of(measure: bytes) -> str | None:
+    """`runs[-1]["run_commit"]` of a measurement record's bytes when it is 40 lowercase hex."""
+    try:
+        record = json.loads(measure.decode("utf-8"))
+        commit = record["runs"][-1]["run_commit"]
+    except (UnicodeDecodeError, ValueError, KeyError, IndexError, TypeError):
+        return None
+    if isinstance(commit, str) and _HEX40_RE.fullmatch(commit) is not None:
+        return commit
+    return None
+
+
+def freeze_commit_from(measure: bytes | None, mismatch: bytes | None) -> str | None:
+    """Pure: F from the measurement record's bytes, else from the mismatch record's one
+    `**Run commit F:**` line, else None. Two or more such lines raise FreezeCommitError."""
+    if measure is not None:
+        commit = _run_commit_of(measure)
+        if commit is not None:
+            return commit
+    if mismatch is None:
+        return None
+    found = RUN_COMMIT_LINE_RE.findall(mismatch.decode("utf-8", errors="replace"))
+    if len(found) > 1:
+        raise FreezeCommitError(f"the run commit F is recorded on {len(found)} lines, not one")
+    return found[0] if found else None
+
+
+def _committed_blob(commit: str, path: str) -> bytes | None:
+    """The bytes of `path` committed at `commit` (a full commit), or None when it is absent."""
+    code, _ = packet46._run_git(str(REPO_ROOT), "cat-file", "-e", f"{commit}:{path}")
+    if code != 0:
+        return None
+    return packet46.blob_at(REPO_ROOT, commit, path)
+
+
+def freeze_commit() -> str | None:
+    """F as the committed records at HEAD name it (freeze_commit_from), never HEAD itself."""
+    head = packet46.head_commit(REPO_ROOT)
+    return freeze_commit_from(
+        _committed_blob(head, MEASURE_RELATIVE_PATH), _committed_blob(head, MISMATCH_RELATIVE_PATH)
+    )
+
+
+ChainRow = tuple[str, tuple[str, ...], frozenset[str]]
+
+
+def ruling_commit_problems(
+    chain: list[ChainRow],
+    record: str,
+    ems_record: str,
+    records_paths: frozenset[str],
+) -> list[str]:
+    """Pure. `chain` is F's own `(sha, parents, files)` row, then each commit after F to HEAD,
+    oldest first. F holds `ems_record` alone (EMS record 1); the first commit after F holds
+    `ems_record` alone (EMS record 2); the second (the records commit) a non-empty subset of
+    `records_paths`; the third is R, the first commit after F that changes `record`: it holds
+    `record` alone and has one parent, the records commit. Each commit up to R has the one before
+    it as its only parent. Any other commit between F and R is a problem; commits after R
+    (tracking, SUMMARYs) are not examined."""
+    if not chain:
+        return ["chain: no freeze commit F"]
+    freeze, after = chain[0], chain[1:]
+    problems: list[str] = []
+    if freeze[2] != frozenset({ems_record}):
+        problems.append(
+            f"F {freeze[0][:10]}: touches {sorted(freeze[2])}, not the EMS record alone"
+        )
+    ruling = next((i for i, row in enumerate(after) if record in row[2]), None)
+    if ruling is None:
+        return [*problems, "R: no commit after F changes the record"]
+    before, r_row = after[:ruling], after[ruling]
+    if len(before) != 2:
+        problems.append(f"{len(before)} commits between F and R, not exactly two")
+    if before and before[0][2] != frozenset({ems_record}):
+        problems.append(f"{before[0][0][:10]}: the first commit after F is not EMS record 2 alone")
+    if len(before) >= 2 and not (before[1][2] and before[1][2] <= records_paths):
+        problems.append(f"{before[1][0][:10]}: the second commit after F is not a records commit")
+    problems += [f"{row[0][:10]}: an extra commit between F and R" for row in before[2:]]
+    previous = freeze[0]
+    for row in before:
+        if row[1] != (previous,):
+            problems.append(f"{row[0][:10]}: its only parent is not {previous[:10]}")
+        previous = row[0]
+    if r_row[2] != frozenset({record}):
+        problems.append(f"R {r_row[0][:10]}: touches {sorted(r_row[2])}, not the record alone")
+    if len(r_row[1]) != 1:
+        problems.append(f"R {r_row[0][:10]}: has {len(r_row[1])} parents, not one")
+    if r_row[1] != (previous,):
+        problems.append(f"R {r_row[0][:10]}: its only parent is not {previous[:10]}")
+    return problems
+
+
+def _commit_row(sha: str) -> ChainRow:
+    listed = packet46._git_out(REPO_ROOT, "rev-list", "--parents", "-n", "1", sha)
+    parents = tuple(listed.decode("ascii").split()[1:])
+    names = packet46._git_out(REPO_ROOT, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
+    files = frozenset(line for line in names.decode("utf-8").split("\n") if line)
+    return sha, parents, files
+
+
+def committed_ruling_problems() -> list[str]:
+    """`[]` while the record at HEAD is the unruled skeleton byte for byte. Otherwise a problem
+    when the record is absent at HEAD or no F is read from the committed records, else
+    ruling_commit_problems over F and the commits from F to HEAD, built with git."""
+    head = packet46.head_commit(REPO_ROOT)
+    recorded = _committed_blob(head, CHECKPOINT_RELATIVE_PATH)
+    if recorded is None:
+        return [RECORD_ABSENT_PROBLEM]
+    if recorded == render_checkpoint_skeleton().encode("utf-8"):
+        return []
+    try:
+        freeze = freeze_commit()
+    except FreezeCommitError as error:
+        return [f"record: ruled, but {error}"]
+    if freeze is None:
+        return [FREEZE_UNREAD_PROBLEM]
+    after = packet46._git_out(
+        REPO_ROOT, "rev-list", "--reverse", "--topo-order", f"{freeze}..{head}"
+    )
+    shas = [freeze, *after.decode("ascii").split()]
+    chain = [_commit_row(sha) for sha in shas]
+    return ruling_commit_problems(
+        chain, CHECKPOINT_RELATIVE_PATH, EMS_RECORD_RELATIVE_PATH, RECORDS_PATHS
+    )

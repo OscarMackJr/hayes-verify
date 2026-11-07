@@ -50,29 +50,29 @@ fix them):
 
 | Requirement | Behavior | Test Type | Automated Command (prefix as Quick run) | File Exists | Status |
 |-------------|----------|-----------|-------------------|-------------|--------|
-| IDEM-01 | every bound field changes the identity | unit | `tests/test_run_service_request.py::test_each_identity_member_changes_the_digest` | ✅ | ⬜ pending |
-| IDEM-01 | same identity across two `now`s; a planted volatile member fails; detector load-bearing | unit | `tests/test_run_service_identity.py` | ❌ W0 | ⬜ pending |
-| IDEM-02 | duplicate of SEALED/BLOCKED/FAILED: existing record, new token, original exit, store byte-identical | integration | `tests/test_run_service_duplicate.py` | ❌ W0 | ⬜ pending |
+| IDEM-01 | every bound field changes the identity | unit | `tests/test_run_service_request.py::test_each_identity_member_changes_the_digest` | ✅ | ✅ green |
+| IDEM-01 | same identity across two `now`s; a planted volatile member fails; detector load-bearing | unit | `tests/test_run_service_identity.py` | ✅ | ✅ green |
+| IDEM-02 | duplicate of SEALED/BLOCKED/FAILED: existing record, new token, original exit, store byte-identical | integration | `tests/test_run_service_duplicate.py` | ✅ | ✅ green |
 | IDEM-02 | duplicate of a tampered run: `STORE_LOG_NOT_INTACT`, exit 33, byte-identical | integration | `tests/test_run_service_duplicate.py -k not_intact` | ❌ W0 | ⬜ pending |
-| IDEM-02 / R44-10 | `-m` exit 34 precedes the duplicate path and writes nothing | integration | `tests/test_run_service_command.py -k duplicate` | ✅ (edited) | ⬜ pending |
+| IDEM-02 / R44-10 | `-m` exit 34 precedes the duplicate path and writes nothing | integration | `tests/test_run_service_command.py -k duplicate` | ✅ (edited) | ✅ green |
 | IDEM-03 | second consumption of one id by another run id fails `STORE_RECORD_EXISTS`; ledger untouched | unit + integration | `tests/test_run_service_ledger.py -k at_most_once` | ❌ W0 | ⬜ pending |
 | IDEM-03 / R44-06 | the ledger-race loser seals BLOCKED at once, exit 30; `consumed/` byte-identical | integration | `tests/test_run_service_ledger.py -k race` | ❌ W0 | ⬜ pending |
 | IDEM-03 | malformed or mismatched ledger file refused, never skipped; link refused | unit | `tests/test_run_service_ledger.py -k "read_consumed_ids or link"` | ❌ W0 | ⬜ pending |
-| IDEM-03 / R44-03 | expired and consumed authorizations refused: `runs/` and `consumed/` byte-identical, exactly one new journal entry | integration | `tests/test_run_service_resume.py -k authorization` | ❌ W0 | ⬜ pending |
+| IDEM-03 / R44-03 | expired and consumed authorizations refused: `runs/` and `consumed/` byte-identical, exactly one new journal entry | integration | `tests/test_run_service_resume.py -k authorization` | ✅ | ✅ green |
 | IDEM-04 | a FAILED run's id is in the ledger; a new authorization id is a new run id | integration | `tests/test_run_service_resume.py -k failed_then_new_request` | ❌ W0 | ⬜ pending |
 | IDEM-05 / R44-09 | resume appends missing R/V/A, then drift compare, then authorization re-check | integration | `tests/test_run_service_resume.py -k order` | ❌ W0 | ⬜ pending |
-| IDEM-05 | planted drift per manifest binding seals BLOCKED with the binding as cause; load-bearing | integration | `tests/test_run_service_resume.py -k drift` | ❌ W0 | ⬜ pending |
+| IDEM-05 | planted drift per manifest binding seals BLOCKED with the binding as cause; load-bearing | integration | `tests/test_run_service_resume.py -k drift` | ✅ | ✅ green |
 | IDEM-05 / R44-04 | resume authorization refusal: new BLOCKED reason, stage-3 code as `cause_code` | integration | `tests/test_run_service_resume.py -k authorization_refused` | ❌ W0 | ⬜ pending |
-| IDEM-05 / R44-08 | after consumption (and legacy CONSUMED without a ledger record): seal FAILED interrupted, no acquisition | integration | `tests/test_run_service_resume.py -k after_consumption` | ❌ W0 | ⬜ pending |
-| IDEM-05 | recovery decision table total; exact closure; planted impure fires | unit | `tests/test_run_service_recovery.py tests/test_run_service_recovery_gates.py` | ❌ W0 | ⬜ pending |
-| IDEM-06 / R44-07 | 24-row crash matrix: residue, next action, acquisition and ledger counts | table-driven | `tests/test_run_service_crash_matrix.py` | ❌ W0 | ⬜ pending |
-| IDEM-06 | completeness: rows == 2 × publishes; a dropped row fails; an added publish fails | unit | `tests/test_run_service_crash_matrix.py -k complete` | ❌ W0 | ⬜ pending |
-| IDEM-06 / R44-05 | rebuild through `_rebuild_document` is not counted; `_acquire_document` at most once | integration | `tests/test_run_service_crash_matrix.py -k acquisition` | ❌ W0 | ⬜ pending |
-| D44-17 / R44-01 | the authorized pin sites re-pointed (3 + (a)-(d)); T-43-12/52 tests byte-unchanged and green | regression | `tests/test_run_service_entry.py tests/test_run_service_entry_gates.py tests/test_run_service_terminal.py tests/test_run_service_replay.py` | ✅ (edited) | ⬜ pending |
-| R44-02 | `LEDGER_LIMITATION`, the schema consts and the golden byte-unchanged | regression | `tests/test_run_service_terminal.py -k known_limitations` | ✅ | ⬜ pending |
-| D44-18 | tripwire 59; `outside - new_since_phase_23 == 35` | unit | `tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set` | ✅ (edited) | ⬜ pending |
-| D44-04 | consumption record builder, closed schema, builder agrees with schema | unit | `tests/test_run_service_consumption.py` | ❌ W0 | ⬜ pending |
-| D44-19 | exit table unchanged; code table complete and disjoint | unit | `tests/test_run_service_terminal.py -k code_table` | ✅ (edited) | ⬜ pending |
+| IDEM-05 / R44-08 | after consumption (and legacy CONSUMED without a ledger record): seal FAILED interrupted, no acquisition | integration | `tests/test_run_service_resume.py -k after_consumption` | ✅ | ✅ green |
+| IDEM-05 | recovery decision table total; exact closure; planted impure fires | unit | `tests/test_run_service_recovery.py tests/test_run_service_recovery_gates.py` | ✅ | ✅ green |
+| IDEM-06 / R44-07 | 24-row crash matrix: residue, next action, acquisition and ledger counts | table-driven | `tests/test_run_service_crash_matrix.py` | ✅ | ✅ green |
+| IDEM-06 | completeness: rows == 2 × publishes; a dropped row fails; an added publish fails | unit | `tests/test_run_service_crash_matrix.py -k complete` | ✅ | ✅ green |
+| IDEM-06 / R44-05 | rebuild through `_rebuild_document` is not counted; `_acquire_document` at most once | integration | `tests/test_run_service_crash_matrix.py -k acquisition` | ✅ | ✅ green |
+| D44-17 / R44-01 | the authorized pin sites re-pointed (3 + (a)-(d)); T-43-12/52 tests byte-unchanged and green | regression | `tests/test_run_service_entry.py tests/test_run_service_entry_gates.py tests/test_run_service_terminal.py tests/test_run_service_replay.py` | ✅ (edited) | ✅ green |
+| R44-02 | `LEDGER_LIMITATION`, the schema consts and the golden byte-unchanged | regression | `tests/test_run_service_terminal.py -k known_limitations` | ✅ | ✅ green |
+| D44-18 | tripwire 59; `outside - new_since_phase_23 == 35` | unit | `tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set` | ✅ (edited) | ✅ green |
+| D44-04 | consumption record builder, closed schema, builder agrees with schema | unit | `tests/test_run_service_consumption.py` | ✅ | ✅ green |
+| D44-19 | exit table unchanged; code table complete and disjoint | unit | `tests/test_run_service_terminal.py -k code_table` | ✅ (edited) | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -80,13 +80,13 @@ fix them):
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_run_service_identity.py` (IDEM-01)
-- [ ] `tests/test_run_service_consumption.py` and `schemas/run_service_consumption_record.schema.json` (D44-04)
-- [ ] `tests/test_run_service_ledger.py` (IDEM-03)
-- [ ] `tests/test_run_service_recovery.py`, `tests/test_run_service_recovery_gates.py` (D44-18)
-- [ ] `tests/test_run_service_duplicate.py` (IDEM-02)
-- [ ] `tests/test_run_service_resume.py` (IDEM-03/04/05)
-- [ ] `tests/test_run_service_crash_matrix.py` (IDEM-06)
+- [x] `tests/test_run_service_identity.py` (IDEM-01)
+- [x] `tests/test_run_service_consumption.py` and `schemas/run_service_consumption_record.schema.json` (D44-04)
+- [x] `tests/test_run_service_ledger.py` (IDEM-03)
+- [x] `tests/test_run_service_recovery.py`, `tests/test_run_service_recovery_gates.py` (D44-18)
+- [x] `tests/test_run_service_duplicate.py` (IDEM-02)
+- [x] `tests/test_run_service_resume.py` (IDEM-03/04/05)
+- [x] `tests/test_run_service_crash_matrix.py` (IDEM-06)
 - [ ] Each new test file gets a shard-6 `files` row and an `entries` estimate in `tests/suite_estimates.json` (Phase 43 precedent).
 
 No framework install is needed. Each file is created by the plan that owns its behaviour.

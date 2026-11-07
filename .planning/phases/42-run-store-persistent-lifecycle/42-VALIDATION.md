@@ -2,8 +2,8 @@
 phase: 42
 slug: run-store-persistent-lifecycle
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-10-18
 ---
 
@@ -56,12 +56,12 @@ DEMO-0 sweeps (every `tests/test_demo0_*.py`, in the background): 42-01 T3 run (
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_run_service_chain_gates.py` (42-01 T2): D42-08 closure, D42-13 clock, token sweeps
-- [ ] `tests/test_run_service_chain.py` (42-01 T3): LIFE-02/03 pure behaviour and schema agreement
-- [ ] `tests/test_run_service_store_gates.py` (42-02 T2): SC3 AST no-delete/no-overwrite in the R42-01 shape, closure and clock gates
-- [ ] `tests/test_run_service_store.py` (42-02 T3): LIFE-04 root refusals, link teardown, SC3 no-new-file
-- [ ] `tests/test_run_service_store_records.py` (42-03 T1): SC1 write-once manifest, acceptance order, append guards
-- [ ] `tests/test_run_service_store_journal.py` (42-03 T2): LIFE-05 / SC4 journal
+- [x] `tests/test_run_service_chain_gates.py` (42-01 T2): D42-08 closure, D42-13 clock, token sweeps
+- [x] `tests/test_run_service_chain.py` (42-01 T3): LIFE-02/03 pure behaviour and schema agreement
+- [x] `tests/test_run_service_store_gates.py` (42-02 T2): SC3 AST no-delete/no-overwrite in the R42-01 shape, closure and clock gates
+- [x] `tests/test_run_service_store.py` (42-02 T3): LIFE-04 root refusals, link teardown, SC3 no-new-file
+- [x] `tests/test_run_service_store_records.py` (42-03 T1): SC1 write-once manifest, acceptance order, append guards
+- [x] `tests/test_run_service_store_journal.py` (42-03 T2): LIFE-05 / SC4 journal
 - [ ] Shard-6 entries and estimates for each new file (D40-12)
 
 No framework install is needed.
@@ -81,6 +81,6 @@ All phase behaviours are verified automatically.
 - [ ] Wave 0 covers all MISSING references
 - [ ] No watch-mode flags
 - [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending

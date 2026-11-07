@@ -42,20 +42,20 @@ Task IDs are filled in by the planner. Test names below are the contract.
 
 | Requirement / SC | Behavior | Test Type | Automated Command | File Exists | Status |
 |------------------|----------|-----------|-------------------|-------------|--------|
-| SGATE-01 / SC1 | packet is the renderer's output and is labelled agent-prepared | unit | `tests/test_v6_closing_packet.py::test_review_packet_is_the_renderers_output` | ❌ W0 | ⬜ pending |
+| SGATE-01 / SC1 | packet is the renderer's output and is labelled agent-prepared | unit | `tests/test_v6_closing_packet.py::test_review_packet_is_the_renderers_output` | ✅ | ✅ green |
 | SGATE-01 / SC1 | every figure traces to a source and a command | unit | `::test_every_figure_traces_to_its_source` | ❌ W0 | ⬜ pending |
 | SGATE-01 / SC1 | no ruling, no unmeasured figure (planted legs per sweep) | unit | `::test_the_packet_carries_no_ruling_and_no_unmeasured_figure` | ❌ W0 | ⬜ pending |
 | SGATE-01 / SC1 | quotes equal their sources | unit | `::test_every_quote_block_equals_its_source` | ❌ W0 | ⬜ pending |
 | SGATE-01 | debt section separates ruled (cited), asked (the 9 of R46-03) and listed items | unit | `::test_the_debt_section_separates_ruled_asked_and_listed` | ❌ W0 | ⬜ pending |
-| SGATE-02 / SC2 | questions pinned, neutral, 2-4 labels, header <= 12, NEXT / NEXT_NONE per R46-01 | unit | `tests/test_v6_closing_gate.py::test_questions_are_pinned_neutral_and_within_tool_limits` | ❌ W0 | ⬜ pending |
+| SGATE-02 / SC2 | questions pinned, neutral, 2-4 labels, header <= 12, NEXT / NEXT_NONE per R46-01 | unit | `tests/test_v6_closing_gate.py::test_questions_are_pinned_neutral_and_within_tool_limits` | ✅ | ✅ green |
 | SGATE-02 / SC2 | `gate_problems` is non-empty on the skeleton and empty only on a relayed answered form (R46-02), rehearsed over all-accept, all-decline, partial, Other+text, Not ruling now, multi-select incl. contradictory | unit | `::test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer` | ❌ W0 | ⬜ pending |
 | SGATE-02 | committed record is the skeleton or a ruled form of it | unit | `::test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it` | ❌ W0 | ⬜ pending |
 | SGATE-02 | text that cannot be stored is refused at record time | unit | `::test_apply_answers_refuses_what_it_cannot_store` | ❌ W0 | ⬜ pending |
 | SGATE-02 | every rule is load-bearing (in-memory disarm only) | unit | `-k load_bearing` | ❌ W0 | ⬜ pending |
 | SGATE-02 / SC3 | `git diff --quiet ba327723bc <K> -- CLAUDE.md` exits 0 and the full blob digest matches | unit (git) | `::test_claude_md_is_unchanged_over_committed_trees` | ❌ W0 | ⬜ pending |
-| SGATE-02 / SC3 | transport allowlist unchanged | existing | `tests/test_run_service_retained_gates.py::test_the_transport_is_byte_unchanged`, `tests/test_demo3_run_request_endpoints.py::test_the_transport_digest_is_bound` | ✅ | ⬜ pending |
+| SGATE-02 / SC3 | transport allowlist unchanged | existing | `tests/test_run_service_retained_gates.py::test_the_transport_is_byte_unchanged`, `tests/test_demo3_run_request_endpoints.py::test_the_transport_digest_is_bound` | ✅ | ✅ green |
 | SGATE-02 / SC3 | no answer value starts a run | unit | `::test_no_answer_value_starts_a_run` | ❌ W0 | ⬜ pending |
-| — | shard manifest assigns the new test files | existing | `tests/test_suite_shard_partition.py` | ✅ | ⬜ pending |
+| — | shard manifest assigns the new test files | existing | `tests/test_suite_shard_partition.py` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -64,7 +64,7 @@ Task IDs are filled in by the planner. Test names below are the contract.
 ## Wave 0 Requirements
 
 - [ ] `tests/v6_closing_gate.py`, `tests/v6_closing_packet.py` (helper modules, not tests)
-- [ ] `tests/test_v6_closing_gate.py`, `tests/test_v6_closing_packet.py`
+- [x] `tests/test_v6_closing_gate.py`, `tests/test_v6_closing_packet.py`
 - [ ] rows for both test files in `tests/suite_shards.json` and `tests/suite_estimates.json`
 - [ ] no framework install
 

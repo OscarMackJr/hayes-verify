@@ -354,3 +354,46 @@ prepended, `x` is the `os` module.
 **Free-text notes (verbatim):** none
 
 Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-07.
+
+## R50-28, header "R3 findings"
+
+**Question as asked:** Round-3 review of 50-15 (50-REVIEW-R3.md, 00c6504ab1) found 0 Criticals: the revert is exactly P0 plus the R5-IN42-03 guard and the class-body rule, and a 300-shape fuzz found no new fail-open. Two warnings remain. CR50R3-W1: no test checks that the class-body rule stays quiet where it should, so a mutant that also fires inside methods passes all tests; that would refuse legal code, which fails closed. CR50R3-W2: 50-SC5-RECONFIRM-CHECK.py.txt:156 ignores git diff's exit code, so a failed diff would make the check pass vacuously (a fail-open in a record check). I1-I3 are info. How should they be handled?
+
+**Options offered, in order:**
+
+- `Fix W2 in a tiny plan; carry W1, I1-I3 (Recommended)` -- "Recommended because W2 is the only fail-open, and its fix is a planning-file change with no code edit, so no test re-run is needed. A small gap plan 50-16 makes the check refuse on a non-zero git exit, with a self-test case s10, and commits it. W1 and I1-I3 go to the Phase 51 debt list."
+- `Carry all five to Phase 51` -- "No more Phase 50 plans. All five are listed as Phase 51 debt, W2 marked as a fail-open in a record check."
+- `Fix W1 and W2 in 50-16` -- "Also add a must-not-fire test for the class-body rule (the method and function shapes), which changes store_gates and needs a re-run of it, its importers and the walkers."
+
+**Option selected (verbatim):** "Fix W2 in a tiny plan; carry W1, I1-I3 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-29, header "HTST-04"
+
+**Question as asked:** Verification round 2 (8bedd97216) is human_needed 4/5: every requirement is satisfied except HTST-04, recorded 'not fully closed' as R50-27 ruled (the self-key escape, which predates Phase 50, is carried to Phase 51). R50-27 did not name the requirement tick or the phase close. How should HTST-04 and Phase 50 be recorded?
+
+**Options offered, in order:**
+
+- `Leave HTST-04 unticked; close Phase 50 (Recommended)` -- "Recommended because the box then states the truth. The other seven Phase 50 requirements are ticked by hand, with the derivation written. HTST-04 stays [ ], with a note citing R50-27 and the Phase 51 carry, and Phase 50 is marked Complete with that one requirement open."
+- `Tick HTST-04 with the carry noted` -- "All eight are ticked. HTST-04's line notes that the self-key escape is carried open to Phase 51 under R50-27."
+- `Keep Phase 50 open` -- "Phase 50 is not marked Complete until HTST-04 closes, so the self-key fix would need another Phase 50 plan before Phase 51."
+
+**Option selected (verbatim):** "Leave HTST-04 unticked; close Phase 50 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-30, header "Scratch rows"
+
+**Question as asked:** Verification round 2 also flagged that three 50-15 threat rows (T-50-114, T-50-115, T-50-122) name as their enforcing check scripts that exist only in the session scratchpad, not in the repository. They were run and their outputs are quoted in the SUMMARY, but a later reader cannot re-run them. 50-13 and 50-14 used the same pattern for some rows. CLAUDE.md asks for 'a specific command a reader can run'. How should this be handled?
+
+**Options offered, in order:**
+
+- `Record it as Phase 51 governance debt (Recommended)` -- "Recommended because the checks did run and their outputs are recorded, so nothing is unverified. It is listed as a CLAUDE.md compliance finding for the Phase 51 gate, with the row ids, and future dispatch prompts ask planners to commit any script a mitigate row relies on."
+- `Commit the scripts now` -- "A small docs commit copies the named scratch scripts into the phase directory as .py.txt, and the rows are pointed at them. The scripts are not re-run."
+
+**Option selected (verbatim):** "Record it as Phase 51 governance debt (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+All three were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-07.

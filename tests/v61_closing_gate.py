@@ -1399,3 +1399,129 @@ def apply_answers(
             out.append(line)
         lines[start:end] = out
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-03 Task 2: the gate predicate (HGATE-04, SC4) and the in-memory rehearsal (gate-plan traps
+# 2-3). A ruling and a rehearsal are told apart: a rehearsal is dated SYNTHETIC_PROVENANCE_DATE
+# and its typed text carries REHEARSAL_TEXT; a ruling is dated inside the ruling window.
+# ---------------------------------------------------------------------------------------------
+
+REHEARSAL_TEXT: Final[str] = "TEST INPUT -- not a developer statement"
+NOT_ASKED_PROBLEM: Final[str] = "{item}: not asked"
+ASKED_NOT_ANSWERED_PROBLEM: Final[str] = "{item}: asked, not answered"
+PROVENANCE_NOT_RELAYED: Final[str] = "{item}: provenance not relayed"
+REHEARSAL_TEXT_PROBLEM: Final[str] = "record: the rehearsal tag REHEARSAL_TEXT is present"
+
+
+def _answered(text: str, item: str) -> bool:
+    """True when the item's ruling body opens with its option line."""
+    return ruled_selection(text).get(item) is not None
+
+
+def _unasked_problems(text: str) -> list[str]:
+    """Each item not asked, or asked and not answered, in ITEM_IDS order."""
+    problems: list[str] = []
+    for item in ITEM_IDS:
+        if asked_question(text, item) is None:
+            problems.append(NOT_ASKED_PROBLEM.format(item=item))
+        elif not _answered(text, item):
+            problems.append(ASKED_NOT_ANSWERED_PROBLEM.format(item=item))
+    return problems
+
+
+def _relay_problems(text: str, rehearsal: bool) -> list[str]:
+    """Each answered item whose provenance is not the orchestrator's AskUserQuestion sentence
+    with a calendar date, or whose date is not one this reading accepts: with `rehearsal` only
+    SYNTHETIC_PROVENANCE_DATE; otherwise a date in the ruling window, never the synthetic one."""
+    bodies = _item_bodies(text)
+    problems: list[str] = []
+    for item in ITEM_IDS:
+        if not _answered(text, item):
+            continue
+        date = provenance_date(bodies.get(item, ""))
+        if rehearsal:
+            relayed = date == SYNTHETIC_PROVENANCE_DATE
+        else:
+            relayed = (
+                date is not None and date != SYNTHETIC_PROVENANCE_DATE and in_ruling_window(date)
+            )
+        if not relayed:
+            problems.append(PROVENANCE_NOT_RELAYED.format(item=item))
+    return problems
+
+
+def gate_problems(text: str, *, rehearsal: bool = False) -> list[str]:
+    """The gate predicate: record_problems, then one `<item>: not asked` per item still NOT YET
+    ASKED (or `asked, not answered`), then one `<item>: provenance not relayed` per answered item
+    whose provenance is not the orchestrator's own AskUserQuestion with an accepted date, then
+    (unless `rehearsal`) the REHEARSAL_TEXT tag. Non-empty on the skeleton (25 `not asked`) and on
+    any partial record; `[]` only when every item carries a relayed answer. `Not ruling now`
+    answers still give `[]`: they are recorded, and close nothing (closed_ids). `rehearsal=True`
+    is the in-memory rehearsal's reading only and accepts only SYNTHETIC_PROVENANCE_DATE; the real
+    reading never accepts it. Pure apart from the calendar date; it reads no file."""
+    problems = record_problems(text) + _unasked_problems(text) + _relay_problems(text, rehearsal)
+    if not rehearsal and REHEARSAL_TEXT in text:
+        problems.append(REHEARSAL_TEXT_PROBLEM)
+    return problems
+
+
+# The rehearsal. Every answer below is a synthetic test input, never a developer statement and
+# never written to disk: it is applied through apply_answers, call by call, to
+# render_checkpoint_skeleton() with SYNTHETIC_PROVENANCE_DATE.
+
+REHEARSAL_FORMS: Final[tuple[str, ...]] = (
+    "all-accept",
+    "all-decline",
+    "all-not-ruling",
+    "partial",
+    "other-free-text",
+)
+# other-free-text answers one single, one group and one Q11 item with Other.
+OTHER_FREE_TEXT_ITEMS: Final[tuple[str, ...]] = ("SELFKEY", "G_P47", "Q_R44_102")
+
+
+def rehearsal_typed_text(item: str) -> str:
+    """Typed text with a double quote, a backslash and a non-ASCII letter, tagged with its item."""
+    return (
+        f'{REHEARSAL_TEXT} on {item}, with a "quote", a ' + chr(92) + " backslash and the letter "
+        + chr(0xE9)
+    )
+
+
+def _first_label(item: str) -> str:
+    return OFFERED_OPTIONS[item][0]
+
+
+def rehearsal_answers(name: str) -> dict[str, tuple[str, str | None]]:
+    """The answers of the rehearsed form `name`, one of REHEARSAL_FORMS."""
+    if name == "all-accept":
+        return {item: (_first_label(item), None) for item in ITEM_IDS}
+    if name == "all-decline":
+        return {item: (OFFERED_OPTIONS[item][1], None) for item in ITEM_IDS}
+    if name == "all-not-ruling":
+        return {item: (NOT_RULING_NOW, None) for item in ITEM_IDS}
+    if name == "partial":
+        return {item: (_first_label(item), None) for call in ASK_CALLS[:2] for item in call}
+    if name == "other-free-text":
+        answers: dict[str, tuple[str, str | None]] = {
+            item: (_first_label(item), None) for item in ITEM_IDS
+        }
+        answers.update(
+            {item: (OTHER_LABEL, rehearsal_typed_text(item)) for item in OTHER_FREE_TEXT_ITEMS}
+        )
+        return answers
+    raise KeyError(name)
+
+
+def rehearse(name: str) -> str:
+    """The form `name` applied to render_checkpoint_skeleton() through apply_answers only, call
+    by call in ASK_CALLS order, as the orchestrator would ask. In memory only. Every form is dated
+    SYNTHETIC_PROVENANCE_DATE, so `gate_problems` reports it unless read with `rehearsal=True`."""
+    answers = rehearsal_answers(name)
+    text = render_checkpoint_skeleton()
+    for call in ASK_CALLS:
+        part = {item: answers[item] for item in call if item in answers}
+        if part:
+            text = apply_answers(text, part, asked_on=SYNTHETIC_PROVENANCE_DATE)
+    return text

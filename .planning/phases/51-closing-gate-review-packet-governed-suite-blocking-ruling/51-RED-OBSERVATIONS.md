@@ -600,3 +600,51 @@ planted-header control fires three sweeps, not one (`AGENT_CONCLUSION_PATTERN`,
 name AskUserQuestion to reach the sentence check rather than the missing-line check.
 
 Acceptance print: `[] NOT_PERFORMED [] 0`.
+
+## 51-03 Task 2 -- RED by planted defect and rehearsal
+
+After the Task 1 commit `1dee7a4330`: `tests/test_lint_line_length_regression.py` with
+`tests/test_suite_shard_partition.py` gave `19 passed in 4.17s`; the floor probe gave shard-6
+margin 42 (`recorded 1735 floor 1693`), every other shard unchanged.
+
+The rehearsal (gate-plan traps 2-3), in memory, before anyone is asked. The plan's verify printed
+`(25, [[], [], [], []], True)`, exit 0: 25 problems on the skeleton; `[]` with `rehearsal=True` for
+all-accept, all-decline, all-not-ruling and other-free-text; partial non-empty. The gate file with
+the four new tests: `19 passed in 6.14s`.
+
+Planted the same way as Task 1 (scratch plugin, `pytest.MonkeyPatch` on the imported module, one
+process per plant, one node id, nothing on disk edited). Each run's final line was `1 failed`.
+
+1. `gate_problems` runs with `_relay_problems` returning `[]` (provenance ignored).
+   `test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer` failed at
+   `assert real != [], name` (`:699`): `AssertionError: all-accept` / `assert [] != []`.
+   `1 failed in 0.42s`.
+2. `_relay_problems` reads the real path as the rehearsal path, so the synthetic date is accepted.
+   Same test, same assertion (`:699`): `AssertionError: all-accept` / `assert [] != []`.
+   `1 failed in 0.50s`.
+3. `_unasked_problems` returns `[]`. Same test, at `assert g.gate_problems(skeleton) == unasked`
+   (`:692`): `assert [] == ['SELFKEY: no...t asked', ...]`, `Right contains 25 more items`.
+   `1 failed in 0.37s`.
+4. The rehearsal reading of `_relay_problems` accepts a missing or unparseable provenance (date
+   None). Same test, at the mutated-copy assertion
+   `assert f"{first}: provenance not relayed" in g.gate_problems(removed, rehearsal=True)`
+   (`:732`): `assert 'SELFKEY: provenance not relayed' in ['SELFKEY: ruling body carries a line
+   outside its three-line grammar', 'SELFKEY: ruled without an AskUserQuestion provenance line']`.
+   `1 failed in 0.92s`.
+5. `closed_ids` also closes the last item's ids whenever it closes any.
+   `test_a_partial_ruling_closes_only_the_ids_it_names` failed at
+   `assert g.closed_ids(partial) == _covered(answered)` (`:743`): `Extra items in the left set:
+   'R44-118'`. `1 failed in 0.40s`.
+6. `closed_ids` also closes the ids of items answered Not ruling now.
+   `test_not_ruling_now_closes_nothing` failed at `assert g.closed_ids(form) == frozenset()`
+   (`:762`): `Extra items in the left set: 'CR40-17' 'CR45-I3' 'R49-03' 'R50-24' 'QR44-01'...`.
+   `1 failed in 0.37s`.
+7. `closed_ids` also closes the ids of FREE_TEXT_RECORDED items.
+   `test_every_rehearsed_form_passes_every_record_check` failed at
+   `assert g.closed_ids(other) == everything - _covered(typed_items)` (`:808`): `Extra items in the
+   left set: 'R50-27' 'T-43-12' 'HGOV-01' 'GC43-IN-08' 'R5-IN42-01'...`. `1 failed in 0.56s`.
+8. `rehearse` alters the typed text after `apply_answers` (the tag cut to `TEST`). Same test, at
+   `assert g.decoded_notes(form, item) == typed, (name, item)` (`:793`):
+   `AssertionError: ('other-free-text', 'SELFKEY')`. `1 failed in 0.42s`.
+
+`grep -c '^def test_' tests/test_v61_closing_gate.py`: `19` (10 + 5 + 4, cap 40).

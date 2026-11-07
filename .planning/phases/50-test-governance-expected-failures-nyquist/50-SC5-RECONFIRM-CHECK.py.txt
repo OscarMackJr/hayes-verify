@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Plan 50-15 Task 3 (A), ruling R50-21: record-only re-confirmation of the 86 mapped rows.
+
+Standard library only. Written by an agent; it rules on nothing, writes nothing and edits no
+VALIDATION file. It loads 50-NYQUIST-CHECK.py.txt as a library (runpy) and copies no logic it
+can import.
+
+  (no argument)  prints PROBLEM lines, then MAPPED, ROWS ON CHANGED FILES, ROWS ON RERUN FILES
+                 and PROBLEMS <n>; exits 0 only at 0
+  --self-test    builds the real inputs once, asserts 0 problems, then applies nine in-memory
+                 mutations s1..s9, each of which must yield a problem of its own kind; prints
+                 SELF-TEST 9/9
+
+R50-21's selected option (verbatim): "Record-only re-confirmation (Recommended)".
+"""
+from __future__ import annotations
+
+import os
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+PH = ".planning/phases/50-test-governance-expected-failures-nyquist"
+NYQ = runpy.run_path(str(HERE / "50-NYQUIST-CHECK.py.txt"), run_name="nyq_lib")
+BASELINE_COMMIT = NYQ["BASELINE_COMMIT"]
+FILES = NYQ["FILES"]
+map_rows = NYQ["map_rows"]
+references = NYQ["references"]
+resolve = NYQ["resolve"]
+BaselineContext = NYQ["BaselineContext"]
+def_pattern = NYQ["def_pattern"]
+
+# Latest first. Each is (node list, the commit its run was taken at).
+RERUNS = (
+    (PH + "/50-15-RERUN-NODES.txt", "9fb086663051e0988c6120e718fe47071817af9c"),
+    (PH + "/50-14-RERUN-NODES.txt", "10a6bd4ad367c60b4a4e99751ab8c5b72d431bff"),
+)
+EXPECTED_MAPPED = 86
+MAPS_LINE = re.compile(r"^- (?P<nn>\d\d):(?P<line>\d+) -- .* -- MAPS$")
+
+
+def git(*args: str) -> tuple[int, bytes]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    out = subprocess.run(("git", *args), cwd=ROOT, env=env, capture_output=True, check=False)
+    return out.returncode, out.stdout
+
+
+def show(commit: str, path: str) -> bytes | None:
+    code, data = git("show", f"{commit}:{path}")
+    return data if code == 0 else None
+
+
+def mapped_lines(map_text: str) -> list[tuple[str, int]]:
+    """The `## Rows` lines that end `-- MAPS`, as (NN, LINE)."""
+    found, in_rows = [], False
+    for line in map_text.split("\n"):
+        if line.startswith("## "):
+            in_rows = line == "## Rows"
+            continue
+        m = MAPS_LINE.match(line) if in_rows else None
+        if m:
+            found.append((m["nn"], int(m["line"])))
+    return found
+
+
+def file_of(node: str) -> str:
+    return node.split("::", 1)[0]
+
+
+def reconfirm(map_text, baseline_rows, head_rows, ctx, head_sources, changed, reruns, run_diffs):
+    """The problem list. `baseline_rows` and `head_rows` map NN to {line number: (line,
+    header)}; `head_sources` maps a test path to its HEAD text (None when absent); `changed` is
+    the set of test paths that differ between BASELINE_COMMIT and HEAD; `reruns` is a list,
+    latest first, of (name, lines); `run_diffs` maps (rerun index, path) to True when that run's
+    commit holds bytes of the path that differ from HEAD's."""
+    problems: list[str] = []
+    stats = {"on_changed": 0, "on_rerun": 0}
+    rows = mapped_lines(map_text)
+    if len(rows) != EXPECTED_MAPPED:
+        problems.append(f"p1 {len(rows)} mapped rows, expected {EXPECTED_MAPPED}")
+    held: list[tuple[set[str], dict[str, str]]] = []
+    for index, (name, lines) in enumerate(reruns):
+        files: set[str] = set()
+        status: dict[str, str] = {}
+        for line in lines:
+            st, _, node = line.partition(" ")
+            if st != "PASSED" or "::" not in node:
+                problems.append(f"p8 {name}: line {line!r}")
+            if "::" in node:
+                files.add(file_of(node))
+                status[node] = st
+        held.append((files, status))
+    for nn, number in rows:
+        where = f"{nn}:{number}"
+        base = baseline_rows.get(nn, {}).get(number)
+        if base is None:
+            problems.append(f"p2 {where}: no baseline row")
+            continue
+        line, header = base
+        refs = references(line, header)
+        nodes: list[str] = []
+        for ref in refs:
+            selected, why = resolve(ref, line, ctx)
+            if why:
+                problems.append(f"p2 {where}: {why}")
+            nodes += [n for n, _ in selected if n not in nodes]
+        head = head_rows.get(nn, {}).get(number)
+        if head is None:
+            problems.append(f"p3 {where}: no HEAD row")
+        elif [r[1] for r in references(*head)] != [r[1] for r in refs]:
+            problems.append(f"p3 {where}: references differ from the baseline row")
+        files = {file_of(n) for n in nodes}
+        stats["on_changed"] += bool(files & changed)
+        stats["on_rerun"] += bool(any(files & f for f, _ in held))
+        for node in nodes:
+            path, _, name = node.partition("::")
+            source = head_sources.get(path)
+            if source is None:
+                problems.append(f"p4 {where}: {path} absent at HEAD")
+                continue
+            if not def_pattern(name.split("[", 1)[0]).search(source):
+                problems.append(f"p4 {where}: no def for {node}")
+            first = next((i for i, (f, _) in enumerate(held) if path in f), None)
+            if first is None:
+                if path in changed:
+                    problems.append(f"p5 {where}: {path} changed, in no re-run list")
+                continue
+            if run_diffs.get((first, path), True):
+                problems.append(f"p6 {where}: {reruns[first][0]} taken at other bytes of {path}")
+            if held[first][1].get(node) != "PASSED":
+                problems.append(f"p7 {where}: {node} not PASSED in {reruns[first][0]}")
+    return problems, stats
+
+
+def real_inputs():
+    map_text = (ROOT / PH / "50-NYQUIST-MAP.md").read_bytes().decode("utf-8")
+    baseline_rows, head_rows = {}, {}
+    for nn, path in FILES.items():
+        for target, commit in ((baseline_rows, BASELINE_COMMIT), (head_rows, "HEAD")):
+            data = show(commit, path)
+            text = data.decode("utf-8") if data is not None else ""
+            target[nn] = {number: (line, header) for number, line, header in map_rows(text)}
+    ctx = BaselineContext()
+    reruns = []
+    for path, _commit in RERUNS:
+        text = (ROOT / path).read_bytes().decode("utf-8")
+        reruns.append((path, [line for line in text.split("\n") if line]))
+    head_sources: dict[str, str | None] = {}
+    for files in ctx.evidence:
+        data = show("HEAD", files)
+        head_sources[files] = data.decode("utf-8") if data is not None else None
+    _, out = git("diff", "--name-only", BASELINE_COMMIT, "HEAD", "--", "tests")
+    changed = {p for p in out.decode("utf-8").split("\n") if p}
+    run_diffs = {}
+    for index, (_name, lines) in enumerate(reruns):
+        for path in {file_of(line.partition(" ")[2]) for line in lines}:
+            run_diffs[(index, path)] = show(RERUNS[index][1], path) != show("HEAD", path)
+    for _name, lines in reruns:
+        for path in {file_of(line.partition(" ")[2]) for line in lines}:
+            if path not in head_sources:
+                data = show("HEAD", path)
+                head_sources[path] = data.decode("utf-8") if data is not None else None
+    return [map_text, baseline_rows, head_rows, ctx, head_sources, changed, reruns, run_diffs]
+
+
+def run_check() -> int:
+    inputs = real_inputs()
+    problems, stats = reconfirm(*inputs)
+    for problem in problems:
+        print("PROBLEM", problem)
+    print("MAPPED", len(mapped_lines(inputs[0])))
+    print("ROWS ON CHANGED FILES", stats["on_changed"])
+    print("ROWS ON RERUN FILES", stats["on_rerun"])
+    print("PROBLEMS", len(problems))
+    return 0 if not problems else 1
+
+
+SG = "tests/test_run_service_store_gates.py"
+KEPT = SG + "::test_a_namespace_name_is_resolved_in_its_binding_scope"
+
+
+def copy(inputs):
+    (map_text, baseline_rows, head_rows, ctx, head_sources, changed, reruns, run_diffs) = inputs
+    return [
+        map_text,
+        {nn: dict(rows) for nn, rows in baseline_rows.items()},
+        {nn: dict(rows) for nn, rows in head_rows.items()},
+        ctx,
+        dict(head_sources),
+        set(changed),
+        [(name, list(lines)) for name, lines in reruns],
+        dict(run_diffs),
+    ]
+
+
+def first_mapped(inputs, kind):
+    """The first mapped row whose baseline line has a reference of `kind` with a path."""
+    for nn, number in mapped_lines(inputs[0]):
+        line, header = inputs[1][nn][number]
+        for ref in references(line, header):
+            if ref[0] == kind and ref[2]:
+                return nn, number, ref
+    raise SystemExit(f"no mapped row with a {kind} reference")
+
+
+def s1(i):
+    lines = i[0].split("\n")
+    drop = next(k for k, line in enumerate(lines) if line.endswith(" -- MAPS"))
+    i[0] = "\n".join(lines[:drop] + lines[drop + 1:])
+
+
+def s2(i):
+    nn, number, ref = first_mapped(i, "file")
+    line, header = i[1][nn][number]
+    i[1][nn][number] = (line.replace(ref[2], "tests/test_zz_not_at_the_baseline.py"), header)
+
+
+def s3(i):
+    nn, number, ref = first_mapped(i, "file")
+    line, header = i[2][nn][number]
+    i[2][nn][number] = (line.replace(ref[2], "tests/test_zz_renamed_at_head.py"), header)
+
+
+def s4(i):
+    i[4][SG] = i[4][SG].replace(
+        "def test_a_namespace_name_is_resolved_in_its_binding_scope(",
+        "def test_zz_renamed(",
+    )
+
+
+def s5(i):
+    i[6] = [(n, [x for x in lines if SG + "::" not in x]) for n, lines in i[6]]
+
+
+def s6(i):
+    i[7][(0, SG)] = True
+
+
+def s7(i):
+    name, lines = i[6][0]
+    k = lines.index("PASSED " + KEPT)
+    lines[k] = "FAILED " + KEPT
+
+
+def s8(i):
+    name, lines = i[6][0]
+    lines[0] = "UNKNOWN" + lines[0][lines[0].index(" "):]
+
+
+def s9(i):
+    name, lines = i[6][0]
+    i[6][0] = (name, [x for x in lines if x != "PASSED " + KEPT])
+
+
+CASES = (("s1", s1, "p1"), ("s2", s2, "p2"), ("s3", s3, "p3"), ("s4", s4, "p4"),
+         ("s5", s5, "p5"), ("s6", s6, "p6"), ("s7", s7, "p7"), ("s8", s8, "p8"),
+         ("s9", s9, "p7"))
+
+
+def self_test() -> int:
+    real = real_inputs()
+    base, _ = reconfirm(*copy(real))
+    if base:
+        print("SELF-TEST real inputs give problems:", base[:3])
+        return 1
+    passed = 0
+    for label, mutate, kind in CASES:
+        inputs = copy(real)
+        mutate(inputs)
+        problems, _ = reconfirm(*inputs)
+        own = [p for p in problems if p.startswith(kind + " ")]
+        if label in ("s7", "s9"):
+            own = [p for p in own if KEPT in p]
+        ok = bool(own)
+        passed += ok
+        print(f"{label} {'ok' if ok else 'MISSED'} {kind}: {own[0] if own else problems[:1]}")
+    print(f"SELF-TEST {passed}/{len(CASES)}")
+    return 0 if passed == len(CASES) else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv == []:
+        return run_check()
+    print("usage: [--self-test]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

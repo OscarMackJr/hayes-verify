@@ -1,0 +1,558 @@
+"""Plan 50-12: render and check the Nyquist residual checkpoint record (D50-13, HNYQ-01).
+
+Run only as ./.venv/Scripts/python.exe <this file> [--render <answers.json> <out.md> |
+--self-test | --packet]. Standard library only. It parses 50-CHECKPOINT-NYQ-PACKET.md and the
+`## Gaps` section of the committed 50-NYQUIST-MAP.md.
+
+--render  writes the record from the packet and an answers file copied from the orchestrator's
+          own AskUserQuestion result, then checks what it wrote.
+(none)    checks 50-CHECKPOINT-NYQ.md against the packet and the map.
+--packet  checks the packet's own shape, and its gap lists against the map.
+--self-test renders six answered forms in memory and checks each.
+
+It prints PROBLEM lines and PROBLEMS <n>, and exits 0 only at 0. It rules on nothing; the
+rulings are the developer's, recorded verbatim.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PACKET_PATH = HERE / "50-CHECKPOINT-NYQ-PACKET.md"
+RECORD_PATH = HERE / "50-CHECKPOINT-NYQ.md"
+MAP_PATH = HERE / "50-NYQUIST-MAP.md"
+FILES = ("40", "41", "42", "43", "44", "45", "46")
+MAX_PER_CALL = 4
+CITE_HEADER = "NYQ cite"
+# 50-12-PLAN.md section Q8 ledger row 2 and 50-NYQUIST-CHECK.py.txt match these exactly.
+ACCEPT = "Accept as ruled residuals"
+CARRY = "Do not accept; carry open to Phase 51"
+REWRITE = "Rewrite the Approval line"
+LEAVE = "Leave the VALIDATION files; the record alone carries the outcome"
+FILE_OPTIONS = (("accept", ACCEPT), ("carry", CARRY))
+CITE_OPTIONS = (("cite", REWRITE), ("leave", LEAVE))
+NOT_RULED = "Not ruled."
+NEITHER = "Neither accepted nor rejected: re-asked."
+SELECTED = "Option selected (verbatim): "
+TYPED = "Other (typed, verbatim): "
+STATUSES = ("PERFORMED", "PERFORMED (partial)", "NOT PERFORMED")
+OPTION_RE = re.compile(r"^- Option (\d) \((accept|carry|cite|leave)\) (label|description): (.*)$")
+GAP_RE = re.compile(r"\((\d+)\) `([^`]*)` \(50-NYQUIST-MAP\.md:(\d+)\)")
+GAPS_HEAD_RE = re.compile(r"^### (\d\d)-VALIDATION\.md \((\d+) gaps?\)$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SECTION_PREFIX = "Gaps in "
+
+
+# ---------------------------------------------------------------- map
+
+
+def map_gaps(text):
+    """Return ({nn: [(map line, gap text), ...]}, problems) from the map's `## Gaps`."""
+    gaps = {}
+    problems = []
+    declared = {}
+    in_gaps = False
+    seen_gaps = False
+    nn = None
+    for number, line in enumerate(text.split("\n"), start=1):
+        if line.startswith("## "):
+            in_gaps = line == "## Gaps"
+            seen_gaps = seen_gaps or in_gaps
+            nn = None
+            continue
+        if not in_gaps:
+            continue
+        match = GAPS_HEAD_RE.match(line)
+        if match:
+            nn = match.group(1)
+            gaps[nn] = []
+            declared[nn] = int(match.group(2))
+            continue
+        if nn is not None and line.startswith("- ") and line != "- none":
+            gaps[nn].append((number, line[2:]))
+    if not seen_gaps:
+        problems.append("map: no `## Gaps` section")
+    if sorted(gaps) != list(FILES):
+        problems.append(f"map: `## Gaps` files are {sorted(gaps)}, expected {list(FILES)}")
+    for nn, items in gaps.items():
+        if len(items) != declared[nn]:
+            problems.append(f"map: {nn} declares {declared[nn]} gaps and lists {len(items)}")
+        for _line, item in items:
+            if not item.startswith(f"{nn}-VALIDATION.md:"):
+                problems.append(f"map: a gap under {nn} names another file: {item}")
+    return gaps, problems
+
+
+def expected_calls(gaps):
+    order = [f"NYQ {nn}" for nn in FILES if gaps.get(nn)] + [CITE_HEADER]
+    calls = {}
+    for index, header in enumerate(order):
+        calls.setdefault(index // MAX_PER_CALL + 1, []).append(header)
+    return order, calls
+
+
+def question_gaps(question):
+    """Return ([(map line, gap text), ...], numbering ok) quoted in a question's text."""
+    found = GAP_RE.findall(question or "")
+    items = [(int(line), text) for _n, text, line in found]
+    numbers = [int(n) for n, _t, _l in found]
+    return items, numbers == list(range(1, len(found) + 1))
+
+
+def gap_list_problems(header, question, gaps, where):
+    nn = header[len("NYQ "):]
+    items, numbered = question_gaps(question)
+    problems = []
+    if items != gaps.get(nn, []):
+        problems.append(f"{where}: the question's gap list differs from the map's `## Gaps` "
+                        f"for {nn}-VALIDATION.md ({len(items)} quoted, "
+                        f"{len(gaps.get(nn, []))} in the map)")
+    elif not numbered:
+        problems.append(f"{where}: the quoted gaps are not numbered 1..{len(items)}")
+    return problems
+
+
+# ---------------------------------------------------------------- packet
+
+
+def parse_packet(text):
+    """Return {"calls": {n: [header, ...]}, "questions": {header: {...}}, "order": [...]}."""
+    calls = {}
+    questions = {}
+    order = []
+    section = None
+    current = None
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            title = line[3:]
+            current = None
+            section = int(title[5:].strip()) if title.startswith("Call ") else None
+            if section is not None:
+                calls[section] = []
+            continue
+        if section is None:
+            continue
+        if line.startswith("- Header: "):
+            header = line[len("- Header: "):]
+            current = {"header": header, "file": None, "question": None, "options": [],
+                       "call": section}
+            questions[header] = current
+            order.append(header)
+            calls[section].append(header)
+            continue
+        if current is None:
+            continue
+        if line.startswith("- File: "):
+            current["file"] = line[len("- File: "):]
+        elif line.startswith("- Question: "):
+            current["question"] = line[len("- Question: "):]
+        else:
+            match = OPTION_RE.match(line)
+            if match:
+                number, kind, field, value = match.groups()
+                index = int(number) - 1
+                while len(current["options"]) <= index:
+                    current["options"].append({"kind": kind, "label": None,
+                                               "description": None})
+                current["options"][index]["kind"] = kind
+                current["options"][index][field] = value
+    return {"calls": calls, "questions": questions, "order": order}
+
+
+def packet_problems(packet, gaps):
+    problems = []
+    order, calls = expected_calls(gaps)
+    if packet["order"] != order:
+        problems.append(f"packet questions are {packet['order']}, expected {order}")
+    if packet["calls"] != calls:
+        problems.append(f"packet calls are {packet['calls']}, expected {calls}")
+    for call, headers in packet["calls"].items():
+        if len(headers) > MAX_PER_CALL:
+            problems.append(f"packet call {call} holds {len(headers)} questions, more than four")
+    for header, q in packet["questions"].items():
+        if len(header) > 12:
+            problems.append(f"header over 12 characters: {header}")
+        if not q["question"]:
+            problems.append(f"{header}: no question text")
+        if len(q["options"]) != 2:
+            problems.append(f"{header}: {len(q['options'])} options, expected exactly two")
+        for option in q["options"]:
+            if not option["label"] or not option["description"]:
+                problems.append(f"{header}: an option lacks a label or a description")
+        kinds = tuple((o["kind"], o["label"]) for o in q["options"])
+        if header == CITE_HEADER:
+            if kinds != CITE_OPTIONS:
+                problems.append(f"{header}: options are {kinds}, expected {CITE_OPTIONS}")
+            if q["file"] != "none":
+                problems.append(f"{header}: file is {q['file']!r}, expected 'none'")
+            continue
+        nn = header[len("NYQ "):]
+        if kinds != FILE_OPTIONS:
+            problems.append(f"{header}: options are {kinds}, expected {FILE_OPTIONS}")
+        if q["file"] != f"{nn}-VALIDATION.md":
+            problems.append(f"{header}: file is {q['file']!r}, expected {nn}-VALIDATION.md")
+        problems += gap_list_problems(header, q["question"], gaps, header)
+    return problems
+
+
+# ---------------------------------------------------------------- render
+
+
+def section_title(header):
+    if header == CITE_HEADER:
+        return CITE_HEADER
+    return f"{SECTION_PREFIX}{header[len('NYQ '):]}-VALIDATION.md"
+
+
+def _answer_lines(answer):
+    selected = answer.get("selected") if answer else None
+    typed = answer.get("typed") if answer else None
+    lines = []
+    if selected is not None:
+        lines.append(SELECTED + json.dumps(selected, ensure_ascii=False))
+    if typed is not None:
+        lines.append(TYPED + json.dumps(typed, ensure_ascii=False))
+        if selected is None:
+            lines.append(NEITHER)
+    if not lines:
+        lines.append(NOT_RULED)
+    return lines
+
+
+def _question_block(q, answer):
+    call = answer.get("call") if answer else None
+    asked_on = answer.get("asked_on") if answer else None
+    lines = [
+        f"- Header: {q['header']}",
+        f"- File: {q['file']}",
+        f"- Call: {call if call is not None else 'not asked'}",
+        f"- Asked on: {asked_on if asked_on is not None else 'not asked'}",
+        f"- Question as asked: {q['question']}",
+        "",
+        "Options offered, in order:",
+        "",
+    ]
+    for number, option in enumerate(q["options"], start=1):
+        lines.append(f"- Option {number} label: {option['label']}")
+        lines.append(f"- Option {number} description: {option['description']}")
+    lines.append("")
+    lines.extend(_answer_lines(answer))
+    return lines
+
+
+def _answered(answer):
+    return bool(answer) and (answer.get("selected") is not None or
+                             answer.get("typed") is not None)
+
+
+def derive_status(answered_flags):
+    answered = sum(answered_flags)
+    if answered == 0:
+        return "NOT PERFORMED"
+    return "PERFORMED" if answered == len(answered_flags) else "PERFORMED (partial)"
+
+
+def render(packet, answers):
+    flags = [_answered(answers.get(h)) for h in packet["order"]]
+    out = [
+        "# Phase 50 -- the Nyquist residual checkpoint record (D50-13, HNYQ-01)",
+        "",
+        f"Status: {derive_status(flags)}",
+        "",
+        "Rendered by `50-CHECKPOINT-NYQ-CHECK.py.txt --render` from the orchestrator's own",
+        "AskUserQuestion result, copied into an answers file. Questions and options are the",
+        "packet's (`50-CHECKPOINT-NYQ-PACKET.md`), byte for byte, and each question's gap list",
+        "equals the committed `50-NYQUIST-MAP.md` `## Gaps` for its file. A selected label or",
+        "typed text is given as a JSON string literal of the returned text. A typed answer counts",
+        "as neither accept nor reject and is re-asked. An unanswered question reads `Not ruled.`",
+        "and is closed by nothing.",
+        "",
+    ]
+    for header in packet["order"]:
+        out.append(f"## {section_title(header)}")
+        out.append("")
+        out.extend(_question_block(packet["questions"][header], answers.get(header)))
+        out.append("")
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- record check
+
+
+def parse_record(text):
+    record = {"status": None, "sections": {}, "order": []}
+    name = None
+    for line in text.split("\n"):
+        if line.startswith("Status: ") and record["status"] is None:
+            record["status"] = line[len("Status: "):]
+            continue
+        if line.startswith("## "):
+            name = line[3:]
+            record["sections"][name] = {"lines": [], "options": []}
+            record["order"].append(name)
+            continue
+        if name is None:
+            continue
+        section = record["sections"][name]
+        section["lines"].append(line)
+        match = re.match(r"^- Option (\d) (label|description): (.*)$", line)
+        if match:
+            index = int(match.group(1)) - 1
+            while len(section["options"]) <= index:
+                section["options"].append({"label": None, "description": None})
+            section["options"][index][match.group(2)] = match.group(3)
+    return record
+
+
+def _field(lines, prefix):
+    return [line[len(prefix):] for line in lines if line.startswith(prefix)]
+
+
+def _decode(value, problems, where):
+    try:
+        decoded = json.loads(value)
+    except ValueError:
+        problems.append(f"{where}: answer is not a JSON string literal: {value}")
+        return None
+    if not isinstance(decoded, str):
+        problems.append(f"{where}: answer is not a string: {value}")
+        return None
+    return decoded
+
+
+def _check_section(q, section, where, problems):
+    """Return (answered, call or None)."""
+    lines = section["lines"]
+    if _field(lines, "- Header: ") != [q["header"]]:
+        problems.append(f"{where}: the header differs from the packet's {q['header']}")
+    if _field(lines, "- File: ") != [q["file"]]:
+        problems.append(f"{where}: the file differs from the packet's {q['file']}")
+    asked = _field(lines, "- Question as asked: ")
+    if asked != [q["question"]]:
+        problems.append(f"{where}: the recorded question differs from the packet's text")
+    offered = [(o["label"], o["description"]) for o in q["options"]]
+    recorded = [(o["label"], o["description"]) for o in section["options"]]
+    if recorded != offered:
+        problems.append(f"{where}: the options differ from the packet's, in text or order")
+    selected_raw = _field(lines, SELECTED)
+    typed_raw = _field(lines, TYPED)
+    not_ruled = NOT_RULED in lines
+    neither = NEITHER in lines
+    if len(selected_raw) > 1 or len(typed_raw) > 1:
+        problems.append(f"{where}: more than one selection or typed answer")
+    selected = _decode(selected_raw[0], problems, where) if selected_raw else None
+    if typed_raw:
+        _decode(typed_raw[0], problems, where)
+    if selected_raw and typed_raw:
+        problems.append(f"{where}: both selected and typed")
+    if not_ruled and (selected_raw or typed_raw):
+        problems.append(f"{where}: `Not ruled.` beside an answer")
+    if not (selected_raw or typed_raw or not_ruled):
+        problems.append(f"{where}: neither answered nor `Not ruled.`")
+    if selected is not None and selected not in [o["label"] for o in q["options"]]:
+        problems.append(f"{where}: selected label was not offered: {selected!r}")
+    if typed_raw and not selected_raw and not neither:
+        problems.append(f"{where}: typed answer lacks the `Neither accepted nor rejected` line")
+    if neither and not typed_raw:
+        problems.append(f"{where}: `Neither accepted nor rejected` line without a typed answer")
+    calls = _field(lines, "- Call: ")
+    dates = _field(lines, "- Asked on: ")
+    answered = bool(selected_raw or typed_raw)
+    if answered:
+        if len(calls) != 1 or not calls[0].isdigit():
+            problems.append(f"{where}: an answered question lacks its call number")
+        if len(dates) != 1 or not DATE_RE.match(dates[0]):
+            problems.append(f"{where}: an answered question lacks its YYYY-MM-DD date")
+    return answered, (calls[0] if calls else None)
+
+
+def record_problems(packet, gaps, text):
+    problems = []
+    record = parse_record(text)
+    flags = []
+    per_call = {}
+    expected_titles = [section_title(h) for h in packet["order"]]
+    for header in packet["order"]:
+        title = section_title(header)
+        section = record["sections"].get(title)
+        if section is None:
+            if header == CITE_HEADER:
+                problems.append("the NYQ cite section is missing")
+            else:
+                problems.append(f"a file with gaps has no section: {title[len(SECTION_PREFIX):]}")
+            flags.append(False)
+            continue
+        q = packet["questions"][header]
+        answered, call = _check_section(q, section, title, problems)
+        if header != CITE_HEADER:
+            asked = _field(section["lines"], "- Question as asked: ")
+            problems += gap_list_problems(header, asked[0] if asked else "", gaps, title)
+        flags.append(answered)
+        if answered and call is not None and call.isdigit():
+            per_call[call] = per_call.get(call, 0) + 1
+    for nn in FILES:
+        if gaps.get(nn) and section_title(f"NYQ {nn}") not in expected_titles:
+            problems.append(f"the packet asks no question for {nn}-VALIDATION.md, which has gaps")
+    extra = [n for n in record["order"] if n not in expected_titles]
+    if extra:
+        problems.append(f"unexpected sections: {extra}")
+    if len(record["order"]) != len(set(record["order"])):
+        problems.append("a section repeats")
+    for call, count in sorted(per_call.items()):
+        if count > MAX_PER_CALL:
+            problems.append(f"call {call} held {count} questions, more than four")
+    derived = derive_status(flags)
+    if record["status"] != derived:
+        problems.append(f"status line reads {record['status']!r}, derived {derived!r}")
+    return problems
+
+
+# ---------------------------------------------------------------- self-test
+
+
+def _answers(packet, choice, calls=None):
+    """choice maps header -> option kind | ("typed", text) | ("label", text) | None."""
+    answers = {}
+    for header in packet["order"]:
+        q = packet["questions"][header]
+        pick = choice.get(header)
+        entry = {"call": q["call"], "asked_on": "2026-11-06", "selected": None, "typed": None}
+        kinds = {o["kind"]: o["label"] for o in q["options"]}
+        if pick in kinds:
+            entry["selected"] = kinds[pick]
+        elif isinstance(pick, tuple) and pick[0] == "typed":
+            entry["typed"] = pick[1]
+        elif isinstance(pick, tuple) and pick[0] == "label":
+            entry["selected"] = pick[1]
+        else:
+            entry = {"call": q["call"], "asked_on": None, "selected": None, "typed": None}
+        if calls is not None and q["call"] not in calls:
+            entry = {"call": q["call"], "asked_on": None, "selected": None, "typed": None}
+        answers[header] = entry
+    return answers
+
+
+def _drop_one_gap(packet, header):
+    """A copy of the packet whose `header` question quotes one gap fewer (the second)."""
+    altered = copy.deepcopy(packet)
+    q = altered["questions"][header]
+    second = list(GAP_RE.finditer(q["question"]))[1]
+    end = second.end()
+    if q["question"][end:end + 2] == "; ":
+        end += 2
+    q["question"] = q["question"][:second.start()] + q["question"][end:]
+    return altered
+
+
+def self_test(packet, gaps):
+    files = [h for h in packet["order"] if h != CITE_HEADER]
+    all_accept = {h: "accept" for h in files}
+    all_accept[CITE_HEADER] = "cite"
+    typed_one = {h: "accept" for h in files}
+    typed_one[files[1]] = "carry"
+    typed_one[files[0]] = ("typed", "Accept 57-68, carry \"72-76\" open.\nSecond line.")
+    typed_one[CITE_HEADER] = "leave"
+    bad_label = dict(all_accept)
+    bad_label[files[1]] = ("label", ACCEPT[:-1])
+    reasons = {
+        "unoffered": "selected label was not offered",
+        "gap": "the question's gap list differs from the map's `## Gaps`",
+        "status": "status line reads 'PERFORMED', derived 'PERFORMED (partial)'",
+    }
+    cases = []
+
+    text = render(packet, _answers(packet, all_accept))
+    extra = parse_record(text)["status"] == "PERFORMED"
+    cases.append(("all accepted with Rewrite", packet, text, None, extra))
+
+    text = render(packet, _answers(packet, {}))
+    extra = (parse_record(text)["status"] == "NOT PERFORMED"
+             and text.split("\n").count(NOT_RULED) == len(packet["order"]))
+    cases.append(("all Not ruled, NOT PERFORMED", packet, text, None, extra))
+
+    text = render(packet, _answers(packet, typed_one))
+    extra = (parse_record(text)["status"] == "PERFORMED"
+             and text.split("\n").count(NEITHER) == 1
+             and SELECTED + json.dumps(CARRY) in text and SELECTED + json.dumps(LEAVE) in text)
+    cases.append(("one typed answer (others accept, carry, Leave)", packet, text, None, extra))
+
+    text = render(packet, _answers(packet, bad_label))
+    cases.append(("unoffered label", packet, text, reasons["unoffered"], True))
+
+    victim = files[2] if len(files) > 2 else files[0]
+    short = _drop_one_gap(packet, victim)
+    text = render(short, _answers(short, all_accept))
+    extra = record_problems(packet, gaps, render(packet, _answers(packet, all_accept))) == []
+    cases.append((f"a gap removed from {victim}", short, text, reasons["gap"], extra))
+
+    partial = render(packet, _answers(packet, all_accept, calls={1}))
+    extra = (parse_record(partial)["status"] == "PERFORMED (partial)"
+             and record_problems(packet, gaps, partial) == [])
+    edited = partial.replace("Status: PERFORMED (partial)", "Status: PERFORMED", 1)
+    cases.append(("status edited to PERFORMED over a partial record", packet, edited,
+                  reasons["status"], extra))
+
+    passed = 0
+    for name, used_packet, text, reason, extra in cases:
+        problems = record_problems(used_packet, gaps, text)
+        if reason is None:
+            ok = not problems and extra
+        else:
+            ok = bool(problems) and all(reason in p for p in problems) and extra
+        print(f"CASE {name}: {'pass' if not problems else 'fail'} "
+              f"(expected {'pass' if reason is None else 'fail: ' + reason}) "
+              f"{'ok' if ok else 'MISMATCH'}")
+        for problem in problems:
+            print(f"  problem: {problem}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return passed == len(cases)
+
+
+# ---------------------------------------------------------------- main
+
+
+def _report(problems):
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def main(argv):
+    gaps, map_problems = map_gaps(MAP_PATH.read_bytes().decode("utf-8"))
+    packet = parse_packet(PACKET_PATH.read_bytes().decode("utf-8"))
+    shape = map_problems + packet_problems(packet, gaps)
+    if argv[:1] == ["--packet"]:
+        return _report(shape)
+    if shape:
+        return _report(["packet: " + p for p in shape])
+    if argv[:1] == ["--self-test"]:
+        return 0 if self_test(packet, gaps) else 1
+    if argv[:1] == ["--render"]:
+        if len(argv) != 3:
+            print("usage: --render <answers.json> <out.md>")
+            return 2
+        answers = json.loads(Path(argv[1]).read_bytes().decode("utf-8"))
+        unknown = sorted(set(answers) - set(packet["questions"]))
+        if unknown:
+            return _report([f"answers name headers the packet does not hold: {unknown}"])
+        text = render(packet, answers)
+        Path(argv[2]).write_bytes(text.encode("utf-8"))
+        print(f"WROTE {argv[2]}")
+        return _report(record_problems(packet, gaps, text))
+    if argv:
+        print("usage: [--render <answers.json> <out.md> | --self-test | --packet]")
+        return 2
+    if not RECORD_PATH.exists():
+        return _report([f"record missing: {RECORD_PATH.name}"])
+    return _report(record_problems(packet, gaps, RECORD_PATH.read_bytes().decode("utf-8")))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

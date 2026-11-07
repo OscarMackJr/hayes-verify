@@ -1,0 +1,274 @@
+"""Plan 51-04 Task 3 (D51-05): report the state of EMS records 1 and 2 and compare them.
+
+Run with no argument, it reads 51-EMS-RECORD.md from its own directory and nothing else. It
+names no sibling tree path. Under each `## Record <n>` heading (n = 1, 2) a record is:
+- NOT PERFORMED: its one non-blank line is `Not performed.`;
+- TAKEN: one `- Date: YYYY-MM-DD` line (a calendar date), one `- This repository's HEAD when
+  the record was taken: `<40 hex>`` line, and exactly two fenced blocks: the command (not
+  empty), then the printed lines, exactly three: a 40-hex HEAD, a branch name, a decimal count;
+- MALFORMED: anything else, which is a problem.
+A missing or repeated `## Record <n>` heading, or a carriage return, is a problem.
+
+It prints `RECORD 1 <state>` and `RECORD 2 <state>`. When both are TAKEN it prints
+`RECORDS EQUAL`, or `RECORDS DIFFER` followed by one `DIFFERS <field> <one> -> <two>` line per
+differing printed line. A difference is not a problem: D51-05 has the packet disclose it. It
+then prints one `PROBLEM ...` line per problem and `PROBLEMS <n>`, and exits 0 only at 0.
+`--require-taken 1` (or `2`) makes that record a problem unless it is TAKEN.
+
+`--self-test` runs the same rule over in-memory record texts built with a placeholder command
+text and prints `SELF-TEST <passed>/<total>`. Standard library only, ASCII.
+"""
+
+from __future__ import annotations
+
+import datetime
+import re
+import sys
+from itertools import zip_longest
+from pathlib import Path
+
+RECORD_PATH = Path(__file__).resolve().parent / "51-EMS-RECORD.md"
+
+NOT_PERFORMED = "NOT PERFORMED"
+TAKEN = "TAKEN"
+MALFORMED = "MALFORMED"
+ABSENT = "ABSENT"
+NOT_PERFORMED_LINE = b"Not performed."
+FIELDS = ("HEAD", "branch", "count")
+HEADING = re.compile(rb"## Record ([0-9]+)")
+DATE_LINE = re.compile(rb"- Date: ([0-9]{4}-[0-9]{2}-[0-9]{2})")
+HEAD_LINE = re.compile(rb"- This repository's HEAD when the record was taken: `([0-9a-f]{40})`")
+HEX40 = re.compile(rb"[0-9a-f]{40}")
+BRANCH = re.compile(rb"[A-Za-z0-9._/\-]+")
+COUNT = re.compile(rb"[0-9]+")
+
+
+def _sections(data: bytes) -> dict[int, list[list[bytes]]]:
+    """Record number to the list of its sections' lines (a repeated heading yields two)."""
+    found: dict[int, list[list[bytes]]] = {}
+    current: list[bytes] | None = None
+    for line in data.split(b"\n"):
+        match = HEADING.fullmatch(line)
+        if match:
+            current = []
+            found.setdefault(int(match.group(1)), []).append(current)
+        elif line.startswith(b"## "):
+            current = None
+        elif current is not None:
+            current.append(line)
+    return found
+
+
+def _fenced_blocks(lines: list[bytes]) -> tuple[list[list[bytes]], bool]:
+    """The fenced blocks of `lines`, and whether every fence is closed."""
+    blocks: list[list[bytes]] = []
+    inside: list[bytes] | None = None
+    for line in lines:
+        if line.startswith(b"```"):
+            if inside is None:
+                inside = []
+            else:
+                blocks.append(inside)
+                inside = None
+        elif inside is not None:
+            inside.append(line)
+    return blocks, inside is None
+
+
+def _show(value: bytes | None) -> str:
+    if value is None:
+        return "<absent>"
+    return repr(value.decode("utf-8", "backslashreplace"))
+
+
+def _is_date(value: bytes) -> bool:
+    try:
+        datetime.date.fromisoformat(value.decode("ascii"))
+    except ValueError:
+        return False
+    return True
+
+
+def _taken_problems(lines: list[bytes]) -> tuple[list[str], list[bytes] | None]:
+    """The reasons `lines` is not a TAKEN record, and its printed lines when it is."""
+    reasons: list[str] = []
+    dates = [m for m in (DATE_LINE.fullmatch(line) for line in lines) if m]
+    heads = [m for m in (HEAD_LINE.fullmatch(line) for line in lines) if m]
+    if len(dates) != 1 or not _is_date(dates[0].group(1)):
+        reasons.append(f"{len(dates)} Date line(s), not one calendar date")
+    if len(heads) != 1:
+        reasons.append(f"{len(heads)} line(s) naming this repository's HEAD, not one")
+    blocks, closed = _fenced_blocks(lines)
+    if not closed:
+        reasons.append("a fence is not closed")
+    if len(blocks) != 2:
+        reasons.append(f"{len(blocks)} fenced block(s), not 2")
+        return reasons, None
+    command, printed = blocks
+    if not any(line.strip() for line in command):
+        reasons.append("the command fence is empty")
+    shape_ok = len(printed) == 3 and all(
+        rule.fullmatch(value) for rule, value in zip((HEX40, BRANCH, COUNT), printed)
+    )
+    if not shape_ok:
+        shown = ", ".join(_show(value) for value in printed)
+        reasons.append(f"printed lines are not HEAD, branch, count: [{shown}]")
+    return reasons, (printed if not reasons else None)
+
+
+def record_state(found: dict, number: int, problems: list[str]) -> tuple[str, list[bytes] | None]:
+    """The state of record `number`, its printed lines when TAKEN; problems appended."""
+    sections = found.get(number, [])
+    if not sections:
+        problems.append(f"## Record {number} is missing")
+        return ABSENT, None
+    if len(sections) > 1:
+        problems.append(f"## Record {number} appears {len(sections)} times")
+        return MALFORMED, None
+    lines = sections[0]
+    if [line for line in lines if line.strip()] == [NOT_PERFORMED_LINE]:
+        return NOT_PERFORMED, None
+    reasons, printed = _taken_problems(lines)
+    if reasons:
+        problems.extend(f"## Record {number} is malformed: {reason}" for reason in reasons)
+        return MALFORMED, None
+    return TAKEN, printed
+
+
+def check(data: bytes, require: frozenset[int] = frozenset()) -> tuple[list[str], list[str]]:
+    """The report lines (states, verdict, differences) and the problems of one record file."""
+    problems: list[str] = []
+    if b"\r" in data:
+        problems.append("the record file holds a carriage return")
+    found = _sections(data)
+    states = {number: record_state(found, number, problems) for number in (1, 2)}
+    report = [f"RECORD {number} {states[number][0]}" for number in (1, 2)]
+    for number in sorted(require):
+        if states[number][0] != TAKEN:
+            problems.append(f"## Record {number} is required taken, and is {states[number][0]}")
+    first, second = states[1][1], states[2][1]
+    if first is not None and second is not None:
+        if first == second:
+            report.append("RECORDS EQUAL")
+        else:
+            report.append("RECORDS DIFFER")
+            for name, one, two in zip_longest(FIELDS, first, second):
+                if one != two:
+                    report.append(f"DIFFERS {name or 'extra'} {_show(one)} -> {_show(two)}")
+    return report, problems
+
+
+# ---------------------------------------------------------------------------------------------
+# --self-test: synthetic records in memory, never the real record's command text
+# ---------------------------------------------------------------------------------------------
+
+PLACEHOLDER_COMMAND = b"PLACEHOLDER COMMAND TEXT -- synthetic test input"
+SIM_HEAD = b"1" * 40
+SIM_REPO_HEAD = b"2" * 40
+SIM_BRANCH = b"feature/placeholder-branch"
+SIM_COUNT = b"118"
+
+
+def _taken(printed: list[bytes], date: bytes = b"2026-11-07") -> list[bytes]:
+    return [
+        b"",
+        b"- Date: " + date,
+        b"- This repository's HEAD when the record was taken: `" + SIM_REPO_HEAD + b"`",
+        b"",
+        b"Command, exactly as the developer ran it:",
+        b"",
+        b"```",
+        PLACEHOLDER_COMMAND,
+        b"```",
+        b"",
+        b"Printed lines, exactly as printed:",
+        b"",
+        b"```",
+        *printed,
+        b"```",
+        b"",
+    ]
+
+
+def _not_performed() -> list[bytes]:
+    return [b"", NOT_PERFORMED_LINE, b""]
+
+
+def _text(one: list[bytes] | None, two: list[bytes] | None) -> bytes:
+    lines = [b"# Synthetic EMS records", b"", b"## Command prepared", b"", PLACEHOLDER_COMMAND, b""]
+    if one is not None:
+        lines += [b"## Record 1", *one]
+    if two is not None:
+        lines += [b"## Record 2", *two]
+    return b"\n".join(lines) + b"\n"
+
+
+def _cases() -> list[tuple[str, bytes, frozenset[int], list[str], int]]:
+    printed = [SIM_HEAD, SIM_BRANCH, SIM_COUNT]
+    np_ = _not_performed()
+    states_np = ["RECORD 1 NOT PERFORMED", "RECORD 2 NOT PERFORMED"]
+    states_taken = ["RECORD 1 TAKEN", "RECORD 2 TAKEN"]
+    other_head = [b"3" * 40, SIM_BRANCH, SIM_COUNT]
+    other_branch = [SIM_HEAD, SIM_BRANCH + b"-two", SIM_COUNT]
+    other_count = [SIM_HEAD, SIM_BRANCH, b"119"]
+    taken = _taken(printed)
+    return [
+        ("both not performed", _text(np_, np_), frozenset(), states_np, 0),
+        ("record 1 required, not performed", _text(np_, np_), frozenset({1}), states_np, 1),
+        ("one taken", _text(taken, np_), frozenset(),
+         ["RECORD 1 TAKEN", "RECORD 2 NOT PERFORMED"], 0),
+        ("one taken, record 2 required", _text(taken, np_), frozenset({2}),
+         ["RECORD 1 TAKEN", "RECORD 2 NOT PERFORMED"], 1),
+        ("both equal", _text(taken, taken), frozenset({1, 2}), [*states_taken, "RECORDS EQUAL"], 0),
+        ("differ in HEAD", _text(taken, _taken(other_head)), frozenset(),
+         [*states_taken, "RECORDS DIFFER", f"DIFFERS HEAD {_show(SIM_HEAD)} -> {_show(b'3' * 40)}"],
+         0),
+        ("differ in branch", _text(taken, _taken(other_branch)), frozenset(),
+         [*states_taken, "RECORDS DIFFER",
+          f"DIFFERS branch {_show(SIM_BRANCH)} -> {_show(SIM_BRANCH + b'-two')}"], 0),
+        ("differ in count", _text(taken, _taken(other_count)), frozenset(),
+         [*states_taken, "RECORDS DIFFER", "DIFFERS count '118' -> '119'"], 0),
+        ("malformed printed fence", _text(taken, _taken([SIM_HEAD, SIM_BRANCH])), frozenset(),
+         ["RECORD 1 TAKEN", "RECORD 2 MALFORMED"], 1),
+        ("no calendar date", _text(_taken(printed, b"2026-02-31"), np_), frozenset(),
+         ["RECORD 1 MALFORMED", "RECORD 2 NOT PERFORMED"], 1),
+        ("record 2 heading missing", _text(np_, None), frozenset(),
+         ["RECORD 1 NOT PERFORMED", "RECORD 2 ABSENT"], 1),
+        ("a carriage return", _text(np_, np_).replace(b"\n", b"\r\n"), frozenset(),
+         ["RECORD 1 ABSENT", "RECORD 2 ABSENT"], 3),
+    ]
+
+
+def self_test() -> int:
+    cases = _cases()
+    passed = 0
+    for label, text, require, want_report, want_problems in cases:
+        report, problems = check(text, require)
+        ok = report == want_report and len(problems) == want_problems
+        print(f"{label}: {' | '.join(report)} | PROBLEMS {len(problems)} -> "
+              f"{'ok' if ok else 'WRONG'}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    require: frozenset[int] = frozenset()
+    if len(argv) == 2 and argv[0] == "--require-taken" and argv[1] in ("1", "2"):
+        require = frozenset({int(argv[1])})
+    elif argv:
+        print("usage: 51-EMS-CHECK.py.txt [--self-test | --require-taken 1|2]")
+        return 2
+    report, problems = check(RECORD_PATH.read_bytes(), require)
+    for line in report:
+        print(line)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

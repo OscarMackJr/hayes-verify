@@ -705,3 +705,42 @@ Each run selected one node id. The lines are verbatim from the output files.
 - `first-of-many-lines` (`freeze_commit_from` returns the first of several mismatch lines), node
   `test_the_freeze_commit_is_read_from_committed_records`:
   `Failed: DID NOT RAISE <class 'v61_closing_gate.FreezeCommitError'>`, `1 failed in 0.47s`.
+
+## 51-04 Task 3 -- the EMS record skeleton and its committed check
+
+`51-EMS-RECORD.md` holds Record 1 and Record 2, each the single line of the unperformed state.
+Its command section holds no command text: this executor's dispatch forbids it to prepare the EMS
+command, so the orchestrator writes it. `51-EMS-CHECK.py.txt` reads only the record file.
+
+`./.venv/Scripts/python.exe $PH/51-EMS-CHECK.py.txt` (no argument), unpiped, verbatim:
+
+```
+RECORD 1 NOT PERFORMED
+RECORD 2 NOT PERFORMED
+PROBLEMS 0
+```
+
+`./.venv/Scripts/python.exe $PH/51-EMS-CHECK.py.txt --self-test`, unpiped, verbatim:
+
+```
+both not performed: RECORD 1 NOT PERFORMED | RECORD 2 NOT PERFORMED | PROBLEMS 0 -> ok
+record 1 required, not performed: RECORD 1 NOT PERFORMED | RECORD 2 NOT PERFORMED | PROBLEMS 1 -> ok
+one taken: RECORD 1 TAKEN | RECORD 2 NOT PERFORMED | PROBLEMS 0 -> ok
+one taken, record 2 required: RECORD 1 TAKEN | RECORD 2 NOT PERFORMED | PROBLEMS 1 -> ok
+both equal: RECORD 1 TAKEN | RECORD 2 TAKEN | RECORDS EQUAL | PROBLEMS 0 -> ok
+differ in HEAD: RECORD 1 TAKEN | RECORD 2 TAKEN | RECORDS DIFFER | DIFFERS HEAD '1111111111111111111111111111111111111111' -> '3333333333333333333333333333333333333333' | PROBLEMS 0 -> ok
+differ in branch: RECORD 1 TAKEN | RECORD 2 TAKEN | RECORDS DIFFER | DIFFERS branch 'feature/placeholder-branch' -> 'feature/placeholder-branch-two' | PROBLEMS 0 -> ok
+differ in count: RECORD 1 TAKEN | RECORD 2 TAKEN | RECORDS DIFFER | DIFFERS count '118' -> '119' | PROBLEMS 0 -> ok
+malformed printed fence: RECORD 1 TAKEN | RECORD 2 MALFORMED | PROBLEMS 1 -> ok
+no calendar date: RECORD 1 MALFORMED | RECORD 2 NOT PERFORMED | PROBLEMS 1 -> ok
+record 2 heading missing: RECORD 1 NOT PERFORMED | RECORD 2 ABSENT | PROBLEMS 1 -> ok
+a carriage return: RECORD 1 ABSENT | RECORD 2 ABSENT | PROBLEMS 3 -> ok
+SELF-TEST 12/12
+```
+
+`--require-taken 1` over the real record prints
+`PROBLEM ## Record 1 is required taken, and is NOT PERFORMED` and `PROBLEMS 1`, and exits 1.
+
+Acceptance greps: `grep -c "standars"` on the check prints `0`. `grep -c "Not performed."` on the
+record prints `2`. Both files have CR 0. The check has no line over 100 columns, no tab and no
+non-ASCII byte.

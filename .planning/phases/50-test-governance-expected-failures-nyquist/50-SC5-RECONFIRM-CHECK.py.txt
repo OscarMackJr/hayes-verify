@@ -8,8 +8,9 @@ can import.
   (no argument)  prints PROBLEM lines, then MAPPED, ROWS ON CHANGED FILES, ROWS ON RERUN FILES
                  and PROBLEMS <n>; exits 0 only at 0
   --self-test    builds the real inputs once, asserts 0 problems, then applies nine in-memory
-                 mutations s1..s9, each of which must yield a problem of its own kind; prints
-                 SELF-TEST 9/9
+                 mutations s1..s9, each of which must yield a problem of its own kind, and s10,
+                 a failed `git diff` that must be refused (CR50R3-W2, R50-28); prints
+                 SELF-TEST 10/10
 
 R50-21's selected option (verbatim): "Record-only re-confirmation (Recommended)".
 """
@@ -153,8 +154,10 @@ def real_inputs():
     for files in ctx.evidence:
         data = show("HEAD", files)
         head_sources[files] = data.decode("utf-8") if data is not None else None
-    _, out = git("diff", "--name-only", BASELINE_COMMIT, "HEAD", "--", "tests")
-    changed = {p for p in out.decode("utf-8").split("\n") if p}
+    code, out = git("diff", "--name-only", BASELINE_COMMIT, "HEAD", "--", "tests")
+    if code != 0:  # CR50R3-W2, R50-28: a failed diff must not read as "nothing changed"
+        raise SystemExit(f"REFUSED git diff --name-only exited {code}")
+    changed ={p for p in out.decode("utf-8").split("\n") if p}
     run_diffs = {}
     for index, (_name, lines) in enumerate(reruns):
         for path in {file_of(line.partition(" ")[2]) for line in lines}:
@@ -261,6 +264,25 @@ CASES = (("s1", s1, "p1"), ("s2", s2, "p2"), ("s3", s3, "p3"), ("s4", s4, "p4"),
          ("s9", s9, "p7"))
 
 
+def s10() -> bool:
+    """CR50R3-W2, R50-28: a failed `git diff --name-only` must refuse, not pass vacuously."""
+    real_git = globals()["git"]
+
+    def failing_diff(*args: str) -> tuple[int, bytes]:
+        if args and args[0] == "diff":
+            return 128, b""
+        return real_git(*args)
+
+    globals()["git"] = failing_diff
+    try:
+        real_inputs()
+    except SystemExit as stop:
+        return str(stop).startswith("REFUSED git diff")
+    finally:
+        globals()["git"] = real_git
+    return False
+
+
 def self_test() -> int:
     real = real_inputs()
     base, _ = reconfirm(*copy(real))
@@ -278,8 +300,12 @@ def self_test() -> int:
         ok = bool(own)
         passed += ok
         print(f"{label} {'ok' if ok else 'MISSED'} {kind}: {own[0] if own else problems[:1]}")
-    print(f"SELF-TEST {passed}/{len(CASES)}")
-    return 0 if passed == len(CASES) else 1
+    ok = s10()
+    passed += ok
+    print(f"s10 {'ok' if ok else 'MISSED'} refusal: REFUSED git diff on a non-zero exit")
+    total = len(CASES) + 1
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if passed == total else 1
 
 
 def main(argv: list[str]) -> int:

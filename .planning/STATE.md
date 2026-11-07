@@ -7,12 +7,12 @@ stopped_at: v6.1 ROADMAP APPROVED 2026-11-04 (/gsd-new-milestone 6.1; start ruli
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-06
-last_activity_desc: 50-01 executed (EMS record 1 074e970c77; 13 failed in 1094.13s as registered; timed build 333.37s; diagnosis 3f3fccc7d0; R50-09); 50-02 checkpoint performed (all 13 kept, f36c7e50d6); 50-03 executed (R50-10); 50-04 executed (129 passed); 50-05 executed (1416 passed); 50-06 executed (records); re-planned 50-07..12 (R50-11, R50-12); 50-07 executed (V61 constant); 50-08 executed (R50-07 run 2 failed, 1460 passed; R50-13 fixed a Phase 49 defect, 094eed0d83 49-05, which the Phase 49 verification missed; carried as Phase 49 debt to the Phase 50 review and the Phase 51 gate); 50-09 executed (D50-15 gate 13 failed, 1970 passed as registered, GATE PASS); 50-10 executed (EMS record 2 equal to record 1, eccc1d20d9); 50-11 executed (Nyquist map 1903577c33, markers 396772f08e; 86 of 119 rows mapped, 33 gaps; 40-VALIDATION.md unchanged by the map); 50-12 executed (Nyquist checkpoint performed by the developer: all 33 gaps accepted as ruled residuals, Approval lines rewritten; record 6e198f3740, lines 057744a2b8); next Phase 50 verification.
+last_activity_desc: 50-01 executed (EMS record 1 074e970c77; 13 failed in 1094.13s as registered; timed build 333.37s; diagnosis 3f3fccc7d0; R50-09); 50-02 checkpoint performed (all 13 kept, f36c7e50d6); 50-03 executed (R50-10); 50-04 executed (129 passed); 50-05 executed (1416 passed); 50-06 executed (records); re-planned 50-07..12 (R50-11, R50-12); 50-07 executed (V61 constant); 50-08 executed (R50-07 run 2 failed, 1460 passed; R50-13 fixed a Phase 49 defect, 094eed0d83 49-05, which the Phase 49 verification missed; carried as Phase 49 debt to the Phase 50 review and the Phase 51 gate); 50-09 executed (D50-15 gate 13 failed, 1970 passed as registered, GATE PASS); 50-10 executed (EMS record 2 equal to record 1, eccc1d20d9); 50-11 executed (Nyquist map 1903577c33, markers 396772f08e; 86 of 119 rows mapped, 33 gaps; 40-VALIDATION.md unchanged by the map); 50-12 executed (Nyquist checkpoint performed by the developer: all 33 gaps accepted as ruled residuals, Approval lines rewritten; record 6e198f3740, lines 057744a2b8); code review 802509eccb (CR50-C1, W1-W3, I1-I5); R50-14..18; gap plans 50-13, 50-14 planned (plan-check passed, 20/20 threat rows); next /gsd-execute-phase 50 --gaps-only.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 24
+  total_plans: 26
   completed_plans: 24
   percent: 60
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
@@ -50,6 +50,7 @@ progress:
 # 2026-11-06: 50-10 executed (SUMMARY committed; ROADMAP 10/12 In Progress) -> plans 22/24; percent unchanged (phases).
 # 2026-11-06: 50-11 executed (SUMMARY committed; ROADMAP 11/12 In Progress) -> plans 23/24; percent unchanged (phases).
 # 2026-11-06: 50-12 executed (checkpoint performed; SUMMARY committed; ROADMAP 12/12 In Progress) -> plans 24/24; phase not yet verified, percent unchanged (phases).
+# 2026-11-06: gap plans 50-13, 50-14 added after the code review (R50-14..R50-18) -> plans 24/26; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.
@@ -214,7 +215,7 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 Phase: 50 of 47-51 (Test Governance, Expected Failures & Nyquist) — not started; Phases 47-49 complete
 Plan: 6 of 6 executed (49-01..49-06; 6 sequential waves)
-Status: Executing Phase 50 (50-01..50-06 done 2026-11-06; R50-09, R50-10; all 13 expected failures kept); 50-07 done; 50-08 done (R50-13); 50-09 done (gate passed); 50-10 done (records equal); 50-11 done (86/119 mapped, 33 gaps); 50-12 done (33 gaps accepted as ruled residuals); next is Phase 50 verification
+Status: Executing Phase 50 (50-01..50-06 done 2026-11-06; R50-09, R50-10; all 13 expected failures kept); 50-07 done; 50-08 done (R50-13); 50-09 done (gate passed); 50-10 done (records equal); 50-11 done (86/119 mapped, 33 gaps); 50-12 done (33 gaps accepted as ruled residuals); review CR50-C1/W1-W3 -> gap plans 50-13, 50-14; next is 50-13
 Last activity: 2026-11-04 — v6.1 roadmap approved (Q13)
 
 *Prior position (v6.0), retained as written; it predates the rest of the v6.0 execution and the

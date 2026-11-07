@@ -702,6 +702,13 @@ OUTCOME_QUALIFIERS: Final[tuple[str, ...]] = (
     AGENT_READING,
     DEVELOPER_OWN_CHANGE,
     OPEN_BY_SOURCE,
+    # 51-06 Task 2: HTST-04 is open (R50-29), but its id map records fixes; and the ids a v6.1
+    # record states as recorded, not fixed, under the requirement that owns them.
+    fixed_under("HTST-04"),
+    "recorded in v6.1 under HCON-02",
+    "recorded in v6.1 under HTRM-02",
+    "recorded in v6.1 under HRET-03",
+    "recorded in v6.1 under HTST-04",
 )
 
 ONE_LINE: Final[str] = packet46.ONE_LINE
@@ -859,4 +866,250 @@ _OUTCOMES_V60_47_48: Final[tuple[OutcomeRow, ...]] = (
     ),
 )
 
-ID_OUTCOMES: Final[tuple[OutcomeRow, ...]] = _OUTCOMES_V60_47_48
+S5014_PATH: Final[str] = _PH + "50-test-governance-expected-failures-nyquist/50-14-SUMMARY.md"
+S5015_PATH: Final[str] = _PH + "50-test-governance-expected-failures-nyquist/50-15-SUMMARY.md"
+S5016_PATH: Final[str] = _PH + "50-test-governance-expected-failures-nyquist/50-16-SUMMARY.md"
+D49_PATH: Final[str] = (
+    _PH + "49-contract-store-terminal-retained-hardening/49-REVIEW-DISPOSITION.md"
+)
+R49P_PATH: Final[str] = _PH + "49-contract-store-terminal-retained-hardening/49-RULINGS-PLAN.md"
+R49E_PATH: Final[str] = _PH + "49-contract-store-terminal-retained-hardening/49-RULINGS-EXECUTE.md"
+R50P_PATH: Final[str] = _PH + "50-test-governance-expected-failures-nyquist/50-RULINGS-PLAN.md"
+R50E_PATH: Final[str] = _PH + "50-test-governance-expected-failures-nyquist/50-RULINGS-EXECUTE.md"
+HARDENING49_PATH: Final[str] = (
+    _PH + "49-contract-store-terminal-retained-hardening/49-HARDENING-RECORD.md"
+)
+GOVERNANCE50_PATH: Final[str] = (
+    _PH + "50-test-governance-expected-failures-nyquist/50-GOVERNANCE-RECORD.md"
+)
+Q11_PATH: Final[str] = g.Q11_SOURCE_PATH
+# The test file and the definition whose earliest commit is the 51-01 fix of the self-key escape.
+SELFKEY_FIX_PATH: Final[str] = "tests/test_run_service_store_gates.py"
+SELFKEY_FIX_MARKER: Final[str] = "def namespace_allowlist_problems"
+SELFKEY_FIX_PLAN: Final[str] = "51-01"
+
+
+def _carry(ident: str, outcome: str, qualifier: str, path: str, start: str,
+           end: str | None = ONE_LINE) -> OutcomeRow:
+    """An id quoted from its carry line or lines in a Phase 50 SUMMARY."""
+    return (ident, outcome, qualifier, path, start, end)
+
+
+# (id, outcome, qualifier, header text, selected label): rulings quoted heading through selection.
+_R49_RULINGS: Final[tuple[tuple[str, str, str, str, str], ...]] = (
+    ("R49-01", "developer-accepted", ACCEPTED_BY_RULING, "F1-F7",
+     "Authorize all seven as listed (Recommended)"),
+    ("R49-02", "fixed", fixed_under("HTRM-02"), "B-01 read", "By name, 0 hits (Recommended)"),
+    ("R49-03", "developer-accepted", ACCEPTED_BY_RULING, "Gate fails",
+     "Pass if only those 2 fail (Recommended)"),
+    ("R49-04", "recorded", "recorded in v6.1 under HTRM-02", "GC43-IN-05",
+     "Closed by R44-14 (Recommended)"),
+    ("R49-05", "fixed", fixed_under("HRET-02"), "replace gate",
+     "Respell with re.sub (Recommended)"),
+    ("R49-06", "developer-accepted", ACCEPTED_BY_RULING, "Gate timeouts",
+     "Accept as known (Recommended)"),
+)
+_R50_RULINGS: Final[tuple[tuple[str, str, str, str, str], ...]] = (
+    ("R50-01", "fixed", fixed_under("HTST-04"), "S2 count",
+     "Print only when they differ (Recommended)"),
+    ("R50-02", "fixed", fixed_under("HTST-04"), "S3 env",
+     "New test, extend recorder; src read is a stop (Recommended)"),
+    ("R50-03", "recorded", AGENT_READING, "S4 scope", "Scope both, keep :1826 leg (Recommended)"),
+    ("R50-04", "recorded", AGENT_READING, "Prose", "Rewrite to match (Recommended)"),
+    ("R50-05", "recorded", AGENT_READING, "S8 EMS", "Before 50-01 (Recommended)"),
+    ("R50-06", "recorded", AGENT_READING, "S1 list", "Rule at the checkpoint (Recommended)"),
+    ("R50-07", "recorded", AGENT_READING, "Nyq evidence", "One extra background run (Recommended)"),
+    ("R50-08", "recorded", AGENT_READING, "More prose",
+     "Rewrite to match, as R50-04 (Recommended)"),
+    ("R50-09", "developer-accepted", ACCEPTED_BY_RULING, "50-01 stop",
+     "Glob over-match; accept (Recommended)"),
+    ("R50-10", "recorded", AGENT_READING, "Stale line",
+     "Rewrite in a small follow-up commit (Recommended)"),
+    ("R50-11", "recorded", AGENT_READING, "EMS #2", "After the gate (Recommended)"),
+    ("R50-12", "recorded", AGENT_READING, "R50-07 files", "All 50, glob included (Recommended)"),
+    ("R50-13", "recorded", AGENT_READING, "50-08 stop", "Add it as a measured home (Recommended)"),
+    ("R50-14", "recorded", AGENT_READING, "CR50-C1", "Gap plan: fix in Phase 50 (Recommended)"),
+    ("R50-15", "recorded", AGENT_READING, "Warnings",
+     "Fix all three in the gap plan (Recommended)"),
+    ("R50-16", "recorded", CARRIED_BY_RULING, "Info + rerun",
+     "Carry info; rerun changed files (Recommended)"),
+    ("R50-19", "recorded", AGENT_READING, "R2 Criticals", "Gap plan 50-15: fix both (Recommended)"),
+    ("R50-20", "recorded", CARRIED_BY_RULING, "R2 W1 + info",
+     "Carry W1, I1, I2 to Phase 51 (Recommended)"),
+    ("R50-21", "recorded", AGENT_READING, "SC5 order", "Record-only re-confirmation (Recommended)"),
+    ("R50-22", "recorded", AGENT_READING, "Ph49 debt",
+     "Append to 49-REVIEW-DISPOSITION.md (Recommended)"),
+    ("R50-23", "recorded", AGENT_READING, "Comp scope",
+     "Add a comprehension-scope rule (Recommended)"),
+    ("R50-24", "recorded", AGENT_READING, "B1 RED",
+     "Accept the b1-guard substitute (Recommended)"),
+    ("R50-26", "recorded", AGENT_READING, "Class attr",
+     "Add one fail-closed rule in 50-15 (Recommended)"),
+    ("R50-28", "recorded", AGENT_READING, "R3 findings",
+     "Fix W2 in a tiny plan; carry W1, I1-I3 (Recommended)"),
+    ("R50-29", "recorded", CARRIED_BY_RULING, "HTST-04",
+     "Leave HTST-04 unticked; close Phase 50 (Recommended)"),
+    ("R50-30", "recorded", CARRIED_BY_RULING, "Scratch rows",
+     "Record it as Phase 51 governance debt (Recommended)"),
+)
+
+
+def _ruled(rows: tuple[tuple[str, str, str, str, str], ...], plan_path: str, execute_path: str,
+           last_plan: int) -> tuple[OutcomeRow, ...]:
+    return tuple(
+        _ruling(ident, outcome, qualifier,
+                plan_path if int(ident[4:]) <= last_plan else execute_path,
+                f'## {ident}, header "{header}"', f'{_SELECTED}"{selected}"')
+        for ident, outcome, qualifier, header, selected in rows
+    )
+
+
+# G_P49 DEBT-IDS rows: (id, outcome, qualifier), each read from its 49-HARDENING-RECORD.md entry.
+_DEBT_49: Final[tuple[tuple[str, str, str], ...]] = (
+    ("IN41-01", "recorded", "recorded in v6.1 under HCON-02"),
+    ("IN41-02", "recorded", "recorded in v6.1 under HCON-02"),
+    ("IN41-03", "fixed", fixed_under("HCON-02")),
+    ("IN41-04", "recorded", "recorded in v6.1 under HCON-02"),
+    ("IN41-06", "recorded", "recorded in v6.1 under HCON-02"),
+    ("IN41-07", "recorded", "recorded in v6.1 under HCON-02"),
+    ("R2-IN42-02", "fixed", fixed_under("HSTO-02")),
+    ("CR43-10", "fixed", fixed_under("HTRM-02")),
+    ("GC43-IN-05", "recorded", "recorded in v6.1 under HTRM-02"),
+    ("GC43-IN-07", "recorded", "recorded in v6.1 under HTRM-02"),
+    ("GC43B-IN-01", "fixed", fixed_under("HTRM-02")),
+    ("GC43B-IN-02", "fixed", fixed_under("HTRM-02")),
+    ("GC43C-IN-01", "fixed", fixed_under("HTRM-02")),
+    ("GC43C-IN-02", "recorded", "recorded in v6.1 under HTRM-02"),
+    ("GC43C-IN-03", "fixed", fixed_under("HTRM-02")),
+    ("GC43D-IN-01", "fixed", fixed_under("HTRM-02")),
+    ("GC43D-IN-02", "fixed", fixed_under("HTRM-02")),
+    ("GC43D-IN-03", "fixed", fixed_under("HTRM-02")),
+    ("GC43D-IN-04", "fixed", fixed_under("HTRM-02")),
+    ("CR45-I1", "recorded", "recorded in v6.1 under HRET-03"),
+    ("CR45-I2", "fixed", fixed_under("HRET-03")),
+    ("CR45-I3", "fixed", fixed_under("HRET-03")),
+    ("CR45-I4", "fixed", fixed_under("HRET-03")),
+    ("CR45-I5", "fixed", fixed_under("HRET-03")),
+    ("CR45R3-I1", "fixed", fixed_under("HRET-03")),
+    ("CR45R3-I2", "recorded", "recorded in v6.1 under HRET-03"),
+)
+# G_P50 DEBT-IDS rows: (id, outcome, qualifier), each read from its row of the HTST-04 id map in
+# 50-GOVERNANCE-RECORD.md, except the 13 known failing ids (REQUIREMENTS.md HXF-02).
+_DEBT_50: Final[tuple[tuple[str, str, str], ...]] = (
+    ("CR40-04", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-05", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-06", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-09", "recorded", AGENT_READING),
+    ("CR40-14", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-15", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-16", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-17", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-18", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40-19", "fixed", fixed_under("HTST-04")),
+    ("CR40-20", "fixed", fixed_under("HTST-04")),
+    ("CR40R4-08", "fixed", fixed_under("HTST-04")),
+    ("CR40R4-09", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R4-10", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R4-11", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R4-12", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R4-13", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R4-14", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R4-15", "recorded", AGENT_READING),
+    ("CR40R4-17", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R7-02", "fixed", fixed_under("HTST-04")),
+    ("CR40R7-03", "fixed", fixed_under("HTST-04")),
+    ("CR40R7-04", "recorded", CLOSED_BY_RECORD),
+    ("CR40R8-02", "fixed", fixed_under("HTST-04")),
+    ("CR40R5-03", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR40R5-04", "fixed", fixed_under("HTST-04")),
+    ("CR40R5-06", "fixed", fixed_under("HTST-04")),
+    ("CR40R5-09", "recorded", CLOSED_BY_RECORD),
+    ("IN41-05", "fixed", fixed_under("HTST-03")),
+    ("R5-IN42-02", "recorded", AGENT_READING),
+    ("R5-IN42-03", "recorded", AGENT_READING),
+    ("CR43-11", "fixed", fixed_under("HTST-04")),
+    ("UR44-07", "recorded", "recorded in v6.1 under HTST-04"),
+    ("CR45R2-I1", "fixed", fixed_under("HTST-04")),
+    ("CR45R2-I3", "recorded", AGENT_READING),
+    ("The 13 known failing ids are pre-existing and unchanged", "developer-accepted",
+     ACCEPTED_BY_RULING),
+)
+_T43_B12: Final[tuple[str, ...]] = (
+    "T-43-13", "T-43-31", "T-43-34", "T-43-38", "T-43-50", "T-43-54", "T-43-57", "T-43-68",
+    "T-43-72", "T-43-77", "T-43-84", "T-43-86", "T-43-89",
+)
+_P50_15_SELFKEY: Final[str] = "- R50-27-SELF-KEY An open Critical that predates Phase 50"
+
+# 51-06 Task 2: the families whose sources are Phases 49-50, 44-45 and the Q11 picks.
+_OUTCOMES_49_50_44_45: Final[tuple[OutcomeRow, ...]] = (
+    # SELFKEY: the 50-15 carry line; fixed by the 51-01 allowlist (SELFKEY_FIX_*).
+    _carry("R50-27", "fixed", FIXED_IN_PHASE_51, S5015_PATH, _P50_15_SELFKEY),
+    # CR49: the carried-debt rows of 49-REVIEW-DISPOSITION.md (standing ruling of 2026-09-17).
+    *(
+        (ident, "recorded", CARRIED_BY_RULING, D49_PATH, f"| {ident} |", ONE_LINE)
+        for ident in ("CR49-W1", "CR49-W2", "CR49-W3", "CR49-W4", "CR49-W5", "CR49-I1",
+                      "CR49-I2", "CR49-I3")
+    ),
+    # G_P49: the DEBT-IDS rows owned by 49, and the rulings R49-01..R49-06.
+    *(_debt(ident, outcome, qualifier) for ident, outcome, qualifier in _DEBT_49),
+    *_ruled(_R49_RULINGS, R49P_PATH, R49E_PATH, 3),
+    # P50_14: the 50-14 carry lines (R50-16, R50-17, R50-18).
+    *(
+        _carry(f"CR50-I{n}", "recorded", CARRIED_BY_RULING, S5014_PATH, f"- CR50-I{n} ")
+        for n in range(1, 6)
+    ),
+    _carry("R50-17", "recorded", CARRIED_BY_RULING, S5014_PATH, "- R50-17 "),
+    _carry("R50-18", "recorded", CARRIED_BY_RULING, S5014_PATH,
+           "- R50-18 `from sys import breakpointhook`",
+           through("- R50-18 a debugger module or breakpoint name")),
+    # P50_15: the 50-15 carry lines other than the self-key escape.
+    _carry("R50-25", "developer-accepted", ACCEPTED_BY_RULING, S5015_PATH,
+           "- R50-25-R5-IN42-02 "),
+    _carry("CR50R2-W1", "recorded", CARRIED_BY_RULING, S5015_PATH, "- CR50R2-W1 "),
+    _carry("CR50R2-I1", "recorded", AGENT_READING, S5015_PATH, "- CR50R2-I1 "),
+    _carry("CR50R2-I2", "recorded", CARRIED_BY_RULING, S5015_PATH, "- CR50R2-I2 "),
+    # P50_16: the 50-16 carry bullets (R50-28).
+    _carry("CR50R3-W1", "recorded", CARRIED_BY_RULING, S5016_PATH, "- CR50R3-W1 --",
+           "- CR50R3-I1 --"),
+    _carry("CR50R3-I1", "recorded", CARRIED_BY_RULING, S5016_PATH, "- CR50R3-I1 --",
+           "- CR50R3-I2 --"),
+    _carry("CR50R3-I2", "recorded", CARRIED_BY_RULING, S5016_PATH, "- CR50R3-I2 --",
+           "- CR50R3-I3 --"),
+    _carry("CR50R3-I3", "recorded", CARRIED_BY_RULING, S5016_PATH, "- CR50R3-I3 --",
+           "- R50-30-SCRATCH-ROWS --"),
+    # R50_30: the three rows of the R50-30 scratch-rows bullet, open (OD51-01).
+    *(
+        _carry(ident, "recorded", OPEN_UNDER_R50_30, S5016_PATH, "- R50-30-SCRATCH-ROWS --",
+               PARAGRAPH)
+        for ident in ("T-50-114", "T-50-115", "T-50-122")
+    ),
+    # G_P50: the DEBT-IDS rows owned by 50, and the rulings of Phase 50 not carried singly.
+    *(_debt(ident, outcome, qualifier) for ident, outcome, qualifier in _DEBT_50),
+    *_ruled(_R50_RULINGS, R50P_PATH, R50E_PATH, 8),
+    # G_P4445: the B12 and B18 DEBT-IDS rows; the twelve R51-04 picks are orchestrator picks.
+    *(_debt(ident, "recorded", OPEN_BY_SOURCE) for ident in _T43_B12),
+    *(_debt(ident, "recorded", ORCHESTRATOR_PICK) for ident in g.R51_04_PICKS),
+    # The eight Q11 picks: the slices the gate quotes (R51-07), each an orchestrator pick.
+    *(
+        (g.COVERS[item][0], "recorded", ORCHESTRATOR_PICK, Q11_PATH, g.Q11_ANCHORS[item][0],
+         through(g.Q11_ANCHORS[item][1]))
+        for item in g.Q11_ITEMS
+    ),
+)
+
+ID_OUTCOMES: Final[tuple[OutcomeRow, ...]] = _OUTCOMES_V60_47_48 + _OUTCOMES_49_50_44_45
+
+# The line of a later record naming a DEBT_ALL id and its outcome, quoted after the id's DEBT-IDS
+# row (its first quote): the 49-HARDENING-RECORD.md entry or the 50-GOVERNANCE-RECORD.md id-map
+# row. id -> (path, start, end).
+OUTCOME_RECORD_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    **{
+        ident: (HARDENING49_PATH, f"- {ident} (", ONE_LINE)
+        for ident, _, _ in _DEBT_49
+    },
+    **{
+        ident: (GOVERNANCE50_PATH, f"| {ident} |", ONE_LINE)
+        for ident, _, _ in _DEBT_50
+        if not ident.startswith("The ")
+    },
+}

@@ -933,3 +933,55 @@ Rows qualified `agent reading, not confirmed by the developer` (9), each `record
 
 Every row's quote was also rendered by `quote_block` and checked by `block_problems` in memory
 (scratch probe): 62 rows, 0 problems.
+
+## 51-06 Task 2 -- outcomes, 49/50/44-45/Q11
+
+Written by an agent; it rules on nothing. ID_OUTCOMES gains 154 rows for SELFKEY (1), CR49 (8),
+G_P49 (32), P50_14 (7), P50_15 (4), P50_16 (4), R50_30 (3), G_P50 (62), G_P4445 (25) and the
+eight Q11 items (1 each); 216 rows in all, the inventory TOTAL. Outcome counts over all 216:
+recorded 150, fixed 55, developer-accepted 11 (Task 2 alone: recorded 116, fixed 32,
+developer-accepted 6).
+
+Sources of the outcome readings, besides each row's quoted source:
+
+- G_P49 DEBT-IDS ids: the entry of each in `49-HARDENING-RECORD.md` section "Carried items", quoted as a
+  second block (OUTCOME_RECORD_QUOTES, 26 entries).
+- G_P50 DEBT-IDS ids: the row of each in the HTST-04 id map of `50-GOVERNANCE-RECORD.md`, quoted
+  as a second block (35 entries); the 13-known-failing-ids row reads REQUIREMENTS.md HXF-02.
+- SELFKEY: `earliest_commit_holding` over `tests/test_run_service_store_gates.py` and
+  `def namespace_allowlist_problems` gives `3e187430b5`, subject
+  `test(51-01): rule-(c) namespace allowlist beside the denylist, 33 family plants, R1b (D51-01,
+  R51-01, HTST-04)`.
+- R50_30 (OD51-01): the three rows quote the R50-30-SCRATCH-ROWS bullet, outcome `recorded`,
+  qualifier `open, carried by developer ruling R50-30`. No scratch script was recreated.
+- G_P4445: the twelve R51-04 picks and the eight Q11 picks carry `orchestrator pick, not a
+  developer ruling`; the Q11 quotes are the slices of `Q11_ANCHORS` in the gate module (R51-07),
+  each holding the `(orchestrator under R44-95)` selection label except R44-118, whose bullet
+  carries none (its R44-95 label is the section heading, which occurs twice in the file).
+
+Unscoped `./.venv/Scripts/python.exe $PH/51-ITEMS-CHECK.py.txt --packet-table` (exit 0):
+
+```
+PROBLEMS 0
+```
+
+`--self-test` (exit 0): the 19 lines recorded under Task 1, unchanged, ending `SELF-TEST 19/19`.
+
+The acceptance one-liner printed `216 ['developer-accepted', 'fixed', 'recorded']`.
+
+In memory (scratch probes), every one of the 216 rows and the 61 second quotes was rendered by
+`quote_block` and checked by `block_problems`: 0 problems each.
+
+Rows qualified `agent reading, not confirmed by the developer` in Task 2 (25), each `recorded`:
+
+- CR50R2-I1: 50-15-SUMMARY.md keeps it "as a record, not as open debt".
+- CR40-09, CR40R4-15: the id-map row names a fixed half and a half closed by record or recorded.
+- R5-IN42-02, R5-IN42-03: the id map records a fix under R50-03; R50-25 later reverted rule (c)
+  to P0.
+- CR45R2-I3: the id-map row names a fix in part, a part closed by record and an accept row.
+- R50-03, R50-14, R50-19, R50-23, R50-24: designs of rule (c) that R50-25 supersedes.
+- R50-04, R50-05, R50-06, R50-07, R50-08, R50-10, R50-11, R50-12, R50-13, R50-15, R50-21, R50-22,
+  R50-26: procedure or execution rulings that no requirement row names.
+- R50-28: a fix of CR50R3-W2 and a carry of W1 and I1-I3 in one selection.
+
+With Task 1's nine, 34 rows carry that qualifier.

@@ -94,3 +94,68 @@ porcelain 269 (N0 268 plus the uncommitted SUMMARY).
 **Option selected (verbatim):** "Accept as built (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-10..R51-13, headers "Real leg", "Skeleton", "Open date", "51-03 rest"
+
+**The report.** The 51-03 executor completed both tasks (1dee7a4330, 43ce16c390) with no stop
+trigger and reported thirteen deviations from the plan text, all in new code. The four questions
+below were asked in one `AskUserQuestion` call.
+
+**Orchestrator reproduction at 43ce16c390.** Each commit lists exactly the ledger,
+`tests/test_v61_closing_gate.py` and `tests/v61_closing_gate.py` (M); numstat from b04a9d8991
+removes 0 lines from each (103, 397 and 939 added); porcelain 269 (N0 268 plus the uncommitted
+SUMMARY); `CLAUDE.md` sha256 `0555b210...`. `51-03-PLAN.md:15` requires gate_problems to return
+[] only on a record where every item is answered; `:94` reads "each NOT YET ASKED / NOT YET RULED on
+the skeleton".
+
+### R51-10, header "Real leg"
+
+**Question as asked:** 51-03 is committed (1dee7a4330, 43ce16c390; the gate file passes 19 tests and 38 pass with lint and partition; 0 lines removed; src and the v6 gate files unchanged). Deviation 7 is the in-memory leg in test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer. It applies all-accept answers with the real date 2026-11-07 and gets gate_problems == []. Nothing is written to disk. The plan's truth asks for exactly this ("[] only on a record where every item is answered"), and Phase 46's test does the same. The executor notes the limit this shows: well-formed text built by an agent with a real date would pass, and no code can tell it apart from a ruling. Only the main-session AskUserQuestion record does. Keep the leg?
+
+**Options offered, in order:**
+
+- `Keep the leg (Recommended)` -- "It is the plan's 'passes only on a relayed answer' half of SC4, and the code's limit is disclosed in the packet. Authenticity rests on the main-session AskUserQuestion record, as in Phases 44 and 46."
+- `Use a synthetic date only` -- "Keep the positive leg but only with SYNTHETIC_PROVENANCE_DATE, so no in-memory text carrying a real date ever passes. This changes a new test only."
+
+**Option selected (verbatim):** "Keep the leg (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-11, header "Skeleton"
+
+**Question as asked:** 51-03 deviation 1: on the unruled skeleton, each item's ruling body is Phase 46's single `NOT YET RULED` line. The three labelled lines (selection, free-text notes, and the rest) appear only once an item is answered. The plan says the item blocks are 'each NOT YET ASKED / NOT YET RULED on the skeleton', which can be read either way. 51-04 writes this skeleton to disk. Which shape stands?
+
+**Options offered, in order:**
+
+- `Single line, as built (Recommended)` -- "Matches Phase 46's grammar, which has already been through a gate. 25 gate_problems on the skeleton, as registered."
+- `Three labelled lines` -- "Each labelled line reads NOT YET RULED on the skeleton. The executor reworks it additively before 51-04."
+
+**Option selected (verbatim):** "Single line, as built (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-12, header "Open date"
+
+**Question as asked:** 51-03 deviation 5: PHASE_OPENING_DATE = "2026-11-07" is the executor's choice (the date 51-CONTEXT.md was gathered). A ruling's provenance date is accepted only from that date to today; apply_answers refuses any other date except the synthetic one. Is that the right window start?
+
+**Options offered, in order:**
+
+- `2026-11-07 (Recommended)` -- "Phase 51 opened that day; no Phase 51 ruling can predate it."
+- `v6.1 start, 2026-11-04` -- "Use the milestone's opening date instead."
+
+**Option selected (verbatim):** "2026-11-07 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-13, header "51-03 rest"
+
+**Question as asked:** 51-03's other deviations are in its new code only: (2) the covers ids line reuses 51-02's _id_list quoting; (3) multi-line Q11 questions are recorded verbatim with a new _question_region; (4) record_problems also requires the exact provenance sentence with a calendar date (stricter than Phase 46's); (6) two extra problem kinds copied from Phase 46; (8) the notes encoding functions are bound through the existing g46 import; (9) write_skeleton is simplified and untested until 51-04; (10)-(12) extra public names, rehearsal choices and extra assertions; (13) RED was planted through a scratch pytest plugin in memory, one process per plant, and two scratch scripts ran from heredocs. How should these stand?
+
+**Options offered, in order:**
+
+- `Accept as built (Recommended)` -- "Keep all of them. I record your answers to these four questions as R51-10..13 and continue to 51-04."
+- `Hold for me` -- "Nothing more runs until you have looked at the commits."
+
+**Option selected (verbatim):** "Accept as built (Recommended)"
+
+**Free-text notes (verbatim):** none

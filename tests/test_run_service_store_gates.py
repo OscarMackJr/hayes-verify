@@ -2493,3 +2493,358 @@ def test_the_store_discovers_no_root_from_file_cwd_or_environment(tmp_path: Path
         planted = tmp_path / f"{name}.py"
         planted.write_bytes(text.encode("utf-8"))
         assert environment_reads(planted) == [f"{name}.py:{expected}"], name
+
+
+# D51-01 / R51-01 / HTST-04: rule (c) as a namespace allowlist for the store module, added beside
+# the denylist `namespace_binding_problems` (R51-01 "Add beside the denylist (Recommended)"). The
+# denylist, `record_mutation_problems` and R50-25's accepted false positive are unchanged, and
+# nothing above this block calls the allowlist. D51-02: it binds the store module only. The pins
+# below are the ten namespace sites of the store at the research measurement (51-RESEARCH.md 1.2).
+NAMESPACE_ALLOWLIST_RULE_ARMED: Final = True
+NAMESPACE_ATTRIBUTE_RULE_ARMED: Final = True
+STORE_BINDER_FUNCTIONS: Final[frozenset[str]] = frozenset({"_identity_reaches", "_first_refusal"})
+STORE_LITERAL_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "_identity_of",
+        "_identity_walk_forms",
+        "_resolved_location_is_not_local",
+        "_identity_reaches",
+        "_is_repository_root",
+        "_first_refusal",
+    }
+)
+STORE_DYNAMIC_SITES: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("_first_refusal", "predicate_name")}
+)
+NAMESPACE_ATTRIBUTE_NAMES: Final[frozenset[str]] = NAMESPACE_CALLS | {"__dict__", "modules"}
+# (enclosing def, kind, key, line). A literal key is its repr, the one dynamic key is the bare
+# name of the loop target, and a bind's key is the bound name.
+STORE_NAMESPACE_SHAPES: Final[tuple[tuple[str, str, str, int], ...]] = (
+    ("_first_refusal", "bind", "namespace", 325),
+    ("_first_refusal", "name-subscript", "predicate_name", 327),
+    ("_identity_reaches", "bind", "namespace", 206),
+    ("_identity_reaches", "name-subscript", "'_identity_of'", 210),
+    ("_identity_reaches", "name-subscript", "'_identity_of'", 219),
+    ("_identity_reaches", "name-subscript", "'_identity_walk_forms'", 217),
+    ("_root_outside_named_trees", "call-subscript", "'_identity_reaches'", 251),
+    ("_root_outside_named_trees", "call-subscript", "'_resolved_location_is_not_local'", 249),
+    ("_root_outside_protected_trees", "call-subscript", "'_is_repository_root'", 272),
+    ("store_root_refusal", "call-subscript", "'_first_refusal'", 334),
+)
+
+# Family 6, self-key (R50-27): the probe's SELF_KEY texts byte for byte. P0 and the denylist give
+# `[]` for each; five of the seven reach the real `os` module when executed.
+NAMESPACE_SELF_KEY_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("selfkey_globals", 'namespace = globals()\nx = globals()["namespace"].get("os")\n'),
+    (
+        "selfkey_globals_folded",
+        'namespace = globals()\nx = globals()["namespace"].get("o" + "s")\n',
+    ),
+    (
+        "selfkey_locals",
+        (
+            "def f():\n"
+            "    namespace = locals()\n"
+            '    return locals()["namespace"].get("os")\n'
+            "x = f()\n"
+        ),
+    ),
+    ("selfkey_vars", 'namespace = vars()\nx = vars()["namespace"].get("os")\n'),
+    ("selfkey_name", 'namespace = globals()\nx = namespace["namespace"].get("os")\n'),
+    (
+        "selfkey_in_binder",
+        (
+            "def _first_refusal(checks):\n"
+            "    namespace = globals()\n"
+            '    return namespace["namespace"].get("os")\n'
+            "x = _first_refusal(())\n"
+        ),
+    ),
+    (
+        "selfkey_in_binder_os_key",
+        (
+            "def _first_refusal(checks):\n"
+            "    namespace = globals()\n"
+            '    return namespace["os"]\n'
+            "x = _first_refusal(())\n"
+        ),
+    ),
+)
+# R51-01 rule R1b: the two shapes the allowlist alone does not refuse (research 1.4(d)). Each
+# carries its own import; the test prepends the os import line as for every other plant.
+NAMESPACE_ATTRIBUTE_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("builtins_globals", "im" + 'port builtins\nx = builtins.globals()["os"]\n'),
+    ("sys_modules_dict", "im" + 'port sys\nx = sys.modules[__name__].__dict__["os"]\n'),
+)
+# The probe's other nine EXTRA texts (their leading os import is the one the test prepends) and
+# three def, class and type-parameter bindings of the name.
+NAMESPACE_EXTRA_SHAPE_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("alias_function", 'g = globals\nx = g()["os"]\n'),
+    ("walrus_bind", '(namespace := globals())\nx = namespace["os"]\n'),
+    ("annassign", 'namespace: dict = globals()\nx = namespace["os"]\n'),
+    ("tuple_target", 'namespace, y = globals(), 1\nx = namespace["os"]\n'),
+    (
+        "bind_in_if",
+        (
+            "def _first_refusal(c):\n"
+            "    if c:\n"
+            "        namespace = globals()\n"
+            "    return namespace['_first_refusal']\n"
+        ),
+    ),
+    (
+        "second_bind_other_fn",
+        (
+            "def _first_refusal(c):\n"
+            "    namespace = globals()\n"
+            "    return namespace['_first_refusal']\n"
+            "def other():\n"
+            "    namespace = globals()\n"
+            "    return namespace['_first_refusal']\n"
+        ),
+    ),
+    ("star_args", "def f(*namespace):\n    return 1\n"),
+    ("for_target", "for namespace in ():\n    pass\n"),
+    ("with_target", "with " + _OPEN + "('x') as namespace:\n    pass\n"),
+    ("class_named_namespace", "class namespace:\n    pass\n"),
+    ("def_named_namespace", "def namespace():\n    pass\n"),
+    ("type_param_named_namespace", "def f[namespace]():\n    pass\n"),
+)
+# The key-pin leg's plant: a called literal-key lookup inside a binder, refused only because the
+# key `os` is not pinned (research 1.6 KEY_PIN_PLANT).
+NAMESPACE_KEY_PIN_PLANT: Final[str] = (
+    "def _first_refusal(checks):\n"
+    "    namespace = globals()\n"
+    '    return namespace["os"]()\n'
+    "x = _first_refusal(())\n"
+)
+# Families 1-5 are selected from the existing tables by label, never copied (D51-01).
+NAMESPACE_ALLOWLIST_FAMILIES: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
+    (
+        "1 defaults and decorators",
+        tuple(label for label, *_ in NAMESPACE_SCOPE_ESCAPE_PLANTS if label.startswith("c1_")),
+    ),
+    (
+        "2 lambdas and PEP 695",
+        tuple(label for label, *_ in NAMESPACE_SCOPE_ESCAPE_PLANTS if label.startswith("r2_")),
+    ),
+    (
+        "3 comprehension targets",
+        tuple(label for label, *_ in NAMESPACE_SCOPE_ESCAPE_PLANTS if label.startswith("comp_")),
+    ),
+    (
+        "4 class bodies",
+        tuple(label for label, *_ in NAMESPACE_SCOPE_ESCAPE_PLANTS if label.startswith("class_")),
+    ),
+    ("5 class attributes", tuple(label for label, *_ in NAMESPACE_CLASS_BODY_PLANTS)),
+    ("6 self-key", tuple(label for label, _source in NAMESPACE_SELF_KEY_PLANTS)),
+)
+_NAMESPACE_PLANT_SOURCES: Final[dict[str, str]] = {
+    **{label: source for label, source, _expected in NAMESPACE_SCOPE_ESCAPE_PLANTS},
+    **{label: source for label, source, _expected in NAMESPACE_CLASS_BODY_PLANTS},
+    **dict(NAMESPACE_SELF_KEY_PLANTS),
+}
+NAMESPACE_ALLOWLIST_PLANTS: Final[tuple[tuple[str, str], ...]] = tuple(
+    (label, _NAMESPACE_PLANT_SOURCES[label])
+    for _family, labels in NAMESPACE_ALLOWLIST_FAMILIES
+    for label in labels
+)
+
+
+def _allowlist_bound_names(node: ast.AST) -> list[str]:
+    """`_bound_names` plus the name of a def or class and of a type parameter (research A9)."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [node.name]
+    type_parameters = tuple(
+        getattr(ast, kind)
+        for kind in ("TypeVar", "ParamSpec", "TypeVarTuple")
+        if hasattr(ast, kind)
+    )
+    if type_parameters and isinstance(node, type_parameters):
+        return [node.name]
+    return _bound_names(node)
+
+
+def namespace_allowlist_problems(
+    tree: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> tuple[list[str], list[tuple[str, str, str, int]]]:
+    """D51-01 / R51-01: the store's namespace uses, by allowlist. Returns (problems, inventory).
+
+    R1: a `globals`, `vars` or `locals` name is only ever the callee of a call.
+    R1b: no attribute is named `globals`, `vars`, `locals`, `__dict__` or `modules`.
+    R2: a namespace call has no argument and is either `globals()` as the value of a called
+    subscript with a pinned literal key (`call-subscript`), or `globals()` as the value of a
+    one-target Assign to the name `namespace` that is a direct statement of a binder def (`bind`).
+    R3: every load of `namespace` is the value of a called subscript inside a binder def whose key
+    is pinned or is the pinned dynamic site (`name-subscript`); no attribute is named `namespace`;
+    and the name is bound, by any form, exactly as many times as there are allowlisted binds.
+    R4: the inventory of allowlisted sites is pinned by the real-module test.
+    The rule reads a node, its parent and the nearest enclosing def's name only; it never decides
+    which binding a name refers to (no scope resolution).
+    """
+    if not NAMESPACE_ALLOWLIST_RULE_ARMED:
+        return [], []
+    problems: list[str] = []
+    inventory: list[tuple[str, str, str, int]] = []
+    binds = 0
+
+    def enclosing_def_name(node: ast.AST) -> str | None:
+        current = parents.get(node)
+        while current is not None:
+            if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return current.name
+            current = parents.get(current)
+        return None
+
+    def called_subscript(subscript: ast.AST) -> bool:
+        up = parents.get(subscript)
+        return (
+            isinstance(subscript, ast.Subscript)
+            and isinstance(subscript.ctx, ast.Load)
+            and isinstance(up, ast.Call)
+            and up.func is subscript
+        )
+
+    def pinned_key(subscript: ast.Subscript, name: str | None) -> str | None:
+        key = subscript.slice
+        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+            return repr(key.value) if key.value in STORE_LITERAL_KEYS else None
+        if isinstance(key, ast.Name) and (name, key.id) in STORE_DYNAMIC_SITES:
+            return key.id
+        return None
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in NAMESPACE_CALLS:  # R1
+            up = parents.get(node)
+            if not (isinstance(up, ast.Call) and up.func is node):
+                problems.append(f"namespace function used other than as a callee: {node.id}")
+        if (  # R1b
+            NAMESPACE_ATTRIBUTE_RULE_ARMED
+            and isinstance(node, ast.Attribute)
+            and node.attr in NAMESPACE_ATTRIBUTE_NAMES
+        ):
+            problems.append(f"attribute named as a namespace: {node.attr}")
+        if not _is_namespace_call(node):  # R2
+            continue
+        assert isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        name = enclosing_def_name(node)
+        up = parents.get(node)
+        if node.args or node.keywords:
+            problems.append(f"namespace call with an argument: {node.func.id}")
+            continue
+        if node.func.id != "globals":
+            problems.append(f"namespace call outside the allowlisted shapes: {node.func.id}")
+            continue
+        if (
+            isinstance(up, ast.Subscript)
+            and up.value is node
+            and called_subscript(up)
+            and isinstance(up.slice, ast.Constant)
+        ):
+            key = pinned_key(up, name)
+            if key is not None:
+                inventory.append((str(name), "call-subscript", key, node.lineno))
+                continue
+        binder = parents.get(up) if isinstance(up, ast.Assign) else None
+        if (
+            isinstance(up, ast.Assign)
+            and up.value is node
+            and len(up.targets) == 1
+            and isinstance(up.targets[0], ast.Name)
+            and up.targets[0].id == "namespace"
+            and isinstance(binder, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and binder.name in STORE_BINDER_FUNCTIONS
+            and up in binder.body
+        ):
+            binds += 1
+            inventory.append((binder.name, "bind", "namespace", node.lineno))
+            continue
+        problems.append("namespace call outside the allowlisted shapes: globals")
+    bound = 0
+    for node in ast.walk(tree):  # R3
+        bound += _allowlist_bound_names(node).count("namespace")
+        if isinstance(node, ast.Attribute) and node.attr == "namespace":
+            problems.append("attribute named namespace")
+        if not (
+            isinstance(node, ast.Name)
+            and node.id == "namespace"
+            and isinstance(node.ctx, ast.Load)
+        ):
+            continue
+        up = parents.get(node)
+        name = enclosing_def_name(node)
+        if (
+            isinstance(up, ast.Subscript)
+            and up.value is node
+            and called_subscript(up)
+            and name in STORE_BINDER_FUNCTIONS
+        ):
+            key = pinned_key(up, name)
+            if key is not None:
+                inventory.append((str(name), "name-subscript", key, node.lineno))
+                continue
+        problems.append("namespace name used outside the allowlisted shapes: namespace")
+    if bound != binds:
+        problems.append(f"namespace bound {bound} times, {binds} allowlisted")
+    for binder_name in sorted(STORE_BINDER_FUNCTIONS):
+        count = sum(1 for row in inventory if row[0] == binder_name and row[1] == "bind")
+        if count > 1:
+            problems.append(f"{binder_name} binds namespace {count} times")
+    return sorted(set(problems)), sorted(inventory)
+
+
+def _allowlist_on(source: str) -> list[str]:
+    tree = ast.parse(source)
+    return namespace_allowlist_problems(tree, _parents(tree))[0]
+
+
+def test_the_store_uses_exactly_the_pinned_namespace_shapes() -> None:
+    tree = ast.parse(STORE_MODULE.read_text(encoding="utf-8"))
+    problems, inventory = namespace_allowlist_problems(tree, _parents(tree))
+    assert problems == []
+    assert inventory == list(STORE_NAMESPACE_SHAPES)
+
+
+def test_every_namespace_escape_family_is_refused_by_the_allowlist() -> None:
+    counts = [len(labels) for _family, labels in NAMESPACE_ALLOWLIST_FAMILIES]
+    assert counts == [5, 6, 4, 6, 5, 7]
+    assert len(NAMESPACE_ALLOWLIST_PLANTS) == sum(counts) == 33
+    plants = NAMESPACE_ALLOWLIST_PLANTS + NAMESPACE_ATTRIBUTE_PLANTS + NAMESPACE_EXTRA_SHAPE_PLANTS
+    for label, source in plants:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) != [], label
+
+
+def test_the_namespace_allowlist_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = sys.modules[__name__]
+    store_source = STORE_MODULE.read_text(encoding="utf-8")
+    for label, source in NAMESPACE_ALLOWLIST_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) != [], label
+    assert _allowlist_on(_IMPORT_OS_LINE + NAMESPACE_KEY_PIN_PLANT) != []
+    assert _allowlist_on(store_source) == []
+    monkeypatch.setattr(module, "NAMESPACE_ALLOWLIST_RULE_ARMED", False)
+    for label, source in NAMESPACE_ALLOWLIST_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) == [], label
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "STORE_LITERAL_KEYS", STORE_LITERAL_KEYS | {"os"})
+    assert _allowlist_on(_IMPORT_OS_LINE + NAMESPACE_KEY_PIN_PLANT) == []
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "STORE_BINDER_FUNCTIONS", frozenset())
+    assert _allowlist_on(store_source) != []
+    monkeypatch.undo()
+    for label, source in NAMESPACE_ALLOWLIST_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) != [], label
+    assert _allowlist_on(_IMPORT_OS_LINE + NAMESPACE_KEY_PIN_PLANT) != []
+    assert _allowlist_on(store_source) == []
+
+
+def test_the_namespace_attribute_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = sys.modules[__name__]
+    for label, source in NAMESPACE_ATTRIBUTE_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) != [], label
+    monkeypatch.setattr(module, "NAMESPACE_ATTRIBUTE_RULE_ARMED", False)
+    assert NAMESPACE_ALLOWLIST_RULE_ARMED is True
+    for label, source in NAMESPACE_ATTRIBUTE_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) == [], label
+    monkeypatch.undo()
+    for label, source in NAMESPACE_ATTRIBUTE_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) != [], label

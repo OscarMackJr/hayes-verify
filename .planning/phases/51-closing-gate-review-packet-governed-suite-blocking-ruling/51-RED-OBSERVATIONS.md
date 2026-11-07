@@ -457,3 +457,91 @@ order). Removed lines in the diff from P0: `0`. Floor probe after: `shard-6 reco
 Verify (`tests/test_v61_closing_gate.py tests/test_suite_shard_partition.py`):
 `17 passed in 4.19s`. Extra run, `tests/test_suite_shard_six_tools.py` (reads the estimate file):
 `38 passed in 16.74s`. ruff on both Python files: `All checks passed!`.
+
+## 51-02 Task 3 -- Q11 spans
+
+Agent-written; it rules on nothing. R51-05's selection, verbatim (`51-RULINGS-PLAN.md`):
+"Extend the span exemption (Recommended)". QUOTE_SPAN_EXEMPT_SWEEPS is exactly
+`("(Recommended)", "PREFERENCE_RE", "AGENT_CONCLUSION_PATTERN", "assessment_problems",
+"ruling_text_problems")`.
+
+Slice ranges. The plan registered R44-102 :1863-1883 and R44-104 :1923-1946; measured from the
+`**Question:**` line they are 1865-1883 and 1925-1946 (lines 1863 and 1923 are the section
+headings). The executor stopped under template rule 14; the ruling is R51-07, recorded in
+`51-RULINGS-EXECUTE.md` (ec4600dcdf), not here. The ranges used under R51-07 are R44-98
+1779-1788, R44-101 1835-1846, R44-102 1865-1883, R44-104 1925-1946, R44-118 2213-2216. The
+51-02 Task 1-2 deviations stand under R51-08 (same file). The in-memory measurement behind the
+stop, verbatim:
+
+```
+R44-98 anchored 1779-1788 registered 1779-1788 SAME
+    anchored: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+    registered: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+R44-101 anchored 1835-1846 registered 1835-1846 SAME
+    anchored: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+    registered: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+R44-102 anchored 1865-1883 registered 1863-1883 DIFFERS
+    registered lines 1863-1864 not in the anchored slice: ['## R44-102, header "Frame sweep"', '']
+    anchored: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+    registered: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+R44-104 anchored 1925-1946 registered 1923-1946 DIFFERS
+    registered lines 1923-1924 not in the anchored slice: ['## R44-104, header "QR44 Info"', '']
+    anchored: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+    registered: (Recommended)=True, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+R44-118 anchored 2213-2216 registered 2213-2216 SAME
+    anchored: (Recommended)=False, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+    registered: (Recommended)=False, PREFERENCE_RE=True, AGENT_CONCLUSION_PATTERN=True, assessment_problems=True, ruling_text_problems=True, authorizing_text_problems=False, BARE_WORD=False, DISCOVERY_TOKENS=False, next-step words=[]
+```
+
+Each anchor is unique in the file and each slice is ASCII. The eight Q11 questions are pinned with
+their slices held in `Q11_QUOTES`; `q11_quote(item)` slices the committed blob at HEAD with
+`slice_quote`. Pre-pin sweep over all 225 texts, the exempt members reading outside the spans
+(verbatim):
+
+```
+TEXTS 225 HITS 0
+```
+
+Ids of other items appear only inside verbatim spans (17 occurrences, e.g. R44-102 inside the
+R44-104 slice, T-44-136 inside the R44-118 bullet); outside the spans: `PLACEMENT OUTSIDE SPANS 0`.
+No sweep fires on a verbatim span under the five-member exemption, so nothing was shortened.
+
+Disarm observations, in memory through `pytest.MonkeyPatch` objects undone in `finally`
+(scratch script; the repository is not edited). Per member: removed from the tuple, the hits
+over the eight real Q11 questions; the member's sweep disarmed, the load-bearing helper's
+failures (verbatim):
+
+```
+(Recommended): removed from the tuple -> 7 of 8 Q11 questions hit; sweep disarmed -> ['(Recommended): leg a', '(Recommended): leg b']
+PREFERENCE_RE: removed from the tuple -> 8 of 8 Q11 questions hit; sweep disarmed -> ['PREFERENCE_RE: leg a', 'PREFERENCE_RE: leg b']
+AGENT_CONCLUSION_PATTERN: removed from the tuple -> 8 of 8 Q11 questions hit; sweep disarmed -> ['AGENT_CONCLUSION_PATTERN: leg a', 'AGENT_CONCLUSION_PATTERN: leg b']
+assessment_problems: removed from the tuple -> 8 of 8 Q11 questions hit; sweep disarmed -> ['assessment_problems: leg a', 'assessment_problems: leg b']
+ruling_text_problems: removed from the tuple -> 8 of 8 Q11 questions hit; sweep disarmed -> ['ruling_text_problems: leg a', 'ruling_text_problems: leg b']
+armed -> []
+```
+
+`(Recommended)` hits 7 of 8: the R44-118 bullet holds no `(Recommended)`. Leg c against a widened
+tuple (each non-exempt sweep added to it in memory), verbatim:
+
+```
+authorizing_text_problems: tuple widened by it -> planted inside the span fires: False
+BARE_WORD: tuple widened by it -> planted inside the span fires: False
+DISCOVERY_TOKENS: tuple widened by it -> planted inside the span fires: False
+restored True
+```
+
+That is, a widened tuple would silence leg c, and `test_the_quote_span_exempt_set_is_exactly_the_ruled_five`
+pins the tuple to the five.
+
+QUESTIONS_DIGEST re-measured once, after the eight Q11 questions were added (Task 2's value was
+`962218ef3d978ebf0c86a012d129403d0ea6c85a323de22c19d3a27ac81063ab`):
+`3bfda24da85e1c7505b15c43d81941399472e1092acb4f46d7891899a6865803`.
+
+Runs. `tests/test_v61_closing_gate.py`, first run: `1 failed, 9 passed in 3.31s`. My own
+added assertion that the delegation's quoted text occurs once in the source failed: it occurs at
+:1716 and again at :1735. The assertion now requires it once directly under the
+`## R44-95, developer message (verbatim)` heading. Second run: `10 passed in 4.16s`.
+Default mode of `51-ITEMS-CHECK.py.txt`: `PROBLEMS 0`, exit 0. The acceptance print:
+`25 [4, 4, 2, 4, 3, 4, 4] ['(Recommended)', 'AGENT_CONCLUSION_PATTERN', 'PREFERENCE_RE',
+'assessment_problems', 'ruling_text_problems']`. ruff on both Python files: `All checks passed!`.
+`grep -c '^def test_' tests/test_v61_closing_gate.py`: `10`.

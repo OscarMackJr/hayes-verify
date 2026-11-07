@@ -24,6 +24,7 @@ from typing import Final
 
 import demo3_run_request_builder as builder
 import v6_closing_gate as g46
+import v6_closing_packet as packet46
 
 PREFERENCE_RE: Final[re.Pattern[str]] = g46.PREFERENCE_RE
 AGENT_CONCLUSION_PATTERN: Final[re.Pattern[str]] = g46.AGENT_CONCLUSION_PATTERN
@@ -359,6 +360,199 @@ def outside_spans(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------
+# The Q11 picks (D51-12, D51-13, R51-02, R51-05, R51-07). Each slice runs from its
+# `**Question:**` line through its selection line, or is the R44-118 bullet, which has no
+# question block (R51-07: R44-98 1779-1788, R44-101 1835-1846, R44-102 1865-1883, R44-104
+# 1925-1946, R44-118 2213-2216). The slices are located by content anchors, never by number.
+# ---------------------------------------------------------------------------------------------
+
+Q11_SOURCE_PATH: Final[str] = (
+    ".planning/phases/44-idempotency-single-use-resume-crash-matrix/44-RULINGS-REVIEW.md"
+)
+R44_95_DELEGATION: Final[str] = (
+    "go as far as you can, eg. gap phases, unattended using recommended options"
+)
+_SELECTION: Final[str] = "**Selection (orchestrator under R44-95):** "
+_R44_104_ANCHORS: Final[tuple[str, str]] = (
+    "**Question:** Review round 10 found",
+    _SELECTION + '"Accept all four; correct the record (Recommended)"',
+)
+Q11_ANCHORS: Final[dict[str, tuple[str, str]]] = {
+    "Q_QR44_01": _R44_104_ANCHORS,
+    "Q_QR44_02": _R44_104_ANCHORS,
+    "Q_QR44_03": _R44_104_ANCHORS,
+    "Q_QR44_04": _R44_104_ANCHORS,
+    "Q_R44_98": (
+        "**Question:** PR44-03 (Info):",
+        _SELECTION + '"Accept; correct the record (Recommended)"',
+    ),
+    "Q_R44_101": (
+        "**Question:** 44-21's disclosed residual Z5:",
+        _SELECTION + '"Accept as residual (Recommended)"',
+    ),
+    "Q_R44_102": (
+        "**Question:** The draft 44-22 frame sweep",
+        _SELECTION + '"Widen and narrow the claims (Recommended)"',
+    ),
+    "Q_R44_118": ("- R44-118 (U4):", "  recommendation as drafted."),
+}
+# The ruling block each Q11 item quotes; QR44-01..04 share R44-104's one selection.
+Q11_SOURCE: Final[dict[str, str]] = {
+    "Q_QR44_01": "R44-104",
+    "Q_QR44_02": "R44-104",
+    "Q_QR44_03": "R44-104",
+    "Q_QR44_04": "R44-104",
+    "Q_R44_98": "R44-98",
+    "Q_R44_101": "R44-101",
+    "Q_R44_102": "R44-102",
+    "Q_R44_118": "R44-118",
+}
+
+# The verbatim slices, pinned here and held byte-equal to q11_quote by the test file.
+Q11_QUOTES: Final[dict[str, str]] = {
+    "R44-98": (
+        "**Question:** PR44-03 (Info): on 3.13+ line 8497 skips the enumeration label-set che"
+        "ck (the 3.14 set is a\n"
+        "stable 7 labels) and the docstring still says \"nine\"; the independent C os.scandir"
+        " reader still backs it,\n"
+        "so it does not fail open. How should it be disposed?\n"
+        "\n"
+        "**Options:**\n"
+        "- \"Accept; correct the record (Recommended)\": no code change; 44-22's SUMMARY reco"
+        "rds the skip and the\n"
+        "  stale \"nine\" wording as accepted, citing this selection.\n"
+        "- \"Pin the 3.14 set in 44-22\": additive pin of the 7-label set for 3.14.\n"
+        "\n"
+        "**Selection (orchestrator under R44-95):** \"Accept; correct the record (Recommended"
+        ")\""
+    ),
+    "R44-101": (
+        "**Question:** 44-21's disclosed residual Z5: a CRLF-only change on disk to a src fil"
+        "e committed with LF is\n"
+        "invisible to the HEAD-blob test (it compares CR-stripped bytes). No ruling has accep"
+        "ted it. Line-ending-only\n"
+        "changes do not change the Python token stream or AST; any other change is still caug"
+        "ht, and PR44-02's new\n"
+        "test catches a stray CR. How should it be disposed?\n"
+        "\n"
+        "**Options:**\n"
+        "- \"Accept as residual (Recommended)\": recorded as accepted, citing this selection;"
+        " 44-22's SUMMARY says\n"
+        "  so. No code change.\n"
+        "- \"Fix in 44-22\": an additive check that every LF-committed src file is LF on disk"
+        " (would fail today: 7\n"
+        "  tracked src files are CRLF on disk).\n"
+        "\n"
+        "**Selection (orchestrator under R44-95):** \"Accept as residual (Recommended)\""
+    ),
+    "R44-102": (
+        "**Question:** The draft 44-22 frame sweep can be evaded by match-class keyword patte"
+        "rns\n"
+        "(ast.MatchClass.kwd_attrs such as f_back=, f_locals=, __traceback__=, tb_frame=) on "
+        "frames or exceptions\n"
+        "obtained through sys._current_frames, logging.currentframe or sys.exception() (E1, E"
+        "3, E4), and by dotted\n"
+        "attrgetter strings such as \"f_back.f_locals\" (E2, E5; operator.attrgetter is in R4"
+        "4-82's accepted class).\n"
+        "The plan's claim \"no other tracked src module can read a frame or a traceback\" is "
+        "therefore false. Each\n"
+        "review round so far has found a further spelling; frame introspection is an open-end"
+        "ed class. How should\n"
+        "it be disposed?\n"
+        "\n"
+        "**Options:**\n"
+        "- \"Widen and narrow the claims (Recommended)\": widen block 1 additively as measure"
+        "d (a pattern kind for\n"
+        "  MatchClass kwd_attrs naming a listed name; a string-argument match on any dot-sepa"
+        "rated part of the folded\n"
+        "  string; the frame-source names _current_frames, _current_exceptions, currentframe,"
+        " last_traceback,\n"
+        "  last_exc), with samples and RED legs E1-E5; and rewrite every claim (truths, Purpo"
+        "se, Task 1 done,\n"
+        "  T-44-113b/c) to say only that the listed spellings are flagged, disclosing that fr"
+        "ame introspection\n"
+        "  beyond them is an open-ended class accepted on the same footing as R44-82.\n"
+        "- \"Widen only\": widen as above, keep the broad claim.\n"
+        "- \"Narrow only\": no widening; claims limited to the listed spellings; E1-E5 accept"
+        "ed as residual.\n"
+        "\n"
+        "**Selection (orchestrator under R44-95):** \"Widen and narrow the claims (Recommende"
+        "d)\""
+    ),
+    "R44-104": (
+        "**Question:** Review round 10 found 0 Critical, 0 Warning and 4 Info. QR44-01: a pdb"
+        ".Pdb driven by a command\n"
+        "string can walk up the stack and store into entry's namespace; the reviewer places i"
+        "t inside R44-102's\n"
+        "accepted frame class (it is frame introspection by an unlisted spelling). QR44-02: 4"
+        "4-22-SUMMARY.md:173 says\n"
+        "\"messages and paths are never sites\", but strings passed to a call are flagged (er"
+        "rs toward flagging; 0\n"
+        "sites today). QR44-03: the docstring at crash matrix 9157-9160 says the CR-stripped "
+        "branch \"cannot pass\" a\n"
+        "CR CR LF drift; the branch does pass it, and only the separate PR44-02 node fails. Q"
+        "R44-04:\n"
+        "logging.traceback.walk_stack (R44-102 class) and a variable field string to string.F"
+        "ormatter().get_field\n"
+        "(R44-82 class) are not flagged. How should QR44-01..04 be disposed?\n"
+        "\n"
+        "**Options:**\n"
+        "- \"Accept all four; correct the record (Recommended)\": no code change. QR44-01 and"
+        " QR44-04 are recorded as\n"
+        "  found spellings inside the classes accepted by R44-102 and R44-82 (P1 pdb command "
+        "strings; walk_stack;\n"
+        "  variable get_field strings). QR44-02's true statement: string constants that are c"
+        "all arguments are\n"
+        "  checked, so a message or path passed to a call can be flagged; docstrings and non-"
+        "argument strings are\n"
+        "  not. QR44-03's true statement: the HEAD-blob test's CR-stripped branch does pass a"
+        " CR CR LF drift against\n"
+        "  a raw-CRLF blob; test_no_swept_src_file_holds_a_cr_after_crlf_stripping is what fa"
+        "ils it, so both nodes\n"
+        "  must run together. These statements supersede the inaccurate wording at 44-22-SUMM"
+        "ARY.md:173 and crash\n"
+        "  matrix 9157-9160.\n"
+        "- \"Fix QR44-01 in 44-23\": additive block flagging imports of pdb/bdb and the name "
+        "breakpoint, with RED legs.\n"
+        "- \"Fix QR44-01 and QR44-03 in 44-23\": as above plus a named non-additive docstring"
+        " edit.\n"
+        "\n"
+        "**Selection (orchestrator under R44-95):** \"Accept all four; correct the record (Re"
+        "commended)\""
+    ),
+    "R44-118": (
+        "- R44-118 (U4): keep T5 and its one new in-memory one-shot fault at the SEALED seal "
+        "(reusing\n"
+        "  `_raise_planted_uncoded_error` and `crashing_seam`), so the RAISED residue is driv"
+        "en end to end; the\n"
+        "  fault-only reachability stays recorded as accepted under R44-110 (T-44-136). The p"
+        "lanner's\n"
+        "  recommendation as drafted."
+    ),
+}
+
+
+def q11_quote(item: str) -> str:
+    """The slice of the Q11 source as committed at HEAD, decoded UTF-8."""
+    text = packet46.blob_at(REPO_ROOT, "HEAD", Q11_SOURCE_PATH).decode("utf-8")
+    start, end = Q11_ANCHORS[item]
+    return packet46.slice_quote(text, start, packet46.through(end))
+
+
+def q11_question(item: str) -> str:
+    """The pick, one sentence for QR44-01..04, the verbatim span, and the question."""
+    pick = COVERS[item][0]
+    lead = (
+        f"{pick}, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, "
+        "section Q11)."
+    )
+    if Q11_SOURCE[item] == "R44-104":
+        lead += f" {pick} is one of four ids accepted by the one selection R44-104 quoted below."
+    quote = Q11_QUOTES[Q11_SOURCE[item]]
+    return f"{lead}\n{QUOTE_BEGIN}\n{quote}\n{QUOTE_END}\nRatify or reopen this pick?"
+
+
+# ---------------------------------------------------------------------------------------------
 # The questions, fixed
 # ---------------------------------------------------------------------------------------------
 
@@ -389,5 +583,6 @@ def item_question(item: str) -> str:
 
 
 QUESTIONS: Final[dict[str, str]] = {
-    item: item_question(item) for item in SINGLE_ITEMS + GROUP_ITEMS
+    item: q11_question(item) if item in Q11_ITEMS else item_question(item)
+    for item in ITEM_IDS
 }

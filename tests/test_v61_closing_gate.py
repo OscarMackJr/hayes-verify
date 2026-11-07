@@ -28,8 +28,8 @@ import v61_closing_gate as g
 
 NOT_RULING_NOW: Final[str] = "Not ruling now"
 QUESTIONS_DIGEST: Final[str] = (
-    "962218ef3d978ebf0c86a012d129403d"
-    "0ea6c85a323de22c19d3a27ac81063ab"
+    "3bfda24da85e1c7505b15c43d8194139"
+    "9472e1092acb4f46d7891899a6865803"
 )
 
 EXPECTED_ASK_CALLS: Final[tuple[tuple[str, ...], ...]] = (
@@ -288,3 +288,125 @@ def test_each_sweep_is_load_bearing_over_pinned_text(monkeypatch) -> None:
         assert f"{sweep}: {planted}" not in _text_problems(_all_texts(descriptions)), sweep
         monkeypatch.undo()
         assert f"{sweep}: {planted}" in _text_problems(_all_texts(descriptions)), sweep
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-02 Task 3: the eight Q11 picks quote their source verbatim inside a span that is exempt only
+# from the five members R51-02 and R51-05 name (D51-12, D51-13, R51-07).
+# ---------------------------------------------------------------------------------------------
+
+EXPECTED_EXEMPT_SWEEPS: Final[tuple[str, ...]] = (
+    "(Recommended)",
+    "PREFERENCE_RE",
+    "AGENT_CONCLUSION_PATTERN",
+    "assessment_problems",
+    "ruling_text_problems",
+)
+# Leg b: one trigger per exempt member, planted outside the span.
+EXEMPT_TRIGGERS: Final[dict[str, str]] = {
+    "(Recommended)": "(Recommended)",
+    "PREFERENCE_RE": "prefer",
+    "AGENT_CONCLUSION_PATTERN": "should",
+    "assessment_problems": "recommend",
+    "ruling_text_problems": "recommend",
+}
+# Leg c: the sweeps that still read inside the span, each with a planted text.
+SPAN_SWEPT_PLANTS: Final[dict[str, str]] = {
+    "authorizing_text_problems": "it is authorized",
+    "BARE_WORD": "sup" + "ported",
+    "DISCOVERY_TOKENS": "run_" + "evaluation",
+}
+QR44_ITEMS: Final[tuple[str, ...]] = ("Q_QR44_01", "Q_QR44_02", "Q_QR44_03", "Q_QR44_04")
+
+
+def _source_text() -> str:
+    return packet.blob_at(g.REPO_ROOT, "HEAD", g.Q11_SOURCE_PATH).decode("utf-8")
+
+
+def test_the_q11_questions_quote_their_source_verbatim() -> None:
+    source = _source_text()
+    heading = "## R44-95, developer message (verbatim)"
+    assert source.count(f'{heading}\n\n"{g.R44_95_DELEGATION}"\n') == 1
+    for item in g.Q11_ITEMS:
+        question = g.QUESTIONS[item]
+        spans = g.quote_spans(question)
+        assert len(spans) == 1, item
+        assert spans[0].encode("utf-8") == g.q11_quote(item).encode("utf-8"), item
+        assert spans[0] == g.Q11_QUOTES[g.Q11_SOURCE[item]], item
+        assert "R44-95" in g.outside_spans(question), item
+        assert question.count(g.QUOTE_BEGIN) == 1 and question.count(g.QUOTE_END) == 1, item
+    assert len({g.quote_spans(g.QUESTIONS[item])[0] for item in QR44_ITEMS}) == 1
+    # R44-118 has no question block: its slice is the bullet alone.
+    bullet = g.q11_quote("Q_R44_118")
+    assert bullet.startswith("- R44-118 (U4):") and "**Question:**" not in bullet
+    assert re.search(r"^## R44-118\b", source, re.MULTILINE) is None
+    for item in ("Q_R44_98", "Q_R44_101", "Q_R44_102", "Q_QR44_01"):
+        assert g.q11_quote(item).startswith("**Question:**"), item
+    # Planted control: one byte changed inside a span fails the byte equality.
+    question = g.QUESTIONS["Q_R44_98"]
+    changed = question.replace("PR44-03 (Info)", "PR44-03 (lnfo)", 1)
+    assert changed != question
+    assert g.quote_spans(changed)[0].encode("utf-8") != g.q11_quote("Q_R44_98").encode("utf-8")
+
+
+def test_each_q11_pick_is_its_own_question_in_two_calls_of_four() -> None:
+    assert g.ASK_CALLS[5:] == (
+        ("Q_QR44_01", "Q_QR44_02", "Q_QR44_03", "Q_QR44_04"),
+        ("Q_R44_98", "Q_R44_101", "Q_R44_102", "Q_R44_118"),
+    )
+    assert set(g.QUESTIONS) == set(g.ITEM_IDS)
+    picks = [g.COVERS[item] for item in g.Q11_ITEMS]
+    assert picks == [
+        ("QR44-01",), ("QR44-02",), ("QR44-03",), ("QR44-04",),
+        ("R44-98",), ("R44-101",), ("R44-102",), ("R44-118",),
+    ]
+    for item in g.Q11_ITEMS:
+        pick = g.COVERS[item][0]
+        question = g.QUESTIONS[item]
+        assert question.startswith(f"{pick}, an orchestrator pick under R44-95 "), item
+        assert question.endswith("\nRatify or reopen this pick?"), item
+        assert g.OFFERED_OPTIONS[item] == ("Ratify", "Reopen", NOT_RULING_NOW), item
+        sentence = f"{pick} is one of four ids accepted by the one selection R44-104 quoted below."
+        assert (sentence in question) == (item in QR44_ITEMS), item
+
+
+def test_the_quote_span_exempt_set_is_exactly_the_ruled_five() -> None:
+    assert g.QUOTE_SPAN_EXEMPT_SWEEPS == EXPECTED_EXEMPT_SWEEPS
+    assert len(set(g.QUOTE_SPAN_EXEMPT_SWEEPS)) == 5
+    assert set(g.QUOTE_SPAN_EXEMPT_SWEEPS) < set(SWEEPS)
+    assert set(SWEEPS) - set(g.QUOTE_SPAN_EXEMPT_SWEEPS) == set(SPAN_SWEPT_PLANTS)
+
+
+def _inside_span(question: str, plant: str) -> str:
+    """`question` with `plant` added at the start of its one span."""
+    return question.replace(g.QUOTE_BEGIN + "\n", g.QUOTE_BEGIN + "\n" + plant + " ", 1)
+
+
+def _exemption_leg_failures(monkeypatch) -> list[str]:
+    """Per exempt member: (a) removed from the tuple in memory, it fires on the real R44-98
+    span; (b) with the full tuple, its trigger outside the span fires; (c) with the full tuple,
+    authorizing, BARE_WORD and DISCOVERY plants inside the span fire. Each failure names its
+    member."""
+    question = g.QUESTIONS["Q_R44_98"]
+    failures: list[str] = []
+    for member in g.QUOTE_SPAN_EXEMPT_SWEEPS:
+        reduced = tuple(name for name in g.QUOTE_SPAN_EXEMPT_SWEEPS if name != member)
+        monkeypatch.setattr(g, "QUOTE_SPAN_EXEMPT_SWEEPS", reduced)
+        if f"{member}: {question}" not in _text_problems([question]):
+            failures.append(f"{member}: leg a")
+        monkeypatch.undo()
+        planted = question + " " + EXEMPT_TRIGGERS[member]
+        if f"{member}: {planted}" not in _text_problems([planted]):
+            failures.append(f"{member}: leg b")
+        for sweep, plant in SPAN_SWEPT_PLANTS.items():
+            inside = _inside_span(question, plant)
+            assert g.quote_spans(inside)[0].startswith(plant)
+            if f"{sweep}: {inside}" not in _text_problems([inside]):
+                failures.append(f"{member}: leg c {sweep}")
+    return failures
+
+
+def test_the_quote_span_exemption_is_load_bearing(monkeypatch) -> None:
+    assert _exemption_leg_failures(monkeypatch) == []
+    assert g.QUOTE_SPAN_EXEMPT_SWEEPS == EXPECTED_EXEMPT_SWEEPS
+    assert _text_problems([g.QUESTIONS[item] for item in g.Q11_ITEMS]) == []

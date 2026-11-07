@@ -312,3 +312,24 @@ designs of R50-14, R50-19 and R50-23/R50-24 for rule (c). R50-21 and R50-22 stan
 
 Asked in one AskUserQuestion call by the orchestrator in the main session, after the developer's
 "keep going unattended" (which rules nothing by itself).
+
+## R50-26, header "Class attr"
+
+**Context.** The round-3 plan check of the uncommitted 50-15 (the R50-25 revert, HEAD 8cbf8138a1)
+reported blocker B1. The orchestrator reproduced it at HEAD: `class C: namespace = globals()` then
+`x = C.namespace.get("o" + "s")` gives `[]` at HEAD and with both scoping flags cleared, and, run
+with `import os` prepended, `x` is the `os` module.
+
+**Question as asked:** The round-3 plan check of the P0 revert (50-15) found an escape that P0 and HEAD both miss, so the revert does not cause it: it has been in rule (c) since Phase 42 (eac963013e). A namespace bound in a class body and read as an attribute, `class C: namespace = globals()` then `C.namespace.get("o"+"s")` (also via `self.namespace` or inside a function), gives [] from the whole gate and reaches os at runtime (reproduced by the orchestrator). Rule (c) only sees Name loads, never `C.namespace` attribute reads. The real store module does not do this. How should it be handled?
+
+**Options offered, in order:**
+
+- `Add one fail-closed rule in 50-15 (Recommended)` -- "Recommended because a refusal adds no scope logic, unlike the resolver that kept opening holes. A namespace call bound anywhere inside a class body is itself reported, as 'namespace bound in a class body', whatever the target. The four shapes become must-fail plants with a genuine RED and a disarm leg. The real store module must still give []."
+- `Carry to Phase 51 as open` -- "50-15 stays the plain P0 revert. The class-attribute escape is listed in the Phase 51 packet as an open Critical that predates Phase 50, and HTST-04 is recorded as not fully closed."
+- `Separate gap plan 50-16` -- "50-15 runs as the revert; a new 50-16 adds the class-body rule afterwards, with its own plan check and review."
+
+**Option selected (verbatim):** "Add one fail-closed rule in 50-15 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-07.

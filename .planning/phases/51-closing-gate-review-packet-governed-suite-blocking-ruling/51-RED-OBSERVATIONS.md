@@ -404,3 +404,56 @@ ok disclosure id dropped: 1 problems
 ok unknown item: 1 problems
 SELF-TEST 9/9
 ```
+
+## 51-02 Task 2 -- items, neutral pinned texts, manifest rows
+
+Agent-written; it rules on nothing. `tests/v61_closing_gate.py` pins the 25 items in ASK_CALLS
+order, COVERS for all 25 (the Q11 items each cover their one id), DISCLOSURE_ONLY `("W4",)`,
+R51_04_PICKS, the labels, values and descriptions, and QUESTIONS for the 17 single and group
+items. The quote-span helpers (QUOTE_BEGIN, QUOTE_END, quote_spans, outside_spans,
+QUOTE_SPAN_EXEMPT_SWEEPS) are already in this commit so that the Task 2 sweep test reads them and
+needs no edit in Task 3; no text holds a span yet.
+
+Pre-pin sweep (scratch script, before QUESTIONS_DIGEST was pinned): every header, title,
+question, label and description through the `(Recommended)` ban, PREFERENCE_RE,
+AGENT_CONCLUSION_PATTERN, authorizing_text_problems, BARE_WORD, DISCOVERY_TOKENS,
+assessment_problems and ruling_text_problems; and each covered id looked up as a whole token in
+every question. Output, verbatim:
+
+```
+TEXTS 217 HITS 0
+PLACEMENT PROBLEMS 0
+MAX QUESTION LENGTH 957
+```
+
+No sweep hit, so no text was reworded. PLACEMENT PROBLEMS 0: each covered id is named in its own
+question and in no other.
+
+QUESTIONS_DIGEST measured once and pinned: `962218ef3d978ebf0c86a012d129403d0ea6c85a323de22c19d3a27ac81063ab`.
+
+Default mode of `51-ITEMS-CHECK.py.txt` against the working-tree module (exit 0), verbatim:
+
+```
+PROBLEMS 0
+```
+
+Single-file run of the new test file: first run `1 failed, 5 passed in 3.08s` (the planted
+next-step control expected one hit; "open DEMO-5 next" carries two pinned words, `demo-5` and
+`open demo`; the expectation was corrected to both). Second run: `6 passed in 2.70s`, the figure
+used for the estimate row (`"seconds": 2.7`, the canonical JSON form of 2.70, as the file is held
+to `json.dumps(indent=2)` form).
+
+Manifest. Floor probe before the rows: `shard-6 recorded 1735 floor 1678 margin 57`,
+`shard-1 recorded 46 floor 8 margin 38` (pre-registered 57 and 38). D5: shard-6 (lowest
+recorded seconds, 2923.06, room 57 >= 40). The path was first appended at the end of shard-6's
+`files`; the verify run then printed `1 failed, 16 passed in 4.36s`
+(`test_every_test_file_is_assigned_to_exactly_one_shard`: `['shard-6 is not sorted']`). Both
+files were restored from their backups (sha256 `d19b7540...` and `a1fb3ac2...` reproduced) and the
+path and the estimate row were inserted at their sorted positions, before
+`tests/test_v6_closing_gate.py` (`partition_problems` and the estimate loader both require path
+order). Removed lines in the diff from P0: `0`. Floor probe after: `shard-6 recorded 1735 floor
+1684 margin 51`, `['shard-6']`.
+
+Verify (`tests/test_v61_closing_gate.py tests/test_suite_shard_partition.py`):
+`17 passed in 4.19s`. Extra run, `tests/test_suite_shard_six_tools.py` (reads the estimate file):
+`38 passed in 16.74s`. ruff on both Python files: `All checks passed!`.

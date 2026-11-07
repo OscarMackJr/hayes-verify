@@ -2276,7 +2276,7 @@ prepared or started, and CLAUDE.md is not edited.
 **Plans**: 11 plans (51-01..51-11), 11 strictly sequential waves; 51-09..51-11 are orchestrator-run and not autonomous (planning rulings R51-01..05 in 51-RULINGS-PLAN.md)
 - [x] 51-01-PLAN.md -- rule-(c) namespace allowlist added beside the denylist: 10-site pin, 33 plants in six families, attribute rule, in-memory disarm legs (R51-01) (HTST-04)
 - [x] 51-02-PLAN.md -- the gate's items and questions: 51-ITEMS-CHECK.py.txt inventory by code, 25 questions by source family (R51-03, R51-04), Q11 quote spans (R51-02, R51-05) (HGATE-01, HGATE-03, HGATE-04)
-- [ ] 51-03-PLAN.md -- checkpoint record grammar, gate_problems, rehearsed answered forms, closed_ids (HGATE-04, HGATE-03)
+- [x] 51-03-PLAN.md -- checkpoint record grammar, gate_problems, rehearsed answered forms, closed_ids (HGATE-04, HGATE-03)
 - [ ] 51-04-PLAN.md -- CLAUDE.md pinned over committed trees, no-run rule, ruling committed alone, unruled skeleton record, EMS record skeleton and check (HGATE-04, HGATE-02)
 - [ ] 51-05-PLAN.md -- packet machinery: Phase 46 primitives, FIG lines, sweeps, pure suite-figure judge (OD51-02) (HGATE-01, HGATE-02)
 - [ ] 51-06-PLAN.md -- per-id outcomes and sources (ID_OUTCOMES), per-item packet sections (HGATE-01, HGATE-03)
@@ -2343,7 +2343,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 2/11 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 3/11 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

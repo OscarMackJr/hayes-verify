@@ -254,3 +254,23 @@ Both were asked in one AskUserQuestion call by the orchestrator in the main sess
 **Free-text notes (verbatim):** none
 
 Both were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06, after verification round 1.
+
+## R50-23, header "Comp scope"
+
+**Context.** The 50-15 plan-check (pre-commit, read-only) reported blocker B1 and warning W7. The
+orchestrator reproduced W7a and W7b at HEAD 3226f898b4: rule (c) returns `[]` for each, and each,
+executed with `os` imported, returns the `os` module.
+
+**Question as asked:** The 50-15 plan-check (blocker B1, warning W7) found that the namespace-rule scope resolver counts comprehension targets as bindings of the enclosing function, though Python 3 gives comprehensions their own scope. The orchestrator reproduced two real escapes at HEAD, each reaching `os` at runtime while rule (c) returns []: W7a, `def f(): [namespace for namespace in ()]; return namespace.get('os')` (opened by R50-03 in 50-05; P0 caught it), and W7b, the same comprehension in a nested def's default (opened by 50-13; R50-03 caught it). B1: 50-15's planned `_enclosing_parts` type-param addition would open a third shape of this family (a comprehension in a type-param bound), while its other half, the `_evaluation_scope` line alone, closes CR50R2-C2 as measured. How should 50-15 proceed?
+
+**Options offered, in order:**
+
+- `Add a comprehension-scope rule (Recommended)` -- "Recommended because it closes the root cause rather than one shape at a time, and both W7 shapes are real fail-opens. 50-15 drops the `_enclosing_parts` type-param half (B1), and adds one rule: a comprehension's targets bind only inside the comprehension. W7a, W7b and the B1 shape become must-fail plants with a genuine RED and their own disarm leg, and all kept plants must stay identical. Then a round-3 review of the diff."
+- `Drop the B1 half only; carry W7` -- "50-15 keeps to R50-19: it drops the `_enclosing_parts` addition, and adds the B1 shape as a kept/must-not-regress check. W7a and W7b are carried open to the Phase 51 gate as known fail-opens."
+- `Revert rule (c) to P0` -- "Restore the P0 any-scope binding rule, which caught every shape found in rounds 1-3. Drop the R50-03, 50-13 and 50-15 scoping; whatever R50-03 was meant to allow is refused again. Needs its own plan and a re-run."
+
+**Option selected (verbatim):** "Add a comprehension-scope rule (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.

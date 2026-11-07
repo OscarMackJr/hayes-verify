@@ -115,3 +115,52 @@ The two failures were `test_no_test_writes_the_real_consumption_record` (`:1207`
 **Option selected (verbatim):** "Add it as a measured home (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R50-14, header "CR50-C1"
+
+**Context.** The Phase 50 code review (`50-REVIEW.md`, committed at 802509eccb) found one Critical.
+The orchestrator reproduced it with the reviewer's probe, which flips
+`NAMESPACE_SCOPE_RESOLUTION_ARMED` in memory only. `namespace_binding_problems` returned `[]` for all
+five plants under the R50-03 scoping, and 2-3 problems each under P0.
+
+**Question as asked:** Phase 50 code review CR50-C1 (Critical, reproduced by the orchestrator): R50-03's new scope resolution in tests/test_run_service_store_gates.py:622-730 makes the namespace-binding rule return [] for five plants the P0 rule caught (a parameter default, a lambda default, a decorator, a dead `global` binding, a dead `nonlocal` binding), e.g. `namespace = globals(); def g(namespace=namespace): return namespace.get("o"+"s")`. How should it be closed?
+
+**Options offered, in order:**
+
+- `Gap plan: fix in Phase 50 (Recommended)` -- "Recommended because the standing rule is to close a Critical before a phase closes. A gap plan makes scope resolution evaluate defaults/decorators in the enclosing scope and treat global/nonlocal as the outer binding, adds the five plants as must-fail cases, and re-runs the affected test files (and the gate, if you rule it)."
+- `Revert rule (c) to P0` -- "A gap plan restores the P0 any-scope binding rule, which caught all five plants, and drops R50-03's scoping. Whatever R50-03 was meant to allow is refused again."
+- `Carry to Phase 51 gate` -- "Nothing changes in Phase 50. CR50-C1 is listed open in the Phase 51 packet, and Phase 50 closes with a known Critical."
+
+**Option selected (verbatim):** "Gap plan: fix in Phase 50 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-15, header "Warnings"
+
+**Question as asked:** CR50-W1 (suite_shard_tools.py --prior-record re-check still requires EXPECTED_FAILED_IDS while the record writes V61_EXPECTED_FAILED_IDS; latent while all 13 are kept), CR50-W2 (CRLF_WORKING_TREE_ALLOWLIST pinned by no test, can widen silently), CR50-W3 (D50-06 frame-introspection rules miss builtins.breakpoint(), __import__("pdb"), import_module("pdb"), getattr(builtins,"breakpoint"), sys.breakpointhook()). How should these be handled?
+
+**Options offered, in order:**
+
+- `Fix all three in the gap plan (Recommended)` -- "Recommended because each one fixes without changing an existing assertion: the record re-check reads V61, the allowlist gets a value-and-length pin, and the five variants become new must-fail cases."
+- `Fix W1 and W2; carry W3` -- "Fix the latent record bug and the allowlist pin; list W3 for the Phase 51 gate."
+- `Carry all three to Phase 51` -- "No change in Phase 50; all three are listed as open debt in the Phase 51 packet."
+
+**Option selected (verbatim):** "Fix all three in the gap plan (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-16, header "Info + rerun"
+
+**Question as asked:** CR50-I1..I5 are info-level (I1: xfail lines with a reason are untested; I2: collect-check misses repeated ids; I3: the read-once test counts only read_bytes; I4: a default checked by source substring; I5: same-file line citations in comments). And if any test file changes, what re-measurement closes it?
+
+**Options offered, in order:**
+
+- `Carry info; rerun changed files (Recommended)` -- "Recommended to keep the fix surface small. I1-I5 are listed as debt for Phase 51. After the fixes, only the changed test files are re-run in the background (under an hour), with their results recorded. The full D50-15 gate is left to Phase 51's governed suite."
+- `Carry info; rerun full D50-15 gate` -- "I1-I5 are carried. After the fixes, the 57-file D50-15 gate is re-run in the background (hours) and must show the same 13 kept failures and no others."
+- `Fix info too; rerun gate` -- "The gap plan also fixes I1-I5, then re-runs the full D50-15 gate."
+
+**Option selected (verbatim):** "Carry info; rerun changed files (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+All three were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.

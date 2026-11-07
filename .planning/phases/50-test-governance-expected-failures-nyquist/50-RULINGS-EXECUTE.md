@@ -274,3 +274,18 @@ executed with `os` imported, returns the `os` module.
 **Free-text notes (verbatim):** none
 
 Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.
+
+## R50-24, header "B1 RED"
+
+**Question as asked:** R50-23's selected option says 'W7a, W7b and the B1 shape become must-fail plants with a genuine RED'. The revised 50-15 plan found that the B1 shape (a comprehension inside a type-param bound) cannot have a genuine RED at HEAD: HEAD already catches it, because the type-param half that would have opened it was dropped under R50-23 itself. The planner made B1 a must-not-regress row, plus an in-memory leg 'b1-guard': with the dropped half re-added and the comprehension rule off it gives [], and with the rule on it is caught. W7a and W7b keep genuine REDs. Accept that substitute for B1?
+
+**Options offered, in order:**
+
+- `Accept the b1-guard substitute (Recommended)` -- "Recommended because a RED is impossible when HEAD already catches the shape. The leg shows the comprehension rule is what would guard it against the dropped change. The SUMMARY records the substitution, citing this ruling."
+- `Keep B1 as a plain kept row` -- "No b1-guard leg. B1 joins the KEPT set as a must-not-regress plant only, and the plan drops the leg that re-adds the dropped code in memory."
+
+**Option selected (verbatim):** "Accept the b1-guard substitute (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.

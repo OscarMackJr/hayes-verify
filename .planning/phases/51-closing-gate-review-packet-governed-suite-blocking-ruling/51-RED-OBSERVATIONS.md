@@ -545,3 +545,58 @@ Default mode of `51-ITEMS-CHECK.py.txt`: `PROBLEMS 0`, exit 0. The acceptance pr
 `25 [4, 4, 2, 4, 3, 4, 4] ['(Recommended)', 'AGENT_CONCLUSION_PATTERN', 'PREFERENCE_RE',
 'assessment_problems', 'ruling_text_problems']`. ruff on both Python files: `All checks passed!`.
 `grep -c '^def test_' tests/test_v61_closing_gate.py`: `10`.
+
+## 51-03 Task 1 -- RED by planted defect
+
+P0 `b04a9d8991`, N0 `268`. S1: the venv imports
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. Pre-registered: `grep -c '^def test_'`
+gave `10` before this task (51-02-SUMMARY.md).
+
+Gate-plan trap 1, the seven header statements swept with 51-02's `_text_problems` (all eight
+SWEEPS members) before pinning: `TEXTS 7 HITS 0`. The whole agent-authored text of the skeleton
+(header, 25 headings, Presented in and Covers ids lines): `TEXTS 91 HITS 0`. No statement was
+reworded.
+
+Each defect below was planted in memory only: a scratch plugin applied `pytest.MonkeyPatch.setattr`
+to the imported `v61_closing_gate` module in `pytest_configure` and undid it in
+`pytest_unconfigure`, one process per plant, one node id per run (`-p tests.aa4_suite_netblock`).
+No repository file was edited to plant a defect. Each run's final line was `1 failed`.
+
+1. `_skeleton_header` drops the line holding HEADER_STATEMENTS[4].
+   `test_the_skeleton_header_carries_every_pinned_statement` failed at
+   `assert header.count(statement) == 1, statement` (`:483`):
+   "AssertionError: This checkpoint is never auto-approvable, whatever `workflow.auto_advance`
+   says." / `assert 0 == 1`. `1 failed in 0.32s`.
+2. `covers_line` drops the last id. Same test, at the block-shape assertion (`:495`):
+   `At index 4 diff: '**Covers ids:** IN48-01, IN48-02, IN48-03, IN48-04' != '**Covers ids:**
+   IN48-01, IN48-02, IN48-03, IN48-04, IN48-05'`. `1 failed in 0.39s`.
+3. `_misplaced_ruling_problems` returns `[]`.
+   `test_checkpoint_state_is_not_performed_until_a_ruling_exists` failed at
+   `assert g.checkpoint_state(in_header) == "PERFORMED"` (`:537`):
+   `assert 'NOT_PERFORMED' == 'PERFORMED'`. `1 failed in 0.33s`.
+4. `provenance_date` reads every provenance line as the orchestrator's sentence. Same test, at
+   `assert g.record_problems(form) != [], label` (`:557`):
+   `AssertionError: provenance replaced by agent text` / `assert [] != []`. `1 failed in 0.33s`.
+5. `encode_notes` trims edge whitespace. `test_typed_text_round_trips_exactly` failed at
+   `assert g.decoded_notes(applied, item) == typed, item` (`:570`): `AssertionError: SELFKEY`,
+   the decoded text lacking its leading and trailing space. `1 failed in 0.37s`.
+6. `ruled_value` maps typed text equal to an offered label onto that option. Same test, at
+   `assert g.ruled_value(same, item) == g.FREE_TEXT_RECORDED, (item, label)` (`:581`):
+   `AssertionError: ('SELFKEY', 'Accept the outcome as recorded')` /
+   `assert 'ACCEPTED_AS_RECORDED' == 'FREE_TEXT_RECORDED'`. `1 failed in 0.35s`.
+7. `_notes_line_for` stores text beside an offered label.
+   `test_apply_answers_refuses_what_it_cannot_store` failed in `_refused` (`:471`) for the case
+   "text beside an offered label": `Failed: DID NOT RAISE <class
+   'v61_closing_gate.AnswerRefusedError'>`. `1 failed in 0.34s`.
+8. `_is_unruled` returns True for every body, so `apply_answers` writes over a ruled item.
+   `test_a_ruled_item_is_never_overwritten_is_load_bearing` failed at its first `_refused(answers,
+   ruled)` (`:471`): `Failed: DID NOT RAISE <class 'v61_closing_gate.AnswerRefusedError'>`.
+   `1 failed in 0.33s`.
+
+GREEN, unplanted, whole gate file: `15 passed in 4.89s`. Before that, the first run of the new
+tests gave `2 failed, 13 passed in 4.90s` on two assertions of my own, corrected before commit: the
+planted-header control fires three sweeps, not one (`AGENT_CONCLUSION_PATTERN`,
+`assessment_problems`, `ruling_text_problems`, measured), and the agent-text provenance plant must
+name AskUserQuestion to reach the sentence check rather than the missing-line check.
+
+Acceptance print: `[] NOT_PERFORMED [] 0`.

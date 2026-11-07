@@ -18,6 +18,7 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import datetime
 import re
 from pathlib import Path
 from typing import Final
@@ -586,3 +587,815 @@ QUESTIONS: Final[dict[str, str]] = {
     item: q11_question(item) if item in Q11_ITEMS else item_question(item)
     for item in ITEM_IDS
 }
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-03: the checkpoint record grammar (HGATE-04), copy-adapted from tests/v6_closing_gate.py
+# (Phase 46, lines 287-1100) so that every function reads this module's ITEM_IDS, QUESTIONS,
+# OFFERED_OPTIONS and COVERS. Single-select only: no multi-select, pair or conditional item
+# (D51-11). The names below bound from the Phase 46 module are its re-exports of the Phase 38
+# helper (constants, the notes encoding and the LF writer); none reads Phase 46's ITEM_IDS.
+# ---------------------------------------------------------------------------------------------
+
+EM_DASH: Final[str] = g46.EM_DASH
+RULING_HEADING_RE: Final[re.Pattern[str]] = g46.RULING_HEADING_RE
+NOTES_ENCODING: Final[str] = g46.NOTES_ENCODING
+NOT_REPRESENTABLE: Final[str] = g46.NOT_REPRESENTABLE
+NotesNotRepresentableError = g46.NotesNotRepresentableError
+encode_notes = g46.encode_notes
+decode_notes = g46.decode_notes
+write_lf = g46.write_lf
+
+# Typed text under Other is recorded as FREE_TEXT_RECORDED and never mapped onto an option.
+FREE_TEXT_RECORDED: Final[str] = "FREE_TEXT_RECORDED"
+# The values that close the ids an item covers (closed_ids). NOT_RULED and FREE_TEXT_RECORDED
+# close nothing.
+CLOSING_VALUES: Final[frozenset[str]] = frozenset(
+    {ACCEPTED_AS_RECORDED, FIX_LATER, RATIFIED, REOPENED}
+)
+
+PACKET_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/51-REVIEW-PACKET.md"
+NOT_YET_ASKED: Final[str] = "NOT YET ASKED"
+RULING_HEADING_LINE: Final[str] = "### Developer Ruling"
+
+_OPTION_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r'^\*\*Option selected \(verbatim\):\*\* "(.+)"$', re.MULTILINE
+)
+_NOTES_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r'^\*\*Free-text notes \(verbatim\):\*\* ("(?:[^"\\]|\\.)*"|none|NOT REPRESENTABLE)$',
+    re.MULTILINE,
+)
+_PROVENANCE_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Provenance:\*\* .*AskUserQuestion.*$", re.MULTILINE
+)
+_QUESTION_PREFIX: Final[str] = "**Question as asked:** "
+_OPTIONS_PREFIX: Final[str] = "**Options offered, in order:** "
+_QUESTION_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Question as asked:\*\* (.*)$")
+_OPTIONS_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Options offered, in order:\*\* (.*)$")
+_PRESENTED_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Presented in:\*\*")
+_COVERS_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^\*\*Covers ids:\*\*")
+_NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
+# A ruling line holds one of these labels with no letter before it; a mention after a word is not.
+_RULING_LINE_PREFIXES: Final[tuple[str, ...]] = (
+    "**Option selected (verbatim):**",
+    "**Free-text notes (verbatim):**",
+    "**Provenance:**",
+    "**Options selected (verbatim):**",
+)
+_HEADER_RULING_PROBLEM: Final[str] = "record: ruling line outside every item's ruling body"
+
+MALFORMED: Final[str] = "MALFORMED"
+MALFORMED_PROBLEM: Final[str] = (
+    "record: item headings are not exactly the pinned items, each once (state MALFORMED)"
+)
+ASKED_HEAD_PROBLEM: Final[str] = (
+    "{item}: ruled item's lines before its ruling heading differ from the asked skeleton's"
+)
+RULED_SHAPE_PROBLEM: Final[str] = (
+    "{item}: ruled item's block is not its ruling heading, a blank line and its body lines"
+)
+
+
+def _expected_options_line(item: str) -> str:
+    return "; ".join(f"`{label}`" for label in OFFERED_OPTIONS[item])
+
+
+def covers_line(item: str) -> str:
+    """The item's Covers ids line: its COVERS ids joined by `, ` (an id holding a space or a comma
+    double-quoted, as in its question)."""
+    return f"**Covers ids:** {_id_list(COVERS[item])}"
+
+
+def _normalise(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def agent_authored_checkpoint_text(text: str) -> str:
+    """The parts of a record written by code: the header, each item heading, each `Presented in`
+    line and each `Covers ids` line. Question and option lines and every ruling section are
+    dropped."""
+    lines = _normalise(text).split("\n")
+    kept: list[str] = []
+    in_ruling = False
+    seen_item = False
+    for line in lines:
+        if line.startswith("## "):
+            in_ruling = False
+            seen_item = True
+            kept.append(line)
+            continue
+        if RULING_HEADING_RE.match(line):
+            in_ruling = True
+            continue
+        if in_ruling:
+            continue
+        if not seen_item or _PRESENTED_LINE_RE.match(line) or _COVERS_LINE_RE.match(line):
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def checkpoint_header(text: str) -> str:
+    """Everything before the first `## ` item heading."""
+    lines = _normalise(text).split("\n")
+    end = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+    return "\n".join(lines[:end])
+
+
+def _heading_line(item: str) -> str:
+    """The one line that is `item`'s heading: the whole line, character for character."""
+    return f"## {item} {EM_DASH} {ITEM_TITLES[item]}"
+
+
+def _heading_starts(lines: list[str]) -> dict[str, list[int]]:
+    """Every recognised item heading, by item: the line indexes at which it occurs."""
+    by_line = {_heading_line(item): item for item in ITEM_IDS}
+    starts: dict[str, list[int]] = {}
+    for index, line in enumerate(lines):
+        item = by_line.get(line)
+        if item is not None:
+            starts.setdefault(item, []).append(index)
+    return starts
+
+
+def _heading_problem(lines: list[str], item: str) -> str | None:
+    """A problem when the recognised heading of `item` occurs zero times or more than once."""
+    if len(_heading_starts(lines).get(item, [])) != 1:
+        return f"{item}: item heading is duplicated or missing"
+    return None
+
+
+def _item_blocks(lines: list[str]) -> dict[str, tuple[int, int]]:
+    """Each item that has exactly one recognised heading: its block runs to the next recognised
+    heading of any item (a duplicated heading ends the block before it), or to the end."""
+    starts = _heading_starts(lines)
+    every = sorted(index for indexes in starts.values() for index in indexes)
+    blocks: dict[str, tuple[int, int]] = {}
+    for item, indexes in starts.items():
+        if len(indexes) != 1:
+            continue
+        start = indexes[0]
+        blocks[item] = (start, next((i for i in every if i > start), len(lines)))
+    return blocks
+
+
+def _ruling_body(lines: list[str], block: tuple[int, int]) -> str | None:
+    """Every line after the ruling heading to the end of the block."""
+    start, end = block
+    ruling_start = next((i for i in range(start, end) if RULING_HEADING_RE.match(lines[i])), None)
+    if ruling_start is None:
+        return None
+    return "\n".join(lines[ruling_start + 1 : end]).strip("\n")
+
+
+def _body_lines(body: str) -> list[str]:
+    return [line for line in body.split("\n") if line.strip()]
+
+
+def _ruling_body_problem(item: str, body: str) -> str | None:
+    """A problem for a ruled body (one that is not the sentinel): its first non-blank line is not
+    the option line, or it is not exactly the option line, a notes line and a provenance line;
+    the notes line must match the escaped-form pattern."""
+    found = _body_lines(body)
+    if not found or _OPTION_LINE_RE.match(found[0]) is None:
+        return f"{item}: ruling body is neither the sentinel nor exactly one option line"
+    if (
+        len(found) != 3
+        or not found[1].startswith(_NOTES_LABEL)
+        or _NOTES_LINE_RE.match(found[1]) is None
+        or _PROVENANCE_LINE_RE.match(found[2]) is None
+    ):
+        return f"{item}: ruling body carries a line outside its three-line grammar"
+    return None
+
+
+def _item_bodies(text: str) -> dict[str, str]:
+    lines = _normalise(text).split("\n")
+    bodies: dict[str, str] = {}
+    for item, block in _item_blocks(lines).items():
+        body = _ruling_body(lines, block)
+        if body is not None:
+            bodies[item] = body
+    return bodies
+
+
+def _item_line(text: str, item: str, pattern: re.Pattern[str]) -> str | None:
+    lines = _normalise(text).split("\n")
+    block = _item_blocks(lines).get(item)
+    if block is None:
+        return None
+    for line in lines[block[0] : block[1]]:
+        match = pattern.match(line)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _question_region(lines: list[str], block: tuple[int, int]) -> str | None:
+    """The recorded question of a block. A Q11 question spans several lines, so the question runs
+    from the `Question as asked` line to the line before the blank line that precedes the
+    `Options offered` line (or is that one line when no options line follows)."""
+    start, end = block
+    at = next((i for i in range(start, end) if _QUESTION_LINE_RE.match(lines[i])), None)
+    if at is None:
+        return None
+    first = _QUESTION_LINE_RE.match(lines[at])
+    assert first is not None
+    options = next((i for i in range(at + 1, end) if _OPTIONS_LINE_RE.match(lines[i])), None)
+    if options is None:
+        return first.group(1)
+    stop = options - 1 if options - 1 > at and lines[options - 1] == "" else options
+    return "\n".join([first.group(1), *lines[at + 1 : stop]])
+
+
+def asked_question(text: str, item: str) -> str | None:
+    """The item's recorded question, or None while it still reads NOT YET ASKED."""
+    lines = _normalise(text).split("\n")
+    block = _item_blocks(lines).get(item)
+    if block is None:
+        return None
+    question = _question_region(lines, block)
+    if question is None or question.strip() == NOT_YET_ASKED:
+        return None
+    return question
+
+
+def offered_labels(text: str, item: str) -> tuple[str, ...] | None:
+    line = _item_line(text, item, _OPTIONS_LINE_RE)
+    if line is None or line.strip() == NOT_YET_ASKED:
+        return None
+    return tuple(part.strip().strip("`") for part in line.split(";"))
+
+
+def ruled_selection(text: str) -> dict[str, str | None]:
+    """Each item's verbatim selected label: the label of the ruling body's first non-blank line
+    when that line is an option line, else None. A later line never changes it."""
+    bodies = _item_bodies(text)
+    selected: dict[str, str | None] = {}
+    for item in ITEM_IDS:
+        body = bodies.get(item)
+        if body is None or body.strip() == NOT_YET_RULED:
+            selected[item] = None
+            continue
+        found = _body_lines(body)
+        match = _OPTION_LINE_RE.match(found[0]) if found else None
+        selected[item] = match.group(1) if match else None
+    return selected
+
+
+def _notes_token(text: str, item: str) -> str | None:
+    """The raw right-hand side of the item's one notes line (quoted body, `none` or
+    `NOT REPRESENTABLE`), or None when the item is unruled or holds not exactly one such line."""
+    body = _item_bodies(text).get(item)
+    if body is None or body.strip() == NOT_YET_RULED:
+        return None
+    found = _NOTES_LINE_RE.findall(body)
+    return found[0] if len(found) == 1 else None
+
+
+def free_text_notes(text: str, item: str) -> str | None:
+    """The escaped body between the quotes; None for `none` and `NOT REPRESENTABLE`."""
+    token = _notes_token(text, item)
+    if token is None or token in ("none", NOT_REPRESENTABLE):
+        return None
+    return token[1:-1]
+
+
+def decoded_notes(text: str, item: str) -> str | None:
+    """The typed text, exactly as given, or None (also None when the escaped body is refused)."""
+    escaped = free_text_notes(text, item)
+    if escaped is None:
+        return None
+    try:
+        return decode_notes(escaped)
+    except ValueError:
+        return None
+
+
+def _is_ruling_line(line: str) -> bool:
+    """True when the lower-cased line holds one of the ruling labels, lower-cased, with no letter
+    before its first occurrence, whatever else (space, tab, marker, BOM) precedes it."""
+    lowered = line.lower()
+    for label in _RULING_LINE_PREFIXES:
+        at = lowered.find(label.lower())
+        if at >= 0 and not any(char.isalpha() for char in lowered[:at]):
+            return True
+    return False
+
+
+def _misplaced_ruling_problems(lines: list[str]) -> list[str]:
+    """One record-level problem when a ruling line lies in no item's block (the header, or a
+    region after a duplicated heading), then one problem per item, in ITEM_IDS order, whose block
+    holds a ruling line before its ruling heading (or holds one and has no ruling heading)."""
+    blocks = _item_blocks(lines)
+    outside_every_block = False
+    misplaced: set[str] = set()
+    for index, line in enumerate(lines):
+        if not _is_ruling_line(line):
+            continue
+        owner = next((item for item, (s, e) in blocks.items() if s <= index < e), None)
+        if owner is None:
+            outside_every_block = True
+            continue
+        start, end = blocks[owner]
+        ruling = next((i for i in range(start, end) if RULING_HEADING_RE.match(lines[i])), None)
+        if ruling is None or index < ruling:
+            misplaced.add(owner)
+    problems = [_HEADER_RULING_PROBLEM] if outside_every_block else []
+    problems.extend(
+        f"{item}: ruling line outside its ruling body" for item in ITEM_IDS if item in misplaced
+    )
+    return problems
+
+
+def _notes_problems(text: str, item: str, selected: str) -> list[str]:
+    """The notes rules: NOT REPRESENTABLE only beside Other, an escaped body decode_notes accepts,
+    `none` beside an offered label, and non-empty text beside Other."""
+    problems: list[str] = []
+    token = _notes_token(text, item)
+    if token is None:
+        return problems
+    if token == NOT_REPRESENTABLE:
+        if selected != OTHER_LABEL:
+            problems.append(f"{item}: NOT REPRESENTABLE beside a selection other than Other")
+        return problems
+    if token != "none":
+        try:
+            decode_notes(token[1:-1])
+        except ValueError as error:
+            problems.append(f"{item}: notes body is refused by decode_notes ({error})")
+    if selected in OFFERED_OPTIONS[item] and token != "none":
+        problems.append(f"{item}: quoted notes beside an offered label")
+    if selected == OTHER_LABEL and not (decoded_notes(text, item) or "").strip():
+        problems.append(f"{item}: selection 'Other' without free-text notes")
+    return problems
+
+
+def asked_item_problems(text: str) -> list[str]:
+    """An asked item carries its pinned question and options; a selection is one offered label,
+    or Other with non-empty notes (or NOT REPRESENTABLE); a ruled item carries the provenance line.
+    Holds vacuously on the wholly unasked, wholly unruled skeleton. A body that is not the
+    sentinel, a body line outside the three-line grammar, a duplicated or missing item heading and
+    a ruling line outside its item's ruling body are each reported."""
+    problems: list[str] = []
+    selections = ruled_selection(text)
+    bodies = _item_bodies(text)
+    lines = _normalise(text).split("\n")
+    for item in ITEM_IDS:
+        heading_problem = _heading_problem(lines, item)
+        if heading_problem is not None:
+            problems.append(heading_problem)
+            continue
+        question = asked_question(text, item)
+        asked = question is not None
+        if asked:
+            if question != QUESTIONS[item]:
+                problems.append(f"{item}: recorded question does not match QUESTIONS")
+            if offered_labels(text, item) != OFFERED_OPTIONS[item]:
+                problems.append(f"{item}: recorded options do not match OFFERED_OPTIONS")
+        body = bodies.get(item, "")
+        if body.strip() == NOT_YET_RULED:
+            continue
+        body_problem = _ruling_body_problem(item, body)
+        if body_problem is not None:
+            problems.append(body_problem)
+        selected = selections.get(item)
+        if selected is None:
+            continue
+        if not asked:
+            problems.append(f"{item}: ruled but never recorded as asked")
+        elif selected not in OFFERED_OPTIONS[item] and selected != OTHER_LABEL:
+            problems.append(f"{item}: selection {selected!r} is not offered or Other")
+        if body_problem is None:
+            problems.extend(_notes_problems(text, item, selected))
+        if not _PROVENANCE_LINE_RE.search(bodies.get(item, "")):
+            problems.append(f"{item}: ruled without an AskUserQuestion provenance line")
+        elif provenance_date(bodies.get(item, "")) is None:
+            problems.append(PROVENANCE_SENTENCE_PROBLEM.format(item=item))
+    problems.extend(_misplaced_ruling_problems(lines))
+    return problems
+
+
+# A ruled body's provenance is exactly the sentence apply_answers writes, with a calendar date.
+_ORCHESTRATOR_PROVENANCE_RE: Final[re.Pattern[str]] = re.compile(
+    r"\*\*Provenance:\*\* Asked by the orchestrator's own AskUserQuestion in the main session "
+    r"on ([0-9]{4}-[0-9]{2}-[0-9]{2}); not relayed through any subagent\."
+)
+PROVENANCE_SENTENCE_PROBLEM: Final[str] = (
+    "{item}: provenance is not the orchestrator's AskUserQuestion sentence with a calendar date"
+)
+
+
+def provenance_date(body: str) -> str | None:
+    """The date of a ruling body's one provenance line when that line is exactly the
+    orchestrator's AskUserQuestion sentence with a calendar date; None otherwise (no such line,
+    two of them, agent text, or a date that is no calendar day)."""
+    found = [line for line in _body_lines(body) if line.startswith("**Provenance:**")]
+    match = _ORCHESTRATOR_PROVENANCE_RE.fullmatch(found[0]) if len(found) == 1 else None
+    if match is None:
+        return None
+    try:
+        datetime.date.fromisoformat(match.group(1))
+    except ValueError:
+        return None
+    return match.group(1)
+
+
+def checkpoint_state(text: str) -> str:
+    """MALFORMED when the item headings are not exactly ITEM_IDS, each once (an empty or
+    truncated text, a duplicated heading). Else NOT_PERFORMED only when every item has a ruling
+    body equal to the sentinel and no ruling line lies outside its item's ruling body, else
+    PERFORMED (CLAUDE.md Human checkpoints: until a ruling exists, the record reads not
+    performed)."""
+    bodies = _item_bodies(text)
+    lines = _normalise(text).split("\n")
+    if any(_heading_problem(lines, item) is not None for item in ITEM_IDS):
+        return MALFORMED
+    unruled = all(
+        bodies.get(item, "").strip() == NOT_YET_RULED for item in ITEM_IDS
+    ) and not _misplaced_ruling_problems(lines)
+    return "NOT_PERFORMED" if unruled else "PERFORMED"
+
+
+# ---------------------------------------------------------------------------------------------
+# The skeleton record: written by code, unruled
+# ---------------------------------------------------------------------------------------------
+
+HEADER_STATEMENTS: Final[tuple[str, ...]] = (
+    "This record was written by an agent and holds no ruling.",
+    "Only the orchestrator writes a ruling field, verbatim from its own AskUserQuestion.",
+    "The record is committed alone.",
+    "A partial ruling closes only the ids its answered questions name.",
+    "This checkpoint is never auto-approvable, whatever `workflow.auto_advance` says.",
+    "Until this checkpoint is performed, this record says that it has not been performed.",
+    "No answer starts or prepares a run.",
+)
+
+
+def _skeleton_header() -> list[str]:
+    s = HEADER_STATEMENTS
+    return [
+        "# Phase 51 -- HGATE-04 Closing Gate Checkpoint Record",
+        "",
+        (
+            "**What this record is (HGATE-04).** The committed record of Phase 51's blocking "
+            "checkpoint, the v6.1 closing gate. It holds "
+            f"{len(ITEM_IDS)} items, asked in {len(ASK_CALLS)} fixed calls of at most four "
+            f"items: {', '.join(ITEM_IDS)}. Each item covers exactly the ids on its Covers ids "
+            f"line. {s[6]}"
+        ),
+        "",
+        (
+            f"**{s[0]}** Every field below reading `{NOT_YET_ASKED}` or `{NOT_YET_RULED}` was "
+            f"left that way by the code that wrote this skeleton. {s[5]}"
+        ),
+        "",
+        (
+            f"**{s[1]}** The orchestrator, never a subagent, asks each call in the main session. "
+            "After each answer it alone writes the item's question as asked, its options offered "
+            "in order and the three lines under its Developer Ruling heading, exactly as "
+            "AskUserQuestion returned them. Text typed under Other is recorded verbatim and is "
+            "never mapped onto an offered option. It is stored on one line in the escaped form "
+            f"{NOTES_ENCODING}; text that cannot be stored is recorded as {NOT_REPRESENTABLE}."
+        ),
+        "",
+        (
+            f"**{s[2]}** Once answered, it is committed by itself, with an explicit path, before "
+            "any tracking file is touched."
+        ),
+        "",
+        (
+            f"**{s[3]}** An item not asked stays `{NOT_YET_ASKED}` and `{NOT_YET_RULED}`. An "
+            "item answered Not ruling now closes none of its ids; they stay open and carry "
+            "forward."
+        ),
+        "",
+        (
+            f"**{s[4]}** An executor that reaches the checkpoint task halts and returns; it does "
+            "not call AskUserQuestion and does not write to this file."
+        ),
+        "",
+        (
+            "**Where the material lives.** Every question exactly as it is asked, with its "
+            f"sources, is in `{PACKET_RELATIVE_PATH}`, section by section."
+        ),
+        "",
+    ]
+
+
+def render_checkpoint_skeleton() -> str:
+    """The unruled record: header, then per item its heading, `Presented in`, `Covers ids`, the
+    question and options lines reading NOT YET ASKED, and the ruling heading over the sentinel."""
+    lines = _skeleton_header()
+    for item in ITEM_IDS:
+        lines += [
+            _heading_line(item),
+            "",
+            f"**Presented in:** 51-REVIEW-PACKET.md {SECTION} {item}",
+            "",
+            covers_line(item),
+            "",
+            f"{_QUESTION_PREFIX}{NOT_YET_ASKED}",
+            "",
+            f"{_OPTIONS_PREFIX}{NOT_YET_ASKED}",
+            "",
+            RULING_HEADING_LINE,
+            "",
+            NOT_YET_RULED,
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def _blocks_of(text: str) -> dict[str, list[str]]:
+    lines = _normalise(text).split("\n")
+    return {item: lines[s:e] for item, (s, e) in _item_blocks(lines).items()}
+
+
+def _head(block: list[str]) -> list[str] | None:
+    """The lines of an item block before its first ruling heading; None with no ruling heading."""
+    ruling = next((i for i, line in enumerate(block) if RULING_HEADING_RE.match(line)), None)
+    return None if ruling is None else block[:ruling]
+
+
+def asked_head(item: str) -> list[str]:
+    """The skeleton's lines of `item` before its ruling heading, with the question (one or more
+    lines) and the options line in the form `apply_answers` writes them."""
+    head = _head(_blocks_of(render_checkpoint_skeleton())[item]) or []
+    out: list[str] = []
+    for line in head:
+        if _QUESTION_LINE_RE.match(line):
+            out.extend(f"{_QUESTION_PREFIX}{QUESTIONS[item]}".split("\n"))
+            continue
+        if _OPTIONS_LINE_RE.match(line):
+            line = f"{_OPTIONS_PREFIX}{_expected_options_line(item)}"
+        out.append(line)
+    return out
+
+
+def _ruled_head_problems(item: str, block: list[str]) -> list[str]:
+    """One problem when a ruled item's block, before its ruling heading, is not `asked_head`."""
+    if _head(block) != asked_head(item):
+        return [ASKED_HEAD_PROBLEM.format(item=item)]
+    return []
+
+
+def _ruled_shape_problems(item: str, block: list[str]) -> list[str]:
+    """One problem when a ruled item's block, from its ruling heading on, differs from the shape
+    rebuilt from its own non-blank body lines."""
+    head = _head(block)
+    if head is None:
+        return []
+    rest = block[len(head):]
+    body = [line for line in rest[1:] if line.strip()]
+    if rest != [RULING_HEADING_LINE, "", *body, ""]:
+        return [RULED_SHAPE_PROBLEM.format(item=item)]
+    return []
+
+
+def record_problems(text: str) -> list[str]:
+    """Problems of a record against the code-built skeleton. Holds over the skeleton and over any
+    ruled form: only an item that is not ruled must equal its skeleton block, and a ruled item's
+    lines before its ruling heading (Presented in, Covers ids, question, options) must equal the
+    pinned asked form."""
+    problems: list[str] = []
+    if "\r" in text:
+        problems.append("record: carriage return present")
+    skeleton = render_checkpoint_skeleton()
+    if checkpoint_header(text) != checkpoint_header(skeleton):
+        problems.append("record: header differs from the skeleton's header")
+    if checkpoint_state(text) == MALFORMED:
+        problems.append(MALFORMED_PROBLEM)
+    problems.extend(asked_item_problems(text))
+    selections = ruled_selection(text)
+    found = _blocks_of(text)
+    expected = _blocks_of(skeleton)
+    for item in ITEM_IDS:
+        ruled = selections.get(item) is not None
+        if not ruled and item in found and found[item] != expected[item]:
+            problems.append(f"{item}: unruled item differs from the skeleton's block")
+        if ruled and item in found:
+            problems.extend(_ruled_head_problems(item, found[item]))
+            problems.extend(_ruled_shape_problems(item, found[item]))
+    return problems
+
+
+class RulingPresentError(RuntimeError):
+    """The target file already holds a ruling, or is not the skeleton; it is left untouched."""
+
+
+def write_skeleton(path: Path = CHECKPOINT_PATH) -> None:
+    """Write the skeleton, refusing to overwrite a file that holds anything but the unruled
+    record: an existing file is left untouched unless it is the skeleton byte for byte."""
+    if path.exists():
+        data = path.read_bytes()
+        if data != render_checkpoint_skeleton().encode("utf-8"):
+            raise RulingPresentError(f"{path.name} is not the skeleton byte for byte")
+    write_lf(path, render_checkpoint_skeleton())
+
+
+# ---------------------------------------------------------------------------------------------
+# Selection kinds, recorded values and the ids a record closes
+# ---------------------------------------------------------------------------------------------
+
+NOT_ASKED: Final[str] = "NOT_ASKED"
+ASKED_UNANSWERED: Final[str] = "ASKED_UNANSWERED"
+OFFERED_OPTION: Final[str] = "OFFERED_OPTION"
+KIND_NOT_RULING_NOW: Final[str] = "NOT_RULING_NOW"
+OTHER_FREE_TEXT: Final[str] = "OTHER_FREE_TEXT"
+OTHER_NOT_RULED: Final[str] = "OTHER_NOT_RULED"
+OTHER_NOT_REPRESENTABLE: Final[str] = "OTHER_NOT_REPRESENTABLE"
+
+
+def selection_kind(text: str, item: str) -> str:
+    """One of the seven selection kinds. An unoffered label is not an answer and reads
+    ASKED_UNANSWERED (asked_item_problems reports it). Typed text under Other is a recorded
+    answer on every item."""
+    selected = ruled_selection(text).get(item)
+    asked = asked_question(text, item) is not None
+    if selected is None:
+        return ASKED_UNANSWERED if asked else NOT_ASKED
+    if selected == OTHER_LABEL:
+        if _notes_token(text, item) == NOT_REPRESENTABLE:
+            return OTHER_NOT_REPRESENTABLE
+        typed = decoded_notes(text, item)
+        if typed is not None and typed.strip():
+            return OTHER_FREE_TEXT
+        return OTHER_NOT_RULED
+    if selected == NOT_RULING_NOW:
+        return KIND_NOT_RULING_NOW
+    if selected in OFFERED_OPTIONS[item]:
+        return OFFERED_OPTION
+    return ASKED_UNANSWERED
+
+
+def ruled_value(text: str, item: str) -> str:
+    """The offered label's value only for OFFERED_OPTION; FREE_TEXT_RECORDED only for
+    OTHER_FREE_TEXT; NOT_RULED otherwise. Typed text is never mapped onto an option."""
+    kind = selection_kind(text, item)
+    if kind == OFFERED_OPTION:
+        return LABEL_TO_VALUE[item][ruled_selection(text)[item]]
+    if kind == OTHER_FREE_TEXT:
+        return FREE_TEXT_RECORDED
+    return NOT_RULED
+
+
+def closed_ids(text: str) -> frozenset[str]:
+    """The union of COVERS[item] over the items whose recorded value is one of CLOSING_VALUES. An
+    item answered Not ruling now, an unasked item and a FREE_TEXT_RECORDED item close nothing; a
+    partial ruling closes only the ids its answered questions name. Pure."""
+    return frozenset(
+        ident
+        for item in ITEM_IDS
+        if ruled_value(text, item) in CLOSING_VALUES
+        for ident in COVERS[item]
+    )
+
+
+def free_text_items(text: str) -> tuple[str, ...]:
+    """The items recorded FREE_TEXT_RECORDED, in ITEM_IDS order: listed for the developer as
+    recorded text, never mapped onto an option and never closing an id."""
+    return tuple(item for item in ITEM_IDS if ruled_value(text, item) == FREE_TEXT_RECORDED)
+
+
+# ---------------------------------------------------------------------------------------------
+# apply_answers: Phase 46's signature and behaviour, single-select items only
+# ---------------------------------------------------------------------------------------------
+
+# The first day a Phase 51 ruling can be asked: the date the phase context was gathered
+# (51-CONTEXT.md, 2026-11-07). A real ruling is dated from here to today.
+PHASE_OPENING_DATE: Final[str] = "2026-11-07"
+_DATE_RE: Final[re.Pattern[str]] = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+SINGLE_SELECT_SHAPE_REFUSAL: Final[str] = (
+    "{item}: a single-select answer is (one label, typed text or None)"
+)
+
+
+class AnswerRefusedError(ValueError):
+    """An answer set that cannot be applied; nothing is returned or written."""
+
+
+def _today() -> str:
+    """The later of the local and the UTC calendar date, so that neither clock reads ahead."""
+    local = datetime.datetime.now(datetime.UTC).astimezone().date()
+    utc = datetime.datetime.now(datetime.UTC).date()
+    return max(local, utc).isoformat()
+
+
+def in_ruling_window(date: str) -> bool:
+    """True when the ISO date lies from PHASE_OPENING_DATE to today, both included."""
+    return PHASE_OPENING_DATE <= date <= _today()
+
+
+def _ruled_body(selected: str, notes_line: str, asked_on: str) -> str:
+    return "\n".join(
+        [
+            f'**Option selected (verbatim):** "{selected}"',
+            f"{_NOTES_LABEL}{notes_line}",
+            (
+                "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main "
+                f"session on {asked_on}; not relayed through any subagent."
+            ),
+        ]
+    )
+
+
+def _is_unruled(body: str | None) -> bool:
+    """True only for a ruling body equal to the sentinel; the guard against overwriting a ruling."""
+    return body is not None and body.strip() == NOT_YET_RULED
+
+
+def _check_date(asked_on: str) -> None:
+    if not isinstance(asked_on, str) or _DATE_RE.fullmatch(asked_on) is None:
+        raise AnswerRefusedError("asked_on is not shaped YYYY-MM-DD")
+    try:
+        datetime.date.fromisoformat(asked_on)
+    except ValueError as error:
+        raise AnswerRefusedError("asked_on is not a calendar date") from error
+    # The rehearsal's own date, or a date in the ruling window (gate_problems refuses the
+    # rehearsal's date on a record read as a ruling).
+    if asked_on != SYNTHETIC_PROVENANCE_DATE and not in_ruling_window(asked_on):
+        raise AnswerRefusedError("asked_on is before PHASE_OPENING_DATE or after today")
+
+
+def _notes_line_for(item: str, label: str, typed: str | None, flagged: bool) -> str:
+    """The right-hand side of the notes line, or AnswerRefusedError."""
+    if label == OTHER_LABEL:
+        if flagged:
+            if typed is not None:
+                try:
+                    encode_notes(typed)
+                except NotesNotRepresentableError:
+                    return NOT_REPRESENTABLE
+                raise AnswerRefusedError(f"{item}: text flagged not representable is representable")
+            return NOT_REPRESENTABLE
+        if typed is None or not typed.strip():
+            raise AnswerRefusedError(f"{item}: Other without text")
+        try:
+            return f'"{encode_notes(typed)}"'
+        except NotesNotRepresentableError as error:
+            raise AnswerRefusedError(f"{item}: {error}") from error
+    if flagged:
+        raise AnswerRefusedError(f"{item}: NOT REPRESENTABLE beside a label other than Other")
+    if label not in OFFERED_OPTIONS[item]:
+        raise AnswerRefusedError(f"{item}: label {label!r} is neither offered nor Other")
+    if typed is not None:
+        raise AnswerRefusedError(f"{item}: text beside the offered label {label!r}")
+    return "none"
+
+
+def apply_answers(
+    text: str,
+    answers: dict[str, tuple[str, str | None]],
+    *,
+    asked_on: str,
+    not_representable: frozenset[str] = frozenset(),
+) -> str:
+    """A new text in which each named item's question, options line and ruling body are filled:
+    the label verbatim, typed text through `encode_notes`, the provenance line with `asked_on`.
+    Pure; refuses with `AnswerRefusedError` before changing anything, and never overwrites an
+    item that is already ruled. Each item takes one label (single-select only)."""
+    _check_date(asked_on)
+    lines = _normalise(text).split("\n")
+    blocks = _item_blocks(lines)
+    bodies = _item_bodies(text)
+    if not set(not_representable) <= set(answers):
+        raise AnswerRefusedError("not_representable names an item with no answer")
+    notes_lines: dict[str, str] = {}
+    for item, (label, typed) in answers.items():
+        if item not in ITEM_IDS:
+            raise AnswerRefusedError(f"unknown item {item!r}")
+        if not isinstance(label, str):
+            raise AnswerRefusedError(SINGLE_SELECT_SHAPE_REFUSAL.format(item=item))
+        if item not in blocks:
+            raise AnswerRefusedError(f"{item}: item heading is duplicated or missing")
+        if not _is_unruled(bodies.get(item)):
+            raise AnswerRefusedError(f"{item}: already ruled, or has no ruling section")
+        start, end = blocks[item]
+        block = lines[start:end]
+        if not any(_QUESTION_LINE_RE.match(line) for line in block):
+            raise AnswerRefusedError(f"{item}: no question line to fill")
+        if not any(_OPTIONS_LINE_RE.match(line) for line in block):
+            raise AnswerRefusedError(f"{item}: no options line to fill")
+        notes_lines[item] = _notes_line_for(item, label, typed, item in not_representable)
+    for item, (start, end) in sorted(blocks.items(), key=lambda pair: -pair[1][0]):
+        if item not in answers:
+            continue
+        out: list[str] = []
+        in_ruling = False
+        for line in lines[start:end]:
+            if RULING_HEADING_RE.match(line):
+                body = _ruled_body(answers[item][0], notes_lines[item], asked_on)
+                out += [line, "", body, ""]
+                in_ruling = True
+                continue
+            if in_ruling:
+                continue
+            if _QUESTION_LINE_RE.match(line):
+                out.extend(f"{_QUESTION_PREFIX}{QUESTIONS[item]}".split("\n"))
+                continue
+            if _OPTIONS_LINE_RE.match(line):
+                line = f"{_OPTIONS_PREFIX}{_expected_options_line(item)}"
+            out.append(line)
+        lines[start:end] = out
+    return "\n".join(lines)

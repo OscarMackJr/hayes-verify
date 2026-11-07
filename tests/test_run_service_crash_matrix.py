@@ -9076,7 +9076,9 @@ def test_the_enumeration_pins_resolve_what_this_interpreter_has() -> None:
 # or keyword) whose folded string has a listed name or `traceback` as a dot-separated part
 # (`"f_back.f_locals"`).
 # Docstrings, comments and other string constants are never inspected. The sweep also flags an
-# import of `pdb` or `bdb`, the name `breakpoint` and `traceback` as an attribute (D50-06). A
+# import of `pdb` or `bdb`, the name `breakpoint` and `traceback` as an attribute (D50-06).
+# Under R50-15 (CR50-W3) it also flags `breakpoint` and `breakpointhook` as attributes, and a
+# call argument whose folded string has `pdb`, `bdb` or `breakpoint` as a dot-separated part. A
 # field string held in a variable (QR44-04, the R44-82 class) is accepted by D50-06 ("Widen,
 # accept the rest"), and any other spelling stays open. `f_globals` stays 44-18's
 # (`NAMESPACE_ATTRIBUTES`); `inspect` stays 44-20's. SC5 is still not met for rows 84-85
@@ -9110,6 +9112,8 @@ FRAME_INTROSPECTION_MODULE: Final[str] = "traceback"
 # D50-06 (T-44-119): the debugger modules, the `breakpoint` name and `traceback` as an attribute.
 DEBUGGER_MODULES: Final[tuple[str, ...]] = ("pdb", "bdb")
 BREAKPOINT_NAME: Final[str] = "breakpoint"
+# CR50-W3, R50-15: `sys.breakpointhook`, flagged as an attribute beside `breakpoint`.
+BREAKPOINT_HOOK_NAME: Final[str] = "breakpointhook"
 TRACEBACK_ATTRIBUTE: Final[str] = FRAME_INTROSPECTION_MODULE
 TRACKED_SRC_FRAME_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
 # PR44-01: one source per listed name and per site kind; each must give exactly one site.
@@ -9154,15 +9158,19 @@ def _frame_introspection(tree: ast.Module) -> list[tuple[str, str, str]]:
     """PR44-01, R44-96, R44-100, R44-102: every listed frame or traceback spelling in `tree`, as
     sorted `(owner, kind, text)`. `attribute` and `name`, an attribute or a name in
     `FRAME_INTROSPECTION_NAMES`, and also (D50-06, R50-08) `traceback` as an attribute
-    (`TRACEBACK_ATTRIBUTE`) and the name `breakpoint` (`BREAKPOINT_NAME`); `import`, an import
-    of `traceback` or of a listed name, and also (D50-06, R50-08) an import of a debugger module
-    in `DEBUGGER_MODULES` (`pdb`, `bdb`) by its first dotted part;
+    (`TRACEBACK_ATTRIBUTE`) and the name `breakpoint` (`BREAKPOINT_NAME`), and also (R50-15,
+    CR50-W3) `breakpoint` and `breakpointhook` (`BREAKPOINT_HOOK_NAME`) as attributes;
+    `import`, an import of `traceback` or of a listed name, and also (D50-06, R50-08) an
+    import of a debugger module in `DEBUGGER_MODULES` (`pdb`, `bdb`) by its first dotted part;
     `pattern`, a class pattern with a listed keyword; `string-argument`, a call argument
     (positional or keyword) whose folded string has a listed name or `traceback` as a
-    dot-separated part. String constants are read only as call arguments, so docstrings are
-    never sites."""
+    dot-separated part, and also (R50-15, CR50-W3) `pdb`, `bdb` or `breakpoint`. String
+    constants are read only as call arguments, so docstrings are never sites."""
     listed = set(FRAME_INTROSPECTION_NAMES)
-    matched = listed | {FRAME_INTROSPECTION_MODULE}
+    breakpoints = {name for name in (BREAKPOINT_NAME, BREAKPOINT_HOOK_NAME) if name}
+    matched = listed | {FRAME_INTROSPECTION_MODULE} | {
+        name for name in (*DEBUGGER_MODULES, BREAKPOINT_NAME) if name
+    }
     found: list[tuple[str, str, str]] = []
     for top in tree.body:
         owner = getattr(top, "name", "<module>")
@@ -9192,6 +9200,8 @@ def _frame_introspection(tree: ast.Module) -> list[tuple[str, str, str]]:
                 found.append((owner, "name", ast.unparse(node)))
             if isinstance(node, ast.Attribute) and node.attr == TRACEBACK_ATTRIBUTE:
                 found.append((owner, "attribute", ast.unparse(node)))
+            if isinstance(node, ast.Attribute) and node.attr in breakpoints:
+                found.append((owner, "attribute", ast.unparse(node)))
             if isinstance(node, ast.MatchClass) and listed & set(node.kwd_attrs):
                 found.append((owner, "pattern", ast.unparse(node)))
             if isinstance(node, ast.Call) and any(
@@ -9206,8 +9216,10 @@ def test_no_other_tracked_src_module_introspects_frames() -> None:
     """PR44-01, R44-96, R44-100, R44-102 (orchestrator selections under R44-95): no tracked src
     file other than the entry module uses a listed frame or traceback spelling (the allowlist is
     empty). The sweep also flags a `pdb` or `bdb` import, the name `breakpoint` and `traceback`
-    as an attribute (D50-06); a field string held in a variable is accepted by D50-06, and any
-    other spelling stays open. Each sample gives exactly one site, and
+    as an attribute (D50-06), and (R50-15, CR50-W3) `breakpoint` and `breakpointhook` as
+    attributes and a string argument with a `pdb`, `bdb` or `breakpoint` part; a field string
+    held in a variable is accepted by D50-06, and any other spelling stays open. Each sample
+    gives exactly one site, and
     every listed name has a sample. It reads only what `git ls-files` lists."""
     labels = {label for label, _ in FRAME_INTROSPECTION_SAMPLES}
     assert set(FRAME_INTROSPECTION_NAMES) <= labels
@@ -9249,6 +9261,47 @@ def test_the_widened_frame_rules_are_load_bearing(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setitem(namespace, "TRACEBACK_ATTRIBUTE", "")
     for source in spellings:
         assert _frame_introspection(ast.parse(source)) == [], source
+
+
+# CR50-W3, R50-15 ("the five variants become new must-fail cases"): each attribute or
+# string-argument spelling of a debugger module, `breakpoint` or `breakpointhook`, with the one
+# site it must give.
+DEBUGGER_VARIANT_SAMPLES: Final[tuple[tuple[str, tuple[str, str, str]], ...]] = (
+    ("builtins.breakpoint()", ("<module>", "attribute", "builtins.breakpoint")),
+    (
+        'importlib.import_module("pdb").set_trace()',
+        ("<module>", "string-argument", "importlib.import_module('pdb')"),
+    ),
+    ('__import__("pdb").set_trace()', ("<module>", "string-argument", "__import__('pdb')")),
+    (
+        'getattr(builtins, "breakpoint")()',
+        ("<module>", "string-argument", "getattr(builtins, 'breakpoint')"),
+    ),
+    ("sys.breakpointhook()", ("<module>", "attribute", "sys.breakpointhook")),
+)
+
+
+def test_the_debugger_variant_spellings_are_sites() -> None:
+    """CR50-W3, R50-15: each of the five debugger variants gives exactly its one site."""
+    for source, site in DEBUGGER_VARIANT_SAMPLES:
+        assert _frame_introspection(ast.parse(source)) == [site], source
+
+
+def test_the_debugger_variant_rules_are_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CR50-W3, R50-15: each debugger variant gives its one site; with `DEBUGGER_MODULES`,
+    `BREAKPOINT_NAME` and `BREAKPOINT_HOOK_NAME` rebound empty on the module's globals, each
+    gives none; after the rebinding is undone, each gives its site again."""
+    for source, site in DEBUGGER_VARIANT_SAMPLES:
+        assert _frame_introspection(ast.parse(source)) == [site], source
+    namespace = globals()
+    monkeypatch.setitem(namespace, "DEBUGGER_MODULES", ())
+    monkeypatch.setitem(namespace, "BREAKPOINT_NAME", "")
+    monkeypatch.setitem(namespace, "BREAKPOINT_HOOK_NAME", "")
+    for source, _ in DEBUGGER_VARIANT_SAMPLES:
+        assert _frame_introspection(ast.parse(source)) == [], source
+    monkeypatch.undo()
+    for source, site in DEBUGGER_VARIANT_SAMPLES:
+        assert _frame_introspection(ast.parse(source)) == [site], source
 
 
 # ---------------------------------------------------------------------------------------------

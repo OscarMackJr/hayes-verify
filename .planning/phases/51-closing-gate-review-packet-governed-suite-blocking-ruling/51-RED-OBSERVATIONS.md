@@ -821,3 +821,50 @@ lowest among the shards with room), as pre-registered. After the row: shard-3 re
 755 margin 396. The path is appended at the end of shard-3's `files` (its sorted position); the
 estimate row sits in sorted position after `tests/test_v61_closing_gate.py`. numstat:
 `suite_shards.json` 2 added 1 removed (the comma line), `suite_estimates.json` 5 added 0 removed.
+
+## 51-05 Task 2
+
+`suite_state`, `render_suite_section`, `suite_figure_problems`, `ems_section_state`,
+`render_ems_section` and `ems_figure_problems` were added to `tests/v61_closing_packet.py`, with
+three tests. The measurement record in the tests is the committed Phase 45 record reshaped in
+memory (phase `51`, run commit `51` repeated twenty times); the EMS records are the committed
+check's own synthetic texts (`_text`, `_taken`, `_not_performed`), loaded by SourceFileLoader
+with bytecode writing off. No record of this phase exists or was written.
+
+The mismatch record is quoted whole and cited by the blob id of its bytes, not by a commit:
+51-10 commits it in the same records commit as the packet, so the packet cannot name that
+commit. `block_problems` checks such a block (`BLOB_QUOTES`) against the file's blob at HEAD.
+
+First run of `tests/test_v61_closing_packet.py`: `7 passed in 1.94s`. ruff then reported two
+FLY002 findings in the new test file (a string join); both were rewritten by hand as f-strings.
+
+Planted-defect RED, by the scratch script `p51-05-red.py` (scratchpad, not committed). Each plant
+is set in memory through `pytest.MonkeyPatch()` and undone in `finally`; the named test is called
+directly. Output, verbatim:
+
+```
+baseline test_the_suite_figure_judge_is_load_bearing: passed
+baseline test_the_packet_renders_identically_before_and_after_ems_record_1: passed
+baseline test_the_ems_section_quotes_the_committed_check_verdict: passed
+ignores-ceiling-list (_measured_figs) -> test_the_suite_figure_judge_is_load_bearing: FAILED at line 330: assert over_figs["suite_shards_at_or_over_ceiling"] == "shard-4"
+skips-ceiling-consistency (_measured_run) -> test_the_suite_figure_judge_is_load_bearing: FAILED at line 342: assert p.suite_figure_problems(over, _json(unlisted), None) == [
+judge-always-empty (suite_figure_problems) -> test_the_suite_figure_judge_is_load_bearing: FAILED at line 294: assert p.suite_figure_problems(pending, measured_json, None) == [
+ignores-mismatch (suite_state) -> test_the_suite_figure_judge_is_load_bearing: FAILED at line 287: assert p.suite_state(None, SYNTHETIC_MISMATCH) == "MISMATCH"
+ems-keyed-on-record-1 (render_ems_section) -> test_the_packet_renders_identically_before_and_after_ems_record_1: FAILED at line 411: assert rendered["before"] == rendered["after"]
+drops-differs-lines (_ems_figs) -> test_the_ems_section_quotes_the_committed_check_verdict: FAILED at line 447: assert _figs(section) == rows
+restored test_the_suite_figure_judge_is_load_bearing: passed
+restored test_the_packet_renders_identically_before_and_after_ems_record_1: passed
+restored test_the_ems_section_quotes_the_committed_check_verdict: passed
+```
+
+Each plant trips its own assertion:
+
+- the ceiling list ignored: the 3600.5 s case;
+- the ceiling consistency check skipped: the unlisted-record case;
+- the judge always `[]`: the first non-empty expectation;
+- the mismatch record ignored: the MISMATCH state;
+- the EMS section keyed on record 1: the byte-identical F-stability assertion;
+- the DIFFERS lines dropped: the EMS verdict rows.
+
+The porcelain count was 270 before and after the script, and the sha256 of both Python files was
+unchanged.

@@ -11,8 +11,12 @@ each record's state and compares the printed blocks.
 
 ## Command prepared for the developer (agent-prepared text)
 
-Not written by the 51-04 executor, whose dispatch forbids it to prepare the command. The
-orchestrator writes here the one-line command of 51-RESEARCH.md section 4.1, in a fence.
+Written by the orchestrator under R51-14, verbatim from 51-RESEARCH.md section 4.1. The
+developer types it after `!`; no agent runs it.
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | wc -l
+```
 
 ## Record 1
 

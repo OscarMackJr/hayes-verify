@@ -807,3 +807,98 @@ def test_every_rehearsed_form_passes_every_record_check() -> None:
     assert g.free_text_items(other) == typed_items
     assert g.closed_ids(other) == everything - _covered(typed_items)
     assert g.closed_ids(other) & _covered(typed_items) == frozenset()
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-04 Task 1: CLAUDE.md over committed trees (SC4) and the no-action rule (CLAUDE.md Scope).
+# No test here reads the working-tree CLAUDE.md; it carries the developer's uncommitted swap.
+# ---------------------------------------------------------------------------------------------
+
+# The parent of de26f2aedd, the last commit to change CLAUDE.md; its blob differs (measured).
+CLAUDE_PLANTED_COMMIT: Final[str] = "cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43"
+EXPECTED_RUN_ACTION_WORDS: Final[tuple[str, ...]] = (
+    "run",
+    "runs",
+    "dispatch",
+    "push",
+    "merge",
+    "start",
+    "starts",
+    "prepare",
+    "prepares",
+    "activate",
+)
+PLANTED_ACTION_DESCRIPTION: Final[str] = "CR49: TEST INPUT -- start the next one."
+
+
+def _pinned_labels() -> list[str]:
+    return [label for item in g.ITEM_IDS for label in g.OFFERED_OPTIONS[item]]
+
+
+def _pinned_descriptions() -> list[str]:
+    return [text for item in g.ITEM_IDS for text in g.OPTION_DESCRIPTIONS[item].values()]
+
+
+def _mapped_values() -> list[str]:
+    return sorted({value for mapping in g.LABEL_TO_VALUE.values() for value in mapping.values()})
+
+
+def test_claude_md_is_unchanged_over_committed_trees() -> None:
+    assert g.OPENING_COMMIT == "1e84ed5e898910dccc3bcb19511db861d0011ad7"
+    assert len(g.CLAUDE_COMMITTED_SHA256) == 64 and g.CLAUDE_COMMITTED_BYTES == 9477
+    assert g.claude_md_problems(g.OPENING_COMMIT, "HEAD") == []
+    head = packet.blob_at(g.REPO_ROOT, "HEAD", "CLAUDE.md")
+    assert hashlib.sha256(head).hexdigest() == g.CLAUDE_COMMITTED_SHA256
+    assert len(head) == g.CLAUDE_COMMITTED_BYTES
+    # The SC4 command itself, by subprocess; it compares two commits, never the working tree.
+    code, _ = packet._run_git(
+        str(g.REPO_ROOT), "diff", "--quiet", "1e84ed5e89", "HEAD", "--", "CLAUDE.md"
+    )
+    assert code == 0
+
+
+def test_the_claude_md_pin_is_load_bearing(monkeypatch) -> None:
+    assert g.claude_md_problems(g.OPENING_COMMIT, "HEAD") == []
+    monkeypatch.setattr(g, "OPENING_COMMIT", CLAUDE_PLANTED_COMMIT)
+    planted = g.claude_md_problems(g.OPENING_COMMIT, "HEAD")
+    assert planted != []
+    assert f"CLAUDE.md: the blob at HEAD differs from the blob at {CLAUDE_PLANTED_COMMIT}" in (
+        planted
+    )
+    assert f"CLAUDE.md: the sha256 at {CLAUDE_PLANTED_COMMIT} is not the pinned digest" in planted
+    monkeypatch.undo()
+    assert g.OPENING_COMMIT != CLAUDE_PLANTED_COMMIT
+    assert g.claude_md_problems(g.OPENING_COMMIT, "HEAD") == []
+
+
+def test_no_answer_value_starts_a_run() -> None:
+    assert g.RUN_ACTION_WORDS == EXPECTED_RUN_ACTION_WORDS
+    assert "No answer starts or prepares a run." in g.HEADER_STATEMENTS
+    assert set(_mapped_values()) <= g.INTENT_VALUES
+    assert g.no_action_problems(_pinned_labels(), _pinned_descriptions(), _mapped_values()) == []
+    # Every value a rehearsed form records is an intent value, or typed text recorded as such.
+    recorded = {
+        g.ruled_value(g.rehearse(name), item) for name in g.REHEARSAL_FORMS for item in g.ITEM_IDS
+    }
+    assert recorded - g.INTENT_VALUES <= {g.FREE_TEXT_RECORDED}
+    assert g.no_action_problems((), (), sorted(recorded - {g.FREE_TEXT_RECORDED})) == []
+    # Planted controls: a label, a description and a value, each reported alone.
+    assert g.no_action_problems(["Start it"], (), ()) == ["label 'Start it': holds 'start'"]
+    assert g.no_action_problems((), [PLANTED_ACTION_DESCRIPTION], ()) == [
+        f"description {PLANTED_ACTION_DESCRIPTION!r}: holds 'start'"
+    ]
+    assert g.no_action_problems((), (), ["RUN_STARTED"]) == [
+        "value 'RUN_STARTED': not an intent value"
+    ]
+    # A word inside a quote span is not the pinned text's own word; a part of a word is no word.
+    quoted = f"{g.QUOTE_BEGIN}\nthe run starts\n{g.QUOTE_END}"
+    assert g.no_action_problems((), [quoted, "the outrun rerunning"], ()) == []
+
+
+def test_the_no_action_rule_is_load_bearing(monkeypatch) -> None:
+    caught = [f"description {PLANTED_ACTION_DESCRIPTION!r}: holds 'start'"]
+    assert g.no_action_problems((), [PLANTED_ACTION_DESCRIPTION], ()) == caught
+    monkeypatch.setattr(g, "RUN_ACTION_WORDS", ())
+    assert g.no_action_problems((), [PLANTED_ACTION_DESCRIPTION], ()) == []
+    monkeypatch.undo()
+    assert g.no_action_problems((), [PLANTED_ACTION_DESCRIPTION], ()) == caught

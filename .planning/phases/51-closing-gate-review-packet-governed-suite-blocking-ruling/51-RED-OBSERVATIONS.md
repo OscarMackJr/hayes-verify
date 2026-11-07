@@ -648,3 +648,31 @@ process per plant, one node id, nothing on disk edited). Each run's final line w
    `AssertionError: ('other-free-text', 'SELFKEY')`. `1 failed in 0.42s`.
 
 `grep -c '^def test_' tests/test_v61_closing_gate.py`: `19` (10 + 5 + 4, cap 40).
+
+## 51-04 Task 1 -- CLAUDE.md over committed trees and the no-action rule
+
+P0 `6f51051f99`, N0 `268` (pre-registered, reproduced). Pre-registered figures reproduced:
+`SC4=0`; `1e84ed5e89` resolves to `1e84ed5e898910dccc3bcb19511db861d0011ad7`; `git show
+HEAD:CLAUDE.md | sha256sum` printed `615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1`
+and `| wc -c` printed `9477`; CLAUDE.md last touched at `de26f2aedd`; `git diff --quiet
+de26f2aedd~1 de26f2aedd -- CLAUDE.md` printed `D=1`; `de26f2aedd~1` is
+`cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43`.
+
+Pinned text: no offered label (75) or description (75) holds a RUN_ACTION_WORDS word, so nothing
+was reworded and QUESTIONS_DIGEST is unchanged.
+
+In-memory legs (scratch probe, writes nothing), verbatim:
+
+```
+pinned labels 75 descriptions 75 values 5
+no_action_problems over pinned text: []
+claude_md_problems(OPENING_COMMIT, HEAD): []
+planted opening cf5e3de3f1 -> CLAUDE.md: the blob at HEAD differs from the blob at cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43
+planted opening cf5e3de3f1 -> CLAUDE.md: the sha256 at cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43 is not the pinned digest
+planted opening cf5e3de3f1 -> CLAUDE.md: 7646 bytes at cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43, pinned 9477
+planted description armed: ["description 'CR49: TEST INPUT -- start the next one.': holds 'start'"]
+planted description, RUN_ACTION_WORDS emptied: []
+restored: ["description 'CR49: TEST INPUT -- start the next one.': holds 'start'"]
+```
+
+Gate test file after the four new tests: `23 passed in 6.44s`.

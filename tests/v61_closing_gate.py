@@ -19,6 +19,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import datetime
+import hashlib
 import re
 from pathlib import Path
 from typing import Final
@@ -1525,3 +1526,81 @@ def rehearse(name: str) -> str:
         if part:
             text = apply_answers(text, part, asked_on=SYNTHETIC_PROVENANCE_DATE)
     return text
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-04 Task 1: SC4 over committed trees (D46-08, D46-09 carried) and the no-action rule
+# (CLAUDE.md Scope). Nothing here reads the working tree: CLAUDE.md is compared as committed
+# blobs at named commits only.
+# ---------------------------------------------------------------------------------------------
+
+OPENING_COMMIT: Final[str] = "1e84ed5e898910dccc3bcb19511db861d0011ad7"
+CLAUDE_COMMITTED_SHA256: Final[str] = (
+    "615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1"
+)
+CLAUDE_COMMITTED_BYTES: Final[int] = 9477
+CLAUDE_RELATIVE_PATH: Final[str] = "CLAUDE.md"
+
+
+def claude_md_problems(opening: str, later: str) -> list[str]:
+    """Problems of CLAUDE.md as committed at `opening` and at `later` (a commit or HEAD): the two
+    blobs differ, or either blob's SHA-256 or byte count is not the pin. Reads committed blobs
+    with `blob_at` only, never the working tree."""
+    blobs = {
+        commit: packet46.blob_at(REPO_ROOT, commit, CLAUDE_RELATIVE_PATH)
+        for commit in (opening, later)
+    }
+    problems: list[str] = []
+    if blobs[opening] != blobs[later]:
+        problems.append(f"CLAUDE.md: the blob at {later} differs from the blob at {opening}")
+    for commit in dict.fromkeys((opening, later)):
+        blob = blobs[commit]
+        if hashlib.sha256(blob).hexdigest() != CLAUDE_COMMITTED_SHA256:
+            problems.append(f"CLAUDE.md: the sha256 at {commit} is not the pinned digest")
+        if len(blob) != CLAUDE_COMMITTED_BYTES:
+            problems.append(
+                f"CLAUDE.md: {len(blob)} bytes at {commit}, pinned {CLAUDE_COMMITTED_BYTES}"
+            )
+    return problems
+
+
+# Whole words no offered label or description may hold outside a quote span; compared without
+# case. A recorded value must be one of INTENT_VALUES.
+RUN_ACTION_WORDS: tuple[str, ...] = (
+    "run",
+    "runs",
+    "dispatch",
+    "push",
+    "merge",
+    "start",
+    "starts",
+    "prepare",
+    "prepares",
+    "activate",
+)
+
+
+def _action_word_hits(text: str) -> list[str]:
+    scope = outside_spans(text)
+    return [
+        word
+        for word in RUN_ACTION_WORDS
+        if re.search(r"\b" + re.escape(word) + r"\b", scope, re.IGNORECASE) is not None
+    ]
+
+
+def no_action_problems(options, descriptions, values) -> list[str]:
+    """Pure: each label or description holding a RUN_ACTION_WORDS word outside a quote span, and
+    each value outside INTENT_VALUES."""
+    problems = [
+        f"label {label!r}: holds {word!r}" for label in options for word in _action_word_hits(label)
+    ]
+    problems += [
+        f"description {text!r}: holds {word!r}"
+        for text in descriptions
+        for word in _action_word_hits(text)
+    ]
+    problems += [
+        f"value {value!r}: not an intent value" for value in values if value not in INTENT_VALUES
+    ]
+    return problems

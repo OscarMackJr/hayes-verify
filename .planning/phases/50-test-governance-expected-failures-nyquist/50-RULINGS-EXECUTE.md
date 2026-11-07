@@ -333,3 +333,24 @@ with `import os` prepended, `x` is the `os` module.
 **Free-text notes (verbatim):** none
 
 Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-07.
+
+## R50-27, header "Self-key"
+
+**Context.** The round-4 plan check of the uncommitted 50-15 (HEAD 30389dd2b6) reported blocker B1.
+The orchestrator reproduced it at HEAD: `namespace = globals()` then
+`x = globals()["namespace"].get("o" + "s")` gives `[]` from rule (c), and, run with `import os`
+prepended, `x` is the `os` module.
+
+**Question as asked:** The round-4 plan check of 50-15 confirmed every figure of the P0 revert and the R50-26 class-body rule, and found no surviving class-body escape. It did find another escape that predates Phase 50 and that P0, HEAD and the plan all miss: reading a namespace back out of itself by key, e.g. `namespace = globals(); x = globals()["namespace"].get("o"+"s")` (also `locals()[...]`, `vars()[...]`, `namespace["namespace"]`). The orchestrator reproduced it: rule (c) gives [] and the code reaches os. This is the fifth escape family found in rule (c) in five review/check rounds. The pattern suggests a structural limit: rule (c) is a denylist of shapes, and each round finds another shape it doesn't list. The real store module does none of this (keys checked at run_service_store.py:206-334). How should 50-15 proceed?
+
+**Options offered, in order:**
+
+- `Execute 50-15 now; carry this to 51 (Recommended)` -- "Recommended to stop the round-by-round widening. 50-15 runs as checked (P0 revert + R50-26). The self-key escape is carried to the Phase 51 packet as an open Critical that predates Phase 50, together with the structural finding and a proposal to replace the denylist with an allowlist (the store module's namespace use limited to the exact shapes it uses today), for you to scope there. HTST-04 is recorded as not fully closed."
+- `Add another fail-closed check` -- "50-15 also refuses a literal subscript key equal to a namespace-bound name, and refuses `locals()`/`vars()` outright, with must-fail plants. The real store module would still give []. Expect another plan check, and possibly another family."
+- `Switch to an allowlist in 50-15` -- "Re-plan 50-15: drop the denylist rule (c) and replace it with an allowlist, where the store module may use a namespace only in the exact shapes it uses today, and anything else fails. A larger redesign, with its own plan check and review rounds, inside Phase 50."
+
+**Option selected (verbatim):** "Execute 50-15 now; carry this to 51 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-07.

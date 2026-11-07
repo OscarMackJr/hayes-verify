@@ -472,3 +472,234 @@ def test_the_ems_section_quotes_the_committed_check_verdict() -> None:
     one_only = ems._text(taken, ems._not_performed())
     found = p.ems_figure_problems(packet_equal, measured_json, None, one_only)
     assert len(found) == 1 and found[0].startswith(f"{EMS}: the EMS record check reports ")
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-06 Task 3: the per-item sections (HGATE-01, SC1, D46-07). Each covered id is quoted from its
+# source with its outcome line; the title, covered ids and question are gate-derived blocks. The
+# planted defects below are edits of in-memory copies of the rendered text.
+# ---------------------------------------------------------------------------------------------
+
+PLAN_QUALIFIERS: Final[tuple[str, ...]] = (
+    "fixed in Phase 51 (51-01)",
+    "closed by record",
+    "accepted by developer ruling",
+    "carried open by developer ruling",
+    "open, carried by developer ruling R50-30",
+    "orchestrator pick, not a developer ruling",
+    "agent reading, not confirmed by the developer",
+    "developer's own uncommitted change",
+)
+Q11_LABEL: Final[str] = "(orchestrator under R44-95)"
+
+
+@functools.cache
+def _sections() -> str:
+    return p.render_item_sections()
+
+
+@functools.cache
+def _section_sweep() -> tuple[str, ...]:
+    return tuple(p.packet_problems(_sections()))
+
+
+def _section_of(text: str, item: str) -> str:
+    lines = text.split("\n")
+    heading = p.SECTION_HEADING_PREFIX + item
+    if lines.count(heading) != 1:
+        return ""
+    first = lines.index(heading)
+    prefix = p.SECTION_HEADING_PREFIX
+    rest = [n for n in range(first + 1, len(lines)) if lines[n].startswith(prefix)]
+    return "\n".join(lines[first:rest[0] if rest else len(lines)]).rstrip("\n")
+
+
+def _end_line(lines: list[str], kind: str, ident: str) -> int:
+    marker = f"**End of {kind} {ident}.**"
+    return lines.index(marker) if marker in lines else -1
+
+
+def section_coverage_problems(text: str) -> list[str]:
+    """Each item's section holds its three gate-derived blocks and, for each id of COVERS[item]
+    in COVERS order, its quote (and outcome-record quote) followed by its one outcome line."""
+    problems: list[str] = []
+    for item in g.ITEM_IDS:
+        section = _section_of(text, item)
+        if not section:
+            problems.append(f"{item}: no single section")
+            continue
+        lines = section.split("\n")
+        blocks = p.find_quote_blocks(section)
+        derived = [block.ident for block in blocks if block.kind == "derived"]
+        if derived != [p.gate_derived_id(field, item) for field in p.GATE_DERIVED_FIELDS]:
+            problems.append(f"{item}: gate-derived blocks {derived}")
+        quoted = [block.ident for block in blocks if block.ident.startswith("ID-")]
+        if quoted != [p.quote_id(ident) for ident in g.COVERS[item]]:
+            problems.append(f"{item}: quoted ids are not COVERS[{item}] in order")
+        for label in (p.COVERS_LABEL, p.QUESTION_LABEL):
+            if lines.count(label) != 1:
+                problems.append(f"{item}: {label} occurs {lines.count(label)} times")
+        for ident in g.COVERS[item]:
+            end = _end_line(lines, "quote", p.quote_id(ident))
+            if ident in p.OUTCOME_RECORD_QUOTES:
+                out = _end_line(lines, "quote", p.quote_id(ident, "OUT"))
+                end = out if out == -1 or out > end else -1
+            row = p.OUTCOME_ROWS[ident]
+            expected = p.outcome_line(row[1], row[2])
+            if end == -1 or end + 1 >= len(lines) or lines[end + 1] != expected:
+                problems.append(f"{item}: {ident} is not quoted with its outcome line")
+    return problems
+
+
+def test_every_item_section_quotes_each_covered_id() -> None:
+    text = _sections()
+    assert section_coverage_problems(text) == []
+    covered = [ident for item in g.ITEM_IDS for ident in g.COVERS[item]]
+    assert sorted(covered + list(g.DISCLOSURE_ONLY)) == sorted(p.OUTCOME_ROWS)
+    assert len(p.ID_OUTCOMES) == len(p.OUTCOME_ROWS) == 216
+    assert len(p.ITEM_QUOTES) == 216 + len(p.OUTCOME_RECORD_QUOTES)
+    assert set(p.OUTCOME_RECORD_QUOTES) <= {
+        row[0] for row in p.ID_OUTCOMES if row[3] == p.DEBT_PATH
+    }
+    # Planted: R50-27's quote dropped, and two ids of one item swapped.
+    lines = text.split("\n")
+    begin = next(n for n, line in enumerate(lines) if "(quote ID-R50-27):**" in line)
+    end = _end_line(lines, "quote", "ID-R50-27")
+    dropped = "\n".join(lines[:begin] + lines[end + 1:])
+    assert section_coverage_problems(dropped) == [
+        "SELFKEY: quoted ids are not COVERS[SELFKEY] in order",
+        "SELFKEY: R50-27 is not quoted with its outcome line",
+    ]
+    first, second = (p.quote_id(ident) for ident in g.COVERS["IN48"][:2])
+    swapped = text.replace(f"quote {first})", "quote SWAP)")
+    swapped = swapped.replace(f"quote {first}.", "quote SWAP.")
+    swapped = swapped.replace(f"quote {second})", f"quote {first})")
+    swapped = swapped.replace(f"quote {second}.", f"quote {first}.")
+    swapped = swapped.replace("quote SWAP)", f"quote {second})")
+    swapped = swapped.replace("quote SWAP.", f"quote {second}.")
+    assert "IN48: quoted ids are not COVERS[IN48] in order" in section_coverage_problems(swapped)
+
+
+def test_every_quote_block_equals_its_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _sections()
+    blocks = p.find_quote_blocks(text)
+    quotes = [block for block in blocks if block.kind == "quote"]
+    derived = [block for block in blocks if block.kind == "derived"]
+    assert [block.ident for block in quotes] == [
+        quote
+        for item in g.ITEM_IDS
+        for ident in g.COVERS[item]
+        for quote in (p.quote_id(ident), p.quote_id(ident, "OUT"))
+        if quote in p.ITEM_QUOTES
+    ]
+    assert len(quotes) == len(p.ITEM_QUOTES) - len(g.DISCLOSURE_ONLY)
+    assert len(derived) == len(g.ITEM_IDS) * len(p.GATE_DERIVED_FIELDS)
+    assert all(p.QUOTES[ident] == p.ITEM_QUOTES[ident] for ident in p.ITEM_QUOTES)
+    assert [problem for problem in _section_sweep() if problem.startswith("blocks: ")] == []
+    # Planted, on the SELFKEY section: one byte of a quote body, one byte of a derived body.
+    section = p.render_item_section("SELFKEY")
+    assert p.block_problems(section) == []
+    quote_body = "> - R50-27-SELF-KEY An open Critical"
+    assert section.count(quote_body) == 1
+    edited = section.replace(quote_body, "> - R50-27-SELF-KEY An open critical")
+    assert p.block_problems(edited) == [
+        "quote ID-R50-27: body differs from its source at cited commit",
+        "quote ID-R50-27: body differs from its source at HEAD",
+    ]
+    title = "> " + g.ITEM_TITLES["SELFKEY"]
+    edited = section.replace(title, title[:-1] + title[-1].upper())
+    assert p.block_problems(edited) == [  # the question line starts with the title
+        "derived TITLE-SELFKEY: body differs from the gate module",
+        "derived QUESTION-SELFKEY: body differs from the gate module",
+    ]
+    unknown = section.replace("by gate:TITLE[SELFKEY]", "by regex:TITLE[SELFKEY]")
+    assert p.block_problems(unknown) == [p.DERIVED_PROBLEM.format(name="derived TITLE-SELFKEY")]
+    # The v6.1 derived kind is load-bearing: disarmed, every derived block is a problem again.
+    monkeypatch.setattr(p, "DERIVED_ARMED", False)
+    assert p.block_problems(section) == [
+        p.DERIVED_PROBLEM.format(name=f"derived {p.gate_derived_id(field, 'SELFKEY')}")
+        for field in p.GATE_DERIVED_FIELDS
+    ]
+    monkeypatch.undo()
+    assert p.block_problems(section) == []
+
+
+def test_each_item_states_one_outcome_per_id() -> None:
+    assert p.OUTCOME_WORDS == ("fixed", "recorded", "developer-accepted")
+    assert set(PLAN_QUALIFIERS) <= set(p.OUTCOME_QUALIFIERS)
+    assert len(set(p.OUTCOME_QUALIFIERS)) == len(p.OUTCOME_QUALIFIERS)
+    assert {p.fixed_under(requirement) for requirement in p.FIX_REQUIREMENTS} <= set(
+        p.OUTCOME_QUALIFIERS
+    )
+    assert p.assessment_problems("\n".join(p.OUTCOME_QUALIFIERS)) == []
+    text = _sections()
+    outcome_lines: list[str] = []
+    for item in g.ITEM_IDS:
+        found = [
+            line
+            for line in _section_of(text, item).split("\n")
+            if line.startswith(p.OUTCOME_PREFIX)
+        ]
+        assert len(found) == len(g.COVERS[item]), item
+        outcome_lines += found
+    for line in outcome_lines:
+        outcome, _, qualifier = line.removeprefix(p.OUTCOME_PREFIX).partition(p.OUTCOME_SEPARATOR)
+        assert outcome in p.OUTCOME_WORDS, line
+        assert qualifier in p.OUTCOME_QUALIFIERS, line
+    assert p.assessment_problems("\n".join(outcome_lines)) == []
+    assert p.assessment_problems(p.outcome_line("recorded", "harmless")) == [
+        "assessment word: harmless"
+    ]
+    rows = p.OUTCOME_ROWS
+    # OD51-01: the R50-30 rows are quoted open.
+    for ident in ("T-50-114", "T-50-115", "T-50-122"):
+        assert rows[ident][1:3] == ("recorded", "open, carried by developer ruling R50-30")
+    # R51-04, D51-13: the twelve further picks and the eight Q11 picks are orchestrator picks.
+    q11 = [g.COVERS[item][0] for item in g.Q11_ITEMS]
+    for ident in (*g.R51_04_PICKS, *q11):
+        assert rows[ident][1:3] == ("recorded", "orchestrator pick, not a developer ruling")
+    for item in g.Q11_ITEMS:
+        body = "\n".join(p._quote_lines(p.quote_id(g.COVERS[item][0])))
+        assert (Q11_LABEL in body) == (item != "Q_R44_118"), item
+    assert rows["W4"][1:3] == ("recorded", "developer's own uncommitted change")
+    # SELFKEY: fixed in 51-01, the earliest commit holding the allowlist rule.
+    assert rows["R50-27"][1:3] == ("fixed", "fixed in Phase 51 (51-01)")
+    commit = p.earliest_commit_holding(p.REPO_ROOT, p.SELFKEY_FIX_PATH, p.SELFKEY_FIX_MARKER)
+    subject = packet46._git_out(p.REPO_ROOT, "log", "-1", "--format=%s", commit)
+    assert subject.decode("utf-8").startswith(f"test({p.SELFKEY_FIX_PLAN}): ")
+
+
+def test_the_item_sections_pass_every_packet_sweep() -> None:
+    assert list(_section_sweep()) == []
+
+
+def test_the_pinned_form_blanking_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    pinned = "\n".join(
+        [
+            p.SECTION_HEADING_PREFIX + "G_V60_GATE",
+            p.outcome_line("developer-accepted", "accepted by developer ruling"),
+            p.outcome_line("fixed", "fixed in Phase 51 (51-01)"),
+        ]
+    )
+    loose = "\n".join(
+        [
+            p.SECTION_HEADING_PREFIX + "G_V60_GATE and more",
+            p.outcome_line("developer-accepted", "accepted by developer ruling") + " today",
+            p.outcome_line("fixed", "fixed in Phase 51 (51-02)"),
+        ]
+    )
+    expected = [
+        "numbers: line 1: unmeasured number: ## Section G_V60_GATE",
+        (
+            "numbers: line 3: unmeasured number: **Outcome (agent-prepared reading):** fixed -- "
+            "fixed in Phase 51 (51-01)"
+        ),
+        "no-ruling: ruling claim: developer-accepted",
+        "no-ruling: ruling claim: accepted by developer",
+    ]
+    assert _problems(pinned) == []
+    assert len(_problems(loose)) == 4
+    monkeypatch.setattr(p, "PINNED_FORMS_ARMED", False)
+    assert _problems(pinned) == expected
+    monkeypatch.undo()
+    assert _problems(pinned) == []

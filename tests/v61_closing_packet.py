@@ -208,6 +208,13 @@ def block_problems(
     problems: list[str] = []
     for block in blocks:
         name = f"{block.kind} {block.ident}"
+        # 51-06 Task 3 (R51-17): a derived block of the v6.1 gate kind is checked by code.
+        if block.kind == "derived" and DERIVED_ARMED:
+            try:
+                problems.extend(derived_problems(name, block, repository_root))
+            except (QuoteMarkerError, OSError, KeyError, ValueError) as error:
+                problems.append(f"{name}: {error}")
+            continue
         if block.kind != "quote":
             problems.append(DERIVED_PROBLEM.format(name=name))
             continue
@@ -312,6 +319,7 @@ def number_problems(text: str, known: packet46.References) -> list[str]:
     lines = [
         "" if FIG_LINE_RE.match(line) else line for line in scannable_text(text).split("\n")
     ]
+    lines = blank_pinned_forms("\n".join(lines)).split("\n")  # 51-06 Task 3
     return unmeasured_number_problems("\n".join(lines), known)
 
 
@@ -347,6 +355,7 @@ SWEEP_FLAGS: Final[tuple[str, ...]] = (
 def no_ruling_problems(scannable: str, claude_text: str) -> list[str]:
     """The v4.1 approval words, a claim that the developer ruled, and an option marked
     `(Recommended)`: the parts of ruling_text_problems the other sweeps do not run."""
+    scannable = blank_pinned_forms(scannable)  # 51-06 Task 3
     problems = list(builder.approval_text_problems(scannable, claude_text))
     problems.extend(
         f"ruling claim: {m.group(0)}" for m in packet46.RULING_CLAIM_RE.finditer(scannable)
@@ -1113,3 +1122,187 @@ OUTCOME_RECORD_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
         if not ident.startswith("The ")
     },
 }
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-06 Task 3: the per-item packet sections. Each covered id is quoted from its ID_OUTCOMES row
+# (and, for a DEBT_ALL id a later record names, from that record too) and followed by one
+# outcome line; the item's title, covered ids and question are gate-derived blocks, read from
+# tests/v61_closing_gate.py as committed at HEAD (R51-17: the v6.1 derived kind).
+# ---------------------------------------------------------------------------------------------
+
+SECTION_HEADING_PREFIX: Final[str] = "## Section "
+COVERS_LABEL: Final[str] = "**Covers ids:**"
+QUESTION_LABEL: Final[str] = "**Question as it will be asked:**"
+OUTCOME_PREFIX: Final[str] = "**Outcome (agent-prepared reading):** "
+OUTCOME_SEPARATOR: Final[str] = " -- "
+
+
+def quote_id(ident: str, prefix: str = "ID") -> str:
+    """The quote id of a carried id: `ID-` (its source) or `OUT-` (its outcome record), then the
+    id with every run of other characters than letters and digits made one hyphen."""
+    return f"{prefix}-" + re.sub(r"[^A-Za-z0-9]+", "-", ident).strip("-")
+
+
+def outcome_line(outcome: str, qualifier: str) -> str:
+    return f"{OUTCOME_PREFIX}{outcome}{OUTCOME_SEPARATOR}{qualifier}"
+
+
+OUTCOME_ROWS: Final[dict[str, OutcomeRow]] = {row[0]: row for row in ID_OUTCOMES}
+ITEM_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    **{quote_id(row[0]): (row[3], row[4], row[5]) for row in ID_OUTCOMES},
+    **{quote_id(ident, "OUT"): source for ident, source in OUTCOME_RECORD_QUOTES.items()},
+}
+# QUOTES is the packet's quote table (51-05: "filled by later plans"); the item quotes join it.
+QUOTES.update(ITEM_QUOTES)
+
+# The v6.1 derived kind: `gate`, over the committed gate module, three fields per item.
+DERIVED_ARMED: bool = True
+GATE_RELATIVE_PATH: Final[str] = "tests/v61_closing_gate.py"
+GATE_KIND: Final[str] = "gate"
+GATE_DERIVED_FIELDS: Final[tuple[str, ...]] = ("TITLE", "COVERS", "QUESTION")
+_GATE_LOCATOR_RE: Final[re.Pattern[str]] = re.compile(r"^([A-Z]+)\[([A-Za-z0-9_]+)\]$")
+
+
+def gate_items(field: str, item: str) -> list[str]:
+    """What a gate-derived block of `field` lists for `item`, read from the imported gate module:
+    the title; the covered ids, one per entry; the question, then each offered label with its
+    description, in order."""
+    if field == "TITLE":
+        return [g.ITEM_TITLES[item]]
+    if field == "COVERS":
+        return list(g.COVERS[item])
+    if field == "QUESTION":
+        return [
+            g.QUESTIONS[item],
+            *(
+                f"{label}{OUTCOME_SEPARATOR}{g.OPTION_DESCRIPTIONS[item][label]}"
+                for label in g.OFFERED_OPTIONS[item]
+            ),
+        ]
+    raise KeyError(f"no gate-derived field {field}")
+
+
+def gate_derived_id(field: str, item: str) -> str:
+    return f"{field}-{item}"
+
+
+def gate_derived_lines(field: str, item: str, *, repository_root: Path = REPO_ROOT) -> list[str]:
+    """A gate-derived block citing the blob id of the gate module at HEAD."""
+    data = blob_at(repository_root, "HEAD", GATE_RELATIVE_PATH)
+    return packet46.derived_lines(
+        gate_derived_id(field, item), GATE_RELATIVE_PATH, packet46.blob_id(data), GATE_KIND,
+        f"{field}[{item}]", gate_items(field, item),
+    )
+
+
+def derived_problems(name: str, block: packet46.Block, root: Path = REPO_ROOT) -> list[str]:
+    """A derived block of another kind, path, field or item; an id that is not the one its
+    locator gives; a cited id that is not the gate module's blob at HEAD; a working gate module
+    or an imported one that is not that blob; an empty body; a body that differs from the
+    gate module's values."""
+    kind, _, locator = block.where.partition(":")
+    match = _GATE_LOCATOR_RE.match(locator)
+    if kind != GATE_KIND or match is None or match.group(1) not in GATE_DERIVED_FIELDS:
+        return [DERIVED_PROBLEM.format(name=name)]
+    field, item = match.groups()
+    if item not in g.ITEM_IDS:
+        return [f"{name}: {item} is not a gate item"]
+    if block.path != GATE_RELATIVE_PATH:
+        return [f"{name}: path {block.path} is not {GATE_RELATIVE_PATH}"]
+    problems: list[str] = []
+    if block.ident != gate_derived_id(field, item):
+        problems.append(f"{name}: the id is not {gate_derived_id(field, item)}")
+    head = blob_at(root, "HEAD", GATE_RELATIVE_PATH)
+    if packet46.short(packet46.blob_id(head)) != block.commit:
+        problems.append(f"{name}: {block.commit} is not the blob of {GATE_RELATIVE_PATH} at HEAD")
+    if (root / GATE_RELATIVE_PATH).read_bytes() != head:
+        problems.append(f"{name}: {GATE_RELATIVE_PATH} differs from HEAD")
+    if Path(g.__file__).resolve() != (root / GATE_RELATIVE_PATH).resolve():
+        problems.append(f"{name}: the imported gate module is not {GATE_RELATIVE_PATH}")
+    body = packet46.unquote(block.lines)
+    if body == "":
+        problems.append(f"{name}: the derived body is empty")
+    if body != "\n".join(gate_items(field, item)):
+        problems.append(f"{name}: body differs from the gate module")
+    return problems
+
+
+# Lines of a pinned form, blanked before the number and no-ruling sweeps, as a well-formed FIG
+# line is blanked before the number sweep (51-05, R51-17): a section heading naming a gate item
+# exactly, and an outcome line holding exactly one pinned outcome word and one pinned qualifier.
+# Any other text on such a line is swept as usual.
+PINNED_FORMS_ARMED: bool = True
+
+
+@functools.cache
+def pinned_form_lines() -> frozenset[str]:
+    return frozenset(
+        {SECTION_HEADING_PREFIX + item for item in g.ITEM_IDS}
+        | {outcome_line(word, qualifier) for word in OUTCOME_WORDS for qualifier in
+           OUTCOME_QUALIFIERS}
+    )
+
+
+def blank_pinned_forms(text: str) -> str:
+    """`text` with each pinned-form line made empty, line numbers kept."""
+    if not PINNED_FORMS_ARMED:
+        return text
+    forms = pinned_form_lines()
+    return "\n".join("" if line in forms else line for line in text.split("\n"))
+
+
+@functools.cache
+def _path_commits(path: str) -> tuple[str, ...]:
+    """The commits reachable from HEAD that touch `path`, oldest first."""
+    out = packet46._git_out(REPO_ROOT, "log", "--format=%H", "--reverse", "HEAD", "--", path)
+    return tuple(out.decode("ascii").split())
+
+
+@functools.cache
+def _text_at(commit: str, path: str) -> str:
+    return _decoded(blob_at(REPO_ROOT, commit, path))
+
+
+def _first_commit_holding(path: str, marker: str) -> str:
+    """The oldest commit touching `path` whose blob holds `marker`: the commit
+    `earliest_commit_holding` names for a marker that, once added, stays (`block_problems` checks
+    each rendered block against that function), read once per commit instead of once per quote."""
+    for commit in _path_commits(path):
+        try:
+            if marker in _text_at(commit, path):
+                return commit
+        except OSError:
+            continue
+    raise QuoteMarkerError(f"no commit holds {marker!r} in {path}")
+
+
+@functools.cache
+def _quote_lines(quote: str) -> tuple[str, ...]:
+    """The quote block of an item quote, as `quote_block` renders it."""
+    path, start, end = ITEM_QUOTES[quote]
+    commit = _first_commit_holding(path, start)
+    source = _text_at(commit, path)
+    text = slice_quote(source, start, end)
+    return tuple(packet46.quote_lines(quote, path, commit, packet46.start_line(source, start),
+                                      text))
+
+
+def render_item_section(item: str) -> str:
+    """One gate item's packet section, without a trailing newline."""
+    out: list[str] = [SECTION_HEADING_PREFIX + item, ""]
+    out += [*gate_derived_lines("TITLE", item), ""]
+    out += [COVERS_LABEL, "", *gate_derived_lines("COVERS", item), ""]
+    for ident in g.COVERS[item]:
+        _, outcome, qualifier, _, _, _ = OUTCOME_ROWS[ident]
+        out += _quote_lines(quote_id(ident))
+        if ident in OUTCOME_RECORD_QUOTES:
+            out += _quote_lines(quote_id(ident, "OUT"))
+        out += [outcome_line(outcome, qualifier), ""]
+    out += [QUESTION_LABEL, "", *gate_derived_lines("QUESTION", item)]
+    return "\n".join(out)
+
+
+def render_item_sections() -> str:
+    """Every item section, in ITEM_IDS order, separated by one blank line."""
+    return "\n\n".join(render_item_section(item) for item in g.ITEM_IDS)

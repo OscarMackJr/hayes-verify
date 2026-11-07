@@ -985,3 +985,68 @@ Rows qualified `agent reading, not confirmed by the developer` in Task 2 (25), e
 - R50-28: a fix of CR50R3-W2 and a carry of W1 and I1-I3 in one selection.
 
 With Task 1's nine, 34 rows carry that qualifier.
+
+## 51-06 Task 3
+
+Written by an agent; it rules on nothing. `render_item_section(item)` gives, per gate item: the
+heading `## Section <ITEM>`; a gate-derived block of its title; `**Covers ids:**` and a
+gate-derived block of COVERS[item]; for each id, in COVERS order, its quote block from its
+ID_OUTCOMES row, then (61 DEBT_ALL ids) the quote block of its later-record line, then one line
+`**Outcome (agent-prepared reading):** <outcome> -- <qualifier>`; then `**Question as it will be
+asked:**` and a gate-derived block of QUESTIONS[item] and each offered label with its
+description. `render_item_sections()` joins the 25 sections in ITEM_IDS order: 2999 lines, 276
+quote blocks (216 ids less W4, plus 61 outcome-record quotes) and 75 derived blocks.
+
+The derived kind (R51-17): `gate`, locators `TITLE[<item>]`, `COVERS[<item>]` and
+`QUESTION[<item>]` over `tests/v61_closing_gate.py`, citing that file's blob at HEAD. It is
+checked by `derived_problems` from the copy-adapted `block_problems`, behind the flag
+`DERIVED_ARMED`; any other kind still gives the 51-05 derived problem.
+
+Pinned forms: a heading `## Section <ITEM>` naming a gate item exactly, and an outcome line
+holding exactly one pinned word and one pinned qualifier, are blanked before the number and
+no-ruling sweeps (flag `PINNED_FORMS_ARMED`). Measured before the blanking was added, the
+heading `## Section G_V60_GATE` was a number problem, the outcome line ending
+`fixed in Phase 51 (51-01)` was a number problem, and the outcome line
+`developer-accepted -- accepted by developer ruling` gave two no-ruling problems
+(`developer-accepted`, `accepted by developer`).
+
+Test runs (final summary lines, read from the output files):
+
+- `tests/test_v61_closing_packet.py`, first run: `2 failed, 10 passed in 99.45s (0:01:39)`. Both
+  were wrong expectations in the new tests: the title edit also changes the question block (the
+  question line starts with the title), and the loose-form plant gives 4 problems, not 5. Both
+  expectations were corrected before commit.
+- `tests/test_v61_closing_packet.py`, the verify: `12 passed in 104.31s (0:01:44)`.
+
+Planted-defect RED, in memory (scratch script; `render_item_sections` replaced through
+`pytest.MonkeyPatch()` undone in `finally`, the test functions called directly). Baseline and
+restored: the four tests PASSED.
+
+- dropped id R50-27 (its quote block removed):
+  - `test_every_item_section_quotes_each_covered_id` FAILED at `assert
+    section_coverage_problems(text) == []`;
+  - `test_every_quote_block_equals_its_source` FAILED at `assert [block.ident for block in
+    quotes] == [`;
+  - the other two PASSED.
+- quote ID-R50-27 body edited by one byte (`Critical` to `critical`):
+  - `test_every_quote_block_equals_its_source` FAILED at `assert [problem for problem in
+    _section_sweep() if problem.startswith("blocks: ")] == []`;
+  - `test_the_item_sections_pass_every_packet_sweep` FAILED at `assert list(_section_sweep()) ==
+    []`;
+  - the other two PASSED.
+- one CR49 outcome line given an unpinned qualifier:
+  - `test_every_item_section_quotes_each_covered_id` FAILED at `assert
+    section_coverage_problems(text) == []`;
+  - `test_each_item_states_one_outcome_per_id` FAILED at `assert qualifier in
+    p.OUTCOME_QUALIFIERS, line`;
+  - the other two PASSED.
+
+In-test legs, each asserted by the tests above: a dropped R50-27 quote gives the two SELFKEY
+problems; two IN48 ids swapped gives the order problem; a one-byte quote edit gives the
+cited-commit and HEAD body problems; a one-byte title edit gives the TITLE and QUESTION body
+problems; an unknown derived kind gives the 51-05 derived problem; `DERIVED_ARMED` False gives
+the derived problem for all three blocks of a section, and `[]` again after `monkeypatch.undo()`;
+`PINNED_FORMS_ARMED` False gives the four problems listed above, and `[]` again after undo; a
+form with extra text gives 4 problems while armed.
+
+`grep -c '^def test_' tests/test_v61_closing_packet.py` prints 12 (cap 40).

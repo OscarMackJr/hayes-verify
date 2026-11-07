@@ -77,28 +77,28 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 ### HTST — Test governance
 
-- [ ] **HTST-01**: The crash-matrix enumeration label-set check no longer passes by silently skipping
+- [x] **HTST-01**: The crash-matrix enumeration label-set check no longer passes by silently skipping
   off CPython 3.12 (T-44-118), per the developer's ruling.
-- [ ] **HTST-02**: The frame and traceback introspection class (T-44-119) is closed, widened or accepted
+- [x] **HTST-02**: The frame and traceback introspection class (T-44-119) is closed, widened or accepted
   by the developer, per ruling.
-- [ ] **HTST-03**: A CRLF-only working-tree change to a file whose committed blob is LF is detected or
+- [x] **HTST-03**: A CRLF-only working-tree change to a file whose committed blob is LF is detected or
   explicitly allow-listed (T-44-120, with IN41-05's HEAD leg), per ruling, without converting any
   protected working-tree file the ruling does not name.
 - [ ] **HTST-04**: The remaining test-governance items in DEBT_ALL (the shard-tool exits, the
   self-evidence gaps, UR44-07's threat rows naming no check) are each fixed or recorded, per item.
-- [ ] **HTST-05**: The two estimate rows in `tests/suite_estimates.json` lose pytest's `(h:mm:ss)`
+- [x] **HTST-05**: The two estimate rows in `tests/suite_estimates.json` lose pytest's `(h:mm:ss)`
   suffix through the shard procedure, and the shard partition test still passes (Q11).
 
 ### HXF — The thirteen expected failures (Q11)
 
-- [ ] **HXF-01**: Each of the 13 `EXPECTED_FAILED_IDS` has a written diagnosis naming its cause, read
+- [x] **HXF-01**: Each of the 13 `EXPECTED_FAILED_IDS` has a written diagnosis naming its cause, read
   from code and measured where measurable, before any fix is planned.
-- [ ] **HXF-02**: Each of the 13 is fixed, or kept by developer ruling; the expected-failure baseline
+- [x] **HXF-02**: Each of the 13 is fixed, or kept by developer ruling; the expected-failure baseline
   changes only by ruling, and nothing in the `../ems` sibling tree is changed.
 
 ### HNYQ — Nyquist validation
 
-- [ ] **HNYQ-01**: Each of the seven v6.0 VALIDATION.md files (phases 40-46) reaches
+- [x] **HNYQ-01**: Each of the seven v6.0 VALIDATION.md files (phases 40-46) reaches
   `nyquist_compliant: true` and `wave_0_complete: true`, or records each remaining gap as a
   developer-ruled residual, after the code phases 48-50 have landed.
 
@@ -147,14 +147,14 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 | HRET-01 | Phase 49 | Complete (2026-11-05, by hand: method exactly GET (a1dd8bc25d, 094eed0d83); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
 | HRET-02 | Phase 49 | Complete (2026-11-05, by hand: fixture-source allowlist, alias rule via re.sub (a1dd8bc25d, 1f44d4219a per R49-05); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
 | HRET-03 | Phase 49 | Complete (2026-11-05, by hand: CR45-I1..I5 and CR45R3-I1/I2 fixed or recorded (bc59b038ee, a1dd8bc25d, 094eed0d83, 4e364f44a7); `49-HARDENING-RECORD.md` f8662d2902, check PROBLEMS 0) |
-| HTST-01 | Phase 50 | Pending |
-| HTST-02 | Phase 50 | Pending |
-| HTST-03 | Phase 50 | Pending |
-| HTST-04 | Phase 50 | Pending |
-| HTST-05 | Phase 50 | Pending |
-| HXF-01 | Phase 50 | Pending |
-| HXF-02 | Phase 50 | Pending |
-| HNYQ-01 | Phase 50 | Pending |
+| HTST-01 | Phase 50 | Complete (2026-11-07, by hand: the label-set test fails closed off win32 3.12 (crash matrix :8498); 50-VERIFICATION.md round 2 (8bedd97216) SC1) |
+| HTST-02 | Phase 50 | Complete (2026-11-07, by hand: the widened frame rules and their load-bearing tests, T-50-20 accept, R50-18/R50-20 carries; 50-VERIFICATION.md round 2 (8bedd97216) SC1) |
+| HTST-03 | Phase 50 | Complete (2026-11-07, by hand: the two CRLF tests, the HEAD-leg test and the allowlist pin (3ee98944ca); 50-VERIFICATION.md round 2 (8bedd97216) SC2) |
+| HTST-04 | Phase 50 | Not fully closed (2026-11-07, by hand, R50-29: the self-key rule-(c) escape, which predates Phase 50, is carried open to the Phase 51 gate under R50-27; 50-VERIFICATION.md round 2 (8bedd97216) SC2) |
+| HTST-05 | Phase 50 | Complete (2026-11-07, by hand: no `(h:mm:ss)` suffix in tests/suite_estimates.json (2c479d6588); 50-VERIFICATION.md round 2 (8bedd97216) SC3) |
+| HXF-01 | Phase 50 | Complete (2026-11-07, by hand: diagnosis committed alone at 3f3fccc7d0, 50-XF-CHECK PROBLEMS 0; 50-VERIFICATION.md round 2 (8bedd97216) SC4) |
+| HXF-02 | Phase 50 | Complete (2026-11-07, by hand: all 13 kept by verbatim ruling (f36c7e50d6), V61 constant, D50-15 gate and EMS records equal; 50-VERIFICATION.md round 2 (8bedd97216) SC4) |
+| HNYQ-01 | Phase 50 | Complete (2026-11-07, by hand: 41/42 compliant, 33 gaps developer-ruled residuals (6e198f3740), ordering by R50-21 and its check (1466cf8160, 418bf1eaee); 50-VERIFICATION.md round 2 (8bedd97216) SC5) |
 | HGATE-01 | Phase 51 | Pending |
 | HGATE-02 | Phase 51 | Pending |
 | HGATE-03 | Phase 51 | Pending |

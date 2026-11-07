@@ -744,3 +744,80 @@ SELF-TEST 12/12
 Acceptance greps: `grep -c "standars"` on the check prints `0`. `grep -c "Not performed."` on the
 record prints `2`. Both files have CR 0. The check has no line over 100 columns, no tab and no
 non-ASCII byte.
+
+## 51-05 Task 1 -- import probe
+
+P0 `197d0fddfc`, N0 `268` (reproduced). The scratch probe `p51-05-import.py` (scratchpad, not
+committed) imports each research A5 primitive from `v6_closing_packet` and calls it on a Phase 51
+input (`51-RULINGS-EXECUTE.md`, start `## R51-06, header`). Its output, verbatim:
+
+```
+evaluation_commit (Phase 46 ledger): 06438fc02185ee76e77ce4476b0fd15030d7c3d7
+g46.OPENING_COMMIT: ba327723bc234c68ba6e935f6d896cd445424098
+blob_at: OK 16538
+earliest_commit_holding: OK '3c0aa4ca4200761e8ecc3a4e08ff25b6d1225a75'
+slice_quote: OK '## R51-06, header "51-01 leg"'
+quote_block: RAISED QuoteMarkerError: no commit holds '## R51-06, header' in .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-RULINGS-EXECUTE.md
+find_quote_blocks: OK ['Q51-A']
+scannable_text: OK 'intro\n**Quoted verbatim from .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-RULINGS-EXECUTE.md at aaaaaaaaaa line 1 (quote Q
+block_problems: OK ["quote Q51-A: no commit holds '## R51-06, header' in .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-RULINGS-EXECUTE.md"]
+assessment_problems: OK ['assessment word: harmless']
+opening_claude_text: OK (9439, 'ba327723bc234c68ba6e935f6d896cd445424098')
+ruling_text_problems: OK ['ruling claim: The developer accepted']
+unmeasured_number_problems(known given): OK ['line 1: unmeasured number: The packet has 12 rows.']
+unmeasured_number_problems(default known): OK ['line 1: unmeasured number: See `.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-RULINGS-EXECUTE.md` here.']
+unmeasured_number_problems on a v6.1 FIG line: OK ['line 1: unmeasured number: FIG shard_3 = 3074.73 | source: tests/suite_shards.json@abcdef1 | command: git show']
+HEADING_SHAPES item ids are Phase 46's: OK '(?<![\\w-])(?:DEBT_CR45_W2|DEBT_CR43_07|DEBT_T44_119|DEBT_T44_120|DEBT_T44_118|DE'
+```
+
+Each primitive, as `tests/v61_closing_packet.py` uses it:
+
+- `slice_quote`: imported. Pure over its text.
+- `find_quote_blocks`: imported. Pure over its text.
+- `scannable_text`: imported. Pure over its text.
+- `assessment_problems`: imported. Pure; `ASSESSMENT_WORDS` is not Phase-bound.
+- `ruling_text_problems`: imported. It takes CLAUDE.md text as a parameter. `packet_problems`
+  runs its four parts as named sweeps of their own (no-ruling, authorizing terms, PREFERENCE_RE,
+  AGENT_CONCLUSION_PATTERN), with the same problem texts, so that each can be disarmed alone; the
+  imported-identity test asserts the parts equal the imported whole, problem for problem.
+- `unmeasured_number_problems`: imported, always called with `known` given. Its default `known`
+  reads the references at the Phase 46 K (the default-known line above flags a Phase 51 path).
+  `references()` here builds them at HEAD through `v6_closing_packet._references_at`, a private
+  name used by import. It skips only the Phase 46 FIG form, so `number_problems` blanks each
+  well-formed v6.1 FIG line first, keeping line numbers. Its `HEADING_SHAPES` still removes the
+  Phase 46 item ids from heading lines; no v6.1 item id is removed.
+- `blob_at`: imported. Parameterised by root, commit and path.
+- `earliest_commit_holding`: imported. Parameterised; HEAD when `at` is None.
+- `quote_block`: copy-adapted. It slices at `evaluation_commit`, the K that the Phase 46 ledger
+  records (`06438fc021`), so no Phase 51 start marker is found (RAISED above). The copy slices at
+  the earliest commit reachable from HEAD holding the start.
+- `block_problems`: copy-adapted, for the same reason (the problem above), and because it runs
+  `agent_quote_problems` over the Phase 46 tables and the v6.0 CLAUDE.md. The copy checks quote
+  blocks at HEAD and reports each derived block as a problem (no v6.1 derived kind is defined
+  yet). It does not carry the Phase 46 agent-quote sweep.
+- `opening_claude_text`: copy-adapted. It reads `g46.OPENING_COMMIT` (`ba327723bc`, 9439
+  characters); the copy reads the v6.1 opening commit `v61_closing_gate.OPENING_COMMIT`.
+
+## 51-05 Task 1 -- FIG grammar, sweeps, shard row
+
+Test runs of `tests/test_v61_closing_packet.py`, each final line verbatim:
+
+- first: `2 failed, 2 passed in 1.21s`. Both failures were wrong expectations in the new test,
+  not defects of the module: `line 4` expected where the scannable text (block body removed) gives
+  `line 3`; and the preference plant `We suggest it.` is also an AGENT_CONCLUSION_PATTERN hit
+  (`conclusion: agent conclusion: We suggest`), so it was not a single-sweep plant. The plant
+  became `A third way is preferred.`.
+- after that change: `4 passed in 1.29s` (the estimate row's figure).
+
+`test_each_packet_sweep_is_load_bearing` holds, for each of the nine flags, the exact problems
+armed, `[]` with the flag cleared in memory through the `monkeypatch` parameter, and the exact
+problems again after `monkeypatch.undo()`.
+
+Floor probe `./.venv/Scripts/python.exe -B $PH/51-SHARD-FLOOR-PROBE.py.txt`, before the row:
+shard-1 margin 38, shard-2 735, shard-3 400, shard-4 601, shard-5 499, shard-6 29 (57 minus the
+gate file's 28). The packet test file is capped at 40 top-level tests across 51-05..51-07, so
+shard-6 and shard-1 have no room, and the D5 rule gives shard-3 (recorded seconds 3074.73, the
+lowest among the shards with room), as pre-registered. After the row: shard-3 recorded 1151 floor
+755 margin 396. The path is appended at the end of shard-3's `files` (its sorted position); the
+estimate row sits in sorted position after `tests/test_v61_closing_gate.py`. numstat:
+`suite_shards.json` 2 added 1 removed (the comma line), `suite_estimates.json` 5 added 0 removed.

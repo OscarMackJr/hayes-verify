@@ -115,7 +115,8 @@
         "tests/test_portfolio_coverage_matrix_schema.py",
         "tests/test_stream_portfolio_envelope_schema.py",
         "tests/test_suite_shard_completeness.py",
-        "tests/test_suite_shard_partition.py"
+        "tests/test_suite_shard_partition.py",
+        "tests/test_v61_closing_packet.py"
       ],
       "collected": 1151,
       "seconds": 3074.73

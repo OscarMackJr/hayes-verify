@@ -192,3 +192,36 @@ All three were asked in one AskUserQuestion call by the orchestrator in the main
 **Free-text notes (verbatim):** none
 
 Both were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06, before the 50-13/50-14 plan check.
+
+## R50-19, header "R2 Criticals"
+
+**Context.** Round-2 review `50-REVIEW-R2.md` (committed 50e3c6f400). The orchestrator reproduced both
+Criticals on the venv's Python 3.12.10: rule (c) returns `[]` for a lambda in a default, a lambda in
+a decorator, and a PEP 695 bound, while the R50-14 default plant still reports.
+
+**Question as asked:** Round-2 review of the Phase 50 gap fixes (50-REVIEW-R2.md, committed 50e3c6f400) found 2 new Criticals in 50-13's CR50-C1 fix, both reproduced by the orchestrator on the venv's Python 3.12.10 (rule (c) returns [] for each). CR50R2-C1: a lambda inside a parameter default or a decorator still resolves into the decorated function's own scope, e.g. `def g(f=lambda: namespace.get('o'+'s')): namespace = 0`. The reviewer's in-memory check found that replacing two `_binding_scope` calls with `_evaluation_scope` (store_gates :770, :777) closes it with every existing plant unchanged. CR50R2-C2: PEP 695 type-parameter bounds are judged inside the function, e.g. `def g[T: namespace.get('os')](): namespace = 0`. P0 caught both. How should they be closed?
+
+**Options offered, in order:**
+
+- `Gap plan 50-15: fix both (Recommended)` -- "Recommended because the standing rule is to close a Critical before a phase closes, and both are the same family R50-14 ruled to fix. One small plan: the two-call fix for C1, `type_params` handled in `_evaluation_scope`/`_enclosing_parts` for C2, the plants added as must-fail cases with a genuine RED and in-memory disarm legs, then store_gates, its importers and the walkers re-run. Then a round-3 review of just that diff."
+- `Fix C1 only; carry C2` -- "A gap plan fixes only the lambda case. PEP 695 bounds (a newer syntax nothing in src uses today) are carried open to the Phase 51 gate."
+- `Carry both to Phase 51` -- "No change in Phase 50; both Criticals are listed open in the Phase 51 packet, and Phase 50 closes with two known Criticals."
+
+**Option selected (verbatim):** "Gap plan 50-15: fix both (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R50-20, header "R2 W1 + info"
+
+**Question as asked:** CR50R2-W1 (Warning): the W3 string-argument set adds `breakpoint` but not `breakpointhook`, so `getattr(sys, "breakpointhook")()`, `sys.__breakpointhook__()` and `getattr(sys, "__breakpointhook__")()` give []. Plan-check W2 narrowed the set to what round-1's Fix named, and R50-18 does not carry these, so they are neither caught nor ruled. CR50R2-I1 (a misleading 'bound more than once' message on a global-declared binding; fails closed) and CR50R2-I2 (redundant assertions in the CRLF pin test) are info. How should these be handled?
+
+**Options offered, in order:**
+
+- `Carry W1, I1, I2 to Phase 51 (Recommended)` -- "Recommended to keep 50-15 to the two Criticals and avoid another review round on the crash matrix. All three are listed as Phase 51 debt beside CR50-I1..I5 and the R50-17/18 items. W1 is a near relative of the R50-18 residue."
+- `Also fix W1 in 50-15` -- "50-15 also adds `breakpointhook` and `__breakpointhook__` to the string-argument and attribute sets, with must-fail cases, and re-runs the crash matrix. I1 and I2 are carried."
+
+**Option selected (verbatim):** "Carry W1, I1, I2 to Phase 51 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Both were asked in one AskUserQuestion call by the orchestrator in the main session, on 2026-11-06.

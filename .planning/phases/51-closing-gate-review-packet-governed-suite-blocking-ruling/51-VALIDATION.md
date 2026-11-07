@@ -55,16 +55,17 @@ them.
 | HTST-04 | All 33 plants across the six families are refused (each with `import os` prepended), plus the builtins/sys.modules attribute plants | unit | `...::test_every_namespace_escape_family_is_refused_by_the_allowlist` | ❌ W0 (51-01) | ⬜ pending |
 | HTST-04 | The allowlist is load-bearing, shown by an in-memory disarm | unit | `...::test_the_namespace_allowlist_is_load_bearing` | ❌ W0 (51-01) | ⬜ pending |
 | HTST-04 | The store source is byte-unchanged | command | `git diff --quiet HEAD -- src/hayes_verify/run_service_store.py` exits 0 | n/a | ⬜ pending |
-| HTST-04 | No existing assertion changes (R51-01) | command | `git diff <base> -- tests/test_run_service_store_gates.py` has zero removed lines | n/a | ⬜ pending |
+| HTST-04 | No existing assertion changes (R51-01) | command | 51-01 byte-prefix check against P0 prints `True 0`; `git diff -U0 P0 HEAD -- tests/test_run_service_store_gates.py \| grep -c '^-[^-]'` prints `0` | n/a | ⬜ pending |
 | HGATE-01 | The packet is agent-prepared, quotes every item, names a command for every figure, and contains no ruling | unit | `tests/test_v61_closing_packet.py::test_the_committed_packet_passes_every_sweep` | ❌ W0 | ⬜ pending |
 | HGATE-01 | The item inventory is proved complete by code | script | `./.venv/Scripts/python.exe .planning/phases/51-.../51-ITEMS-CHECK.py.txt` prints `PROBLEMS 0`, plus `--self-test` | ❌ W0 | ⬜ pending |
-| HGATE-02 | Six shards ran at one frozen commit, and the failed ids equal the 13 | script + record | `scripts/suite_shard_tools.py union-check` and `measure-record --phase 51` | run at 51-08 | ⬜ pending |
+| HGATE-02 | Six shards ran at one frozen commit, and the failed ids equal the 13 | script + record | `scripts/suite_shard_tools.py union-check` (51-09) and `measure-record --phase 51` (51-10 records commit) | run at 51-09/51-10 | ⬜ pending |
 | HGATE-02 | The packet's suite figures equal the measurement record (state-tolerant: pending or equal) | unit | `tests/test_v61_closing_packet.py::test_the_suite_figures_equal_the_measurement_record` | ❌ W0 | ⬜ pending |
 | HGATE-02 | EMS records 1 and 2 are compared, and any difference is disclosed | script | `51-EMS-CHECK.py.txt` prints `RECORDS EQUAL` or a disclosed `RECORDS DIFFER` | ❌ W0 | ⬜ pending |
 | HGATE-03 | Each of the 8 Q11 picks is its own question, with a verbatim delimited quote span (R51-02) | unit | `tests/test_v61_closing_gate.py::test_the_q11_questions_quote_their_source_verbatim` | ❌ W0 | ⬜ pending |
-| HGATE-03 | The quote-span exemption is load-bearing | unit | `...::test_the_quote_span_exemption_is_load_bearing` | ❌ W0 | ⬜ pending |
+| HGATE-03 | The quote-span exemption is load-bearing, with one disarm leg per exempt sweep (R51-02, R51-05) | unit | `...::test_the_quote_span_exemption_is_load_bearing` | ❌ W0 (51-02) | ⬜ pending |
+| HGATE-03 | The exempt set is exactly the five ruled sweeps | unit | `...::test_the_quote_span_exempt_set_is_exactly_the_ruled_five` | ❌ W0 (51-02) | ⬜ pending |
 | HGATE-04 | The gate fails on the skeleton, passes only on a relayed answer, and a partial ruling closes only the items it names | unit | `...::test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer` | ❌ W0 | ⬜ pending |
-| HGATE-04 | The record is committed alone | unit | `...::test_the_ruling_commit_follows_the_freeze_ledger_commit` | ❌ W0 | ⬜ pending |
+| HGATE-04 | The record is committed alone | unit | `...::test_the_ruling_commit_follows_the_records_commit` | ❌ W0 (51-04) | ⬜ pending |
 | SC4 | CLAUDE.md is unchanged over committed trees | unit + command | `...::test_claude_md_is_unchanged_over_committed_trees`; `git diff --quiet 1e84ed5e89 HEAD -- CLAUDE.md` exits 0 | ❌ W0 | ⬜ pending |
 | HGATE-04 | No answer starts a run | unit | `...::test_no_answer_value_starts_a_run` | ❌ W0 | ⬜ pending |
 

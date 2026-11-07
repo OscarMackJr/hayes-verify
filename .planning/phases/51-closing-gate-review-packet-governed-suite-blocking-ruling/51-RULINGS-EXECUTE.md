@@ -197,3 +197,42 @@ queries: `rev-parse HEAD`, `rev-parse --abbrev-ref HEAD`, `status --porcelain | 
 **Option selected (verbatim):** "Accept as built (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-16..R51-17, headers "Blob quote", "51-05 rest"
+
+**The report.** The 51-05 executor completed both tasks (eeb8e88b7e, e644a93284) with no stop
+trigger and reported seven deviations from the plan text, all in new code. The two questions were
+asked in one `AskUserQuestion` call.
+
+**Orchestrator reproduction at e644a93284.** Numstat from 197d0fddfc: ledger 124/0,
+`tests/suite_estimates.json` 5/0, `tests/suite_shards.json` 2/1 (the removed line is
+`"tests/test_suite_shard_partition.py"` regained with a trailing comma), `tests/test_v61_closing_packet.py`
+474/0, `tests/v61_closing_packet.py` 658/0; `git diff --quiet 197d0fddfc HEAD -- src scripts
+tests/v6_closing_gate.py tests/v6_closing_packet.py` gives `EXIT=0`; porcelain 269 (N0 268 plus the
+uncommitted SUMMARY).
+
+### R51-16, header "Blob quote"
+
+**Question as asked:** 51-05 is committed (eeb8e88b7e, e644a93284). Results: 7 passed in the new packet file; 44 passed across lint, partition and the consumption-record sweep; every registered figure reproduced; src, scripts and the v6 modules are unchanged. Main deviation (1): the plan quotes the suite-mismatch record 'at its commit'. But 51-10 commits 51-SUITE-MISMATCH.md in the same commit as the packet, so the packet cannot name that commit. The executor added a blob-id citation instead (BLOB_QUOTES, whole_file_quote, blob_quote_lines), which checks the quoted block against that file's blob at HEAD. Accept the blob-id citation?
+
+**Options offered, in order:**
+
+- `Accept blob-id citation (Recommended)` -- "The quote is still checked byte for byte, against the blob at HEAD, and the record is ordered as D51-04 requires. I record this as R51-16."
+- `Hold for me` -- "Nothing more runs until you have looked at it."
+
+**Option selected (verbatim):** "Accept blob-id citation (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-17, header "51-05 rest"
+
+**Question as asked:** 51-05's other deviations, all in new code. (2) ruling_text_problems is split into four separately armed sweeps; a test asserts the four parts equal the imported whole, problem for problem. (3) FIG values count as known because well-formed FIG lines are blanked before the Phase 46 number sweep. (4) The copied block_problems reports every derived block as a problem and drops Phase 46's agent-quote sweep, so 51-06, which plans derived blocks, must define a derived kind. (5) Extra surface: the private v6_closing_packet._references_at by import, a suite_ceiling_seconds FIG line with a consistency refusal, RECORDS_EQUAL/RECORDS_DIFFER verdicts, and MISMATCH text reading 'is asked'. (6) Two wrong expectations in its own first test run, fixed before commit. (7) RED planted through a scratch script that calls the test functions directly. Also: suite_shards.json shows 1 removed line, the comma added to the previous entry, which the plan's bound allows. How should these stand?
+
+**Options offered, in order:**
+
+- `Accept as built (Recommended)` -- "Keep all of them. I record this as R51-17 and tell the 51-06 executor about deviation 4 as a known need, inside 51-06's permitted paths."
+- `Hold for me` -- "Nothing more runs until you have looked at the commits."
+
+**Option selected (verbatim):** "Accept as built (Recommended)"
+
+**Free-text notes (verbatim):** none

@@ -1203,6 +1203,8 @@ def derived_problems(name: str, block: packet46.Block, root: Path = REPO_ROOT) -
     gate module's values."""
     kind, _, locator = block.where.partition(":")
     match = _GATE_LOCATOR_RE.match(locator)
+    if kind == GATE_KIND and match is not None and match.group(1) == ASK_FIELD:  # 51-07 Task 1
+        return ask_derived_problems(name, block, match.group(2), root)
     if kind != GATE_KIND or match is None or match.group(1) not in GATE_DERIVED_FIELDS:
         return [DERIVED_PROBLEM.format(name=name)]
     field, item = match.groups()
@@ -1249,6 +1251,7 @@ def blank_pinned_forms(text: str) -> str:
     if not PINNED_FORMS_ARMED:
         return text
     forms = pinned_form_lines()
+    forms = forms | PACKET_PINNED_LINES  # 51-07 Task 1: the packet's own two pinned lines
     return "\n".join("" if line in forms else line for line in text.split("\n"))
 
 
@@ -1306,3 +1309,540 @@ def render_item_section(item: str) -> str:
 def render_item_sections() -> str:
     """Every item section, in ITEM_IDS order, separated by one blank line."""
     return "\n\n".join(render_item_section(item) for item in g.ITEM_IDS)
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-07 Task 1: the whole packet, rendered by code and written only by write_packet (HGATE-01,
+# SC1, D46-07..D46-10, D51-03, D51-04, D51-12, D51-13, R51-04, OD51-01). The renderer reads the
+# working-tree copies of the ledger and of the suite and EMS records, so that a later plan can
+# render before it commits them (51-08, 51-10); at a clean HEAD those are the committed bytes,
+# and the tests compare the committed packet there. Every other input is read from git.
+# ---------------------------------------------------------------------------------------------
+
+PACKET_TITLE: Final[str] = "# Phase 51 -- v6.1 Closing Gate Review Packet"
+SCOPE_HEADING: Final[str] = "## Scope and CLAUDE.md as committed"
+DISCLOSURES_HEADING: Final[str] = "## Disclosures"
+Q11_HEADING: Final[str] = "## Q11"
+FREEZE_HEADING: Final[str] = "## Self-key fix and HTST-04"
+QUESTIONS_HEADING: Final[str] = "## Questions as they will be asked"
+PACKET_HEADINGS: Final[tuple[str, ...]] = (
+    SCOPE_HEADING,
+    DISCLOSURES_HEADING,
+    Q11_HEADING,
+    FREEZE_HEADING,
+    *(SECTION_HEADING_PREFIX + item for item in g.ITEM_IDS),
+    SUITE_HEADING,
+    EMS_HEADING,
+    QUESTIONS_HEADING,
+)
+FREEZE_PENDING_LINE: Final[str] = "Pending: recorded in 51-08 after review closes (D51-03)."
+# The packet's own pinned lines, blanked before the number and no-ruling sweeps as the 51-06
+# pinned forms are: the Q11 heading the gate questions name, and the pending freeze line.
+PACKET_PINNED_LINES: Final[frozenset[str]] = frozenset({Q11_HEADING, FREEZE_PENDING_LINE})
+
+RULINGS_PLAN_PATH: Final[str] = f"{g.PHASE_RELATIVE_DIR}/51-RULINGS-PLAN.md"
+CONTEXT_PATH: Final[str] = f"{g.PHASE_RELATIVE_DIR}/51-CONTEXT.md"
+V49_PATH: Final[str] = _PH + "49-contract-store-terminal-retained-hardening/49-VERIFICATION.md"
+R45E_PATH: Final[str] = (
+    _PH + "45-live-entry-on-recorded-responses-closing-re-measurement/45-RULINGS-EXECUTE.md"
+)
+LEDGER_RELATIVE_PATH: Final[str] = f"{g.PHASE_RELATIVE_DIR}/51-RED-OBSERVATIONS.md"
+REQUIREMENTS_RELATIVE_PATH: Final[str] = ".planning/REQUIREMENTS.md"
+PROBE_COPIES: Final[tuple[str, ...]] = (
+    f"{g.PHASE_RELATIVE_DIR}/51-ALLOWLIST-PROBE.py.txt",
+    f"{g.PHASE_RELATIVE_DIR}/51-SHARD-FLOOR-PROBE.py.txt",
+    f"{g.PHASE_RELATIVE_DIR}/51-Q11-SWEEP-PROBE.py.txt",
+)
+_PICK_SELECTION: Final[str] = "**Selection (orchestrator under R44-95):** "
+
+
+def _picked(heading: str, selection: str) -> tuple[str, str, str]:
+    """An R44-95 pick quoted from its ruling heading through its orchestrator selection line."""
+    return (Q11_PATH, heading, through(f'{_PICK_SELECTION}"{selection} (Recommended)"'))
+
+
+# R51-04: the twelve further picks, each quoted from the record where it was made; the two
+# CR45R2 picks share one paragraph. quote id -> (path, start, end).
+PICK_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "PICK-R44-96": _picked('## R44-96, header "PR44-01"', "Fix in 44-22"),
+    "PICK-R44-97": _picked('## R44-97, header "PR44-02"', "Fix additively in 44-22"),
+    "PICK-R44-99": _picked('## R44-99, header "Full suite"', "After 44-22 and its review"),
+    "PICK-R44-100": _picked('## R44-100, header "String args"', "Keep it"),
+    "PICK-R44-103": _picked('## R44-103, header "All-threads names"', "Keep them"),
+    "PICK-R44-105": _picked('## R44-105, header "Full suite"', "44-22 is last; run it now"),
+    "PICK-R44-113": (Q11_PATH, "- R44-113 (", "- R44-114 ("),
+    "PICK-R44-114": (Q11_PATH, "- R44-114 (", "- R44-115 ("),
+    "PICK-R44-115": (Q11_PATH, "- R44-115 (", PARAGRAPH),
+    "PICK-R44-119": (Q11_PATH, "- R44-119 (", PARAGRAPH),
+    "PICK-CR45R2-W2-W3": (
+        R45E_PATH, "**Agent selections under the standing delegation**", PARAGRAPH
+    ),
+}
+# Which pick quote holds each R51-04 id, in R51_04_PICKS order.
+PICK_QUOTE_OF: Final[dict[str, str]] = {
+    ident: ("PICK-CR45R2-W2-W3" if ident.startswith("CR45R2-") else quote_id(ident, "PICK"))
+    for ident in g.R51_04_PICKS
+}
+# The ten R51-04 ids whose DEBT-IDS row is in scoping group B18 ("ratify or reopen at the gate").
+B18_PICKS: Final[tuple[str, ...]] = (
+    "R44-96", "R44-97", "R44-100", "R44-103", "R44-113", "R44-114", "R44-115", "R44-119",
+    "CR45R2-W2", "CR45R2-W3",
+)
+B18_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    quote_id(ident, "B18"): (DEBT_PATH, f"| `{ident}` | B18 |", ONE_LINE) for ident in B18_PICKS
+}
+_OPTION_SELECTED: Final[str] = "**Option selected (verbatim):** "
+DISCLOSURE_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "DISC-D51-13": (
+        CONTEXT_PATH, "- **D51-13 Only the eight named picks are covered:**", PARAGRAPH
+    ),
+    "DISC-R51-04": (
+        RULINGS_PLAN_PATH,
+        "## R51-04 -- The twelve further agent-only picks",
+        through(_OPTION_SELECTED + '"Disclose, and name in a group ratify (Recommended)"'),
+    ),
+    "DISC-R49-03": (
+        V49_PATH,
+        "  These two are admitted by **R49-03**",
+        through("  `AssertionError` on `ems_commit` first"),
+    ),
+    "DISC-R49-06": (V49_PATH, "  These two are admitted by **R49-06**", PARAGRAPH),
+    "DISC-OD51-01-02": (RULINGS_PLAN_PATH, "- **OD51-01 (research Open Question 5).**", PARAGRAPH),
+    "DISC-R51-05": (
+        RULINGS_PLAN_PATH,
+        "## R51-05 -- Further sweeps inside the Q11 quote span",
+        through(_OPTION_SELECTED + '"Extend the span exemption (Recommended)"'),
+    ),
+    "DISC-EXEMPT-SWEEPS": (
+        GATE_RELATIVE_PATH,
+        "QUOTE_SPAN_EXEMPT_SWEEPS: tuple[str, ...] = (",
+        through('    "ruling_text_problems",'),
+    ),
+}
+Q11_SECTION_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    "R44-95-DELEGATION": (Q11_PATH, f'"{g.R44_95_DELEGATION}"', ONE_LINE),
+    "R44-95-APPLIED": (
+        Q11_PATH,
+        "**How the orchestrator applies it (its reading, not part of the message).**",
+        through('  here as "Orchestrator selection under R44-95 (the recommended option)"'),
+    ),
+}
+CLAUDE_SCOPE_QUOTE: Final[str] = "CLAUDE-SCOPE"
+SCOPE_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    CLAUDE_SCOPE_QUOTE: (CLAUDE_PATH, "No live run, live evidence acquisition", PARAGRAPH),
+}
+PACKET_QUOTES: Final[dict[str, tuple[str, str, str | None]]] = {
+    **SCOPE_QUOTES,
+    **PICK_QUOTES,
+    **B18_QUOTES,
+    **DISCLOSURE_QUOTES,
+    **Q11_SECTION_QUOTES,
+}
+QUOTES.update(PACKET_QUOTES)
+
+
+@functools.cache
+def _packet_quote_lines(quote: str) -> tuple[str, ...]:
+    """The quote block of a packet quote, as `quote_block` renders it."""
+    path, start, end = PACKET_QUOTES[quote]
+    commit = _first_commit_holding(path, start)
+    source = _text_at(commit, path)
+    text = slice_quote(source, start, end)
+    return tuple(packet46.quote_lines(quote, path, commit, packet46.start_line(source, start),
+                                      text))
+
+
+def _blocks(*quotes: str) -> list[str]:
+    """The quote blocks named, each followed by one blank line."""
+    out: list[str] = []
+    for quote in quotes:
+        out += [*_packet_quote_lines(quote), ""]
+    return out
+
+
+# --- section 2: Scope and CLAUDE.md as committed (D46-08, D46-09, SC4) ----------------------
+
+SC4_BASE: Final[str] = packet46.short(g.OPENING_COMMIT)
+SC4_COMMAND: Final[str] = f"git diff --quiet {SC4_BASE} HEAD -- {CLAUDE_PATH}"
+
+
+def sc4_exit(repository_root: Path = REPO_ROOT) -> int:
+    """The exit code of SC4_COMMAND: committed trees only, never the working file."""
+    code, _ = packet46._run_git(
+        str(repository_root), "diff", "--quiet", SC4_BASE, "HEAD", "--", CLAUDE_PATH
+    )
+    return code
+
+
+def render_scope_section(repository_root: Path = REPO_ROOT) -> str:
+    root = repository_root
+    _, start, end = SCOPE_QUOTES[CLAUDE_SCOPE_QUOTE]
+    block = _packet_quote_lines(CLAUDE_SCOPE_QUOTE)
+    if packet46.unquote(list(block)) != slice_quote(opening_claude_text(root), start, end):
+        raise QuoteMarkerError("the Scope quote differs from CLAUDE.md at the v6.1 opening commit")
+    claude_blob = packet46.short(packet46.blob_id(blob_at(root, "HEAD", CLAUDE_PATH)))
+    lines = [
+        SCOPE_HEADING,
+        "",
+        "CLAUDE.md Section Scope, quoted from the committed copy and never from the working file:",
+        "",
+        *_blocks(CLAUDE_SCOPE_QUOTE),
+        (
+            "The renderer checks that the quote equals the same lines of CLAUDE.md as committed "
+            "at the v6.1 opening commit, read by `opening_claude_text`."
+        ),
+        "",
+        (
+            f"FIG sc4_exit = {sc4_exit(root)} | source: {CLAUDE_PATH}@{claude_blob} | command: "
+            f"{SC4_COMMAND}"
+        ),
+        "",
+        "No run is prepared or started in v6.1, and no run request is drafted.",
+    ]
+    return "\n".join(lines)
+
+
+# --- section 3: Disclosures (W4, the re-pin, R51-04, D51-13, R49-03/06, OD51, R51-05) -------
+
+
+def render_disclosures_section() -> str:
+    w4 = OUTCOME_ROWS["W4"]
+    lines = [
+        DISCLOSURES_HEADING,
+        "",
+        (
+            "Each disclosure below is an agent-recorded statement or a quote from its record. "
+            "Nothing is assessed."
+        ),
+        "",
+        (
+            "The developer's own change to CLAUDE.md is in the working tree and is not "
+            "committed. The matching re-pin in `tests/demo3_run_request_draft.py` is not "
+            "committed either. No agent edits, stages, commits or reverts either file, and this "
+            "packet quotes CLAUDE.md only as committed. The carried id of that change, quoted "
+            "from its source:"
+        ),
+        "",
+        *_quote_lines(quote_id("W4")),
+        outcome_line(w4[1], w4[2]),
+        "",
+        (
+            "The twelve further picks of R51-04, each quoted from the record where it was made. "
+            "No item asks them singly. The question of the item with the title below names all "
+            "twelve, so an answer to that question covers them:"
+        ),
+        "",
+        *gate_derived_lines("TITLE", "G_P4445"),
+        "",
+        *_blocks(*dict.fromkeys(PICK_QUOTE_OF.values())),
+        (
+            "The scoping-group rows of `47-DEBT-DISPOSITION.md` that route ten of the twelve "
+            "picks to this gate:"
+        ),
+        "",
+        *_blocks(*B18_QUOTES),
+        "D51-13, quoted from the phase context, and R51-04, quoted from the planning rulings:",
+        "",
+        *_blocks("DISC-D51-13", "DISC-R51-04"),
+        (
+            "The two rulings that admitted known failures at the Phase 49 gate, quoted from the "
+            "Phase 49 verification report:"
+        ),
+        "",
+        *_blocks("DISC-R49-03", "DISC-R49-06"),
+        (
+            "Many review dispositions of Phase 49 and of Phase 50 were made by the orchestrator "
+            "under the standing unattended ruling, and were not put to the developer one at a "
+            "time. The item sections quote the records that state them."
+        ),
+        "",
+        (
+            "The orchestrator decisions OD51-01 and OD51-02, quoted from the planning rulings. "
+            "They are orchestrator decisions, not developer rulings:"
+        ),
+        "",
+        *_blocks("DISC-OD51-01-02"),
+        (
+            "R51-05, quoted from the planning rulings, and the five exempt members as the gate "
+            "module holds them:"
+        ),
+        "",
+        *_blocks("DISC-R51-05", "DISC-EXEMPT-SWEEPS"),
+        (
+            "Three reference copies in the phase directory are research or planner probes: "
+            + ", ".join(f"`{path}`" for path in PROBE_COPIES[:2])
+            + f" and `{PROBE_COPIES[2]}`. No threat row with a `mitigate` disposition relies on "
+            "the first."
+        ),
+    ]
+    return "\n".join(lines)
+
+
+# --- section 4: Q11 (D51-12, specifics) -----------------------------------------------------
+
+
+def render_q11_section() -> str:
+    picks = [g.COVERS[item][0] for item in g.Q11_ITEMS]
+    lines = [
+        Q11_HEADING,
+        "",
+        "The delegation R44-95, quoted from the Phase 44 review rulings:",
+        "",
+        *_blocks("R44-95-DELEGATION"),
+        "The lines stating how the orchestrator applied it, quoted from the same record:",
+        "",
+        *_blocks("R44-95-APPLIED"),
+        (
+            "Each of the eight picks below is an orchestrator pick under R44-95, not a developer "
+            f"ruling: {', '.join(picks[:-1])} and {picks[-1]}."
+        ),
+        "",
+        (
+            "Each is asked singly, as its own question (D51-12), in the last two calls under "
+            "Questions as they will be asked."
+        ),
+    ]
+    return "\n".join(lines)
+
+
+# --- section 5: Self-key fix and HTST-04, the freeze facts (D51-03, D51-04) -----------------
+
+HTST_TICK_LABEL: Final[str] = "**HTST-04 tick commit:** "
+REVIEW_ROUND_LABEL: Final[str] = "**Newest review round:** "
+HTST_TICK_ADDED: Final[str] = "+- [x] **HTST-04**"
+CRITICAL_ZERO_LINE: Final[str] = "  critical: 0"
+_FULL_COMMIT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+_REVIEW_NAME_RE: Final[re.Pattern[str]] = re.compile(r"51-[A-Za-z0-9-]+\.md")
+FREEZE_INTRO: Final[str] = (
+    "Item SELFKEY quotes R50-27 with its outcome line. Two facts exist only once review closes, "
+    "and each is read from its own ledger line: the commit that ticks HTST-04, and the newest "
+    "review round."
+)
+
+
+def _disk_text(path: Path) -> str | None:
+    """The working-tree text of `path`, or None when it is absent; a CR is refused."""
+    if not path.exists():
+        return None
+    return _decoded(path.read_bytes())
+
+
+def ledger_text(repository_root: Path = REPO_ROOT) -> str:
+    text = _disk_text(repository_root / LEDGER_RELATIVE_PATH)
+    if text is None:
+        raise QuoteMarkerError(f"{LEDGER_RELATIVE_PATH} is absent")
+    return text
+
+
+def freeze_facts(text: str | None = None) -> tuple[list[str], list[str]]:
+    """The values of the ledger lines starting with HTST_TICK_LABEL and REVIEW_ROUND_LABEL."""
+    text = ledger_text() if text is None else text
+    lines = text.split("\n")
+    ticks = [line.removeprefix(HTST_TICK_LABEL) for line in lines
+             if line.startswith(HTST_TICK_LABEL)]
+    rounds = [line.removeprefix(REVIEW_ROUND_LABEL) for line in lines
+              if line.startswith(REVIEW_ROUND_LABEL)]
+    return ticks, rounds
+
+
+def _frontmatter(text: str) -> list[str] | None:
+    lines = text.split("\n")
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return None
+    return lines[1:lines.index("---", 1)]
+
+
+def freeze_fact_problems(
+    text: str | None = None, *, repository_root: Path = REPO_ROOT
+) -> list[str]:
+    """[] with neither fact recorded, or with both recorded once and verified against git: the
+    tick commit's REQUIREMENTS.md diff adds the HTST-04 tick, and the review file is committed at
+    HEAD with exactly one `  critical: 0` line in its frontmatter. One without the other, a fact
+    recorded twice, or a value of the wrong form is a problem."""
+    root = repository_root
+    ticks, rounds = freeze_facts(text)
+    problems: list[str] = []
+    for label, values in (("HTST-04 tick commit", ticks), ("newest review round", rounds)):
+        if len(values) > 1:
+            problems.append(f"freeze: the {label} is recorded {len(values)} times")
+    if bool(ticks) != bool(rounds):
+        problems.append("freeze: one freeze fact is recorded without the other")
+    if problems or not ticks:
+        return problems
+    tick, review = ticks[0], rounds[0]
+    if not _FULL_COMMIT_RE.fullmatch(tick):
+        problems.append(f"freeze: the tick commit {tick!r} is not a full commit")
+    else:
+        code, out = packet46._run_git(
+            str(root), "show", "--format=", tick, "--", REQUIREMENTS_RELATIVE_PATH
+        )
+        added = [line for line in out.decode("utf-8", "replace").split("\n")
+                 if line.startswith(HTST_TICK_ADDED)]
+        if code != 0 or len(added) != 1:
+            problems.append(f"freeze: {tick} does not add the HTST-04 tick once")
+    if not _REVIEW_NAME_RE.fullmatch(review):
+        problems.append(f"freeze: the review round {review!r} is not a phase-dir file name")
+        return problems
+    data = g._committed_blob("HEAD", f"{g.PHASE_RELATIVE_DIR}/{review}")
+    if data is None:
+        problems.append(f"freeze: {review} is not committed at HEAD")
+        return problems
+    front = _frontmatter(data.decode("utf-8", "replace"))
+    if front is None or front.count(CRITICAL_ZERO_LINE) != 1:
+        problems.append(f"freeze: {review} has no single `{CRITICAL_ZERO_LINE.strip()}` line")
+    return problems
+
+
+def render_freeze_section(
+    text: str | None = None, *, repository_root: Path = REPO_ROOT
+) -> str:
+    """Pending until 51-08 records both facts; then two FIG lines, once they verify."""
+    root = repository_root
+    problems = freeze_fact_problems(text, repository_root=root)
+    if problems:
+        raise QuoteMarkerError("; ".join(problems))
+    ticks, rounds = freeze_facts(text)
+    lines = [FREEZE_HEADING, "", FREEZE_INTRO, ""]
+    if not ticks:
+        return "\n".join([*lines, FREEZE_PENDING_LINE])
+    tick, review = ticks[0], f"{g.PHASE_RELATIVE_DIR}/{rounds[0]}"
+    blob = packet46.short(packet46.blob_id(blob_at(root, "HEAD", review)))
+    lines += [
+        (
+            f"FIG htst_04_tick_commit = {tick} | source: {REQUIREMENTS_RELATIVE_PATH}@"
+            f"{packet46.short(tick)} | command: git show --format= {packet46.short(tick)} -- "
+            f"{REQUIREMENTS_RELATIVE_PATH}"
+        ),
+        (
+            f"FIG newest_review_round_critical = 0 | source: {review}@{blob} | command: git show "
+            f"HEAD:{review}"
+        ),
+    ]
+    return "\n".join(lines)
+
+
+# --- sections 7 and 8: the suite and EMS sections, from the working-tree records ------------
+
+
+def suite_inputs(repository_root: Path = REPO_ROOT) -> tuple[str | None, str | None, bytes]:
+    """The measurement record, the mismatch record (None when absent) and the EMS record."""
+    root = repository_root
+    ems = root / g.EMS_RECORD_RELATIVE_PATH
+    return (
+        _disk_text(root / g.MEASURE_RELATIVE_PATH),
+        _disk_text(root / g.MISMATCH_RELATIVE_PATH),
+        ems.read_bytes() if ems.exists() else b"",
+    )
+
+
+# --- section 9: Questions as they will be asked (the seven ASK_CALLS) -----------------------
+
+ASK_FIELD: Final[str] = "ASK"
+QUESTIONS_INTRO: Final[tuple[str, ...]] = (
+    (
+        "The orchestrator asks the items through its own AskUserQuestion calls in the main "
+        "session, in the seven calls below, in that order."
+    ),
+    (
+        "Each entry below is derived by code from the gate module: the header, the question, "
+        "and each offered label with its description, as the call will carry them."
+    ),
+    "Text typed under Other is recorded verbatim and never mapped onto an option.",
+    "No option carries a preference.",
+    "A ruling covers only the ids its question names.",
+    "An item answered `Not ruling now` stays NOT YET RULED.",
+    "The developer may decline to be asked.",
+)
+
+
+def ask_items(item: str) -> list[str]:
+    """What the ASK block of `item` lists: its header, its question, then each offered label
+    with its description, in order, read from the imported gate module."""
+    return [
+        f"header: {g.ITEM_HEADERS[item]}",
+        f"question: {g.QUESTIONS[item]}",
+        *(
+            f"option: {label}{OUTCOME_SEPARATOR}{g.OPTION_DESCRIPTIONS[item][label]}"
+            for label in g.OFFERED_OPTIONS[item]
+        ),
+    ]
+
+
+def ask_derived_lines(item: str, *, repository_root: Path = REPO_ROOT) -> list[str]:
+    data = blob_at(repository_root, "HEAD", GATE_RELATIVE_PATH)
+    return packet46.derived_lines(
+        gate_derived_id(ASK_FIELD, item), GATE_RELATIVE_PATH, packet46.blob_id(data), GATE_KIND,
+        f"{ASK_FIELD}[{item}]", ask_items(item),
+    )
+
+
+def ask_derived_problems(
+    name: str, block: packet46.Block, item: str, root: Path = REPO_ROOT
+) -> list[str]:
+    """The checks of derived_problems, for an ASK block: a gate item, the gate module's path, the
+    id its locator gives, the blob at HEAD (cited, working and imported), and a non-empty body
+    equal to ask_items(item)."""
+    if item not in g.ITEM_IDS:
+        return [f"{name}: {item} is not a gate item"]
+    if block.path != GATE_RELATIVE_PATH:
+        return [f"{name}: path {block.path} is not {GATE_RELATIVE_PATH}"]
+    problems: list[str] = []
+    if block.ident != gate_derived_id(ASK_FIELD, item):
+        problems.append(f"{name}: the id is not {gate_derived_id(ASK_FIELD, item)}")
+    head = blob_at(root, "HEAD", GATE_RELATIVE_PATH)
+    if packet46.short(packet46.blob_id(head)) != block.commit:
+        problems.append(f"{name}: {block.commit} is not the blob of {GATE_RELATIVE_PATH} at HEAD")
+    if (root / GATE_RELATIVE_PATH).read_bytes() != head:
+        problems.append(f"{name}: {GATE_RELATIVE_PATH} differs from HEAD")
+    if Path(g.__file__).resolve() != (root / GATE_RELATIVE_PATH).resolve():
+        problems.append(f"{name}: the imported gate module is not {GATE_RELATIVE_PATH}")
+    body = packet46.unquote(block.lines)
+    if body == "":
+        problems.append(f"{name}: the derived body is empty")
+    if body != "\n".join(ask_items(item)):
+        problems.append(f"{name}: body differs from the gate module")
+    return problems
+
+
+def render_questions_section() -> str:
+    lines = [QUESTIONS_HEADING, ""]
+    for sentence in QUESTIONS_INTRO:
+        lines += [sentence, ""]
+    for number, call in enumerate(g.ASK_CALLS, 1):
+        lines += [f"### Call {number}", ""]
+        for item in call:
+            lines += [*ask_derived_lines(item), ""]
+    return "\n".join(lines).rstrip("\n")
+
+
+# --- the packet ------------------------------------------------------------------------------
+
+
+def render_packet(*, repository_root: Path = REPO_ROOT) -> str:
+    """The whole packet, LF only, ending in one newline."""
+    root = repository_root
+    record_json, mismatch_text, ems_record = suite_inputs(root)
+    state = suite_state(record_json, mismatch_text)
+    sections = [
+        f"{PACKET_TITLE}\n\n{PACKET_OPENING}",
+        render_scope_section(root),
+        render_disclosures_section(),
+        render_q11_section(),
+        render_freeze_section(repository_root=root),
+        render_item_sections(),
+        render_suite_section(state, record_json, mismatch_text),
+        render_ems_section(state, ems_record),
+        render_questions_section(),
+    ]
+    text = "\n\n".join(section.rstrip("\n") for section in sections) + "\n"
+    if "\r" in text:
+        raise QuoteMarkerError("the rendered packet holds a carriage return")
+    return text
+
+
+def write_packet(path: Path = PACKET_PATH) -> None:
+    """Write the packet from the renderer: encode first, then a temp file, then replace."""
+    data = render_packet().encode("utf-8")
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_bytes(data)
+    temporary.replace(path)

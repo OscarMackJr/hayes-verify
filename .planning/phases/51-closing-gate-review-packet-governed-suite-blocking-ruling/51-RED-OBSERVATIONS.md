@@ -1050,3 +1050,50 @@ the derived problem for all three blocks of a section, and `[]` again after `mon
 form with extra text gives 4 problems while armed.
 
 `grep -c '^def test_' tests/test_v61_closing_packet.py` prints 12 (cap 40).
+
+## 51-07 Task 1 -- packet rendered
+
+Written by the 51-07 executor at P0 `4995dea756` (N0 `268`, reproduced). It records
+observations only and states no ruling.
+
+`write_packet()` wrote `51-REVIEW-PACKET.md` from `render_packet()`. The packet has 3717 lines
+and sha256 `9616483c1de979afc4d97ce16ed7bf8a690b7bdc443eb020820ac3274135a21a`, with 0 CR bytes.
+`packet_problems` over the rendered text, in memory, returned `[]`. The verify printed
+`(True, 0, [], True)` and exited 0.
+
+Section order: title and PACKET_OPENING; `## Scope and CLAUDE.md as committed`;
+`## Disclosures`; `## Q11`; `## Self-key fix and HTST-04`; the 25 `## Section <ITEM>` sections;
+`## Governed suite at F`; `## EMS records before and after the suite`;
+`## Questions as they will be asked`.
+
+States at render:
+
+- `sc4_exit = 0`, from `git diff --quiet 1e84ed5e89 HEAD -- CLAUDE.md`.
+- Freeze facts: neither ledger line is present, so the section renders the pending line.
+  `freeze_fact_problems()` returned `[]`.
+- Suite: PENDING; neither the measurement record nor the mismatch record exists. EMS: PENDING.
+
+Acceptance greps over the packet: the opening sentence 1; the R44-95 delegation 1; the line
+starting `Pending: recorded in 51-08` 1; the line starting `Not yet measured:` 1.
+
+Sentences reworded to pass a sweep:
+
+- the pending freeze line drops "at 0 Critical": `critical` is an assessment word, and the
+  `0` and `51-08` are number problems;
+- W4, B18, G_P4445 and Q11 tokens moved out of prose (number sweep): W4 is carried by its quote
+  marker, G_P4445 by a gate-derived TITLE block, B18 by the quoted rows;
+- "Phases 49 and 50" became "Phase 49 and of Phase 50" (number sweep);
+- "No option is marked as preferred" became "No option carries a preference" (PREFERENCE_RE);
+- the per-item `#### <ITEM>` headings of Phase 46 are not used (number sweep); each ASK block's
+  marker names its item.
+
+Two pinned lines fail the number sweep as the plan pins them: the heading `## Q11`, which the
+gate questions name as "section Q11", and the pending line, whose `51-08` the acceptance grep
+requires. Both are added, as exact lines, to the pinned forms blanked before the number and
+no-ruling sweeps (`PACKET_PINNED_LINES`, one line added in `blank_pinned_forms`).
+
+Lint: `ruff check tests/v61_closing_packet.py` printed `All checks passed!`; no line over 100
+columns, no tab, no non-ASCII byte.
+
+Before the commit, the packet test file as left by 51-06 (12 tests) was run once over the edited
+module: `12 passed in 81.71s (0:01:21)`.

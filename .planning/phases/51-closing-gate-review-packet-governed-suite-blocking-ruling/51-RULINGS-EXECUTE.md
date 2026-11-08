@@ -445,3 +445,40 @@ is the gap planner's figure at 08b49bcfa3, not this run.
 **Option selected (verbatim):** "R5 + attribute allowlist (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-28..R51-29, headers "Classifier", "R2 warnings"
+
+**The report.** Plan-check round 2 of the gap plans 51-12..15 (at 8a21e45e38) returned 0 blockers
+and 6 warnings. It confirmed B1-B4 resolved by static reading and the threat audit at 17/14/14/12
+rows, PROBLEMS 0. The safety classifier interrupted the checker on a plain text search for the B1
+plant strings (no code ran); per R51-26 it did not retry. The two questions were asked in one
+`AskUserQuestion` call.
+
+### R51-28, header "Classifier"
+
+**Question as asked:** Plan-check round 2 found 0 blockers and 6 warnings, but the safety classifier interrupted the checker too, this time on a plain text search for the B1 plant strings; no code ran. That is the second interruption on this work. 51-12's executor must write the 51 escape-shaped plant strings (gi_frame, f_builtins, __globals__ ...) into tests/test_run_service_store_gates.py, and its Task 2 writes them all into a temp package on disk. That is the same kind of work, so it will likely be interrupted mid-plan. I will not route around a classifier stop, and I cannot change its settings. How should C1's fix be built?
+
+**Options offered, in order:**
+
+- `You switch mode for 51-12` -- "Before I dispatch 51-12 you put this session in a permission mode you choose, without the auto-mode classifier, and switch back after. Plants are still built from fragments, and the plan gains a stop-on-denial rule."
+- `Dispatch and stop on denial (Recommended)` -- "Dispatch 51-12 as planned, with an explicit rule: on any denial the executor stops, commits nothing more, and reports. You then decide; no retry in another form."
+- `You write the plant block` -- "I prepare the exact plant constant text in the plan; you paste it into the test file yourself and commit it. The executor then builds only the rules, legs and check around your committed block."
+- `Hold for me` -- "Nothing more runs until you decide."
+
+**Option selected (verbatim):** "You switch mode for 51-12"
+
+**Free-text notes (verbatim):** none
+
+### R51-29, header "R2 warnings"
+
+**Question as asked:** Round-2 warnings other than the classifier: (W1) 51-12 line 296 and T-51-95 still prove 'no removed lines' with grep rather than the numstat removed column. (W2) Three plant values exist only in the scratchpad: the C1 review plant and the B1 get-chain and name-step variants. The plan cannot be audited from the repository, and nothing ties the test values to the strings you measured. (W5) 51-15's W5 question raises the stale SELFKEY qualifier 'fixed in Phase 51 (51-01)', but no option acts on it, and it says 'checker W9'. (W6) T-51-135 names a test that 51-14 creates, not 51-15. Fix all of these, with W2 done by copying the three strings verbatim from p51-b1-measure.py, the file you ran, into the plan?
+
+**Options offered, in order:**
+
+- `Fix all (Recommended)` -- "W1, W5 and W6 as plan-text edits. W5 gains an option that updates the qualifier to cite 51-12 as well. For W2, the three strings are copied byte for byte from the script you ran and checked against it by sha256 of the source lines, with no plant run. If the copy is interrupted, I stop and bring it to you."
+- `Fix W1, W5, W6; W2 to you` -- "Plan-text fixes only. You paste the three plant strings into 51-12 yourself."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Fix all (Recommended)"
+
+**Free-text notes (verbatim):** none

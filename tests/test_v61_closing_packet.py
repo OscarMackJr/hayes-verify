@@ -1185,3 +1185,111 @@ def test_the_disclosures_are_present() -> None:
     dropped = "\n".join(lines[:begin] + lines[end + 1:])
     assert disclosure_problems(dropped)[1:] == ["R44-113: not in its pick quote"]
     assert disclosure_problems(dropped)[0].startswith("the disclosure blocks are ")
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-14 Task 1 (CR51-W3, CR51-I4; R51-21 target 3, R51-24, R51-25): the committed packet is the
+# render of the committed inputs, read from HEAD only, and the two readers of F agree. Every
+# planted text and record below is a synthetic test input held in memory.
+# ---------------------------------------------------------------------------------------------
+
+SYNTHETIC_DISK_BYTES: Final[bytes] = b"synthetic disk bytes for the W3 plant\n"
+W3_ABSENT_PATH: Final[str] = "tests/w3_plant_absent_at_head.txt"
+
+
+def fig_source_head_problems(
+    text: str, *, disk_bytes: dict[str, bytes] | None = None
+) -> list[str]:
+    """As fig_source_problems, but a non-commit ident must be the blob at HEAD whenever HEAD has
+    the path; the disk is accepted only when HEAD has none. `disk_bytes` maps a path to the bytes
+    read in place of its working-tree file."""
+    problems: list[str] = []
+    for fig in p.fig_lines(text):
+        if fig_kind(fig.name) is None:
+            problems.append(f"{fig.name}: no FIG kind")
+            continue
+        if not fig.command.startswith(FIG_COMMANDS):
+            problems.append(f"{fig.name}: the command is neither git nor the venv interpreter")
+        if _object_type(fig.ident) == "commit":
+            code, _ = packet46._run_git(str(p.REPO_ROOT), "cat-file", "-e",
+                                        f"{fig.ident}:{fig.path}")
+            if code != 0:
+                problems.append(f"{fig.name}: {fig.path} is not at commit {fig.ident}")
+            continue
+        data = g._committed_blob("HEAD", fig.path)
+        if data is None:
+            data = (disk_bytes or {}).get(fig.path)
+            if data is None and (p.REPO_ROOT / fig.path).exists():
+                data = (p.REPO_ROOT / fig.path).read_bytes()
+        if data is None or fig.ident != packet46.short(packet46.blob_id(data)):
+            problems.append(f"{fig.name}: {fig.ident} is not the blob of {fig.path} at HEAD")
+    return problems
+
+
+def _ems_equal_record() -> bytes:
+    """The equal EMS record, built as test_the_ems_section_quotes_the_committed_check_verdict
+    builds it."""
+    ems = p.ems_check()
+    taken = ems._taken([ems.SIM_HEAD, ems.SIM_BRANCH, ems.SIM_COUNT])
+    return ems._text(taken, copy.copy(taken))
+
+
+def test_the_committed_packet_is_the_render_of_the_committed_inputs() -> None:
+    packet_blob = g._committed_blob("HEAD", p.PACKET_RELATIVE_PATH)
+    assert packet_blob is not None
+    inputs = p.head_inputs()
+    assert packet_blob == p.render_packet_from(**inputs).encode("utf-8")
+    # No drift between the two renderers, and the EMS check the renderer loads from disk is the
+    # committed script.
+    assert p.render_packet_from(**p.disk_inputs()) == _rendered()
+    assert p.EMS_CHECK_PATH.read_bytes() == g._committed_blob("HEAD", p.EMS_CHECK_RELATIVE_PATH)
+    head_text = packet_blob.decode("utf-8")
+    assert fig_source_head_problems(head_text) == []
+    # Planted (B3): a fixed input set that reads no suite record at HEAD, with a mismatch record
+    # that is not committed, renders without SuiteStateError and differs from the HEAD blob.
+    assert inputs["mismatch_text"] != SYNTHETIC_MISMATCH
+    planted = dict(
+        inputs, record_json=None, mismatch_text=SYNTHETIC_MISMATCH, ems_record=_ems_equal_record()
+    )
+    assert p.render_packet_from(**planted).encode("utf-8") != packet_blob
+    # Planted (W2): a FIG source naming a synthetic blob of CLAUDE.md, tracked at HEAD, is refused,
+    # though a disk-accepting check takes it; the same blob for a path HEAD lacks is accepted.
+    ident = packet46.short(packet46.blob_id(SYNTHETIC_DISK_BYTES))
+    claude_head = g._committed_blob("HEAD", p.CLAUDE_PATH)
+    assert claude_head is not None
+    accepted_by_disk = {packet46.short(packet46.blob_id(claude_head)), ident}
+    assert ident in accepted_by_disk
+    line = (
+        f"FIG sc4_plant = 0 | source: {p.CLAUDE_PATH}@{ident} | command: git diff --quiet HEAD "
+        f"-- {p.CLAUDE_PATH}"
+    )
+    refused = fig_source_head_problems(line, disk_bytes={p.CLAUDE_PATH: SYNTHETIC_DISK_BYTES})
+    assert refused == [f"sc4_plant: {ident} is not the blob of {p.CLAUDE_PATH} at HEAD"]
+    absent = line.replace(f"source: {p.CLAUDE_PATH}@", f"source: {W3_ABSENT_PATH}@", 1)
+    assert g._committed_blob("HEAD", W3_ABSENT_PATH) is None
+    on_disk = {W3_ABSENT_PATH: SYNTHETIC_DISK_BYTES}
+    assert fig_source_head_problems(absent, disk_bytes=on_disk) == []
+
+
+def test_the_two_readers_of_f_agree(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert p.FREEZE_READERS_ARMED is True
+    assert p.freeze_reader_problems(g._committed_blob("HEAD", g.MEASURE_RELATIVE_PATH)) == []
+    disk = p.REPO_ROOT / g.MEASURE_RELATIVE_PATH
+    assert p.freeze_reader_problems(disk.read_bytes() if disk.exists() else None) == []
+    assert p.freeze_reader_problems(_json(_record()).encode("utf-8")) == []
+    # Planted: a second run appended while measured_pass stays 1, so runs[-1] is not the
+    # measured pass.
+    record = _record()
+    second = copy.deepcopy(record["runs"][-1])
+    second["pass"] = 2
+    second["run_commit"] = "52" * 20
+    record["runs"].append(second)
+    assert record["measured_pass"] == 1
+    planted = _json(record).encode("utf-8")
+    assert p.freeze_reader_problems(planted) == [
+        f"F readers disagree: {'52' * 20} != {SYNTHETIC_RUN_COMMIT}"
+    ]
+    monkeypatch.setattr(p, "FREEZE_READERS_ARMED", False)
+    assert p.freeze_reader_problems(planted) == []
+    monkeypatch.undo()
+    assert len(p.freeze_reader_problems(planted)) == 1

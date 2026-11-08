@@ -1846,3 +1846,92 @@ def write_packet(path: Path = PACKET_PATH) -> None:
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_bytes(data)
     temporary.replace(path)
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-14 Task 1 (CR51-W3, CR51-I4; R51-21 target 3, R51-24, R51-25): the packet rendered from
+# inputs given to it, so that a test can render it from the blobs at HEAD alone and bind the
+# committed packet to its committed inputs; and the two readers of F pinned to agree.
+# render_packet and suite_inputs are not edited.
+# ---------------------------------------------------------------------------------------------
+
+
+def render_packet_from(
+    *,
+    ledger: str,
+    record_json: str | None,
+    mismatch_text: str | None,
+    ems_record: bytes,
+    repository_root: Path = REPO_ROOT,
+) -> str:
+    """The nine sections of render_packet, in its order, joined as it joins them, with the
+    ledger and the suite and EMS records given instead of read from the working tree."""
+    root = repository_root
+    state = suite_state(record_json, mismatch_text)
+    sections = [
+        f"{PACKET_TITLE}\n\n{PACKET_OPENING}",
+        render_scope_section(root),
+        render_disclosures_section(),
+        render_q11_section(),
+        render_freeze_section(ledger, repository_root=root),
+        render_item_sections(),
+        render_suite_section(state, record_json, mismatch_text),
+        render_ems_section(state, ems_record),
+        render_questions_section(),
+    ]
+    text = "\n\n".join(section.rstrip("\n") for section in sections) + "\n"
+    if "\r" in text:
+        raise QuoteMarkerError("the rendered packet holds a carriage return")
+    return text
+
+
+def _head_text(path: str) -> str | None:
+    data = g._committed_blob("HEAD", path)
+    return None if data is None else _decoded(data)
+
+
+def head_inputs(repository_root: Path = REPO_ROOT) -> dict[str, Any]:
+    """The inputs of render_packet_from read from the blobs at HEAD only: the ledger (absent
+    raises QuoteMarkerError), the measurement and mismatch records (None when absent) and the
+    EMS record (b"" when absent)."""
+    ledger = _head_text(LEDGER_RELATIVE_PATH)
+    if ledger is None:
+        raise QuoteMarkerError(f"{LEDGER_RELATIVE_PATH} is absent at HEAD")
+    ems = g._committed_blob("HEAD", g.EMS_RECORD_RELATIVE_PATH)
+    return {
+        "ledger": ledger,
+        "record_json": _head_text(g.MEASURE_RELATIVE_PATH),
+        "mismatch_text": _head_text(g.MISMATCH_RELATIVE_PATH),
+        "ems_record": b"" if ems is None else ems,
+        "repository_root": repository_root,
+    }
+
+
+def disk_inputs(repository_root: Path = REPO_ROOT) -> dict[str, Any]:
+    """The inputs of render_packet_from as render_packet reads them, from the working tree."""
+    record_json, mismatch_text, ems_record = suite_inputs(repository_root)
+    return {
+        "ledger": ledger_text(repository_root),
+        "record_json": record_json,
+        "mismatch_text": mismatch_text,
+        "ems_record": ems_record,
+        "repository_root": repository_root,
+    }
+
+
+FREEZE_READERS_ARMED: bool = True
+
+
+def freeze_reader_problems(measure: bytes | None) -> list[str]:
+    """[] when no record is given or the rule is disarmed; otherwise one problem when the gate's
+    reader of F (`runs[-1]`) and the packet's (the measured pass) name different run commits."""
+    if measure is None or not FREEZE_READERS_ARMED:
+        return []
+    gate = g._run_commit_of(measure)
+    try:
+        packet: Any = _measured_run(json.loads(measure.decode("utf-8")))["run_commit"]
+    except (SuiteStateError, ValueError, KeyError, IndexError, TypeError):
+        packet = None
+    if gate != packet:
+        return [f"F readers disagree: {gate} != {packet}"]
+    return []

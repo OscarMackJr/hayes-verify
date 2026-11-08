@@ -1521,3 +1521,42 @@ packet lines 3717 sha256 198577e6c7234fcf23f8d55ce0f979cbf29bafe98d2db7f46a1a7b6
 `tests/v61_closing_gate.py at eb8bef2a79`, the 101 added lines each cite
 `tests/v61_closing_gate.py at 60da90c117`, and with the blob id masked the removed and added lines
 are equal in order.
+
+## 51-14 Task 1 -- W3 and I4
+
+Plan 51-14 Task 1, under R51-24 (CR51-W3) and R51-25 (CR51-I4). P0 `263ad8aa0e`, N0 `268`.
+Appended to `tests/v61_closing_packet.py`: `render_packet_from`, `head_inputs`, `disk_inputs`,
+`FREEZE_READERS_ARMED`, `freeze_reader_problems`. Appended to `tests/test_v61_closing_packet.py`:
+`fig_source_head_problems`, `SYNTHETIC_DISK_BYTES`, and the two tests below. No existing line of
+either file is edited or removed.
+
+### RED, against stubs (`render_packet_from` returning `""`, `freeze_reader_problems` returning `[]`)
+
+```text
+>       assert packet_blob == p.render_packet_from(**inputs).encode("utf-8")
+E       AssertionError: assert b'# Phase 51 ..._R44_118.**\n' == b''
+>       assert p.freeze_reader_problems(planted) == [
+E       AssertionError: assert [] == ['F readers d...515151515151']
+FAILED tests/test_v61_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs
+FAILED tests/test_v61_closing_packet.py::test_the_two_readers_of_f_agree - As...
+2 failed in 1.51s
+```
+
+### GREEN
+
+```text
+2 passed in 33.36s
+```
+
+### B3 proof (`p51-14-b3.py`, scratch, in memory)
+
+```text
+PRE differs True raises none
+POST differs True raises none
+CONTROL raises SuiteStateError
+```
+
+### ruff
+
+`./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py tests/test_v61_closing_packet.py`:
+`All checks passed!`

@@ -1429,3 +1429,95 @@ SELF-TEST 2/2
 Packet check (`PACKET_PATH.read_bytes() == render_packet().encode('utf-8')`): `True`.
 `git diff --quiet 55fcc9277c HEAD -- $PH/51-REVIEW-PACKET.md; echo EXIT=$?`: `EXIT=0`. The check
 has 0 CR bytes, is ASCII, holds no tab, and its longest line is 97 columns.
+
+## 51-13 -- C2, C3, I3, I6
+
+Plan 51-13 (R51-23, R51-25; CR51-C2, CR51-C3, CR51-I3, CR51-I6). P0 `f6fd7b8566`, N0 `268`.
+
+### Task 1 RED (CR51-C2), `rehearsal_problems` as a stub returning `[]`
+
+Four node ids (the two new tests, the test Edit A changes, and
+`test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it`). Each failure is the test's own
+assertion:
+
+```text
+E           AssertionError: all-accept
+E           assert [] != []
+tests\test_v61_closing_gate.py:1102: AssertionError
+E       assert [] != []
+tests\test_v61_closing_gate.py:1124: AssertionError
+E           AssertionError: all-accept
+E           assert [] != []
+tests\test_v61_closing_gate.py:1058: AssertionError
+FAILED tests/test_v61_closing_gate.py::test_the_record_at_head_carries_no_mark_of_a_rehearsal
+FAILED tests/test_v61_closing_gate.py::test_the_rehearsal_marks_rule_is_load_bearing
+FAILED tests/test_v61_closing_gate.py::test_the_committed_record_check_holds_over_a_rehearsed_form
+3 failed, 1 passed in 0.86s
+```
+
+### Task 1 GREEN
+
+```text
+4 passed in 1.00s
+```
+
+### Task 2 RED (CR51-C3, CR51-I3, CR51-I6), in memory
+
+Each rule disarmed (or `open_after_ruling` stubbed to `frozenset()`) through
+`pytest.MonkeyPatch()`, undone in `finally`; scratch script `p51-13-red2.py`, exit 0:
+
+```text
+RED LATER_RECORD_RULE_ARMED test_the_ruling_commit_rule_is_load_bearing: AssertionError at line 1001: assert _sim_problems([*_sim_chain(), later]) != []
+RED LATER_RECORD_RULE_ARMED test_the_later_record_rule_is_load_bearing: AssertionError at line 1156: assert _sim_problems(planted) == refused, label
+RED SKELETON_REVERT_RULE_ARMED test_a_ruled_record_reverted_to_the_skeleton_is_refused: AssertionError at line 1192: assert any(line.startswith(RECORD_COMMIT[:10]) for line in found), found
+RED WIDER_ACTION_RULE_ARMED test_the_wider_action_words_are_load_bearing: AssertionError at line 1212: assert g.question_action_hits() == g.QUESTION_ACTION_HITS
+RED open_after_ruling test_reopened_and_fix_later_ids_stay_open_after_ruling: AssertionError at line 1244: assert len(g.open_after_ruling(declined)) == 215
+RESTORED LATER_RECORD_RULE_ARMED test_the_ruling_commit_rule_is_load_bearing: passed
+RESTORED LATER_RECORD_RULE_ARMED test_the_later_record_rule_is_load_bearing: passed
+RESTORED SKELETON_REVERT_RULE_ARMED test_a_ruled_record_reverted_to_the_skeleton_is_refused: passed
+RESTORED WIDER_ACTION_RULE_ARMED test_the_wider_action_words_are_load_bearing: passed
+RESTORED open_after_ruling test_reopened_and_fix_later_ids_stay_open_after_ruling: passed
+```
+
+### Task 2 GREEN, the gate file whole
+
+```text
+34 passed in 12.70s
+```
+
+Floor probe (`$PH/51-SHARD-FLOOR-PROBE.py.txt`): `shard-6 recorded 1735 floor 1717 margin 18`.
+
+### Diff checks (W1, R51-23), before the commit, against P0
+
+`git diff --numstat HEAD -- tests/test_v61_closing_gate.py tests/v61_closing_gate.py`:
+
+```text
+195	2	tests/test_v61_closing_gate.py
+159	0	tests/v61_closing_gate.py
+```
+
+The `-` lines of `git diff -U0 HEAD -- tests/test_v61_closing_gate.py`, the `--- a/` header aside:
+
+```text
+-    assert _sim_problems([*_sim_chain(), later]) == []
+-        assert _record_check_problems(form) == [], name
+```
+
+### B2 proof (`p51-13-b2.py`), in memory
+
+```text
+SKELETON armed-names-4863889d0d True disarmed []
+RULED armed-names-4863889d0d True disarmed []
+```
+
+### Packet render (`p51-13-render.py`)
+
+```text
+gate disk blob 60da90c117
+packet lines 3717 sha256 198577e6c7234fcf23f8d55ce0f979cbf29bafe98d2db7f46a1a7b646ade722f
+```
+
+`git diff --numstat -- $PH/51-REVIEW-PACKET.md`: `101	101`. The 101 removed lines each cite
+`tests/v61_closing_gate.py at eb8bef2a79`, the 101 added lines each cite
+`tests/v61_closing_gate.py at 60da90c117`, and with the blob id masked the removed and added lines
+are equal in order.

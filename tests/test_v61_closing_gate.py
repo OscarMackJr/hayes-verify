@@ -995,8 +995,10 @@ def test_the_ruling_commit_rule_is_load_bearing() -> None:
     for label, planted in defects.items():
         assert _sim_problems(planted) != [], label
     # Commits after R are not examined: a second tracking commit changes nothing.
+    # Correction (CR51-C3, R51-23): commits after R that change the record are examined.
     later = (SIM_EXTRA, (SIM_TRACKING,), frozenset({"CLAUDE.md", record}))
-    assert _sim_problems([*_sim_chain(), later]) == []
+    # Superseded by CR51-C3 / R51-23: a commit after R that changes the record is refused.
+    assert _sim_problems([*_sim_chain(), later]) != []
 
 
 def test_the_freeze_commit_is_read_from_committed_records() -> None:
@@ -1054,9 +1056,200 @@ def test_the_committed_record_check_holds_over_a_rehearsed_form() -> None:
     for name in g.REHEARSAL_FORMS:
         form = g.rehearse(name)
         assert g.checkpoint_state(form) == "PERFORMED", name
-        assert _record_check_problems(form) == [], name
+        assert _committed_record_problems(form, rehearsal=True) == [], name
+        assert _committed_record_problems(form) != [], name  # CR46-01 restored (R51-23)
     # Planted control: a rehearsed form with one asked question reworded is reported.
     form = g.rehearse("all-accept")
     question = g.QUESTIONS["CR49"].split("\n")[0]
     planted = _one_replaced(form, question, question.replace("Ids:", "Ids :"))
     assert _record_check_problems(planted) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-C2, R51-23): the record read at HEAD carries no mark of a rehearsal, as Phase 46's
+# CR46-01 required. Every planted text below is a synthetic test input held in memory.
+# ---------------------------------------------------------------------------------------------
+
+
+def _committed_record_problems(text: str, *, rehearsal: bool = False) -> list[str]:
+    """`_record_check_problems`, then, unless `rehearsal`, every mark of a rehearsal."""
+    problems = _record_check_problems(text)
+    if not rehearsal:
+        problems += g.rehearsal_problems(text)
+    return problems
+
+
+def _head_record_text() -> str | None:
+    """The checkpoint record as committed at HEAD, decoded as UTF-8; None when absent."""
+    data = g._committed_blob(packet.head_commit(g.REPO_ROOT), g.CHECKPOINT_RELATIVE_PATH)
+    return None if data is None else data.decode("utf-8")
+
+
+def _all_accept_at_today(name: str = "all-accept") -> str:
+    return g.apply_answers(
+        g.render_checkpoint_skeleton(), g.rehearsal_answers(name), asked_on=g._today()
+    )
+
+
+def test_the_record_at_head_carries_no_mark_of_a_rehearsal() -> None:
+    head = _head_record_text()
+    assert head is not None
+    assert "\r" not in head
+    assert _committed_record_problems(head) == []
+    assert g.rehearsal_problems(g.CHECKPOINT_PATH.read_bytes().decode("utf-8")) == []
+    # Plants: every rehearsed form, read as the record, names each answered item's date.
+    for name in g.REHEARSAL_FORMS:
+        form = g.rehearse(name)
+        found = g.rehearsal_problems(form)
+        assert found != [], name
+        dated = [
+            g.REHEARSAL_DATE_PROBLEM.format(item=item)
+            for item in g.ITEM_IDS
+            if g._answered(form, item)
+        ]
+        assert [line for line in found if line in dated] == dated, name
+    today = g._today()
+    accepted = _all_accept_at_today()
+    assert g.rehearsal_problems(accepted) == []
+    assert g.rehearsal_problems(_all_accept_at_today("other-free-text")) == [
+        g.REHEARSAL_TEXT_PROBLEM
+    ]
+    assert accepted.count(f"session on {today};") == len(g.ITEM_IDS)
+    early = accepted.replace(f"session on {today};", "session on 2026-11-06;")
+    assert g.rehearsal_problems(early) == [
+        g.DATE_WINDOW_PROBLEM.format(item=item) for item in g.ITEM_IDS
+    ]
+
+
+def test_the_rehearsal_marks_rule_is_load_bearing(monkeypatch) -> None:
+    form = g.rehearse("all-accept")
+    assert g.rehearsal_problems(form) != []
+    monkeypatch.setattr(g, "REHEARSAL_MARKS_ARMED", False)
+    assert g.rehearsal_problems(form) == []
+    assert _committed_record_problems(form) == []
+    monkeypatch.undo()
+    assert g.rehearsal_problems(form) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-C3, R51-23): every commit after R that changes the record is refused, and a ruled
+# record reverted to the skeleton is refused. Every chain below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+SIM_EXTRA_2: Final[str] = "e7" * 20
+RECORD_COMMIT: Final[str] = "4863889d0dfc4c9c19c999c0960b2f3c09e4fc65"
+
+
+def test_the_later_record_rule_is_load_bearing(monkeypatch) -> None:
+    record = g.CHECKPOINT_RELATIVE_PATH
+    refused = [f"{SIM_EXTRA[:10]}: changes the record after R"]
+
+    def plant(*files: str) -> list:
+        return [*_sim_chain(), (SIM_EXTRA, (SIM_TRACKING,), frozenset(files))]
+
+    plants = {
+        "record and STATE.md": plant(record, ".planning/STATE.md"),
+        "record and CLAUDE.md": plant(record, "CLAUDE.md"),
+        "record alone": plant(record),
+    }
+    for label, planted in plants.items():
+        assert _sim_problems(planted) == refused, label
+    twice = [*plant(record), (SIM_EXTRA_2, (SIM_EXTRA,), frozenset({record}))]
+    assert _sim_problems(twice) == [*refused, f"{SIM_EXTRA_2[:10]}: changes the record after R"]
+    assert _sim_problems(plant(".planning/STATE.md")) == []
+    monkeypatch.setattr(g, "LATER_RECORD_RULE_ARMED", False)
+    for label, planted in {**plants, "twice": twice}.items():
+        assert _sim_problems(planted) == [], label
+    monkeypatch.undo()
+    for label, planted in plants.items():
+        assert _sim_problems(planted) == refused, label
+
+
+def test_a_ruled_record_reverted_to_the_skeleton_is_refused(monkeypatch) -> None:
+    record = g.CHECKPOINT_RELATIVE_PATH
+    assert g.reverted_record_problems(_sim_chain(), record) == [
+        f"{SIM_R[:10]}: changed the record after F, and HEAD holds the skeleton again"
+    ]
+    assert g.reverted_record_problems(_sim_chain()[:3], record) == []
+    past_r = [*_sim_chain(), (SIM_EXTRA, (SIM_TRACKING,), frozenset({"CLAUDE.md", record}))]
+    assert g.reverted_record_problems(past_r, record) == [
+        f"{SIM_R[:10]}: changed the record after F, and HEAD holds the skeleton again",
+        f"{SIM_EXTRA[:10]}: changed the record after F, and HEAD holds the skeleton again",
+    ]
+    assert g.committed_ruling_problems() == []
+    # Git leg, independent of the HEAD state: the HEAD-record read is rebound to the skeleton and
+    # F to the parent of the commit that added the record, so that commit is a later touch.
+    real = g._committed_blob
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+
+    def blob(commit: str, path: str) -> bytes | None:
+        return skeleton if path == g.CHECKPOINT_RELATIVE_PATH else real(commit, path)
+
+    parent = packet._git_out(g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}^").decode().strip()
+    monkeypatch.setattr(g, "_committed_blob", blob)
+    monkeypatch.setattr(g, "freeze_commit", lambda: parent)
+    found = g.committed_ruling_problems()
+    assert any(line.startswith(RECORD_COMMIT[:10]) for line in found), found
+    monkeypatch.setattr(g, "SKELETON_REVERT_RULE_ARMED", False)
+    assert g.committed_ruling_problems() == []
+    monkeypatch.undo()
+    assert g.committed_ruling_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-I3, R51-25): the wider run-action words, over labels, descriptions and QUESTIONS.
+# ---------------------------------------------------------------------------------------------
+
+PLANTED_WIDER_DESCRIPTION: Final[str] = "Draft the request, then schedule it"
+
+
+def test_the_wider_action_words_are_load_bearing(monkeypatch) -> None:
+    labels = [label for item in g.ITEM_IDS for label in g.OFFERED_OPTIONS[item]]
+    descriptions = [text for item in g.ITEM_IDS for text in g.OPTION_DESCRIPTIONS[item].values()]
+    assert (len(labels), len(descriptions)) == (75, 75)
+    assert [g.wider_action_hits(text) for text in labels if g.wider_action_hits(text)] == []
+    assert [g.wider_action_hits(text) for text in descriptions if g.wider_action_hits(text)] == []
+    assert g.question_action_hits() == g.QUESTION_ACTION_HITS
+    caught = ["draft", "request", "schedule"]
+    assert g.wider_action_hits(PLANTED_WIDER_DESCRIPTION) == caught
+    monkeypatch.setitem(g.QUESTIONS, "CR49", g.QUESTIONS["CR49"] + "\nWhich one was launched?")
+    assert g.question_action_hits() == {**g.QUESTION_ACTION_HITS, "CR49": ("launched",)}
+    monkeypatch.setattr(g, "WIDER_ACTION_RULE_ARMED", False)
+    assert g.wider_action_hits(PLANTED_WIDER_DESCRIPTION) == []
+    assert g.question_action_hits() == {}
+    monkeypatch.undo()
+    assert g.wider_action_hits(PLANTED_WIDER_DESCRIPTION) == caught
+    assert g.question_action_hits() == g.QUESTION_ACTION_HITS
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-I6, R51-25): Reopen and Fix-later ids stay open after a ruling; closed_ids is
+# unchanged and its sizes are pinned per rehearsed form.
+# ---------------------------------------------------------------------------------------------
+
+CLOSED_ID_COUNTS: Final[dict[str, int]] = {
+    "all-accept": 215,
+    "all-decline": 215,
+    "all-not-ruling": 0,
+    "partial": 36,
+    "other-free-text": 207,
+}
+
+
+def test_reopened_and_fix_later_ids_stay_open_after_ruling() -> None:
+    skeleton = g.render_checkpoint_skeleton()
+    assert g.open_after_ruling(skeleton) == frozenset()
+    assert g.open_after_ruling(g.rehearse("all-accept")) == frozenset()
+    declined = g.rehearse("all-decline")
+    assert len(g.open_after_ruling(declined)) == 215
+    assert g.open_after_ruling(declined) == g.closed_ids(declined)
+    for name in g.REHEARSAL_FORMS:
+        form = g.rehearse(name)
+        assert g.open_after_ruling(form) <= g.closed_ids(form), name
+        assert len(g.closed_ids(form)) == CLOSED_ID_COUNTS[name], name
+    today = g._today()
+    for item in g.ITEM_IDS:
+        label = g.OFFERED_OPTIONS[item][1]
+        assert g.LABEL_TO_VALUE[item][label] in {g.REOPENED, g.FIX_LATER}, item
+        one = g.apply_answers(skeleton, {item: (label, None)}, asked_on=today)
+        assert g.open_after_ruling(one) == frozenset(g.COVERS[item]), item

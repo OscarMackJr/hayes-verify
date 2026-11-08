@@ -1695,6 +1695,7 @@ def ruling_commit_problems(
     `record` alone and has one parent, the records commit. Each commit up to R has the one before
     it as its only parent. Any other commit between F and R is a problem; commits after R
     (tracking, SUMMARYs) are not examined."""
+    # Correction (CR51-C3, R51-23): a commit after R that changes the record is a problem.
     if not chain:
         return ["chain: no freeze commit F"]
     freeze, after = chain[0], chain[1:]
@@ -1725,6 +1726,14 @@ def ruling_commit_problems(
         problems.append(f"R {r_row[0][:10]}: has {len(r_row[1])} parents, not one")
     if r_row[1] != (previous,):
         problems.append(f"R {r_row[0][:10]}: its only parent is not {previous[:10]}")
+    # CR51-C3 (R51-23), Phase 46's last-touch rule: R is the only commit after F that may change
+    # the record. Every later commit that changes it is a problem, whatever else it changes.
+    if LATER_RECORD_RULE_ARMED:
+        problems += [
+            f"{row[0][:10]}: changes the record after R"
+            for row in after[ruling + 1 :]
+            if record in row[2]
+        ]
     return problems
 
 
@@ -1740,10 +1749,13 @@ def committed_ruling_problems() -> list[str]:
     """`[]` while the record at HEAD is the unruled skeleton byte for byte. Otherwise a problem
     when the record is absent at HEAD or no F is read from the committed records, else
     ruling_commit_problems over F and the commits from F to HEAD, built with git."""
+    # Correction (CR51-C3, R51-23): a skeleton at HEAD after a ruled record is a problem.
     head = packet46.head_commit(REPO_ROOT)
     recorded = _committed_blob(head, CHECKPOINT_RELATIVE_PATH)
     if recorded is None:
         return [RECORD_ABSENT_PROBLEM]
+    if SKELETON_REVERT_RULE_ARMED and recorded == render_checkpoint_skeleton().encode("utf-8"):
+        return _skeleton_at_head_problems(head)
     if recorded == render_checkpoint_skeleton().encode("utf-8"):
         return []
     try:
@@ -1759,4 +1771,151 @@ def committed_ruling_problems() -> list[str]:
     chain = [_commit_row(sha) for sha in shas]
     return ruling_commit_problems(
         chain, CHECKPOINT_RELATIVE_PATH, EMS_RECORD_RELATIVE_PATH, RECORDS_PATHS
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-C2, R51-23): Phase 46's CR46-01 restored. A record that carries any mark of a
+# rehearsal (an answered item dated SYNTHETIC_PROVENANCE_DATE or outside the ruling window, or
+# the REHEARSAL_TEXT tag) is not a ruling. Strings ported verbatim from tests/v6_closing_gate.py.
+# ---------------------------------------------------------------------------------------------
+
+REHEARSAL_DATE_PROBLEM: Final[str] = (
+    "{item}: provenance is dated SYNTHETIC_PROVENANCE_DATE, the rehearsal's date"
+)
+DATE_WINDOW_PROBLEM: Final[str] = (
+    "{item}: provenance date is before PHASE_OPENING_DATE or after today"
+)
+REHEARSAL_MARKS_ARMED: bool = True
+
+
+def rehearsal_problems(text: str) -> list[str]:
+    """Every mark of a rehearsal in a record: one REHEARSAL_DATE_PROBLEM per answered item dated
+    SYNTHETIC_PROVENANCE_DATE, one DATE_WINDOW_PROBLEM per answered item dated outside the ruling
+    window (an item with no readable date is skipped, as Phase 46 skips it), then
+    REHEARSAL_TEXT_PROBLEM when the REHEARSAL_TEXT tag is anywhere. `[]` when not armed. Pure
+    apart from the calendar date."""
+    if not REHEARSAL_MARKS_ARMED:
+        return []
+    bodies = _item_bodies(text)
+    problems: list[str] = []
+    for item in ITEM_IDS:
+        if not _answered(text, item):
+            continue
+        date = provenance_date(bodies.get(item, ""))
+        if date == SYNTHETIC_PROVENANCE_DATE:
+            problems.append(REHEARSAL_DATE_PROBLEM.format(item=item))
+        elif date is not None and not in_ruling_window(date):
+            problems.append(DATE_WINDOW_PROBLEM.format(item=item))
+    if REHEARSAL_TEXT in text:
+        problems.append(REHEARSAL_TEXT_PROBLEM)
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-C3, R51-23): the ruling chain holds every later touch of the record (the rule is
+# inside ruling_commit_problems), and a ruled record reverted to the skeleton at HEAD is refused
+# (the rule is inside committed_ruling_problems).
+# ---------------------------------------------------------------------------------------------
+
+LATER_RECORD_RULE_ARMED: bool = True
+SKELETON_REVERT_RULE_ARMED: bool = True
+
+
+def reverted_record_problems(chain: list[ChainRow], record: str) -> list[str]:
+    """Pure. With the skeleton at HEAD, one problem per commit after F (each row of `chain[1:]`)
+    that changed `record`: a ruled record was committed and HEAD holds the skeleton again."""
+    return [
+        f"{row[0][:10]}: changed the record after F, and HEAD holds the skeleton again"
+        for row in chain[1:]
+        if record in row[2]
+    ]
+
+
+def _skeleton_at_head_problems(head: str) -> list[str]:
+    """The skeleton is at HEAD: `[]` while no F is read (None or FreezeCommitError, the
+    skeleton's behaviour so far); otherwise reverted_record_problems over F and the commits from
+    F to HEAD, built as committed_ruling_problems builds them."""
+    try:
+        freeze = freeze_commit()
+    except FreezeCommitError:
+        return []
+    if freeze is None:
+        return []
+    after = packet46._git_out(
+        REPO_ROOT, "rev-list", "--reverse", "--topo-order", f"{freeze}..{head}"
+    )
+    shas = [freeze, *after.decode("ascii").split()]
+    chain = [_commit_row(sha) for sha in shas]
+    return reverted_record_problems(chain, CHECKPOINT_RELATIVE_PATH)
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-I3, R51-25): a wider run-action word list, swept over labels, descriptions and the
+# QUESTIONS outside their quote spans. RUN_ACTION_WORDS and no_action_problems are unchanged.
+# ---------------------------------------------------------------------------------------------
+
+MORE_RUN_ACTION_WORDS: tuple[str, ...] = (
+    "propose",
+    "proposes",
+    "proposed",
+    "draft",
+    "drafts",
+    "drafted",
+    "request",
+    "requests",
+    "requested",
+    "launch",
+    "launches",
+    "launched",
+    "execute",
+    "executes",
+    "executed",
+    "trigger",
+    "triggers",
+    "triggered",
+    "schedule",
+    "schedules",
+    "scheduled",
+)
+WIDER_ACTION_RULE_ARMED: bool = True
+# The one pinned hit: QUESTIONS["G_P47"] names "the v6.1 dispatch rule", the dispatch-rule file.
+QUESTION_ACTION_HITS: Final[dict[str, tuple[str, ...]]] = {"G_P47": ("dispatch",)}
+
+
+def wider_action_hits(text: str) -> list[str]:
+    """The words of RUN_ACTION_WORDS then MORE_RUN_ACTION_WORDS, in that order, that `text` holds
+    as whole words outside its quote spans, compared without case. `[]` when not armed."""
+    if not WIDER_ACTION_RULE_ARMED:
+        return []
+    scope = outside_spans(text)
+    return [
+        word
+        for word in (*RUN_ACTION_WORDS, *MORE_RUN_ACTION_WORDS)
+        if re.search(r"\b" + re.escape(word) + r"\b", scope, re.IGNORECASE) is not None
+    ]
+
+
+def question_action_hits() -> dict[str, tuple[str, ...]]:
+    """Each QUESTIONS item whose text holds a wider run-action word: its hits, in order."""
+    hits = {item: tuple(wider_action_hits(text)) for item, text in QUESTIONS.items()}
+    return {item: found for item, found in hits.items() if found}
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-13 (CR51-I6, R51-25): the ids that stay open after a ruling. closed_ids and CLOSING_VALUES
+# are unchanged, so what a ruling closes is unchanged.
+# ---------------------------------------------------------------------------------------------
+
+
+def open_after_ruling(text: str) -> frozenset[str]:
+    """The union of COVERS[item] over the items answered Reopen or Fix later (REOPENED or
+    FIX_LATER). `closed_ids` means "ruled on": it holds these ids too, but under D51-10 they stay
+    open and are carried forward, so a downstream reader (a tracking tick or a SUMMARY) must not
+    read them as done. Pure."""
+    return frozenset(
+        ident
+        for item in ITEM_IDS
+        if ruled_value(text, item) in {REOPENED, FIX_LATER}
+        for ident in COVERS[item]
     )

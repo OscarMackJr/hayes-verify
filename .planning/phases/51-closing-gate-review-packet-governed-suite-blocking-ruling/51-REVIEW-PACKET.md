@@ -41,7 +41,7 @@ The developer's own change to CLAUDE.md is in the working tree and is not commit
 
 The twelve further picks of R51-04, each quoted from the record where it was made. No item asks them singly. The question of the item with the title below names all twelve, so an answer to that question covers them:
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_P4445] (derived TITLE-G_P4445):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_P4445] (derived TITLE-G_P4445):**
 > The Phase 44 and 45 ids of groups B12 and B18 with owner 51 gate
 **End of derived TITLE-G_P4445.**
 
@@ -323,13 +323,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section SELFKEY
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[SELFKEY] (derived TITLE-SELFKEY):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[SELFKEY] (derived TITLE-SELFKEY):**
 > The rule-(c) self-key escape carried to this gate by 50-15-SUMMARY.md
 **End of derived TITLE-SELFKEY.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[SELFKEY] (derived COVERS-SELFKEY):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[SELFKEY] (derived COVERS-SELFKEY):**
 > R50-27
 **End of derived COVERS-SELFKEY.**
 
@@ -340,7 +340,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[SELFKEY] (derived QUESTION-SELFKEY):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[SELFKEY] (derived QUESTION-SELFKEY):**
 > The rule-(c) self-key escape carried to this gate by 50-15-SUMMARY.md. Ids: R50-27. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section SELFKEY. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- SELFKEY: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- SELFKEY: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -349,13 +349,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section IN48
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[IN48] (derived TITLE-IN48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[IN48] (derived TITLE-IN48):**
 > The five Info items of the Phase 48 code review
 **End of derived TITLE-IN48.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[IN48] (derived COVERS-IN48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[IN48] (derived COVERS-IN48):**
 > IN48-01
 > IN48-02
 > IN48-03
@@ -435,7 +435,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[IN48] (derived QUESTION-IN48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[IN48] (derived QUESTION-IN48):**
 > The five Info items of the Phase 48 code review. Ids: IN48-01, IN48-02, IN48-03, IN48-04, IN48-05. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section IN48. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- IN48: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- IN48: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -444,13 +444,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section P48_VERIF
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[P48_VERIF] (derived TITLE-P48_VERIF):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[P48_VERIF] (derived TITLE-P48_VERIF):**
 > The deferred items of 48-VERIFICATION.md, under agent labels
 **End of derived TITLE-P48_VERIF.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[P48_VERIF] (derived COVERS-P48_VERIF):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[P48_VERIF] (derived COVERS-P48_VERIF):**
 > WR48-04-ALIAS
 > SEALPATH-1
 > SEALPATH-2
@@ -487,7 +487,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[P48_VERIF] (derived QUESTION-P48_VERIF):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[P48_VERIF] (derived QUESTION-P48_VERIF):**
 > The deferred items of 48-VERIFICATION.md, under agent labels. Ids: WR48-04-ALIAS, SEALPATH-1, SEALPATH-2, SEALPATH-3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P48_VERIF. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- P48_VERIF: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- P48_VERIF: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -496,13 +496,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section CR49
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[CR49] (derived TITLE-CR49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[CR49] (derived TITLE-CR49):**
 > The carried debt of 49-REVIEW-DISPOSITION.md
 **End of derived TITLE-CR49.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[CR49] (derived COVERS-CR49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[CR49] (derived COVERS-CR49):**
 > CR49-W1
 > CR49-W2
 > CR49-W3
@@ -555,7 +555,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[CR49] (derived QUESTION-CR49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[CR49] (derived QUESTION-CR49):**
 > The carried debt of 49-REVIEW-DISPOSITION.md. Ids: CR49-W1, CR49-W2, CR49-W3, CR49-W4, CR49-W5, CR49-I1, CR49-I2, CR49-I3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section CR49. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- CR49: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- CR49: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -564,13 +564,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section P50_14
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[P50_14] (derived TITLE-P50_14):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[P50_14] (derived TITLE-P50_14):**
 > The items carried to this gate by 50-14-SUMMARY.md
 **End of derived TITLE-P50_14.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[P50_14] (derived COVERS-P50_14):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[P50_14] (derived COVERS-P50_14):**
 > CR50-I1
 > CR50-I2
 > CR50-I3
@@ -619,7 +619,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[P50_14] (derived QUESTION-P50_14):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[P50_14] (derived QUESTION-P50_14):**
 > The items carried to this gate by 50-14-SUMMARY.md. Ids: CR50-I1, CR50-I2, CR50-I3, CR50-I4, CR50-I5, R50-17, R50-18. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P50_14. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- P50_14: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- P50_14: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -628,13 +628,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section P50_15
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[P50_15] (derived TITLE-P50_15):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[P50_15] (derived TITLE-P50_15):**
 > The items carried to this gate by 50-15-SUMMARY.md, other than the self-key escape
 **End of derived TITLE-P50_15.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[P50_15] (derived COVERS-P50_15):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[P50_15] (derived COVERS-P50_15):**
 > R50-25
 > CR50R2-W1
 > CR50R2-I1
@@ -663,7 +663,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[P50_15] (derived QUESTION-P50_15):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[P50_15] (derived QUESTION-P50_15):**
 > The items carried to this gate by 50-15-SUMMARY.md, other than the self-key escape. Ids: R50-25, CR50R2-W1, CR50R2-I1, CR50R2-I2. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P50_15. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- P50_15: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- P50_15: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -672,13 +672,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section P50_16
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[P50_16] (derived TITLE-P50_16):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[P50_16] (derived TITLE-P50_16):**
 > The review round 3 items carried to this gate by 50-16-SUMMARY.md
 **End of derived TITLE-P50_16.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[P50_16] (derived COVERS-P50_16):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[P50_16] (derived COVERS-P50_16):**
 > CR50R3-W1
 > CR50R3-I1
 > CR50R3-I2
@@ -713,7 +713,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[P50_16] (derived QUESTION-P50_16):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[P50_16] (derived QUESTION-P50_16):**
 > The review round 3 items carried to this gate by 50-16-SUMMARY.md. Ids: CR50R3-W1, CR50R3-I1, CR50R3-I2, CR50R3-I3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P50_16. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- P50_16: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- P50_16: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -722,13 +722,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section R50_30
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[R50_30] (derived TITLE-R50_30):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[R50_30] (derived TITLE-R50_30):**
 > The 50-15 threat rows that name session-scratchpad scripts
 **End of derived TITLE-R50_30.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[R50_30] (derived COVERS-R50_30):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[R50_30] (derived COVERS-R50_30):**
 > T-50-114
 > T-50-115
 > T-50-122
@@ -763,7 +763,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[R50_30] (derived QUESTION-R50_30):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[R50_30] (derived QUESTION-R50_30):**
 > The 50-15 threat rows that name session-scratchpad scripts. Ids: T-50-114, T-50-115, T-50-122. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section R50_30. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- R50_30: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- R50_30: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -772,13 +772,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section DEBT_B6
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[DEBT_B6] (derived TITLE-DEBT_B6):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[DEBT_B6] (derived TITLE-DEBT_B6):**
 > The 47-DEBT-DISPOSITION.md ids of groups B5 and B6 with owner 51 gate
 **End of derived TITLE-DEBT_B6.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[DEBT_B6] (derived COVERS-DEBT_B6):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[DEBT_B6] (derived COVERS-DEBT_B6):**
 > CR40-21
 > CR40-22
 > CR40R4-16
@@ -843,7 +843,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[DEBT_B6] (derived QUESTION-DEBT_B6):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[DEBT_B6] (derived QUESTION-DEBT_B6):**
 > The 47-DEBT-DISPOSITION.md ids of groups B5 and B6 with owner 51 gate. Ids: CR40-21, CR40-22, CR40R4-16, CR40R8-01, CR40R8-03, CR40R8-04, "The slowest shard, shard-4, ran 3586.83 s", CR40R5-07, CR40R5-08, CR40R5-10. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section DEBT_B6. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- DEBT_B6: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- DEBT_B6: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -852,13 +852,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section DEBT_NOOWN
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[DEBT_NOOWN] (derived TITLE-DEBT_NOOWN):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[DEBT_NOOWN] (derived TITLE-DEBT_NOOWN):**
 > The 47-DEBT-DISPOSITION.md ids with owner 51 gate and no clear owner
 **End of derived TITLE-DEBT_NOOWN.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[DEBT_NOOWN] (derived COVERS-DEBT_NOOWN):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[DEBT_NOOWN] (derived COVERS-DEBT_NOOWN):**
 > CR45R2-I2
 > 45-07 amended its own commit before any other commit
 > The 45-07 judge waives three Phase 40 binding messages
@@ -881,7 +881,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[DEBT_NOOWN] (derived QUESTION-DEBT_NOOWN):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[DEBT_NOOWN] (derived QUESTION-DEBT_NOOWN):**
 > The 47-DEBT-DISPOSITION.md ids with owner 51 gate and no clear owner. Ids: CR45R2-I2, "45-07 amended its own commit before any other commit", "The 45-07 judge waives three Phase 40 binding messages". Sources and recorded outcomes: 51-REVIEW-PACKET.md, section DEBT_NOOWN. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- DEBT_NOOWN: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- DEBT_NOOWN: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -890,13 +890,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_V60_GATE
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_V60_GATE] (derived TITLE-G_V60_GATE):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_V60_GATE] (derived TITLE-G_V60_GATE):**
 > The v6.0 closing-gate items and their recorded outcomes
 **End of derived TITLE-G_V60_GATE.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_V60_GATE] (derived COVERS-G_V60_GATE):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_V60_GATE] (derived COVERS-G_V60_GATE):**
 > CR45-W2
 > T-45-62
 > T-43-63
@@ -1055,7 +1055,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_V60_GATE] (derived QUESTION-G_V60_GATE):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_V60_GATE] (derived QUESTION-G_V60_GATE):**
 > The v6.0 closing-gate items and their recorded outcomes. Ids: CR45-W2, T-45-62, T-43-63, T-43-64, CR43-07, T-44-119, T-44-120, T-44-118, T-44-136, ACCEPT, DEBT_ALL. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_V60_GATE. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_V60_GATE: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_V60_GATE: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -1064,13 +1064,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_V60_C4C5
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_V60_C4C5] (derived TITLE-G_V60_C4C5):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_V60_C4C5] (derived TITLE-G_V60_C4C5):**
 > The v6.0 close items C4 and C5 and their recorded outcomes
 **End of derived TITLE-G_V60_C4C5.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_V60_C4C5] (derived COVERS-G_V60_C4C5):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_V60_C4C5] (derived COVERS-G_V60_C4C5):**
 > WR41-02
 > WR44-03
 > CR45R3-W1
@@ -1180,7 +1180,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_V60_C4C5] (derived QUESTION-G_V60_C4C5):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_V60_C4C5] (derived QUESTION-G_V60_C4C5):**
 > The v6.0 close items C4 and C5 and their recorded outcomes. Ids: WR41-02, WR44-03, CR45R3-W1, W1, W2, W3, Nyquist. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_V60_C4C5. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_V60_C4C5: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_V60_C4C5: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -1189,13 +1189,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_P47
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_P47] (derived TITLE-G_P47):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_P47] (derived TITLE-G_P47):**
 > Phase 47: the ids it closed by record or fixed, and the v6.1 dispatch rule
 **End of derived TITLE-G_P47.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_P47] (derived COVERS-G_P47):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_P47] (derived COVERS-G_P47):**
 > R5-IN42-01
 > T-43-12
 > T-43-14
@@ -1238,7 +1238,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_P47] (derived QUESTION-G_P47):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_P47] (derived QUESTION-G_P47):**
 > Phase 47: the ids it closed by record or fixed, and the v6.1 dispatch rule. Ids: R5-IN42-01, T-43-12, T-43-14, T-43-52, GC43-IN-08, HGOV-01. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P47. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_P47: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_P47: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -1247,13 +1247,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_P48
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_P48] (derived TITLE-G_P48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_P48] (derived TITLE-G_P48):**
 > Phase 48: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings
 **End of derived TITLE-G_P48.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_P48] (derived COVERS-G_P48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_P48] (derived COVERS-G_P48):**
 > CR43-08
 > CR43-09
 > R48-01
@@ -1489,7 +1489,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_P48] (derived QUESTION-G_P48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_P48] (derived QUESTION-G_P48):**
 > Phase 48: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings. Ids: CR43-08, CR43-09, R48-01, R48-02, R48-03, R48-04, R48-05, R48-06, R48-07, R48-08, R48-09, R48-10, R48-11, R48-12, R48-13. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P48. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_P48: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_P48: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -1498,13 +1498,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_P49
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_P49] (derived TITLE-G_P49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_P49] (derived TITLE-G_P49):**
 > Phase 49: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings
 **End of derived TITLE-G_P49.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_P49] (derived COVERS-G_P49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_P49] (derived COVERS-G_P49):**
 > IN41-01
 > IN41-02
 > IN41-03
@@ -1856,7 +1856,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_P49] (derived QUESTION-G_P49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_P49] (derived QUESTION-G_P49):**
 > Phase 49: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings. Ids: IN41-01, IN41-02, IN41-03, IN41-04, IN41-06, IN41-07, R2-IN42-02, CR43-10, GC43-IN-05, GC43-IN-07, GC43B-IN-01, GC43B-IN-02, GC43C-IN-01, GC43C-IN-02, GC43C-IN-03, GC43D-IN-01, GC43D-IN-02, GC43D-IN-03, GC43D-IN-04, CR45-I1, CR45-I2, CR45-I3, CR45-I4, CR45-I5, CR45R3-I1, CR45R3-I2, R49-01, R49-02, R49-03, R49-04, R49-05, R49-06. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P49. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_P49: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_P49: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -1865,13 +1865,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_P50
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_P50] (derived TITLE-G_P50):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_P50] (derived TITLE-G_P50):**
 > Phase 50: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings
 **End of derived TITLE-G_P50.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_P50] (derived COVERS-G_P50):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_P50] (derived COVERS-G_P50):**
 > CR40-04
 > CR40-05
 > CR40-06
@@ -2654,7 +2654,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_P50] (derived QUESTION-G_P50):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_P50] (derived QUESTION-G_P50):**
 > Phase 50: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings. Ids: CR40-04, CR40-05, CR40-06, CR40-09, CR40-14, CR40-15, CR40-16, CR40-17, CR40-18, CR40-19, CR40-20, CR40R4-08, CR40R4-09, CR40R4-10, CR40R4-11, CR40R4-12, CR40R4-13, CR40R4-14, CR40R4-15, CR40R4-17, CR40R7-02, CR40R7-03, CR40R7-04, CR40R8-02, CR40R5-03, CR40R5-04, CR40R5-06, CR40R5-09, IN41-05, R5-IN42-02, R5-IN42-03, CR43-11, UR44-07, CR45R2-I1, CR45R2-I3, "The 13 known failing ids are pre-existing and unchanged", R50-01, R50-02, R50-03, R50-04, R50-05, R50-06, R50-07, R50-08, R50-09, R50-10, R50-11, R50-12, R50-13, R50-14, R50-15, R50-16, R50-19, R50-20, R50-21, R50-22, R50-23, R50-24, R50-26, R50-28, R50-29, R50-30. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P50. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_P50: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_P50: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -2663,13 +2663,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section G_P4445
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[G_P4445] (derived TITLE-G_P4445):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[G_P4445] (derived TITLE-G_P4445):**
 > The Phase 44 and 45 ids of groups B12 and B18 with owner 51 gate
 **End of derived TITLE-G_P4445.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[G_P4445] (derived COVERS-G_P4445):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[G_P4445] (derived COVERS-G_P4445):**
 > T-43-13
 > T-43-31
 > T-43-34
@@ -2824,7 +2824,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[G_P4445] (derived QUESTION-G_P4445):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[G_P4445] (derived QUESTION-G_P4445):**
 > The Phase 44 and 45 ids of groups B12 and B18 with owner 51 gate. Ids: T-43-13, T-43-31, T-43-34, T-43-38, T-43-50, T-43-54, T-43-57, T-43-68, T-43-72, T-43-77, T-43-84, T-43-86, T-43-89, R44-96, R44-97, R44-99, R44-100, R44-103, R44-105, R44-113, R44-114, R44-115, R44-119, CR45R2-W2, CR45R2-W3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P4445. Of these ids, R44-96, R44-97, R44-99, R44-100, R44-103, R44-105, R44-113, R44-114, R44-115, R44-119, CR45R2-W2, CR45R2-W3 were orchestrator picks under R44-95 or under the standing unattended delegation, quoted in the packet. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > Accept the outcome as recorded -- G_P4445: the outcome the packet records is kept for the ids this question names.
 > Fix in a later milestone -- G_P4445: the ids this question names are recorded for a fix in a later milestone; nothing is fixed in v6.1.
@@ -2833,13 +2833,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_QR44_01
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_QR44_01] (derived TITLE-Q_QR44_01):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_QR44_01] (derived TITLE-Q_QR44_01):**
 > Orchestrator pick QR44-01
 **End of derived TITLE-Q_QR44_01.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_QR44_01] (derived COVERS-Q_QR44_01):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_QR44_01] (derived COVERS-Q_QR44_01):**
 > QR44-01
 **End of derived COVERS-Q_QR44_01.**
 
@@ -2871,7 +2871,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_QR44_01] (derived QUESTION-Q_QR44_01):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_QR44_01] (derived QUESTION-Q_QR44_01):**
 > QR44-01, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-01 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** Review round 10 found 0 Critical, 0 Warning and 4 Info. QR44-01: a pdb.Pdb driven by a command
@@ -2905,13 +2905,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_QR44_02
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_QR44_02] (derived TITLE-Q_QR44_02):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_QR44_02] (derived TITLE-Q_QR44_02):**
 > Orchestrator pick QR44-02
 **End of derived TITLE-Q_QR44_02.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_QR44_02] (derived COVERS-Q_QR44_02):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_QR44_02] (derived COVERS-Q_QR44_02):**
 > QR44-02
 **End of derived COVERS-Q_QR44_02.**
 
@@ -2943,7 +2943,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_QR44_02] (derived QUESTION-Q_QR44_02):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_QR44_02] (derived QUESTION-Q_QR44_02):**
 > QR44-02, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-02 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** Review round 10 found 0 Critical, 0 Warning and 4 Info. QR44-01: a pdb.Pdb driven by a command
@@ -2977,13 +2977,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_QR44_03
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_QR44_03] (derived TITLE-Q_QR44_03):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_QR44_03] (derived TITLE-Q_QR44_03):**
 > Orchestrator pick QR44-03
 **End of derived TITLE-Q_QR44_03.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_QR44_03] (derived COVERS-Q_QR44_03):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_QR44_03] (derived COVERS-Q_QR44_03):**
 > QR44-03
 **End of derived COVERS-Q_QR44_03.**
 
@@ -3015,7 +3015,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_QR44_03] (derived QUESTION-Q_QR44_03):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_QR44_03] (derived QUESTION-Q_QR44_03):**
 > QR44-03, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-03 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** Review round 10 found 0 Critical, 0 Warning and 4 Info. QR44-01: a pdb.Pdb driven by a command
@@ -3049,13 +3049,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_QR44_04
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_QR44_04] (derived TITLE-Q_QR44_04):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_QR44_04] (derived TITLE-Q_QR44_04):**
 > Orchestrator pick QR44-04
 **End of derived TITLE-Q_QR44_04.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_QR44_04] (derived COVERS-Q_QR44_04):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_QR44_04] (derived COVERS-Q_QR44_04):**
 > QR44-04
 **End of derived COVERS-Q_QR44_04.**
 
@@ -3087,7 +3087,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_QR44_04] (derived QUESTION-Q_QR44_04):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_QR44_04] (derived QUESTION-Q_QR44_04):**
 > QR44-04, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-04 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** Review round 10 found 0 Critical, 0 Warning and 4 Info. QR44-01: a pdb.Pdb driven by a command
@@ -3121,13 +3121,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_R44_98
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_R44_98] (derived TITLE-Q_R44_98):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_R44_98] (derived TITLE-Q_R44_98):**
 > Orchestrator pick R44-98
 **End of derived TITLE-Q_R44_98.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_R44_98] (derived COVERS-Q_R44_98):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_R44_98] (derived COVERS-Q_R44_98):**
 > R44-98
 **End of derived COVERS-Q_R44_98.**
 
@@ -3147,7 +3147,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_R44_98] (derived QUESTION-Q_R44_98):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_R44_98] (derived QUESTION-Q_R44_98):**
 > R44-98, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** PR44-03 (Info): on 3.13+ line 8497 skips the enumeration label-set check (the 3.14 set is a
@@ -3169,13 +3169,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_R44_101
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_R44_101] (derived TITLE-Q_R44_101):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_R44_101] (derived TITLE-Q_R44_101):**
 > Orchestrator pick R44-101
 **End of derived TITLE-Q_R44_101.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_R44_101] (derived COVERS-Q_R44_101):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_R44_101] (derived COVERS-Q_R44_101):**
 > R44-101
 **End of derived COVERS-Q_R44_101.**
 
@@ -3197,7 +3197,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_R44_101] (derived QUESTION-Q_R44_101):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_R44_101] (derived QUESTION-Q_R44_101):**
 > R44-101, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** 44-21's disclosed residual Z5: a CRLF-only change on disk to a src file committed with LF is
@@ -3221,13 +3221,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_R44_102
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_R44_102] (derived TITLE-Q_R44_102):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_R44_102] (derived TITLE-Q_R44_102):**
 > Orchestrator pick R44-102
 **End of derived TITLE-Q_R44_102.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_R44_102] (derived COVERS-Q_R44_102):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_R44_102] (derived COVERS-Q_R44_102):**
 > R44-102
 **End of derived COVERS-Q_R44_102.**
 
@@ -3256,7 +3256,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_R44_102] (derived QUESTION-Q_R44_102):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_R44_102] (derived QUESTION-Q_R44_102):**
 > R44-102, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > **Question:** The draft 44-22 frame sweep can be evaded by match-class keyword patterns
@@ -3287,13 +3287,13 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 ## Section Q_R44_118
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:TITLE[Q_R44_118] (derived TITLE-Q_R44_118):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:TITLE[Q_R44_118] (derived TITLE-Q_R44_118):**
 > Orchestrator pick R44-118
 **End of derived TITLE-Q_R44_118.**
 
 **Covers ids:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:COVERS[Q_R44_118] (derived COVERS-Q_R44_118):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:COVERS[Q_R44_118] (derived COVERS-Q_R44_118):**
 > R44-118
 **End of derived COVERS-Q_R44_118.**
 
@@ -3307,7 +3307,7 @@ Pending: recorded in 51-08 after review closes (D51-03).
 
 **Question as it will be asked:**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:QUESTION[Q_R44_118] (derived QUESTION-Q_R44_118):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:QUESTION[Q_R44_118] (derived QUESTION-Q_R44_118):**
 > R44-118, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
 > - R44-118 (U4): keep T5 and its one new in-memory one-shot fault at the SEALED seal (reusing
@@ -3347,7 +3347,7 @@ The developer may decline to be asked.
 
 ### Call 1
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[SELFKEY] (derived ASK-SELFKEY):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[SELFKEY] (derived ASK-SELFKEY):**
 > header: Self-key
 > question: The rule-(c) self-key escape carried to this gate by 50-15-SUMMARY.md. Ids: R50-27. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section SELFKEY. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- SELFKEY: the outcome the packet records is kept for the ids this question names.
@@ -3355,7 +3355,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- SELFKEY: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-SELFKEY.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[IN48] (derived ASK-IN48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[IN48] (derived ASK-IN48):**
 > header: IN48
 > question: The five Info items of the Phase 48 code review. Ids: IN48-01, IN48-02, IN48-03, IN48-04, IN48-05. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section IN48. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- IN48: the outcome the packet records is kept for the ids this question names.
@@ -3363,7 +3363,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- IN48: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-IN48.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[P48_VERIF] (derived ASK-P48_VERIF):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[P48_VERIF] (derived ASK-P48_VERIF):**
 > header: 48 verif
 > question: The deferred items of 48-VERIFICATION.md, under agent labels. Ids: WR48-04-ALIAS, SEALPATH-1, SEALPATH-2, SEALPATH-3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P48_VERIF. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- P48_VERIF: the outcome the packet records is kept for the ids this question names.
@@ -3371,7 +3371,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- P48_VERIF: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-P48_VERIF.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[CR49] (derived ASK-CR49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[CR49] (derived ASK-CR49):**
 > header: CR49
 > question: The carried debt of 49-REVIEW-DISPOSITION.md. Ids: CR49-W1, CR49-W2, CR49-W3, CR49-W4, CR49-W5, CR49-I1, CR49-I2, CR49-I3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section CR49. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- CR49: the outcome the packet records is kept for the ids this question names.
@@ -3381,7 +3381,7 @@ The developer may decline to be asked.
 
 ### Call 2
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[P50_14] (derived ASK-P50_14):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[P50_14] (derived ASK-P50_14):**
 > header: 50-14 carry
 > question: The items carried to this gate by 50-14-SUMMARY.md. Ids: CR50-I1, CR50-I2, CR50-I3, CR50-I4, CR50-I5, R50-17, R50-18. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P50_14. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- P50_14: the outcome the packet records is kept for the ids this question names.
@@ -3389,7 +3389,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- P50_14: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-P50_14.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[P50_15] (derived ASK-P50_15):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[P50_15] (derived ASK-P50_15):**
 > header: 50-15 carry
 > question: The items carried to this gate by 50-15-SUMMARY.md, other than the self-key escape. Ids: R50-25, CR50R2-W1, CR50R2-I1, CR50R2-I2. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P50_15. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- P50_15: the outcome the packet records is kept for the ids this question names.
@@ -3397,7 +3397,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- P50_15: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-P50_15.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[P50_16] (derived ASK-P50_16):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[P50_16] (derived ASK-P50_16):**
 > header: 50-16 carry
 > question: The review round 3 items carried to this gate by 50-16-SUMMARY.md. Ids: CR50R3-W1, CR50R3-I1, CR50R3-I2, CR50R3-I3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section P50_16. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- P50_16: the outcome the packet records is kept for the ids this question names.
@@ -3405,7 +3405,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- P50_16: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-P50_16.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[R50_30] (derived ASK-R50_30):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[R50_30] (derived ASK-R50_30):**
 > header: R50-30 rows
 > question: The 50-15 threat rows that name session-scratchpad scripts. Ids: T-50-114, T-50-115, T-50-122. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section R50_30. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- R50_30: the outcome the packet records is kept for the ids this question names.
@@ -3415,7 +3415,7 @@ The developer may decline to be asked.
 
 ### Call 3
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[DEBT_B6] (derived ASK-DEBT_B6):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[DEBT_B6] (derived ASK-DEBT_B6):**
 > header: B6 prose
 > question: The 47-DEBT-DISPOSITION.md ids of groups B5 and B6 with owner 51 gate. Ids: CR40-21, CR40-22, CR40R4-16, CR40R8-01, CR40R8-03, CR40R8-04, "The slowest shard, shard-4, ran 3586.83 s", CR40R5-07, CR40R5-08, CR40R5-10. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section DEBT_B6. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- DEBT_B6: the outcome the packet records is kept for the ids this question names.
@@ -3423,7 +3423,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- DEBT_B6: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-DEBT_B6.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[DEBT_NOOWN] (derived ASK-DEBT_NOOWN):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[DEBT_NOOWN] (derived ASK-DEBT_NOOWN):**
 > header: No owner
 > question: The 47-DEBT-DISPOSITION.md ids with owner 51 gate and no clear owner. Ids: CR45R2-I2, "45-07 amended its own commit before any other commit", "The 45-07 judge waives three Phase 40 binding messages". Sources and recorded outcomes: 51-REVIEW-PACKET.md, section DEBT_NOOWN. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- DEBT_NOOWN: the outcome the packet records is kept for the ids this question names.
@@ -3433,7 +3433,7 @@ The developer may decline to be asked.
 
 ### Call 4
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_V60_GATE] (derived ASK-G_V60_GATE):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_V60_GATE] (derived ASK-G_V60_GATE):**
 > header: v6.0 gate
 > question: The v6.0 closing-gate items and their recorded outcomes. Ids: CR45-W2, T-45-62, T-43-63, T-43-64, CR43-07, T-44-119, T-44-120, T-44-118, T-44-136, ACCEPT, DEBT_ALL. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_V60_GATE. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_V60_GATE: the outcome the packet records is kept for the ids this question names.
@@ -3441,7 +3441,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- G_V60_GATE: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-G_V60_GATE.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_V60_C4C5] (derived ASK-G_V60_C4C5):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_V60_C4C5] (derived ASK-G_V60_C4C5):**
 > header: v6.0 C4/C5
 > question: The v6.0 close items C4 and C5 and their recorded outcomes. Ids: WR41-02, WR44-03, CR45R3-W1, W1, W2, W3, Nyquist. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_V60_C4C5. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_V60_C4C5: the outcome the packet records is kept for the ids this question names.
@@ -3449,7 +3449,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- G_V60_C4C5: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-G_V60_C4C5.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_P47] (derived ASK-G_P47):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_P47] (derived ASK-G_P47):**
 > header: Phase 47
 > question: Phase 47: the ids it closed by record or fixed, and the v6.1 dispatch rule. Ids: R5-IN42-01, T-43-12, T-43-14, T-43-52, GC43-IN-08, HGOV-01. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P47. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_P47: the outcome the packet records is kept for the ids this question names.
@@ -3457,7 +3457,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- G_P47: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-G_P47.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_P48] (derived ASK-G_P48):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_P48] (derived ASK-G_P48):**
 > header: Phase 48
 > question: Phase 48: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings. Ids: CR43-08, CR43-09, R48-01, R48-02, R48-03, R48-04, R48-05, R48-06, R48-07, R48-08, R48-09, R48-10, R48-11, R48-12, R48-13. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P48. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_P48: the outcome the packet records is kept for the ids this question names.
@@ -3467,7 +3467,7 @@ The developer may decline to be asked.
 
 ### Call 5
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_P49] (derived ASK-G_P49):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_P49] (derived ASK-G_P49):**
 > header: Phase 49
 > question: Phase 49: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings. Ids: IN41-01, IN41-02, IN41-03, IN41-04, IN41-06, IN41-07, R2-IN42-02, CR43-10, GC43-IN-05, GC43-IN-07, GC43B-IN-01, GC43B-IN-02, GC43C-IN-01, GC43C-IN-02, GC43C-IN-03, GC43D-IN-01, GC43D-IN-02, GC43D-IN-03, GC43D-IN-04, CR45-I1, CR45-I2, CR45-I3, CR45-I4, CR45-I5, CR45R3-I1, CR45R3-I2, R49-01, R49-02, R49-03, R49-04, R49-05, R49-06. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P49. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_P49: the outcome the packet records is kept for the ids this question names.
@@ -3475,7 +3475,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- G_P49: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-G_P49.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_P50] (derived ASK-G_P50):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_P50] (derived ASK-G_P50):**
 > header: Phase 50
 > question: Phase 50: the 47-DEBT-DISPOSITION.md ids it owned and the outcomes of its rulings. Ids: CR40-04, CR40-05, CR40-06, CR40-09, CR40-14, CR40-15, CR40-16, CR40-17, CR40-18, CR40-19, CR40-20, CR40R4-08, CR40R4-09, CR40R4-10, CR40R4-11, CR40R4-12, CR40R4-13, CR40R4-14, CR40R4-15, CR40R4-17, CR40R7-02, CR40R7-03, CR40R7-04, CR40R8-02, CR40R5-03, CR40R5-04, CR40R5-06, CR40R5-09, IN41-05, R5-IN42-02, R5-IN42-03, CR43-11, UR44-07, CR45R2-I1, CR45R2-I3, "The 13 known failing ids are pre-existing and unchanged", R50-01, R50-02, R50-03, R50-04, R50-05, R50-06, R50-07, R50-08, R50-09, R50-10, R50-11, R50-12, R50-13, R50-14, R50-15, R50-16, R50-19, R50-20, R50-21, R50-22, R50-23, R50-24, R50-26, R50-28, R50-29, R50-30. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P50. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_P50: the outcome the packet records is kept for the ids this question names.
@@ -3483,7 +3483,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- G_P50: the ids this question names stay NOT_RULED and open.
 **End of derived ASK-G_P50.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[G_P4445] (derived ASK-G_P4445):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[G_P4445] (derived ASK-G_P4445):**
 > header: 44/45 debt
 > question: The Phase 44 and 45 ids of groups B12 and B18 with owner 51 gate. Ids: T-43-13, T-43-31, T-43-34, T-43-38, T-43-50, T-43-54, T-43-57, T-43-68, T-43-72, T-43-77, T-43-84, T-43-86, T-43-89, R44-96, R44-97, R44-99, R44-100, R44-103, R44-105, R44-113, R44-114, R44-115, R44-119, CR45R2-W2, CR45R2-W3. Sources and recorded outcomes: 51-REVIEW-PACKET.md, section G_P4445. Of these ids, R44-96, R44-97, R44-99, R44-100, R44-103, R44-105, R44-113, R44-114, R44-115, R44-119, CR45R2-W2, CR45R2-W3 were orchestrator picks under R44-95 or under the standing unattended delegation, quoted in the packet. Which outcome is recorded for exactly these ids? An answer covers only the ids this question names. Text typed under Other is recorded verbatim and never mapped onto an option.
 > option: Accept the outcome as recorded -- G_P4445: the outcome the packet records is kept for the ids this question names.
@@ -3493,7 +3493,7 @@ The developer may decline to be asked.
 
 ### Call 6
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_QR44_01] (derived ASK-Q_QR44_01):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_QR44_01] (derived ASK-Q_QR44_01):**
 > header: QR44-01
 > question: QR44-01, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-01 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3526,7 +3526,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- Q_QR44_01: the one id named stays NOT_RULED and open.
 **End of derived ASK-Q_QR44_01.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_QR44_02] (derived ASK-Q_QR44_02):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_QR44_02] (derived ASK-Q_QR44_02):**
 > header: QR44-02
 > question: QR44-02, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-02 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3559,7 +3559,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- Q_QR44_02: the one id named stays NOT_RULED and open.
 **End of derived ASK-Q_QR44_02.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_QR44_03] (derived ASK-Q_QR44_03):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_QR44_03] (derived ASK-Q_QR44_03):**
 > header: QR44-03
 > question: QR44-03, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-03 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3592,7 +3592,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- Q_QR44_03: the one id named stays NOT_RULED and open.
 **End of derived ASK-Q_QR44_03.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_QR44_04] (derived ASK-Q_QR44_04):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_QR44_04] (derived ASK-Q_QR44_04):**
 > header: QR44-04
 > question: QR44-04, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11). QR44-04 is one of four ids accepted by the one selection R44-104 quoted below.
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3627,7 +3627,7 @@ The developer may decline to be asked.
 
 ### Call 7
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_R44_98] (derived ASK-Q_R44_98):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_R44_98] (derived ASK-Q_R44_98):**
 > header: R44-98
 > question: R44-98, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3648,7 +3648,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- Q_R44_98: the one id named stays NOT_RULED and open.
 **End of derived ASK-Q_R44_98.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_R44_101] (derived ASK-Q_R44_101):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_R44_101] (derived ASK-Q_R44_101):**
 > header: R44-101
 > question: R44-101, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3671,7 +3671,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- Q_R44_101: the one id named stays NOT_RULED and open.
 **End of derived ASK-Q_R44_101.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_R44_102] (derived ASK-Q_R44_102):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_R44_102] (derived ASK-Q_R44_102):**
 > header: R44-102
 > question: R44-102, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):
@@ -3701,7 +3701,7 @@ The developer may decline to be asked.
 > option: Not ruling now -- Q_R44_102: the one id named stays NOT_RULED and open.
 **End of derived ASK-Q_R44_102.**
 
-**Derived from tests/v61_closing_gate.py at eb8bef2a79 by gate:ASK[Q_R44_118] (derived ASK-Q_R44_118):**
+**Derived from tests/v61_closing_gate.py at 60da90c117 by gate:ASK[Q_R44_118] (derived ASK-Q_R44_118):**
 > header: R44-118
 > question: R44-118, an orchestrator pick under R44-95 (delegation quoted in 51-REVIEW-PACKET.md, section Q11).
 > QUOTE BEGIN (44-RULINGS-REVIEW.md, verbatim):

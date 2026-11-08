@@ -765,3 +765,82 @@ The executor's post-commit whole packet file run gave `29 passed in 176.37s (0:0
   `tests/test_run_service_store_gates.py`.
 
 **For 51-08.** It must re-measure T. 51-15 measured 176.37 s, which projects shard-3 to 3251.10 s.
+
+## R51-41..R51-44, headers "R2 C1", "R2 C2", "R2 warns", "R2 info"
+
+**The report.** Code review round 2, committed at 076a5029d4 (`51-REVIEW-R2.md`, IDs CR51R2-), found
+2 Critical, 3 Warning and 7 Info. `51-REVIEW.md` was left unchanged. The orchestrator reproduced
+the findings as follows:
+- **CR51R2-C2, reproduced.** `git diff-tree --name-only -r 25d92e4717` printed 0 lines; with
+  `-m --first-parent` it printed 28.
+- **CR51R2-C1, confirmed from source only.** `namespace_attribute_problems` reads only
+  `ast.Attribute`, and `namespace_subscript_call_problems` reads only subscripts. The reviewer's
+  plants were not re-run. The four questions were asked in one `AskUserQuestion` call.
+
+### R51-41, header "R2 C1"
+
+**Question as asked:** Review round 2 (committed at 076a5029d4) found 2 Critical. CR51R2-C1: 51-12's C1 fix does not close the class. The attribute allowlist reads only `ast.Attribute` nodes and R5 reads only subscripts, so two attribute reads produce neither: a literal getattr(x, '__globals__'), and a class-pattern keyword (case object(__globals__=table)). The mapping is then read with .get, one of the 69 pinned names. The reviewer appended three plants that every store gate passes, and in an isolated namespace they returned the real os.system and os.remove. I confirmed from the rule source that both rules ignore those node kinds. I did not re-run the plants, to avoid another classifier stop. The store already uses one literal getattr, at run_service_store.py:178 (st_reparse_tag). SELFKEY still renders 'fixed' because it is bound to the 47 known plants. This is the eighth family across Phases 50-51. How should it be closed?
+
+**Options offered, in order:**
+
+- `Reviewer fix + syntax sweep (Recommended)` -- "Gap plan, additive and armed with in-memory legs. Every class-pattern keyword attr must be in the 69 names, and every literal getattr/hasattr key must be in a new pin STORE_GETATTR_NAMES = {'st_reparse_tag'}. Must-fail plants cover each attribute-read form without an Attribute node: getattr, hasattr, vars(), operator.attrgetter and the class pattern. The reach check gains them. Run in your manual mode, as with 51-12."
+- `Reviewer fix only` -- "Only the class-pattern and literal-getattr rules, plus the pin and the three reviewer plants."
+- `Render SELFKEY open` -- "No rule change now. SELFKEY renders as open, carried to the next milestone. This changes the existing SELFKEY assertions, and R51-39 ruled 'Bind by test', so it reverses that."
+- `Hold for me` -- "Nothing more until you have read 51-REVIEW-R2.md."
+
+**Option selected (verbatim):** "Reviewer fix + syntax sweep (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-42, header "R2 C2"
+
+**Question as asked:** CR51R2-C2: _commit_row (tests/v61_closing_gate.py:1740) lists a commit's files with `git diff-tree --name-only -r`, which prints nothing for a merge commit. I reproduced it on this repo's real merge 25d92e4717: 0 files, against 28 with --first-parent. So a merge after R can rewrite the ruled record, or revert it to the skeleton, and ruling_commit_problems returns []. The guard denies `git merge`, but not `git commit-tree` or your own merge. How should it be closed?
+
+**Options offered, in order:**
+
+- `First-parent + blob pin (Recommended)` -- "Additive: list merge files against the first parent (diff-tree -m --first-parent), and add an armed rule that the record's blob at HEAD equals its blob at R, whatever the chain. Must-fail plants are a simulated merge row and a HEAD blob that differs from R, each with an in-memory leg."
+- `Blob pin only` -- "Only the HEAD-equals-R blob rule."
+- `Refuse any merge after F` -- "Any commit with two parents after F is a problem."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "First-parent + blob pin (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-43, header "R2 warns"
+
+**Question as asked:** Review round 2's warnings: (W1) a new ruling-claim qualifier such as 'accepted by the developer' passes unseen, claim_binding is loose ('No Option selected yet' counts as a selection), and the packet's disclosure sentence overstates what the test checks. (W2) the skeleton-revert rule returns [] when F is unreadable (a swallowed FreezeCommitError), when F is absent, or when F has moved past the touch. (W3) three of SELFKEY's four sub-checks (commit subject, store clean, freeze facts) have no plant, so deleting any of them turns no test red. How should these be handled?
+
+**Options offered, in order:**
+
+- `Fix all three (Recommended)` -- "In the same gap plan. W1: any line matching RULING_CLAIM_RE must be bound or in the 16 pinned ids, selection means a quoted 'Option selected (verbatim)' line, and the disclosure is reworded to match. W2: unreadable or absent F becomes a problem once the record is ruled. W3: a must-fail plant for each sub-check. Additive only; any existing assertion change is a stop for you."
+- `Fix W2 and W3; W1 disclosed` -- "Fix W2 and W3; for W1, reword only the disclosure sentence to say what the test checks."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Fix all three (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-44, header "R2 info"
+
+**Question as asked:** Review round 2's Info findings: (I1) the unreachable `return problems` that 51-15's plan required to stay; (I2) R3d's unused parents argument; (I3) the duplicate skeleton comparison, which serves the disarmed path; (I4) a docstring and a test comment still say 'commits after R are not examined'; (I5) the 33 family plants are labelled with fam_ in the test but without it in the reach check and packet test; (I6) the committed B2 and B3 proofs exit 0 whatever they print, and T-51-107 and T-51-117 still cite $SP in the plan text; (I7) cached readers (used_form_lines, claim_bindings) do not see in-memory rebinding. What should happen with these?
+
+**Options offered, in order:**
+
+- `Fix I4, I6, I7; accept rest (Recommended)` -- "I4: an additive correction comment beside each stale line (no line removed). I6: append a self-check that exits nonzero unless the printed lines match, in new .py.txt files beside the committed ones, cited from the gap plan's threat rows. I7: the new tests clear the caches on rebinding. Accept I1, I2, I3 and I5 as recorded."
+- `Accept all seven` -- "Record them; no change."
+- `Fix all seven` -- "Everything, including I1 and I5. I1 means removing a line 51-15's plan required to keep, which is a forced change."
+
+**Option selected (verbatim):** "Fix I4, I6, I7; accept rest (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Gap plans follow, executed serially before 51-08:
+- CR51R2-C1 per R51-41. 51-12's precedent applies: the developer switches the session out of
+  auto mode for the plant-writing plan.
+- CR51R2-C2 per R51-42.
+- CR51R2-W1, W2 and W3 per R51-43.
+- CR51R2-I4, I6 and I7 per R51-44.
+
+CR51R2-I1, I2, I3 and I5 are accepted as recorded (R51-44). Code review round 3 follows the gap
+plans.

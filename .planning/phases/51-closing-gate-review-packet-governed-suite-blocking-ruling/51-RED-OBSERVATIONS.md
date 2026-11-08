@@ -1097,3 +1097,81 @@ columns, no tab, no non-ASCII byte.
 
 Before the commit, the packet test file as left by 51-06 (12 tests) was run once over the edited
 module: `12 passed in 81.71s (0:01:21)`.
+
+## 51-07 Task 2
+
+Written by the 51-07 executor after the Task 1 commit `a3c483a5a5`. It records observations
+only and states no ruling.
+
+New tests in `tests/test_v61_closing_packet.py` (nine; `grep -c '^def test_'` prints 21, cap
+40):
+
+- `test_the_packet_opens_as_agent_prepared`
+- `test_review_packet_is_the_renderers_output`
+- `test_the_committed_packet_passes_every_sweep`
+- `test_every_figure_traces_to_its_source`
+- `test_the_suite_figures_equal_the_measurement_record`
+- `test_the_freeze_facts_are_pending_or_verified`
+- `test_the_questions_appear_exactly_as_pinned`
+- `test_the_q11_section_quotes_the_r44_95_delegation_verbatim`
+- `test_the_disclosures_are_present`
+
+They read the packet and the records from the working tree, as `render_packet()` does.
+
+Items check, `51-ITEMS-CHECK.py.txt`, run as committed in this task:
+
+- `--packet`: `PROBLEMS 0`, exit 0;
+- default mode: `PROBLEMS 0`, exit 0;
+- `--packet-table`: `PROBLEMS 0`, exit 0;
+- `--self-test`: `SELF-TEST 22/22`, exit 0. The three new cases are `packet clean`, `packet id
+  in the wrong section` (1 problem) and `packet id absent` (1 problem).
+
+RED by planted defect, in memory. A scratch script rebound the test module's `_packet_bytes`
+through `pytest.MonkeyPatch()`, undone in `finally`, and called three test functions directly.
+Nothing on disk was edited. Before the plants and after the undo, all three passed.
+
+- one byte of a packet copy changed (`It rules` to `it rules`):
+  - `test_review_packet_is_the_renderers_output` FAILED at `assert data ==
+    rendered.encode("utf-8")`;
+  - the other two PASSED.
+- the `sc4_exit` FIG line with its command removed:
+  - `test_every_figure_traces_to_its_source` FAILED at `assert figs and len({fig.name for fig
+    in figs}) == len(figs)`;
+  - `test_review_packet_is_the_renderers_output` FAILED at `assert data ==
+    rendered.encode("utf-8")`;
+  - the questions test PASSED.
+- SELFKEY's first two option labels reordered:
+  - `test_the_questions_appear_exactly_as_pinned` FAILED at `assert section ==
+    p.render_questions_section()`;
+  - `test_review_packet_is_the_renderers_output` FAILED at `assert data ==
+    rendered.encode("utf-8")`;
+  - the figures test PASSED.
+
+In-test legs, each asserted by the tests above:
+
+- the opening cut to its first sentence, and the `## Q11` heading dropped, each give one
+  opening problem;
+- one byte of a rendered copy gives the Phase 46 line-3 difference;
+- `PACKET_PINNED_LINES` emptied gives both pinned lines as number problems, and `[]` again after
+  `monkeypatch.undo()`;
+- a synthetic measured suite section recomputes its value, and a changed run commit does not;
+- a FIG line without its command is no figure and is a FIG problem;
+- a line added to the suite section is a suite-figure problem;
+- one freeze fact without the other, a fact twice, malformed values, and an HTST-04 check over
+  a commit that ticks no HTST-04 each give their problems;
+- the positive freeze leg rebinds `HTST_TICK_ADDED`, `_REVIEW_NAME_RE` and the gate's
+  `PHASE_RELATIVE_DIR` to the HTST-03 tick `5e125e911c` and `50-REVIEW-R3.md`: `[]`, two FIG
+  lines that trace to their source, and a problem for `50-REVIEW.md` (`critical: 1`); after the
+  undo, problems again;
+- SELFKEY's labels reordered give the label and description problems and the derived body
+  problem; `DERIVED_ARMED` False gives the derived problem for all 25 ASK blocks, then `[]`;
+- one word of the delegation quote changed gives the cited-commit and HEAD body problems;
+- the R44-113 pick quote dropped gives the block-list problem and the pick problem.
+
+First run of the packet file with the nine tests: `1 failed, 20 passed in 171.47s (0:02:51)`.
+The failure was a wrong expectation in a new test (`8 + len(g.ITEM_IDS)` headings; the packet
+has seven headings besides the 25 item sections). It was corrected to 7 before the commit.
+
+One process before the commit, `tests/test_v61_closing_packet.py tests/test_v61_closing_gate.py
+tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`:
+`82 passed in 231.79s (0:03:51)`.

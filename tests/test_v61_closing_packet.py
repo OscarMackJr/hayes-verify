@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import functools
 import json
+import re
 from typing import Any, Final
 
 import pytest
@@ -703,3 +704,484 @@ def test_the_pinned_form_blanking_is_load_bearing(monkeypatch: pytest.MonkeyPatc
     assert _problems(pinned) == expected
     monkeypatch.undo()
     assert _problems(pinned) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-07 Task 2: the packet as written, bound byte for byte to the renderer, swept whole, every
+# figure traced, the freeze facts, the questions, the Q11 section and the disclosures (HGATE-01,
+# SC1, D46-07..D46-10, D51-03, D51-12, D51-13, R51-04). The packet and the records are read from
+# the working tree, as the renderer reads them: at a clean HEAD they are the committed bytes, and
+# 51-08 and 51-10 run this file after write_packet() and before their commit.
+# ---------------------------------------------------------------------------------------------
+
+FIG_KINDS: Final[dict[str, tuple[str, ...]]] = {
+    "scope": ("sc4_",),
+    "suite": ("suite_", "shard_"),
+    "ems": ("ems_",),
+    "freeze": ("htst_04_", "newest_review_"),
+}
+FIG_COMMANDS: Final[tuple[str, ...]] = ("git ", "./.venv/Scripts/python.exe ")
+# A commit that ticks HTST-03 and a review file with `  critical: 0` in its frontmatter: the
+# positive leg of the freeze check, run with the tick, name and directory rebound in memory.
+HTST_03_TICK: Final[str] = "5e125e911c"
+P50_DIR: Final[str] = ".planning/phases/50-test-governance-expected-failures-nyquist"
+P50_REVIEW: Final[str] = "50-REVIEW-R3.md"
+R44_95_HEADING: Final[str] = "## R44-95, developer message (verbatim)"
+R44_95_APPLIED: Final[str] = (
+    '"Orchestrator selection under R44-95 (the recommended option)", never as a developer '
+    "selection."
+)
+Q11_PICK_SENTENCE: Final[str] = "is an orchestrator pick under R44-95, not a developer ruling"
+DISCLOSURE_TOKENS: Final[tuple[str, ...]] = (
+    "`tests/demo3_run_request_draft.py`",
+    "No agent edits, stages, commits or reverts either file",
+    "They are orchestrator decisions, not developer rulings",
+)
+
+
+def _packet_bytes() -> bytes:
+    return p.PACKET_PATH.read_bytes()
+
+
+def _packet_text() -> str:
+    return _packet_bytes().decode("utf-8")
+
+
+@functools.cache
+def _rendered() -> str:
+    return p.render_packet()
+
+
+@functools.cache
+def _whole_sweep(text: str) -> tuple[str, ...]:
+    return tuple(p.packet_problems(text))
+
+
+def _part(text: str, heading: str) -> str:
+    """The section under `heading`, to the next heading of its level or higher; "" when the
+    heading is not there exactly once."""
+    if text.split("\n").count(heading) != 1:
+        return ""
+    return packet46.packet_section(text, heading).rstrip("\n")
+
+
+def opening_problems(text: str) -> list[str]:
+    lines = text.split("\n")
+    problems: list[str] = []
+    if lines[:3] != [p.PACKET_TITLE, "", p.PACKET_OPENING]:
+        problems.append("the packet does not open with its title and the agent-prepared opening")
+    if [line for line in lines if line.startswith("# ")] != [p.PACKET_TITLE]:
+        problems.append("the packet holds another top-level heading")
+    if tuple(line for line in lines if line.startswith("## ")) != p.PACKET_HEADINGS:
+        problems.append("the section headings are not PACKET_HEADINGS in order")
+    return problems
+
+
+def test_the_packet_opens_as_agent_prepared() -> None:
+    text = _packet_text()
+    assert p.PACKET_OPENING.startswith("Prepared by an agent. It rules on nothing.")
+    assert opening_problems(text) == []
+    assert len(p.PACKET_HEADINGS) == len(set(p.PACKET_HEADINGS)) == 7 + len(g.ITEM_IDS)
+    # Planted: the opening cut to its first sentence, and one section heading dropped.
+    cut = text.replace(p.PACKET_OPENING, "Prepared by an agent.", 1)
+    assert opening_problems(cut) == [
+        "the packet does not open with its title and the agent-prepared opening"
+    ]
+    dropped = text.replace("\n" + p.Q11_HEADING + "\n", "\n\n", 1)
+    assert opening_problems(dropped) == ["the section headings are not PACKET_HEADINGS in order"]
+
+
+def test_review_packet_is_the_renderers_output() -> None:
+    data = _packet_bytes()
+    rendered = _rendered()
+    assert data == rendered.encode("utf-8")
+    assert b"\r" not in data
+    assert data.endswith(b"\n") and not data.endswith(b"\n\n")
+    assert packet46.packet_problems(data.decode("utf-8"), rendered) == []
+    # Planted: one byte of a rendered copy changed.
+    index = rendered.index("It rules on nothing.")
+    planted = rendered[:index] + "i" + rendered[index + 1:]
+    assert len(planted) == len(rendered) and planted != rendered
+    assert packet46.packet_problems(planted, rendered) == [
+        f"line 3: {planted.split(chr(10))[2]!r} != {p.PACKET_OPENING!r}"
+    ]
+
+
+def test_the_committed_packet_passes_every_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert list(_whole_sweep(_packet_text())) == []
+    # The packet's own two pinned lines are exact forms: armed they are blanked; with the set
+    # emptied in memory both are number problems again; any other text on them stays swept.
+    pinned = "\n".join(sorted(p.PACKET_PINNED_LINES))
+    assert p.PACKET_PINNED_LINES == frozenset({p.Q11_HEADING, p.FREEZE_PENDING_LINE})
+    assert p.number_problems(pinned, EMPTY_REFERENCES) == []
+    assert p.number_problems(p.FREEZE_PENDING_LINE + " Again.", EMPTY_REFERENCES) != []
+    assert p.number_problems(p.Q11_HEADING + "A", EMPTY_REFERENCES) != []
+    monkeypatch.setattr(p, "PACKET_PINNED_LINES", frozenset())
+    assert p.number_problems(pinned, EMPTY_REFERENCES) == [
+        f"line {number}: unmeasured number: {line}"
+        for number, line in enumerate(pinned.split("\n"), 1)
+    ]
+    monkeypatch.undo()
+    assert p.number_problems(pinned, EMPTY_REFERENCES) == []
+
+
+def fig_kind(name: str) -> str | None:
+    kinds = [kind for kind, prefixes in FIG_KINDS.items() if name.startswith(prefixes)]
+    return kinds[0] if len(kinds) == 1 else None
+
+
+def _object_type(ident: str) -> str | None:
+    code, out = packet46._run_git(str(p.REPO_ROOT), "cat-file", "-t", ident)
+    return out.decode("ascii").strip() if code == 0 else None
+
+
+def fig_source_problems(text: str) -> list[str]:
+    """Each FIG line of a known kind names a venv or git command, and its source exists at its
+    named object: a commit that holds the path, or the blob of the path at HEAD or on disk."""
+    problems: list[str] = []
+    for fig in p.fig_lines(text):
+        if fig_kind(fig.name) is None:
+            problems.append(f"{fig.name}: no FIG kind")
+            continue
+        if not fig.command.startswith(FIG_COMMANDS):
+            problems.append(f"{fig.name}: the command is neither git nor the venv interpreter")
+        if _object_type(fig.ident) == "commit":
+            code, _ = packet46._run_git(str(p.REPO_ROOT), "cat-file", "-e",
+                                        f"{fig.ident}:{fig.path}")
+            if code != 0:
+                problems.append(f"{fig.name}: {fig.path} is not at commit {fig.ident}")
+            continue
+        blobs: list[str] = []
+        head = g._committed_blob("HEAD", fig.path)
+        if head is not None:
+            blobs.append(packet46.short(packet46.blob_id(head)))
+        if (p.REPO_ROOT / fig.path).exists():
+            blobs.append(packet46.short(packet46.blob_id((p.REPO_ROOT / fig.path).read_bytes())))
+        if fig.ident not in blobs:
+            problems.append(f"{fig.name}: {fig.ident} is not the blob of {fig.path}")
+    return problems
+
+
+def _suite_values(record_json: str) -> dict[str, str]:
+    record = json.loads(record_json)
+    runs = [run for run in record["runs"] if run["pass"] == record["measured_pass"]]
+    run = runs[0]
+    return {
+        "suite_run_commit": run["run_commit"],
+        "suite_collected_total": str(run["collected_total"]),
+        "suite_failed_id_count": str(len(run["failed_ids"])),
+    }
+
+
+def fig_value_problems(
+    text: str, record_json: str | None, ems_record: bytes
+) -> tuple[list[str], set[str]]:
+    """The first FIG line of each kind present, its value recomputed from its source by its own
+    command (git), or from the record it names; returns the problems and the kinds checked."""
+    problems: list[str] = []
+    checked: set[str] = set()
+    for fig in p.fig_lines(text):
+        kind = fig_kind(fig.name)
+        if kind is None or kind in checked:
+            continue
+        checked.add(kind)
+        if kind == "scope":
+            code, _ = packet46._run_git(str(p.REPO_ROOT), *fig.command.split(" ")[1:])
+            if str(code) != fig.value:
+                problems.append(f"{fig.name}: the command exits {code}, not {fig.value}")
+        elif kind == "suite":
+            values = {} if record_json is None else _suite_values(record_json)
+            if values.get(fig.name) != fig.value:
+                problems.append(f"{fig.name}: {fig.value} is not the record's value")
+        elif kind == "ems":
+            report, found = p.ems_check().check(ems_record, p.EMS_REQUIRED)
+            if found or report[2].replace(" ", "_") != fig.value:
+                problems.append(f"{fig.name}: {fig.value} is not the EMS check verdict")
+        else:
+            code, out = packet46._run_git(str(p.REPO_ROOT), *fig.command.split(" ")[1:])
+            if code != 0 or (fig.name.startswith("htst_04_") and p.HTST_TICK_ADDED
+                             not in out.decode("utf-8", "replace")):
+                problems.append(f"{fig.name}: the command does not show the HTST-04 tick")
+    return problems, checked
+
+
+def test_every_figure_traces_to_its_source() -> None:
+    text = _packet_text()
+    record_json, _, ems_record = p.suite_inputs()
+    figs = p.fig_lines(text)
+    assert figs and len({fig.name for fig in figs}) == len(figs)
+    assert p.fig_problems(p.scannable_text(text)) == []
+    assert fig_source_problems(text) == []
+    problems, checked = fig_value_problems(text, record_json, ems_record)
+    assert problems == []
+    assert checked == {fig_kind(fig.name) for fig in figs}
+    assert "scope" in checked
+    sc4 = next(fig for fig in figs if fig.name == "sc4_exit")
+    assert (sc4.value, sc4.command) == ("0", p.SC4_COMMAND)
+    # In memory: a measured suite section from a synthetic record recomputes its value, and a
+    # changed value does not.
+    synthetic = _json(_record())
+    section = p.render_suite_section("MEASURED", synthetic, None)
+    assert fig_value_problems(section, synthetic, b"")[0] == []
+    wrong = section.replace(f"= {SYNTHETIC_RUN_COMMIT} |", "= " + "52" * 20 + " |", 1)
+    assert fig_value_problems(wrong, synthetic, b"")[0] == [
+        f"suite_run_commit: {'52' * 20} is not the record's value"
+    ]
+    # Planted: a FIG line with its command removed is no figure, and is a problem.
+    line = next(row for row in text.split("\n") if row.startswith("FIG sc4_exit = "))
+    planted = text.replace(line, line.split(" | command: ")[0], 1)
+    assert "sc4_exit" not in {fig.name for fig in p.fig_lines(planted)}
+    assert [problem for problem in p.fig_problems(planted) if "without a command" in problem]
+
+
+def test_the_suite_figures_equal_the_measurement_record() -> None:
+    text = _packet_text()
+    record_json, mismatch_text, ems_record = p.suite_inputs()
+    state = p.suite_state(record_json, mismatch_text)
+    assert p.suite_figure_problems(text, record_json, mismatch_text) == []
+    assert p.ems_figure_problems(text, record_json, mismatch_text, ems_record) == []
+    lines = text.split("\n")
+    assert lines.count(p.PENDING_LINE) == (1 if state == "PENDING" else 0)
+    assert lines.count(p.EMS_PENDING_LINE) == (1 if state == "PENDING" else 0)
+    # Planted, whatever the state: a line added to the suite section.
+    section = _part(text, p.SUITE_HEADING)
+    planted = text.replace(section, section + "\nOne more line.", 1)
+    assert p.suite_figure_problems(planted, record_json, mismatch_text) != []
+
+
+def _ledger(*lines: str) -> str:
+    return "\n".join(["# Synthetic ledger -- test input", "", *lines, ""])
+
+
+def test_the_freeze_facts_are_pending_or_verified(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert p.freeze_fact_problems() == []
+    text = _packet_text()
+    assert _part(text, p.FREEZE_HEADING) == p.render_freeze_section()
+    ticks, rounds = p.freeze_facts()
+    assert (len(ticks), len(rounds)) in ((0, 0), (1, 1))
+    assert text.split("\n").count(p.FREEZE_PENDING_LINE) == (0 if ticks else 1)
+    tick = packet46._git_out(p.REPO_ROOT, "rev-parse", HTST_03_TICK).decode("ascii").strip()
+    tick_line = p.HTST_TICK_LABEL + tick
+    round_line = p.REVIEW_ROUND_LABEL + P50_REVIEW
+    one = "freeze: one freeze fact is recorded without the other"
+    assert p.freeze_fact_problems(_ledger()) == []
+    assert p.freeze_fact_problems(_ledger(tick_line)) == [one]
+    assert p.freeze_fact_problems(_ledger(round_line)) == [one]
+    with pytest.raises(p.QuoteMarkerError):
+        p.render_freeze_section(_ledger(tick_line))
+    assert p.freeze_fact_problems(_ledger(tick_line, tick_line, round_line)) == [
+        "freeze: the HTST-04 tick commit is recorded 2 times"
+    ]
+    malformed = _ledger(p.HTST_TICK_LABEL + "abc", p.REVIEW_ROUND_LABEL + "../x.md")
+    assert p.freeze_fact_problems(malformed) == [
+        "freeze: the tick commit 'abc' is not a full commit",
+        "freeze: the review round '../x.md' is not a phase-dir file name",
+    ]
+    both = _ledger(tick_line, round_line)
+    assert p.freeze_fact_problems(both) == [
+        f"freeze: {tick} does not add the HTST-04 tick once",
+        f"freeze: the review round '{P50_REVIEW}' is not a phase-dir file name",
+    ]
+    # The positive leg: the HTST-03 tick and a phase 50 review rebound in memory verify, and
+    # render two well-formed FIG lines in place of the pending line.
+    monkeypatch.setattr(p, "HTST_TICK_ADDED", "+- [x] **HTST-03**")
+    monkeypatch.setattr(p, "_REVIEW_NAME_RE", re.compile(r"50-[A-Za-z0-9-]+\.md"))
+    monkeypatch.setattr(g, "PHASE_RELATIVE_DIR", P50_DIR)
+    assert p.freeze_fact_problems(both) == []
+    rendered = p.render_freeze_section(both)
+    assert p.FREEZE_PENDING_LINE not in rendered
+    assert [fig.name for fig in p.fig_lines(rendered)] == [
+        "htst_04_tick_commit", "newest_review_round_critical"
+    ]
+    assert p.fig_problems(rendered) == []
+    assert fig_source_problems(rendered) == []
+    critical = _ledger(tick_line, p.REVIEW_ROUND_LABEL + "50-REVIEW.md")
+    assert p.freeze_fact_problems(critical) == [
+        "freeze: 50-REVIEW.md has no single `critical: 0` line"
+    ]
+    monkeypatch.undo()
+    assert p.freeze_fact_problems(both) != []
+
+
+def question_problems(section: str) -> list[str]:
+    """The ASK blocks in ASK_CALLS order under their call headings, each holding its pinned
+    header, question, labels and descriptions, and the intro sentences each once."""
+    problems: list[str] = []
+    lines = section.split("\n")
+    calls = [line for line in lines if line.startswith("### ")]
+    if calls != [f"### Call {number}" for number in range(1, len(g.ASK_CALLS) + 1)]:
+        problems.append(f"the call headings are {calls}")
+    for number, call in enumerate(g.ASK_CALLS, 1):
+        heading = f"### Call {number}"
+        if heading not in lines:
+            continue
+        start = lines.index(heading) + 1
+        stops = [n for n in range(start, len(lines)) if lines[n].startswith("### ")]
+        part = "\n".join(lines[start:stops[0] if stops else len(lines)])
+        idents = [block.ident for block in p.find_quote_blocks(part)]
+        if idents != [p.gate_derived_id(p.ASK_FIELD, item) for item in call]:
+            problems.append(f"{heading}: blocks {idents}")
+    blocks = [block for block in p.find_quote_blocks(section) if block.kind == "derived"]
+    if [block.ident for block in blocks] != [
+        p.gate_derived_id(p.ASK_FIELD, item) for item in g.ITEM_IDS
+    ]:
+        problems.append("the ASK blocks are not ITEM_IDS in order")
+    separator = p.OUTCOME_SEPARATOR
+    for block in blocks:
+        item = block.ident.removeprefix(p.ASK_FIELD + "-")
+        if item not in g.ITEM_IDS:
+            continue
+        body = packet46.unquote(block.lines).split("\n")
+        header = f"header: {g.ITEM_HEADERS[item]}"
+        if body[:1] != [header] or body.count(header) != 1:
+            problems.append(f"{block.ident}: the header is not ITEM_HEADERS[{item}] once")
+        question = f"question: {g.QUESTIONS[item]}".split("\n")
+        if body[1:1 + len(question)] != question:
+            problems.append(f"{block.ident}: the question is not QUESTIONS[{item}]")
+        options = [line.removeprefix("option: ") for line in body[1 + len(question):]]
+        labels = tuple(option.split(separator, 1)[0] for option in options)
+        if labels != g.OFFERED_OPTIONS[item]:
+            problems.append(f"{block.ident}: the labels are not OFFERED_OPTIONS[{item}] in order")
+        descriptions = [option.partition(separator)[2] for option in options]
+        pinned = [g.OPTION_DESCRIPTIONS[item][label] for label in g.OFFERED_OPTIONS[item]]
+        if descriptions != pinned:
+            problems.append(f"{block.ident}: the descriptions are not OPTION_DESCRIPTIONS[{item}]")
+    for sentence in p.QUESTIONS_INTRO:
+        if lines.count(sentence) != 1:
+            problems.append(f"the sentence {sentence!r} occurs {lines.count(sentence)} times")
+    return problems
+
+
+def test_the_questions_appear_exactly_as_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    section = _part(_packet_text(), p.QUESTIONS_HEADING)
+    assert section == p.render_questions_section()
+    assert question_problems(section) == []
+    assert p.block_problems(section) == []
+    assert sum(len(call) for call in g.ASK_CALLS) == len(g.ITEM_IDS) == 25
+    for sentence in ("Text typed under Other is recorded verbatim and never mapped onto an option.",
+                     "No option carries a preference.",
+                     "A ruling covers only the ids its question names.",
+                     "The developer may decline to be asked."):
+        assert sentence in p.QUESTIONS_INTRO
+    # Planted: the first two labels of SELFKEY reordered.
+    item = "SELFKEY"
+    first, second = (
+        f"> option: {label}{p.OUTCOME_SEPARATOR}{g.OPTION_DESCRIPTIONS[item][label]}"
+        for label in g.OFFERED_OPTIONS[item][:2]
+    )
+    planted = section.replace(f"{first}\n{second}", f"{second}\n{first}", 1)
+    assert planted != section
+    assert question_problems(planted) == [
+        "ASK-SELFKEY: the labels are not OFFERED_OPTIONS[SELFKEY] in order",
+        "ASK-SELFKEY: the descriptions are not OPTION_DESCRIPTIONS[SELFKEY]",
+    ]
+    assert p.block_problems(planted) == ["derived ASK-SELFKEY: body differs from the gate module"]
+    # The ASK kind is load-bearing: with DERIVED_ARMED False every ASK block is a problem again.
+    monkeypatch.setattr(p, "DERIVED_ARMED", False)
+    assert p.block_problems(section) == [
+        p.DERIVED_PROBLEM.format(name=f"derived {p.gate_derived_id(p.ASK_FIELD, item)}")
+        for item in g.ITEM_IDS
+    ]
+    monkeypatch.undo()
+    assert p.block_problems(section) == []
+
+
+def test_the_q11_section_quotes_the_r44_95_delegation_verbatim() -> None:
+    # Pre-registered: the delegation two lines below its heading; the application line later.
+    source = p.blob_at(p.REPO_ROOT, "HEAD", g.Q11_SOURCE_PATH).decode("utf-8").split("\n")
+    assert source.count(R44_95_HEADING) == 1
+    heading = source.index(R44_95_HEADING)
+    assert source[heading + 2] == f'"{g.R44_95_DELEGATION}"'
+    rest = source[heading + 1:]
+    body = rest[:next(n for n, line in enumerate(rest) if line.startswith("#"))]
+    assert sum(R44_95_APPLIED in line for line in body) == 1
+    section = _part(_packet_text(), p.Q11_HEADING)
+    assert section == p.render_q11_section()
+    blocks = p.find_quote_blocks(section)
+    assert [block.ident for block in blocks] == ["R44-95-DELEGATION", "R44-95-APPLIED"]
+    assert packet46.unquote(blocks[0].lines) == f'"{g.R44_95_DELEGATION}"'
+    assert R44_95_APPLIED in packet46.unquote(blocks[1].lines)
+    assert p.block_problems(section) == []
+    picks = [g.COVERS[item][0] for item in g.Q11_ITEMS]
+    sentences = [line for line in section.split("\n") if Q11_PICK_SENTENCE in line]
+    assert len(sentences) == 1 and all(pick in sentences[0] for pick in picks)
+    assert "(D51-12)" in section
+    for item in g.Q11_ITEMS:
+        assert "an orchestrator pick under R44-95" in g.QUESTIONS[item]
+        row = p.OUTCOME_ROWS[g.COVERS[item][0]]
+        assert row[1:3] == ("recorded", p.ORCHESTRATOR_PICK)
+        item_section = _part(_packet_text(), p.SECTION_HEADING_PREFIX + item)
+        assert p.outcome_line(row[1], row[2]) in item_section
+    # Planted: one word of the delegation quote changed.
+    planted = section.replace("go as far as you can", "go as far as you may", 1)
+    assert p.block_problems(planted) == [
+        "quote R44-95-DELEGATION: body differs from its source at cited commit",
+        "quote R44-95-DELEGATION: body differs from its source at HEAD",
+    ]
+
+
+def disclosure_problems(section: str) -> list[str]:
+    problems: list[str] = []
+    blocks = p.find_quote_blocks(section)
+    expected = [
+        p.quote_id("W4"),
+        p.gate_derived_id("TITLE", "G_P4445"),
+        *dict.fromkeys(p.PICK_QUOTE_OF.values()),
+        *p.B18_QUOTES,
+        "DISC-D51-13",
+        "DISC-R51-04",
+        "DISC-R49-03",
+        "DISC-R49-06",
+        "DISC-OD51-01-02",
+        "DISC-R51-05",
+        "DISC-EXEMPT-SWEEPS",
+    ]
+    idents = [block.ident for block in blocks]
+    if idents != expected:
+        problems.append(f"the disclosure blocks are {idents}")
+    bodies = {block.ident: packet46.unquote(block.lines) for block in blocks}
+    for ident in g.R51_04_PICKS:
+        if ident not in bodies.get(p.PICK_QUOTE_OF[ident], ""):
+            problems.append(f"{ident}: not in its pick quote")
+    for ident in p.B18_PICKS:
+        if f"| `{ident}` | B18 |" not in bodies.get(p.quote_id(ident, "B18"), ""):
+            problems.append(f"{ident}: no B18 row")
+    for ident, quote in (("R49-03", "DISC-R49-03"), ("R49-06", "DISC-R49-06"),
+                         ("OD51-01", "DISC-OD51-01-02"), ("OD51-02", "DISC-OD51-01-02"),
+                         ("R51-05", "DISC-R51-05"), ("D51-13", "DISC-D51-13"),
+                         ("R51-04", "DISC-R51-04"), ("W4", p.quote_id("W4"))):
+        if ident not in bodies.get(quote, ""):
+            problems.append(f"{ident}: not in quote {quote}")
+    members = bodies.get("DISC-EXEMPT-SWEEPS", "").split("\n")[1:]
+    if tuple(member.strip().strip(",").strip('"') for member in members) != (
+        g.QUOTE_SPAN_EXEMPT_SWEEPS
+    ):
+        problems.append("the exempt members are not QUOTE_SPAN_EXEMPT_SWEEPS")
+    if "ratify or reopen at the gate" not in bodies.get(p.quote_id(p.B18_PICKS[0], "B18"), ""):
+        problems.append("the B18 wording is not quoted")
+    lines = section.split("\n")
+    w4 = p.OUTCOME_ROWS["W4"]
+    end = f"**End of quote {p.quote_id('W4')}.**"
+    if end not in lines or lines[lines.index(end) + 1] != p.outcome_line(w4[1], w4[2]):
+        problems.append("W4: not quoted with its outcome line")
+    scannable = p.scannable_text(section)
+    for token in (*DISCLOSURE_TOKENS, *(f"`{path}`" for path in p.PROBE_COPIES)):
+        if token not in scannable:
+            problems.append(f"{token}: not stated")
+    return problems
+
+
+def test_the_disclosures_are_present() -> None:
+    section = _part(_packet_text(), p.DISCLOSURES_HEADING)
+    assert section == p.render_disclosures_section()
+    assert disclosure_problems(section) == []
+    assert p.block_problems(section) == []
+    assert set(p.B18_PICKS) < set(g.R51_04_PICKS) and len(p.B18_PICKS) == 10
+    assert list(p.PICK_QUOTE_OF) == list(g.R51_04_PICKS)
+    # Planted: the R44-113 pick quote dropped.
+    lines = section.split("\n")
+    begin = next(n for n, line in enumerate(lines) if "(quote PICK-R44-113):**" in line)
+    end = lines.index("**End of quote PICK-R44-113.**")
+    dropped = "\n".join(lines[:begin] + lines[end + 1:])
+    assert disclosure_problems(dropped)[1:] == ["R44-113: not in its pick quote"]
+    assert disclosure_problems(dropped)[0].startswith("the disclosure blocks are ")

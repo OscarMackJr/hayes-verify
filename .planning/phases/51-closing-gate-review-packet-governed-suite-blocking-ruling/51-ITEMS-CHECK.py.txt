@@ -415,6 +415,12 @@ def self_test() -> int:
         passed += ok
         cases.append((name, None, must_fail))
         print(f"{'ok' if ok else 'FAILED'} {name}: {len(problems)} problems")
+    # 51-07 Task 2: the --packet cases, counted in the same total.
+    for name, problems, must_fail in packet_cases():
+        ok = bool(problems) == must_fail
+        passed += ok
+        cases.append((name, None, must_fail))
+        print(f"{'ok' if ok else 'FAILED'} {name}: {len(problems)} problems")
     print(f"SELF-TEST {passed}/{len(cases)}")
     return 0 if passed == len(cases) else 1
 
@@ -580,6 +586,98 @@ def packet_table_cases() -> list[tuple[str, list[str], bool]]:
     ]
 
 
+# ---------------------------------------------------------------------------------------------
+# 51-07 Task 2: --packet. Every inventory id is quoted inside the `## Section <ITEM>` section of
+# the committed 51-REVIEW-PACKET.md for the item that covers it, and every DISCLOSURE_ONLY id
+# inside `## Disclosures`. An id is found by the marker of its quote block, `(quote ID-<slug>):`,
+# where the slug is the id with each run of characters other than letters and digits made one
+# hyphen (tests/v61_closing_packet.py quote_id). A section runs to the next `## ` heading.
+# ---------------------------------------------------------------------------------------------
+
+PACKET = PHASES + "51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-PACKET.md"
+SECTION_PREFIX = "## Section "
+DISCLOSURES = "## Disclosures"
+
+
+def id_marker(ident: str) -> str:
+    return "(quote ID-" + re.sub(r"[^A-Za-z0-9]+", "-", ident).strip("-") + "):"
+
+
+def packet_sections(text: str) -> dict[str, list[str]]:
+    """`## ` heading -> its lines, up to the next `## ` heading; a repeated heading maps to []."""
+    sections: dict[str, list[str]] = {}
+    seen: Counter = Counter()
+    current: str | None = None
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            current = line
+            seen[line] += 1
+            sections[line] = []
+        elif current is not None:
+            sections[current].append(line)
+    return {heading: (body if seen[heading] == 1 else []) for heading, body in sections.items()}
+
+
+def packet_problems(inv: dict[str, tuple[str, str]], text: str) -> list[str]:
+    sections = packet_sections(text)
+    problems: list[str] = []
+    for ident, (_, family) in inv.items():
+        heading = DISCLOSURES if family == DISCLOSURE else SECTION_PREFIX + family
+        if heading not in sections or not sections[heading]:
+            problems.append(f"{ident}: no single section {heading!r}")
+            continue
+        marker = id_marker(ident)
+        if not any(line.startswith("**Quoted verbatim from ") and line.endswith(marker + "**")
+                   for line in sections[heading]):
+            problems.append(f"{ident}: not quoted in {heading!r}")
+    return problems
+
+
+def packet_main(inv: dict[str, tuple[str, str]]) -> int:
+    try:
+        text = committed(PACKET)
+    except SourceProblem as error:
+        print(f"PROBLEM {error}")
+        print("PROBLEMS 1")
+        return 1
+    problems = packet_problems(inv, text)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def packet_cases() -> list[tuple[str, list[str], bool]]:
+    """Synthetic inventory and packet; each case gives the problems it produced."""
+    inv = {
+        "IN48-01": ("p/a.md", "IN48"),
+        "CR49-W1": ("p/b.md", "CR49"),
+        "W4": ("p/c.md", DISCLOSURE),
+    }
+
+    def block(ident: str) -> str:
+        return f"**Quoted verbatim from p/a.md at 0123456789 line 1 {id_marker(ident)}**\n> x\n"
+
+    def packet(in48: str, cr49: str, disclosures: str) -> str:
+        return (f"# T\n\n{DISCLOSURES}\n\n{disclosures}\n{SECTION_PREFIX}IN48\n\n{in48}\n"
+                f"{SECTION_PREFIX}CR49\n\n{cr49}\n## Questions as they will be asked\n")
+
+    clean = packet(block("IN48-01"), block("CR49-W1"), block("W4"))
+    return [
+        ("packet clean", packet_problems(inv, clean), False),
+        (
+            "packet id in the wrong section",
+            packet_problems(inv, packet("", block("CR49-W1") + block("IN48-01"), block("W4"))),
+            True,
+        ),
+        (
+            "packet id absent",
+            packet_problems(inv, packet(block("IN48-01"), "", block("W4"))),
+            True,
+        ),
+    ]
+
+
 def main(argv: list[str]) -> int:
     sys.dont_write_bytecode = True
     if argv[1:] == ["--self-test"]:
@@ -603,6 +701,8 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[1:2] == ["--packet-table"]:
         return packet_table_main(argv[2:], inv)
+    if argv[1:] == ["--packet"]:
+        return packet_main(inv)
     if argv[1:]:
         print("usage: [--inventory | --self-test]")
         return 2
